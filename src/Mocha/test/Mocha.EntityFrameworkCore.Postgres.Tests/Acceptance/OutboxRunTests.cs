@@ -2,55 +2,52 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
-using Mocha.TestHelpers;
 using Mocha.Testing;
 using Mocha.Transport.InMemory;
 using Mocha.Transport.Postgres;
-using Xunit.Sdk;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 
 public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
-    private static readonly TestRunOptions s_shortTimeout = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private const string WorkOutsideRuns =
+        "Work was recorded outside a run, so no run waited for it or checked its failures. "
+        + "Start it inside RunAsync or ContinueAsync, or keep the run that causes it "
+        + "open until the work has finished.";
+
+    private static readonly TestRunOptions s_options = new() { Timeout = TimeSpan.FromMinutes(1) };
 
     [Fact]
-    [Trait("KnownDefect", "B3")]
-    public async Task RunAsync_Should_ReturnAfterConsumer_When_RelayWaitIsOffOnPostgresTransport()
+    public async Task RunAsync_Should_ReturnAtCommitAndLeaveLaterRelayOutsideRuns_When_RelayWaitIsOff()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var tracker = new MessageTracker();
         await using var host = await StartAsync(tracker, Transport.Postgres, MessagingWorkers.Runtime);
-        await using var scope = host.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        var options = new TestRunOptions { WaitForOutboxRelay = false };
+        var options = s_options with { WaitForOutboxRelay = false };
 
         // act
-        var pending = tracker.RunAsync(
-            () =>
-            {
-                PublishInTransactionWithoutYielding(db, bus, new OrderPlaced(1));
-                return default;
-            },
+        var run = await tracker.RunAsync(
+            () => PublishInTransactionAsync(host, new OrderPlaced(1), ct),
             options,
             ct);
+        await using var session = tracker.BeginSession(AcceptanceHost.Deadline);
         await using var relay = await host.Services.StartMessageBusAsync(MessagingWorkers.Outbox, ct);
+        await session.WaitForConsumedAsync<OrderPlaced, OrderPlacedHandler>(cancellationToken: ct);
+        var outside = Record.Exception(tracker.ShouldHaveNoWorkOutsideRuns);
 
         // assert
-        await KnownDefect.ExpectAsync<XunitException>("B3", async () =>
-        {
-            var run = await pending;
-            Assert.Single(run.Consumed<OrderPlaced>());
-        });
+        Assert.Single(run.Deliveries(MessageDeliveryKind.OutboxCommitted));
+        Assert.Empty(run.Consumed);
+        var reported = Assert.IsType<MessageTrackingException>(outside);
+        Assert.Equal(WorkOutsideRuns, reported.Headline());
+        Assert.Contains(" TransportSent OrderPlaced ", reported.DiagnosticOutput);
     }
 
     [Theory]
     [InlineData(Staging.BusInTransaction)]
     [InlineData(Staging.ContextSavedInTransaction)]
     [InlineData(Staging.ContextNeverSaved)]
-    [Trait("KnownDefect", "B6")]
     public async Task RunAsync_Should_Complete_When_StagedMessageIsAbandoned(Staging staging)
     {
         // arrange
@@ -59,7 +56,7 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         await using var host = await StartAsync(tracker);
 
         // act
-        var pending = tracker.RunAsync(
+        var run = await tracker.RunAsync(
             async () =>
             {
                 await using var scope = host.Services.CreateAsyncScope();
@@ -83,20 +80,16 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
                         break;
                 }
             },
-            s_shortTimeout,
+            s_options,
             ct);
 
         // assert
-        await KnownDefect.ExpectAsync<MessageTrackingException>("B6", async () =>
-        {
-            var run = await pending;
-            Assert.Empty(run.Published<OrderPlaced>());
-            Assert.Empty(run.Consumed);
-        });
+        Assert.Single(run.Deliveries(MessageDeliveryKind.OutboxRolledBack));
+        Assert.Empty(run.Published<OrderPlaced>());
+        Assert.Empty(run.Consumed);
     }
 
     [Fact]
-    [Trait("KnownDefect", "B6")]
     public async Task RunAsync_Should_Complete_When_CommittedMessageExpiresBeforeRelay()
     {
         // arrange
@@ -106,22 +99,17 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         var expired = new PublishOptions { ExpirationTime = DateTimeOffset.UtcNow.AddMinutes(-1) };
 
         // act
-        var pending = tracker.RunAsync(
+        var run = await tracker.RunAsync(
             () => PublishInTransactionAsync(host, new OrderPlaced(1), ct, expired),
-            s_shortTimeout,
+            s_options,
             ct);
 
         // assert
-        await KnownDefect.ExpectAsync<MessageTrackingException>("B6", async () =>
-        {
-            var run = await pending;
-            Assert.Single(run.Deliveries(MessageDeliveryKind.Expired));
-            Assert.Empty(run.Consumed);
-        });
+        Assert.Single(run.Deliveries(MessageDeliveryKind.Expired));
+        Assert.Empty(run.Consumed);
     }
 
     [Fact]
-    [Trait("KnownDefect", "B6")]
     public async Task RunAsync_Should_Complete_When_RelayHandsCommittedMessageToScheduler()
     {
         // arrange
@@ -131,7 +119,7 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         var later = new PublishOptions { ScheduledTime = DateTimeOffset.UtcNow.AddHours(1) };
 
         // act
-        var pending = tracker.RunAsync(
+        var run = await tracker.RunAsync(
             async () =>
             {
                 await using var scope = host.Services.CreateAsyncScope();
@@ -140,21 +128,19 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
                 await db.Outbox(bus).PublishAsync(new OrderPlaced(1), later, ct);
                 await db.SaveChangesAsync(ct);
             },
-            s_shortTimeout,
+            s_options,
             ct);
 
         // assert
-        await KnownDefect.ExpectAsync<MessageTrackingException>("B6", async () =>
-        {
-            var run = await pending;
-            Assert.Single(run.Scheduled);
-            Assert.Empty(run.Consumed);
-        });
+        Assert.Single(run.Scheduled);
+        Assert.Empty(run.Consumed);
     }
 
-    [Fact]
-    [Trait("KnownDefect", "B6")]
-    public async Task RunAsync_Should_Complete_When_RelayIsObservedBeforeOutboxCommit()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_Should_Complete_When_RelayIsObservedBeforeOutboxCommit(
+        bool saveWithoutTransaction)
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -164,17 +150,31 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         gate.Relay = host.Services.GetRequiredKeyedService<IOutboxSignal>(typeof(TestDbContext));
 
         // act
-        var pending = tracker.RunAsync(
-            () => PublishInTransactionAsync(host, new OrderPlaced(1), ct),
-            s_shortTimeout,
+        var run = await tracker.RunAsync(
+            async () =>
+            {
+                if (saveWithoutTransaction)
+                {
+                    await using var scope = host.Services.CreateAsyncScope();
+                    var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+                    var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+                    await db.Outbox(bus).PublishAsync(new OrderPlaced(1), ct);
+                    await db.SaveChangesAsync(ct);
+                }
+                else
+                {
+                    await PublishInTransactionAsync(host, new OrderPlaced(1), ct);
+                }
+            },
+            s_options,
             ct);
 
         // assert
-        await KnownDefect.ExpectAsync<MessageTrackingException>("B6", async () =>
-        {
-            var run = await pending;
-            Assert.Single(run.Consumed<OrderPlaced>());
-        });
+        var facts = run.Timeline.Where(m => m.Delivery is not null).Select(m => m.Delivery).ToList();
+        Assert.True(
+            facts.IndexOf(MessageDeliveryKind.Acknowledged)
+                < facts.IndexOf(MessageDeliveryKind.OutboxCommitted));
+        Assert.Single(run.Consumed<OrderPlaced>());
     }
 
     private async Task<AcceptanceHost> StartAsync(
@@ -226,13 +226,6 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await bus.PublishAsync(message, options, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-    }
-
-    private static void PublishInTransactionWithoutYielding(TestDbContext db, IMessageBus bus, OrderPlaced message)
-    {
-        using var transaction = db.Database.BeginTransaction();
-        bus.PublishAsync(message, CancellationToken.None).AsTask().GetAwaiter().GetResult();
-        transaction.Commit();
     }
 
     public enum Staging

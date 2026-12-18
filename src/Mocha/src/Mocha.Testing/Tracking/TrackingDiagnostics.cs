@@ -197,6 +197,17 @@ internal static partial class ThrowHelper
                 + "TestRunOptions.ExternalQueues when another system consumes the queue.",
             TrackingDiagnostics.Format(events));
 
+    public static MessageTrackingException OutboxOutcomeUnknown(
+        TrackedMessage dispatch,
+        IReadOnlyList<TrackedMessage> events)
+        => new(
+            $"The outbox outcome of {TrackingDiagnostics.NameOf(dispatch, events)} "
+                + $"{dispatch.MessageId} is unknown: the provider could not tell whether the "
+                + "transaction that staged the message wrote it, for example after a rollback to "
+                + "a savepoint. The tracker cannot say whether the message was published, sent or "
+                + "scheduled. Read the database to check for the message or its effect.",
+            TrackingDiagnostics.Format(events));
+
     public static MessageTrackingException WaitAborted(
         string description,
         TrackedMessage failure,

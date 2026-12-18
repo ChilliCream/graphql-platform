@@ -75,9 +75,8 @@ internal sealed class RunLedger(ConsumedQueues consumed)
     private readonly Dictionary<string, TrackedMessage> _queued = [with(StringComparer.Ordinal)];
     private readonly RecentTokens _settled = new();
     private readonly Dictionary<string, TrackedMessage> _releasing = [with(StringComparer.Ordinal)];
-    private readonly Dictionary<string, TrackedMessage> _staged = [with(StringComparer.Ordinal)];
-    private readonly Dictionary<string, TrackedMessage> _relaying = [with(StringComparer.Ordinal)];
-    private readonly Dictionary<string, int> _sending = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, OutboxEntry> _outbox = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, Send> _sending = [with(StringComparer.Ordinal)];
 
     public bool HasParkedWork => _scheduled.Count > 0 || ScheduledCopies().Any();
 
@@ -103,8 +102,8 @@ internal sealed class RunLedger(ConsumedQueues consumed)
         => _open.Count == 0
             && !PendingCopies(now, externalQueues).Any()
             && _releasing.Count == 0
-            && _staged.Count == 0
-            && (!waitForOutboxRelay || _relaying.Count == 0)
+            && _sending.Count == 0
+            && !_outbox.Values.Any(e => e.IsPending(waitForOutboxRelay))
             && !_scheduled.Values.Any(m => IsDue(m, now));
 
     public List<(TrackedMessage Item, string State)> Pending(
@@ -123,24 +122,23 @@ internal sealed class RunLedger(ConsumedQueues consumed)
             pending.Add((item, "released by the scheduler, not yet sent"));
         }
 
+        foreach (var send in _sending.Values)
+        {
+            pending.Add((send.Sending, "handed to the transport, send not yet finished"));
+        }
+
         foreach (var item in _scheduled.Values.Where(m => IsDue(m, now)))
         {
             pending.Add((item, $"scheduled for {item.ScheduledTime:O}, due but not released"));
         }
 
-        foreach (var item in _staged.Values)
+        foreach (var entry in _outbox.Values.Where(e => e.IsPending(waitForOutboxRelay)))
         {
             pending.Add((
-                item,
-                "staged in an outbox transaction that has not committed or rolled back"));
-        }
-
-        if (waitForOutboxRelay)
-        {
-            foreach (var item in _relaying.Values)
-            {
-                pending.Add((item, "committed to the outbox, not yet relayed to the transport"));
-            }
+                entry.Staged,
+                entry.Committed
+                    ? "committed to the outbox, not yet relayed to the transport"
+                    : "staged in an outbox transaction that has not committed or rolled back"));
         }
 
         return pending;
@@ -177,17 +175,26 @@ internal sealed class RunLedger(ConsumedQueues consumed)
     private LedgerNote AccountDelivery(TrackedMessage item)
     {
         var id = item.MessageId;
+        if (id is not null
+            && item.Delivery is MessageDeliveryKind.TransportSent
+                or MessageDeliveryKind.TransportFailed
+                or MessageDeliveryKind.Expired
+                or MessageDeliveryKind.Scheduled)
+        {
+            _outbox.Remove(id);
+        }
+
         switch (item.Delivery)
         {
             case MessageDeliveryKind.TransportSending when id is not null:
-                _sending[id] = 0;
+                _sending[id] = new Send(item);
                 return item.ReportsDeliveries ? LedgerNote.None : LedgerNote.Untracked;
 
             case MessageDeliveryKind.Enqueued
                 when id is not null && item.QueueAddress is { } address:
-                if (_sending.TryGetValue(id, out var enqueued))
+                if (_sending.TryGetValue(id, out var send))
                 {
-                    _sending[id] = enqueued + 1;
+                    send.Enqueued++;
                 }
 
                 var opened = Open(id, address, item);
@@ -212,10 +219,9 @@ internal sealed class RunLedger(ConsumedQueues consumed)
             case MessageDeliveryKind.TransportSent or MessageDeliveryKind.TransportFailed
                 when id is not null:
                 _releasing.Remove(id);
-                _relaying.Remove(id);
                 _closedEarly.Remove(id);
-                if (_sending.Remove(id, out var count)
-                    && count == 0
+                if (_sending.Remove(id, out var sent)
+                    && sent.Enqueued == 0
                     && item.ReportsDeliveries
                     && !item.Forward
                     && item.Delivery == MessageDeliveryKind.TransportSent)
@@ -261,19 +267,20 @@ internal sealed class RunLedger(ConsumedQueues consumed)
                 break;
 
             case MessageDeliveryKind.OutboxStaged when id is not null:
-                _staged[id] = item;
+                _outbox[id] = new OutboxEntry(item);
                 break;
 
             case MessageDeliveryKind.OutboxCommitted when id is not null:
-                if (_staged.Remove(id))
+                if (_outbox.TryGetValue(id, out var entry))
                 {
-                    _relaying[id] = item;
+                    entry.Committed = true;
                 }
 
                 break;
 
-            case MessageDeliveryKind.OutboxRolledBack when id is not null:
-                _staged.Remove(id);
+            case MessageDeliveryKind.OutboxRolledBack or MessageDeliveryKind.OutboxOutcomeUnknown
+                when id is not null:
+                _outbox.Remove(id);
                 break;
         }
 
@@ -422,4 +429,20 @@ internal sealed class RunLedger(ConsumedQueues consumed)
 
     private static bool IsDue(TrackedMessage scheduled, DateTimeOffset now)
         => scheduled.ScheduledTime is not { } time || time <= now;
+
+    private sealed class Send(TrackedMessage sending)
+    {
+        public TrackedMessage Sending => sending;
+
+        public int Enqueued { get; set; }
+    }
+
+    private sealed class OutboxEntry(TrackedMessage staged)
+    {
+        public TrackedMessage Staged => staged;
+
+        public bool Committed { get; set; }
+
+        public bool IsPending(bool waitForOutboxRelay) => !Committed || waitForOutboxRelay;
+    }
 }

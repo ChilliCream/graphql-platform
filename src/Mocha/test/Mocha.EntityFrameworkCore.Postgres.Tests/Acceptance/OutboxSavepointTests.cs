@@ -2,10 +2,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
-using Mocha.TestHelpers;
 using Mocha.Testing;
 using Mocha.Transport.InMemory;
-using Xunit.Sdk;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 
@@ -14,7 +12,6 @@ public sealed class OutboxSavepointTests(PostgresFixture fixture) : IClassFixtur
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    [Trait("KnownDefect", "B11")]
     public async Task Snapshot_Should_NotReportMessageAsCommitted_When_ItsWriteIsRolledBackToAnEarlierSavepoint(
         bool stageWithContext)
     {
@@ -64,14 +61,20 @@ public sealed class OutboxSavepointTests(PostgresFixture fixture) : IClassFixtur
         var observed = session.Snapshot();
 
         // assert
+        var unknown = Assert.Single(observed.Deliveries(MessageDeliveryKind.OutboxOutcomeUnknown));
         Assert.Equal(0, rows);
-        await KnownDefect.ExpectAsync<XunitException>("B11", () =>
-        {
-            Assert.Empty(observed.Deliveries(MessageDeliveryKind.OutboxCommitted));
-            Assert.Empty(observed.Published<OrderPlaced>());
-            return Task.CompletedTask;
-        });
+        Assert.Empty(observed.Deliveries(MessageDeliveryKind.OutboxCommitted));
+        Assert.Equal(
+            UnknownOutcome(unknown.MessageId),
+            Assert.Throws<MessageTrackingException>(observed.Published<OrderPlaced>)
+                .Headline());
     }
+
+    private static string UnknownOutcome(string? messageId)
+        => $"The outbox outcome of OrderPlaced {messageId} is unknown: the provider could not tell "
+            + "whether the transaction that staged the message wrote it, for example after a "
+            + "rollback to a savepoint. The tracker cannot say whether the message was published, "
+            + "sent or scheduled. Read the database to check for the message or its effect.";
 
     public sealed record OrderPlaced(int Id);
 

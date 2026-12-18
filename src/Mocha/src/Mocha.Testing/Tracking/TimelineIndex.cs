@@ -62,7 +62,8 @@ internal static class TimelineIndex
                 {
                     Delivery: MessageDeliveryKind.OutboxStaged
                         or MessageDeliveryKind.OutboxCommitted
-                        or MessageDeliveryKind.OutboxRolledBack,
+                        or MessageDeliveryKind.OutboxRolledBack
+                        or MessageDeliveryKind.OutboxOutcomeUnknown,
                     MessageId: { } id
                 })
             {
