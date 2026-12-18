@@ -17,9 +17,9 @@ internal static class HttpSourceDirectiveParser
             arguments.GetRequiredTemplate("baseUrl"))
         {
             Headers = arguments.GetHeaders(),
-            PathSegments = arguments.GetTemplate("pathSegments"),
-            QueryParams = arguments.GetTemplate("queryParams"),
-            IsSuccess = arguments.GetString("isSuccess"),
+            PathSegments = arguments.GetMap("pathSegments"),
+            QueryParams = arguments.GetMap("queryParams"),
+            IsSuccess = arguments.GetMap("isSuccess"),
             Errors = arguments.GetErrors()
         };
     }
