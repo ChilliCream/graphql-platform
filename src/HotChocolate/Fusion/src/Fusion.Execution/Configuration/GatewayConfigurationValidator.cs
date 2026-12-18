@@ -1,4 +1,5 @@
 #if !NITRO
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Metadata;
@@ -35,7 +36,9 @@ internal static class GatewayConfigurationValidator
                 foreach (var source in field.Sources)
                 {
                     if (source.Requirements is { } requirements
-                        && requirements.Fields.Any(UsesRouterMapping))
+                        && requirements.Fields
+                            .OfType<IValueSelectionNode>()
+                            .Any(OperationRequirement.UsesExtendedSyntax))
                     {
                         throw ThrowHelper.RequirementRequiresNitroRouter(
                             type.Name, field.Name, requirements.SchemaName);
@@ -47,20 +50,5 @@ internal static class GatewayConfigurationValidator
 
     private static string? GetMetadataString(DirectiveNode metadata, string argumentName)
         => (metadata.Arguments.FirstOrDefault(a => a.Name.Value == argumentName)?.Value as StringValueNode)?.Value;
-
-    private static bool UsesRouterMapping(IFieldSelectionMapSyntaxNode? node)
-    {
-        if (node is null)
-        {
-            return false;
-        }
-
-        return node.Kind is FieldSelectionMapSyntaxKind.FunctionCall
-                or FieldSelectionMapSyntaxKind.Lambda
-                or FieldSelectionMapSyntaxKind.CoalesceValueSelection
-                or FieldSelectionMapSyntaxKind.LiteralValueSelection
-            || node is PathNode { ContextName.Value: "context" }
-            || node.GetNodes().Any(UsesRouterMapping);
-    }
 }
 #endif
