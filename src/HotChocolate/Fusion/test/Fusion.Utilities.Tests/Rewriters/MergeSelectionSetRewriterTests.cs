@@ -4,7 +4,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Fusion.Rewriters;
 
-public class MergeSelectionSetRewriterTests
+public sealed class MergeSelectionSetRewriterTests
 {
     [Fact]
     public void Merge_Two_SelectionSets()

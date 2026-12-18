@@ -3,7 +3,7 @@ using Moq;
 
 namespace HotChocolate.Types.Relay;
 
-public class LegacyNodeIdSerializerTests
+public sealed class LegacyNodeIdSerializerTests
 {
     [Fact]
     public void Format_Empty_StringId()

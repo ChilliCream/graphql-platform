@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution.Types;
 
-public class OneOfDirectiveTests : FusionTestBase
+public sealed class OneOfDirectiveTests : FusionTestBase
 {
     [Fact]
     public void CreateSchema_With_Explicit_OneOf_Directive_Does_Not_Duplicate_Spec_Directives()

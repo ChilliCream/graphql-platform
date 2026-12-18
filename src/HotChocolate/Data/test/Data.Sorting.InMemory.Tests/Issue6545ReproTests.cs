@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Sorting;
 
-public class Issue6545ReproTests
+public sealed class Issue6545ReproTests
 {
     [Fact]
     public async Task ExecuteAsync_Should_Sort_When_ExpressionObjectFieldIsPassedAsVariable()

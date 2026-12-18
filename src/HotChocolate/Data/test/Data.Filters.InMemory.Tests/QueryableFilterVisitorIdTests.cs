@@ -3,7 +3,7 @@ using HotChocolate.Types.Relay;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilterVisitorIdTests : IClassFixture<SchemaCache>
+public sealed class QueryableFilterVisitorIdTests : IClassFixture<SchemaCache>
 {
     private static readonly Foo[] s_fooEntities =
     [

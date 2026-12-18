@@ -1,6 +1,6 @@
 namespace StrawberryShake.Serialization;
 
-public class UrlSerializerTests
+public sealed class UrlSerializerTests
 {
     private UrlSerializer Serializer { get; } = new();
     private UrlSerializer CustomSerializer { get; } = new("Abc");

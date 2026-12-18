@@ -3,7 +3,7 @@ using static HotChocolate.Language.Utf8GraphQLParser;
 
 namespace HotChocolate.Language.Visitors;
 
-public class SyntaxRewriterTests
+public sealed class SyntaxRewriterTests
 {
     [Fact]
     public void Rename_Field()

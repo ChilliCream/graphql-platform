@@ -7,7 +7,7 @@ using HotChocolate.Types.Descriptors.Configurations;
 
 namespace HotChocolate.Data.Tests;
 
-public class SortInputTypeTests : SortTestBase
+public sealed class SortInputTypeTests : SortTestBase
 {
     [Fact]
     public void SortInputType_DynamicName()

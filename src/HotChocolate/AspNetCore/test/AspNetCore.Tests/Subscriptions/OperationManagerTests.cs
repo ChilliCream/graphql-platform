@@ -8,7 +8,7 @@ using Moq;
 
 namespace HotChocolate.AspNetCore.Subscriptions;
 
-public class OperationManagerTests
+public sealed class OperationManagerTests
 {
     [Fact]
     public async Task Enqueue_On_Disposed_Manager()
@@ -360,7 +360,7 @@ public class OperationManagerTests
         public void Dispose() => WasDisposed = true;
     }
 
-    private class TestSocketSession : ISocketSession
+    private sealed class TestSocketSession : ISocketSession
     {
         public ISocketConnection Connection => throw new NotImplementedException();
 
@@ -374,7 +374,7 @@ public class OperationManagerTests
         }
     }
 
-    private class TestProtocolHandler : IProtocolHandler
+    private sealed class TestProtocolHandler : IProtocolHandler
     {
         public string Name => "Test";
 

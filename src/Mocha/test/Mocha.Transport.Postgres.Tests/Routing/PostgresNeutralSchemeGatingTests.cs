@@ -3,7 +3,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Routing;
 
-public class PostgresNeutralSchemeGatingTests
+public sealed class PostgresNeutralSchemeGatingTests
 {
     [Fact]
     public void NeutralScheme_Should_BeClaimed_When_TransportIsDefault()

@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Text.Json;
 
-public class ResultDocumentFieldTests
+public sealed class ResultDocumentFieldTests
 {
     [Fact]
     public void SetObjectValue_Should_PairSelectionsWithValues_When_ObjectIsAPropertyValue()

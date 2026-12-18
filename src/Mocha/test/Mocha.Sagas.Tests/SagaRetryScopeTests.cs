@@ -11,7 +11,7 @@ namespace Mocha.Sagas.Tests;
 /// Tests that a saga retried in-process resolves its store from the retry's own scope rather than
 /// reusing the store instance the failed attempt cached on the saga feature.
 /// </summary>
-public class SagaRetryScopeTests
+public sealed class SagaRetryScopeTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

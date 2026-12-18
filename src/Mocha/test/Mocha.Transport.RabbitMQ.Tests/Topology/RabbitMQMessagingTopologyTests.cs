@@ -3,7 +3,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Topology;
 
-public class RabbitMQMessagingTopologyTests
+public sealed class RabbitMQMessagingTopologyTests
 {
     [Fact]
     public void AddExchange_Should_CreateExchange_When_NameProvided()

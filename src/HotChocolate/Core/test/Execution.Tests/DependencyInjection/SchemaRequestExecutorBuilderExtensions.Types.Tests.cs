@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class SchemaRequestExecutorBuilderExtensionsTypesTests
+public sealed class SchemaRequestExecutorBuilderExtensionsTypesTests
 {
     [Fact]
     public async Task AddObjectType_TIsSchemaType()

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ObjectTypeTests
+public sealed class ObjectTypeTests
 {
     [Fact]
     public async Task GenerateSource_BatchDataLoader_MatchesSnapshot()

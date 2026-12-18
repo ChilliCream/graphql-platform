@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data;
 
-public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
+public sealed class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 {
     public TestData[] Data =>
     [

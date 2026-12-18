@@ -11,7 +11,7 @@ using static HotChocolate.AspNetCore.Tests.Utilities.TestServerExtensions;
 
 namespace HotChocolate.Transport.Http.Tests;
 
-public class GraphQLHttpClientTests : ServerTestBase
+public sealed class GraphQLHttpClientTests : ServerTestBase
 {
     /// <inheritdoc />
     public GraphQLHttpClientTests(TestServerFactory serverFactory) : base(serverFactory) { }
@@ -2268,7 +2268,8 @@ public class GraphQLHttpClientTests : ServerTestBase
         Assert.Equal("readTimeout", exception.ParamName);
     }
 
-    private class MockHttpMessageHandler(Stream responseStream, string contentType) : HttpMessageHandler
+    private sealed class MockHttpMessageHandler(Stream responseStream, string contentType)
+        : HttpMessageHandler
     {
         public MockHttpMessageHandler(string responseContent, string contentType)
             : this(new MemoryStream(Encoding.UTF8.GetBytes(responseContent)), contentType)
@@ -2288,7 +2289,8 @@ public class GraphQLHttpClientTests : ServerTestBase
         }
     }
 
-    private class CustomHttpClientHandler(HttpStatusCode? httpStatusCode = null) : HttpClientHandler
+    private sealed class CustomHttpClientHandler(HttpStatusCode? httpStatusCode = null)
+        : HttpClientHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,

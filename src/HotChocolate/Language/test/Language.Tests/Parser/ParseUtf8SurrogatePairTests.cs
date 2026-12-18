@@ -3,7 +3,7 @@ using Newtonsoft.Json;
 
 namespace HotChocolate.Language;
 
-public class ParseUtf8SurrogatePairTests
+public sealed class ParseUtf8SurrogatePairTests
 {
     [Fact]
     public void Handle_UTF8_Surrogate_Pairs_Correctly()

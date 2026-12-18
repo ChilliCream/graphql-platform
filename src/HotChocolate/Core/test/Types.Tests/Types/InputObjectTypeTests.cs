@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class InputObjectTypeTests : TypeTestBase
+public sealed class InputObjectTypeTests : TypeTestBase
 {
     [Fact]
     public void InputObjectType_DynamicName()

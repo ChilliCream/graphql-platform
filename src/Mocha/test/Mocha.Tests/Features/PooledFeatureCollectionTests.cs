@@ -2,7 +2,7 @@ using Mocha.Features;
 
 namespace Mocha.Tests.Features;
 
-public class PooledFeatureCollectionTests
+public sealed class PooledFeatureCollectionTests
 {
     [Fact]
     public void Initialize_Should_KeepCachedFeaturesInvisible_When_CollectionIsReused()

@@ -3,7 +3,7 @@ using CookieCrumble.Xunit3.Attributes;
 
 namespace HotChocolate.AspNetCore.Parsers;
 
-public class FileMapReaderTests
+public sealed class FileMapReaderTests
 {
     [Fact]
     public void Read_Should_ReturnPathsByFileKey_When_MapHasMaxFileKeys()

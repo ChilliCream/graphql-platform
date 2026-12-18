@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class SchemaParserTests
+public sealed class SchemaParserTests
 {
     [Fact]
     public void ParserSimpleObjectType()

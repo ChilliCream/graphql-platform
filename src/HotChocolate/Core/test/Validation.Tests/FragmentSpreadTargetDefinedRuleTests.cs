@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Validation;
 
-public class FragmentSpreadTargetDefinedRuleTests
+public sealed class FragmentSpreadTargetDefinedRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FragmentSpreadTargetDefinedRuleTests()

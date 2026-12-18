@@ -6,7 +6,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Outbox;
 
-public class OutboxIntegrationTests
+public sealed class OutboxIntegrationTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

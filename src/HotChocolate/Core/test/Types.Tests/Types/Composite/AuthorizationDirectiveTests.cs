@@ -440,7 +440,7 @@ public static class AuthorizationDirectiveTests
 
     private static class AuthTypes
     {
-        public class Query
+        public sealed class Query
         {
             [Authenticated]
             public string? Field() => null;
@@ -461,10 +461,10 @@ public static class AuthorizationDirectiveTests
             string? Name { get; }
         }
 
-        public class ThingType : InterfaceType<IThing>;
+        public sealed class ThingType : InterfaceType<IThing>;
 
         [Authenticated]
-        public class Impl : IThing
+        public sealed class Impl : IThing
         {
             [Authenticated]
             public string? Name => null;
@@ -477,7 +477,7 @@ public static class AuthorizationDirectiveTests
         }
 
         [Authenticated]
-        public class CustomType : StringType
+        public sealed class CustomType : StringType
         {
             public CustomType()
                 : base("Custom")
@@ -488,7 +488,7 @@ public static class AuthorizationDirectiveTests
 
     private static class ScopesTypes
     {
-        public class Query
+        public sealed class Query
         {
             [RequiresScopes("write", "read")]
             [RequiresScopes("admin")]
@@ -512,11 +512,11 @@ public static class AuthorizationDirectiveTests
             string? Name { get; }
         }
 
-        public class ThingType : InterfaceType<IThing>;
+        public sealed class ThingType : InterfaceType<IThing>;
 
         [RequiresScopes("write", "read")]
         [RequiresScopes("admin")]
-        public class Impl : IThing
+        public sealed class Impl : IThing
         {
             [RequiresScopes("write", "read")]
             [RequiresScopes("admin")]
@@ -532,7 +532,7 @@ public static class AuthorizationDirectiveTests
 
         [RequiresScopes("write", "read")]
         [RequiresScopes("admin")]
-        public class CustomType : StringType
+        public sealed class CustomType : StringType
         {
             public CustomType()
                 : base("Custom")
@@ -543,7 +543,7 @@ public static class AuthorizationDirectiveTests
 
     private static class PolTypes
     {
-        public class Query
+        public sealed class Query
         {
             [Policy("p2", "p1")]
             [Policy("p3")]
@@ -567,11 +567,11 @@ public static class AuthorizationDirectiveTests
             string? Name { get; }
         }
 
-        public class ThingType : InterfaceType<IThing>;
+        public sealed class ThingType : InterfaceType<IThing>;
 
         [Policy("p2", "p1")]
         [Policy("p3")]
-        public class Impl : IThing
+        public sealed class Impl : IThing
         {
             [Policy("p2", "p1")]
             [Policy("p3")]
@@ -587,7 +587,7 @@ public static class AuthorizationDirectiveTests
 
         [Policy("p2", "p1")]
         [Policy("p3")]
-        public class CustomType : StringType
+        public sealed class CustomType : StringType
         {
             public CustomType()
                 : base("Custom")

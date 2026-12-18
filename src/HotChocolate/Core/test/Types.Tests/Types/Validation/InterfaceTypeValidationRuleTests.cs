@@ -2,7 +2,7 @@ using HotChocolate.Configuration.Validation;
 
 namespace HotChocolate.Types.Validation;
 
-public class InterfaceTypeValidationRuleTests : TypeValidationTestBase
+public sealed class InterfaceTypeValidationRuleTests : TypeValidationTestBase
 {
     [Fact]
     public void RejectInterfaceTypeWithoutFields()

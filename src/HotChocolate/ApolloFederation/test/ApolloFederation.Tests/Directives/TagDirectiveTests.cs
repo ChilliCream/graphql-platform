@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class TagDirectiveTests
+public sealed class TagDirectiveTests
 {
     [Fact]
     public async Task Tag_InApolloFederationMode_ExcludesDirectiveDefinitionLocation()

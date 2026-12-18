@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class InputFieldDescriptorTests
+public sealed class InputFieldDescriptorTests
     : DescriptorTestBase
 {
     [Fact]

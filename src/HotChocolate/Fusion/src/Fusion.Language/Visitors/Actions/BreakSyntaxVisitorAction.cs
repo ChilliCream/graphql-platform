@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Language;
 
-internal class BreakSyntaxVisitorAction : ISyntaxVisitorAction
+internal sealed class BreakSyntaxVisitorAction : ISyntaxVisitorAction
 {
     public SyntaxVisitorActionKind Kind => SyntaxVisitorActionKind.Break;
 }

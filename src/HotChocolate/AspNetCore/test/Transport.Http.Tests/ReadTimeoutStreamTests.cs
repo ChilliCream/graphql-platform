@@ -1,6 +1,6 @@
 namespace HotChocolate.Transport.Http;
 
-public class ReadTimeoutStreamTests
+public sealed class ReadTimeoutStreamTests
 {
     [Fact]
     public async Task ReadAsync_Should_ThrowTimeoutException_When_ReadStallsLongerThanTimeout()

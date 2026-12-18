@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation.Extensions;
 
-public class HotChocolateValidationBuilderExtensionsTests
+public sealed class HotChocolateValidationBuilderExtensionsTests
 {
     [Fact]
     public void AddMaxExecutionDepthRule1_Builder_Is_Null()

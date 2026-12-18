@@ -2,7 +2,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace GreenDonut;
 
-internal class BatchPooledObjectPolicy<TKey>
+internal sealed class BatchPooledObjectPolicy<TKey>
     : PooledObjectPolicy<Batch<TKey>>
     where TKey : notnull
 {

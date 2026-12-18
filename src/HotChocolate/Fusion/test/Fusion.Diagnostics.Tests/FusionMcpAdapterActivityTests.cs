@@ -15,7 +15,7 @@ using static HotChocolate.Fusion.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Fusion.Diagnostics;
 
 [Collection("Instrumentation")]
-public partial class FusionMcpAdapterActivityTests : FusionTestBase
+public sealed partial class FusionMcpAdapterActivityTests : FusionTestBase
 {
     [Fact]
     public async Task Mcp_CallTool()
