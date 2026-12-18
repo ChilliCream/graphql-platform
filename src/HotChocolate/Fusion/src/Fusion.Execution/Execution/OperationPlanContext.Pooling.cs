@@ -17,6 +17,8 @@ public sealed partial class OperationPlanContext
     private CancellationTokenSource _engineCancellationSource = new();
     private ConditionFlags _activeDeliveryGroups;
     private ConditionFlags _runningIncrementalPlans;
+    private ConditionFlags _invalidConditions;
+    private IVariableValueCollection? _nullConditionVariables;
 
     internal OperationPlanContext(
         INodeIdParser nodeIdParser,
@@ -80,7 +82,10 @@ public sealed partial class OperationPlanContext
                 break;
         }
 
-        IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlags(variables);
+        IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlags(
+            variables,
+            out var invalidConditions);
+
         DeferConditionFlags = operationPlan.Operation.CreateDeferConditionFlags(variables);
         _collectTelemetry = requestContext.CollectOperationPlanTelemetry();
         _clientScope ??= requestContext.CreateClientScope();
@@ -103,9 +108,35 @@ public sealed partial class OperationPlanContext
 
         _executionState.Initialize(_collectTelemetry, cancellationTokenSource);
 
+        if (invalidConditions.Word0 != 0 || invalidConditions.Overflow is not null)
+        {
+            InitializeInvalidConditions(operationPlan.Operation, variables, invalidConditions);
+        }
+
         var maxNodeId = operationPlan.MaxNodeId;
         EnsureNodeArrayCapacity(maxNodeId);
         _activeNodeSlotCount = maxNodeId + 1;
+    }
+
+    private void InitializeInvalidConditions(
+        Operation operation,
+        IVariableValueCollection variables,
+        ConditionFlags invalidConditions)
+    {
+        _invalidConditions = invalidConditions;
+        _nullConditionVariables = variables;
+
+        // The source schemas never receive the null, the excluding value takes its place.
+        Variables = operation.ReplaceNullConditionVariables(variables);
+
+        // The null of a root selection set condition fails the whole request, so nothing runs.
+        if (operation.GetInvalidConditionIndex(
+                operation.RootSelectionSet,
+                IncludeConditionFlags,
+                invalidConditions) >= 0)
+        {
+            _executionState.CancelProcessing();
+        }
     }
 
     /// <summary>
@@ -212,6 +243,8 @@ public sealed partial class OperationPlanContext
         DeferConditionFlags = default;
         _activeDeliveryGroups = default;
         _runningIncrementalPlans = default;
+        _invalidConditions = default;
+        _nullConditionVariables = null;
         // if a custom scope is used we cannot reuse it and have to null it.
         if (_clientScope is not DefaultSourceSchemaClientScope)
         {

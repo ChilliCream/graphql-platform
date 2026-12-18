@@ -6,6 +6,7 @@ using HotChocolate.Execution;
 using HotChocolate.Features;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
+using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
@@ -26,6 +27,7 @@ public sealed class Operation : IOperation
     private readonly bool _hasIncrementalParts;
     private object[] _elementsById;
     private int _lastId;
+    private Dictionary<string, bool>? _excludingConditionValues;
 
     internal Operation(
         string id,
@@ -356,6 +358,245 @@ public sealed class Operation : IOperation
     }
 
     /// <summary>
+    /// Creates the include condition flags for the specified variable values. A condition whose
+    /// variable holds an explicit null is not included and is set in
+    /// <paramref name="invalidConditions"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal ConditionFlags CreateIncludeConditionFlags(
+        IVariableValueCollection variables,
+        out ConditionFlags invalidConditions)
+    {
+        try
+        {
+            invalidConditions = default;
+            return CreateIncludeConditionFlags(variables);
+        }
+        catch (InvalidOperationException) when (HasNullConditionVariable(variables))
+        {
+            return CreateIncludeConditionFlagsWithNullConditions(variables, out invalidConditions);
+        }
+    }
+
+    /// <summary>
+    /// Gets whether the variable of any include condition holds an explicit null
+    /// in <paramref name="variables"/>.
+    /// </summary>
+    internal bool HasNullConditionVariable(IVariableValueCollection variables)
+    {
+        foreach (var includeCondition in _includeConditions)
+        {
+            if (HasNullVariable(includeCondition, variables))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private ConditionFlags CreateIncludeConditionFlagsWithNullConditions(
+        IVariableValueCollection variables,
+        out ConditionFlags invalidConditions)
+    {
+        var overflow = HasWideIncludeFlags
+            ? new ulong[(_includeConditions.Count - 1) >> 6]
+            : null;
+        var index = 0;
+        var word0 = 0ul;
+        var invalid = default(PathIncludeFlagsBuilder);
+
+        foreach (var includeCondition in _includeConditions)
+        {
+            if (IsIncluded(includeCondition, variables, out var isInvalid))
+            {
+                if (index < 64)
+                {
+                    word0 |= 1ul << index;
+                }
+                else
+                {
+                    overflow![(index >> 6) - 1] |= 1ul << (index & 63);
+                }
+            }
+
+            if (isInvalid)
+            {
+                invalid = invalid.Add(index);
+            }
+
+            index++;
+        }
+
+        invalidConditions = new ConditionFlags(invalid.Word0, invalid.Overflow);
+        return new ConditionFlags(word0, overflow);
+    }
+
+    // @skip is evaluated before @include, so a @skip that is true excludes the selection
+    // without reading the @include variable.
+    private static bool IsIncluded(
+        IncludeCondition condition,
+        IVariableValueCollection variables,
+        out bool isInvalid)
+    {
+        isInvalid = false;
+
+        if (condition.Skip is { } skip)
+        {
+            if (variables.TryGetValue<NullValueNode>(skip, out _))
+            {
+                isInvalid = true;
+                return false;
+            }
+
+            if (variables.TryGetValue<BooleanValueNode>(skip, out var skipValue) && skipValue.Value)
+            {
+                return false;
+            }
+        }
+
+        if (condition.Include is { } include && variables.TryGetValue<NullValueNode>(include, out _))
+        {
+            isInvalid = true;
+            return false;
+        }
+
+        return condition.IsIncluded(variables);
+    }
+
+    private static bool HasNullVariable(IncludeCondition condition, IVariableValueCollection variables)
+        => (condition.Skip is { } skip && variables.TryGetValue<NullValueNode>(skip, out _))
+            || (condition.Include is { } include && variables.TryGetValue<NullValueNode>(include, out _));
+
+    /// <summary>
+    /// Gets the index of the first invalid condition that a selection of
+    /// <paramref name="selectionSet"/> carries, or -1 if there is none. A selection whose other
+    /// path conditions are not all included is never evaluated and does not count.
+    /// </summary>
+    internal int GetInvalidConditionIndex(
+        SelectionSet selectionSet,
+        ConditionFlags includeConditions,
+        ConditionFlags invalidConditions)
+    {
+        for (var index = 0; index < _includeConditions.Count; index++)
+        {
+            if (!IsSet(invalidConditions, index))
+            {
+                continue;
+            }
+
+            foreach (var selection in selectionSet.Selections)
+            {
+                foreach (var syntaxNode in selection.SyntaxNodes)
+                {
+                    if (IsSet(syntaxNode.PathConditionFlags, index)
+                        && AreOthersIncluded(syntaxNode.PathConditionFlags, includeConditions, invalidConditions))
+                    {
+                        return index;
+                    }
+                }
+            }
+        }
+
+        return -1;
+
+        static bool AreOthersIncluded(ConditionFlags path, ConditionFlags included, ConditionFlags invalid)
+        {
+            if ((path.Word0 & ~invalid.Word0 & ~included.Word0) != 0)
+            {
+                return false;
+            }
+
+            if (path.Overflow is { } overflow)
+            {
+                for (var i = 0; i < overflow.Length; i++)
+                {
+                    if ((overflow[i] & ~Word(invalid.Overflow, i) & ~Word(included.Overflow, i)) != 0)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        static ulong Word(ulong[]? words, int index)
+            => words is not null && index < words.Length ? words[index] : 0;
+
+        static bool IsSet(ConditionFlags flags, int index)
+            => index < 64
+                ? (flags.Word0 & (1ul << index)) != 0
+                : flags.Overflow is { } overflow
+                    && (index >> 6) - 1 < overflow.Length
+                    && (overflow[(index >> 6) - 1] & (1ul << (index & 63))) != 0;
+    }
+
+    /// <summary>
+    /// Gets the directive name and the variable name of the include condition at
+    /// <paramref name="index"/> whose variable holds an explicit null in
+    /// <paramref name="variables"/>.
+    /// </summary>
+    internal (string Directive, string Variable) GetNullConditionVariable(
+        int index,
+        IVariableValueCollection variables)
+    {
+        var condition = _includeConditions[index];
+
+        return condition.Skip is { } skip && variables.TryGetValue<NullValueNode>(skip, out _)
+            ? (DirectiveNames.Skip.Name, skip)
+            : (DirectiveNames.Include.Name, condition.Include!);
+    }
+
+    /// <summary>
+    /// Replaces every explicit null of a variable that the operation uses only as the condition
+    /// of <c>@include</c> or only as the condition of <c>@skip</c> with the value that excludes
+    /// the selection.
+    /// </summary>
+    internal IVariableValueCollection ReplaceNullConditionVariables(IVariableValueCollection variables)
+    {
+        var excludingValues = _excludingConditionValues ??= CollectExcludingConditionValues();
+        var values = new Dictionary<string, VariableValue>();
+
+        foreach (var variable in variables)
+        {
+            values[variable.Name] = variable.Value is NullValueNode
+                && excludingValues.TryGetValue(variable.Name, out var excluding)
+                    ? new VariableValue(
+                        variable.Name,
+                        variable.Type,
+                        excluding ? BooleanValueNode.True : BooleanValueNode.False)
+                    : variable;
+        }
+
+        return new VariableValueCollection(values);
+    }
+
+    private Dictionary<string, bool> CollectExcludingConditionValues()
+    {
+        var usages = new Dictionary<string, ConditionVariableUsage>();
+        ConditionVariableWalker.Instance.Visit(Definition.SelectionSet, usages);
+
+        var excludingValues = new Dictionary<string, bool>();
+
+        foreach (var (name, usage) in usages)
+        {
+            switch (usage)
+            {
+                case ConditionVariableUsage.Include:
+                    excludingValues.Add(name, false);
+                    break;
+
+                case ConditionVariableUsage.Skip:
+                    excludingValues.Add(name, true);
+                    break;
+            }
+        }
+
+        return excludingValues;
+    }
+
+    /// <summary>
     /// Creates the defer condition flags for the specified variable values.
     /// </summary>
     public ConditionFlags CreateDeferConditionFlags(IVariableValueCollection variables)
@@ -393,4 +634,60 @@ public sealed class Operation : IOperation
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal SelectionSet GetSelectionSetById(int id)
         => Unsafe.As<SelectionSet>(Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_elementsById), id));
+
+    [Flags]
+    private enum ConditionVariableUsage
+    {
+        Include = 1,
+        Skip = 2,
+        Other = 4
+    }
+
+    private sealed class ConditionVariableWalker : SyntaxWalker<Dictionary<string, ConditionVariableUsage>>
+    {
+        public static readonly ConditionVariableWalker Instance = new();
+
+        private ConditionVariableWalker()
+            : base(new SyntaxVisitorOptions { VisitDirectives = true, VisitArguments = true })
+        {
+        }
+
+        protected override ISyntaxVisitorAction Enter(
+            DirectiveNode node,
+            Dictionary<string, ConditionVariableUsage> context)
+        {
+            if (node.Arguments is [{ Value: VariableNode variable }])
+            {
+                var name = node.Name.Value;
+
+                if (name.Equals(DirectiveNames.Include.Name, StringComparison.Ordinal))
+                {
+                    Add(context, variable.Name.Value, ConditionVariableUsage.Include);
+                    return Skip;
+                }
+
+                if (name.Equals(DirectiveNames.Skip.Name, StringComparison.Ordinal))
+                {
+                    Add(context, variable.Name.Value, ConditionVariableUsage.Skip);
+                    return Skip;
+                }
+            }
+
+            return base.Enter(node, context);
+        }
+
+        protected override ISyntaxVisitorAction Enter(
+            VariableNode node,
+            Dictionary<string, ConditionVariableUsage> context)
+        {
+            Add(context, node.Name.Value, ConditionVariableUsage.Other);
+            return base.Enter(node, context);
+        }
+
+        private static void Add(
+            Dictionary<string, ConditionVariableUsage> usages,
+            string name,
+            ConditionVariableUsage usage)
+            => usages[name] = usages.GetValueOrDefault(name) | usage;
+    }
 }
