@@ -135,6 +135,9 @@ internal static class ThrowHelper
             FusionExecutionResources.OperationBatchExecutionNode_MissingBatchResult,
             operationId));
 
+    public static InvalidOperationException NodeFieldPlanStepExpected(int stepId)
+        => new($"Expected a node field plan step with ID {stepId}.");
+
     public static InvalidOperationException NodeLookupNotFound(string typeName)
         => new(string.Format(
             FusionExecutionResources.PlanQueue_NodeLookupNotFound,
