@@ -3,7 +3,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQHandlerClaimTests
+public sealed class RabbitMQHandlerClaimTests
 {
     [Fact]
     public void Handler_Should_CreateEndpoint_When_Called()

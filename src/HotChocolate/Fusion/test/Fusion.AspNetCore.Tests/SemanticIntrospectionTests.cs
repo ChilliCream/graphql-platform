@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotChocolate.Fusion;
 
-public class SemanticIntrospectionTests : FusionTestBase
+public sealed class SemanticIntrospectionTests : FusionTestBase
 {
     [Fact]
     public async Task Search_Should_ReturnResults_When_QueryMatchesFieldName()

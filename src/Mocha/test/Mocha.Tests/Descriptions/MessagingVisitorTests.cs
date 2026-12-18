@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Descriptions;
 
-public class MessagingVisitorTests
+public sealed class MessagingVisitorTests
 {
     [Fact]
     public void Visitor_Should_CallEnterAndLeaveRuntime_When_Visiting()

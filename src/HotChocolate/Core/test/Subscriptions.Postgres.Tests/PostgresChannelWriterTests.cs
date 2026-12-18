@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace HotChocolate.Subscriptions.Postgres;
 
-public class PostgresChannelWriterTests
+public sealed class PostgresChannelWriterTests
     : IAsyncLifetime
 {
     private readonly PostgreSqlResource _resource;

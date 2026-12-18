@@ -5,7 +5,7 @@ using Raven.Client.Documents.Session;
 
 namespace HotChocolate.Data;
 
-public class RavenOffsetPagingProviderTests
+public sealed class RavenOffsetPagingProviderTests
 {
     [Theory]
     [InlineData(nameof(RavenQueryable), true)]

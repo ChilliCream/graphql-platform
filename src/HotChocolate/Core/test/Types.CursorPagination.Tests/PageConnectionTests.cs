@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class PageConnectionTests
+public sealed class PageConnectionTests
 {
     [Fact]
     public void ImplicitConversion_Should_WrapPage_When_ConvertingPageToConnection()

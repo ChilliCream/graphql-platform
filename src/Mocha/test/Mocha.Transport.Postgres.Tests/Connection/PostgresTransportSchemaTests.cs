@@ -5,7 +5,7 @@ using Npgsql;
 namespace Mocha.Transport.Postgres.Tests.Connection;
 
 [Collection("Postgres")]
-public class PostgresTransportSchemaTests(PostgresFixture fixture)
+public sealed class PostgresTransportSchemaTests(PostgresFixture fixture)
 {
     private readonly PostgresSchemaOptions _schemaOptions = new() { Schema = "messaging" };
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;

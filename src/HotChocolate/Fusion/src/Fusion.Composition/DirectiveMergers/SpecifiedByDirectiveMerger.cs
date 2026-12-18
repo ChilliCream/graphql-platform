@@ -10,7 +10,7 @@ using DirectiveNames = HotChocolate.Fusion.WellKnownDirectiveNames;
 
 namespace HotChocolate.Fusion.DirectiveMergers;
 
-internal class SpecifiedByDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
+internal sealed class SpecifiedByDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
     : DirectiveMergerBase(mergeBehavior)
 {
     public override string DirectiveName => DirectiveNames.SpecifiedBy;

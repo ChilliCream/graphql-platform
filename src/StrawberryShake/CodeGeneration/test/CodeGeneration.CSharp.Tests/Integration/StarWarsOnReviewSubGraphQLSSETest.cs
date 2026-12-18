@@ -7,7 +7,7 @@ using static HotChocolate.StarWars.Types.Subscriptions;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsOnReviewSubGraphQLSSE;
 
-public class StarWarsOnReviewSubGraphQLSSETest : ServerTestBase
+public sealed class StarWarsOnReviewSubGraphQLSSETest : ServerTestBase
 {
     public StarWarsOnReviewSubGraphQLSSETest(TestServerFactory serverFactory) : base(serverFactory)
     {

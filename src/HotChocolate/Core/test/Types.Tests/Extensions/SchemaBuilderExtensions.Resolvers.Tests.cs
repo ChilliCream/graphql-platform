@@ -4,7 +4,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate;
 
-public class SchemaBuilderExtensionsResolversTests
+public sealed class SchemaBuilderExtensionsResolversTests
 {
     [Fact]
     public void AddResolverContextObject_BuilderIsNull_ArgNullExcept()

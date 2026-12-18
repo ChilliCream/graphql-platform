@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class NumberTokenReaderTests
+public sealed class NumberTokenReaderTests
 {
     [InlineData("1234.123", true)]
     [InlineData("-1234.123", true)]

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class Utf8SyntaxWriterTests
+public sealed class Utf8SyntaxWriterTests
 {
     [Fact]
     public void Write_Should_EmitUnicodeEscapes_When_ValueCarriesOtherControlCharacters()

@@ -9,7 +9,7 @@ using static ChilliCream.Nitro.CommandLine.Configuration.WellKnownClaims;
 
 namespace ChilliCream.Nitro.CommandLine.Services.Sessions;
 
-internal class SessionService : ISessionService
+internal sealed class SessionService : ISessionService
 {
     private readonly IConfigurationService _configurationService;
     private readonly IBrowserLauncher _browserLauncher;

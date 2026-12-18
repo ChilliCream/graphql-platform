@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class WrongAuthorizationAttributeAnalyzerTests
+public sealed class WrongAuthorizationAttributeAnalyzerTests
 {
     [Fact]
     public async Task HotChocolate_AuthorizeAttribute_On_Class_NoError()

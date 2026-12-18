@@ -4,7 +4,7 @@ using HotChocolate.Execution;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableFilterVisitorBooleanTests(SchemaCache cache)
+public sealed class QueryableFilterVisitorBooleanTests(SchemaCache cache)
 {
     private static readonly Foo[] s_fooEntities =
     [

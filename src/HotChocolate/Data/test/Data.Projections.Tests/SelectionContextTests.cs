@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class SelectionContextTests
+public sealed class SelectionContextTests
 {
     [Fact]
     public async Task GetFields_Should_ReturnAllTheSelectedFields()

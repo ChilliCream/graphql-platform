@@ -3,7 +3,7 @@ using HotChocolate.AspNetCore.Parsers;
 
 namespace HotChocolate.AspNetCore.Serialization;
 
-public class VariablePathTests
+public sealed class VariablePathTests
 {
     [Fact]
     public void PathHasNoFields()

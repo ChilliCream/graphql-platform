@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class WebSocketClientBuilderExtensionsTests
+public sealed class WebSocketClientBuilderExtensionsTests
 {
     [Fact]
     public void ConfigureWebSocketClient_NonNullArgs_ConfigureClient()

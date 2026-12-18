@@ -7,7 +7,7 @@ using Npgsql;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class ReconnectionResilienceTests
+public sealed class ReconnectionResilienceTests
 {
     private readonly PostgresFixture _fixture;
 

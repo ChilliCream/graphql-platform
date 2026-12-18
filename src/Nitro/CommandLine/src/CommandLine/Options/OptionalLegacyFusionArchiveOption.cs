@@ -1,6 +1,6 @@
 namespace ChilliCream.Nitro.CommandLine;
 
-internal class OptionalLegacyFusionArchiveFileOption : Option<string>
+internal sealed class OptionalLegacyFusionArchiveFileOption : Option<string>
 {
     public const string OptionName = "--legacy-v1-archive";
 

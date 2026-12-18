@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Caching.Tests;
 
-public class CacheControlTypeInterceptorTests
+public sealed class CacheControlTypeInterceptorTests
 {
     [Fact]
     public async Task QueryFields_ApplyDefaults()

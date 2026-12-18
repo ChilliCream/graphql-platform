@@ -4,7 +4,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresTransportTests
+public sealed class PostgresTransportTests
 {
     [Fact]
     public void Schema_Should_BePostgres_When_TransportCreated()

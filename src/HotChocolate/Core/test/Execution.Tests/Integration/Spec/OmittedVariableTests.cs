@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Integration.Spec;
 
-public class OmittedVariableTests
+public sealed class OmittedVariableTests
 {
     [Theory]
     [InlineData("query($v: String) { result: field(input: { value: $v }) }")]

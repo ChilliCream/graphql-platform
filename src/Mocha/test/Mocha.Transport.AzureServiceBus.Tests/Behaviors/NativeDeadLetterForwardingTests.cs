@@ -6,7 +6,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 namespace Mocha.Transport.AzureServiceBus.Tests.Behaviors;
 
 [Collection("AzureServiceBus")]
-public class NativeDeadLetterForwardingTests
+public sealed class NativeDeadLetterForwardingTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
     private readonly AzureServiceBusFixture _fixture;

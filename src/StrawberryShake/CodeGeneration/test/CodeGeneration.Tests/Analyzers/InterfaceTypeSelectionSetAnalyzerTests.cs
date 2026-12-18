@@ -5,7 +5,7 @@ using HotChocolate.Language;
 
 namespace StrawberryShake.CodeGeneration.Analyzers;
 
-public class InterfaceTypeSelectionSetAnalyzerTests
+public sealed class InterfaceTypeSelectionSetAnalyzerTests
 {
     [Fact]
     public async Task Interface_With_Default_Names_One_Models()

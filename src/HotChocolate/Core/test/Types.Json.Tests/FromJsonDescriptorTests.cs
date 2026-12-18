@@ -5,7 +5,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class FromJsonDescriptorTests
+public sealed class FromJsonDescriptorTests
 {
     [Fact]
     public async Task MapField()

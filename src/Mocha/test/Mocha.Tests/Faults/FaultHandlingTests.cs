@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class FaultHandlingTests
+public sealed class FaultHandlingTests
 {
     [Fact]
     public async Task PublishEvent_Should_NotCrashRuntime_When_HandlerThrows()

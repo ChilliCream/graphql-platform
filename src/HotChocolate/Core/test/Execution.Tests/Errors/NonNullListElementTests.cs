@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class NonNullListElementTests
+public sealed class NonNullListElementTests
 {
     [Fact]
     public async Task Execute_Should_ReturnNullElement_When_ElementTypeIsNullable()

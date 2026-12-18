@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class Issue5449Tests
+public sealed class Issue5449Tests
 {
     [Fact]
     public async Task UseProjection_Should_Keep_Entity_Service_Injection()

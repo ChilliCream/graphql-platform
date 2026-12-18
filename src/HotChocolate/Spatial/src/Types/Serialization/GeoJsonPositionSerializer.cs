@@ -6,7 +6,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial.Serialization;
 
-internal class GeoJsonPositionSerializer : GeoJsonSerializerBase<Coordinate>
+internal sealed class GeoJsonPositionSerializer : GeoJsonSerializerBase<Coordinate>
 {
     public override bool IsValueCompatible(IType type, IValueNode valueLiteral)
     {

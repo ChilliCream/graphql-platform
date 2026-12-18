@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeAttributeTests
+public sealed class ObjectTypeAttributeTests
     : TypeTestBase
 {
     [Fact]

@@ -5,7 +5,7 @@ using MongoDB.Bson;
 
 namespace HotChocolate.Types;
 
-public class ObjectIdTypeTests
+public sealed class ObjectIdTypeTests
 {
     [Fact]
     public async Task Should_MapObjectIdToScalar()

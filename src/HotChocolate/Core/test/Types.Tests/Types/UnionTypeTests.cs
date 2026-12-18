@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class UnionTypeTests
+public sealed class UnionTypeTests
     : TypeTestBase
 {
     [Fact]

@@ -6,7 +6,7 @@ using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilterVisitorInterfacesTests : IClassFixture<SchemaCache>
+public sealed class QueryableFilterVisitorInterfacesTests : IClassFixture<SchemaCache>
 {
     private static readonly BarInterface[] s_barEntities =
     [
