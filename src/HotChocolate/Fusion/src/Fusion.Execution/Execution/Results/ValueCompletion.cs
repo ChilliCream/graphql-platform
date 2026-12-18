@@ -120,6 +120,7 @@ internal sealed class ValueCompletion
 
                 if (resultSelectionSet.TryMapSourceResponseName(
                     property,
+                    objectContext.SelectionSet?.Type,
                     out var responseNameMapping))
                 {
                     if (!objectContext.TryGetProperty(
@@ -168,7 +169,9 @@ internal sealed class ValueCompletion
                 ErrorTrie? errorTrieForResponseName = null;
                 errorTrie?.TryGetValue(sourceResponseName, out errorTrieForResponseName);
 
-                var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
+                var childSet = resultSelectionSet.TryGetChild(
+                    selection.ResponseName,
+                    objectContext.SelectionSet?.Type);
                 if (!TryCompleteValue(
                         propertyValueSnapshot,
                         resultField,
@@ -239,7 +242,9 @@ internal sealed class ValueCompletion
                 ErrorTrie? errorTrieForResponseName = null;
                 errorTrie?.TryGetValue(selection.ResponseName, out errorTrieForResponseName);
 
-                var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
+                var childSet = resultSelectionSet.TryGetChild(
+                    selection.ResponseName,
+                    objectContext.SelectionSet?.Type);
                 if (!TryCompleteValue(
                         propertyValueSnapshot,
                         resultField,
@@ -757,7 +762,10 @@ internal sealed class ValueCompletion
         bool TryGetFieldErrorTrie(string responseName, [NotNullWhen(true)] out ErrorTrie? fieldErrorTrie)
         {
             if (resultSelectionSet.HasSourceResponseNameMappings
-                && resultSelectionSet.TryMapResponseName(responseName, out var mapping))
+                && resultSelectionSet.TryMapResponseName(
+                    responseName,
+                    objectContext.SelectionSet?.Type,
+                    out var mapping))
             {
                 responseName = mapping.SourceResponseName;
             }
@@ -790,7 +798,9 @@ internal sealed class ValueCompletion
             }
 
             var selection = fieldResult.AssertSelection();
-            var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
+            var childSet = resultSelectionSet.TryGetChild(
+                selection.ResponseName,
+                target.SelectionSet?.Type);
 
             if (!TryCompleteValue(
                     source,
@@ -1737,6 +1747,7 @@ TryCompleteList_MoveNext:
 
             if (resultSelectionSet.TryMapSourceResponseName(
                 property,
+                objectType,
                 out var responseNameMapping))
             {
                 if (!objectContext.TryGetProperty(

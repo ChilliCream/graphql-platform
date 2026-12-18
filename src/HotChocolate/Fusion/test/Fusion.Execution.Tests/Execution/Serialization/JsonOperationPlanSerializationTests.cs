@@ -1204,6 +1204,53 @@ public sealed class JsonOperationPlanSerializationTests : FusionTestBase
     }
 
     [Fact]
+    public void Parse_Should_MergeApplicableChildren_When_PlanContainsOverlappingFragments()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: content
+            type Query { content: Content }
+            interface Content { detail: Detail }
+            type Article implements Content { detail: Detail }
+            type Video implements Content { detail: Detail }
+            type Detail @shareable { id: ID! title: String duration: Int }
+            """,
+            """
+            # name: metadata
+            type Query { metadata: Detail }
+            type Detail @shareable { id: ID! title: String duration: Int }
+            """);
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              content {
+                detail { id }
+                ... on Article { detail { title } }
+                ... on Video { detail { duration } }
+              }
+            }
+            """);
+        var article = schema.Types.GetType<FusionObjectTypeDefinition>("Article");
+        var video = schema.Types.GetType<FusionObjectTypeDefinition>("Video");
+
+        // act
+        var (_, parsedPlan) = RoundTrip(schema, plan);
+
+        // assert
+        foreach (var candidate in new[] { plan, parsedPlan })
+        {
+            var node = Assert.Single(candidate.AllNodes.OfType<OperationExecutionNode>());
+            var content = node.ResultSelectionSet.TryGetChild("content")!;
+            var articleDetail = content.TryGetChild("detail", article);
+            var videoDetail = content.TryGetChild("detail", video);
+            Assert.Equal(["id", "title"], articleDetail!.ResponseNames.ToArray());
+            Assert.Equal(["id", "duration"], videoDetail!.ResponseNames.ToArray());
+        }
+    }
+
+    [Fact]
     public void Parse_Should_PreserveSourceResponseNameMapping_When_PlanIsRoundTripped()
     {
         // arrange

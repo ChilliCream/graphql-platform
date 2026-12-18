@@ -19,14 +19,18 @@ response:
     {
       "data": {
         "item": {
-          "details": {
-            "title": null,
-            "price": 123,
-            "author": null
-          }
+          "details": null
         }
       },
       "errors": [
+        {
+          "message": "Unexpected Execution Error",
+          "path": [
+            "item",
+            "details",
+            "author"
+          ]
+        },
         {
           "message": "Unexpected Execution Error",
           "path": [
