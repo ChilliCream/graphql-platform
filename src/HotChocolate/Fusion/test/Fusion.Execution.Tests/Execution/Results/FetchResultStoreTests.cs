@@ -47,6 +47,33 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
     private static readonly Operation s_snapshotOperation = PlanOperation(s_snapshotSchema, "{ noop }").Operation;
 
+    [Fact]
+    public void AddPartialResults_Should_MatchNames_When_PropertiesAreReorderedOrOmitted()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { first: Int items: [Item] }
+            type Item { a: Int b: Int }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = CreateLiveStore(
+            schema,
+            "{ first items { a b } }",
+            """{"data":{"items":[{"b":2,"a":1},{"b":3},{"a":4,"b":null}],"first":5}}""",
+            resultArena,
+            sourceArena);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot(
+            """{"first":5,"items":[{"a":1,"b":2},{"a":null,"b":3},{"a":4,"b":null}]}""");
+        Assert.Null(store.Errors);
+    }
+
     [Theory]
     [InlineData("ABC", ErrorHandlingMode.Propagate)]
     [InlineData("BCA", ErrorHandlingMode.Propagate)]

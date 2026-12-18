@@ -4245,37 +4245,7 @@ AddErrors_Next:
     }
 
     private CompositeResultElement GetStartResult(CompactPath path)
-    {
-        var element = _result.Data;
-
-        for (var i = 0; i < path.Length; i++)
-        {
-            var segment = path[i];
-
-            if (element.ValueKind is JsonValueKind.Null)
-            {
-                return element;
-            }
-
-            if (segment >= 0)
-            {
-                if (element.ValueKind is not JsonValueKind.Object)
-                {
-                    throw new InvalidOperationException(
-                        $"The path segment '{segment}' does not exist in the data.");
-                }
-
-                element = element.GetPropertyBySelectionId(segment);
-            }
-            else
-            {
-                var index = ~segment;
-                element = element[index];
-            }
-        }
-
-        return element;
-    }
+        => _result.GetElement(path);
 
     private void InitializeTargetPaths(ImmutableArray<VariableValues> importedValues)
     {

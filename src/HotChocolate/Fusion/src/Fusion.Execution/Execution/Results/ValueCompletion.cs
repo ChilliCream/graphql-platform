@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -210,7 +209,8 @@ internal sealed class ValueCompletion
 
                     resultField = objectContext.GetProperty(selection);
                 }
-                else if (!objectContext.TryGetProperty(properties.Name, out resultField, out selection))
+                else if (!objectContext.TryGetProperty(
+                    properties.Name, propertyIndex++, out resultField, out selection))
                 {
                     continue;
                 }
@@ -1208,8 +1208,7 @@ internal sealed class ValueCompletion
 
         while (elements.MoveNext())
         {
-            var success = targetEnumerator.MoveNext();
-            Debug.Assert(success, "The lists must have the same size.");
+            var targetElement = targetEnumerator.NextElement();
 
             ErrorTrie? errorTrieForIndex = null;
 
@@ -1233,8 +1232,8 @@ internal sealed class ValueCompletion
                 {
                     if (errorTrieForIndex?.FindFirstError() is null)
                     {
-                        var item = targetEnumerator.Current;
-                        var error = ErrorHelper.NonNullViolation(item.CompactPath.ToPath(item.Operation));
+                        var path = targetElement.CompactPath.ToPath(targetElement.Operation);
+                        var error = ErrorHelper.NonNullViolation(path);
                         _store.AddError(_errorHandler.Handle(error));
                     }
 
@@ -1246,11 +1245,10 @@ internal sealed class ValueCompletion
                     propagateItemNull |= _propagateNullValues;
                 }
 
-                targetEnumerator.Current.SetNullValue();
+                targetElement.SetNullValue();
                 goto TryCompleteList_MoveNext;
             }
 
-            var targetElement = targetEnumerator.Current;
             bool completed;
 
             switch (elementTypeKind)
@@ -1608,7 +1606,8 @@ TryCompleteList_MoveNext:
 
                 targetProperty = objectContext.GetProperty(selection);
             }
-            else if (!objectContext.TryGetProperty(properties.Name, out targetProperty, out selection))
+            else if (!objectContext.TryGetProperty(
+                properties.Name, propertyIndex++, out targetProperty, out selection))
             {
                 continue;
             }
