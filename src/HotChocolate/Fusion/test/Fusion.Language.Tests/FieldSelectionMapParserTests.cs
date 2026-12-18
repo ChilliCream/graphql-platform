@@ -1365,8 +1365,6 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("$(a.b)", "Expected a `RightParenthesis`-token, but found a `Period`-token.")]
     [InlineData("$(a->f())", "Expected a `RightParenthesis`-token, but found a `Arrow`-token.")]
     [InlineData("$($(1))", "Unexpected token: Dollar.")]
-    [InlineData("\"order\"", "Unexpected token: StringValue.")]
-    [InlineData("{ kind: \"order\" }", "Unexpected token: StringValue.")]
     [InlineData("$", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
     [InlineData("$(\"x\")->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
     public void Parse_FixedValue_Invalid(string sourceText, string expectedMessage)
@@ -2401,5 +2399,154 @@ public sealed class FieldSelectionMapParserTests
         Assert.Equal(
             $"Source text contains more than {nodeCount - 1} nodes. Parsing aborted.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("address.'postal-code'", "address.'postal-code'")]
+    [InlineData("'@odata.count'", "'@odata.count'")]
+    [InlineData("{ soldTo: 'sold-to' }", "{ soldTo: 'sold-to' }")]
+    [InlineData("{ 'sold-to': soldTo }", "{ 'sold-to': soldTo }")]
+    [InlineData("$response.headers.'x-request-id'->first()", "$response.headers.'x-request-id'->first()")]
+    [InlineData("tags->joinNotNull(',')", "tags->joinNotNull(\",\")")]
+    [InlineData("address.\"postal-code\"", "address.'postal-code'")]
+    [InlineData("{ \"sold-to\": soldTo }", "{ 'sold-to': soldTo }")]
+    [InlineData("'a'.b.'c'", "'a'.b.'c'")]
+    [InlineData("$args.'x-y'", "$args.'x-y'")]
+    [InlineData("a.'b'[c]", "a.'b'[c]")]
+    [InlineData("a.'b'.{ c }", "a.'b'.{ c }")]
+    [InlineData("a<T>.'b'", "a<T>.'b'")]
+    [InlineData("'a'->f()", "'a'->f()")]
+    [InlineData("a->f().'b-c'", "a->f().'b-c'")]
+    [InlineData("a->f($args.'x-y')", "a->f($args.'x-y')")]
+    [InlineData("a->f(x => x.'y-z')", "a->f(x => x.'y-z')")]
+    [InlineData("{ 'a-b': 'c-d', e: f }", "{ 'a-b': 'c-d', e: f }")]
+    [InlineData("{ a: { 'b-c': d } }", "{ a: { 'b-c': d } }")]
+    [InlineData("'a-b' ?? 'c-d' | 'e-f'", "'a-b' ?? 'c-d' | 'e-f'")]
+    [InlineData("a.'it\\'s'", "a.'it\\'s'")]
+    [InlineData("a.\"it's\"", "a.'it\\'s'")]
+    [InlineData("a.'say \"hi\"'", "a.'say \"hi\"'")]
+    [InlineData("a.\"say \\\"hi\\\"\"", "a.'say \"hi\"'")]
+    [InlineData("a.'back\\\\slash'", "a.'back\\\\slash'")]
+    [InlineData("a.'tab\\there'", "a.'tab\\there'")]
+    [InlineData("a.'\\u0041-b'", "a.'A-b'")]
+    public void Parse_QuotedKey_Valid(string sourceText, string expected)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void Parse_Should_MarkPathSegmentAsQuoted_When_KeyIsQuoted()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("address.'postal-code'").Parse();
+
+        // assert
+        var segment = Assert.IsType<PathNode>(node).PathSegment;
+        Assert.False(segment.IsFieldNameQuoted);
+        Assert.Equal("address", segment.FieldName.Value);
+        Assert.True(segment.PathSegment!.IsFieldNameQuoted);
+        Assert.Equal("postal-code", segment.PathSegment.FieldName.Value);
+    }
+
+    [Fact]
+    public void Parse_Should_MarkObjectFieldAsQuoted_When_MemberNameIsQuoted()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("{ 'sold-to': soldTo, other: x }").Parse();
+
+        // assert
+        var fields = Assert.IsType<ObjectValueSelectionNode>(node).Fields;
+        Assert.True(fields[0].IsNameQuoted);
+        Assert.Equal("sold-to", fields[0].Name.Value);
+        Assert.False(fields[1].IsNameQuoted);
+        Assert.Equal("other", fields[1].Name.Value);
+    }
+
+    [Theory]
+    [InlineData("{ 'sold-to' }", "Expected a `Colon`-token, but found a `RightBrace`-token.")]
+    [InlineData("{ 'a', b }", "Expected a `Colon`-token, but found a `Name`-token.")]
+    [InlineData("{ 'a'(x: 1): b }", "Expected a `Colon`-token, but found a `LeftParenthesis`-token.")]
+    [InlineData("''", "A quoted key cannot be empty.")]
+    [InlineData("a.\"\"", "A quoted key cannot be empty.")]
+    [InlineData("{ '': a }", "A quoted key cannot be empty.")]
+    [InlineData("'a'(x: 1)", "Expected a `EndOfFile`-token, but found a `LeftParenthesis`-token.")]
+    [InlineData("a.'b'(x: 1)", "Expected a `EndOfFile`-token, but found a `LeftParenthesis`-token.")]
+    [InlineData("'a'<T>.b", "Expected a `EndOfFile`-token, but found a `LeftAngleBracket`-token.")]
+    [InlineData("$'a'.b", "Expected a `Name`-token, but found a `StringValue`-token.")]
+    [InlineData("<'T'>.a", "Expected a `Name`-token, but found a `StringValue`-token.")]
+    [InlineData("a->'b'()", "Expected a `Name`-token, but found a `StringValue`-token.")]
+    [InlineData("a.\"\"\"b\"\"\"", "Expected a `Name`-token, but found a `BlockStringValue`-token.")]
+    [InlineData("'a'.", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
+    [InlineData("a.'b", "Unterminated string value.")]
+    [InlineData("a.'b\\q'", "Invalid character escape sequence: `\\q`.")]
+    [InlineData("a.\"it\\'s\"", "Invalid character escape sequence: `\\'`.")]
+    [InlineData("a->f(x => 'a')", "Unexpected token: StringValue.")]
+    [InlineData("a->f(x => x.a ?? 'b')", "Unexpected token: StringValue.")]
+    [InlineData("a->f($args.x | 'b')", "Unexpected token: StringValue.")]
+    public void Parse_QuotedKey_Invalid(string sourceText, string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("'a-b'", 5)]
+    [InlineData("a.'b-c'", 7)]
+    [InlineData("{ 'a-b': c }", 10)]
+    public void Parse_Should_CountQuotedKeys_When_NodeLimitIsSet(string sourceText, int nodeCount)
+    {
+        // arrange
+        var options = new FieldSelectionMapParserOptions(maxAllowedNodes: nodeCount);
+
+        // act
+        var node = new FieldSelectionMapParser(sourceText, options).Parse();
+
+        // assert
+        Assert.Equal(sourceText, node.Print(indented: false));
+    }
+
+    [Theory]
+    [InlineData("'a-b'", 5)]
+    [InlineData("a.'b-c'", 7)]
+    [InlineData("{ 'a-b': c }", 10)]
+    public void Parse_Should_ThrowSyntaxException_When_QuotedKeysExceedNodeLimit(
+        string sourceText,
+        int nodeCount)
+    {
+        // arrange & act
+        void Act()
+        {
+            var options = new FieldSelectionMapParserOptions(maxAllowedNodes: nodeCount - 1);
+            new FieldSelectionMapParser(sourceText, options).Parse();
+        }
+
+        // assert
+        Assert.Equal(
+            $"Source text contains more than {nodeCount - 1} nodes. Parsing aborted.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("['a-b']", "['a-b']")]
+    [InlineData("[{ 'sold-to': soldTo }]", "[{ 'sold-to': soldTo }]")]
+    [InlineData("[\"a-b\"]", "['a-b']")]
+    [InlineData("['a-b'] | items['c-d']", "['a-b'] | items['c-d']")]
+    [InlineData("items.'a-b'[{ 'c-d': x }]", "items.'a-b'[{ 'c-d': x }]")]
+    public void Parse_RootList_QuotedKey_Valid(string sourceText, string expected)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(expected, result);
     }
 }

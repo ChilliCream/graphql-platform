@@ -186,6 +186,15 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to A quoted key cannot be empty..
+        /// </summary>
+        internal static string QuotedKeyCannotBeEmpty {
+            get {
+                return ResourceManager.GetString("QuotedKeyCannotBeEmpty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The source text cannot be empty..
         /// </summary>
         internal static string SourceTextCannotBeEmpty {

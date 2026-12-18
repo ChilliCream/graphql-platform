@@ -211,6 +211,7 @@ public ref struct FieldSelectionMapParser
 
             case TokenKind.Dollar: // For a ContextReference.
             case TokenKind.Name: // For a PathSegment.
+            case TokenKind.StringValue: // For a quoted PathSegment.
             case TokenKind.LeftAngleBracket: // For a <TypeName>.
                 path = ParsePath();
 
@@ -601,13 +602,15 @@ public ref struct FieldSelectionMapParser
     {
         var start = Start();
 
-        var fieldName = ParseName();
+        var isQuoted = _reader.TokenKind == TokenKind.StringValue;
+        var fieldName = isQuoted ? ParseQuotedName() : ParseName();
 
-        var arguments = ParseArguments();
+        // A quoted key takes neither arguments nor a type condition.
+        var arguments = isQuoted ? [] : ParseArguments();
 
         NameNode? typeName = null;
 
-        if (_reader.TokenKind == TokenKind.LeftAngleBracket)
+        if (!isQuoted && _reader.TokenKind == TokenKind.LeftAngleBracket)
         {
             MoveNext(); // skip "<"
             typeName = ParseName();
@@ -630,7 +633,7 @@ public ref struct FieldSelectionMapParser
 
         var location = CreateLocation(in start);
 
-        return new PathSegmentNode(location, fieldName, arguments, typeName, pathSegment);
+        return new PathSegmentNode(location, fieldName, arguments, typeName, pathSegment, isQuoted);
     }
 
     private ObjectValueSelectionNode ParseObjectValueSelection()
@@ -659,6 +662,24 @@ public ref struct FieldSelectionMapParser
     private ObjectFieldSelectionNode ParseObjectFieldSelection()
     {
         var start = Start();
+
+        if (_reader.TokenKind == TokenKind.StringValue)
+        {
+            // A quoted member name is always followed by a value selection, there is no
+            // shorthand form for it.
+            var quotedName = ParseQuotedName();
+
+            Expect(TokenKind.Colon);
+
+            var quotedValue = ParseValueSelectionOrChoice(allowRootList: false, isArgument: false);
+
+            return new ObjectFieldSelectionNode(
+                CreateLocation(in start),
+                quotedName,
+                [],
+                quotedValue,
+                isNameQuoted: true);
+        }
 
         var name = ParseName();
 
@@ -930,6 +951,22 @@ public ref struct FieldSelectionMapParser
         }
 
         throw new InvalidOperationException();
+    }
+
+    private NameNode ParseQuotedName()
+    {
+        var start = Start();
+
+        var value = StringValueHelper.UnescapeString(_reader.Value, _reader);
+
+        if (value.Length == 0)
+        {
+            throw new FieldSelectionMapSyntaxException(_reader, QuotedKeyCannotBeEmpty);
+        }
+
+        Expect(TokenKind.StringValue);
+
+        return new NameNode(CreateLocation(in start), value);
     }
 
     private NameNode ParseName()

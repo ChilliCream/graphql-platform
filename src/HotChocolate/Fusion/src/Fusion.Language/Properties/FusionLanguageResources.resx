@@ -60,6 +60,9 @@
   <data name="MaxAllowedTokensExceeded" xml:space="preserve">
     <value>Source text contains more than {0} tokens. Parsing aborted.</value>
   </data>
+  <data name="QuotedKeyCannotBeEmpty" xml:space="preserve">
+    <value>A quoted key cannot be empty.</value>
+  </data>
   <data name="SourceTextCannotBeEmpty" xml:space="preserve">
     <value>The source text cannot be empty.</value>
   </data>
