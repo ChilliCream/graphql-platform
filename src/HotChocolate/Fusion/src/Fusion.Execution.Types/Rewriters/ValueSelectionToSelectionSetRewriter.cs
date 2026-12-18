@@ -163,5 +163,6 @@ public sealed class ValueSelectionToSelectionSetRewriter(
 
     internal static bool IsParentContext(string name) => DependencyRewriter.IsParentContext(name);
 
-    private static ISelectionNode? Visit(IValueSelectionNode node) => DependencyRewriter.Visit(node);
+    private static ISelectionNode? Visit(IValueSelectionNode node)
+        => DependencyRewriter.Visit(node);
 }
