@@ -110,6 +110,7 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
     {
         var sagaFeature = context.Features.GetOrSet<SagaFeature>();
         var ct = context.CancellationToken;
+        sagaFeature.Begin();
         sagaFeature.PendingDispatches.Clear();
 
         try

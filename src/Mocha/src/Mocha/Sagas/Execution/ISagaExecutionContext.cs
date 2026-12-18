@@ -33,6 +33,16 @@ public class SagaFeature : IPooledFeature
             ? _saga!.CopyState(state)
             : null;
 
+    internal void Begin()
+    {
+        _saga = null;
+        Result = null;
+        State = null;
+        SagaId = null;
+        PreviousState = null;
+        Outcome = SagaOutcome.Ignored;
+    }
+
     internal void Complete(Saga saga, SagaOutcome outcome)
     {
         _saga = saga;
