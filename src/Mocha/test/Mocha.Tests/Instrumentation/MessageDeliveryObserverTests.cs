@@ -27,7 +27,9 @@ public sealed class MessageDeliveryObserverTests
         runtime.ReportDelivery(new MessageDeliveryEvent(ScheduleCancelled, Token: "provider:7"));
 
         // assert
-        Assert.Equal([(ScheduleCancelled, "provider:7")], observer.Events);
+        Assert.Equal(
+            [(ScheduleCancelled, "provider:7")],
+            observer.Events.Where(e => e.Kind != ReceiverStarted));
     }
 
     [Fact]
@@ -45,7 +47,7 @@ public sealed class MessageDeliveryObserverTests
 
         // act
         await bus.CancelScheduledMessageAsync(first.Token!, TestToken);
-        var pending = observer.Events.ToArray();
+        var pending = observer.Events.Where(e => e.Kind != ReceiverStarted).ToArray();
         clock.Advance(TimeSpan.FromHours(1));
         await observer.WaitAsync(HandlerSucceeded);
         await observer.WaitAsync(TransportSent);

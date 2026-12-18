@@ -67,7 +67,6 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
     {
         var logger = context.Services.GetRequiredService<ILogger<InMemoryReceiveEndpoint>>();
         _observers = context.Services.GetService<MessageDeliveryObservers>();
-        Queue.Observers = _observers;
         _timeProvider = context.Services.GetService<TimeProvider>() ?? TimeProvider.System;
 
         var errorEndpoint = Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint as InMemoryDispatchEndpoint;
@@ -75,6 +74,9 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
             ReferenceEquals(errorEndpoint?.Transport, transport) && !ReferenceEquals(errorEndpoint?.Queue, Queue)
                 ? errorEndpoint?.Queue
                 : null;
+
+        Queue.AddReceiver();
+        _observers?.Report(new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address));
 
         _processor = new ChannelProcessor<InMemoryQueueItem>(
             Queue.ConsumeAsync,
@@ -156,8 +158,8 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
             _processor = null;
         }
 
-        Queue.Observers = null;
-        _observers = null;
+        Queue.RemoveReceiver();
+        _observers?.Report(new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address));
         _errorQueue = null;
     }
 }

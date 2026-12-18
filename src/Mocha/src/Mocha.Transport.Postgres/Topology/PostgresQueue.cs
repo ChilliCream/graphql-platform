@@ -39,9 +39,14 @@ public sealed class PostgresQueue : TopologyResource<PostgresQueueConfiguration>
 
     protected override void OnComplete(PostgresQueueConfiguration configuration)
     {
-        var builder = new UriBuilder(Topology.Address);
-        builder.Path = Topology.Address.AbsolutePath.TrimEnd('/') + "/q/" + Name;
-        Address = builder.Uri;
+        Address = CreateAddress(Topology.Address, Name);
+    }
+
+    internal static Uri CreateAddress(Uri topologyAddress, string name)
+    {
+        var builder = new UriBuilder(topologyAddress);
+        builder.Path = topologyAddress.AbsolutePath.TrimEnd('/') + "/q/" + name;
+        return builder.Uri;
     }
 
     internal void AddSubscription(PostgresSubscription subscription)

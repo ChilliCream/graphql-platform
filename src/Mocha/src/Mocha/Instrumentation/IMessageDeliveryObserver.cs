@@ -43,6 +43,10 @@ public enum MessageDeliveryKind
 
     Enqueued,
 
+    ReceiverStarted,
+
+    ReceiverStopped,
+
     /// <summary>The transport's acknowledgement or completion call returned successfully.</summary>
     Acknowledged,
 

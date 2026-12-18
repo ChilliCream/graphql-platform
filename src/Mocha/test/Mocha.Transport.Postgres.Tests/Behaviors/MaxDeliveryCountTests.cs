@@ -41,12 +41,13 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         await MakeMessagesDueAsync(db);
         var deadLetter = await observer.NextSettlementAsync();
         settlements.Add(deadLetter.Kind);
+        settlements.Add((await observer.NextSettlementAsync()).Kind);
         await MakeMessagesDueAsync(db);
         await PublishAsync(bus, "B");
         settlements.Add((await observer.NextSettlementAsync()).Kind);
 
         // assert
-        Assert.Equal([Released, Released, DeadLettered, Acknowledged], settlements);
+        Assert.Equal([Released, Released, DeadLettered, Acknowledged, Acknowledged], settlements);
         Assert.IsType<InvalidOperationException>(deadLetter.Exception);
         Assert.NotNull(deadLetter.MessageId);
         Assert.EndsWith("/q/" + ErrorQueueName, deadLetter.Address?.AbsolutePath);
@@ -128,9 +129,12 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         await PublishAsync(bus, "poison");
         var first = await observer.NextSettlementAsync();
         var second = await observer.NextSettlementAsync();
+        var third = await observer.NextSettlementAsync();
 
         // assert
-        Assert.Equal([Acknowledged, DeadLettered], new[] { first.Kind, second.Kind }.Order());
+        Assert.Equal(
+            [Acknowledged, Acknowledged, DeadLettered],
+            new[] { first.Kind, second.Kind, third.Kind }.Order());
         var failed = Assert.Single(probe.Failed);
         Assert.Equal("poison", failed.Id);
         Assert.Equal("fault", failed.Headers["message-kind"]);
@@ -170,11 +174,14 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
             SELECT pg_notify('mocha_queue_changed', '{{QueueName}}');
             """);
         var deadLetter = await observer.NextSettlementAsync();
+        var source = await observer.NextSettlementAsync();
         await PublishAsync(bus, "B");
         var acknowledged = await observer.NextSettlementAsync();
 
         // assert
-        Assert.Equal([DeadLettered, Acknowledged], [deadLetter.Kind, acknowledged.Kind]);
+        Assert.Equal(
+            [DeadLettered, Acknowledged, Acknowledged],
+            [deadLetter.Kind, source.Kind, acknowledged.Kind]);
         Assert.EndsWith("/q/" + ErrorQueueName, deadLetter.Address?.AbsolutePath);
         var message = Assert.Single(await ReadMessagesAsync(db));
         Assert.Equal(ErrorQueueName, message.Queue);
@@ -373,7 +380,7 @@ public sealed class MaxDeliveryCountTests(PostgresFixture fixture)
         // assert
         var messages = await ReadMessagesAsync(db);
         var exhausted = messages.Single(m => m.Headers.GetProperty("messageId").GetString() == "exhausted");
-        Assert.Equal([exhausted.Id], moved);
+        Assert.Equal([new PostgresMovedMessage(exhausted.Id, "exhausted")], moved);
         (string, string, int)[] expected =
         [
             ("elsewhere", "other", 10),

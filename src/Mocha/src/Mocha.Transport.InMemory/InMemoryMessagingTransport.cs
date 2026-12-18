@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.DependencyInjection;
+using Mocha.Features;
 using Mocha.Middlewares;
 
 namespace Mocha.Transport.InMemory;
@@ -28,9 +30,14 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
     }
 
     private InMemoryMessagingTopology _topology = null!;
+    private FaultTargets? _faultTargets;
 
     /// <inheritdoc />
     public override MessagingTopology Topology => _topology;
+
+    public override bool ReportsQueueDeliveries => true;
+
+    internal MessageDeliveryObservers? Observers { get; private set; }
 
     /// <summary>
     /// Builds the in-memory topology URI from the host's service name and creates the
@@ -53,6 +60,7 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
             Path = "/"
         };
         _topology = new InMemoryMessagingTopology(this, builder.Uri);
+        Observers = context.Services.GetService<MessageDeliveryObservers>();
 
         var config = (InMemoryTransportConfiguration)Configuration;
 
@@ -261,5 +269,66 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
     protected override DispatchEndpoint CreateDispatchEndpoint()
     {
         return new InMemoryDispatchEndpoint(this);
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        _topology?.DropQueuedItems(Observers);
+        return ValueTask.CompletedTask;
+    }
+
+    internal bool ReportsEnqueued(InMemoryQueue queue)
+        => queue.HasReceiver || !IsFaultTarget(queue);
+
+    private bool IsFaultTarget(InMemoryQueue queue)
+    {
+        var endpoints = ReceiveEndpoints;
+        var targets = Volatile.Read(ref _faultTargets);
+
+        if (targets is null || !ReferenceEquals(targets.Endpoints, endpoints))
+        {
+            targets = FaultTargets.Create(endpoints, out var isComplete);
+
+            if (isComplete)
+            {
+                Volatile.Write(ref _faultTargets, targets);
+            }
+        }
+
+        return targets.Queues.Contains(queue);
+    }
+
+    private sealed class FaultTargets(
+        IReadOnlySet<ReceiveEndpoint> endpoints,
+        HashSet<InMemoryQueue> queues)
+    {
+        public IReadOnlySet<ReceiveEndpoint> Endpoints => endpoints;
+
+        public HashSet<InMemoryQueue> Queues => queues;
+
+        public static FaultTargets Create(
+            IReadOnlySet<ReceiveEndpoint> endpoints,
+            out bool isComplete)
+        {
+            var queues = new HashSet<InMemoryQueue>();
+            isComplete = true;
+
+            foreach (var endpoint in endpoints)
+            {
+                isComplete &= endpoint.IsCompleted;
+                Add(queues, endpoint.Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint);
+                Add(queues, endpoint.Features.Get<ReceiveSkippedEndpointFeature>()?.Endpoint);
+            }
+
+            return new FaultTargets(endpoints, queues);
+        }
+
+        private static void Add(HashSet<InMemoryQueue> queues, DispatchEndpoint? endpoint)
+        {
+            if (endpoint is InMemoryDispatchEndpoint { Queue: { } queue })
+            {
+                queues.Add(queue);
+            }
+        }
     }
 }
