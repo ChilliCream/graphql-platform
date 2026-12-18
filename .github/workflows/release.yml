@@ -49,11 +49,11 @@ jobs:
           elif [[ "$GIT_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\. ]]; then
             IS_STABLE=false
             NPM_TAG=rc
-            KIND_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+-rc\.'
+            KIND_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+(\.[0-9]+)*$'
           else
             IS_STABLE=false
             NPM_TAG=preview
-            KIND_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+-p\.'
+            KIND_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+-p\.[0-9]+(\.[0-9]+)*$'
           fi
           export KIND_PATTERN
 
