@@ -33,7 +33,8 @@ internal static class SourceMappingValidation
                 {
                     foreach (var directive in field.Directives)
                     {
-                        if (directive.Name == Http || directive.Definition is MapMutableDirectiveDefinition)
+                        if (directive.Name == Http
+                            || directive.Definition is MapMutableDirectiveDefinition)
                         {
                             ValidateConnector(directive, field.Coordinate);
                         }
@@ -88,22 +89,42 @@ internal static class SourceMappingValidation
                 switch (argument.Name)
                 {
                     case ArgumentNames.Route or ArgumentNames.BaseUrl:
-                        Check(argument.Value, argument.Name, argument.Name, MappingPlace.Request, template: true);
+                        Check(
+                            argument.Value,
+                            argument.Name,
+                            argument.Name,
+                            MappingPlace.Request,
+                            template: true);
                         break;
 
-                    case ArgumentNames.Body or ArgumentNames.QueryParams or ArgumentNames.PathSegments:
-                        Check(argument.Value, argument.Name, argument.Name, MappingPlace.Request, template: false);
+                    case ArgumentNames.Body
+                        or ArgumentNames.QueryParams
+                        or ArgumentNames.PathSegments:
+                        Check(
+                            argument.Value,
+                            argument.Name,
+                            argument.Name,
+                            MappingPlace.Request,
+                            template: false);
                         break;
 
                     case ArgumentNames.Selection or ArgumentNames.IsSuccess:
-                        Check(argument.Value, argument.Name, argument.Name, MappingPlace.Response, template: false);
+                        Check(
+                            argument.Value,
+                            argument.Name,
+                            argument.Name,
+                            MappingPlace.Response,
+                            template: false);
                         break;
 
                     case ArgumentNames.Headers:
-                        var headers = argument.Value is ListValueNode list ? list.Items : [argument.Value];
+                        var headers = argument.Value is ListValueNode list
+                            ? list.Items
+                            : [argument.Value];
                         foreach (var header in headers.OfType<ObjectValueNode>())
                         {
-                            foreach (var property in header.Fields.Where(f => f.Name.Value == ArgumentNames.Value))
+                            foreach (var property in header.Fields
+                                .Where(f => f.Name.Value == ArgumentNames.Value))
                             {
                                 Check(
                                     property.Value,
@@ -119,7 +140,8 @@ internal static class SourceMappingValidation
                     case ArgumentNames.Errors when argument.Value is ObjectValueNode errors:
                         foreach (var property in errors.Fields)
                         {
-                            if (property.Name.Value is ArgumentNames.Message or ArgumentNames.Extensions)
+                            if (property.Name.Value is ArgumentNames.Message
+                                or ArgumentNames.Extensions)
                             {
                                 Check(
                                     property.Value,
@@ -134,7 +156,12 @@ internal static class SourceMappingValidation
                 }
             }
 
-            void Check(IValueNode value, string site, string argumentName, MappingPlace place, bool template)
+            void Check(
+                IValueNode value,
+                string site,
+                string argumentName,
+                MappingPlace place,
+                bool template)
             {
                 if (value is StringValueNode text)
                 {
@@ -143,7 +170,10 @@ internal static class SourceMappingValidation
                         schema,
                         place,
                         site,
-                        field ?? new SchemaCoordinate(directive.Name, argumentName: argumentName, ofDirective: true),
+                        field ?? new SchemaCoordinate(
+                            directive.Name,
+                            argumentName: argumentName,
+                            ofDirective: true),
                         log.Write);
                     validator.Validate(text.Value, template);
                 }

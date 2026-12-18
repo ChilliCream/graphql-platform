@@ -419,7 +419,10 @@ public sealed class ValueSelectionToSelectionSetRewriter(
                 Visit(projection, scope, null) ?? CreateTypeNameSelection());
         }
 
-        private ISelectionNode? VisitPath(PathNode path, LambdaScope? scope, ISelectionNode? continuation)
+        private ISelectionNode? VisitPath(
+            PathNode path,
+            LambdaScope? scope,
+            ISelectionNode? continuation)
         {
             if (path.ContextName is { } name)
             {
@@ -445,7 +448,10 @@ public sealed class ValueSelectionToSelectionSetRewriter(
                     {
                         binding.Selections.Add(segment.TypeName is { } typeName
                             ? new InlineFragmentNode(
-                                null, new NamedTypeNode(typeName.Value), [], new SelectionSetNode([selection]))
+                                null,
+                                new NamedTypeNode(typeName.Value),
+                                [],
+                                new SelectionSetNode([selection]))
                             : selection);
                     }
 
@@ -535,5 +541,8 @@ public sealed class ValueSelectionToSelectionSetRewriter(
         }
     }
 
-    private sealed record LambdaScope(string Parameter, List<ISelectionNode> Selections, LambdaScope? Enclosing);
+    private sealed record LambdaScope(
+        string Parameter,
+        List<ISelectionNode> Selections,
+        LambdaScope? Enclosing);
 }
