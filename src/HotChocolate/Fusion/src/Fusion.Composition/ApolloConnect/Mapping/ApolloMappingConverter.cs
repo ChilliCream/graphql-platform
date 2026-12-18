@@ -181,6 +181,8 @@ internal sealed class ApolloMappingConverter(
                     requiresOrderedMerge |= _lastObjectIsOrdered;
                 }
 
+                requiresOrderedMerge |= HasConflictingKeyOrder(spread.Path, keys);
+
                 foreach (var key in keys)
                 {
                     AddContribution(key, i, SpreadKey(ordinal, key));
@@ -485,6 +487,45 @@ internal sealed class ApolloMappingConverter(
                 && (GetSpreadSelection(spread.Path) is { } nested
                     ? HasUnknownSpreadKeys(nested)
                     : GetMatch(spread.Path) is not { } match || HasUnknownMatchKeys(match)));
+
+    /// <summary>
+    /// Determines whether a spread can evaluate to an object that lists its known keys in an order
+    /// that is not a subsequence of the key order the per-key spelling uses for the spread.
+    /// </summary>
+    private static bool HasConflictingKeyOrder(IApolloExpressionNode expression, string[] keys)
+        => UnwrapExpression(expression) switch
+        {
+            ApolloObjectNode obj => HasConflictingKeyOrder(obj.Selection, keys),
+            ApolloPathNode path when GetSpreadSelection(path) is { } selection
+                => HasConflictingKeyOrder(selection, keys),
+            ApolloPathNode path when GetMatch(path) is { Arguments: { } arguments }
+                => arguments.Any(argument => argument is ApolloArrayNode { Items: [_, var result] }
+                    && HasConflictingKeyOrder(result, keys)),
+            _ => false
+        };
+
+    private static bool HasConflictingKeyOrder(ApolloSelectionListNode selection, string[] keys)
+    {
+        if (selection.Items is
+            [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
+        {
+            return HasConflictingKeyOrder(item.Path, keys);
+        }
+
+        var position = 0;
+        foreach (var key in GetStaticKeys(selection).Distinct(StringComparer.Ordinal))
+        {
+            position = Array.IndexOf(keys, key, position);
+            if (position < 0)
+            {
+                return true;
+            }
+
+            position++;
+        }
+
+        return false;
+    }
 
     private static FunctionCallNode SpreadKey(int ordinal, string name)
         => Call(Seed(), "spread_key", [new IntValueNode(FormattableString.Invariant($"{ordinal}")),
