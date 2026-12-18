@@ -230,6 +230,46 @@ public class ReplicatedMutationGroupTests : FusionTestBase
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plan_Should_RequireAttachmentOnSelectedSibling_When_MutationGroupHasZeroArgumentFields(bool moveHttp)
+    {
+        // arrange
+        var source = GroupSourceSchema.Replace(
+            "create(id: ID!): Order @http(method: POST, route: \"https://upstream.test/orders/{$args.id}\", selection: \"{ id }\")",
+            "create: Order @http(method: POST, route: \"https://upstream.test/orders\", selection: \"{ id }\")",
+            StringComparison.Ordinal);
+        var document = ComposeGroupSchema(source);
+        var group = document.Definitions.OfType<ObjectTypeDefinitionNode>().Single(t => t.Name.Value == "UserMutation");
+        var create = group.Fields.Single(t => t.Name.Value == "create");
+        var http = create.Directives.Single(t => t.Name.Value == "fusion__http");
+        var withoutHttp = create.WithDirectives([.. create.Directives.Where(d => d != http)]);
+        var sibling = (moveHttp ? create : withoutHttp).WithName(new NameNode("other"));
+        var newGroup = group.WithFields(
+            [.. group.Fields.Select(f => f == create && moveHttp ? withoutHttp : f), sibling]);
+        var schema = FusionSchemaDefinition.Create(document.WithDefinitions(
+            [.. document.Definitions.Select(d => d == group ? newGroup : d)]));
+        const string operation = """mutation { account: user { caption: label(value: "included") create { id } } }""";
+
+        // act
+        OperationPlan? plan = null;
+        var exception = Record.Exception(() => plan = PlanOperation(schema, operation));
+
+        // assert
+        if (moveHttp)
+        {
+            Assert.Equal("No possible plan was found.", Assert.IsType<InvalidOperationException>(exception).Message);
+        }
+        else
+        {
+            Assert.Null(exception);
+            DescribeRoots(plan!).MatchInlineSnapshots([
+                """crm_UserMutation_label_0: mutation { account: user { caption: label(value: "included") } }""",
+                """crm_UserMutation_create_0: mutation { account: user { create { id } } }"""]);
+        }
+    }
+
+    [Theory]
     [InlineData("origin", "other")]
     [InlineData("kind", "GraphQL")]
     public void Plan_Should_NotSplit_When_OwnerIsNotGeneratedFromTheSameOrigin(string argument, string value)
