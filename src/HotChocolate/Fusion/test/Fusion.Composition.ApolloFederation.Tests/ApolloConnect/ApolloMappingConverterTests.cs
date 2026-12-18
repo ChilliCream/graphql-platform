@@ -326,7 +326,7 @@ public sealed class ApolloMappingConverterTests
     }
 
     [Theory]
-    // An optional step only suppresses a missing warning, so the grouped object lists its keys.
+    // An optional step maps null to a missing value, so the grouped object still lists its keys.
     [InlineData("{ ...$({ sky: 1, land: 2 })? }",
         """
         $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { sky: $(1), land: $(2) } }]->fusion__apollo_ungroup()->fusion__optional()).{ sky: $(true)->fusion__apollo_spread_key(0, "sky"), land: $(true)->fusion__apollo_spread_key(0, "land") }

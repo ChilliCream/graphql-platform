@@ -318,7 +318,7 @@ internal sealed class ApolloMappingConverter(
 
     private static IApolloExpressionNode UnwrapExpression(IApolloExpressionNode expression)
     {
-        // An optional step only suppresses a missing warning, so it does not change the keys.
+        // An optional step maps null to a missing value but does not change the listed keys.
         while (expression is ApolloPathNode
             {
                 Selection: null,
