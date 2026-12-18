@@ -2,7 +2,7 @@ using HotChocolate.Configuration.Validation;
 
 namespace HotChocolate.Types.Validation;
 
-public class DirectiveValidationRuleTests : TypeValidationTestBase
+public sealed class DirectiveValidationRuleTests : TypeValidationTestBase
 {
     [Fact]
     public void RejectRequiredArgumentThatIsDeprecated()

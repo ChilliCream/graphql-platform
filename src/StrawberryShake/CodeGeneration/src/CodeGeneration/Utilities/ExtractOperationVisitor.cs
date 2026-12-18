@@ -3,7 +3,7 @@ using HotChocolate.Language.Visitors;
 
 namespace StrawberryShake.CodeGeneration.Utilities;
 
-internal class ExtractOperationVisitor : SyntaxWalker<ExtractOperationContext>
+internal sealed class ExtractOperationVisitor : SyntaxWalker<ExtractOperationContext>
 {
     protected override ISyntaxVisitorAction Enter(
         FragmentDefinitionNode node,

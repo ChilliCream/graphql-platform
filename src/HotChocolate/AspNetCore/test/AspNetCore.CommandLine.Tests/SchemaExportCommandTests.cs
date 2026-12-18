@@ -5,7 +5,7 @@ using Moq;
 
 namespace HotChocolate.AspNetCore.CommandLine;
 
-public class SchemaExportCommandTests : IDisposable
+public sealed class SchemaExportCommandTests : IDisposable
 {
     private readonly List<string> _files = [];
 

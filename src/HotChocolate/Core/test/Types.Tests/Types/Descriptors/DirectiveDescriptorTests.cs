@@ -2,7 +2,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class DirectiveDescriptorTests
+public sealed class DirectiveDescriptorTests
     : DescriptorTestBase
 {
     [Fact]

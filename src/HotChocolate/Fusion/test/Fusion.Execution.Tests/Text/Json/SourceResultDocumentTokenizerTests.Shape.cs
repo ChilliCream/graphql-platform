@@ -4,7 +4,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public partial class SourceResultDocumentTokenizerTests
+public sealed partial class SourceResultDocumentTokenizerTests
 {
     // The nodes of the shape that CreateUserShape creates.
     private const int ReviewNode = 0;

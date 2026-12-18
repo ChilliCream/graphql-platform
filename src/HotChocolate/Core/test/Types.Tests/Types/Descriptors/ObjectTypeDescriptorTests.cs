@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeDescriptorTests : DescriptorTestBase
+public sealed class ObjectTypeDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void InferNameFromType()

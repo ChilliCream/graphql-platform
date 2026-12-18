@@ -47,5 +47,5 @@ public class LeafTypeInterceptor : TypeInterceptor
         }
     }
 
-    private record LeafType(ILeafType Type, IFeatureCollection Features) : IFeatureProvider;
+    private sealed record LeafType(ILeafType Type, IFeatureCollection Features) : IFeatureProvider;
 }

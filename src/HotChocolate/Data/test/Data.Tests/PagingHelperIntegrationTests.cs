@@ -15,7 +15,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class PagingHelperIntegrationTests(PostgreSqlResource resource)
+public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 

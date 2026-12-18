@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GreenDonut.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class PagingHelperIntegrationTests(PostgreSqlResource resource)
+public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 

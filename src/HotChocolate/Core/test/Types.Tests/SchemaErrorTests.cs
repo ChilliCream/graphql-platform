@@ -5,7 +5,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate;
 
-public class SchemaErrorTests
+public sealed class SchemaErrorTests
 {
     [Fact]
     public void CreateSchemaError_ExceptionAndMessage()

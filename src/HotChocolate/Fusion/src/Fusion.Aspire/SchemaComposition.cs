@@ -13,6 +13,10 @@ using IOPath = System.IO.Path;
 
 namespace HotChocolate.Fusion.Aspire;
 
+[SuppressMessage(
+    "Performance",
+    "CA1852:Seal internal types",
+    Justification = "HotChocolate.Fusion.Aspire.Tests derives from this type.")]
 internal class SchemaComposition(
     ResourceNotificationService resourceNotificationService,
     ResourceLoggerService resourceLoggerService,

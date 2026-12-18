@@ -3,7 +3,7 @@ using ChilliCream.Nitro.Adapters.OpenApi.Serialization;
 
 namespace HotChocolate.Adapters.OpenApi.Serialization;
 
-public class OpenApiEndpointSettingsSerializerTests
+public sealed class OpenApiEndpointSettingsSerializerTests
 {
     [Fact]
     public void Parse_With_Initialized_Properties_Succeeds()

@@ -1,6 +1,6 @@
 namespace StrawberryShake;
 
-public class EntityStoreTests
+public sealed class EntityStoreTests
 {
     [Fact]
     public async Task UpdateEntity()

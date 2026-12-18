@@ -2,7 +2,7 @@ using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data;
 
-public class EntityFrameworkExecutableTests(AuthorFixture authorFixture)
+public sealed class EntityFrameworkExecutableTests(AuthorFixture authorFixture)
     : IClassFixture<AuthorFixture>
 {
     private readonly BookContext _context = authorFixture.Context;

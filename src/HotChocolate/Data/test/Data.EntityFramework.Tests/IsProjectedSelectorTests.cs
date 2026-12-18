@@ -10,7 +10,7 @@ using IOPath = System.IO.Path;
 
 namespace HotChocolate.Data;
 
-public class IsProjectedSelectorTests : IDisposable
+public sealed class IsProjectedSelectorTests : IDisposable
 {
     private readonly string _fileName = IOPath.Combine(
         IOPath.GetTempPath(),

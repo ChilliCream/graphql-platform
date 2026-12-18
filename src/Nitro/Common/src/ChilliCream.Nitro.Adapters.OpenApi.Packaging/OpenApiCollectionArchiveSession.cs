@@ -256,7 +256,7 @@ internal sealed class OpenApiCollectionArchiveSession : IDisposable
         _disposed = true;
     }
 
-    private class FileEntry
+    private sealed class FileEntry
     {
         private FileEntry(string path, string tempPath, FileState state)
         {

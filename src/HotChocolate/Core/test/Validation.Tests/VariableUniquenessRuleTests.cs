@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class VariableUniquenessRuleTests
+public sealed class VariableUniquenessRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public VariableUniquenessRuleTests()

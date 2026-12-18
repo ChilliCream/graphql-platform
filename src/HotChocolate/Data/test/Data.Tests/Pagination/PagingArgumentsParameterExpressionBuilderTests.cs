@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Pagination;
 
-public class PagingArgumentsParameterExpressionBuilderTests
+public sealed class PagingArgumentsParameterExpressionBuilderTests
 {
     [Fact]
     public async Task Maps_NullOrdering_From_PagingOptions_To_PagingArguments()

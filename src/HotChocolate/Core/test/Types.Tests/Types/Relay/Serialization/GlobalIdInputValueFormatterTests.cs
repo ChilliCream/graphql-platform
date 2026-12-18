@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class GlobalIdInputValueFormatterTests
+public sealed class GlobalIdInputValueFormatterTests
 {
     [Fact]
     public async Task Format_Should_ReportFirst128TypeNameCharacters_When_TypeNameDoesNotMatch()

@@ -3,7 +3,7 @@ using static HotChocolate.Fusion.Language.CharConstants;
 
 namespace HotChocolate.Fusion.Language;
 
-internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options)
+internal sealed class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options)
     : FieldSelectionMapSyntaxVisitor<ISyntaxWriter>
 {
     private const string HexDigits = "0123456789ABCDEF";

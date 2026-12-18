@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class PolicyResolverTests
+public sealed class PolicyResolverTests
 {
     [Fact]
     public void Resolve_Should_ReturnPolicyOfFirstProvider_When_SeveralProvidersKnowTheName()

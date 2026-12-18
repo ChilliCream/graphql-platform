@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class DeferAndStreamDirectivesAreUsedOnValidRootFieldTests
+public sealed class DeferAndStreamDirectivesAreUsedOnValidRootFieldTests
     : DocumentValidatorVisitorTestBase
 {
     public DeferAndStreamDirectivesAreUsedOnValidRootFieldTests()

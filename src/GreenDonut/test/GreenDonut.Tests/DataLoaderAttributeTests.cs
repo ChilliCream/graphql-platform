@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class DataLoaderAttributeTests
+public sealed class DataLoaderAttributeTests
 {
     [Fact]
     public void Attribute_ShouldExposeConfiguredProperties_WhenGenericDataLoaderIsSpecified()

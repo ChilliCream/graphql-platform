@@ -1666,7 +1666,7 @@ public sealed class SemanticIntrospectionTests
         }
     }
 
-    private record User(string Name, string Email, int Age);
+    private sealed record User(string Name, string Email, int Age);
 
     private sealed class UserType : ObjectType<User>
     {
@@ -1689,7 +1689,7 @@ public sealed class SemanticIntrospectionTests
         }
     }
 
-    private record Product(string Name, decimal Price, string Category);
+    private sealed record Product(string Name, decimal Price, string Category);
 
     private sealed class ProductType : ObjectType<Product>
     {
@@ -1737,7 +1737,7 @@ public sealed class SemanticIntrospectionTests
         }
     }
 
-    private record Order(string Id, decimal Total, string Status);
+    private sealed record Order(string Id, decimal Total, string Status);
 
     private sealed class OrderType : ObjectType<Order>
     {

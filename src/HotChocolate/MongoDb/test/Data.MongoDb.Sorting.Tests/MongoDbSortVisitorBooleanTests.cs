@@ -6,7 +6,7 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace HotChocolate.Data.MongoDb.Sorting;
 
-public class MongoDbSortVisitorBooleanTests
+public sealed class MongoDbSortVisitorBooleanTests
     : SchemaCache
 {
     private static readonly Foo[] s_fooEntities =

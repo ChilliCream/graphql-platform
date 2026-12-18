@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class InterfaceTests
+public sealed class InterfaceTests
 {
     [Fact]
     public async Task Ensure_Interface_Resolvers_Are_ParallelExecutable()
