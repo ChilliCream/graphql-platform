@@ -51,7 +51,7 @@ internal sealed class ValueCompletion
         _errorHandler = errorHandler;
         _propagateNullValues = errorHandlingMode is not ErrorHandlingMode.Null;
         _sharedNulls?.Clear();
-        _missingFields = default;
+        _missingFields.Reset();
         _typeMemoA = null;
         _typeMemoB = null;
     }
@@ -65,7 +65,7 @@ internal sealed class ValueCompletion
         _errorHandler = default!;
         _propagateNullValues = false;
         _sharedNulls?.Clear();
-        _missingFields = default;
+        _missingFields.Reset();
         _typeMemoA = null;
         _typeMemoB = null;
     }
@@ -402,7 +402,7 @@ internal sealed class ValueCompletion
 
             if (!_propagateNullValues)
             {
-                _missingFields.Cover(fieldResult.CompactPath);
+                _missingFields.Cover(fieldResult);
             }
             else if (PropagateNullValues(fieldResult))
             {
@@ -477,7 +477,7 @@ internal sealed class ValueCompletion
         switch (target.ValueKind)
         {
             case JsonValueKind.Undefined:
-                if (!_missingFields.HasSourceError(target.CompactPath))
+                if (!_missingFields.HasSourceError(target))
                 {
                     ReportNonNullViolation(target);
                 }
@@ -543,7 +543,7 @@ internal sealed class ValueCompletion
         {
             if (hasSourceError)
             {
-                _missingFields.Cover(target.CompactPath);
+                _missingFields.Cover(target);
             }
 
             if (!target.IsNullable)
@@ -1335,7 +1335,7 @@ internal sealed class ValueCompletion
 
             if (field.ValueKind is JsonValueKind.Undefined)
             {
-                _missingFields.Cover(field.CompactPath);
+                _missingFields.Cover(field);
             }
         }
 
@@ -1466,7 +1466,7 @@ internal sealed class ValueCompletion
                     return false;
                 }
 
-                _missingFields.Cover(target.CompactPath);
+                _missingFields.Cover(target);
             }
 
             return true;
@@ -2617,16 +2617,48 @@ TryCompleteList_MoveNext:
 
     private struct MissingFields
     {
+        private const int MaxRetainedCoveredFields = 256;
+
+        private List<CompositeResultElement>? _coveredFields;
         private HashSet<CompactPath>? _covered;
         private HashSet<CompositeResultDocument.Cursor>? _pending;
         private CompositeResultElement _first;
         private int _count;
 
+        public void Reset()
+        {
+            if (_coveredFields is { Capacity: > MaxRetainedCoveredFields })
+            {
+                _coveredFields = null;
+            }
+
+            _coveredFields?.Clear();
+            _covered = null;
+            _pending = null;
+            _first = default;
+            _count = 0;
+        }
+
         public void BeginContribution() => _count = 0;
 
-        public void Cover(CompactPath path) => (_covered ??= []).Add(path);
+        public void Cover(CompositeResultElement field) => (_coveredFields ??= []).Add(field);
 
-        public readonly bool HasSourceError(CompactPath path) => _covered?.Contains(path) == true;
+        public bool HasSourceError(CompositeResultElement field)
+        {
+            if (_coveredFields is { Count: > 0 } coveredFields)
+            {
+                var covered = _covered ??= [];
+
+                foreach (var coveredField in coveredFields)
+                {
+                    covered.Add(coveredField.CompactPath);
+                }
+
+                coveredFields.Clear();
+            }
+
+            return _covered?.Contains(field.CompactPath) == true;
+        }
 
         public void Require(CompositeResultElement field)
         {
@@ -2653,7 +2685,7 @@ TryCompleteList_MoveNext:
 
                 if (hasSourceError)
                 {
-                    Cover(field.CompactPath);
+                    Cover(field);
                 }
             }
         }
