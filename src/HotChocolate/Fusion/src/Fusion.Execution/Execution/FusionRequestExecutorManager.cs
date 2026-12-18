@@ -1,8 +1,5 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
-#if !NITRO
-using System.Diagnostics.CodeAnalysis;
-#endif
 using System.IO.Hashing;
 using System.Text;
 using System.Text.Json;
@@ -16,14 +13,8 @@ using HotChocolate.Execution.Instrumentation;
 using HotChocolate.Execution.Pipeline;
 using HotChocolate.Features;
 using HotChocolate.Fusion.Configuration;
-#if !NITRO
-using HotChocolate.Fusion.Configuration.Parsers;
-#endif
 using HotChocolate.Fusion.Diagnostics;
 using HotChocolate.Fusion.Execution.Caching;
-#if !NITRO
-using HotChocolate.Fusion.Execution.Clients;
-#endif
 using HotChocolate.Fusion.Execution.Introspection;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Pipeline;
@@ -47,11 +38,7 @@ using static System.Runtime.InteropServices.JsonMarshal;
 
 namespace HotChocolate.Fusion.Execution;
 
-#if NITRO
 internal sealed partial class FusionRequestExecutorManager
-#else
-internal sealed class FusionRequestExecutorManager
-#endif
     : IRequestExecutorProvider
     , IRequestExecutorEvents
     , IAsyncDisposable
@@ -459,7 +446,6 @@ internal sealed class FusionRequestExecutorManager
         return interceptors;
     }
 
-#if !NITRO
     private ServiceProvider CreateSchemaServices(
         FusionConfiguration configuration,
         FusionGatewaySetup setup,
@@ -491,7 +477,6 @@ internal sealed class FusionRequestExecutorManager
 
         return schemaServices.BuildServiceProvider();
     }
-#endif
 
     private void AddCoreServices(
         JsonElement settings,
@@ -1061,117 +1046,4 @@ internal sealed class FusionRequestExecutorManager
             }
         }
     }
-
-#if !NITRO
-    private sealed class SchemaConfigurationInterceptor(
-        IServiceProvider applicationServices,
-        FusionGatewaySetup setup,
-        JsonElement settings)
-        : CompositeTypeInterceptor
-    {
-        private readonly ImmutableArray<ISourceSchemaClientConfigurationParser> _builtInParsers =
-            [new DefaultGraphQLClientConfigurationParser()];
-
-        public override void OnAfterCompleteSchema(
-            ICompositeSchemaBuilderContext context,
-            FusionSchemaDefinition schema)
-        {
-            var clientConfigurations = CreateClientConfigurations(
-                (CompositeSchemaBuilderContext)context,
-                schema,
-                setup,
-                settings);
-            schema.Features.Set(clientConfigurations);
-        }
-
-        private SourceSchemaClientConfigurations CreateClientConfigurations(
-            CompositeSchemaBuilderContext context,
-            FusionSchemaDefinition schema,
-            FusionGatewaySetup setup,
-            JsonElement settings)
-        {
-            var configurations = new List<ISourceSchemaClientConfiguration>();
-            List<string>? unclaimedSourceSchemas = null;
-
-            if (settings.TryGetProperty("sourceSchemas", out var sourceSchemas))
-            {
-                foreach (var sourceSchema in sourceSchemas.EnumerateObject())
-                {
-                    if (TryClaimSourceSchema(schema, sourceSchema, setup, out var sourceConfigurations))
-                    {
-                        configurations.AddRange(sourceConfigurations);
-                    }
-                    else
-                    {
-                        (unclaimedSourceSchemas ??= []).Add(sourceSchema.Name);
-                    }
-                }
-            }
-
-            foreach (var configure in setup.ClientConfigurationModifiers)
-            {
-                configurations.Add(configure.Invoke(applicationServices));
-            }
-
-            if (unclaimedSourceSchemas is not null)
-            {
-                var configuredNames = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var configuration in configurations)
-                {
-                    configuredNames.Add(configuration.Name);
-                }
-
-                foreach (var name in unclaimedSourceSchemas)
-                {
-                    if (!configuredNames.Contains(name))
-                    {
-                        throw new InvalidOperationException(
-                            $"The source schema configuration of '{name}' could not be parsed "
-                            + "and no client configuration was registered for it in code.");
-                    }
-                }
-            }
-
-            // Register configurations that need post-Seal projection. The
-            // per-type completions (Lookup.FieldType, FieldRequirements.Requirements)
-            // were registered earlier during type completion; appending here
-            // ensures connector-level projection runs after them.
-            foreach (var configuration in configurations)
-            {
-                if (configuration is INeedsCompletion needsCompletion)
-                {
-                    context.RegisterForCompletion(needsCompletion);
-                }
-            }
-
-            return new SourceSchemaClientConfigurations(configurations);
-        }
-
-        private bool TryClaimSourceSchema(
-            FusionSchemaDefinition schema,
-            JsonProperty sourceSchema,
-            FusionGatewaySetup setup,
-            [NotNullWhen(true)] out ISourceSchemaClientConfiguration[]? configurations)
-        {
-            foreach (var parser in setup.SourceSchemaClientConfigurationParsers)
-            {
-                if (parser.TryParse(schema, sourceSchema, out configurations))
-                {
-                    return true;
-                }
-            }
-
-            foreach (var parser in _builtInParsers)
-            {
-                if (parser.TryParse(schema, sourceSchema, out configurations))
-                {
-                    return true;
-                }
-            }
-
-            configurations = null;
-            return false;
-        }
-    }
-#endif
 }
