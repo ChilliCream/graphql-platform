@@ -497,7 +497,8 @@ internal sealed class EntityReuseCandidateMap
 
         foreach (var node in shape)
         {
-            if (!node.Nodes.IsDefault
+            if (!node.ReadAlternatives.IsEmpty
+                || !node.Nodes.IsDefault
                 || node.IsList
                 || !node.LhsPath.IsEmpty
                 || node.ParentTypeCondition is not null

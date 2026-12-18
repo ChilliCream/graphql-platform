@@ -594,7 +594,8 @@ internal sealed partial class FetchResultStore
     {
         foreach (var node in shape)
         {
-            if (node.ParentTypeCondition is not null
+            if (!node.ReadAlternatives.IsEmpty
+                || node.ParentTypeCondition is not null
                 || node.TypeCondition is not null
                 || !node.Nodes.IsDefault)
             {
@@ -1004,6 +1005,27 @@ internal sealed partial class FetchResultStore
         for (var i = 0; i < level.Length; i++)
         {
             var node = level[i];
+
+            if (!node.ReadAlternatives.IsEmpty)
+            {
+                var runtimeType = element.SelectionSet?.Type.Name;
+                RepresentationShapeBranch? alternative = null;
+                foreach (var read in node.ReadAlternatives)
+                {
+                    if (read.TypeCondition == runtimeType)
+                    {
+                        alternative = read;
+                        break;
+                    }
+                }
+
+                if (alternative is null || !TryWriteShapeLevel(element, alternative.Nodes, writer))
+                {
+                    return false;
+                }
+
+                continue;
+            }
 
             if (node.ParentTypeCondition is not null
                 && !SatisfiesTypeCondition(element, node.ParentTypeCondition))

@@ -328,11 +328,9 @@ internal sealed partial class FetchResultStore
                 // only serves as the base of the requirement.
                 if (!ResultDataMapper.TryMap(
                     element,
-                    requirement.Map,
-                    requirement.Type,
+                    requirement,
                     schema,
                     contextRoots,
-                    requirement.InternalAlias,
                     _jsonWriter))
                 {
                     _writer.ResetTo(start);

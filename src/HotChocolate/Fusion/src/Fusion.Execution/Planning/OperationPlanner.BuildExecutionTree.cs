@@ -61,7 +61,13 @@ public sealed partial class OperationPlanner
             return introspectionPlan;
         }
 
-        var ctx = new ExecutionPlanBuildContext(nextNodeId);
+        var ctx = new ExecutionPlanBuildContext(nextNodeId)
+        {
+            RequirementReadOperation = deliveryGroups.IsDefaultOrEmpty
+                && incrementalPlans.IsDefaultOrEmpty
+                    ? operation
+                    : null
+        };
         var marker = policyContext is null
             ? null
             : PolicyMarker.TryCreate(_schema, policyContext, operation);
@@ -881,6 +887,18 @@ public sealed partial class OperationPlanner
             ? []
             : operationStep.Requirements.OrderBy(t => t.Key).Select(t => t.Value).ToArray();
 
+        var isApolloLookup = operationStep.Lookup is { IsInternal: true } lookup
+            && schema.GetSourceSchemaConnectorKind(operationStep.SchemaName ?? lookup.SchemaName)
+                == ConnectorKindNames.ApolloFederation;
+        if (ctx.RequirementReadOperation is { } readOperation)
+        {
+            for (var i = 0; i < requirements.Length; i++)
+            {
+                requirements[i] = requirements[i].BindIfSupported(
+                    readOperation, isApolloLookup ? operationStep.Type.Name : null);
+            }
+        }
+
         var forwardedVariables = Array.Empty<string>();
 
         if (variableBuffer is not null && operationStep.Definition.VariableDefinitions.Count > 0)
@@ -945,15 +963,13 @@ public sealed partial class OperationPlanner
         // Only synthetic internal key lookups resolve through _entities. Real public
         // root-field lookups, for example the composed node field, stay native even
         // on Apollo schemas.
-        if (operationStep.Lookup is { IsInternal: true } lookup
-            && schema.GetSourceSchemaConnectorKind(operationStep.SchemaName ?? lookup.SchemaName)
-                == ConnectorKindNames.ApolloFederation)
+        if (isApolloLookup && operationStep.Lookup is { } apolloLookup)
         {
             if (operationStep.SchemaName is null)
             {
                 throw new InvalidOperationException(
-                    $"The lookup '{lookup.FieldName}' targets the Apollo Federation source schema "
-                    + $"'{lookup.SchemaName}', but the plan step does not specify a concrete source "
+                    $"The lookup '{apolloLookup.FieldName}' targets the Apollo Federation source schema "
+                    + $"'{apolloLookup.SchemaName}', but the plan step does not specify a concrete source "
                     + "schema name. Apollo Federation lookups cannot be resolved dynamically.");
             }
 
@@ -2800,7 +2816,8 @@ public sealed partial class OperationPlanner
             var requirements = string.Join(
                 ",",
                 Requirements
-                    .Select(r => $"{r.Type}:{r.Path.RelativeTo(target)}:{r.InternalAlias}:{r.Map}")
+                    .Select(r => $"{r.Type}:{r.Path.RelativeTo(target)}:{r.InternalAlias}:{r.Map}"
+                        + r.ReadBindings?.ToString(indented: false))
                     .Order(StringComparer.Ordinal));
             var conditions = FormatCanonicalConditions(Conditions);
             var conditionAlternatives = FormatCanonicalConditionAlternatives(ConditionAlternatives);
@@ -2890,7 +2907,8 @@ public sealed partial class OperationPlanner
             node.Requirements.ToArray()
                 .Select(r =>
                     $"{ApplyPrefixReplacements(r.Key, replacements)}:{r.Type}:"
-                    + $"{r.Path.RelativeTo(node.Target)}:{r.InternalAlias}:{r.Map}")
+                    + $"{r.Path.RelativeTo(node.Target)}:{r.InternalAlias}:{r.Map}"
+                    + r.ReadBindings?.ToString(indented: false))
                 .Order(StringComparer.Ordinal));
         var contextRoots = FormatCanonicalContextRoots(node.Requirements, node.Target, replacements);
         var forwardedVariables = string.Join(
@@ -4172,6 +4190,7 @@ public sealed partial class OperationPlanner
     {
         private int _nextNodeId = nextNodeId;
 
+        public Operation? RequirementReadOperation { get; init; }
         public HashSet<int> ProcessedStepIds { get; } = [];
         public Dictionary<int, ExecutionNode> ExecutionNodes { get; } = [];
         public Dictionary<int, OperationSourceText> ApolloLookupOperationsByStepId { get; } = [];

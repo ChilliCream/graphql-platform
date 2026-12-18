@@ -194,6 +194,12 @@ internal static class ThrowHelper
     public static InvalidOperationException ApolloLookupOperationMissing(int stepId)
         => new($"The original Apollo lookup operation for execution step {stepId} is missing.");
 
+    public static InvalidOperationException UnresolvedRepresentationReadBinding(string fieldName)
+        => new($"No representation read binding resolves the field '{fieldName}'.");
+
+    public static InvalidOperationException ConflictingRepresentationReadBindings(string name)
+        => new($"The representation read '{name}' has conflicting response bindings.");
+
     public static InvalidOperationException ApolloEntityFetchProducedMultipleResults()
         => new("Apollo entity fetches must produce a single source schema result.");
 
