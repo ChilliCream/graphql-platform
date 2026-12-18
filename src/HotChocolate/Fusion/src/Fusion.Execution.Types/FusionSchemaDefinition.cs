@@ -21,12 +21,12 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
 #endif
     private readonly ConcurrentDictionary<string, ImmutableArray<FusionObjectTypeDefinition>> _possibleTypes = new();
     private readonly ConcurrentDictionary<string, ImmutableArray<FusionObjectTypeDefinition>> _possibleTypesWithInaccessible = new();
-    private readonly ConcurrentDictionary<(string, string?), ImmutableArray<Lookup>> _possibleLookups = new();
+    private readonly ConcurrentDictionary<(string TypeName, string SchemaName), ImmutableArray<Lookup>>
+        _possibleLookups = new();
     private readonly IServiceProvider _services;
     private readonly ImmutableDictionary<string, SourceSchemaInfo> _sourceSchemaLookup;
     private readonly ConnectorMetadata _connectorMetadata;
     private PlannerTopologyCache? _plannerTopologyCache;
-    private ImmutableArray<FusionUnionTypeDefinition> _unionTypes;
     private IFeatureCollection _features;
     private bool _sealed;
     private bool _disposed;
@@ -547,19 +547,26 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(type);
 
-        if (!_possibleLookups.TryGetValue((type.Name, schemaName), out var lookups))
+        if (type is not FusionComplexTypeDefinition complexType)
         {
-            lock (_lock)
-            {
-                if (!_possibleLookups.TryGetValue((type.Name, schemaName), out lookups))
-                {
-                    lookups = GetPossibleLookupsInternal(type, schemaName);
-                    _possibleLookups.TryAdd((type.Name, schemaName), lookups);
-                }
-            }
+            return [];
         }
 
-        return lookups;
+        var lookups = complexType.PossibleLookups;
+        if (schemaName is null || lookups.IsEmpty)
+        {
+            return lookups;
+        }
+
+        if (lookups.Length == 1)
+        {
+            return lookups[0].SchemaName == schemaName ? lookups : [];
+        }
+
+        return _possibleLookups.GetOrAdd(
+            (type.Name, schemaName),
+            static (key, all) => [.. all.Where(t => t.SchemaName == key.SchemaName)],
+            lookups);
     }
 
     internal ImmutableArray<Lookup> GetPossibleLookupsOrdered(
@@ -612,96 +619,6 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
 
         typeScatter = default;
         return false;
-    }
-
-    private ImmutableArray<Lookup> GetPossibleLookupsInternal(ITypeDefinition type, string? schemaName)
-    {
-        if (type is FusionComplexTypeDefinition complexType)
-        {
-            FusionUnionTypeDefinition[]? unionTypes = null;
-            FusionObjectTypeDefinition? objectType = null;
-
-            if (complexType.Kind == TypeKind.Object)
-            {
-                // if we are trying to resolve possible lookups for object types
-                // we need to consider lookups for union types where this object type
-                // is a member type of.
-                //
-                // we do not care about the allocation here as we cache the outcome of this method.
-                unionTypes = _unionTypes.Where(unionType => unionType.Types.ContainsName(type.Name)).ToArray();
-                objectType = (FusionObjectTypeDefinition)complexType;
-            }
-
-            var lookups = ImmutableArray.CreateBuilder<Lookup>();
-
-            foreach (var source in complexType.Sources)
-            {
-                // if the schemaName is null we are considering all possible source schemas.
-                if (schemaName is not null && !source.SchemaName.Equals(schemaName, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                lookups.AddRange(source.Lookups);
-
-                foreach (var interfaceType in complexType.Implements)
-                {
-                    // we will only consider interfaces that are implemented by the complex type
-                    // on the current source schema.
-                    if (source.Implements.Contains(interfaceType.Name)
-                        && interfaceType.Sources.TryGetMember(source.SchemaName, out var interfaceSource))
-                    {
-                        lookups.AddRange(interfaceSource.Lookups);
-                    }
-                }
-
-                // we only look at union types if the complex type is an object type.
-                if (objectType is not null && unionTypes is not null)
-                {
-                    var sourceObjectType = (SourceObjectType)source;
-
-                    foreach (var unionType in unionTypes)
-                    {
-                        // we will only consider unions where the current object type is a member of
-                        // on the current source schema.
-                        if (sourceObjectType.MemberOf.Contains(unionType.Name)
-                            && unionType.Sources.TryGetMember(source.SchemaName, out var unionSource))
-                        {
-                            lookups.AddRange(unionSource.Lookups);
-                        }
-                    }
-                }
-            }
-
-            if (objectType is not null)
-            {
-                // A concrete type has no source of its own in an @interfaceObject stand-in schema,
-                // yet the stand-in's covering interface lookup resolves every possible type of the
-                // interface by key. Offer those interface lookups so a field the stand-in owns stays
-                // reachable under a concrete type condition, where the normal per-source loop above
-                // never sees the stand-in schema. Gated on the stand-in fact and on the type being
-                // absent from that schema, so a schema without @interfaceObject is unaffected.
-                foreach (var interfaceType in complexType.Implements)
-                {
-                    foreach (var interfaceSource in interfaceType.Sources)
-                    {
-                        if (!interfaceSource.IsInterfaceObject
-                            || (schemaName is not null
-                                && !interfaceSource.SchemaName.Equals(schemaName, StringComparison.Ordinal))
-                            || complexType.Sources.TryGetMember(interfaceSource.SchemaName, out _))
-                        {
-                            continue;
-                        }
-
-                        lookups.AddRange(interfaceSource.Lookups);
-                    }
-                }
-            }
-
-            return lookups.ToImmutable();
-        }
-
-        return [];
     }
 
     /// <summary>
@@ -812,7 +729,6 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
 
         _sealed = true;
         _features = _features.ToReadOnly();
-        _unionTypes = [.. Types.AsEnumerable().OfType<FusionUnionTypeDefinition>()];
     }
 
     [MemberNotNull(nameof(_plannerTopologyCache))]

@@ -58,8 +58,11 @@ public sealed class FusionInterfaceTypeDefinition(
 
     internal void Complete(CompositeInterfaceTypeCompletionContext context)
     {
-        if (context.Directives is null || context.Interfaces is null
-            || context.Sources is null || context.Features is null)
+        if (context.Directives is null
+            || context.Interfaces is null
+            || context.Sources is null
+            || context.PossibleLookups.IsDefault
+            || context.Features is null)
         {
             throw ThrowHelper.InvalidCompletionContext();
         }
@@ -70,7 +73,7 @@ public sealed class FusionInterfaceTypeDefinition(
         Features = context.Features;
         SetFlags(context.Sources);
 
-        Complete();
+        base.Complete(context.PossibleLookups);
     }
 
     /// <inheritdoc />

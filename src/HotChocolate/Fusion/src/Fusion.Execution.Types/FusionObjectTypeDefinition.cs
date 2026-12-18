@@ -65,6 +65,7 @@ public sealed class FusionObjectTypeDefinition(
         if (context.Directives is null
             || context.Interfaces is null
             || context.Sources is null
+            || context.PossibleLookups.IsDefault
             || context.Features is null)
         {
             throw ThrowHelper.InvalidCompletionContext();
@@ -76,7 +77,7 @@ public sealed class FusionObjectTypeDefinition(
         Features = context.Features;
         SetFlags(context.Sources);
 
-        Complete();
+        base.Complete(context.PossibleLookups);
     }
 
     /// <inheritdoc />

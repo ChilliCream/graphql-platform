@@ -439,6 +439,171 @@ public sealed class LookupTests : FusionTestBase
     [Theory]
     [InlineData(ErrorHandlingMode.Propagate)]
     [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_KeepSharedFields_When_NoAbstractLookupCoversTheObject(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              article: Article @shareable
+            }
+
+            interface Content {
+              id: ID!
+            }
+
+            type Article implements Content @key(fields: "id") {
+              id: ID! @shareable
+              title: String
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              article: Article @shareable @null
+              contentById(id: ID!): Content @lookup
+            }
+
+            interface Content {
+              id: ID!
+            }
+
+            type Video implements Content @key(fields: "id") {
+              id: ID!
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+              description: String
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              article {
+                title
+                description
+              }
+            }
+            """,
+            onError: onError);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: "OnError_" + onError);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_KeepSharedFields_When_UnusedSourceProvidesInterfaceLookup(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              article: Article @shareable
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+              title: String
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              article: Article @shareable @null
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+              description: String
+            }
+            """);
+
+        using var server3 = CreateSourceSchema(
+            "c",
+            """
+            type Query {
+              byId(id: ID!): Resource @lookup @internal
+              ping: String
+            }
+
+            interface Resource {
+              id: ID!
+            }
+
+            type Article implements Resource @key(fields: "id") {
+              id: ID! @shareable
+              text: String
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2),
+            ("c", server3)
+        ],
+        includeOperationPlan: false);
+
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              article {
+                title
+                description
+              }
+            }
+            """,
+            onError: onError);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "article": {
+                  "title": "Article: QXJ0aWNsZTozMzYwMjE1NjA5",
+                  "description": null
+                }
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
     public async Task Lookup_Should_PreserveTypeName_When_ParentInterfaceLookupReturnsNull(
         ErrorHandlingMode onError)
     {
