@@ -737,7 +737,9 @@ internal static class ExpressionHelpers
         return visitor.Visit(expression.Body);
     }
 
-    private class ReplaceParameterVisitor(ParameterExpression parameter, Expression replacement)
+    private sealed class ReplaceParameterVisitor(
+        ParameterExpression parameter,
+        Expression replacement)
         : ExpressionVisitor
     {
         protected override Expression VisitParameter(ParameterExpression node)
@@ -746,7 +748,7 @@ internal static class ExpressionHelpers
         }
     }
 
-    public class Group<TKey, TValue>
+    public sealed class Group<TKey, TValue>
     {
         public TKey Key { get; set; } = default!;
 

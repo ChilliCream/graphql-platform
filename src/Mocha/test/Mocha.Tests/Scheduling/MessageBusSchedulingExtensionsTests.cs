@@ -1,6 +1,6 @@
 namespace Mocha.Tests.Scheduling;
 
-public class MessageBusSchedulingTests
+public sealed class MessageBusSchedulingTests
 {
     [Fact]
     public async Task ScheduleSendAsync_Should_RecordMessage_When_Called()

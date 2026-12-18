@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableFilterVisitorInterfacesTests
+public sealed class QueryableFilterVisitorInterfacesTests
 {
     private static readonly BarInterface[] s_barEntities =
     [

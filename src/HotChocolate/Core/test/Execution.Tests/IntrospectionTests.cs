@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution;
 
-public class IntrospectionTests
+public sealed class IntrospectionTests
 {
     [Fact]
     public async Task TypeNameIntrospectionOnQuery()

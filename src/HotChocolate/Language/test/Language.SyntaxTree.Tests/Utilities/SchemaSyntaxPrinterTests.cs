@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree.Utilities;
 
-public class SchemaSyntaxPrinterTests
+public sealed class SchemaSyntaxPrinterTests
 {
     [Fact]
     public void Serialize_ObjectTypeDefNoIndent_InOutShouldBeTheSame()

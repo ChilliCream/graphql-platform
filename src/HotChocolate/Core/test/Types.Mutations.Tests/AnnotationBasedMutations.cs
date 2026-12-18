@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public partial class AnnotationBasedMutations
+public sealed partial class AnnotationBasedMutations
 {
     [Fact]
     public async Task SimpleMutation_Inferred()
@@ -1572,7 +1572,7 @@ public partial class AnnotationBasedMutations
         public string MyResult2 { get; set; } = null!;
     }
 
-    internal class SimpleMutation_ErrorViaTypeInterceptor : TypeInterceptor
+    internal sealed class SimpleMutation_ErrorViaTypeInterceptor : TypeInterceptor
     {
         public override void OnBeforeCompleteType(
             ITypeCompletionContext completionContext,

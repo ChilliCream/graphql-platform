@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class DirectiveCollectionTests : TypeTestBase
+public sealed class DirectiveCollectionTests : TypeTestBase
 {
     [Fact]
     public void DirectiveOrderIsSignificant()

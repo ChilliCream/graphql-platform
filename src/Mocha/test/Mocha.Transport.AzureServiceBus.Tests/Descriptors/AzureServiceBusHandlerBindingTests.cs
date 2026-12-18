@@ -9,7 +9,7 @@ namespace Mocha.Transport.AzureServiceBus.Tests.Descriptors;
 /// Covers how a registered handler is claimed into a convention-named receive endpoint, and how
 /// that claim's convention topology renders under implicit and explicit bind modes.
 /// </summary>
-public class AzureServiceBusHandlerBindingTests
+public sealed class AzureServiceBusHandlerBindingTests
 {
     private const string DummyConnectionString =
         "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=test";

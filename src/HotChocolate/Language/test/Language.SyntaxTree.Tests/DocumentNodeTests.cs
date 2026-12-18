@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class DocumentNodeTests
+public sealed class DocumentNodeTests
 {
     [Fact]
     public void CreateDocumentWithLocation()

@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore.Authorization;
 
-public class AuthorizeSchemaTests
+public sealed class AuthorizeSchemaTests
 {
     [Fact]
     public async Task AuthorizeOnExtension()

@@ -9,7 +9,7 @@ using static HotChocolate.ApolloFederation.TestHelper;
 
 namespace HotChocolate.ApolloFederation;
 
-public class ServiceTypeTests
+public sealed class ServiceTypeTests
 {
     [Fact]
     public async Task TestServiceTypeEmptyQueryTypePureCodeFirst()

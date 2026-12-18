@@ -8,7 +8,7 @@ namespace Mocha.Tests.MessageTypes.Conditions;
 /// Tests for the route condition family that decides whether an inbound route selects its consumer
 /// for a received message.
 /// </summary>
-public class RouteConditionTests : ReceiveMiddlewareTestBase
+public sealed class RouteConditionTests : ReceiveMiddlewareTestBase
 {
     private static readonly ContextDataKey<string> s_correlationKey = new("test-correlation");
     private static readonly ContextDataKey<string> s_sagaIdKey = new("test-saga-id");

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class QueryContextConnectionAnalyzerTests
+public sealed class QueryContextConnectionAnalyzerTests
 {
     [Fact]
     public async Task CorrectGenericTypeMatch_NoError()

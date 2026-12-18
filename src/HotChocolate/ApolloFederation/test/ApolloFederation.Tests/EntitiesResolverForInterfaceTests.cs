@@ -9,7 +9,7 @@ using static HotChocolate.ApolloFederation.TestHelper;
 
 namespace HotChocolate.ApolloFederation;
 
-public class EntitiesResolverForInterfaceTests
+public sealed class EntitiesResolverForInterfaceTests
 {
     [Fact]
     public async Task TestResolveViaForeignServiceType()

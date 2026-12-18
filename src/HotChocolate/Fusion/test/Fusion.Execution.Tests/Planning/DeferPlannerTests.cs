@@ -6,7 +6,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class DeferPlannerTests : FusionTestBase
+public sealed class DeferPlannerTests : FusionTestBase
 {
     [Fact]
     public void Defer_SingleFragment_ProducesDeferredGroup()

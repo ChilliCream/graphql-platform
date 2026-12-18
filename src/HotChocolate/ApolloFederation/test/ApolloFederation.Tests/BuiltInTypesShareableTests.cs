@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation;
 
-public class BuiltInTypesShareableTests
+public sealed class BuiltInTypesShareableTests
 {
     [Fact]
     public async Task Ensure_PagingInfo_Is_Shareable()

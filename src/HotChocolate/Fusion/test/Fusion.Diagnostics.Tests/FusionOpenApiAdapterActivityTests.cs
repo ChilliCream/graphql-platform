@@ -12,7 +12,7 @@ using static HotChocolate.Fusion.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Fusion.Diagnostics;
 
 [Collection("Instrumentation")]
-public class FusionOpenApiAdapterActivityTests : FusionTestBase
+public sealed class FusionOpenApiAdapterActivityTests : FusionTestBase
 {
     [Fact]
     public async Task Http_Get_OpenApi()

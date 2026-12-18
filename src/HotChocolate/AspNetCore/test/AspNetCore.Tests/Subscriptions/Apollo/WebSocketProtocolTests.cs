@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore.Subscriptions.Apollo;
 
-public class WebSocketProtocolTests(TestServerFactory serverFactory)
+public sealed class WebSocketProtocolTests(TestServerFactory serverFactory)
     : SubscriptionTestBase(serverFactory)
 {
     [Fact]
@@ -747,7 +747,7 @@ public class WebSocketProtocolTests(TestServerFactory serverFactory)
         }
     }
 
-    private class AuthInterceptor : DefaultSocketSessionInterceptor
+    private sealed class AuthInterceptor : DefaultSocketSessionInterceptor
     {
         public override ValueTask<ConnectionStatus> OnConnectAsync(
             ISocketSession session,

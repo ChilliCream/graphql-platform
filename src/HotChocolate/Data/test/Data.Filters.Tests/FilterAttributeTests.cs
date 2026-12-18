@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterAttributeTests
+public sealed class FilterAttributeTests
 {
     [Fact]
     public void Create_Schema_With_FilterInput()

@@ -1,6 +1,6 @@
 namespace HotChocolate.Utilities.StreamAdapters;
 
-public class QueryableStreamAdapterTests
+public sealed class QueryableStreamAdapterTests
 {
     private readonly string[] _strings = ["a", "b", "c", "d", "e"];
     private readonly object[] _objects = ["a", "b", "c", "d", "e"];

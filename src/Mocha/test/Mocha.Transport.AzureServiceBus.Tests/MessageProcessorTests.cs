@@ -2,7 +2,7 @@ using Azure.Messaging.ServiceBus;
 
 namespace Mocha.Transport.AzureServiceBus.Tests;
 
-public class MessageProcessorTests
+public sealed class MessageProcessorTests
 {
     private const string FakeConnectionString =
         "Endpoint=sb://fake.servicebus.windows.net/;SharedAccessKeyName=k;SharedAccessKey=a2V5";

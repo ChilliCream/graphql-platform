@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace Mocha.EntityFrameworkCore;
 
-internal class MessagingDbContextOptionsConfiguration<TContext>(
+internal sealed class MessagingDbContextOptionsConfiguration<TContext>(
     IOptionsMonitor<MessagingDbContextOptions> monitor,
     MessagingDbContextServices services)
     : IDbContextOptionsConfiguration<TContext> where TContext : DbContext

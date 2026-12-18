@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution.Integration.DataLoader;
 
-public class UseDataLoaderTests
+public sealed class UseDataLoaderTests
 {
     [Fact]
     public void UseDataLoader_Should_ThrowException_When_NotADataLoader()

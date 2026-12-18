@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableSortVisitorExpressionTests
+public sealed class QueryableSortVisitorExpressionTests
 {
     private static readonly Foo[] s_fooEntities =
     [

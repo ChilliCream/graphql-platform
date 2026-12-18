@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class RequestBatchingTests : FusionTestBase
+public sealed class RequestBatchingTests : FusionTestBase
 {
     [Fact]
     public async Task Execute_Should_WriteRequestIndex_When_RequestBatchIsSent()

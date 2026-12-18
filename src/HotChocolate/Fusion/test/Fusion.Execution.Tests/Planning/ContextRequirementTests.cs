@@ -6,7 +6,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class ContextRequirementTests : FusionTestBase
+public sealed class ContextRequirementTests : FusionTestBase
 {
     [Fact]
     public void Plan_Should_UseOnlyTheParentContextRoot_When_MapMixesParentAndRouterContext()

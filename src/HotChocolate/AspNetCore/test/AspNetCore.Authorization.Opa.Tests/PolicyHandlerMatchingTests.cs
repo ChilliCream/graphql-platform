@@ -2,7 +2,7 @@ using HotChocolate.Authorization;
 
 namespace HotChocolate.AspNetCore.Authorization;
 
-public class PolicyHandlerMatchingTests
+public sealed class PolicyHandlerMatchingTests
 {
     [Fact]
     public void ThrowsWhenNoMatchingHandlerFound()

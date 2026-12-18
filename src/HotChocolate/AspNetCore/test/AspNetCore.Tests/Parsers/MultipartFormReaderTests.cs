@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Http.Features;
 
 namespace HotChocolate.AspNetCore.Parsers;
 
-public class MultipartFormReaderTests
+public sealed class MultipartFormReaderTests
 {
     private const int MaxRequestSize = 64;
     private const string Operations = """{ "query": "{ __typename }" }""";
