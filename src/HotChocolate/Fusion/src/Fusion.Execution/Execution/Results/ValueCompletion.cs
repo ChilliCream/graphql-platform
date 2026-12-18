@@ -25,6 +25,7 @@ internal sealed class ValueCompletion
     private IErrorHandler _errorHandler = default!;
     private ErrorHandlingMode _errorHandlingMode;
     private bool _propagateNullValues;
+    private ITypeDefinition? _typeMemoAbstractType;
     private IObjectTypeDefinition? _typeMemoA;
     private IObjectTypeDefinition? _typeMemoB;
 
@@ -51,6 +52,7 @@ internal sealed class ValueCompletion
         _errorHandler = errorHandler;
         _errorHandlingMode = errorHandlingMode;
         _propagateNullValues = errorHandlingMode is not ErrorHandlingMode.Null;
+        _typeMemoAbstractType = null;
         _typeMemoA = null;
         _typeMemoB = null;
     }
@@ -64,6 +66,7 @@ internal sealed class ValueCompletion
         _errorHandler = default!;
         _errorHandlingMode = default;
         _propagateNullValues = false;
+        _typeMemoAbstractType = null;
         _typeMemoA = null;
         _typeMemoB = null;
     }
@@ -103,11 +106,22 @@ internal sealed class ValueCompletion
 
         if (!target.TryGetObjectContext(out var objectContext))
         {
-            objectContext = InitializeTargetObject(source, target);
+            if (!TryInitializeTypedTargetObject(source, target, out objectContext))
+            {
+                return CompleteUnresolvedTarget(target);
+            }
         }
-        else if (TryUpgradeOpaqueTarget(objectContext.SelectionSet, target, source))
+        else
         {
-            objectContext = target.GetObjectContext();
+            switch (TryUpgradeOpaqueTarget(objectContext.SelectionSet, target, source))
+            {
+                case OpaqueTargetUpgrade.Upgraded:
+                    objectContext = target.GetObjectContext();
+                    break;
+
+                case OpaqueTargetUpgrade.Unresolved:
+                    return CompleteUnresolvedTarget(target);
+            }
         }
 
         if (resultSelectionSet.HasSourceResponseNameMappings)
@@ -267,9 +281,10 @@ internal sealed class ValueCompletion
         return ApplyPocketedErrors(target);
     }
 
-    private CompositeObjectContext InitializeTargetObject(
+    private bool TryInitializeTypedTargetObject(
         SourceResultElement source,
-        CompositeResultElement target)
+        CompositeResultElement target,
+        out CompositeObjectContext objectContext)
     {
         if (!TryGetSelectionContext(target, out var selection, out var type)
             || !type.IsCompositeType())
@@ -278,11 +293,17 @@ internal sealed class ValueCompletion
                 "Cannot initialize a result object without selection metadata.");
         }
 
-        var objectType = GetType(type, source, isOpaque: false);
+        if (!TryGetType(type, source, isOpaque: false, out var objectType))
+        {
+            ReportRuntimeTypeNotResolved(target, type.NamedType());
+            objectContext = default;
+            return false;
+        }
+
         var objectSelectionSet = selection.GetSelectionSet(objectType)!;
 
-        target.InitializeObjectValue(objectSelectionSet, out var objectContext);
-        return objectContext;
+        target.InitializeObjectValue(objectSelectionSet, out objectContext);
+        return true;
     }
 
     /// <summary>
@@ -291,10 +312,12 @@ internal sealed class ValueCompletion
     /// to its concrete type so the identity-dependent fields have slots to complete into.
     /// </summary>
     /// <returns>
-    /// <c>true</c>, if the target was upgraded. Any object context acquired for the
-    /// target before the call is then stale and must be refetched.
+    /// <see cref="OpaqueTargetUpgrade.Upgraded"/>, if the target was upgraded. Any object context
+    /// acquired for the target before the call is then stale and must be refetched.
+    /// <see cref="OpaqueTargetUpgrade.Unresolved"/>, if the <c>__typename</c> names no possible type
+    /// of the interface and the error was reported.
     /// </returns>
-    private bool TryUpgradeOpaqueTarget(
+    private OpaqueTargetUpgrade TryUpgradeOpaqueTarget(
         SelectionSet? targetSelectionSet,
         CompositeResultElement target,
         SourceResultElement source)
@@ -302,16 +325,24 @@ internal sealed class ValueCompletion
         if (targetSelectionSet is not { Type.Kind: TypeKind.Interface } interfaceSet
             || interfaceSet.DeclaringSelection is not { } parentSelection)
         {
-            return false;
+            return OpaqueTargetUpgrade.None;
         }
 
         if (!source.TryGetProperty(IntrospectionFieldNames.TypeNameSpan, out var typeName)
             || typeName.ValueKind is not JsonValueKind.String)
         {
-            return false;
+            return OpaqueTargetUpgrade.None;
         }
 
-        var concreteType = _schema.Types.GetType<IObjectTypeDefinition>(typeName.AssertString());
+        if (!_schema.Types.TryGetType<IObjectTypeDefinition>(
+                typeName.AssertUtf8String(),
+                allowInaccessibleFields: true,
+                out var concreteType)
+            || !IsPossibleType(interfaceSet.Type, concreteType))
+        {
+            ReportRuntimeTypeNotResolved(target, interfaceSet.Type);
+            return OpaqueTargetUpgrade.Unresolved;
+        }
 
         if (!parentSelection.IsInternal
             && concreteType is IInaccessibleProvider { IsInaccessible: true })
@@ -321,6 +352,25 @@ internal sealed class ValueCompletion
 
         var concreteSelectionSet = parentSelection.GetSelectionSet(concreteType)!;
         _store.Result.UpgradeObject(target, concreteSelectionSet);
+        return OpaqueTargetUpgrade.Upgraded;
+    }
+
+    /// <summary>
+    /// Completes a target whose runtime type could not be resolved by nulling it, or by
+    /// propagating the null to the nearest nullable parent.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the null propagated up to the root.
+    /// </returns>
+    private bool CompleteUnresolvedTarget(CompositeResultElement target)
+    {
+        if (_errorHandlingMode is ErrorHandlingMode.Propagate)
+        {
+            return !PropagateNullValues(target);
+        }
+
+        target.SetNullValue();
         return true;
     }
 
@@ -1798,7 +1848,12 @@ TryCompleteList_MoveNext:
         ResultSelectionSet? resultSelectionSet)
     {
         var isOpaque = resultSelectionSet?.ProducesOpaqueElements ?? false;
-        var objectType = GetType(selection.NamedType, source.Element, isOpaque);
+
+        if (!TryGetType(selection.NamedType, source.Element, isOpaque, out var objectType))
+        {
+            ReportRuntimeTypeNotResolved(target, selection.NamedType);
+            return TryCompleteNullContainer(target);
+        }
 
         if (!selection.IsInternal
             && objectType is IInaccessibleProvider { IsInaccessible: true })
@@ -1821,16 +1876,29 @@ TryCompleteList_MoveNext:
     /// Resolves the runtime object type for a value whose type is not selection
     /// derived, walking the wrappers of <paramref name="type"/> dynamically.
     /// </summary>
+    /// <returns>
+    /// <c>false</c>, if <paramref name="data"/> has no string <c>__typename</c> that names a
+    /// possible type of the abstract type.
+    /// </returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private IComplexTypeDefinition GetType(IType type, SourceResultElement data, bool isOpaque)
-        => GetType(type.NamedType(), data, isOpaque);
+    private bool TryGetType(
+        IType type,
+        SourceResultElement data,
+        bool isOpaque,
+        [NotNullWhen(true)] out IComplexTypeDefinition? objectType)
+        => TryGetType(type.NamedType(), data, isOpaque, out objectType);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private IComplexTypeDefinition GetType(ITypeDefinition namedType, SourceResultElement data, bool isOpaque)
+    private bool TryGetType(
+        ITypeDefinition namedType,
+        SourceResultElement data,
+        bool isOpaque,
+        [NotNullWhen(true)] out IComplexTypeDefinition? complexType)
     {
         if (namedType is IObjectTypeDefinition objectType)
         {
-            return objectType;
+            complexType = objectType;
+            return true;
         }
 
         // An opaque @interfaceObject value carries no authoritative __typename in the stand-in's
@@ -1838,26 +1906,43 @@ TryCompleteList_MoveNext:
         // recovers its concrete identity through the covering lookup.
         if (isOpaque)
         {
-            return (IComplexTypeDefinition)namedType;
+            complexType = (IComplexTypeDefinition)namedType;
+            return true;
         }
 
-        var typeNameElement = data.GetProperty(IntrospectionFieldNames.TypeNameSpan);
+        if (!data.TryGetProperty(IntrospectionFieldNames.TypeNameSpan, out var typeNameElement)
+            || typeNameElement.ValueKind is not JsonValueKind.String)
+        {
+            complexType = null;
+            return false;
+        }
 
         // Small implementer sets resolve the type by comparing the raw UTF-8 __typename
         // bytes directly. Beyond 4 candidates the linear scan loses to the dictionary
         // lookup, so larger sets use the memo below.
         if (TryResolveType(typeNameElement, namedType, out var resolvedType))
         {
-            return resolvedType;
+            complexType = resolvedType;
+            return true;
         }
 
         // The memo only fronts the large-set fallback below; small implementer sets are
         // fully handled by TryResolveType above.
         var rawTypeName = typeNameElement.AssertUtf8String();
 
+        // The memo holds types validated against one abstract type, so a different
+        // abstract type starts a new memo.
+        if (!ReferenceEquals(_typeMemoAbstractType, namedType))
+        {
+            _typeMemoAbstractType = namedType;
+            _typeMemoA = null;
+            _typeMemoB = null;
+        }
+
         if (_typeMemoA is { } typeA && Ascii.Equals(rawTypeName, typeA.Name))
         {
-            return typeA;
+            complexType = typeA;
+            return true;
         }
 
         // Two-slot MRU: a slot B hit swaps the slots so the type just seen is
@@ -1866,13 +1951,44 @@ TryCompleteList_MoveNext:
         {
             _typeMemoB = _typeMemoA;
             _typeMemoA = typeB;
-            return typeB;
+            complexType = typeB;
+            return true;
         }
 
-        var missedType = _schema.Types.GetType<IObjectTypeDefinition>(rawTypeName);
+        if (!_schema.Types.TryGetType<IObjectTypeDefinition>(
+                rawTypeName,
+                allowInaccessibleFields: true,
+                out var missedType)
+            || !IsPossibleType(namedType, missedType))
+        {
+            complexType = null;
+            return false;
+        }
+
         _typeMemoB = _typeMemoA;
         _typeMemoA = missedType;
-        return missedType;
+        complexType = missedType;
+        return true;
+    }
+
+    private static bool IsPossibleType(ITypeDefinition abstractType, IObjectTypeDefinition objectType)
+        => abstractType is FusionUnionTypeDefinition unionType
+            ? unionType.Types.ContainsName(objectType.Name, allowInaccessibleTypes: true)
+            : abstractType.IsAssignableFrom(objectType);
+
+    /// <summary>
+    /// Adds the error for a value at <paramref name="target"/> whose runtime type does not
+    /// resolve to a possible type of <paramref name="abstractType"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ReportRuntimeTypeNotResolved(
+        CompositeResultElement target,
+        ITypeDefinition abstractType)
+    {
+        var error = ErrorHelper.RuntimeTypeNotResolved(
+            target.CompactPath.ToPath(target.Operation),
+            abstractType.Name);
+        _store.AddError(_errorHandler.Handle(error));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1962,6 +2078,13 @@ TryCompleteList_MoveNext:
         {
             throw ThrowHelper.ValueCompletionDepthNotAllowed(depth);
         }
+    }
+
+    private enum OpaqueTargetUpgrade
+    {
+        None,
+        Upgraded,
+        Unresolved
     }
 
     private struct ErrorTrieFrame(
