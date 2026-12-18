@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using static GreenDonut.TestHelpers;
 // ReSharper disable CollectionNeverUpdated.Local
@@ -943,6 +944,81 @@ public sealed class DataLoaderTests(ITestOutputHelper output)
 
         // assert
         Assert.Same(entity1, entity2);
+    }
+
+    [Fact]
+    public async Task LoadAsync_Should_RespectMaxBatchSize_When_RequestsMixHitsAndMisses()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var batches = new ManualBatchScheduler();
+        var options = new DataLoaderOptions { Cache = new PromiseCache(10), MaxBatchSize = 2 };
+        var loader = CreateTimesTenLoader(batches, options, out var fetched);
+        loader.SetCacheEntry(1, Task.FromResult(10));
+
+        // act
+        var pending = loader.LoadAsync([2, 1, 3, 2, 4, 5, 6], ct);
+        await batches.DispatchAsync();
+        var result = await pending;
+
+        // assert
+        Assert.Equal([20, 10, 30, 20, 40, 50, 60], result);
+        Assert.Collection(
+            fetched,
+            batch => Assert.Equal([2, 3], batch),
+            batch => Assert.Equal([4, 5], batch),
+            batch => Assert.Equal([6], batch));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(7, 37)]
+    [InlineData(32, 8)]
+    public async Task LoadAsync_Should_FetchEveryKeyOnce_When_CallersOverlap(
+        int maxBatchSize,
+        int expectedBatches)
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var batches = new ManualBatchScheduler();
+        var options = new DataLoaderOptions
+        {
+            Cache = new PromiseCache(512),
+            MaxBatchSize = maxBatchSize
+        };
+        var loader = CreateTimesTenLoader(batches, options, out var fetched);
+        var pending = new Task<int>[2048];
+
+        // act
+        Parallel.For(0, pending.Length, i => pending[i] = loader.LoadAsync(i % 256, ct));
+        await batches.DispatchAsync();
+        var values = await Task.WhenAll(pending);
+
+        // assert
+        Assert.Equal(Enumerable.Range(0, pending.Length).Select(i => i % 256 * 10), values);
+        Assert.Equal(expectedBatches, fetched.Count);
+        Assert.Equal(Enumerable.Range(0, 256), fetched.SelectMany(batch => batch).Order());
+    }
+
+    private static DataLoader<int, int> CreateTimesTenLoader(
+        IBatchScheduler scheduler,
+        DataLoaderOptions options,
+        out ConcurrentQueue<int[]> fetched)
+    {
+        var log = fetched = new ConcurrentQueue<int[]>();
+        return new DataLoader<int, int>(
+            (keys, results, _) =>
+            {
+                log.Enqueue(keys.ToArray());
+                for (var i = 0; i < keys.Count; i++)
+                {
+                    results.Span[i] = Result<int>.Resolve(keys[i] * 10);
+                }
+
+                return default;
+            },
+            scheduler,
+            options);
     }
 
     private sealed class TestDataLoader1(
