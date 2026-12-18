@@ -8,7 +8,7 @@ namespace Mocha.Sagas.Tests;
 /// Tests the reply leg of a saga send whose command has no response type, so it is handled by
 /// <c>SendConsumer</c> rather than the request consumer.
 /// </summary>
-public class SagaSendCommandTests
+public sealed class SagaSendCommandTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

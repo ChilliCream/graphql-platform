@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Authorization;
 
-public class SchemaFirstAuthorizationTests
+public sealed class SchemaFirstAuthorizationTests
 {
     [Fact]
     public async Task Authorize_Apply_Can_Be_Omitted()

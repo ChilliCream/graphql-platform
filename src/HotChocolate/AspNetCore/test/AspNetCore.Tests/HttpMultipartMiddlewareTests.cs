@@ -15,7 +15,8 @@ using Newtonsoft.Json;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class HttpMultipartMiddlewareTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task EmptyForm_Test()

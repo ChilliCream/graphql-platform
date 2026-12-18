@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Relay;
 
-public class NodeIdMissingSerializerExceptionTests
+public sealed class NodeIdMissingSerializerExceptionTests
 {
     [Fact]
     public void Constructor_Should_ReportFirst128TypeNameCharacters_When_TypeNameIsLonger()

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class MultiSegmentReaderTests
+public sealed class MultiSegmentReaderTests
 {
     [Fact]
     public void SingleSegment_Sequence_Matches_Span()

@@ -1,6 +1,6 @@
 namespace Mocha.Tests;
 
-public class MiddlewareConfigurationExtensionsTests
+public sealed class MiddlewareConfigurationExtensionsTests
 {
     [Fact]
     public void DispatchAppend_Should_AddMiddleware_When_AfterKeyIsNull()

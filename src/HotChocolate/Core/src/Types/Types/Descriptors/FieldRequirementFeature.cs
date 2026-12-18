@@ -2,4 +2,4 @@
 
 namespace HotChocolate.Types.Descriptors;
 
-internal record FieldRequirementFeature(string Requirements, Type? EntityType);
+internal sealed record FieldRequirementFeature(string Requirements, Type? EntityType);

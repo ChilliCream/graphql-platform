@@ -3,7 +3,7 @@ using static HotChocolate.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Diagnostics;
 
 [Collection("Instrumentation")]
-public class ActivityDataLoaderDiagnosticListenerTests
+public sealed class ActivityDataLoaderDiagnosticListenerTests
 {
     [Fact]
     public void Run_Batch_Dispatch_Coordinator_Emits_Activity()

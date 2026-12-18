@@ -6,7 +6,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution;
 
-public class MiddlewareContextTests
+public sealed class MiddlewareContextTests
 {
     [Fact]
     public async Task AccessVariables()
@@ -536,5 +536,5 @@ public class MiddlewareContextTests
     }
 
     // ReSharper disable once NotAccessedPositionalProperty.Local
-    private record SomeData(string SomeField);
+    private sealed record SomeData(string SomeField);
 }

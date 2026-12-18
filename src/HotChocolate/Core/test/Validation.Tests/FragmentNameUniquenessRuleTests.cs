@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class FragmentNameUniquenessRuleTests()
+public sealed class FragmentNameUniquenessRuleTests()
     : DocumentValidatorVisitorTestBase(builder => builder.AddFragmentRules())
 {
     [Fact]

@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class BooleanValueNodeTests
+public sealed class BooleanValueNodeTests
 {
     [InlineData(false)]
     [InlineData(true)]

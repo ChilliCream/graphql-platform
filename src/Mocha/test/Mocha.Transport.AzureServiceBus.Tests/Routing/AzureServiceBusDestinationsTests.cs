@@ -3,7 +3,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 
 namespace Mocha.Transport.AzureServiceBus.Tests.Routing;
 
-public class AzureServiceBusDestinationsTests
+public sealed class AzureServiceBusDestinationsTests
 {
     [Fact]
     public void Resolve_Should_UseConventionQueue_When_RouteIsSend()

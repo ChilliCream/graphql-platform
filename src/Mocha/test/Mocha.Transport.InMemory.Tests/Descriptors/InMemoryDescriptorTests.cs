@@ -2,7 +2,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests.Descriptors;
 
-public class InMemoryDescriptorTests
+public sealed class InMemoryDescriptorTests
 {
     [Fact]
     public void Transport_Should_DefaultBindModeImplicit_When_NotConfigured()

@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace HotChocolate.Types;
 
-public class GeneratedSourceFileNameTests
+public sealed class GeneratedSourceFileNameTests
 {
     [Fact]
     public void Generate_Should_AddNameHashToFileNames_When_ObjectAndInterfaceTypeNamesDifferOnlyInCase()

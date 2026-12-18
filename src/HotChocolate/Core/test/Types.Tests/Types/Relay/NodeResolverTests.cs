@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class NodeResolverTests
+public sealed class NodeResolverTests
 {
     [Fact]
     public async Task NodeResolver_ResolveNode()

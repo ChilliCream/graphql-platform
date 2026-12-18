@@ -9,7 +9,7 @@ namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 /// Verifies that consumer placement via the Queue() API routes messages to the consumer.
 /// </summary>
 [Collection(RabbitMQCollections.Topology)]
-public class UnifiedQueueBehaviorTests
+public sealed class UnifiedQueueBehaviorTests
 {
     private readonly RabbitMQFixture _fixture;
 

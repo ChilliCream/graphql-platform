@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace StrawberryShake;
 
-internal class StoredOperation<T>
+internal sealed class StoredOperation<T>
     : IStoredOperation
     , IObservable<IOperationResult<T>>
     where T : class

@@ -17,7 +17,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class HttpPostMiddlewareTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     private const string CreateReviewMutation =
         "mutation { createReview(episode: NEW_HOPE, review: { stars: 5 }) { stars } }";
@@ -278,7 +279,7 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             """);
     }
 
-    private class CustomFormatter : DefaultHttpResponseFormatter
+    private sealed class CustomFormatter : DefaultHttpResponseFormatter
     {
         protected override void OnWriteResponseHeaders(
             OperationResult result,

@@ -18,7 +18,7 @@ using TransportOperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
-public class GatewayBuilderInterceptorTests : FusionTestBase
+public sealed class GatewayBuilderInterceptorTests : FusionTestBase
 {
     private const string SimpleSchema =
         """

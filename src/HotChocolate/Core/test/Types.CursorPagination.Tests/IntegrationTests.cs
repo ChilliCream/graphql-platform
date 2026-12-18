@@ -8,7 +8,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types.Pagination;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task Simple_StringList_Schema()

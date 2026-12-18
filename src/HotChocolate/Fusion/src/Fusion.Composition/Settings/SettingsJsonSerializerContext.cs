@@ -22,4 +22,4 @@ namespace HotChocolate.Fusion;
         typeof(JsonStringEnumConverter<CaseBudgetExceededBehavior>)
     ],
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-internal partial class SettingsJsonSerializerContext : JsonSerializerContext;
+internal sealed partial class SettingsJsonSerializerContext : JsonSerializerContext;

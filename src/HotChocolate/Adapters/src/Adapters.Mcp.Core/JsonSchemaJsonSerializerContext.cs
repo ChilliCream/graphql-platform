@@ -5,4 +5,4 @@ namespace HotChocolate.Adapters.Mcp;
 
 [JsonSerializable(typeof(JsonSchema))]
 [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Serialization)]
-internal partial class JsonSchemaJsonSerializerContext : JsonSerializerContext;
+internal sealed partial class JsonSchemaJsonSerializerContext : JsonSerializerContext;

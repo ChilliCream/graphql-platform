@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution.Pipeline;
 
-public class TimeoutMiddlewareTests : FusionTestBase
+public sealed class TimeoutMiddlewareTests : FusionTestBase
 {
     private const string SchemaText =
         """

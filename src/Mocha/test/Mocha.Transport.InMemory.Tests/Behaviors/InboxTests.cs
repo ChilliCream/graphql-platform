@@ -6,7 +6,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests.Behaviors;
 
-public class InboxTests
+public sealed class InboxTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

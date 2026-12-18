@@ -9,7 +9,7 @@ namespace Mocha.Transport.RabbitMQ.Tests.Descriptors;
 /// Verifies the unified Queue() API build-time behavior and that a configuration
 /// that uses no Queue() API is left byte-identical.
 /// </summary>
-public class RabbitMQQueueLoweringTests
+public sealed class RabbitMQQueueLoweringTests
 {
     [Fact]
     public void Queue_Should_ConfigureFaultEndpoint_When_NoConsumerAttached()

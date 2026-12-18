@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class FusionRequestExecutorManagerUpdateTests : FusionTestBase
+public sealed class FusionRequestExecutorManagerUpdateTests : FusionTestBase
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

@@ -9,7 +9,7 @@ namespace HotChocolate.CostAnalysis;
 /// Verifies the maximum response-size algebra and its combined traversal
 /// with IBM cost.
 /// </summary>
-public class ResponseSizeAlgebraTests
+public sealed class ResponseSizeAlgebraTests
 {
     [Fact]
     public void Evaluate_Should_CountObjectFieldsAndIgnoreScalarContents_When_Selected()

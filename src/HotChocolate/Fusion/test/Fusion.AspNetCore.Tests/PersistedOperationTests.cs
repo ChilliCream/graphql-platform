@@ -16,7 +16,7 @@ using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
-public class PersistedOperationTests : FusionTestBase
+public sealed class PersistedOperationTests : FusionTestBase
 {
     [Fact]
     public async Task HotChocolateStyle_MD5Hash_Success()

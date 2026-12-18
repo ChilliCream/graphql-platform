@@ -5,7 +5,7 @@ using static StrawberryShake.CodeGeneration.Mappers.TestDataHelper;
 
 namespace StrawberryShake.CodeGeneration.Mappers;
 
-public class EnumDescriptorMapperTests
+public sealed class EnumDescriptorMapperTests
 {
     [Fact]
     public async Task MapEnumTypeDescriptors()

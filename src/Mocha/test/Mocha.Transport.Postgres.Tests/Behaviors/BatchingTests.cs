@@ -4,7 +4,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class BatchingTests
+public sealed class BatchingTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
     private readonly PostgresFixture _fixture;

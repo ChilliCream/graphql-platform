@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class Utf8HelperTests
+public sealed class Utf8HelperTests
 {
     [Fact]
     public void Unescape_NothingIsEscaped_InputIsOutput()

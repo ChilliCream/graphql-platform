@@ -17,7 +17,7 @@ using static HotChocolate.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Diagnostics;
 
 [Collection("Instrumentation")]
-public partial class McpAdapterActivityTests
+public sealed partial class McpAdapterActivityTests
 {
     [Fact]
     public async Task Mcp_CallTool()

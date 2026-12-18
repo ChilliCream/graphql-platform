@@ -6,7 +6,7 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace HotChocolate.Data.MongoDb.Projections;
 
-public class MongoDbProjectionVisitorScalarTests
+public sealed class MongoDbProjectionVisitorScalarTests
 {
     private static readonly Foo[] s_fooEntities =
     [

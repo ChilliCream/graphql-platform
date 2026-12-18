@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class QueryableCursorPagingProviderTests
+public sealed class QueryableCursorPagingProviderTests
 {
     [Fact]
     public async Task TakeFirst()

@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace HotChocolate.Fusion.Packaging;
 
-public class FusionArchiveTests : IDisposable
+public sealed class FusionArchiveTests : IDisposable
 {
     private readonly List<Stream> _streamsToDispose = [];
     private readonly List<X509Certificate2> _certificatesToDispose = [];

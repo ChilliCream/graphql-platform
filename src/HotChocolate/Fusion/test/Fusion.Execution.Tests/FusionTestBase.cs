@@ -643,7 +643,7 @@ public abstract class FusionTestBase : IAsyncDisposable
         }
     }
 
-    private class EmptyMemoryOwner : IMemoryOwner<byte>
+    private sealed class EmptyMemoryOwner : IMemoryOwner<byte>
     {
         public Memory<byte> Memory => default;
 

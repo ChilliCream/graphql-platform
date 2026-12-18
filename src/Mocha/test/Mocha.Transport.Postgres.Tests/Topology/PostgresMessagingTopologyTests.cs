@@ -2,7 +2,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Topology;
 
-public class PostgresMessagingTopologyTests
+public sealed class PostgresMessagingTopologyTests
 {
     [Fact]
     public void AddTopic_Should_CreateTopic_When_NameProvided()

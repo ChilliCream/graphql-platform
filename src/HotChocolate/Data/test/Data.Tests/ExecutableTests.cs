@@ -2,7 +2,7 @@ using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data;
 
-public class ExecutableTests(AuthorFixture authorFixture) : IClassFixture<AuthorFixture>
+public sealed class ExecutableTests(AuthorFixture authorFixture) : IClassFixture<AuthorFixture>
 {
     private readonly Author[] _authors = authorFixture.Authors;
 
