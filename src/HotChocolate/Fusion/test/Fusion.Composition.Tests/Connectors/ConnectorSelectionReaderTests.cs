@@ -114,6 +114,35 @@ public sealed class ConnectorSelectionReaderTests
             result.Fields.Select(f => f.Parent?.Field.Coordinate.ToString()));
     }
 
+    [Theory]
+    [InlineData(
+        """$(true)->fusion__apollo_root()->fusion__apollo_spread_guard($args.a).{ name: $(1), id: $(true)->fusion__apollo_spread_key(0, "id") }""",
+        "User.name,User.id")]
+    [InlineData(
+        """{ address: $args.value->fusion__apollo_project(x => $args.v->fusion__apollo_group()[{ value: { city: $(1) } }]->fusion__apollo_ungroup()) }""",
+        "User.address,Address.city")]
+    [InlineData(
+        """$(true)->root()->spread_guard($args.a).{ name: $(1) }""",
+        "")]
+    [InlineData(
+        """{ address: $args.value->first().{ city: $(1) } }""",
+        "User.address")]
+    public void ReadProvidedFields_Should_ListPerKeyFields_When_ApolloFunctionsWrapTheObject(
+        string source,
+        string expected)
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var result = ConnectorSelectionReader.ReadProvidedFields(
+            schema, source, schema.Types["User"]);
+
+        // assert
+        Assert.True(result.IsParsed);
+        Assert.Equal(expected, string.Join(',', result.Fields.Select(f => f.Field.Coordinate)));
+    }
+
     private static MutableSchemaDefinition CreateSchema()
         => SchemaParser.Parse(
             // lang=graphql
