@@ -108,6 +108,29 @@ public sealed class MessageDeliveryObserverTests
     }
 
     [Fact]
+    public async Task PublishAsync_Should_ReportDiscarded_When_ReceiveMiddlewareOutsideFaultThrows()
+    {
+        // arrange
+        var observer = new Observer();
+        var middleware = new ReceiveMiddlewareConfiguration(
+            static (_, _) => static _ => throw new InvalidOperationException(),
+            "Throwing");
+        await using var provider = await StartAsync(
+            new FakeTimeProvider(),
+            observer,
+            b => b.ConfigureMessageBus(bus => bus.UseReceive(middleware, before: ReceiveMiddlewares.DeadLetter.Key)));
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(new Ticket(1), TestToken);
+        await observer.WaitAsync(Discarded);
+
+        // assert
+        Assert.Equal([Discarded], observer.Kinds.Where(k => IsHandlerEvent(k) || k is Acknowledged or Discarded));
+    }
+
+    [Fact]
     public async Task PublishAsync_Should_SkipHandler_When_InboxRecognizesDuplicate()
     {
         // arrange
