@@ -9,6 +9,7 @@ internal readonly struct SourceResponseNameMapping(
     string sourceResponseName,
     string responseName)
 {
+    private readonly byte[] _utf8SourceName = Utf8StringCache.GetJsonPropertyName(sourceResponseName);
     private readonly byte[] _utf8JsonPropertyName = Utf8StringCache.GetJsonPropertyName(responseName);
 
     public string FieldName { get; } = fieldName;
@@ -17,8 +18,12 @@ internal readonly struct SourceResponseNameMapping(
 
     public string ResponseName { get; } = responseName;
 
-    public ReadOnlySpan<byte> ResponseNameUtf8
+    public ReadOnlySpan<byte> SourceResponseNameUtf8 => GetName(_utf8SourceName);
+
+    public ReadOnlySpan<byte> ResponseNameUtf8 => GetName(_utf8JsonPropertyName);
+
+    private static ReadOnlySpan<byte> GetName(byte[] token)
         => MemoryMarshal.CreateReadOnlySpan(
-            ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_utf8JsonPropertyName), 1),
-            _utf8JsonPropertyName.Length - Utf8StringCache.JsonPropertyNamePadding - 3);
+            ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(token), 1),
+            token.Length - Utf8StringCache.JsonPropertyNamePadding - 3);
 }

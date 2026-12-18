@@ -814,6 +814,111 @@ public sealed class SharedPathErrorPocketingTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    private const string CatalogSchema =
+        """
+        type Query { item: Item @shareable }
+        interface Item { details: Details }
+        type Book implements Item { details: Details @shareable @error }
+        type Details @shareable { title: String author: String! }
+        """;
+
+    private const string PricingSchema =
+        """
+        type Query { item: Item @shareable }
+        interface Item { details: Details }
+        type Book implements Item { details: Details @shareable }
+        type Details @shareable { price: Int }
+        """;
+
+    [Fact]
+    public async Task ValueCompletion_Should_PropagateError_When_NonNullChildIsSelectedThroughFragment()
+    {
+        // arrange
+        using var catalog = CreateSourceSchema("Catalog", CatalogSchema);
+        using var pricing = CreateSourceSchema("Pricing", PricingSchema);
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("Catalog", catalog), ("Pricing", pricing)]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              item {
+                details { title price }
+                ... on Book {
+                  details { author }
+                }
+              }
+            }
+            """);
+
+        // act
+        using var response = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, response);
+    }
+
+    [Theory]
+    [InlineData("... on Book { details { author @skip(if: $skip) } }")]
+    [InlineData("... on Book { details @skip(if: $skip) { author } }")]
+    [InlineData("... on Book @skip(if: $skip) { details { author } }")]
+    public async Task ValueCompletion_Should_KeepSharedObject_When_NonNullFragmentChildIsSkipped(
+        string fragment)
+    {
+        // arrange
+        using var catalog = CreateSourceSchema("Catalog", CatalogSchema);
+        using var pricing = CreateSourceSchema("Pricing", PricingSchema);
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("Catalog", catalog), ("Pricing", pricing)],
+            includeOperationPlan: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            $$"""
+            query Check($skip: Boolean!) {
+              item {
+                details { title price }
+                {{fragment}}
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["skip"] = true });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "item": {
+                  "details": {
+                    "title": null,
+                    "price": 123
+                  }
+                }
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "item",
+                    "details",
+                    "title"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
     [Fact]
     public async Task ValueCompletion_Should_ReportError_When_NestedSharedUnionIsNull()
     {
