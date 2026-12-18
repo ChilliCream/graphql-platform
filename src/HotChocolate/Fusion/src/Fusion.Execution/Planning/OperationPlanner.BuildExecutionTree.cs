@@ -3579,27 +3579,8 @@ public sealed partial class OperationPlanner
         {
             var namedType = field.Type.NamedType();
 
-            if (namedType.CanMergeFieldResults(field))
-            {
-                return true;
-            }
-
-            if (!namedType.IsAbstractType())
-            {
-                return false;
-            }
-
-            var possibleTypes = schema.GetPossibleTypes(namedType, includeInaccessible: true);
-
-            foreach (var possibleType in possibleTypes)
-            {
-                if (possibleType.CanMergeFieldResults(field))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return namedType.CanMergeFieldResults(field)
+                || namedType.CanMergePossibleTypeResults(field, schema);
         }
     }
 

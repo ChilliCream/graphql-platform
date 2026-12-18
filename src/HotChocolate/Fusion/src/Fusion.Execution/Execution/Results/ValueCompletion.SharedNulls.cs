@@ -205,18 +205,23 @@ internal sealed partial class ValueCompletion
     /// <summary>
     /// Determines whether other fetches can provide <paramref name="target"/>, the value of
     /// <paramref name="selection"/>, so that a <c>null</c> source must not overwrite it. A target
-    /// of an abstract type that already holds an object can also merge by its concrete type.
+    /// of an abstract type can merge by any possible type until its concrete type is known.
     /// </summary>
-    private static bool CanMergeFieldResults(CompositeResultElement target, Selection selection)
+    private bool CanMergeFieldResults(CompositeResultElement target, Selection selection)
     {
         if (selection.CanMergeFieldResults)
         {
             return true;
         }
 
-        return selection.NamedType.IsAbstractType()
-            && target.SelectionSet is { } selectionSet
-            && selectionSet.Type.CanMergeFieldResults(selection.Field);
+        if (!selection.NamedType.IsAbstractType())
+        {
+            return false;
+        }
+
+        return target.SelectionSet is { Type.Kind: TypeKind.Object } selectionSet
+            ? selectionSet.Type.CanMergeFieldResults(selection.Field)
+            : selection.NamedType.CanMergePossibleTypeResults(selection.Field, _schema);
     }
 
     private bool IsDeferredSharedNull(CompositeResultElement field)

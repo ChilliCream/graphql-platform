@@ -591,6 +591,57 @@ public sealed class FetchResultStoreTests : FusionTestBase
     [Theory]
     [InlineData("AB")]
     [InlineData("BA")]
+    public void FinalizeResult_Should_KeepUnionMember_When_ProviderWithoutLookupReturnsNull(
+        string order)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: A
+            type Query { x: Content @shareable xById(id: ID!): Content @lookup @internal }
+            union Content = X
+            type X @key(fields: "id") { id: ID! @shareable a: String }
+            """,
+            """
+            # name: B
+            type Query { x: Content @shareable }
+            union Content = X
+            type X @key(fields: "id") { id: ID! @shareable b: String }
+            """);
+        var plan = PlanOperation(schema, "{ x { __typename ... on X { a b } } }");
+        var nodes = plan.RootNodes.Cast<OperationExecutionNode>().ToDictionary(n => n.SchemaName!);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(
+            schema,
+            plan.Operation,
+            resultArena,
+            ErrorHandlingMode.Propagate);
+
+        // act
+        foreach (var name in order)
+        {
+            var payload = name == 'A'
+                ? """{"data":{"x":{"__typename":"X","a":"yes"}}}"""
+                : """{"data":{"x":null}}""";
+            var source = CreateSourceSchemaResult(sourceArena, CompactPath.Root, payload);
+            store.AddPartialResult(
+                SelectionPath.Root,
+                source,
+                nodes[name.ToString()].ResultSelectionSet,
+                containsErrors: false);
+        }
+
+        store.FinalizeResult(PolicyEvaluationResult.Empty);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"x":{"__typename":"X","a":"yes","b":null}}""");
+        Assert.Null(store.Errors);
+    }
+
+    [Theory]
+    [InlineData("AB")]
+    [InlineData("BA")]
     public void AddPartialResult_Should_KeepSharedEntity_When_ProviderWithoutLookupReturnsNull(
         string order)
     {
@@ -5964,17 +6015,26 @@ public sealed class FetchResultStoreTests : FusionTestBase
     {
         var plan = PlanOperation(schema, operationText);
         var node = Assert.IsType<OperationExecutionNode>(Assert.Single(plan.RootNodes));
+        resultSelectionSet = node.ResultSelectionSet;
+        return CreateEmptyStore(schema, plan.Operation, resultArena, ErrorHandlingMode.Propagate);
+    }
+
+    private static FetchResultStore CreateEmptyStore(
+        FusionSchemaDefinition schema,
+        Operation operation,
+        MemoryArena resultArena,
+        ErrorHandlingMode mode)
+    {
         var store = new FetchResultStore();
         store.Initialize(
             resultArena,
             schema,
             DefaultErrorHandler.Default,
-            plan.Operation,
-            ErrorHandlingMode.Propagate,
+            operation,
+            mode,
             includeFlags: default,
             deferFlags: default,
             pathSegmentLocalPoolCapacity: 16);
-        resultSelectionSet = node.ResultSelectionSet;
         return store;
     }
 

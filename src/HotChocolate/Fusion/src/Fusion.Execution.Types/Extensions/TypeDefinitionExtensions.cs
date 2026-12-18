@@ -61,6 +61,28 @@ internal static class TypeDefinitionExtensions
         }
     }
 
+    /// <summary>
+    /// Gets whether any possible runtime type of the field can merge results.
+    /// </summary>
+    public static bool CanMergePossibleTypeResults(
+        this ITypeDefinition type,
+        IOutputFieldDefinition field,
+        FusionSchemaDefinition schema)
+    {
+        if (type.IsAbstractType())
+        {
+            foreach (var possibleType in schema.GetPossibleTypes(type, includeInaccessible: true))
+            {
+                if (possibleType.CanMergeFieldResults(field))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public static bool ExistsInSchema(this ITypeDefinition type, string schemaName)
     {
         return type switch
