@@ -1,5 +1,8 @@
 using System.Text.Json;
 using HotChocolate.Execution;
+#if !NITRO
+using HotChocolate.Fusion.Configuration;
+#endif
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
@@ -392,4 +395,17 @@ internal static class ThrowHelper
         => new(string.Format(
             FusionExecutionResources.EventStreamExecutionNode_InvalidTopicValue,
             argumentName));
+
+#if !NITRO
+    public static UnsupportedGatewayConfigurationException ConnectorRequiresNitroRouter(string origin)
+        => new($"The source schema '{origin}' uses HTTP connectors, which require Nitro Router. "
+            + "This gateway cannot execute the configuration.");
+
+    public static UnsupportedGatewayConfigurationException RequirementRequiresNitroRouter(
+        string typeName,
+        string fieldName,
+        string schemaName)
+        => new($"The requirement on '{typeName}.{fieldName}' in source schema '{schemaName}' uses mapping functions "
+            + "or the router context, which require Nitro Router. This gateway cannot execute the configuration.");
+#endif
 }
