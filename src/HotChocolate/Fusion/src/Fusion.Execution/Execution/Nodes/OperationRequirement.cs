@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Language;
+using IValueNode = HotChocolate.Language.IValueNode;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
 
@@ -41,6 +42,8 @@ public record OperationRequirement(
     ImmutableArray<RequirementContextRoot> ContextRoots,
     string? InternalAlias = null)
 {
+    internal IValueNode? DefaultValue { get; init; }
+
     /// <summary>
     /// Determines whether a field selection map uses syntax that only the Nitro Router can
     /// evaluate: function calls, lambdas, coalesce operators, literals, and context paths.

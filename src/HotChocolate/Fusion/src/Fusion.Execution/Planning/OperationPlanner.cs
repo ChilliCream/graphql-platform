@@ -17,6 +17,7 @@ using HotChocolate.Language;
 using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 using ArgumentNode = HotChocolate.Language.ArgumentNode;
+using IValueNode = HotChocolate.Language.IValueNode;
 using NameNode = HotChocolate.Language.NameNode;
 
 namespace HotChocolate.Fusion.Planning;
@@ -72,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 16, 0);
+    public static Version Version { get; } = new(2, 17, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1925,7 +1926,10 @@ public sealed partial class OperationPlanner
                 workItem.Selection.Path,
                 fieldSelectionMap,
                 [],
-                requirementAliases.GetInternalAlias(fieldSelectionMap));
+                requirementAliases.GetInternalAlias(fieldSelectionMap))
+            {
+                DefaultValue = GetRequirementDefault(argument, fieldSelectionMap)
+            };
 
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
         }
@@ -1965,6 +1969,11 @@ public sealed partial class OperationPlanner
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, provider: null);
     }
+
+    private static IValueNode? GetRequirementDefault(RequiredArgument argument, IValueSelectionNode map)
+        => argument.DefaultValue is { } value && OperationRequirement.UsesExtendedSyntax(map)
+            ? value
+            : null;
 
     private void PlanFieldWithRequirement(
         FieldRequirementWorkItem workItem,
@@ -2154,7 +2163,10 @@ public sealed partial class OperationPlanner
                     ? fieldSelectionMap
                     : RewriteContextAliases(fieldSelectionMap, contextAliases),
                 GetRequirementContextRoots(fieldSelectionMap, contextRoots),
-                requirementAliases.GetInternalAlias(fieldSelectionMap));
+                requirementAliases.GetInternalAlias(fieldSelectionMap))
+            {
+                DefaultValue = GetRequirementDefault(argument, fieldSelectionMap)
+            };
 
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
         }
