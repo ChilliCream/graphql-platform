@@ -21,6 +21,10 @@ internal static class ThrowHelper
     public static InvalidOperationException InvalidCompletionContext()
         => new("The context has an invalid state.");
 
+    public static InvalidOperationException InvalidRouterContextRoot()
+        => new(
+            "The execution schema must have exactly one router context root when router context candidates are present.");
+
     public static DirectiveParserException ConnectorDirectiveArgumentRequired(
         DirectiveNode directive,
         string location,
