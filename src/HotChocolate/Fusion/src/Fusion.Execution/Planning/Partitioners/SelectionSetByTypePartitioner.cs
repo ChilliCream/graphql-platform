@@ -144,37 +144,22 @@ internal sealed class SelectionSetByTypePartitioner(FusionSchemaDefinition schem
     /// Determines whether the specified object type is a possible type of the enclosing
     /// selection set and satisfies all type conditions on the current type path.
     /// </summary>
-    private bool MatchesEnclosingTypeConditions(Context context, FusionObjectTypeDefinition type)
+    private static bool MatchesEnclosingTypeConditions(Context context, FusionObjectTypeDefinition type)
     {
-        if (!ContainsType(schema.GetPossibleTypes(context.SharedType, includeInaccessible: true), type))
+        if (!context.SharedType.IsPossibleType(type))
         {
             return false;
         }
 
         foreach (var typeCondition in context.TypePath)
         {
-            if (!ContainsType(schema.GetPossibleTypes(typeCondition, includeInaccessible: true), type))
+            if (!typeCondition.IsPossibleType(type))
             {
                 return false;
             }
         }
 
         return true;
-    }
-
-    private static bool ContainsType(
-        ImmutableArray<FusionObjectTypeDefinition> possibleTypes,
-        FusionObjectTypeDefinition type)
-    {
-        foreach (var possibleType in possibleTypes)
-        {
-            if (ReferenceEquals(possibleType, type))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private void AddSelectionsForConcreteType(
