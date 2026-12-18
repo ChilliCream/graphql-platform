@@ -181,6 +181,25 @@ public sealed class ConnectorRefusalTests : FusionTestBase
         Assert.True(executor.Schema.QueryType.Fields.ContainsName("label"));
     }
 
+    [Fact]
+    public async Task Load_Should_FailWithSchemaTypeError_When_SchemaEnumIsMissing()
+    {
+        // arrange
+        await using var services = new ServiceCollection()
+            .AddGraphQLGateway()
+            .AddInMemoryConfiguration(Utf8GraphQLParser.Parse("type Query { ready: Boolean }"))
+            .Services
+            .BuildServiceProvider();
+        var manager = services.GetRequiredService<IRequestExecutorProvider>();
+
+        // act
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => manager.GetExecutorAsync(cancellationToken: TestContext.Current.CancellationToken).AsTask());
+
+        // assert
+        Assert.Equal("An executable schema must specify the `fusion__Schema` type.", error.Message);
+    }
+
     private static ServiceProvider CreateServicesWithRequirement(string map)
         => new ServiceCollection()
             .AddGraphQLGateway()
