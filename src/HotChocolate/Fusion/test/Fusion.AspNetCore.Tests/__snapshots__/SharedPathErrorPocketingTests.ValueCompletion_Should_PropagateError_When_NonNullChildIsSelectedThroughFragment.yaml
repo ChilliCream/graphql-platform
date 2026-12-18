@@ -1,0 +1,215 @@
+title: ValueCompletion_Should_PropagateError_When_NonNullChildIsSelectedThroughFragment
+request:
+  document: |
+    {
+      item {
+        details {
+          title
+          price
+        }
+        ... on Book {
+          details {
+            author
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "item": {
+          "details": {
+            "title": null,
+            "price": 123,
+            "author": null
+          }
+        }
+      },
+      "errors": [
+        {
+          "message": "Unexpected Execution Error",
+          "path": [
+            "item",
+            "details",
+            "title"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: Catalog
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        item: Item @shareable
+      }
+
+      type Book implements Item {
+        details: Details @shareable @error
+      }
+
+      type Details @shareable {
+        title: String
+        author: String!
+      }
+
+      interface Item {
+        details: Details
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_09a08ec7_1 {
+              item {
+                __typename
+                details {
+                  title
+                }
+                ... on Book {
+                  details {
+                    author
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "Unexpected Execution Error",
+                    "path": [
+                      "item",
+                      "details"
+                    ]
+                  }
+                ],
+                "data": {
+                  "item": {
+                    "__typename": "Book",
+                    "details": null
+                  }
+                }
+              }
+  - name: Pricing
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        item: Item @shareable
+      }
+
+      type Book implements Item {
+        details: Details @shareable
+      }
+
+      type Details @shareable {
+        price: Int
+      }
+
+      interface Item {
+        details: Details
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_09a08ec7_2 {
+              item {
+                __typename
+                details {
+                  price
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "item": {
+                    "__typename": "Book",
+                    "details": {
+                      "price": 123
+                    }
+                  }
+                }
+              }
+operationPlan:
+  id: 0cec497e73e16781623ae4ade21cb981d79250e4b85fa0185489a37a518b8a67
+  operation:
+    - document: |
+        {
+          item {
+            __typename @fusion__requirement
+            details {
+              title
+              price
+            }
+            ... on Book {
+              details {
+                author
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 2cc0ce2091090f7ec0f5f13184b690f6
+      hash: 09a08ec7a2fe317631a64cd7633ca480
+      shortHash: 09a08ec7
+  searchSpace: 2
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: Catalog
+      operation:
+        name: Op_09a08ec7_1
+        kind: Query
+        document: |
+          query Op_09a08ec7_1 {
+            item {
+              __typename
+              details {
+                title
+              }
+              ... on Book {
+                details {
+                  author
+                }
+              }
+            }
+          }
+        hash: 90755b85050f196429c005bb14a2e10f1850ee4e6c7995bd3a82f06c1d8c564d
+        shortHash: 90755b85
+        xxHash: 9425289761477026205
+      resultSelectionSet: >-
+        { item { __typename details { title } ... on Book { details { author } } } }
+    - id: 2
+      type: Operation
+      schema: Pricing
+      operation:
+        name: Op_09a08ec7_2
+        kind: Query
+        document: |
+          query Op_09a08ec7_2 {
+            item {
+              __typename
+              details {
+                price
+              }
+            }
+          }
+        hash: 57e9df33e8d7dcaacd007f73720ddfde1b484d3bc6a9a3068dbe0789224413ca
+        shortHash: 57e9df33
+        xxHash: 11020245573637323059
+      resultSelectionSet: >-
+        { item { __typename details { price } } }

@@ -815,6 +815,51 @@ public sealed class SharedPathErrorPocketingTests : FusionTestBase
     }
 
     [Fact]
+    public async Task ValueCompletion_Should_PropagateError_When_NonNullChildIsSelectedThroughFragment()
+    {
+        // arrange
+        using var catalog = CreateSourceSchema(
+            "Catalog",
+            """
+            type Query { item: Item @shareable }
+            interface Item { details: Details }
+            type Book implements Item { details: Details @shareable @error }
+            type Details @shareable { title: String author: String! }
+            """);
+        using var pricing = CreateSourceSchema(
+            "Pricing",
+            """
+            type Query { item: Item @shareable }
+            interface Item { details: Details }
+            type Book implements Item { details: Details @shareable }
+            type Details @shareable { price: Int }
+            """);
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("Catalog", catalog), ("Pricing", pricing)]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              item {
+                details { title price }
+                ... on Book {
+                  details { author }
+                }
+              }
+            }
+            """);
+
+        // act
+        using var response = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, response);
+    }
+
+    [Fact]
     public async Task ValueCompletion_Should_ReportError_When_NestedSharedUnionIsNull()
     {
         // arrange
