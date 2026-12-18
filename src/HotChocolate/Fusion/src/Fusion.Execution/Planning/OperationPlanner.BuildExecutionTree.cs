@@ -552,29 +552,21 @@ public sealed partial class OperationPlanner
             }
         }
 
-        var updatedPlanSteps = planSteps;
+        var updatedPlanSteps = ImmutableList.CreateBuilder<PlanStep>();
 
         foreach (var step in planSteps)
         {
             if (step is not OperationPlanStep operationPlanStep)
             {
-                continue;
+                updatedPlanSteps.Add(step);
             }
-
-            if (!TryTransformOperationStep(operationPlanStep, out var transformed))
+            else if (TryTransformOperationStep(operationPlanStep, out var transformed))
             {
-                updatedPlanSteps = updatedPlanSteps.Remove(step);
-                continue;
+                updatedPlanSteps.Add(AddVariableDefinitions(transformed, forwardVariableContext));
             }
-
-            // Attach variable definitions so the operation is syntactically valid
-            // when sent to the downstream service.
-            updatedPlanSteps = updatedPlanSteps.Replace(
-                step,
-                AddVariableDefinitions(transformed, forwardVariableContext));
         }
 
-        return RemoveKeyOnlyLookupSteps(updatedPlanSteps);
+        return RemoveKeyOnlyLookupSteps(updatedPlanSteps.ToImmutable());
 
         static OperationPlanStep AddVariableDefinitions(
             OperationPlanStep step,

@@ -18,6 +18,7 @@ using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 using ArgumentNode = HotChocolate.Language.ArgumentNode;
 using NameNode = HotChocolate.Language.NameNode;
+using ThrowHelper = HotChocolate.Fusion.Execution.ThrowHelper;
 
 namespace HotChocolate.Fusion.Planning;
 
@@ -1925,7 +1926,7 @@ public sealed partial class OperationPlanner
 
         var updatedStep = currentStep with { Definition = operation, Requirements = requirements };
 
-        steps = steps.SetItem(stepConsumer.StepId - 1, updatedStep);
+        steps = steps.SetById(updatedStep);
         var remainingCost =
             PlannerCostEstimator.EstimateRemainingCost(
                 current.Options,
@@ -2443,9 +2444,12 @@ public sealed partial class OperationPlanner
         PlanQueue possiblePlans,
         Backlog backlog)
     {
+        if (current.Steps.ById(workItem.NodeStepId) is not NodeFieldPlanStep nodePlanStep)
+        {
+            throw ThrowHelper.NodeFieldPlanStepExpected(workItem.NodeStepId);
+        }
+
         var stepId = current.Steps.NextId();
-        var nodePlanStep = current.Steps.OfType<NodeFieldPlanStep>().LastOrDefault() ??
-            throw new InvalidOperationException($"Expected to find a {nameof(NodeFieldPlanStep)} in the existing steps.");
         var stepDepth = workItem.EstimatedDepth;
         var index = current.SelectionSetIndex;
 
@@ -2556,7 +2560,7 @@ public sealed partial class OperationPlanner
         var steps = current.Steps;
 
         // Add a new branch to the existing node plan step
-        steps = steps.Replace(nodePlanStep,
+        steps = steps.SetById(
             nodePlanStep with
             {
                 Branches = nodePlanStep.Branches.SetItem(workItem.SelectionSet.Type.Name, operationPlanStep)
@@ -2768,6 +2772,7 @@ public sealed partial class OperationPlanner
                 selectionPath.AppendFragment(type.Name));
 
             var newWorkItem = new NodeLookupWorkItem(
+                NodeStepId: nodeStep.Id,
                 Lookup: null,
                 responseName,
                 idArgumentValue,
