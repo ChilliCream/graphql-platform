@@ -136,6 +136,14 @@ public sealed class ApolloRequiresAbstractWithoutTypesTests : FusionTestBase
         """{"data":{"item":{"id":"1","info":null}}}""",
         """{"data":{"item":{"total":null}}}""")]
     [InlineData(
+        """{"data":{"item":{"id":"1","info":{}}}}""",
+        """{"errors":[{"message":"Unexpected Execution Error","path":["item"]}],"data":"""
+        + """{"item":{"total":null}}}""")]
+    [InlineData(
+        """{"data":{"item":{"id":"1","info":{"value":5}}}}""",
+        """{"errors":[{"message":"Unexpected Execution Error","path":["item"]}],"data":"""
+        + """{"item":{"total":null}}}""")]
+    [InlineData(
         """{"data":{"item":{"id":"1","info":{"__typename":"Info","value":5}}}}""",
         """{"errors":[{"message":"Unexpected Execution Error","path":["item"]}],"data":"""
         + """{"item":{"total":null}}}""")]
