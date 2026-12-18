@@ -9,11 +9,14 @@ internal static class TestRunContext
             ? scope
             : null;
 
-    public static async ValueTask InvokeAsync(CausalScope? scope, Func<ValueTask> action)
+    public static async Task InvokeAsync(
+        CausalScope? scope,
+        Func<CancellationToken, ValueTask> action,
+        CancellationToken cancellationToken)
     {
         if (scope is null)
         {
-            await action().ConfigureAwait(false);
+            await action(cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -21,7 +24,7 @@ internal static class TestRunContext
         s_current.Value = root;
         try
         {
-            await action().ConfigureAwait(false);
+            await action(cancellationToken).ConfigureAwait(false);
         }
         finally
         {

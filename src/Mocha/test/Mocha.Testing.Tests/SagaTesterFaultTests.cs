@@ -13,12 +13,11 @@ public sealed class SagaTesterFaultTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var host = await InMemoryTestHost.StartAsync(
+        await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddSaga<LoanSaga>()
                 .AddRequestHandler<Find, Book>(
                     _ => throw new InvalidOperationException("internal detail")),
             ct);
-        await using var cleanup = host.DisposeIgnoringUnobservedWork();
         await using var session = host.Tracker.BeginSession(s_deadline);
         Rejection? fromRuntime = null;
         await host.RunAsync(

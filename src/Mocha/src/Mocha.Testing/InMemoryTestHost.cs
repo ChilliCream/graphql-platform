@@ -54,22 +54,40 @@ public sealed class InMemoryTestHost : IAsyncDisposable
         CancellationToken cancellationToken = default)
         => RunAsync(action, TestRunOptions.Default, cancellationToken);
 
-    public async Task<TestRun> RunAsync(
+    public Task<TestRun> RunAsync(
         Func<IMessageBus, ValueTask> action,
         TestRunOptions options,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(action);
-        ArgumentNullException.ThrowIfNull(options);
-        var scope = _provider.CreateAsyncScope();
-        await using var lifetime = scope.ConfigureAwait(false);
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        return await Tracker.RunAsync(
-                () => action(bus),
-                options.TimeProvider is null ? options with { TimeProvider = _time } : options,
-                cancellationToken)
-            .ConfigureAwait(false);
+        return RunAsync((bus, _) => action(bus), options, cancellationToken);
     }
+
+    public Task<TestRun> RunAsync(
+        Func<IMessageBus, CancellationToken, ValueTask> action,
+        CancellationToken cancellationToken = default)
+        => RunAsync(action, TestRunOptions.Default, cancellationToken);
+
+    public Task<TestRun> RunAsync(
+        Func<IMessageBus, CancellationToken, ValueTask> action,
+        TestRunOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(options);
+        return Tracker.RunAsync(
+            async token =>
+            {
+                var scope = _provider.CreateAsyncScope();
+                await using var lifetime = scope.ConfigureAwait(false);
+                var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+                await action(bus, token).ConfigureAwait(false);
+            },
+            options.TimeProvider is null ? options with { TimeProvider = _time } : options,
+            cancellationToken);
+    }
+
+    public void ShouldHaveNoWorkOutsideRuns() => Tracker.ShouldHaveNoWorkOutsideRuns();
 
     public async ValueTask DisposeAsync()
     {
@@ -80,11 +98,6 @@ public sealed class InMemoryTestHost : IAsyncDisposable
         finally
         {
             await _provider.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (Tracker.TakeUnobserved() is { Count: > 0 } unobserved)
-        {
-            throw ThrowHelper.UnobservedWork(unobserved);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mocha.Events;
@@ -26,13 +27,15 @@ public sealed class MessageTracker
     private readonly RunLedger _ledger = new();
     private readonly List<CausalScope> _scopes = [];
     private readonly List<CausalScope> _causalRuns = [];
-    private readonly List<TrackedMessage> _unobserved = [];
+    private readonly List<Leftover> _leftRunning = [];
+    private readonly List<TrackedMessage> _outside = [];
     private readonly Stopwatch _elapsed = Stopwatch.StartNew();
     private long _sequence;
     private long _attempt;
     private TaskCompletionSource? _changed;
     private RunScope? _exclusive;
-    private ImmutableArray<long> _leftRunning = [];
+    private bool _started;
+    private int _outsideCount;
 
     /// <summary>The maximum number of events to retain. An expired checkpoint fails explicitly.</summary>
     public MessageTracker(int capacity = 8192)
@@ -118,13 +121,43 @@ public sealed class MessageTracker
     {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(options);
+        return RunAsync(null, 0, _ => action(), options, cancellationToken);
+    }
+
+    public Task<TestRun> RunAsync(
+        Func<CancellationToken, ValueTask> action,
+        CancellationToken cancellationToken = default)
+        => RunAsync(action, TestRunOptions.Default, cancellationToken);
+
+    public Task<TestRun> RunAsync(
+        Func<CancellationToken, ValueTask> action,
+        TestRunOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(options);
         return RunAsync(null, 0, action, options, cancellationToken);
+    }
+
+    public void ShouldHaveNoWorkOutsideRuns()
+    {
+        MessageTrackingException? error;
+        lock (_history)
+        {
+            error = LeftRunning(includeOutside: true) ?? OutsideRuns();
+            ClearOutside();
+        }
+
+        if (error is not null)
+        {
+            throw error;
+        }
     }
 
     internal Task<TestRun> RunAsync(
         CausalScope? continued,
         int from,
-        Func<ValueTask> action,
+        Func<CancellationToken, ValueTask> action,
         TestRunOptions options,
         CancellationToken cancellationToken)
     {
@@ -133,58 +166,67 @@ public sealed class MessageTracker
             throw ThrowHelper.IncludeNeedsCausalRun();
         }
 
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.StopTimeout, TimeSpan.Zero);
         return RunCoreAsync(continued, from, action, options, cancellationToken);
     }
 
     private async Task<TestRun> RunCoreAsync(
         CausalScope? continued,
         int from,
-        Func<ValueTask> action,
+        Func<CancellationToken, ValueTask> action,
         TestRunOptions options,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var time = options.TimeProvider ?? TimeProvider.System;
         var timeout = options.EffectiveTimeout;
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        if (timeout != Timeout.InfiniteTimeSpan)
-        {
-            deadline.CancelAfter(timeout);
-        }
-
         var scope = Open(continued, options);
-        var completed = false;
-        var returned = false;
-        try
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var deadline = new CancellationTokenSource();
+        Task? started = null;
+        var returnedByDeadline = false;
+        var registration = deadline.Token.Register(() =>
         {
+            returnedByDeadline = started is { IsCompletedSuccessfully: true };
             try
             {
-                await TestRunContext.InvokeAsync(scope as CausalScope, action)
-                    .AsTask()
-                    .WaitAsync(deadline.Token)
-                    .ConfigureAwait(false);
+                stop.Cancel();
             }
-            catch (RemoteErrorException error)
+            catch (AggregateException)
             {
-                TrackedMessage? failure;
-                lock (_history)
-                {
-                    failure = scope.FirstFailureOf(error.MessageId, from);
-                }
-
-                throw ThrowHelper.RequestFailed(error, failure, Slice(scope, from));
+            }
+        });
+        await using var expiry = registration.ConfigureAwait(false);
+        var running = Task.CompletedTask;
+        var returnedAtOnce = false;
+        Func<Exception> ending;
+        try
+        {
+            if (timeout != Timeout.InfiniteTimeSpan)
+            {
+                deadline.CancelAfter(timeout);
             }
 
-            returned = true;
+            running = TestRunContext.InvokeAsync(scope as CausalScope, action, stop.Token);
+            returnedAtOnce = running.IsCompletedSuccessfully;
+            started = running;
+            _ = running.ContinueWith(
+                static task => _ = task.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted
+                | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
             while (true)
             {
+                var returned = running.IsCompleted;
+                stop.Token.ThrowIfCancellationRequested();
                 TrackedMessage? failure;
                 TestRun? candidate = null;
                 Task signal;
                 lock (_history)
                 {
                     failure = options.AllowFailures ? null : scope.FirstFailure(from);
-                    if (failure is null && scope.IsIdle(time.GetUtcNow()))
+                    if (returned && failure is null && scope.IsIdle(time.GetUtcNow()))
                     {
                         candidate = new TestRun(scope, from, scope.Count, options);
                     }
@@ -192,30 +234,43 @@ public sealed class MessageTracker
                     signal = scope.Changed;
                 }
 
+                if (returned && ActionFailure(running) is { } thrown)
+                {
+                    ending = () => Translate(scope, from, thrown);
+                    break;
+                }
+
                 if (failure is not null)
                 {
-                    throw ThrowHelper.RunFailed(failure, Slice(scope, from));
+                    ending = () =>
+                        ActionFailure(running) is { } own and not OperationCanceledException
+                            ? Translate(scope, from, own)
+                            : ThrowHelper.RunFailed(failure, Slice(scope, from));
+                    break;
                 }
 
-                if (candidate is not null)
+                if (candidate is not null && (options.Until?.Invoke(candidate) ?? true))
                 {
-                    if (options.Until is { } until ? until(candidate) : true)
+                    if (options.Until is null && Untracked(scope, from) is { } untracked)
                     {
-                        if (options.Until is null && Untracked(scope, from) is { } untracked)
-                        {
-                            throw ThrowHelper.RunNeedsCondition(untracked, candidate.Timeline);
-                        }
-
-                        completed = true;
-                        return candidate;
+                        ending = () => ThrowHelper.RunNeedsCondition(untracked, Slice(scope, from));
+                        break;
                     }
+
+                    Close(scope, true, running);
+                    return candidate;
                 }
 
-                await signal.WaitAsync(deadline.Token).ConfigureAwait(false);
+                await (returned ? signal : Task.WhenAny(signal, running))
+                    .WaitAsync(stop.Token)
+                    .ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested
-            && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            ending = () => new OperationCanceledException(cancellationToken);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
             string pending;
             lock (_history)
@@ -223,17 +278,109 @@ public sealed class MessageTracker
                 pending = scope.DescribePending(time.GetUtcNow());
             }
 
-            throw ThrowHelper.RunTimedOut(
+            var actionReturned = returnedAtOnce || returnedByDeadline;
+            ending = () => ThrowHelper.RunTimedOut(
                 timeout,
                 pending,
-                returned,
+                actionReturned,
                 options.Until is not null,
                 Slice(scope, from));
         }
+        catch (Exception error)
+        {
+            ending = () => error;
+        }
+
+        Exception original;
+        try
+        {
+            await CancelAsync(stop).ConfigureAwait(false);
+            await StopAsync(scope, running, time, options.StopTimeout).ConfigureAwait(false);
+            original = ending();
+        }
         finally
         {
-            Close(scope, completed);
+            Close(scope, false, running);
         }
+
+        return await Task.FromException<TestRun>(original).ConfigureAwait(false);
+    }
+
+    private static async Task CancelAsync(CancellationTokenSource stop)
+    {
+        try
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+        }
+        catch (AggregateException)
+        {
+        }
+    }
+
+    private async Task StopAsync(
+        RunScope scope,
+        Task running,
+        TimeProvider time,
+        TimeSpan bound)
+    {
+        using var limit = new CancellationTokenSource(bound);
+        try
+        {
+            while (true)
+            {
+                Task signal;
+                lock (_history)
+                {
+                    if (running.IsCompleted && scope.IsIdle(time.GetUtcNow()))
+                    {
+                        return;
+                    }
+
+                    signal = scope.Changed;
+                }
+
+                await (running.IsCompleted ? signal : Task.WhenAny(signal, running))
+                    .WaitAsync(limit.Token)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested)
+        {
+        }
+    }
+
+    private static Exception? ActionFailure(Task running)
+    {
+        if (!running.IsCompleted || running.IsCompletedSuccessfully)
+        {
+            return null;
+        }
+
+        try
+        {
+            running.GetAwaiter().GetResult();
+            return null;
+        }
+        catch (Exception error)
+        {
+            return error;
+        }
+    }
+
+    private Exception Translate(RunScope scope, int from, Exception error)
+    {
+        if (error is not RemoteErrorException remote)
+        {
+            return error;
+        }
+
+        TrackedMessage? failure;
+        lock (_history)
+        {
+            failure = scope.FirstFailureOf(remote.MessageId, from);
+        }
+
+        return ThrowHelper.RequestFailed(remote, failure, Slice(scope, from));
     }
 
     private RunScope Open(CausalScope? continued, TestRunOptions options)
@@ -241,6 +388,12 @@ public sealed class MessageTracker
         lock (_history)
         {
             RunScope scope;
+            if (!_started)
+            {
+                _started = true;
+                ClearOutside();
+            }
+
             if (options.Attribution == RunAttribution.Exclusive)
             {
                 if ((_exclusive ?? _causalRuns.FirstOrDefault()) is { } open)
@@ -248,13 +401,17 @@ public sealed class MessageTracker
                     throw ThrowHelper.RunAlreadyOpen(open.Slice(0, open.Count));
                 }
 
-                if (_ledger.Executing(_leftRunning) is { Count: > 0 } executing)
+                if (LeftRunning(includeOutside: false) is { } running)
                 {
-                    throw ThrowHelper.WorkLeftRunning(
-                        TrackingDiagnostics.FormatPending(executing, []));
+                    throw running;
                 }
 
-                _leftRunning = [];
+                if (OutsideRuns() is { } outside)
+                {
+                    ClearOutside();
+                    throw outside;
+                }
+
                 scope = _exclusive = new RunScope(this, _ledger);
             }
             else
@@ -280,7 +437,7 @@ public sealed class MessageTracker
         }
     }
 
-    private void Close(RunScope scope, bool completed)
+    private void Close(RunScope scope, bool completed, Task running)
     {
         lock (_history)
         {
@@ -295,22 +452,51 @@ public sealed class MessageTracker
             else
             {
                 _exclusive = null;
-                if (!completed)
+            }
+
+            if (!completed)
+            {
+                var attempts = scope.Ledger.OpenAttempts();
+                if (!running.IsCompleted || attempts.Length > 0)
                 {
-                    _leftRunning = _ledger.OpenAttempts();
+                    _leftRunning.Add(new Leftover(running, attempts));
                 }
             }
         }
     }
 
-    internal IReadOnlyList<TrackedMessage> TakeUnobserved()
+    private MessageTrackingException? LeftRunning(bool includeOutside)
     {
-        lock (_history)
+        _leftRunning.RemoveAll(l => l.Action.IsCompleted && !l.Attempts.Any(_ledger.IsOpen));
+        if (_leftRunning.Count == 0)
         {
-            var result = _unobserved.ToArray();
-            _unobserved.Clear();
-            return result;
+            return null;
         }
+
+        var executing = new StringBuilder();
+        foreach (var leftover in _leftRunning)
+        {
+            if (!leftover.Action.IsCompleted)
+            {
+                executing.AppendLine("  (the action of an earlier run)");
+            }
+
+            executing.Append(
+                TrackingDiagnostics.FormatPending(_ledger.Executing(leftover.Attempts), []));
+        }
+
+        return includeOutside
+            ? ThrowHelper.WorkLeftRunning(executing.ToString(), _outside, _outsideCount)
+            : ThrowHelper.WorkLeftRunning(executing.ToString(), [], 0);
+    }
+
+    private MessageTrackingException? OutsideRuns()
+        => _outsideCount == 0 ? null : ThrowHelper.WorkOutsideRuns(_outside, _outsideCount);
+
+    private void ClearOutside()
+    {
+        _outside.Clear();
+        _outsideCount = 0;
     }
 
     private ImmutableArray<TrackedMessage> Slice(RunScope scope, int from)
@@ -367,9 +553,13 @@ public sealed class MessageTracker
                 }
             }
 
-            if (!observed && item.Stage == MessageStage.DispatchStarted && _unobserved.Count < 100)
+            if (!observed && _causalRuns.Count == 0)
             {
-                _unobserved.Add(item);
+                _outsideCount++;
+                if (_outside.Count < TrackingDiagnostics.MaxRows)
+                {
+                    _outside.Add(item);
+                }
             }
         }
 
@@ -426,6 +616,8 @@ public sealed class MessageTracker
         Array.Copy(_history, 0, result, first, result.Length - first);
         return result;
     }
+
+    private sealed record Leftover(Task Action, ImmutableArray<long> Attempts);
 }
 
 /// <summary>Registers passive tracking with an existing Mocha bus.</summary>

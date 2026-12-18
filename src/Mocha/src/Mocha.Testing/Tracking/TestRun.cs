@@ -47,6 +47,20 @@ public sealed class TestRun : ITrackedMessages
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(action);
+        return ContinueAsync(_ => action(), options, cancellationToken);
+    }
+
+    public Task<TestRun> ContinueAsync(
+        Func<CancellationToken, ValueTask> action,
+        CancellationToken cancellationToken = default)
+        => ContinueAsync(action, _options, cancellationToken);
+
+    public Task<TestRun> ContinueAsync(
+        Func<CancellationToken, ValueTask> action,
+        TestRunOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(options);
         if (options.Attribution != _options.Attribution)
         {

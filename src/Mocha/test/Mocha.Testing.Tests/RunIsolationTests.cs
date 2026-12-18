@@ -6,6 +6,11 @@ public sealed class RunIsolationTests
 {
     private static readonly TestRunOptions s_noDeadline = new() { Timeout = TimeSpan.FromDays(1) };
 
+    private const string WorkOutsideRuns =
+        "Work was recorded outside a run, so no run waited for it or checked its failures. "
+        + "Start it inside RunAsync or ContinueAsync, or keep the run that causes it "
+        + "open until the work has finished.";
+
     [Fact]
     public async Task RunAsync_Should_WaitForEverySubscriber_When_SiblingIsStillRunning()
     {
@@ -124,7 +129,10 @@ public sealed class RunIsolationTests
 
         // act
         var error = await Assert.ThrowsAsync<MessageTrackingException>(
-            () => host.RunAsync(bus => bus.PublishAsync(new OrderPlaced(3), ct), s_noDeadline, ct));
+            () => host.RunAsync(
+                bus => bus.PublishAsync(new OrderPlaced(3), ct),
+                s_noDeadline with { StopTimeout = TimeSpan.Zero },
+                ct));
 
         // assert
         Assert.Equal(
@@ -166,7 +174,7 @@ public sealed class RunIsolationTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var host = await InMemoryTestHost.StartAsync(
+        await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddEventHandler<OrderPlaced>(_ => { }),
             ct);
         Task? background = null;
@@ -186,8 +194,7 @@ public sealed class RunIsolationTests
             ct);
         release.SetResult();
         await background!;
-        var leak = await Assert.ThrowsAsync<MessageTrackingException>(
-            () => host.DisposeAsync().AsTask());
+        var leak = Assert.Throws<MessageTrackingException>(host.ShouldHaveNoWorkOutsideRuns);
 
         // assert
         Assert.Equal(new OrderPlaced(5), run.ShouldHaveConsumed<OrderPlaced>());
@@ -195,35 +202,38 @@ public sealed class RunIsolationTests
             [new OrderPlaced(5)],
             run.Timeline.Select(m => m.Message).OfType<OrderPlaced>().Distinct());
         Assert.Equal(
-            "Messages were dispatched outside RunAsync, so their completion and failures were "
-                + "not observed. Dispatch through RunAsync or ContinueAsync.",
+            WorkOutsideRuns,
             leak.Headline());
+        Assert.Contains(" DispatchStarted OrderPlaced ", leak.DiagnosticOutput);
     }
 
     [Fact]
-    public async Task DisposeAsync_Should_FailTheTest_When_MessageIsDispatchedOutsideARun()
+    public async Task DisposeAsync_Should_NotThrow_When_MessageIsDispatchedOutsideARun()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var host = await InMemoryTestHost.StartAsync(
             b => b.AddEventHandler<OrderPlaced>(_ => { }),
             ct);
+        await host.RunAsync(bus => bus.PublishAsync(new OrderPlaced(6), ct), s_noDeadline, ct);
         await using (var scope = host.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider
                 .GetRequiredService<IMessageBus>()
-                .PublishAsync(new OrderPlaced(6), ct);
+                .PublishAsync(new OrderPlaced(60), ct);
         }
 
         // act
-        var error = await Assert.ThrowsAsync<MessageTrackingException>(
-            () => host.DisposeAsync().AsTask());
+        var error = await Record.ExceptionAsync(() => host.DisposeAsync().AsTask());
 
         // assert
+        Assert.Null(error);
+        Assert.Contains(
+            new OrderPlaced(60),
+            host.Tracker.Snapshot().Published<OrderPlaced>().Select(m => m.Message));
         Assert.Equal(
-            "Messages were dispatched outside RunAsync, so their completion and failures were "
-                + "not observed. Dispatch through RunAsync or ContinueAsync.",
-            error.Headline());
+            WorkOutsideRuns,
+            Assert.Throws<MessageTrackingException>(host.ShouldHaveNoWorkOutsideRuns).Headline());
     }
 
     [Fact]
@@ -268,7 +278,11 @@ public sealed class RunIsolationTests
         var error = await Assert.ThrowsAsync<MessageTrackingException>(
             () => host.RunAsync(
                 bus => bus.PublishAsync(new OrderPlaced(7), ct),
-                new TestRunOptions { Timeout = TimeSpan.FromMilliseconds(100) },
+                new TestRunOptions
+                {
+                    Timeout = TimeSpan.FromMilliseconds(100),
+                    StopTimeout = TimeSpan.Zero
+                },
                 ct));
         gates.Release(7);
 

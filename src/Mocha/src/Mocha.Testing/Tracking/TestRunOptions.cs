@@ -14,6 +14,8 @@ public sealed record TestRunOptions
 
     public TimeSpan? Timeout { get; init; }
 
+    public TimeSpan StopTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
     public bool AllowFailures { get; init; }
 
     public bool WaitForOutboxRelay { get; init; } = true;

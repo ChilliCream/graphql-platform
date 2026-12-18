@@ -1,7 +1,6 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Mocha.TestHelpers;
 using Xunit.Sdk;
 
 namespace Mocha.Testing.Tests;
@@ -11,19 +10,26 @@ public sealed class RunLifecycleTests
     private static readonly TimeSpan s_deadline = TimeSpan.FromMinutes(1);
     private static readonly TestRunOptions s_options = new() { Timeout = s_deadline };
 
+    private const string WorkOutsideRuns =
+        "Work was recorded outside a run, so no run waited for it or checked its failures. "
+        + "Start it inside RunAsync or ContinueAsync, or keep the run that causes it "
+        + "open until the work has finished.";
+
+    private const string WorkLeftRunning =
+        "Work that an earlier run left running when it ended is still running. A run cannot "
+        + "start until that work has finished.";
+
     [Fact]
-    [Trait("KnownDefect", "B1")]
     public async Task RunAsync_Should_FailNextRunOnHost_When_BackgroundWorkPublishedBetweenRuns()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var jobs = Channel.CreateUnbounded<int>();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var host = await InMemoryTestHost.StartAsync(
+        await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddEventHandler<Reserved>((m, c) => jobs.Writer.WriteAsync(m.Id, c).AsTask())
                 .AddEventHandler<LateNotice>(_ => { }),
             ct);
-        await using var cleanup = host.DisposeIgnoringUnobservedWork();
         await using var session = host.Tracker.BeginSession(s_deadline);
         var worker = Task.Run(
             async () =>
@@ -47,23 +53,17 @@ public sealed class RunLifecycleTests
         // act
         var next = await Record.ExceptionAsync(
             () => host.RunAsync(_ => ValueTask.CompletedTask, s_options, ct));
+        var afterReport = await host.RunAsync(_ => ValueTask.CompletedTask, s_options, ct);
 
         // assert
         first.ShouldNotHavePublished<LateNotice>();
-        Assert.Equal(
-            [new LateNotice(1)],
-            session.Snapshot().Published<LateNotice>().Select(m => m.Message));
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B1",
-            () =>
-            {
-                Assert.NotNull(next);
-                return Task.CompletedTask;
-            });
+        var outside = Assert.IsType<MessageTrackingException>(next);
+        Assert.Equal(WorkOutsideRuns, outside.Headline());
+        Assert.Contains(" Dispatched LateNotice ", outside.DiagnosticOutput);
+        Assert.Empty(afterReport.Timeline);
     }
 
     [Fact]
-    [Trait("KnownDefect", "B2")]
     public async Task DisposeAsync_Should_KeepTheTestsOwnFailure_When_HostHasUnobservedWork()
     {
         // arrange
@@ -97,17 +97,10 @@ public sealed class RunLifecycleTests
             [new Reserved(2)],
             session.Snapshot().Published<Reserved>().Select(m => m.Message));
         Assert.NotNull(observed);
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B2",
-            () =>
-            {
-                Assert.Same(failure, observed);
-                return Task.CompletedTask;
-            });
+        Assert.Same(failure, observed);
     }
 
     [Fact]
-    [Trait("KnownDefect", "B10")]
     public async Task RunAsync_Should_RefuseNextRun_When_CancelledRunsActionIsStillRunning()
     {
         // arrange
@@ -126,7 +119,7 @@ public sealed class RunLifecycleTests
                 await release.Task;
                 finished.SetResult();
             },
-            s_options,
+            s_options with { StopTimeout = TimeSpan.Zero },
             cancellation.Token);
         await entered.Task.WaitAsync(ct);
         await cancellation.CancelAsync();
@@ -149,15 +142,14 @@ public sealed class RunLifecycleTests
         await finished.Task.WaitAsync(ct);
 
         // assert
-        Assert.NotNull(cancelled);
+        Assert.IsAssignableFrom<OperationCanceledException>(cancelled);
         Assert.True(actionWasRunning);
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B10",
-            () =>
-            {
-                Assert.NotNull(refusal);
-                return Task.CompletedTask;
-            });
+        var refused = Assert.IsType<MessageTrackingException>(refusal);
+        Assert.Equal(WorkLeftRunning, refused.Headline());
+        Assert.Equal(
+            "Still running:" + Environment.NewLine
+                + "  (the action of an earlier run)" + Environment.NewLine,
+            refused.DiagnosticOutput);
     }
 
     [Fact]
@@ -195,7 +187,10 @@ public sealed class RunLifecycleTests
         try
         {
             failure = await Record.ExceptionAsync(
-                () => host.RunAsync(bus => bus.PublishAsync(new Reserved(3), ct), s_options, ct));
+                () => host.RunAsync(
+                    bus => bus.PublishAsync(new Reserved(3), ct),
+                    s_options with { StopTimeout = TimeSpan.Zero },
+                    ct));
             refusal = await Record.ExceptionAsync(
                 () => host.RunAsync(_ => ValueTask.CompletedTask, s_options, ct));
             siblingWasRunning = entered.Task.IsCompleted && !finished.Task.IsCompleted;
@@ -219,10 +214,7 @@ public sealed class RunLifecycleTests
         var refused = refusal as MessageTrackingException;
         var slow = session.Snapshot().Timeline.First(
             m => m is { Stage: MessageStage.ConsumeStarted, ConsumerName: "slow" });
-        Assert.Equal(
-            "A run cannot start while work that an earlier run left running is still running. "
-                + "Let that work finish, or start from a new tracker.",
-            refused?.Headline());
+        Assert.Equal(WorkLeftRunning, refused?.Headline());
         Assert.Contains(
             $"  #{slow.Sequence} Reserved {slow.MessageId}: consumer slow still running",
             refused?.DiagnosticOutput.Split(Environment.NewLine) ?? []);

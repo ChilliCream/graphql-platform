@@ -213,11 +213,30 @@ internal static partial class ThrowHelper
                 + "RunAttribution.Causal on every run that overlaps.",
             TrackingDiagnostics.Format(events.ToArray()));
 
-    public static MessageTrackingException WorkLeftRunning(string executing)
+    public static MessageTrackingException WorkLeftRunning(
+        string executing,
+        IReadOnlyCollection<TrackedMessage> outside,
+        int count)
         => new(
-            "A run cannot start while work that an earlier run left running is still running. "
-                + "Let that work finish, or start from a new tracker.",
-            "Still running:" + Environment.NewLine + executing);
+            "Work that an earlier run left running when it ended is still running. A run cannot "
+                + "start until that work has finished.",
+            "Still running:" + Environment.NewLine + executing
+                + (count == 0 ? string.Empty : FormatOutside(outside, count)));
+
+    public static MessageTrackingException WorkOutsideRuns(
+        IReadOnlyCollection<TrackedMessage> outside,
+        int count)
+        => new(
+            "Work was recorded outside a run, so no run waited for it or checked its failures. "
+                + "Start it inside RunAsync or ContinueAsync, or keep the run that causes it "
+                + "open until the work has finished.",
+            FormatOutside(outside, count));
+
+    private static string FormatOutside(IReadOnlyCollection<TrackedMessage> outside, int count)
+        => TrackingDiagnostics.Format(outside)
+            + (count > outside.Count
+                ? $"({count - outside.Count} later events omitted)" + Environment.NewLine
+                : string.Empty);
 
     public static ArgumentException IncludeNeedsCausalRun()
         => new(
@@ -232,12 +251,6 @@ internal static partial class ThrowHelper
                 + $"TestRunOptions.Attribution to RunAttribution.{attribution} or continue "
                 + "without options.",
             "options");
-
-    public static MessageTrackingException UnobservedWork(IEnumerable<TrackedMessage> events)
-        => new(
-            "Messages were dispatched outside RunAsync, so their completion and failures were "
-                + "not observed. Dispatch through RunAsync or ContinueAsync.",
-            TrackingDiagnostics.Format(events.ToArray()));
 
     public static InvalidOperationException HistoryLost(int capacity)
         => new($"The observation exceeds the tracker's {capacity} event capacity. "

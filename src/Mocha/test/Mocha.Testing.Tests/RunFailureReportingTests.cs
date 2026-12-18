@@ -141,7 +141,11 @@ public sealed class RunFailureReportingTests
         var error = await Assert.ThrowsAsync<MessageTrackingException>(
             () => host.RunAsync(
                 _ => new ValueTask(release.Task),
-                new TestRunOptions { Timeout = TimeSpan.FromMilliseconds(1) },
+                new TestRunOptions
+                {
+                    Timeout = TimeSpan.FromMilliseconds(1),
+                    StopTimeout = TimeSpan.Zero
+                },
                 ct));
         release.TrySetResult();
 
