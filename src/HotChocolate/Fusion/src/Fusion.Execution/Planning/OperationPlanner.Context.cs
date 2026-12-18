@@ -493,7 +493,8 @@ public sealed partial class OperationPlanner
             }
 
             case CoalesceValueSelectionNode coalesce:
-                return RewriteContextAliases(coalesce.Branches, contextAliases) is { } coalesceBranches
+                return RewriteContextAliases(coalesce.Branches, contextAliases)
+                    is { } coalesceBranches
                     ? new CoalesceValueSelectionNode(coalesce.Location, coalesceBranches)
                     : coalesce;
 
@@ -504,7 +505,11 @@ public sealed partial class OperationPlanner
 
                 return ReferenceEquals(receiver, call.Receiver) && arguments is null
                     ? call
-                    : new FunctionCallNode(call.Location, receiver, call.Name, arguments ?? call.Arguments);
+                    : new FunctionCallNode(
+                        call.Location,
+                        receiver,
+                        call.Name,
+                        arguments ?? call.Arguments);
             }
 
             case FunctionCallPathNode path:
@@ -519,7 +524,8 @@ public sealed partial class OperationPlanner
             {
                 var receiver = RewriteContextAliases(obj.Receiver, contextAliases);
                 var selection = RewriteContextAliases(obj.ObjectValueSelection, contextAliases);
-                return ReferenceEquals(receiver, obj.Receiver) && ReferenceEquals(selection, obj.ObjectValueSelection)
+                return ReferenceEquals(receiver, obj.Receiver)
+                    && ReferenceEquals(selection, obj.ObjectValueSelection)
                     ? obj
                     : new FunctionCallObjectValueSelectionNode(obj.Location, receiver, selection);
             }
@@ -528,7 +534,8 @@ public sealed partial class OperationPlanner
             {
                 var receiver = RewriteContextAliases(list.Receiver, contextAliases);
                 var selection = RewriteContextAliases(list.ListValueSelection, contextAliases);
-                return ReferenceEquals(receiver, list.Receiver) && ReferenceEquals(selection, list.ListValueSelection)
+                return ReferenceEquals(receiver, list.Receiver)
+                    && ReferenceEquals(selection, list.ListValueSelection)
                     ? list
                     : new FunctionCallListValueSelectionNode(list.Location, receiver, selection);
             }

@@ -394,7 +394,8 @@ internal static class ThrowHelper
             argumentName));
 
 #if !NITRO
-    public static UnsupportedGatewayConfigurationException ConnectorRequiresNitroRouter(string origin)
+    public static UnsupportedGatewayConfigurationException ConnectorRequiresNitroRouter(
+        string origin)
         => new($"The source schema '{origin}' uses HTTP connectors, which require Nitro Router. "
             + "This gateway cannot execute the configuration.");
 
