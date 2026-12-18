@@ -1926,7 +1926,7 @@ public sealed partial class OperationPlanner
 
         var updatedStep = currentStep with { Definition = operation, Requirements = requirements };
 
-        steps = steps.SetItem(stepConsumer.StepId - 1, updatedStep);
+        steps = steps.SetById(updatedStep);
         var remainingCost =
             PlannerCostEstimator.EstimateRemainingCost(
                 current.Options,
@@ -2560,8 +2560,7 @@ public sealed partial class OperationPlanner
         var steps = current.Steps;
 
         // Add a new branch to the existing node plan step
-        steps = steps.SetItem(
-            workItem.NodeStepId - 1,
+        steps = steps.SetById(
             nodePlanStep with
             {
                 Branches = nodePlanStep.Branches.SetItem(workItem.SelectionSet.Type.Name, operationPlanStep)
