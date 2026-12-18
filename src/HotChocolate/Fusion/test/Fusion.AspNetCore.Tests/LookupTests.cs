@@ -1,3 +1,4 @@
+using HotChocolate.Language;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
@@ -222,6 +223,313 @@ public class LookupTests : FusionTestBase
 
         // assert
         await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_ReportNonNullErrors_When_InterfaceLookupReturnsNull(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              review: Review!
+            }
+
+            type Review {
+              id: ID!
+              article: Article
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              node(id: ID!): Node @lookup @shareable @null
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            type Article implements Node @key(fields: "id") {
+              id: ID! @shareable
+              title: String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              review {
+                article {
+                  id
+                  title
+                }
+              }
+            }
+            """,
+            onError: onError);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: "OnError_" + onError);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_ReportNonNullErrors_When_UnionLookupReturnsNull(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              review: Review!
+            }
+
+            type Review {
+              id: ID!
+              article: Article
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              contentById(id: ID!): Content @lookup @null
+            }
+
+            union Content = Article
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+              title: String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              review {
+                article {
+                  id
+                  title
+                }
+              }
+            }
+            """,
+            onError: onError);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: "OnError_" + onError);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_IgnoreExcludedNonNullFields_When_InterfaceLookupReturnsNull(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              article: Article
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              node(id: ID!): Node @lookup @shareable @null
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            type Article implements Node @key(fields: "id") {
+              id: ID! @shareable
+              description: String
+              title: String!
+              subtitle: String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            query ($skip: Boolean!, $include: Boolean!) {
+              article {
+                id
+                description
+                title @skip(if: $skip)
+                subtitle @include(if: $include)
+              }
+            }
+            """,
+            onError: onError,
+            variables: new Dictionary<string, object?> { ["skip"] = true, ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: "OnError_" + onError);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_PreserveTypeName_When_ParentInterfaceLookupReturnsNull(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              content: Content
+            }
+
+            interface Content {
+              id: ID!
+            }
+
+            type Video implements Content @key(fields: "id") {
+              id: ID! @shareable
+            }
+
+            type Article implements Content @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              node(id: ID!): Node @lookup @shareable @null
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            interface Content implements Node {
+              id: ID!
+              title: String
+            }
+
+            type Video implements Node & Content @key(fields: "id") {
+              id: ID! @shareable
+              title: String
+            }
+
+            type Article implements Node & Content @key(fields: "id") {
+              id: ID! @shareable
+              title: String
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ],
+        includeOperationPlan: false);
+
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              content {
+                id
+                __typename
+                title
+              }
+            }
+            """,
+            onError: onError);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "content": {
+                  "id": "VmlkZW86MjA1ODMyNzc4",
+                  "__typename": "Video",
+                  "title": null
+                }
+              }
+            }
+            """);
     }
 
     public static class NestedLookups
