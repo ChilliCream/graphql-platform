@@ -1,5 +1,6 @@
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Text.Json;
+using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Execution.Results;
 
@@ -15,5 +16,11 @@ namespace HotChocolate.Fusion.Execution.Results;
 /// <param name="ReadBindings">
 /// The requirement reads bound at this context root.
 /// </param>
+/// <param name="ReadScope">
+/// The response keys of <paramref name="ReadBindings"/>.
+/// </param>
 internal readonly record struct ContextRootElement(
-    string Name, CompositeResultElement Element, RequirementReadScope? ReadBindings);
+    string Name,
+    CompositeResultElement Element,
+    SelectionSetNode? ReadBindings,
+    RequirementReadScope? ReadScope);

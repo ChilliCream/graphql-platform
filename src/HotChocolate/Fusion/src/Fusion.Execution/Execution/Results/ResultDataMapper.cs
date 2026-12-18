@@ -500,8 +500,8 @@ internal static class ResultDataMapper
             }
 
             result = root.Element;
-            reads = root.ReadBindings;
-            if (ReferenceEquals(reads, RequirementReadScope.Empty))
+            reads = root.ReadScope;
+            if (ReferenceEquals(root.ReadBindings, OperationRequirement.UnresolvedReadBindings))
             {
                 return default;
             }

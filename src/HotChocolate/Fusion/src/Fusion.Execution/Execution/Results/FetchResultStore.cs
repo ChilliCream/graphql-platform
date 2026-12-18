@@ -2703,7 +2703,10 @@ AddErrors_Next:
             if (!contextRoots.IsDefaultOrEmpty)
             {
                 resolvers[i] = new ContextRootResolver(
-                    contextRoots, requiredData[i].ContextReadBindings, targetDepth);
+                    contextRoots,
+                    requiredData[i].ContextReadBindings,
+                    requiredData[i].ContextReadScopes,
+                    targetDepth);
             }
         }
 
@@ -4543,7 +4546,8 @@ AddErrors_Next:
 
         public ContextRootResolver(
             ImmutableArray<RequirementContextRoot> contextRoots,
-            ImmutableArray<RequirementReadScope?> readBindings,
+            ImmutableArray<SelectionSetNode?> readBindings,
+            ImmutableArray<RequirementReadScope?> readScopes,
             int targetDepth)
         {
             var contexts = new List<ContextRootCandidates>();
@@ -4561,7 +4565,8 @@ AddErrors_Next:
                 }
 
                 var candidate = new ContextRootCandidate(levelsUp, contextRoot.TypeNames,
-                    readBindings.IsDefaultOrEmpty ? null : readBindings[i]);
+                    readBindings.IsDefaultOrEmpty ? null : readBindings[i],
+                    readScopes.IsDefaultOrEmpty ? null : readScopes[i]);
                 var index = contexts.FindIndex(t => t.Name.Equals(contextRoot.Name, StringComparison.Ordinal));
 
                 if (index < 0)
@@ -4593,7 +4598,7 @@ AddErrors_Next:
                     if (TryGetRoot(target, candidate, out var root))
                     {
                         _resolved[count++] = new ContextRootElement(
-                            context.Name, root, candidate.ReadBindings);
+                            context.Name, root, candidate.ReadBindings, candidate.ReadScope);
                         break;
                     }
                 }
@@ -4646,7 +4651,10 @@ AddErrors_Next:
         private readonly record struct ContextRootCandidates(string Name, List<ContextRootCandidate> Candidates);
 
         private readonly record struct ContextRootCandidate(
-            int LevelsUp, ImmutableArray<string> TypeNames, RequirementReadScope? ReadBindings);
+            int LevelsUp,
+            ImmutableArray<string> TypeNames,
+            SelectionSetNode? ReadBindings,
+            RequirementReadScope? ReadScope);
     }
 
     private readonly record struct LeafValue(Selection Selection, CompositeResultElement Value);

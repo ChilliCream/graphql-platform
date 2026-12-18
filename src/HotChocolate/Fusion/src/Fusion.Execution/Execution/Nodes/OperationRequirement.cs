@@ -60,7 +60,10 @@ public record OperationRequirement(
 
     internal IValueSelectionNode? AuthoredContextMap { get; init; }
 
-    internal ImmutableArray<RequirementReadScope?> ContextReadBindings { get; init; }
+    internal ImmutableArray<SelectionSetNode?> ContextReadBindings { get; init; }
+
+    // The response keys of ContextReadBindings, in the same order.
+    internal ImmutableArray<RequirementReadScope?> ContextReadScopes { get; init; }
 
     internal OperationRequirement BindIfSupported(Operation operation, string? apolloEntityType)
     {
@@ -106,7 +109,8 @@ public record OperationRequirement(
         var contextReads = ValueSelectionToSelectionSetRewriter.RewriteContextPaths(
             [AuthoredContextMap ?? Map]);
         var schema = operation.Schema;
-        var contextBindings =
+        var contextBindings = ImmutableArray.CreateBuilder<SelectionSetNode?>(ContextRoots.Length);
+        var contextScopes =
             ImmutableArray.CreateBuilder<RequirementReadScope?>(ContextRoots.Length);
         foreach (var root in ContextRoots)
         {
@@ -116,14 +120,15 @@ public record OperationRequirement(
                 contextParents.RemoveAll(parent => !root.TypeNames.Contains(parent.Type.Name));
             }
 
-            contextBindings.Add(contextReads.TryGetValue(root.Name, out var selectionSet)
-                ? RequirementReadScope.Create(
-                    Map,
-                    BindReads(selectionSet, contextParents, expectedKey: null,
-                        responsePath: AuthoredContextMap is null) ?? UnresolvedReadBindings,
-                    contextParents,
-                    schema)
-                : null);
+            var contextBinding = contextReads.TryGetValue(root.Name, out var selectionSet)
+                ? BindReads(selectionSet, contextParents, expectedKey: null,
+                    responsePath: AuthoredContextMap is null)
+                    ?? UnresolvedReadBindings
+                : null;
+            contextBindings.Add(contextBinding);
+            contextScopes.Add(contextBinding is null
+                ? null
+                : RequirementReadScope.Create(Map, contextBinding, contextParents, schema));
         }
 
         var readBindings = BindReads(reads, parents, InternalAlias, responsePath: false)
@@ -132,7 +137,8 @@ public record OperationRequirement(
         {
             ReadBindings = readBindings,
             ReadScope = RequirementReadScope.Create(Map, readBindings, parents, schema),
-            ContextReadBindings = contextBindings.MoveToImmutable()
+            ContextReadBindings = contextBindings.MoveToImmutable(),
+            ContextReadScopes = contextScopes.MoveToImmutable()
         };
     }
 
