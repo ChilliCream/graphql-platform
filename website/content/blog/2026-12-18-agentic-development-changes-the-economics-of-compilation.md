@@ -89,7 +89,7 @@ What started out as a performance problem on our development machines was becomi
 
 # Enter the build cache
 
-This is why we built [ChilliCream.Build.Cache](https://www.nuget.org/packages/ChilliCream.Build.Cache), an extension to MSBuild that allows us to persist and reuse build artifacts.
+This is why we built [ChilliCream.Build.Cache](https://www.nuget.org/packages/ChilliCream.Build.Cache), an extension to MSBuild that allows us to persist and reuse build artifacts. You can find the source [on GitHub](https://github.com/ChilliCream/build-cache).
 
 There were three things we wanted to achieve with this: reduce the amount of compilation happening on our machines, reduce the disk space consumed by build artifacts, and bring the benefits of incremental builds to our CI infrastructure.
 
@@ -213,6 +213,8 @@ And if you want to disable the cache for your checkout:
 ```shell
 dotnet build-cache disable
 ```
+
+If you run into a problem or have an idea, open an issue in the [build-cache repository](https://github.com/ChilliCream/build-cache).
 
 # Rethinking the development loop
 
