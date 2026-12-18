@@ -20,4 +20,8 @@ internal static class SagaContextData
     public static ContextDataKey<string?> CorrelationId { get; } = new(SagaHeaders.CorrelationId);
 
     public static ContextDataKey<string?> ReplyAddress { get; } = new(SagaHeaders.ReplyAddress);
+
+    public static ContextDataKey<string?> ReplyConversationId { get; } = new("saga-reply-conversation-id");
+
+    public static ContextDataKey<string?> ReplyCausationId { get; } = new("saga-reply-causation-id");
 }

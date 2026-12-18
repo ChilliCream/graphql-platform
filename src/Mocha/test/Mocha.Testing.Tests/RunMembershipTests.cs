@@ -48,17 +48,14 @@ public sealed class RunMembershipTests
     }
 
     [Fact]
-    [Trait("KnownDefect", "B7")]
     public async Task RunAsync_Should_IncludeFinalReply_When_SagaAnswersTheRequest()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var host = await InMemoryTestHost.StartAsync(
+        await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddSaga<LoanSaga>()
                 .AddRequestHandler<Find, Book>(f => new Book(f.Id)),
             ct);
-        await using var cleanup = host.DisposeIgnoringUnobservedWork();
-        await using var session = host.Tracker.BeginSession(s_deadline);
         Receipt? receipt = null;
 
         // act
@@ -66,22 +63,12 @@ public sealed class RunMembershipTests
             async bus => receipt = await bus.RequestAsync(new Borrow(25), ct),
             s_options,
             ct);
-        await session.WaitForSettledAsync<Receipt>(ct);
 
         // assert
         Assert.Equal(new Receipt(25), receipt);
         Assert.Equal(
             [new Receipt(25)],
-            host.Tracker.Snapshot().Dispatched.Select(m => m.Message).OfType<Receipt>());
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B7",
-            () =>
-            {
-                Assert.Equal(
-                    [new Receipt(25)],
-                    run.Dispatched.Select(m => m.Message).OfType<Receipt>());
-                return Task.CompletedTask;
-            });
+            run.Dispatched.Select(m => m.Message).OfType<Receipt>());
     }
 
     [Fact]

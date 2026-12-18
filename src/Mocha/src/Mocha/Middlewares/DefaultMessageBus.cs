@@ -258,6 +258,8 @@ public sealed class DefaultMessageBus(
         {
             context.CorrelationId = correlationId;
             context.ConversationId = options.ConversationId;
+            context.CausationId = options.CausationId;
+            PropagateCorrelationIds(context);
             context.DestinationAddress = options.ReplyAddress;
             context.SourceAddress = replyEndpoint.Address;
 
