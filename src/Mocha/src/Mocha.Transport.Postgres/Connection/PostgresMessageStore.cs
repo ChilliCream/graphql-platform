@@ -166,11 +166,26 @@ public sealed class PostgresMessageStore
     /// Publishes a scheduled message to all queues subscribed to the specified topic and returns
     /// the inserted transport message identifiers.
     /// </summary>
-    public async Task<IReadOnlyList<Guid>> PublishScheduledAsync(
+    public Task<IReadOnlyList<Guid>> PublishScheduledAsync(
         ReadOnlyMemory<byte> body,
         ReadOnlyMemory<byte> headers,
         string topicName,
         DateTimeOffset scheduledTime,
+        CancellationToken cancellationToken)
+        => PublishScheduledAsync(
+            body,
+            headers,
+            topicName,
+            scheduledTime,
+            queues: null,
+            cancellationToken);
+
+    internal async Task<IReadOnlyList<Guid>> PublishScheduledAsync(
+        ReadOnlyMemory<byte> body,
+        ReadOnlyMemory<byte> headers,
+        string topicName,
+        DateTimeOffset scheduledTime,
+        List<string>? queues,
         CancellationToken cancellationToken)
     {
         var connection = await _connectionManager
@@ -190,7 +205,9 @@ public sealed class PostgresMessageStore
                 RETURNING transport_message_id, queue_id
             )
             SELECT inserted_messages.transport_message_id,
-                   pg_notify('{_schemaOptions.NotificationChannel}', q.name::text)
+                   {QueueNameColumn(queues)}pg_notify(
+                       '{_schemaOptions.NotificationChannel}',
+                       q.name::text)
             FROM inserted_messages
             JOIN {_schemaOptions.QueueTable} q ON inserted_messages.queue_id = q.id;
             """;
@@ -208,6 +225,7 @@ public sealed class PostgresMessageStore
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             ids.Add(reader.GetGuid(0));
+            queues?.Add(reader.GetString(1));
         }
 
         return ids;

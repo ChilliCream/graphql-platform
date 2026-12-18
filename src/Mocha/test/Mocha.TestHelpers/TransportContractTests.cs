@@ -73,6 +73,14 @@ public abstract class TransportContractTests
         try
         {
             await bus.Runtime.StartAsync(TestToken).ConfigureAwait(false);
+
+            var schedulers = bus.Services.GetMessagingHostedServices(MessagingWorkers.Scheduler);
+
+            foreach (var worker in schedulers)
+            {
+                await worker.StartAsync(TestToken).ConfigureAwait(false);
+            }
+
             return bus;
         }
         catch
@@ -366,6 +374,41 @@ public abstract class TransportContractTests
             QueueFacts(recorder, messageId));
     }
 
+    [Fact]
+    public async Task PublishAsync_Should_ReportSecondCopyAtTheSameQueue_When_HandlerFailureIsRedelivered()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b =>
+            {
+                b.Services.AddSingleton(new FailureBudget(1));
+                b.AddResilience(p => p.On<InvalidOperationException>().Redeliver([TimeSpan.Zero]))
+                    .AddEventHandler<FlakyOrderHandler>();
+            }).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+
+        // act
+        await PublishAsync(bus, "redelivered").ConfigureAwait(false);
+        await recorder.WaitAsync(Acknowledged, 2, TestToken).ConfigureAwait(false);
+
+        // assert
+        var messageId = recorder.Of(TransportSending)[0].MessageId!;
+        var queue = recorder.Of(Enqueued)[0].Queue;
+        Assert.Equal(
+            [
+                $"Acknowledged {queue}",
+                $"Acknowledged {queue}",
+                $"Enqueued {queue}",
+                $"Enqueued {queue}"
+            ],
+            QueueFacts(recorder, messageId));
+        Assert.Single(recorder.Of(Redelivered));
+        Assert.Equal(2, recorder.Of(HandlerStarted).Count);
+    }
+
     protected static Task PublishAsync(ContractBus bus, string orderId)
         => bus.DispatchAsync(b => b.PublishAsync(new OrderCreated { OrderId = orderId }, TestToken));
 
@@ -401,6 +444,21 @@ public abstract class TransportContractTests
     {
         public ValueTask HandleAsync(OrderCreated message, CancellationToken cancellationToken)
             => throw new InvalidOperationException("The contract handler failed.");
+    }
+
+    public sealed class FailureBudget(int failures)
+    {
+        private int _remaining = failures;
+
+        public bool TryConsume() => Interlocked.Decrement(ref _remaining) >= 0;
+    }
+
+    public sealed class FlakyOrderHandler(FailureBudget budget) : IEventHandler<OrderCreated>
+    {
+        public ValueTask HandleAsync(OrderCreated message, CancellationToken cancellationToken)
+            => budget.TryConsume()
+                ? throw new InvalidOperationException("The contract handler failed.")
+                : default;
     }
 
     public sealed class OrderErrorConsumer : IConsumer<OrderCreated>

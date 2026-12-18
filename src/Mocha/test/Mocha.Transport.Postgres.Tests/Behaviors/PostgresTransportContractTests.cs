@@ -297,6 +297,89 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
     }
 
     [Fact]
+    public async Task ScheduleSendAsync_Should_ReportEnqueuedWithToken_When_ScheduledTimeIsDue()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartScheduledAsync(db, recorder);
+        var due = TimeProvider.System.GetUtcNow().AddMinutes(-1);
+        var message = new ProcessPayment { OrderId = "scheduled", Amount = 1 };
+        string? token = null;
+
+        // act
+        await bus.DispatchAsync(
+            async b => token = (await b.ScheduleSendAsync(message, due, TestToken)).Token);
+        await recorder.WaitAsync(Acknowledged, 1, TestToken);
+
+        // assert
+        var enqueued = recorder.Of(Enqueued).Single();
+        var acknowledged = recorder.Of(Acknowledged).Single();
+        Assert.Equal((token, due), (enqueued.Token, enqueued.ScheduledTime!.Value));
+        Assert.Equal(
+            (enqueued.MessageId, enqueued.Address),
+            (acknowledged.MessageId, acknowledged.Address));
+        Assert.Equal([token], recorder.Of(Scheduled).Select(f => f.Token));
+        Assert.Empty(recorder.Of(ScheduleReleased));
+    }
+
+    [Fact]
+    public async Task SchedulePublishAsync_Should_ReportEnqueuedWithTokenPerQueue_When_TwoQueuesSubscribe()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartScheduledAsync(db, recorder);
+        var due = TimeProvider.System.GetUtcNow().AddMinutes(-1);
+        var message = new OrderCreated { OrderId = "scheduled" };
+        string? token = null;
+
+        // act
+        await bus.DispatchAsync(
+            async b => token = (await b.SchedulePublishAsync(message, due, TestToken)).Token);
+        await recorder.WaitAsync(Acknowledged, 2, TestToken);
+
+        // assert
+        var enqueued = recorder.Of(Enqueued);
+        var acknowledged = recorder.Of(Acknowledged);
+        Assert.Equal(2, enqueued.Select(f => f.Address).Distinct().Count());
+        Assert.Equal(
+            [(token, due), (token, due)],
+            enqueued.Select(f => (f.Token, f.ScheduledTime!.Value)));
+        Assert.Equal(
+            enqueued.Select(f => (f.MessageId, f.Queue)).Order(),
+            acknowledged.Select(f => (f.MessageId, f.Queue)).Order());
+        Assert.Equal([token], recorder.Of(Scheduled).Select(f => f.Token));
+        Assert.Empty(recorder.Of(ScheduleReleased));
+    }
+
+    [Fact]
+    public async Task CancelScheduledMessageAsync_Should_ReportScheduleCancelledWithToken_When_CopiesAreQueued()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartScheduledAsync(db, recorder);
+        var due = TimeProvider.System.GetUtcNow().AddDays(1);
+        var message = new OrderCreated { OrderId = "cancelled" };
+        string? token = null;
+        await bus.DispatchAsync(
+            async b => token = (await b.SchedulePublishAsync(message, due, TestToken)).Token);
+        var cancelled = false;
+
+        // act
+        await bus.DispatchAsync(
+            async b => cancelled = await b.CancelScheduledMessageAsync(token!, TestToken));
+
+        // assert
+        Assert.True(cancelled);
+        Assert.Equal([token, token], recorder.Of(Enqueued).Select(f => f.Token));
+        Assert.Equal([token], recorder.Of(ScheduleCancelled).Select(f => f.Token));
+        Assert.Empty(recorder.Of(Acknowledged, Discarded, ScheduleReleased));
+        Assert.Empty(await ReadQueuedAsync(db));
+    }
+
+    [Fact]
     public async Task QueueOverflowCleanup_Should_ReportDiscardedForUnleasedMessages_When_QueueExceedsItsLimit()
     {
         // arrange
@@ -399,6 +482,23 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
                     t.Queue(OrdersErrorQueue).Kind(ReceiveEndpointKind.Error).Consumer<OrderErrorConsumer>();
                 }
             },
+            static () => default);
+
+        await bus.Runtime.StartAsync(TestToken);
+        return bus;
+    }
+
+    private static async Task<ContractBus> StartScheduledAsync(
+        DatabaseContext db,
+        DeliveryRecorder recorder)
+    {
+        var bus = CreateBus(
+            db,
+            b => b.AddDiagnosticEventListener(recorder)
+                .AddEventHandler<FirstOrderHandler>()
+                .AddEventHandler<SecondOrderHandler>()
+                .AddRequestHandler<PaymentHandler>(),
+            static _ => { },
             static () => default);
 
         await bus.Runtime.StartAsync(TestToken);
