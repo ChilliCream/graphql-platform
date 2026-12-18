@@ -36,6 +36,7 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         // act
         await PublishAsync(bus, Poison);
         await recorder.WaitAsync(Acknowledged, $"/q/{OrdersErrorQueue}", 1, TestToken);
+        await recorder.WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 1, TestToken);
 
         // assert
         var messageId = recorder.Of(TransportSending).Single().MessageId!;

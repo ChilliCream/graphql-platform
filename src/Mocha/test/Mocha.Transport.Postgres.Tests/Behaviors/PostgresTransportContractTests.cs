@@ -89,6 +89,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         // act
         await PublishAsync(bus, Poison);
         await recorder.WaitAsync(Acknowledged, ErrorQueue, 1, TestToken);
+        await recorder.WaitAsync(Acknowledged, Queue, 1, TestToken);
 
         // assert
         var messageId = recorder.Of(TransportSending).Single().MessageId!;
@@ -114,15 +115,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Default);
 
         // act
-        await ExecuteAsync(
-            db,
-            $$"""
-            INSERT INTO mocha_message (body, headers, queue_id, delivery_count, last_delivered)
-            SELECT '\x7b7d', '{"messageId":"swept"}', id, 10, now() - INTERVAL '1 hour'
-            FROM mocha_queue
-            WHERE name = '{{OrdersQueue}}';
-            SELECT pg_notify('mocha_queue_changed', '{{OrdersQueue}}');
-            """);
+        await InsertExhaustedMessageAsync(db, "swept");
         await recorder.WaitAsync(Acknowledged, Queue, 1, TestToken);
 
         // assert
@@ -144,16 +137,9 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Consumed);
 
         // act
-        await ExecuteAsync(
-            db,
-            $$"""
-            INSERT INTO mocha_message (body, headers, queue_id, delivery_count, last_delivered)
-            SELECT '\x7b7d', '{"messageId":"swept"}', id, 10, now() - INTERVAL '1 hour'
-            FROM mocha_queue
-            WHERE name = '{{OrdersQueue}}';
-            SELECT pg_notify('mocha_queue_changed', '{{OrdersQueue}}');
-            """);
+        await InsertExhaustedMessageAsync(db, "swept");
         await recorder.WaitAsync(Acknowledged, ErrorQueue, 1, TestToken);
+        await recorder.WaitAsync(Acknowledged, Queue, 1, TestToken);
 
         // assert
         var facts = recorder.Facts
@@ -164,6 +150,35 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             [$"Enqueued {ErrorQueue}", $"DeadLettered {ErrorQueue}", $"Acknowledged {Queue}"],
             facts.Where(f => f != $"Acknowledged {ErrorQueue}"));
         Assert.Single(facts, f => f == $"Acknowledged {ErrorQueue}");
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportEveryMoveFact_When_ErrorQueueAcknowledgesBeforeTheSweepReports()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var gate = new ErrorQueueGate(recorder, TestToken);
+        var middleware = new PoisonMiddleware();
+        await using var bus = await StartAsync(db, gate, middleware, ErrorQueueMode.Consumed);
+
+        // act
+        await InsertExhaustedMessageAsync(db, "swept");
+        await recorder.WaitAsync(Acknowledged, ErrorQueue, 1, TestToken);
+        var held = SweptFacts(recorder);
+        gate.Release();
+        await recorder.WaitAsync(Acknowledged, Queue, 1, TestToken);
+
+        // assert
+        Assert.Equal([$"Acknowledged {ErrorQueue}"], held);
+        Assert.Equal(
+            [
+                $"Acknowledged {ErrorQueue}",
+                $"Enqueued {ErrorQueue}",
+                $"DeadLettered {ErrorQueue}",
+                $"Acknowledged {Queue}"
+            ],
+            SweptFacts(recorder));
     }
 
     [Fact]
@@ -452,7 +467,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
 
     private async Task<ContractBus> StartAsync(
         DatabaseContext db,
-        DeliveryRecorder recorder,
+        IMessagingDiagnosticEventListener listener,
         PoisonMiddleware middleware,
         ErrorQueueMode errorQueue)
     {
@@ -460,7 +475,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             db,
             b =>
             {
-                b.AddDiagnosticEventListener(recorder).AddEventHandler<FirstOrderHandler>();
+                b.AddDiagnosticEventListener(listener).AddEventHandler<FirstOrderHandler>();
 
                 if (errorQueue == ErrorQueueMode.Consumed)
                 {
@@ -595,6 +610,27 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             """);
     }
 
+    private static string[] SweptFacts(DeliveryRecorder recorder)
+        =>
+        [
+            .. recorder.Facts
+                .Where(f => f.MessageId == "swept")
+                .Select(f => $"{f.Kind} {f.Queue}")
+        ];
+
+    private static Task InsertExhaustedMessageAsync(DatabaseContext db, string messageId)
+    {
+        return ExecuteAsync(
+            db,
+            $$"""
+            INSERT INTO mocha_message (body, headers, queue_id, delivery_count, last_delivered)
+            SELECT '\x7b7d', '{"messageId":"{{messageId}}"}', id, 10, now() - INTERVAL '1 hour'
+            FROM mocha_queue
+            WHERE name = '{{OrdersQueue}}';
+            SELECT pg_notify('mocha_queue_changed', '{{OrdersQueue}}');
+            """);
+    }
+
     private static Task SetMaxDeliveryCountAsync(DatabaseContext db, int maxDeliveryCount)
         => ExecuteAsync(
             db,
@@ -660,6 +696,26 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         {
             gate.Entered.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+    }
+
+    private sealed class ErrorQueueGate(
+        DeliveryRecorder recorder,
+        CancellationToken cancellationToken)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly ManualResetEventSlim _released = new();
+
+        public void Release() => _released.Set();
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind is Enqueued && delivery.Address?.AbsolutePath == ErrorQueue)
+            {
+                _released.Wait(s_timeout, cancellationToken);
+            }
+
+            recorder.OnDelivery(delivery);
         }
     }
 
