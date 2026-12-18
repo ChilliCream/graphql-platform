@@ -24,7 +24,8 @@ using WellKnownRequestMiddleware = HotChocolate.Execution.WellKnownRequestMiddle
 
 namespace HotChocolate.AspNetCore;
 
-public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class GraphQLOverHttpSpecTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     private static readonly Uri s_url = new("http://localhost:5000/graphql");
     private static readonly HttpMethod s_queryMethod = new("QUERY");

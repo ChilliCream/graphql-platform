@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class OperationSizeRuleTests
+public sealed class OperationSizeRuleTests
 {
     [Fact]
     public void Validate_Should_AcceptOperation_When_ChainedFragmentsAreWithinLimit()

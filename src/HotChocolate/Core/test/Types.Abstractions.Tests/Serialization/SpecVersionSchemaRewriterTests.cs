@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Serialization;
 
-public class SpecVersionSchemaRewriterTests
+public sealed class SpecVersionSchemaRewriterTests
 {
     [Fact]
     public void Rewrite_Should_Remove_Unsupported_Directive_Definition_Locations_When_October2021()

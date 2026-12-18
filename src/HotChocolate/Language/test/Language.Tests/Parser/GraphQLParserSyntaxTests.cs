@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class GraphQLParserSyntaxTests
+public sealed class GraphQLParserSyntaxTests
 {
     [Fact]
     public void Parse_FieldNode_From_String() =>

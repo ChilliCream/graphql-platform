@@ -311,7 +311,7 @@ internal sealed class ArchiveSession : IDisposable
         _disposed = true;
     }
 
-    private class FileEntry
+    private sealed class FileEntry
     {
         private FileEntry(string path, string tempPath, FileState state)
         {

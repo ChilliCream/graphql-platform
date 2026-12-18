@@ -82,7 +82,7 @@ internal sealed class ExecutionDataLoaderScope(
     private static string CreateKey<T>()
         => typeof(T).FullName ?? typeof(T).Name;
 
-    private class DataLoaderServiceProvider : IServiceProvider, IKeyedServiceProvider
+    private sealed class DataLoaderServiceProvider : IServiceProvider, IKeyedServiceProvider
     {
         private readonly IServiceProvider _innerServiceProvider;
         private readonly IServiceProviderIsService? _serviceInspector;

@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Mocha.Tests;
 
-public class HeadersJsonConverterTests
+public sealed class HeadersJsonConverterTests
 {
     [Fact]
     public void Write_Should_EmitStringValue_When_HeaderIsGuid()

@@ -9,7 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class DeferDisconnectTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class DeferDisconnectTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Theory]
     [InlineData("multipart/mixed")]

@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution;
 
-public class StreamTests
+public sealed class StreamTests
 {
     /// <summary>
     /// This test shows how IAsyncEnumerable is translated to SDL

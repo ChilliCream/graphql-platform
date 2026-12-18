@@ -11,7 +11,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace ChilliCream.Nitro.CommandLine.Helpers;
 
-internal class SystemBrowser(
+internal sealed class SystemBrowser(
     string identityUrl,
     IBrowserLauncher browserLauncher,
     Action<string, bool> onAuthorizationUrl) : IBrowser

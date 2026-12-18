@@ -6,7 +6,7 @@ using ProjNet.CoordinateSystems.Transformations;
 namespace HotChocolate.Types.Spatial.Transformation;
 
 /// <inheritdoc />
-internal class GeometryTransformerFactory
+internal sealed class GeometryTransformerFactory
     : IGeometryTransformerFactory
 {
     private readonly IReadOnlyDictionary<int, CoordinateSystem> _coordinateSystems;

@@ -1,6 +1,6 @@
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class UriHelpersTests
+public sealed class UriHelpersTests
 {
     [Fact]
     public void TryGetRoutingKey_Should_ReturnTrue_When_RoutingKeyPresent()

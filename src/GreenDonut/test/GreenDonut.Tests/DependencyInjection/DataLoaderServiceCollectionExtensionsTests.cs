@@ -3,7 +3,7 @@ using static GreenDonut.TestHelpers;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
-public class DataLoaderServiceCollectionExtensionsTests
+public sealed class DataLoaderServiceCollectionExtensionsTests
 {
     [Fact]
     public void ImplFactoryIsCalledWhenServiceIsResolved()

@@ -3,7 +3,7 @@ using HotChocolate.Validation.Rules;
 
 namespace HotChocolate.Validation;
 
-public class FieldMustBeDefinedRuleTests()
+public sealed class FieldMustBeDefinedRuleTests()
     : DocumentValidatorVisitorTestBase(builder => builder.AddRule<FieldSelectionsRule>())
 {
     [Fact]

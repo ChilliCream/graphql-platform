@@ -10,7 +10,7 @@ using CacheControlAttribute = HotChocolate.Caching.CacheControlAttribute;
 
 namespace HotChocolate.Fusion.Caching;
 
-public partial class FusionCachingTests : FusionTestBase
+public sealed partial class FusionCachingTests : FusionTestBase
 {
     [Fact]
     public async Task Query_With_CacheControl_MaxAge_Should_Return_CacheControl_Header()

@@ -7,7 +7,7 @@ namespace Mocha.EntityFrameworkCore;
 /// collection, host builder, DbContext type, and logical name used during Entity Framework Core
 /// feature registration.
 /// </summary>
-internal class EntityFrameworkCoreBuilder : IEntityFrameworkCoreBuilder
+internal sealed class EntityFrameworkCoreBuilder : IEntityFrameworkCoreBuilder
 {
     /// <inheritdoc />
     public required IServiceCollection Services { get; init; }

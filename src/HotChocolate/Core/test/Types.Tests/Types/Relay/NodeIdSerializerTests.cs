@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class NodeIdSerializerTests
+public sealed class NodeIdSerializerTests
 {
     [Fact]
     public void Registered_NodeIdSerializer_Should_Not_Be_Overwritten_By_AddGlobalObjectIdentification()

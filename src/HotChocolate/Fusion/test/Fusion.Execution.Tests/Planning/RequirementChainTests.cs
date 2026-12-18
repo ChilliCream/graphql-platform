@@ -2,7 +2,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class RequirementChainTests : FusionTestBase
+public sealed class RequirementChainTests : FusionTestBase
 {
     [Fact]
     public void Requires_Requires_One()

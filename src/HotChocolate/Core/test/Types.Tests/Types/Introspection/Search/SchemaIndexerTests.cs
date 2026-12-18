@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Introspection;
 
-public class SchemaIndexerTests
+public sealed class SchemaIndexerTests
 {
     [Fact]
     public void Index_Should_IndexTypeNames()
@@ -310,7 +310,7 @@ public class SchemaIndexerTests
         }
     }
 
-    private record Product(string Name, decimal Price);
+    private sealed record Product(string Name, decimal Price);
 
     private sealed class ProductType : ObjectType<Product>
     {

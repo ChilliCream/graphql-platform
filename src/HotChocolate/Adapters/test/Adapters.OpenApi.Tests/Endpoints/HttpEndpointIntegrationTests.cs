@@ -10,7 +10,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class HttpEndpointIntegrationTests : HttpEndpointIntegrationTestBase
+public sealed class HttpEndpointIntegrationTests : HttpEndpointIntegrationTestBase
 {
     protected override void ConfigureStorage(
         IServiceCollection services,

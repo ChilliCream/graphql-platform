@@ -1,6 +1,6 @@
 namespace HotChocolate.AspNetCore.Parsers;
 
-internal class IndexPathSegment : IVariablePathSegment
+internal sealed class IndexPathSegment : IVariablePathSegment
 {
     public IndexPathSegment(int value, IVariablePathSegment? next)
     {

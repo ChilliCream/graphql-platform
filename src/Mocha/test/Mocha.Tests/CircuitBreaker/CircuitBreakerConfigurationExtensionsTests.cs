@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class CircuitBreakerConfigurationExtensionsTests
+public sealed class CircuitBreakerConfigurationExtensionsTests
 {
     [Fact]
     public void AddCircuitBreaker_Should_ConfigureSuccessfully_When_CalledOnHostBuilder()

@@ -5,7 +5,7 @@ using Npgsql;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class MessageStoreTests
+public sealed class MessageStoreTests
 {
     private readonly PostgresFixture _fixture;
 

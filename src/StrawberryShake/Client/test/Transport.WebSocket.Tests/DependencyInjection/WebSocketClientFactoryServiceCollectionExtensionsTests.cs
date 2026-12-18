@@ -3,7 +3,7 @@ using StrawberryShake.Transport.WebSockets.Protocols;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class WebSocketClientFactoryServiceCollectionExtensionsTests
+public sealed class WebSocketClientFactoryServiceCollectionExtensionsTests
 {
     [Fact]
     public void AddProtocol_NonNullArgs_RegisterProtocol()

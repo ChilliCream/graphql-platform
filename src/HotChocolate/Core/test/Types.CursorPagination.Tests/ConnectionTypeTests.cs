@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class ConnectionTypeTests
+public sealed class ConnectionTypeTests
 {
     [Fact]
     public async Task Fields_Should_BeParallelExecutable_When_GlobalFieldMiddlewareIsRegistered()

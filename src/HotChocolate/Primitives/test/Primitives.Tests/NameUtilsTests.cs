@@ -2,7 +2,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate;
 
-public class NameUtilsTests
+public sealed class NameUtilsTests
 {
     [Theory]
     [InlineData("1Bar")]

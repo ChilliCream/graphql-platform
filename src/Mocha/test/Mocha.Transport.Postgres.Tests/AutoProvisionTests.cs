@@ -3,7 +3,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class AutoProvisionTests
+public sealed class AutoProvisionTests
 {
     [Fact]
     public void AutoProvision_Should_BeTrue_When_NotConfigured()

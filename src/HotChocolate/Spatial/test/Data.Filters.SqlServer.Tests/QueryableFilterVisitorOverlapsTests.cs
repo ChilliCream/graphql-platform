@@ -6,7 +6,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorOverlapsTests : SchemaCache
+public sealed class QueryableFilterVisitorOverlapsTests : SchemaCache
 {
     private static readonly Polygon s_truePolygon =
         new(new LinearRing(

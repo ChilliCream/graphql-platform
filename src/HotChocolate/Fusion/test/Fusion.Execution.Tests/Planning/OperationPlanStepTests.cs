@@ -4,7 +4,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class OperationPlanStepTests : FusionTestBase
+public sealed class OperationPlanStepTests : FusionTestBase
 {
     [Fact]
     public void DependsOn_Should_ReturnTrue_When_OtherStepListsStepAsDependent()

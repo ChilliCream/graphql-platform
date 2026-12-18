@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class Issue5893Tests
+public sealed class Issue5893Tests
 {
     [Fact]
     public async Task UseProjection_With_JsonDocument_Should_Not_Error()

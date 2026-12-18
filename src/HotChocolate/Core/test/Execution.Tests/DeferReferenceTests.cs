@@ -6,7 +6,7 @@ namespace HotChocolate.Execution;
 /// Tests ported from the graphql-js reference implementation covering error handling,
 /// null bubbling, deduplication, empty defers, multiple labels, and edge cases for @defer.
 /// </summary>
-public class DeferReferenceTests
+public sealed class DeferReferenceTests
 {
     // ========================================================================
     // 1. Error Handling

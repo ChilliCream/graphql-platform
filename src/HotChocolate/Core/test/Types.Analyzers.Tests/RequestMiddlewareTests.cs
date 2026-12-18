@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class RequestMiddlewareTests
+public sealed class RequestMiddlewareTests
 {
     [Fact]
     public async Task GenerateSource_RequestMiddleware_MatchesSnapshot()

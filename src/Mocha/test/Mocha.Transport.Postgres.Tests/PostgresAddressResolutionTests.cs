@@ -7,7 +7,7 @@ namespace Mocha.Transport.Postgres.Tests;
 /// Verifies that endpoint addresses written in the full transport form, rather than the short
 /// <c>postgres:q/{name}</c> form, resolve against the transport topology address.
 /// </summary>
-public class PostgresAddressResolutionTests
+public sealed class PostgresAddressResolutionTests
 {
     [Fact]
     public void Topology_Should_RegisterFaultQueue_When_FaultAddressIsTopologyAddress()

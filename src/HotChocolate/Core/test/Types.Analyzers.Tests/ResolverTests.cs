@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ResolverTests
+public sealed class ResolverTests
 {
     [Fact]
     public async Task GenerateSource_ResolverWithLocalStateArgument_MatchesSnapshot()

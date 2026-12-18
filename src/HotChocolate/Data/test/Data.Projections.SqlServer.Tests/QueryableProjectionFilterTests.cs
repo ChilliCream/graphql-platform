@@ -6,7 +6,7 @@ using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionFilterTests
+public sealed class QueryableProjectionFilterTests
 {
     private static readonly Bar[] s_barEntities =
     [

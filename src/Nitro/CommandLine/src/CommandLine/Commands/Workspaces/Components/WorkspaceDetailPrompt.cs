@@ -24,7 +24,7 @@ internal sealed class WorkspaceDetailPrompt
     public static WorkspaceDetailPrompt From(IWorkspaceDetailPrompt_Workspace data)
         => new(data);
 
-    public class WorkspaceDetailPromptResult
+    public sealed class WorkspaceDetailPromptResult
     {
         public required string Id { get; init; }
 

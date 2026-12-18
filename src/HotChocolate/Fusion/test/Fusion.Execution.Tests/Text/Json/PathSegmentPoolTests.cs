@@ -3,7 +3,7 @@ using System.Diagnostics.Tracing;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class PathSegmentPoolTests
+public sealed class PathSegmentPoolTests
 {
     [Theory]
     [InlineData(false)]

@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public partial class InterfaceTypeTests : TypeTestBase
+public sealed partial class InterfaceTypeTests : TypeTestBase
 {
     [Fact]
     public void InterfaceType_DynamicName()
