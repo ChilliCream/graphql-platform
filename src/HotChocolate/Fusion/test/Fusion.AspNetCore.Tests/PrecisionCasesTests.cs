@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion;
 /// Runs the IBM cost-precision fixtures against a single-source Fusion gateway.
 /// Each request validates cost against the fixture's expected type and field values.
 /// </summary>
-public class PrecisionCasesTests : FusionTestBase
+public sealed class PrecisionCasesTests : FusionTestBase
 {
     private const string CostHeader = "GraphQL-Cost";
     private const string ValidateCost = "validate";

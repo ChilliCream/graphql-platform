@@ -1,7 +1,7 @@
 namespace HotChocolate.Data.Filters;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class ConventionTests
+public sealed class ConventionTests
 {
     private readonly SchemaCache _cache;
 

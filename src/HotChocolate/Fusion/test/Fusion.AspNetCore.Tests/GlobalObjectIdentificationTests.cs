@@ -4,7 +4,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class GlobalObjectIdentificationTests : FusionTestBase
+public sealed class GlobalObjectIdentificationTests : FusionTestBase
 {
     [Fact]
     public async Task Node_Entry_With_Required_Field_And_Nested_Lookup()

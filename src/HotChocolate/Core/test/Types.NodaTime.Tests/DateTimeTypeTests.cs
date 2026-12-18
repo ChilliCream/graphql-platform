@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Language;
@@ -70,18 +69,10 @@ public sealed class DateTimeTypeTests
             Assert.Throws<LeafCoercionException>(Action).Message);
     }
 
-    [Theory]
-    [InlineData("en-US")]
-    [InlineData("en-AU")]
-    [InlineData("en-GB")]
-    [InlineData("de-CH")]
-    [InlineData("de-de")]
-    public void CoerceInputLiteral_DifferentCulture(string cultureName)
+    [CulturedFact(["en-US", "en-AU", "en-GB", "de-CH", "de-DE"])]
+    public void CoerceInputLiteral_DifferentCulture()
     {
         // arrange
-        Thread.CurrentThread.CurrentCulture =
-            CultureInfo.GetCultureInfo(cultureName);
-
         var type = new DateTimeType();
         var literal = new StringValueNode("2018-06-29T08:46:14+04:00");
         var expectedDateTime = new OffsetDateTime(

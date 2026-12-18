@@ -19,7 +19,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class SourceGeneratorOffsetPagingReproTests
+public sealed class SourceGeneratorOffsetPagingReproTests
 {
     [Fact]
     public async Task QueryType_SourceGenerator_Path_Works_Like_AddQueryType_Path()

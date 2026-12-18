@@ -4,7 +4,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonLineStringTypeTests
+public sealed class GeoJsonLineStringTypeTests
 {
     private readonly LineString _geom = new(
     [

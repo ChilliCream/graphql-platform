@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Tests;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task Filtering_Should_Auto_Ignore_ObjectType_Ignored_Field()

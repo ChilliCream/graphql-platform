@@ -28,7 +28,7 @@ internal ref struct ApolloMappingParser
     /// <param name="version">The connect version whose mapping language applies.</param>
     /// <returns>The parsed mapping.</returns>
     /// <exception cref="NotSupportedException">
-    /// The mapping language of <paramref name="version"/> is not supported.
+    /// <paramref name="version"/> is not a known connect version.
     /// </exception>
     /// <exception cref="ApolloMappingSyntaxException">
     /// The text is not a valid mapping.
@@ -37,7 +37,7 @@ internal ref struct ApolloMappingParser
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        if (version is not ConnectVersion.V04)
+        if (version is not (ConnectVersion.V02 or ConnectVersion.V03 or ConnectVersion.V04))
         {
             throw ThrowHelper.MappingVersionNotSupported(version);
         }
@@ -51,22 +51,27 @@ internal ref struct ApolloMappingParser
         _reader.SkipTrivia();
         var start = _reader.Position;
 
-        // A complete expression is the mapping value unless it is a single key path,
-        // which reads as a selection list with one named item.
-        var value = TryParseExpression();
-
-        if (value is not null)
+        // From v0.4 a complete expression is the mapping value unless it is a single key
+        // path, which reads as a selection list with one named item. Earlier versions only
+        // read a selection list, whose single unnamed path is the mapping value.
+        if (_version is ConnectVersion.V04)
         {
-            _reader.SkipTrivia();
+            var value = TryParseExpression();
 
-            if (_reader.IsEnd && value is not ApolloPathNode { IsSingleKey: true })
+            if (value is not null)
             {
-                return CreateDocument(value, null);
+                _reader.SkipTrivia();
+
+                if (_reader.IsEnd && value is not ApolloPathNode { IsSingleKey: true })
+                {
+                    return CreateDocument(value, null);
+                }
             }
+
+            _reader.Position = start;
         }
 
-        _reader.Position = start;
-        var selection = ParseSelectionList(start);
+        var selection = ParseSelectionList(start, isRoot: true);
         _reader.SkipTrivia();
 
         if (!_reader.IsEnd)
@@ -95,7 +100,7 @@ internal ref struct ApolloMappingParser
         return new ApolloMappingDocumentNode(location, _version, value, selection);
     }
 
-    private ApolloSelectionListNode ParseSelectionList(int start)
+    private ApolloSelectionListNode ParseSelectionList(int start, bool isRoot)
     {
         var items = ImmutableArray.CreateBuilder<IApolloSelectionNode>();
         var separator = Separator.Unknown;
@@ -112,7 +117,7 @@ internal ref struct ApolloMappingParser
                 var afterItem = _reader.Position;
                 var hasTrivia = _reader.SkipTrivia();
 
-                if (_reader.Current == ',')
+                if (_version is ConnectVersion.V04 && _reader.Current == ',')
                 {
                     if (separator is Separator.Whitespace)
                     {
@@ -163,14 +168,22 @@ internal ref struct ApolloMappingParser
             }
         }
 
-        if (items.Count > 1)
+        foreach (var item in items)
         {
-            foreach (var item in items)
+            if (item is not ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous })
             {
-                if (item is ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous })
-                {
-                    throw ThrowHelper.AnonymousSelectionNotAlone(_reader, item.Location.Start);
-                }
+                continue;
+            }
+
+            // Before v0.3 only the mapping itself can be a single unnamed path.
+            if (_version is ConnectVersion.V02 && !isRoot)
+            {
+                throw ThrowHelper.PathWithoutOutputName(_reader, item.Location.Start);
+            }
+
+            if (items.Count > 1)
+            {
+                throw ThrowHelper.AnonymousSelectionNotAlone(_reader, item.Location.Start);
             }
         }
 
@@ -183,7 +196,7 @@ internal ref struct ApolloMappingParser
         EnterNesting(start);
         _reader.Position++; // skip "{"
 
-        var list = ParseSelectionList(start);
+        var list = ParseSelectionList(start, isRoot: false);
         _reader.SkipTrivia();
 
         if (_reader.Current != '}')
@@ -194,6 +207,86 @@ internal ref struct ApolloMappingParser
         _reader.Position++;
         _depth--;
         return list with { Location = _reader.CreateLocation(start) };
+    }
+
+    private ApolloSelectionListNode ParseLegacyObjectProperties()
+    {
+        var start = _reader.Position;
+        EnterNesting(start);
+        _reader.Position++; // skip "{"
+
+        var properties = ImmutableArray.CreateBuilder<IApolloSelectionNode>();
+        _reader.SkipTrivia();
+
+        var property = TryParseLegacyObjectProperty();
+
+        if (property is not null)
+        {
+            properties.Add(property);
+
+            while (true)
+            {
+                _reader.SkipTrivia();
+
+                if (_reader.Current != ',')
+                {
+                    break;
+                }
+
+                _reader.Position++;
+                _reader.SkipTrivia();
+                property = TryParseLegacyObjectProperty();
+
+                if (property is null)
+                {
+                    break;
+                }
+
+                properties.Add(property);
+            }
+        }
+
+        _reader.SkipTrivia();
+
+        if (_reader.Current != '}')
+        {
+            throw ThrowHelper.Expected(
+                _reader,
+                _reader.Position,
+                properties.Count == 0 ? "a property or '}'" : "',' or '}'");
+        }
+
+        _reader.Position++;
+        _depth--;
+        return new ApolloSelectionListNode(_reader.CreateLocation(start), properties.ToImmutable());
+    }
+
+    private ApolloAliasedValueNode? TryParseLegacyObjectProperty()
+    {
+        var start = _reader.Position;
+        var key = TryParseKey();
+
+        if (key is null)
+        {
+            return null;
+        }
+
+        _reader.SkipTrivia();
+
+        if (_reader.Current != ':')
+        {
+            throw ThrowHelper.Expected(_reader, _reader.Position, $"':' after '{key.Name}'");
+        }
+
+        _reader.Position++;
+        _reader.SkipTrivia();
+
+        var value = TryParseExpression()
+            ?? throw ThrowHelper.Expected(
+                _reader,
+                _reader.Position,
+                $"a value after '{key.Name}:'");
+        return new ApolloAliasedValueNode(_reader.CreateLocation(start), key, value);
     }
 
     private void EnterNesting(int position)
@@ -224,22 +317,23 @@ internal ref struct ApolloMappingParser
                     return new ApolloAliasedGroupNode(_reader.CreateLocation(start), alias, group);
                 }
 
-                var value = TryParseExpression()
-                    ?? throw ThrowHelper.Expected(
-                        _reader,
-                        _reader.Position,
-                        $"a value after '{alias.Name}:'");
+                var value = ParseAliasValue(alias);
                 return new ApolloAliasedValueNode(_reader.CreateLocation(start), alias, value);
             }
 
             _reader.Position = start;
         }
 
+        if (_reader.IsAt("...") && _version is not ConnectVersion.V04)
+        {
+            throw ThrowHelper.SpreadRequiresV04(_reader, _reader.Position);
+        }
+
         if (_reader.TryRead("..."))
         {
             _reader.SkipTrivia();
 
-            var spread = TryParsePath()
+            var spread = TryParsePath(allowSingleKey: true)
                 ?? throw ThrowHelper.Expected(_reader, _reader.Position, "a path after '...'");
             return new ApolloPathSelectionNode(
                 _reader.CreateLocation(start),
@@ -247,7 +341,7 @@ internal ref struct ApolloMappingParser
                 spread);
         }
 
-        var path = TryParsePath();
+        var path = TryParsePath(allowSingleKey: true);
 
         if (path is null)
         {
@@ -263,6 +357,25 @@ internal ref struct ApolloMappingParser
         return new ApolloPathSelectionNode(_reader.CreateLocation(start), kind, path);
     }
 
+    private IApolloExpressionNode ParseAliasValue(ApolloKeyNode alias)
+    {
+        // Before v0.4 the value is a path, so a literal after the colon is a key.
+        if (_version is not ConnectVersion.V04)
+        {
+            return TryParsePath(allowSingleKey: true)
+                ?? throw ThrowHelper.Expected(
+                    _reader,
+                    _reader.Position,
+                    $"a path after '{alias.Name}:'");
+        }
+
+        return TryParseExpression()
+            ?? throw ThrowHelper.Expected(
+                _reader,
+                _reader.Position,
+                $"a value after '{alias.Name}:'");
+    }
+
     private IApolloExpressionNode? TryParseExpression()
     {
         EnterNesting(_reader.Position);
@@ -276,9 +389,10 @@ internal ref struct ApolloMappingParser
         var start = _reader.Position;
         var first = TryParsePrimary();
 
-        if (first is null)
+        // Chains of '??' and '?!' start with v0.3.
+        if (first is null || _version is ConnectVersion.V02)
         {
-            return null;
+            return first;
         }
 
         ImmutableArray<IApolloExpressionNode>.Builder? operands = null;
@@ -345,7 +459,7 @@ internal ref struct ApolloMappingParser
 
         if (literal is null)
         {
-            return TryParsePath();
+            return TryParsePath(allowSingleKey: false);
         }
 
         var steps = ImmutableArray.CreateBuilder<IApolloPathStepNode>();
@@ -379,6 +493,11 @@ internal ref struct ApolloMappingParser
                     selection!.Location.Start,
                     "An array literal")
             };
+
+            if (_version is ConnectVersion.V02)
+            {
+                throw ThrowHelper.SingleKeyPathNotSupported(_reader, start);
+            }
         }
 
         return new ApolloPathNode(
@@ -423,7 +542,9 @@ internal ref struct ApolloMappingParser
 
         if (_reader.Current == '{')
         {
-            var selection = ParseBracedSelectionList();
+            var selection = _version is ConnectVersion.V04
+                ? ParseBracedSelectionList()
+                : ParseLegacyObjectProperties();
             return new ApolloObjectNode(_reader.CreateLocation(start), selection);
         }
 
@@ -437,7 +558,7 @@ internal ref struct ApolloMappingParser
         return null;
     }
 
-    private ApolloPathNode? TryParsePath()
+    private ApolloPathNode? TryParsePath(bool allowSingleKey)
     {
         var start = _reader.Position;
         IApolloPathHeadNode head;
@@ -482,11 +603,19 @@ internal ref struct ApolloMappingParser
         var steps = ImmutableArray.CreateBuilder<IApolloPathStepNode>();
         var selection = ParsePathTail(steps);
 
-        return new ApolloPathNode(
+        var path = new ApolloPathNode(
             _reader.CreateLocation(start),
             head,
             steps.ToImmutable(),
             selection);
+
+        // Before v0.3 a single key is only valid as a field of a selection list.
+        if (!allowSingleKey && _version is ConnectVersion.V02 && path.IsSingleKey)
+        {
+            throw ThrowHelper.SingleKeyPathNotSupported(_reader, start);
+        }
+
+        return path;
     }
 
     private ApolloSelectionListNode? ParsePathTail(
@@ -504,7 +633,7 @@ internal ref struct ApolloMappingParser
                 return null;
             }
 
-            if (_reader.Current == '?')
+            if (_reader.Current == '?' && _version is not ConnectVersion.V02)
             {
                 if (steps.Count > 0 && steps[^1] is ApolloOptionalStepNode)
                 {

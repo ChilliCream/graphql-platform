@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Language;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class LocalTimeTypeTests
+public sealed class LocalTimeTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()
@@ -68,18 +67,10 @@ public class LocalTimeTypeTests
             Assert.Throws<LeafCoercionException>(Action).Message);
     }
 
-    [InlineData("en-US")]
-    [InlineData("en-AU")]
-    [InlineData("en-GB")]
-    [InlineData("de-CH")]
-    [InlineData("de-de")]
-    [Theory]
-    public void CoerceInputLiteral_DifferentCulture(string cultureName)
+    [CulturedFact(["en-US", "en-AU", "en-GB", "de-CH", "de-DE"])]
+    public void CoerceInputLiteral_DifferentCulture()
     {
         // arrange
-        Thread.CurrentThread.CurrentCulture =
-            CultureInfo.GetCultureInfo(cultureName);
-
         var type = new LocalTimeType();
         var literal = new StringValueNode("08:46:14");
         var expectedTimeOnly = new TimeOnly(8, 46, 14);

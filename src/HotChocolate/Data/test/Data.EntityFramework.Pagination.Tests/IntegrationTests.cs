@@ -16,7 +16,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class IntegrationTests(PostgreSqlResource resource)
+public sealed class IntegrationTests(PostgreSqlResource resource)
 {
     private string CreateConnectionString()
         => resource.GetConnectionString($"db_{Guid.NewGuid():N}");

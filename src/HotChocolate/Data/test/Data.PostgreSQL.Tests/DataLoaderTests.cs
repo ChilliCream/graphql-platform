@@ -12,7 +12,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class DataLoaderTests(PostgreSqlResource resource)
+public sealed class DataLoaderTests(PostgreSqlResource resource)
 {
     [Fact]
     public async Task Include_On_List_Results()

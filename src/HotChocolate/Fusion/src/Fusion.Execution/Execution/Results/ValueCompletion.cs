@@ -639,9 +639,9 @@ internal sealed class ValueCompletion
     {
         var sourceValueKind = source.ValueKind;
 
-        if (sourceValueKind is JsonValueKind.Null && target.Type?.NamedType().IsSharedValueType() == true)
+        if (sourceValueKind is JsonValueKind.Null && IsSharedValueTypeWithoutLookup(target))
         {
-            if (errorTrie?.FindFirstError() is { } sharedError)
+            if (errorTrie?.FindFieldError() is { } sharedError)
             {
                 PocketErrors(target.Path, resultSelectionSet, sharedError);
             }
@@ -668,7 +668,7 @@ internal sealed class ValueCompletion
             return CompleteFailedLookup(errorTrie, target, objectContext, resultSelectionSet);
         }
 
-        var fallbackError = errorTrie?.FindFirstError() ??
+        var fallbackError = errorTrie?.FindFirstReportedError() ??
             ErrorBuilder.New()
                 .SetMessage("Unexpected Execution Error")
                 .Build();
@@ -684,6 +684,17 @@ internal sealed class ValueCompletion
 
         return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath);
     }
+
+    /// <summary>
+    /// Determines whether <paramref name="target"/> is a shared value type whose <c>null</c>
+    /// fetch result leaves the target to the other fetches. An object type that a lookup
+    /// resolves is completed like an entity instead.
+    /// </summary>
+    private bool IsSharedValueTypeWithoutLookup(CompositeResultElement target)
+        => target.Type?.NamedType() is { } type
+            && type.IsSharedValueType()
+            && (type is not FusionObjectTypeDefinition
+                || _schema.GetPossibleLookups(type).IsDefaultOrEmpty);
 
     private bool CompleteFailedLookup(
         ErrorTrie errorTrie,
@@ -733,7 +744,7 @@ internal sealed class ValueCompletion
                 continue;
             }
 
-            lookupError ??= errorTrie.FindFirstError();
+            lookupError ??= errorTrie.FindFirstReportedError();
             ForwardError(lookupError, path.Append(responseName));
             if (_errorHandlingMode is ErrorHandlingMode.Propagate && selection.IsNonNull)
             {
@@ -772,7 +783,8 @@ internal sealed class ValueCompletion
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal)
+                || fieldResult.IsInternal
+                || fieldResult.IsExcluded)
             {
                 continue;
             }
@@ -1060,7 +1072,7 @@ internal sealed class ValueCompletion
         if (selection.IsNonNull)
         {
             IError error;
-            if (errorTrie?.FindFirstError() is { } errorFromPath)
+            if (errorTrie?.FindFieldError() is { } errorFromPath)
             {
                 var path = target.CompactPath.ToPath(target.Operation);
                 error = errorFromPath.WithPath(path);
@@ -1084,7 +1096,7 @@ internal sealed class ValueCompletion
 
         if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
         {
-            if (errorTrie?.FindFirstError() is { } error
+            if (errorTrie?.FindFieldError() is { } error
                 && resultSelectionSet is not null)
             {
                 PocketErrors(target.Path, resultSelectionSet, error);
@@ -1099,7 +1111,7 @@ internal sealed class ValueCompletion
         // down-stream null propagation.
         // So we try to get an error that is associated with this field
         // or with a path below it.
-        if (errorTrie?.FindFirstError() is { } nullErrorFromPath)
+        if (errorTrie?.FindFieldError() is { } nullErrorFromPath)
         {
             ForwardError(nullErrorFromPath, target.Path);
         }

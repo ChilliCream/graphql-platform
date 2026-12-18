@@ -5,7 +5,9 @@ using HotChocolate.Transport.Sockets.Client;
 
 namespace HotChocolate.Transport.Sockets.GraphQLOverWebSocket;
 
-public class WebSocketClientBatchTests(TestServerFactory serverFactory, ITestOutputHelper output)
+public sealed class WebSocketClientBatchTests(
+    TestServerFactory serverFactory,
+    ITestOutputHelper output)
     : SubscriptionTestBase(serverFactory)
 {
     [Fact]

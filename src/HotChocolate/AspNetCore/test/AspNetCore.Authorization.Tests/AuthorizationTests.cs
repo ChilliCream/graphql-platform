@@ -13,7 +13,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotChocolate.AspNetCore.Authorization;
 
-public class AuthorizationTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class AuthorizationTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Theory]
     [ClassData(typeof(AuthorizationTestData))]

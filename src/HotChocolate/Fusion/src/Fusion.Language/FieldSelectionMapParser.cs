@@ -32,6 +32,43 @@ public ref struct FieldSelectionMapParser
         _reader = new FieldSelectionMapReader(sourceText, options.MaxAllowedTokens);
     }
 
+    internal FieldSelectionMapParser(
+        ReadOnlySpan<char> sourceText,
+        int position,
+        int line,
+        int lineStart)
+    {
+        _options = FieldSelectionMapParserOptions.Default;
+        _reader = new FieldSelectionMapReader(sourceText, _options.MaxAllowedTokens, position, line, lineStart);
+    }
+
+    internal (IValueSelectionNode Node, int Position) ParseTemplateExpression()
+    {
+        var opening = _reader;
+        try
+        {
+            Expect(TokenKind.StartOfFile);
+            Expect(TokenKind.LeftBrace);
+            var node = ParseValueSelectionOrChoice(allowRootList: false);
+            if (_reader.TokenKind == TokenKind.EndOfFile)
+            {
+                throw new FieldSelectionMapSyntaxException(opening, "Unterminated template expression.");
+            }
+
+            if (_reader.TokenKind != TokenKind.RightBrace)
+            {
+                throw new FieldSelectionMapSyntaxException(_reader, InvalidToken, TokenKind.RightBrace, _reader.TokenKind);
+            }
+
+            return (node, _reader.Position);
+        }
+        catch (FieldSelectionMapSyntaxException) when (
+            _reader.TokenKind == TokenKind.EndOfFile || _reader.ReachedEndDuringToken)
+        {
+            throw new FieldSelectionMapSyntaxException(opening, "Unterminated template expression.");
+        }
+    }
+
     public static IValueSelectionNode Parse(
         string sourceText,
         FieldSelectionMapParserOptions? options = null)
@@ -49,18 +86,18 @@ public ref struct FieldSelectionMapParser
 
         Expect(TokenKind.StartOfFile);
 
-        var selectedValue = ParseValueSelectionOrChoice();
+        var selectedValue = ParseValueSelectionOrChoice(allowRootList: true);
 
         Expect(TokenKind.EndOfFile);
 
         return selectedValue;
     }
 
-    private IValueSelectionNode ParseValueSelectionOrChoice()
+    private IValueSelectionNode ParseValueSelectionOrChoice(bool allowRootList)
     {
         var start = Start();
 
-        var first = ParseCoalesce();
+        var first = ParseCoalesce(allowRootList);
         ImmutableArray<IValueSelectionNode>.Builder? branches = null;
 
         while (_reader.TokenKind == TokenKind.Pipe)
@@ -72,7 +109,7 @@ public ref struct FieldSelectionMapParser
             }
 
             MoveNext(); // skip "|"
-            branches.Add(ParseCoalesce());
+            branches.Add(ParseCoalesce(allowRootList));
         }
 
         var location = CreateLocation(in start);
@@ -82,11 +119,11 @@ public ref struct FieldSelectionMapParser
             : new ChoiceValueSelectionNode(location, branches.ToImmutable());
     }
 
-    private IValueSelectionNode ParseCoalesce()
+    private IValueSelectionNode ParseCoalesce(bool allowRootList)
     {
         var start = CurrentToken();
 
-        var first = ParseValueSelection();
+        var first = ParseValueSelection(allowRootList);
 
         if (_reader.TokenKind != TokenKind.QuestionQuestion)
         {
@@ -102,19 +139,18 @@ public ref struct FieldSelectionMapParser
         while (_reader.TokenKind == TokenKind.QuestionQuestion)
         {
             MoveNext(); // skip "??"
-            branches.Add(ParseValueSelection());
+            branches.Add(ParseValueSelection(allowRootList));
         }
 
         return new CoalesceValueSelectionNode(CreateLocation(in start), branches.ToImmutable());
     }
 
-    private IValueSelectionNode ParseValueSelection()
+    private IValueSelectionNode ParseValueSelection(bool allowRootList)
     {
         var start = Start();
 
         PathNode? path = null;
         ObjectValueSelectionNode? objectValueSelection = null;
-        ListValueSelectionNode? listValueSelection = null;
 
         // ReSharper disable once SwitchStatementHandlesSomeKnownEnumValuesWithDefault
         switch (_reader.TokenKind)
@@ -137,14 +173,21 @@ public ref struct FieldSelectionMapParser
                         break;
 
                     case TokenKind.LeftSquareBracket:
-                        listValueSelection = ParseListValueSelection();
-                        break;
+                        var listValueSelection = ParseListValueSelection(allowArrowContinuation: true, out var listEnd);
+                        var continuesWithCall = _reader.TokenKind == TokenKind.Arrow;
+                        var location = continuesWithCall ? CreateLocation(in start, listEnd) : CreateLocation(in start);
+                        var projection = new PathListValueSelectionNode(location, path, listValueSelection);
+
+                        return continuesWithCall ? ParseFunctionCallChain(projection, in start) : projection;
 
                     case TokenKind.Arrow:
                         return ParseFunctionCallChain(path, in start);
                 }
 
                 break;
+
+            case TokenKind.LeftSquareBracket when allowRootList:
+                return ParseListValueSelection();
 
             case TokenKind.LeftBrace:
                 objectValueSelection = ParseObjectValueSelection();
@@ -162,11 +205,6 @@ public ref struct FieldSelectionMapParser
             if (objectValueSelection is not null)
             {
                 return new PathObjectValueSelectionNode(CreateLocation(in start), path, objectValueSelection);
-            }
-
-            if (listValueSelection is not null)
-            {
-                return new PathListValueSelectionNode(CreateLocation(in start), path, listValueSelection);
             }
 
             return path;
@@ -209,13 +247,17 @@ public ref struct FieldSelectionMapParser
 
     private IValueSelectionNode ParseFunctionCallChain(IValueSelectionNode receiver, in TokenInfo start)
     {
+        var hasCall = false;
+        var hasProjection = receiver is PathListValueSelectionNode;
+
         while (true)
         {
             // ReSharper disable once SwitchStatementMissingSomeEnumCasesNoDefault
             switch (_reader.TokenKind)
             {
                 case TokenKind.Arrow:
-                    receiver = ParseFunctionCall(receiver, in start);
+                    receiver = ParseFunctionCall(receiver, in start, hasProjection);
+                    hasCall = true;
                     break;
 
                 case TokenKind.Period when PeekNextTokenKind() == TokenKind.LeftBrace:
@@ -241,12 +283,18 @@ public ref struct FieldSelectionMapParser
 
                 case TokenKind.LeftSquareBracket:
                     CountNode();
-                    var listValueSelection = ParseListValueSelection();
+                    var listValueSelection = ParseListValueSelection(allowArrowContinuation: hasCall, out var listEnd);
+                    var continuesWithCall = hasCall && _reader.TokenKind == TokenKind.Arrow;
+                    var location = continuesWithCall ? CreateLocation(in start, listEnd) : CreateLocation(in start);
+                    receiver = new FunctionCallListValueSelectionNode(location, receiver, listValueSelection);
 
-                    return new FunctionCallListValueSelectionNode(
-                        CreateLocation(in start),
-                        receiver,
-                        listValueSelection);
+                    if (!continuesWithCall)
+                    {
+                        return receiver;
+                    }
+
+                    hasProjection = true;
+                    break;
 
                 default:
                     return receiver;
@@ -254,7 +302,10 @@ public ref struct FieldSelectionMapParser
         }
     }
 
-    private FunctionCallNode ParseFunctionCall(IValueSelectionNode receiver, in TokenInfo start)
+    private FunctionCallNode ParseFunctionCall(
+        IValueSelectionNode receiver,
+        in TokenInfo start,
+        bool hasProjectedReceiver)
     {
         CountNode();
 
@@ -290,9 +341,11 @@ public ref struct FieldSelectionMapParser
 
         _isCommaSignificant = wasCommaSignificant;
 
+        var callEnd = _reader.End;
         Expect(TokenKind.RightParenthesis);
 
-        return new FunctionCallNode(CreateLocation(in start), receiver, name, arguments.ToImmutable());
+        var location = hasProjectedReceiver ? CreateLocation(in start, callEnd) : CreateLocation(in start);
+        return new FunctionCallNode(location, receiver, name, arguments.ToImmutable());
     }
 
     /// <summary>
@@ -309,10 +362,10 @@ public ref struct FieldSelectionMapParser
                 return ParseLambda();
 
             case TokenKind.Dollar:
-                return ParseValueSelection();
+                return ParseValueSelection(allowRootList: false);
 
             case TokenKind.Name when IsLambdaParameterInScope(_reader.Value):
-                return ParseValueSelection();
+                return ParseValueSelection(allowRootList: false);
 
             case TokenKind.LeftSquareBracket:
                 return ParseFunctionArgumentList();
@@ -360,7 +413,7 @@ public ref struct FieldSelectionMapParser
             throw new FieldSelectionMapSyntaxException(_reader, LambdaBodyMustStartWithParameter);
         }
 
-        return ParseValueSelection();
+        return ParseValueSelection(allowRootList: false);
     }
 
     private IFunctionArgumentNode ParseFunctionArgumentList()
@@ -582,7 +635,7 @@ public ref struct FieldSelectionMapParser
         if (_reader.TokenKind == TokenKind.Colon)
         {
             MoveNext(); // skip ":"
-            selectedValue = ParseValueSelectionOrChoice();
+            selectedValue = ParseValueSelectionOrChoice(allowRootList: false);
         }
 
         var location = CreateLocation(in start);
@@ -793,6 +846,9 @@ public ref struct FieldSelectionMapParser
     }
 
     private ListValueSelectionNode ParseListValueSelection()
+        => ParseListValueSelection(allowArrowContinuation: false, out _);
+
+    private ListValueSelectionNode ParseListValueSelection(bool allowArrowContinuation, out int end)
     {
         var start = Start();
 
@@ -810,14 +866,17 @@ public ref struct FieldSelectionMapParser
         }
         else
         {
-            selectedValue = ParseValueSelectionOrChoice();
+            selectedValue = ParseValueSelectionOrChoice(allowRootList: false);
         }
 
         _isCommaSignificant = wasCommaSignificant;
 
+        end = _reader.End;
         Expect(TokenKind.RightSquareBracket);
 
-        var location = CreateLocation(in start);
+        var location = allowArrowContinuation && _reader.TokenKind == TokenKind.Arrow
+            ? CreateLocation(in start, end)
+            : CreateLocation(in start);
 
         if (selectedListValue is not null)
         {
@@ -924,10 +983,12 @@ public ref struct FieldSelectionMapParser
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private Location? CreateLocation(in TokenInfo start)
+    private Location? CreateLocation(in TokenInfo start) => CreateLocation(in start, _reader.End);
+
+    private Location? CreateLocation(in TokenInfo start, int end)
     {
         return _options.NoLocations
             ? null
-            : new Location(start.Start, _reader.End, start.Line, start.Column);
+            : new Location(start.Start, end, start.Line, start.Column);
     }
 }

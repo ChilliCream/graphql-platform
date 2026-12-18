@@ -3,6 +3,11 @@ namespace HotChocolate.Fusion.Logging;
 public static class LogEntryCodes
 {
     public const string AuthenticatedMismatch = "AUTHENTICATED_MISMATCH";
+    public const string BatchArgumentNotList = "BATCH_ARGUMENT_NOT_LIST";
+    public const string BatchLookupMissing = "BATCH_LOOKUP_MISSING";
+    public const string BatchMaxSizeInvalid = "BATCH_MAX_SIZE_INVALID";
+    public const string BatchNotInConnectorSchema = "BATCH_NOT_IN_CONNECTOR_SCHEMA";
+    public const string BatchResultNotList = "BATCH_RESULT_NOT_LIST";
     public const string PolicyDirectiveArgumentInvalid =
         "INVALID_POLICY_DIRECTIVE_ARGUMENT";
     public const string PolicyGroupCountExceeded = "POLICY_GROUP_COUNT_EXCEEDED";
@@ -17,12 +22,15 @@ public static class LogEntryCodes
     public const string ConnectInvalidHttpMethod = "CONNECT_INVALID_HTTP_METHOD";
     public const string ConnectUnknownArgument = "CONNECT_UNKNOWN_ARGUMENT";
     public const string ConnectVersionNotSupported = "CONNECT_VERSION_NOT_SUPPORTED";
+    public const string ConnectorBatchArgumentsInvalid = "CONNECTOR_BATCH_ARGUMENTS_INVALID";
+    public const string ConnectorBatchKeyMissing = "CONNECTOR_BATCH_KEY_MISSING";
     public const string ConnectorDirectiveRedefined = "CONNECTOR_DIRECTIVE_REDEFINED";
     public const string ConnectorTypeNameReserved = "CONNECTOR_TYPE_NAME_RESERVED";
     public const string ConnectorParentKeyMissing = "CONNECTOR_PARENT_KEY_MISSING";
     public const string ConnectorSourceDuplicated = "CONNECTOR_SOURCE_DUPLICATED";
     public const string ConnectorSourceUnknown = "CONNECTOR_SOURCE_UNKNOWN";
     public const string ConnectorRouteNotAbsolute = "CONNECTOR_ROUTE_NOT_ABSOLUTE";
+    public const string ConnectorFunctionNameReserved = "CONNECTOR_FUNCTION_NAME_RESERVED";
     public const string ConnectorHeaderInvalid = "CONNECTOR_HEADER_INVALID";
     public const string ConnectorFieldNotProvided = "CONNECTOR_FIELD_NOT_PROVIDED";
     public const string ConnectorSubscriptionNotSupported = "CONNECTOR_SUBSCRIPTION_NOT_SUPPORTED";
@@ -139,6 +147,7 @@ public static class LogEntryCodes
     public const string RouterContextInvalidGraphQL = "ROUTER_CONTEXT_INVALID_GRAPHQL";
     public const string RouterContextPathInvalid = "ROUTER_CONTEXT_PATH_INVALID";
     public const string RouterContextNestedRoot = "ROUTER_CONTEXT_NESTED_ROOT";
+    public const string RouterContextTypeClash = "ROUTER_CONTEXT_TYPE_CLASH";
     public const string RouterContextTypeShared = "ROUTER_CONTEXT_TYPE_SHARED";
     public const string SourceSchemaDevUrlMissing = "SOURCE_SCHEMA_DEV_URL_MISSING";
     public const string SourceSchemaUrlVariableUnresolved = "SOURCE_SCHEMA_URL_VARIABLE_UNRESOLVED";

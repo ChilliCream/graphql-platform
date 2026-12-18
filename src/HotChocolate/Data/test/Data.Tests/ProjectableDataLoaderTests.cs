@@ -14,7 +14,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class ProjectableDataLoaderTests(PostgreSqlResource resource)
+public sealed class ProjectableDataLoaderTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 

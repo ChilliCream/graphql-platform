@@ -1,6 +1,6 @@
 namespace HotChocolate.Caching.Memory;
 
-public class CacheTests
+public sealed class CacheTests
 {
     [Fact]
     public void Fill_Cache_Up()

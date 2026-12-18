@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class TypeFactoryTests : TypeTestBase
+public sealed class TypeFactoryTests : TypeTestBase
 {
     [Fact]
     public void CreateObjectType()

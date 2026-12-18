@@ -7,7 +7,7 @@ namespace GreenDonut;
 /// <summary>
 /// <para>
 /// A <c>DataLoader</c> creates a public API for loading data from a
-/// particular data back-end with unique keys such as the `id` column of a
+/// particular data back-end with unique keys such as the <c>id</c> column of a
 /// SQL table or document name in a MongoDB database, given a batch loading
 /// function. -- facebook
 /// </para>

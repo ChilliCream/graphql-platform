@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class DirectiveDefinitionCollectionTests
+public sealed class DirectiveDefinitionCollectionTests
 {
     [Fact]
     public void Clear_Should_RemoveOnlyDirectiveDefinitions_When_TypeHasSameName()

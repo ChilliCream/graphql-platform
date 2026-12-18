@@ -132,6 +132,138 @@ internal static class LogEntryHelper
     private static string FormatSchemaNames(IEnumerable<string> schemaNames)
         => string.Join(", ", schemaNames.Select(static n => $"'{n}'"));
 
+    public static LogEntry BatchArgumentNotList(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_BatchArgumentNotList, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.BatchArgumentNotList)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry BatchLookupMissing(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_BatchLookupMissing, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.BatchLookupMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry BatchMaxSizeInvalid(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema,
+        bool isNonPositive)
+    {
+        var coordinate = new SchemaCoordinate(type.Name, field.Name);
+        var builder = LogEntryBuilder.New();
+
+        if (isNonPositive)
+        {
+            builder.SetMessage(LogEntryHelper_BatchMaxSizeInvalid, type.Name, field.Name, schema.Name);
+        }
+        else
+        {
+            builder.SetMessage(
+                ConnectApplications_InvalidArgument,
+                WellKnownArgumentNames.MaxSize,
+                WellKnownDirectiveNames.Batch,
+                coordinate,
+                schema.Name);
+        }
+
+        return builder
+            .SetCode(LogEntryCodes.BatchMaxSizeInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry BatchNotInConnectorSchema(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_BatchNotInConnectorSchema, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.BatchNotInConnectorSchema)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry BatchResultNotList(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_BatchResultNotList, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.BatchResultNotList)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorBatchArgumentsInvalid(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorBatchArgumentsInvalid,
+                type.Name,
+                field.Name,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectorBatchArgumentsInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorBatchKeyMissing(
+        MutableInputFieldDefinition argument,
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorBatchKeyMissing,
+                type.Name,
+                field.Name,
+                schema.Name,
+                argument.Name)
+            .SetCode(LogEntryCodes.ConnectorBatchKeyMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name, argument.Name))
+            .SetTypeSystemMember(argument)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry ConnectorDirectiveRedefined(
         string directiveName,
         MutableSchemaDefinition schema)
@@ -248,6 +380,29 @@ internal static class LogEntryHelper
         return LogEntryBuilder.New()
             .SetMessage(LogEntryHelper_ConnectorHeaderInvalid, headerName, location, schema.Name)
             .SetCode(LogEntryCodes.ConnectorHeaderInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorFunctionNameReserved(
+        Directive directive,
+        string functionName,
+        string mapping,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorFunctionNameReserved,
+                functionName,
+                mapping,
+                location,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectorFunctionNameReserved)
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(directive)
@@ -2337,6 +2492,19 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.RouterContextPathInvalid)
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextTypeClash(
+        ITypeDefinition type,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextTypeClash, type.Name)
+            .SetCode(LogEntryCodes.RouterContextTypeClash)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(type)
             .SetSchema(schema)
             .Build();
     }

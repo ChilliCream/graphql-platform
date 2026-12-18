@@ -21,7 +21,7 @@ using static HotChocolate.Fusion.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Fusion.Diagnostics;
 
 [Collection("Instrumentation")]
-public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
+public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
 {
     private const string BatchOperationCountTag = "graphql.source_schema.batch.operation_count";
 

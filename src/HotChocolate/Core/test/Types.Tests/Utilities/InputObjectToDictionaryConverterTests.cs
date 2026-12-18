@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Utilities;
 
-public class InputObjectToDictionaryConverterTests
+public sealed class InputObjectToDictionaryConverterTests
 {
     [Fact]
     public void Convert_InputObject_Dictionary()

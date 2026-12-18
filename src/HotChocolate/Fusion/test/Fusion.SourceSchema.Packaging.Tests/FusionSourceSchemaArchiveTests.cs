@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace HotChocolate.Fusion.SourceSchema.Packaging;
 
-public class FusionSourceSchemaArchiveTests : IDisposable
+public sealed class FusionSourceSchemaArchiveTests : IDisposable
 {
     private readonly List<Stream> _streamsToDispose = [];
 

@@ -9,7 +9,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Sorting.Expressions;
 
-public class QueryableSortVisitorObjectTests : IClassFixture<SchemaCache>
+public sealed class QueryableSortVisitorObjectTests : IClassFixture<SchemaCache>
 {
     private static readonly Bar[] s_barEntities =
     [

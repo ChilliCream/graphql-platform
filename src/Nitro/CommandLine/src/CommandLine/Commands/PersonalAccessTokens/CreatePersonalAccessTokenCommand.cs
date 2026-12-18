@@ -98,7 +98,7 @@ internal sealed class CreatePersonalAccessTokenCommand : Command
         }
     }
 
-    public class CreatePersonalAccessTokenCommandResult
+    public sealed class CreatePersonalAccessTokenCommandResult
     {
         public required string Secret { get; init; }
 

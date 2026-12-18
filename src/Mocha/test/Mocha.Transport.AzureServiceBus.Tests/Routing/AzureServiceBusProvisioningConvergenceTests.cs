@@ -4,7 +4,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 
 namespace Mocha.Transport.AzureServiceBus.Tests.Routing;
 
-public class AzureServiceBusProvisioningConvergenceTests
+public sealed class AzureServiceBusProvisioningConvergenceTests
 {
     [Fact]
     public void BuildRuntime_Should_RetainDeclaredAutoProvision_When_QueueAndDispatchEndpointBothTargetIt()

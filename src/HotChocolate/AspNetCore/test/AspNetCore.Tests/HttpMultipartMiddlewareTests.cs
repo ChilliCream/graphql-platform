@@ -1,19 +1,22 @@
 using System.Diagnostics.Tracing;
 using System.Net;
 using System.Text.Json;
+using CookieCrumble.Xunit3.Attributes;
 using HotChocolate.AspNetCore.Instrumentation;
 using HotChocolate.AspNetCore.Tests.Utilities;
 using HotChocolate.Types;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
 using Newtonsoft.Json;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class HttpMultipartMiddlewareTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task EmptyForm_Test()
@@ -329,6 +332,277 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
 
         // assert
         result.MatchSnapshot();
+    }
+
+    [Fact]
+    public async Task Post_Should_ReturnBadRequest_When_MapPathHasMoreThan64Segments()
+    {
+        // arrange
+        var server = CreateStarWarsServer();
+        var path = "variables.input" + string.Concat(Enumerable.Repeat(".item", count: 64));
+
+        // act
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("""{ "query": "{ __typename }", "variables": {} }"""), "operations" },
+            { new StringContent($$"""{ "1": ["{{path}}"] }"""), "map" },
+            { new StringContent("abc"), "1", "foo.bar" }
+        };
+
+        form.Headers.Add(HttpHeaderKeys.Preflight, "1");
+
+        var result = await server.PostMultipartAsync(form);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "ContentType": "application/graphql-response+json; charset=utf-8",
+              "StatusCode": "BadRequest",
+              "Data": null,
+              "Errors": [
+                {
+                  "message": "The variable structure is invalid.",
+                  "extensions": {
+                    "code": "HC0040"
+                  }
+                }
+              ],
+              "Extensions": null
+            }
+            """);
+    }
+
+    [Fact]
+    [UseCulture("en-US")]
+    public async Task Post_Should_ReturnBadRequest_When_MapHasMoreThan1024Paths()
+    {
+        // arrange
+        // a form value count limit above 1024 does not raise the path limit
+        var server = CreateStarWarsServer(
+            configureServices: services => services.Configure<FormOptions>(o => o.ValueCountLimit = 2048));
+        server.PreserveExecutionContext = true;
+        var paths = JsonConvert.SerializeObject(Enumerable.Range(0, 1025).Select(i => $"variables.files.{i}"));
+
+        // act
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("""{ "query": "{ __typename }", "variables": {} }"""), "operations" },
+            { new StringContent($$"""{ "1": {{paths}} }"""), "map" },
+            { new StringContent("abc"), "1", "foo.bar" }
+        };
+
+        form.Headers.Add(HttpHeaderKeys.Preflight, "1");
+
+        var result = await server.PostMultipartAsync(form);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "ContentType": "application/graphql-response+json; charset=utf-8",
+              "StatusCode": "BadRequest",
+              "Data": null,
+              "Errors": [
+                {
+                  "message": "The multipart form could not be read.",
+                  "extensions": {
+                    "code": "HC0033",
+                    "underlyingError": "The `map` field has more than 1,024 variable paths."
+                  }
+                }
+              ],
+              "Extensions": null
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Post_Should_ReturnBadRequest_When_MapHasMoreFileKeysThanFormValueCountLimit()
+    {
+        // arrange
+        var server = CreateStarWarsServer(
+            configureServices: services => services.Configure<FormOptions>(o => o.ValueCountLimit = 3));
+
+        // act
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("""{ "query": "{ __typename }", "variables": {} }"""), "operations" },
+            {
+                new StringContent(
+                    """{ "1": ["variables.a"], "2": ["variables.b"], "3": ["variables.c"], "4": ["variables.d"] }"""),
+                "map"
+            },
+            { new StringContent("abc"), "1", "foo.bar" }
+        };
+
+        form.Headers.Add(HttpHeaderKeys.Preflight, "1");
+
+        var result = await server.PostMultipartAsync(form);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "ContentType": "application/graphql-response+json; charset=utf-8",
+              "StatusCode": "BadRequest",
+              "Data": null,
+              "Errors": [
+                {
+                  "message": "The multipart form could not be read.",
+                  "extensions": {
+                    "code": "HC0033",
+                    "underlyingError": "Form value count limit 3 exceeded."
+                  }
+                }
+              ],
+              "Extensions": null
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("""{ "a": null, "a": null }""", "variables.a")]
+    [InlineData("""{ "a": [null], "a": [null] }""", "variables.a.0")]
+    public async Task Post_Should_ReturnBadRequest_When_MapBindsAValueMoreThanOnce(
+        string variables,
+        string path)
+    {
+        // arrange
+        var server = CreateStarWarsServer();
+
+        // act
+        var form = new MultipartFormDataContent
+        {
+            {
+                new StringContent(
+                    $$"""{ "query": "{ __typename }", "variables": {{variables}} }"""),
+                "operations"
+            },
+            { new StringContent($$"""{ "1": ["{{path}}"] }"""), "map" },
+            { new StringContent("abc"), "1", "foo.bar" }
+        };
+
+        form.Headers.Add(HttpHeaderKeys.Preflight, "1");
+
+        var result = await server.PostMultipartAsync(form);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "ContentType": "application/graphql-response+json; charset=utf-8",
+              "StatusCode": "BadRequest",
+              "Data": null,
+              "Errors": [
+                {
+                  "message": "The variable structure is invalid.",
+                  "extensions": {
+                    "code": "HC0040"
+                  }
+                }
+              ],
+              "Extensions": null
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Post_Should_ReturnBadRequest_When_FileKeyIsLongerThanMaxLength()
+    {
+        // arrange
+        const int maxFileKeyLength = 256;
+        var server = CreateStarWarsServer();
+        var fileKey = new string('k', maxFileKeyLength + 1);
+
+        // act
+        var form = new MultipartFormDataContent
+        {
+            {
+                new StringContent("""{ "query": "{ __typename }", "variables": { "a": null } }"""),
+                "operations"
+            },
+            { new StringContent($$"""{ "{{fileKey}}": ["variables.a"] }"""), "map" },
+            { new StringContent("abc"), fileKey, "foo.bar" }
+        };
+
+        form.Headers.Add(HttpHeaderKeys.Preflight, "1");
+
+        var result = await server.PostMultipartAsync(form);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "ContentType": "application/graphql-response+json; charset=utf-8",
+              "StatusCode": "BadRequest",
+              "Data": null,
+              "Errors": [
+                {
+                  "message": "The multipart form could not be read.",
+                  "extensions": {
+                    "code": "HC0033",
+                    "underlyingError": "A file key in the `map` field is longer than 256 bytes."
+                  }
+                }
+              ],
+              "Extensions": null
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Upload_Should_BindFile_When_OneFileMapsToDistinctPaths()
+    {
+        // arrange
+        var server = CreateStarWarsServer();
+
+        const string query =
+            """
+            query ($input: [[InputWithFileInput!]!]!) {
+                listUpload(input: $input)
+            }
+            """;
+
+        var request = JsonConvert.SerializeObject(
+            new ClientQueryRequest
+            {
+                Query = query,
+                Variables = new Dictionary<string, object?>
+                {
+                    {
+                        "input",
+                        new List<object>
+                        {
+                            new List<object>
+                            {
+                                new Dictionary<string, object?> { { "file", null } },
+                                new Dictionary<string, object?> { { "file", null } }
+                            }
+                        }
+                    }
+                }
+            });
+
+        // act
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(request), "operations" },
+            {
+                new StringContent(
+                    """{ "1": ["variables.input.0.0.file", "variables.input.0.1.file"] }"""),
+                "map"
+            },
+            { new StringContent("abc"), "1", "foo.bar" }
+        };
+
+        form.Headers.Add(HttpHeaderKeys.Preflight, "1");
+
+        var result = await server.PostMultipartAsync(form, path: "/upload");
+
+        // assert
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        Assert.Null(result.Errors);
     }
 
     [Fact]

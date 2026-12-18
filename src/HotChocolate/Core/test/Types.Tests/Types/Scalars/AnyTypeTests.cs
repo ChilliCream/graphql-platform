@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Dynamic;
 using System.Numerics;
 using System.Text.Json;
-using CookieCrumble.Xunit3.Attributes;
 using HotChocolate.Execution;
 using HotChocolate.Language;
 using HotChocolate.Tests;
@@ -11,7 +10,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Types;
 
-public class AnyTypeTests
+public sealed class AnyTypeTests
 {
     [Fact]
     public async Task Output_Return_Object()
@@ -1607,8 +1606,7 @@ public class AnyTypeTests
             """);
     }
 
-    [Theory]
-    [UseCulture("en-US")]
+    [CulturedTheory(["en-US"])]
     [InlineData(0)]
     [InlineData(-15)]
     [InlineData(-10.5)]

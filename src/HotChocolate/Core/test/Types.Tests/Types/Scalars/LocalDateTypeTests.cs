@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Language;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class LocalDateTypeTests
+public sealed class LocalDateTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()
@@ -51,18 +50,10 @@ public class LocalDateTypeTests
         Assert.Equal(result, dateOnly);
     }
 
-    [InlineData("en-US")]
-    [InlineData("en-AU")]
-    [InlineData("en-GB")]
-    [InlineData("de-CH")]
-    [InlineData("de-de")]
-    [Theory]
-    public void CoerceInputLiteral_DifferentCulture(string cultureName)
+    [CulturedFact(["en-US", "en-AU", "en-GB", "de-CH", "de-DE"])]
+    public void CoerceInputLiteral_DifferentCulture()
     {
         // arrange
-        Thread.CurrentThread.CurrentCulture =
-            CultureInfo.GetCultureInfo(cultureName);
-
         var type = new LocalDateType();
         var literal = new StringValueNode("2018-06-29");
         var expectedDateOnly = new DateOnly(2018, 6, 29);

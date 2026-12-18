@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution;
 
-public class ResponseStreamTests
+public sealed class ResponseStreamTests
 {
     [Fact]
     public async Task Register_One_Disposables()

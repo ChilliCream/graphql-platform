@@ -15,7 +15,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class OperationPlannerBatchingGroupIdTests : FusionTestBase
+public sealed class OperationPlannerBatchingGroupIdTests : FusionTestBase
 {
     [Fact]
     public void Plan_With_RequestGrouping_Disabled_Assigns_No_BatchingGroupIds()

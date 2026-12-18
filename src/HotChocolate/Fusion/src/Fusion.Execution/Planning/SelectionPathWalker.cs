@@ -209,9 +209,10 @@ internal static class SelectionPathWalker
 
     internal interface ISelectionPathSegment;
 
-    internal record FieldSelectionSegment(FieldNode Node, FusionOutputFieldDefinition Field) : ISelectionPathSegment;
+    internal sealed record FieldSelectionSegment(FieldNode Node, FusionOutputFieldDefinition Field)
+        : ISelectionPathSegment;
 
-    internal record InlineFragmentSegment(
+    internal sealed record InlineFragmentSegment(
         InlineFragmentNode Node,
         IOutputTypeDefinition? TypeCondition) : ISelectionPathSegment;
 }

@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class EntityGeneratorTests
+public sealed class EntityGeneratorTests
 {
     [Fact]
     public void Generate_ChatClient_ConnectionNotAnEntity()

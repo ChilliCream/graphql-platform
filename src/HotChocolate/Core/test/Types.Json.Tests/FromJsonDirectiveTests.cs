@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class FromJsonDirectiveTests
+public sealed class FromJsonDirectiveTests
 {
     [Fact]
     public async Task MapField()

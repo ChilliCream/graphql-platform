@@ -4,7 +4,7 @@ using static StrawberryShake.CodeGeneration.Mappers.TestDataHelper;
 
 namespace StrawberryShake.CodeGeneration.Mappers;
 
-public class ResultBuilderDescriptorMapperTests
+public sealed class ResultBuilderDescriptorMapperTests
 {
     [Fact]
     public async Task MapResultBuilderDescriptors()
