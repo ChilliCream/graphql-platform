@@ -454,7 +454,7 @@ When a message processing attempt fails, the message is released back to the que
 delay = 2^min(delivery_count, 10) seconds
 ```
 
-This means: 2s, 4s, 8s, 16s, ... up to a maximum of 1024 seconds (~17 minutes). Messages that exceed `max_delivery_count` (default: 10) are moved to a fault queue.
+This means: 2s, 4s, 8s, 16s, ... up to a maximum of 1024 seconds (~17 minutes). A message that reaches `max_delivery_count` (default: 10) without being acknowledged is moved to the error queue of its endpoint together with its error history and is not delivered again. If the endpoint has no error queue, the message stays in its queue and is not delivered again.
 
 ## Scheduled messages
 

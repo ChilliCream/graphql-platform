@@ -267,8 +267,8 @@ public sealed class PostgresMessageStore
     /// <summary>
     /// Reads and locks a batch of messages from the specified queue for processing.
     /// Uses SELECT ... FOR UPDATE SKIP LOCKED to support concurrent consumers.
-    /// Messages that have exceeded their max delivery count are also returned with
-    /// the <see cref="PostgresMessageItem.ExceededMaxDelivery"/> flag set.
+    /// Messages that have reached their max delivery count are not returned. The delivery that
+    /// reaches it has the <see cref="PostgresMessageItem.ExceededMaxDelivery"/> flag set.
     /// </summary>
     public async Task<PostgresMessageBatch> ReadMessagesAsync(
         int count,
@@ -294,6 +294,7 @@ public sealed class PostgresMessageStore
                 INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
                 WHERE q.name = @queue_name
                   AND m.consumer_id IS NULL
+                  AND m.delivery_count < m.max_delivery_count
                   AND (m.expiration_time IS NULL OR m.expiration_time > now())
                   AND (m.scheduled_time IS NULL OR m.scheduled_time <= now())
                   AND (m.last_delivered IS NULL
@@ -501,6 +502,121 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = consumerId });
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    internal async Task<bool> MoveToErrorQueueAsync(
+        Guid transportMessageId,
+        Guid consumerId,
+        string errorQueueName,
+        ErrorInfo errorInfo,
+        string exceptionType,
+        DateTimeOffset faultedAt,
+        CancellationToken cancellationToken)
+    {
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText = CreateMoveToErrorQueueSql(
+            "m.transport_message_id = @id AND m.consumer_id = @consumer_id",
+            "FOR UPDATE OF m");
+
+        var errorEntry = JsonSerializer.Serialize(new[] { errorInfo });
+
+        command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
+        command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = consumerId });
+        command.Parameters.Add(new NpgsqlParameter("error_queue_name", NpgsqlDbType.Text) { Value = errorQueueName });
+        command.Parameters.Add(new NpgsqlParameter("error_entry", NpgsqlDbType.Jsonb) { Value = errorEntry });
+        command.Parameters.Add(new NpgsqlParameter("exception_type", NpgsqlDbType.Text) { Value = exceptionType });
+        command.Parameters.Add(
+            new NpgsqlParameter("faulted_at", NpgsqlDbType.Text) { Value = faultedAt.ToString("O") });
+
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+
+        return result is Guid;
+    }
+
+    internal async Task<IReadOnlyList<Guid>> MoveExhaustedMessagesAsync(
+        int count,
+        string queueName,
+        string errorQueueName,
+        DateTimeOffset faultedAt,
+        CancellationToken cancellationToken)
+    {
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText = CreateMoveToErrorQueueSql(
+            "q.name = @queue_name AND m.consumer_id IS NULL AND m.delivery_count >= m.max_delivery_count",
+            "FOR UPDATE OF m SKIP LOCKED LIMIT @count");
+
+        command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
+        command.Parameters.Add(new NpgsqlParameter("count", NpgsqlDbType.Integer) { Value = count });
+        command.Parameters.Add(new NpgsqlParameter("error_queue_name", NpgsqlDbType.Text) { Value = errorQueueName });
+        command.Parameters.Add(new NpgsqlParameter("error_entry", NpgsqlDbType.Jsonb) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("exception_type", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(
+            new NpgsqlParameter("faulted_at", NpgsqlDbType.Text) { Value = faultedAt.ToString("O") });
+
+        var ids = new List<Guid>();
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            ids.Add(reader.GetGuid(0));
+        }
+
+        return ids;
+    }
+
+    private string CreateMoveToErrorQueueSql(string filter, string locking)
+        => $"""
+            WITH exhausted AS (
+                SELECT
+                    m.transport_message_id,
+                    eq.id AS error_queue_id,
+                    m.headers,
+                    COALESCE(m.error_reason, '[]'::jsonb)
+                        || COALESCE(@error_entry::jsonb, '[]'::jsonb) AS error_reason
+                FROM {_schemaOptions.MessageTable} m
+                INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
+                INNER JOIN {_schemaOptions.QueueTable} eq ON eq.name = @error_queue_name AND eq.id <> q.id
+                WHERE {filter}
+                {locking}
+            ),
+            moved AS (
+                UPDATE {_schemaOptions.MessageTable} m
+                SET queue_id = e.error_queue_id,
+                    consumer_id = NULL,
+                    delivery_count = 0,
+                    last_delivered = NULL,
+                    scheduled_time = NULL,
+                    error_reason = NULLIF(e.error_reason, '[]'::jsonb),
+                    headers = CASE
+                        WHEN e.headers IS NULL OR jsonb_typeof(e.headers) = 'object' THEN
+                            COALESCE(e.headers, jsonb_build_object()) || jsonb_strip_nulls(jsonb_build_object(
+                                '{MessageHeaders.MessageKind.Key}', '{MessageKind.Fault}',
+                                '{MessageHeaders.Fault.ExceptionType.Key}',
+                                COALESCE(@exception_type::text, e.error_reason -> -1 ->> 'type'),
+                                '{MessageHeaders.Fault.Message.Key}', e.error_reason -> -1 ->> 'message',
+                                '{MessageHeaders.Fault.StackTrace.Key}', e.error_reason -> -1 ->> 'stackTrace',
+                                '{MessageHeaders.Fault.Timestamp.Key}', @faulted_at::text))
+                        ELSE e.headers
+                    END
+                FROM exhausted e
+                WHERE m.transport_message_id = e.transport_message_id
+                RETURNING m.transport_message_id
+            )
+            SELECT moved.transport_message_id,
+                   pg_notify('{_schemaOptions.NotificationChannel}', @error_queue_name)
+            FROM moved;
+            """;
 
     /// <summary>
     /// Appends error information to the <c>error_reason</c> JSONB array on a message.
