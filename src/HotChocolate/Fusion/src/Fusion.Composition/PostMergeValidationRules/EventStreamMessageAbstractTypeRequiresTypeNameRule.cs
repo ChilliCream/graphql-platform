@@ -39,8 +39,8 @@ internal sealed class EventStreamMessageAbstractTypeRequiresTypeNameRule : IEven
 
             if (MissingTypeName(message, field.Type.AsTypeDefinition(), mergedSchema))
             {
-                var sourceSchema =
-                    context.SchemaDefinitions.FirstOrDefault(s => s.Name == schemaName) ?? mergedSchema;
+                var sourceSchema = context.SchemaDefinitions.First(
+                    s => StringUtilities.ToConstantCase(s.Name) == schemaName);
 
                 context.Log.Write(EventStreamMessageAbstractTypeRequiresTypeName(field, sourceSchema));
             }
