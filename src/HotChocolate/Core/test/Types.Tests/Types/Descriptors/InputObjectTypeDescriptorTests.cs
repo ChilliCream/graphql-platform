@@ -2,7 +2,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class InputObjectTypeDescriptorTests
+public sealed class InputObjectTypeDescriptorTests
     : DescriptorTestBase
 {
     [Fact]

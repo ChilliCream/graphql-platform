@@ -6,7 +6,7 @@ using HotChocolate.StarWars;
 
 namespace HotChocolate.Validation;
 
-public class DocumentValidatorTests
+public sealed class DocumentValidatorTests
 {
     [Fact]
     public void DocumentIsNull()

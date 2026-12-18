@@ -3,7 +3,7 @@ using static CookieCrumble.Formatters.SnapshotValueFormatters;
 
 namespace HotChocolate.Language;
 
-public class QueryParserTests
+public sealed class QueryParserTests
 {
     [Fact]
     public void Default_MaxAllowedRecursionDepth_Is_200()

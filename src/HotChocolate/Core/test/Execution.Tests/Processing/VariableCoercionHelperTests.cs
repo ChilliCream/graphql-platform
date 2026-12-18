@@ -10,7 +10,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution.Processing;
 
-public class VariableCoercionHelperTests
+public sealed class VariableCoercionHelperTests
 {
     [Fact]
     public void VariableCoercionHelper_Schema_Is_Null()
@@ -1563,7 +1563,7 @@ public class VariableCoercionHelperTests
         return variableDefinitions;
     }
 
-    private class MockFeatureProvider : IFeatureProvider
+    private sealed class MockFeatureProvider : IFeatureProvider
     {
         public IFeatureCollection Features { get; } = new FeatureCollection();
     }

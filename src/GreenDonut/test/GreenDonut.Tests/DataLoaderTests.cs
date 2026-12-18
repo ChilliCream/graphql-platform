@@ -5,7 +5,7 @@ using static GreenDonut.TestHelpers;
 
 namespace GreenDonut;
 
-public class DataLoaderTests(ITestOutputHelper output)
+public sealed class DataLoaderTests(ITestOutputHelper output)
 {
     [Fact(DisplayName = "ClearCache: Should not throw any exception")]
     public void ClearCacheNoException()
@@ -945,7 +945,7 @@ public class DataLoaderTests(ITestOutputHelper output)
         Assert.Same(entity1, entity2);
     }
 
-    private class TestDataLoader1(
+    private sealed class TestDataLoader1(
         IBatchScheduler batchScheduler,
         DataLoaderOptions options)
         : DataLoaderBase<int, Entity>(batchScheduler, options)
@@ -966,7 +966,7 @@ public class DataLoaderTests(ITestOutputHelper output)
         }
     }
 
-    private class TestDataLoader2 : DataLoaderBase<int, Entity>
+    private sealed class TestDataLoader2 : DataLoaderBase<int, Entity>
     {
         public TestDataLoader2(
             IBatchScheduler batchScheduler,

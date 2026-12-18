@@ -11,7 +11,7 @@ namespace Mocha.Transport.Postgres.Tests.Conventions;
 /// topics remain, and reply routes never produce convention topics or subscriptions regardless of
 /// bind mode.
 /// </summary>
-public class PostgresReceiveEndpointTopologyConventionTests
+public sealed class PostgresReceiveEndpointTopologyConventionTests
 {
     [Fact]
     public void DiscoverTopology_Should_SuppressConventionSubscriptions_When_TransportBindExplicit()

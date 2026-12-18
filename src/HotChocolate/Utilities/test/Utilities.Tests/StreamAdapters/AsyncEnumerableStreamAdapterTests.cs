@@ -1,6 +1,6 @@
 namespace HotChocolate.Utilities.StreamAdapters;
 
-public class AsyncEnumerableStreamAdapterTests
+public sealed class AsyncEnumerableStreamAdapterTests
 {
     private readonly string[] _strings = ["a", "b", "c", "d", "e"];
 

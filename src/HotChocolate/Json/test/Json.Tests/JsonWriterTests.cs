@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace HotChocolate.Text.Json;
 
-public class JsonWriterTests
+public sealed class JsonWriterTests
 {
     [Fact]
     public void WriteEmptyObject_Minimized()

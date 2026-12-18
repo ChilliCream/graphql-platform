@@ -337,14 +337,14 @@ public sealed class MessageRouter : IMessageRouter
         }
     }
 
-    private class InboundTrackedState
+    private sealed class InboundTrackedState
     {
         public required MessageType? MessageType { get; set; }
         public required Consumer Consumer { get; set; }
         public required ReceiveEndpoint? Endpoint { get; set; }
     }
 
-    private class OutboundTrackedState
+    private sealed class OutboundTrackedState
     {
         public required MessageType MessageType { get; set; }
     }

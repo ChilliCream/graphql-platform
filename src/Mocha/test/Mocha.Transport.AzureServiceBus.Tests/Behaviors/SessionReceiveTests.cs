@@ -8,7 +8,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 namespace Mocha.Transport.AzureServiceBus.Tests.Behaviors;
 
 [Collection("AzureServiceBus")]
-public class SessionReceiveTests
+public sealed class SessionReceiveTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
     private readonly AzureServiceBusFixture _fixture;
@@ -451,7 +451,7 @@ public class SessionReceiveTests
 /// Pure unit tests for the session-receive surface. These do not need the Service Bus emulator and
 /// run in the default (non-collection) test context.
 /// </summary>
-public class SessionReceiveUnitTests
+public sealed class SessionReceiveUnitTests
 {
     [Fact]
     public void GetAzureServiceBusSessionEventArgs_Should_Throw_When_OnNonSessionEndpoint()

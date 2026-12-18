@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task Projection_Should_NotBreakProjections_When_ExtensionsFieldRequested()

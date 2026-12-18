@@ -6,7 +6,8 @@ using NATS.Extensions.Microsoft.DependencyInjection;
 
 namespace HotChocolate.Subscriptions.Nats;
 
-public class NatsIntegrationTests : SubscriptionIntegrationTestBase, IClassFixture<NatsResource>
+public sealed class NatsIntegrationTests
+    : SubscriptionIntegrationTestBase, IClassFixture<NatsResource>
 {
     private readonly NatsResource _natsResource;
 

@@ -1,6 +1,6 @@
 namespace Mocha.Sagas.Tests;
 
-public class SagaValidationTests
+public sealed class SagaValidationTests
 {
     private readonly IMessagingSetupContext _context = TestMessagingSetupContext.Instance;
 
@@ -186,7 +186,7 @@ public class SagaValidationTests
         saga.Initialize(_context);
     }
 
-    private class TestState(Guid id, string state) : SagaStateBase(id, state);
+    private sealed class TestState(Guid id, string state) : SagaStateBase(id, state);
 
     private sealed class StartEvent;
 

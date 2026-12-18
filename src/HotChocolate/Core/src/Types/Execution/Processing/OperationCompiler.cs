@@ -835,7 +835,7 @@ public sealed partial class OperationCompiler
         return null;
     }
 
-    private class IncludeConditionVisitor : SyntaxWalker<IncludeConditionCollection>
+    private sealed class IncludeConditionVisitor : SyntaxWalker<IncludeConditionCollection>
     {
         public static readonly IncludeConditionVisitor Instance = new();
 
@@ -864,7 +864,7 @@ public sealed partial class OperationCompiler
         }
     }
 
-    private class DeferConditionVisitor : SyntaxWalker<DeferConditionCollection>
+    private sealed class DeferConditionVisitor : SyntaxWalker<DeferConditionCollection>
     {
         public static readonly DeferConditionVisitor Instance = new();
 
@@ -881,7 +881,7 @@ public sealed partial class OperationCompiler
         }
     }
 
-    private class CompilationContext
+    private sealed class CompilationContext
     {
         private object[] _elementsById;
 

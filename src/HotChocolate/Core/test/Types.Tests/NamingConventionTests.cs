@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate;
 
-public class NamingConventionTests
+public sealed class NamingConventionTests
 {
     [Fact]
     public void PureCodeFirst_NamingConvention_RenameArgument()

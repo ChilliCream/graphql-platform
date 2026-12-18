@@ -6,7 +6,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate.Resolvers;
 
-public class CustomResolverCompilerTests
+public sealed class CustomResolverCompilerTests
 {
     [Fact]
     public async Task AddWellKnownState_New()

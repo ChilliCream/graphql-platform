@@ -5,7 +5,7 @@ using Moq;
 
 namespace StrawberryShake.Transport.InMemory;
 
-public class DefaultInMemoryClientBuilderTests
+public sealed class DefaultInMemoryClientBuilderTests
 {
     [Fact]
     public void Constructor_AllArgs_NoException()

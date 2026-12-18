@@ -3,7 +3,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class ResolveObjectFieldDescriptorExtensionsTests
+public sealed class ResolveObjectFieldDescriptorExtensionsTests
 {
     [Fact]
     public void Resolver_IResolverContextObject_DescNull_ArgExc()

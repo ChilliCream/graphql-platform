@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Descriptors;
 
-public class ClrTypeReferenceTests
+public sealed class ClrTypeReferenceTests
 {
     private readonly ITypeInspector _typeInspector = new DefaultTypeInspector();
 

@@ -6,7 +6,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class SourceResultDocumentTests
+public sealed class SourceResultDocumentTests
 {
     [Fact]
     public void Parse_Should_NotThrow_When_DisposedAndInputBufferIsNotPooled()

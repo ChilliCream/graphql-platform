@@ -11,7 +11,7 @@ namespace Mocha.Sagas.Tests;
 /// <summary>
 /// Tests how a saga handles a correlated event for which no saga instance exists.
 /// </summary>
-public class SagaMissingInstanceTests
+public sealed class SagaMissingInstanceTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
     private static readonly Guid s_orderId = new("6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d");

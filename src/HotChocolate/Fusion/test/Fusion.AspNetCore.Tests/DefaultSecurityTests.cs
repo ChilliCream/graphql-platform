@@ -11,7 +11,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace HotChocolate.Fusion;
 
-public class DefaultSecurityTests : FusionTestBase
+public sealed class DefaultSecurityTests : FusionTestBase
 {
     private const string SimpleSchema =
         """

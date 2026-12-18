@@ -4,7 +4,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.Spec;
 
-public class ListTypeTests
+public sealed class ListTypeTests
 {
     // http://facebook.github.io/graphql/draft/#sec-All-Variable-Usages-are-Allowed
     [Fact]
