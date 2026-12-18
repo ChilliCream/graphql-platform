@@ -3,7 +3,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Types.Mutable;
 
-public class ToStringTests
+public sealed class ToStringTests
 {
     [Fact]
     public void ObjectType_ToString()

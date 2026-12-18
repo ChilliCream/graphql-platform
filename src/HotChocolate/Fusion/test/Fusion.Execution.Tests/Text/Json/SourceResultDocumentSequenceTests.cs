@@ -4,7 +4,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class SourceResultDocumentSequenceTests
+public sealed class SourceResultDocumentSequenceTests
 {
     [Theory]
     [InlineData("adjacent")]

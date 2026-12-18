@@ -12,7 +12,7 @@ using EmptyServiceProvider = HotChocolate.Utilities.EmptyServiceProvider;
 
 namespace HotChocolate.Execution.Processing;
 
-public class OperationCompilerTests
+public sealed class OperationCompilerTests
 {
     [Fact]
     public void Prepare_One_Field()

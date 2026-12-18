@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class CodeFirstSchemaTests
+public sealed class CodeFirstSchemaTests
 {
     [Fact]
     public async Task Schema_Query_With_FieldResult()

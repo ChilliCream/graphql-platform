@@ -5,7 +5,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class VariableCoercionHelperTests : FusionTestBase
+public sealed class VariableCoercionHelperTests : FusionTestBase
 {
     [Fact]
     public void Coerce_String_WithEscapedQuotes_IsUnescaped()

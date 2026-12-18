@@ -12,7 +12,7 @@ using static HotChocolate.Types.FieldBindingFlags;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeExtensionTests
+public sealed class ObjectTypeExtensionTests
 {
     [Fact]
     public async Task ObjectTypeExtension_AddField()

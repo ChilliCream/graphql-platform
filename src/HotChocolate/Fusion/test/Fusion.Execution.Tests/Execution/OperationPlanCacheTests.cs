@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class OperationPlanCacheTests : FusionTestBase
+public sealed class OperationPlanCacheTests : FusionTestBase
 {
     [Fact]
     public async Task Plan_Cache_Should_Have_Configured_Capacity()

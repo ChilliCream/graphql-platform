@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Introspection;
 
-public class BM25IndexTests
+public sealed class BM25IndexTests
 {
     [Fact]
     public void Build_Should_CreateIndex_When_DocumentsProvided()

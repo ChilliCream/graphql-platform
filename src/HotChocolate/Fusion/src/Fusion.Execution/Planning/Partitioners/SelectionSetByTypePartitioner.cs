@@ -240,7 +240,7 @@ internal sealed class SelectionSetByTypePartitioner(FusionSchemaDefinition schem
         return start;
     }
 
-    private class Context
+    private sealed class Context
     {
         /// <summary>
         /// Gets the selections by type.

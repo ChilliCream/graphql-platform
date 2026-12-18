@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class NotificationHandlerGeneratorTests
+public sealed class NotificationHandlerGeneratorTests
 {
     [Fact]
     public async Task Generate_SingleNotificationHandler_MatchesSnapshot()

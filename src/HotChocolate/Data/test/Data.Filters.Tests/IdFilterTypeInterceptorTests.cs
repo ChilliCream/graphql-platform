@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IdFilterTypeInterceptorTests
+public sealed class IdFilterTypeInterceptorTests
 {
     [Fact]
     public async Task Filtering_Should_UseIdType_When_Specified()

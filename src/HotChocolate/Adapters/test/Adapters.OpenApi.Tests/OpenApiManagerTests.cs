@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class OpenApiManagerTests
+public sealed class OpenApiManagerTests
 {
     [Fact]
     public async Task Get_Should_NotSubscribeToStorage_When_RegistrationIsCreatedAfterStop()

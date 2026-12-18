@@ -6,7 +6,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorContainsTests : SchemaCache
+public sealed class QueryableFilterVisitorContainsTests : SchemaCache
 {
     private static readonly Polygon s_truePolygon = new(
         new LinearRing(

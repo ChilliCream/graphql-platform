@@ -23,7 +23,7 @@ namespace HotChocolate.Fusion;
 /// standard non-null propagation) and stay alive, not silently close.
 /// </summary>
 [Collection(NatsCollectionFixture.DefinitionName)]
-public class EventStreamEnrichmentErrorOverHttpTests(NatsResource nats) : FusionTestBase
+public sealed class EventStreamEnrichmentErrorOverHttpTests(NatsResource nats) : FusionTestBase
 {
     private const string BrokerName = "nats";
     private const string Topic = "onCreateReview";

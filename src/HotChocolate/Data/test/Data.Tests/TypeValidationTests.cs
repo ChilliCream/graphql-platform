@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Data;
 
-public class TypeValidationTests
+public sealed class TypeValidationTests
 {
     [Fact]
     public void EnsurePagingIsFirst()

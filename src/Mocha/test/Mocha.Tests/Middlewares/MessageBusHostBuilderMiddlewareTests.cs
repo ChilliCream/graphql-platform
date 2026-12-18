@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class MessageBusHostBuilderMiddlewareTests
+public sealed class MessageBusHostBuilderMiddlewareTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

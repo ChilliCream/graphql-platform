@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class AutoBatchSchedulerTests
+public sealed class AutoBatchSchedulerTests
 {
     [Fact]
     public void DispatchOnEnqueue()

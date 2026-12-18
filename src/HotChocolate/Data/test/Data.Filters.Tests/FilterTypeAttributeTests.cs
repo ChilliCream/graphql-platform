@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterInputAttributeTests
+public sealed class FilterInputAttributeTests
 {
     [Fact]
     public void GenericTypeDescriptorAttribute_Changes_Name()

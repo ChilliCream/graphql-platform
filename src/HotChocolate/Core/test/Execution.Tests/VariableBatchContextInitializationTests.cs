@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class VariableBatchContextInitializationTests
+public sealed class VariableBatchContextInitializationTests
 {
     [Fact]
     public async Task Execute_Should_SubscribeOneSchedulerToBatchDispatcher_When_VariableBatchHasSeveralSets()

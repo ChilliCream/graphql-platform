@@ -11,7 +11,7 @@ using DirectiveNames = HotChocolate.Fusion.WellKnownDirectiveNames;
 
 namespace HotChocolate.Fusion.DirectiveMergers;
 
-internal class McpToolAnnotationsDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
+internal sealed class McpToolAnnotationsDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
     : DirectiveMergerBase(mergeBehavior)
 {
     public override string DirectiveName => DirectiveNames.McpToolAnnotations;

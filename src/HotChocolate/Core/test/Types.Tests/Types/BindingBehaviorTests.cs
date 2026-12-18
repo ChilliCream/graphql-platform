@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class BindingBehaviorTests
+public sealed class BindingBehaviorTests
 {
     [Fact]
     public async Task BindingBehavior_Explicit_All_Attributes()

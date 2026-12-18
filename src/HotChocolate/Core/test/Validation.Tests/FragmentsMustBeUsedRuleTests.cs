@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Validation;
 
-public class FragmentsMustBeUsedRuleTests
+public sealed class FragmentsMustBeUsedRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FragmentsMustBeUsedRuleTests()

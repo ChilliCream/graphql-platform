@@ -677,7 +677,7 @@ public static class PagingQueryableExtensions
                 });
     }
 
-    private class CountResult<TKey>
+    private sealed class CountResult<TKey>
     {
         public TKey Key { get; set; } = default!;
         public int Count { get; set; }

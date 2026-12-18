@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DirectiveTests : TypeTestBase
+public sealed class DirectiveTests : TypeTestBase
 {
     [Fact]
     public void Directive_AsSyntaxNode()

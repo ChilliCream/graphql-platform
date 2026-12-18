@@ -4,7 +4,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Tests;
 
-public class MessageEnvelopeReaderTests
+public sealed class MessageEnvelopeReaderTests
 {
     private static ReadOnlyMemory<byte> ToBytes(string json) => Encoding.UTF8.GetBytes(json);
 

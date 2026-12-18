@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace HotChocolate.Language;
 
-public class Md5DigestTests
+public sealed class Md5DigestTests
 {
     [Theory]
     [InlineData(0)]

@@ -11,7 +11,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class DeferOverHttpTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class DeferOverHttpTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Theory]
     [InlineData(null)]

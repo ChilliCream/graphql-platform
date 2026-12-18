@@ -14,7 +14,7 @@ using static HotChocolate.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Diagnostics;
 
 [Collection("Instrumentation")]
-public partial class ActivityExecutionDiagnosticListenerTests
+public sealed partial class ActivityExecutionDiagnosticListenerTests
 {
     [Fact]
     public async Task Track_Events_Of_A_Simple_Query_Default()
