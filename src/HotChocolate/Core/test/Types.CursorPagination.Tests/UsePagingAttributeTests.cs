@@ -5,7 +5,7 @@ using HotChocolate.Types.Relay;
 
 namespace HotChocolate.Types.Pagination;
 
-public class UsePagingAttributeTests
+public sealed class UsePagingAttributeTests
 {
     [Fact]
     public async Task UsePagingAttribute_Infer_Types()

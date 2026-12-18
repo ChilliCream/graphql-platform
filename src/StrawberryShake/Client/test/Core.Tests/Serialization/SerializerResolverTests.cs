@@ -3,7 +3,7 @@ using Moq;
 
 namespace StrawberryShake.Serialization;
 
-public class SerializerResolverTests
+public sealed class SerializerResolverTests
 {
     [Fact]
     public void Constructor_AllArgs_NotThrow()

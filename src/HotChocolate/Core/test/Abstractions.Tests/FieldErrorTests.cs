@@ -1,6 +1,6 @@
 namespace HotChocolate;
 
-public class FieldErrorTests
+public sealed class FieldErrorTests
 {
     [Fact]
     public void Constructor_SingleError_Null_ThrowsArgumentNullException()

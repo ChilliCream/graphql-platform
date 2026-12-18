@@ -8,7 +8,7 @@ namespace Mocha.Transport.RabbitMQ.Tests;
 /// Verifies concrete error and skipped queue configuration: verbatim names, disable flags,
 /// and AutoProvision inheritance and override mechanics.
 /// </summary>
-public class RabbitMQFaultAndSkippedQueueTests
+public sealed class RabbitMQFaultAndSkippedQueueTests
 {
     [Fact]
     public void Describe_Should_RenameErrorQueue_When_FaultEndpointUsesQueueUriWithPascalCase()

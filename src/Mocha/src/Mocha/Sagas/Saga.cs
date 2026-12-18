@@ -176,7 +176,8 @@ public abstract partial class Saga : IFeatureProvider
         return new FluentSaga<T>(configure);
     }
 
-    internal class FluentSaga<TState>(Action<ISagaDescriptor<TState>> configure) : Saga<TState>
+    internal sealed class FluentSaga<TState>(Action<ISagaDescriptor<TState>> configure)
+        : Saga<TState>
         where TState : SagaStateBase
     {
         protected override void Configure(ISagaDescriptor<TState> descriptor)

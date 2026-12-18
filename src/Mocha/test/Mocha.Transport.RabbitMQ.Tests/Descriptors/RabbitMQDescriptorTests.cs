@@ -4,7 +4,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Descriptors;
 
-public class RabbitMQDescriptorTests
+public sealed class RabbitMQDescriptorTests
 {
     [Theory]
     [InlineData(-2L)]

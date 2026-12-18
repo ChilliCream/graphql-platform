@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace StrawberryShake.Json;
 
-public class JsonErrorParserTests
+public sealed class JsonErrorParserTests
 {
     [Fact]
     public void Error_With_Message()

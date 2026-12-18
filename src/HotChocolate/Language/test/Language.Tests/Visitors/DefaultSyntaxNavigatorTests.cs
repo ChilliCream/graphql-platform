@@ -2,7 +2,7 @@ using static HotChocolate.Language.Utf8GraphQLParser.Syntax;
 
 namespace HotChocolate.Language.Visitors;
 
-public class DefaultSyntaxNavigatorTests
+public sealed class DefaultSyntaxNavigatorTests
 {
     [Fact]
     public void Push()

@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterContextTests
+public sealed class FilterContextTests
 {
     [Fact]
     public async Task GetFields_Should_ReturnScalarField()

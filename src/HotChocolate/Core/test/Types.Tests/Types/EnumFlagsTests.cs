@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class EnumFlagsTests
+public sealed class EnumFlagsTests
 {
     [Fact]
     public async Task Execute_Request_With_Flags()

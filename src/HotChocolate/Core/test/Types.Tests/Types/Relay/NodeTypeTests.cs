@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class NodeTypeTests : TypeTestBase
+public sealed class NodeTypeTests : TypeTestBase
 {
     [Fact]
     public void InitializeExplicitFieldWithImplicitResolver()

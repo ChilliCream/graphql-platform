@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class InputObjectFieldUniquenessRuleTests : DocumentValidatorVisitorTestBase
+public sealed class InputObjectFieldUniquenessRuleTests : DocumentValidatorVisitorTestBase
 {
     public InputObjectFieldUniquenessRuleTests()
         : base(builder => builder.AddValueRules())

@@ -11,7 +11,7 @@ using static HotChocolate.StarWars.Types.Subscriptions;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsOnReviewSubCompletion;
 
-public class StarWarsOnReviewSubCompletionTest(TestServerFactory serverFactory)
+public sealed class StarWarsOnReviewSubCompletionTest(TestServerFactory serverFactory)
     : ServerTestBase(serverFactory)
 {
     [Fact]

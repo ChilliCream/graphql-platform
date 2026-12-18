@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class CommentTokenReaderTests
+public sealed class CommentTokenReaderTests
 {
     [InlineData("# my comment foo bar")]
     [InlineData("#my comment foo bar")]

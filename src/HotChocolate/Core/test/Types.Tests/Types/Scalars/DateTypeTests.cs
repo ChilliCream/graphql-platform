@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DateTypeTests
+public sealed class DateTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()

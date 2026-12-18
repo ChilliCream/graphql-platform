@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DirectiveTypeTests : TypeTestBase
+public sealed class DirectiveTypeTests : TypeTestBase
 {
     [Fact]
     public void ConfigureTypedDirectiveWithResolver()

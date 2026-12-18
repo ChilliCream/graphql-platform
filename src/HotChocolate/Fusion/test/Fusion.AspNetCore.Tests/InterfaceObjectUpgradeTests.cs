@@ -3,7 +3,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class InterfaceObjectUpgradeTests : FusionTestBase
+public sealed class InterfaceObjectUpgradeTests : FusionTestBase
 {
     private const string SchemaA =
         """

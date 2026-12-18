@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenDonut.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class RelativeCursorTests(PostgreSqlResource resource)
+public sealed class RelativeCursorTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 

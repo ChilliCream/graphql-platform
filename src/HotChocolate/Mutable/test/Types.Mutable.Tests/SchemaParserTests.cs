@@ -4,7 +4,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Types.Mutable;
 
-public class SchemaParserTests
+public sealed class SchemaParserTests
 {
     [Fact]
     public void Parse_Single_Object_Type()

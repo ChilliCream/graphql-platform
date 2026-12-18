@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Utilities.Introspection;
 
-internal class EnumValue
+internal sealed class EnumValue
 {
     public string Name { get; set; }
     public string Description { get; set; }

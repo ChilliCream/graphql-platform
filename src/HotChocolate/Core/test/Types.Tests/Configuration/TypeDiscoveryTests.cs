@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Configuration;
 
-public class TypeDiscoveryTests
+public sealed class TypeDiscoveryTests
 {
     [Fact]
     public void InferDateTime()

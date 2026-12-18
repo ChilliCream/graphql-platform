@@ -11,7 +11,7 @@ directive @fusion__requires(
     map: [fusion__FieldSelectionMap]!
 ) repeatable on FIELD_DEFINITION
 */
-internal class RequireDirective(
+internal sealed class RequireDirective(
     SchemaKey schemaKey,
     SelectionSetNode? requirements,
     FieldDefinitionNode field,

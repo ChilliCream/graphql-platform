@@ -11,7 +11,7 @@ using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
-public class SourceSchemaErrorTests : FusionTestBase
+public sealed class SourceSchemaErrorTests : FusionTestBase
 {
     #region Root
 

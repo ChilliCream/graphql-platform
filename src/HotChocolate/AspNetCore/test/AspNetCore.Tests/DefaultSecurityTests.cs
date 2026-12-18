@@ -9,7 +9,8 @@ using Moq;
 
 namespace HotChocolate.AspNetCore;
 
-public class DefaultSecurityTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class DefaultSecurityTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task DefaultSecurity_InProduction_IntrospectionIsDisabled()

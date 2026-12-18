@@ -9,7 +9,7 @@ using Xunit.Sdk;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class FusionOpenApiIntegrationTests : OpenApiIntegrationTestBase
+public sealed class FusionOpenApiIntegrationTests : OpenApiIntegrationTestBase
 {
     private DocumentNode _compositeSchema = null!;
 

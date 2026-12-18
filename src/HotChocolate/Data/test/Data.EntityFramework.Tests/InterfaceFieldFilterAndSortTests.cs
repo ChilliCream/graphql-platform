@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class InterfaceFieldFilterAndSortTests : IDisposable
+public sealed class InterfaceFieldFilterAndSortTests : IDisposable
 {
     private readonly string _fileName = Guid.NewGuid().ToString("N") + ".db";
 

@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Authorization;
 
-public class AuthorizeValidationRuleTests
+public sealed class AuthorizeValidationRuleTests
 {
     [Fact]
     public async Task Validate_Should_RejectAgain_When_DocumentExceededRepeatedFragmentNodes()

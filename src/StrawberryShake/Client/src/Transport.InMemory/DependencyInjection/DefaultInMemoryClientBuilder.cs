@@ -5,7 +5,7 @@ namespace StrawberryShake.Transport.InMemory;
 /// <summary>
 /// Builder for a <see cref="IInMemoryClientBuilder"/>
 /// </summary>
-internal class DefaultInMemoryClientBuilder
+internal sealed class DefaultInMemoryClientBuilder
     : IInMemoryClientBuilder
 {
     /// <summary>

@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class ArgumentDescriptorTests
+public sealed class ArgumentDescriptorTests
     : DescriptorTestBase
 {
     [Fact]

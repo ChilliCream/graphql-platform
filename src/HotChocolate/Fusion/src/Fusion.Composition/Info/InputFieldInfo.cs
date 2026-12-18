@@ -2,7 +2,7 @@ using HotChocolate.Types.Mutable;
 
 namespace HotChocolate.Fusion.Info;
 
-internal record InputFieldInfo(
+internal sealed record InputFieldInfo(
     MutableInputFieldDefinition Field,
     MutableInputObjectTypeDefinition Type,
     MutableSchemaDefinition Schema);

@@ -13,7 +13,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class OperationPlannerCostModelTests : FusionTestBase
+public sealed class OperationPlannerCostModelTests : FusionTestBase
 {
     [Fact]
     public void PathCost_Defaults_Prefer_ModerateFanout_To_SequentialChain()

@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class GroupDataLoaderTests
+public sealed class GroupDataLoaderTests
 {
     [Fact]
     public async Task LoadSingleAsync()

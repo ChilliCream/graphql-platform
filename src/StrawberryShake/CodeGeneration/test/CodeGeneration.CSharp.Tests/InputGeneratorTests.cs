@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class InputGeneratorTests
+public sealed class InputGeneratorTests
 {
     [Fact]
     public void Operation_With_Complex_Arguments()

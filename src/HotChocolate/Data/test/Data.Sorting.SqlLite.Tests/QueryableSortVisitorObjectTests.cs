@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data.Sorting.Expressions;
 
-public class QueryableSortVisitorObjectTests(SchemaCache cache) : IClassFixture<SchemaCache>
+public sealed class QueryableSortVisitorObjectTests(SchemaCache cache) : IClassFixture<SchemaCache>
 {
     private static readonly Bar[] s_barEntities =
     [

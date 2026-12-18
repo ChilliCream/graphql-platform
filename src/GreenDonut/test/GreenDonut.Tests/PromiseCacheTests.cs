@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace GreenDonut;
 
-public class PromiseCacheTests
+public sealed class PromiseCacheTests
 {
     [Fact(DisplayName = "Constructor: Should not throw any exception")]
     public void ConstructorNoException()

@@ -5,7 +5,7 @@ using Record = GreenDonut.Data.TestContext.Record;
 namespace GreenDonut.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resource)
+public sealed class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resource)
 {
     private string CreateConnectionString()
         => resource.GetConnectionString($"db_{Guid.NewGuid():N}");

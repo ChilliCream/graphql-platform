@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class LookupTests : FusionTestBase
+public sealed class LookupTests : FusionTestBase
 {
     [Fact]
     public async Task Fetch_From_Nested_Internal_Lookup()

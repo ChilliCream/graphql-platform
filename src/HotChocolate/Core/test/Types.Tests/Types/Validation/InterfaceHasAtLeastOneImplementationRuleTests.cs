@@ -2,7 +2,7 @@ using HotChocolate.Configuration.Validation;
 
 namespace HotChocolate.Types.Validation;
 
-public class InterfaceHasAtLeastOneImplementationRuleTests : TypeValidationTestBase
+public sealed class InterfaceHasAtLeastOneImplementationRuleTests : TypeValidationTestBase
 {
     [Fact]
     public void RejectInterfaceWithNoImplementor()

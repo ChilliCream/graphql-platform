@@ -6,7 +6,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class PolicyDirectiveTests : FederationTypesTestBase
+public sealed class PolicyDirectiveTests : FederationTypesTestBase
 {
     [Fact]
     public async Task PolicyDirectives_GetAddedCorrectly_Annotations()

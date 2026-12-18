@@ -135,7 +135,7 @@ internal sealed class CreateApiKeyCommand : Command
         }
     }
 
-    public class CreateApiKeyResult
+    public sealed class CreateApiKeyResult
     {
         public required string Secret { get; init; }
 

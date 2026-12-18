@@ -3,7 +3,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class ReaderErrorHandlingTests
+public sealed class ReaderErrorHandlingTests
 {
     [Fact]
     public void Read_DotAtEndOfSource_DoesNotThrow()

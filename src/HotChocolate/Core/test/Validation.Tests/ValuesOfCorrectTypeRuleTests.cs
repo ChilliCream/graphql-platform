@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class ValuesOfCorrectTypeRuleTests
+public sealed class ValuesOfCorrectTypeRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public ValuesOfCorrectTypeRuleTests()

@@ -5,7 +5,7 @@ using HotChocolate.Fusion.Execution;
 
 namespace HotChocolate.Fusion.Transport.Http;
 
-public class DefaultGraphQLHttpClientTests
+public sealed class DefaultGraphQLHttpClientTests
 {
     private const int LargeTestBatchSize = 5_000;
 
@@ -1752,7 +1752,8 @@ public class DefaultGraphQLHttpClientTests
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    private class MockHttpMessageHandler(Stream responseStream, string contentType) : HttpMessageHandler
+    private sealed class MockHttpMessageHandler(Stream responseStream, string contentType)
+        : HttpMessageHandler
     {
         public MockHttpMessageHandler(string responseContent, string contentType)
             : this(new MemoryStream(Encoding.UTF8.GetBytes(responseContent)), contentType)

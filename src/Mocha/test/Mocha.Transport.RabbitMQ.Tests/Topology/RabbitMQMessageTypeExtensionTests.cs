@@ -3,7 +3,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Topology;
 
-public class RabbitMQMessageTypeExtensionTests
+public sealed class RabbitMQMessageTypeExtensionTests
 {
     [Fact]
     public void ToRabbitMQQueue_Should_SetDestinationUri_When_DefaultSchema()

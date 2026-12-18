@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class FragmentSpreadsMustNotFormCyclesRuleTests
+public sealed class FragmentSpreadsMustNotFormCyclesRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FragmentSpreadsMustNotFormCyclesRuleTests()

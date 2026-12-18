@@ -3,7 +3,7 @@ using HotChocolate.Resolvers;
 
 namespace HotChocolate.Configuration;
 
-public class MiddlewareConfigurationTests
+public sealed class MiddlewareConfigurationTests
 {
     [Fact]
     public async Task MiddlewareConfig_MapWithDelegate()

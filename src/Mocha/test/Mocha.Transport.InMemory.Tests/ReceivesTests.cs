@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class ReceivesTests
+public sealed class ReceivesTests
 {
     [Fact]
     public void Receives_Should_BindHandlerToEndpoint_When_MessageTypeDeclared()

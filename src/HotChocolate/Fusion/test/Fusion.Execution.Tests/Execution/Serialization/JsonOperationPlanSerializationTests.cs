@@ -19,7 +19,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Execution.Serialization;
 
-public class JsonOperationPlanSerializationTests : FusionTestBase
+public sealed class JsonOperationPlanSerializationTests : FusionTestBase
 {
     [Fact]
     public void Parse_Plan()

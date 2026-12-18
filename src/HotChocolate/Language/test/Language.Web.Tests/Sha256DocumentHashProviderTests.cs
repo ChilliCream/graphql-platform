@@ -2,7 +2,7 @@ using System.Buffers;
 
 namespace HotChocolate.Language;
 
-public class Sha256DocumentHashProviderTests
+public sealed class Sha256DocumentHashProviderTests
 {
     [Fact]
     public void HashAsBase64()

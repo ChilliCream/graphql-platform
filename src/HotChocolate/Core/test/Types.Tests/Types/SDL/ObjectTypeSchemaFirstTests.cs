@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.SDL;
 
-public class ObjectTypeSchemaFirstTests
+public sealed class ObjectTypeSchemaFirstTests
 {
     [Fact]
     public void Declare_Simple_Query_Type()

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class NodeFieldSupportTests
+public sealed class NodeFieldSupportTests
 {
     [Fact]
     public async Task Node_Resolve_Separated_Resolver()

@@ -4,7 +4,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Fusion.Transport.Http;
 
-public class SseReaderTests
+public sealed class SseReaderTests
 {
     private const string PayloadPrefix = "{\"data\":{\"value\":\"";
     private const string PayloadSuffix = "\"}}";

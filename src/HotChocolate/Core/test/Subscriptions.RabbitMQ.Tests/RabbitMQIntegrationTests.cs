@@ -4,7 +4,8 @@ using HotChocolate.Execution.Configuration;
 
 namespace HotChocolate.Subscriptions.RabbitMQ;
 
-public class RabbitMQIntegrationTests : SubscriptionIntegrationTestBase, IClassFixture<RabbitMQResource>
+public sealed class RabbitMQIntegrationTests
+    : SubscriptionIntegrationTestBase, IClassFixture<RabbitMQResource>
 {
     private readonly RabbitMQResource _rabbitMQResource;
 

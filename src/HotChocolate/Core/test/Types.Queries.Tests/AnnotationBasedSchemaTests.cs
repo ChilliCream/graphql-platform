@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Types.Queries.Tests;
 
-public class AnnotationBasedSchemaTests
+public sealed class AnnotationBasedSchemaTests
 {
     [Fact]
     public async Task Schema_Query_With_FieldResult()
