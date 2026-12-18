@@ -438,7 +438,7 @@ internal sealed class ValueCompletion
 
             if (parentResult.IsNullOrInvalidated)
             {
-                _store.RemovePocketedErrorsInSubtree(parentPath);
+                _store.RemovePocketedError(path);
                 continue;
             }
 
