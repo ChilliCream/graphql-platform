@@ -154,14 +154,12 @@ internal sealed class ApolloMappingConverter(
                 // A spread consumes the operand's actual shape, not the output field's list shape.
                 var ordinal = spreadOperands.Count;
                 spreadOperands.Add(AsArgument(ConvertPath(spread.Path, null, scope)));
-                if (GetSpreadSelection(spread.Path) is { } spreadSelection)
+                foreach (var key in GetExpressionKeys(spread.Path).Distinct(StringComparer.Ordinal))
                 {
-                    foreach (var key in GetStaticKeys(spreadSelection).Distinct(StringComparer.Ordinal))
-                    {
-                        AddContribution(key, i, SpreadKey(ordinal, key));
-                    }
+                    AddContribution(key, i, SpreadKey(ordinal, key));
                 }
-                else
+
+                if (HasUnknownExpressionKeys(spread.Path))
                 {
                     unknownSpreads.Add((i, ordinal));
                 }
@@ -189,7 +187,10 @@ internal sealed class ApolloMappingConverter(
             {
                 foreach (var (index, ordinal) in unknownSpreads)
                 {
-                    values.Add((index, SpreadKey(ordinal, name)));
+                    if (!values.Any(value => value.Index == index))
+                    {
+                        values.Add((index, SpreadKey(ordinal, name)));
+                    }
                 }
 
                 values.Sort((left, right) => left.Index.CompareTo(right.Index));
@@ -224,6 +225,17 @@ internal sealed class ApolloMappingConverter(
 
     private static IEnumerable<string> GetStaticKeys(ApolloSelectionListNode selection)
     {
+        if (selection.Items is
+            [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
+        {
+            return GetExpressionKeys(item.Path);
+        }
+
+        return GetSelectionKeys(selection);
+    }
+
+    private static IEnumerable<string> GetSelectionKeys(ApolloSelectionListNode selection)
+    {
         foreach (var item in selection.Items)
         {
             if (GetOutputKey(item) is { } name && IsGraphQLName(name))
@@ -231,10 +243,13 @@ internal sealed class ApolloMappingConverter(
                 yield return name;
             }
             else if (item is ApolloPathSelectionNode spread
-                && spread.Kind is ApolloPathSelectionKind.Spread or ApolloPathSelectionKind.ImplicitSpread
-                && GetSpreadSelection(spread.Path) is { } nested)
+                && spread.Kind is ApolloPathSelectionKind.Spread
+                    or ApolloPathSelectionKind.ImplicitSpread)
             {
-                foreach (var key in GetStaticKeys(nested))
+                var keys = GetSpreadSelection(spread.Path) is { } nested
+                    ? GetStaticKeys(nested)
+                    : GetMatch(spread.Path) is { } match ? GetMatchKeys(match) : [];
+                foreach (var key in keys)
                 {
                     yield return key;
                 }
@@ -242,12 +257,89 @@ internal sealed class ApolloMappingConverter(
         }
     }
 
-    private static ApolloSelectionListNode? GetSpreadSelection(ApolloPathNode path)
-        => path.Selection ?? (path is
+    private static IApolloExpressionNode UnwrapExpression(IApolloExpressionNode expression)
+    {
+        while (expression is ApolloPathNode
+            {
+                Steps.IsEmpty: true,
+                Selection: null,
+                Head: ApolloExpressionHeadNode head
+            })
         {
-            Steps.IsEmpty: true,
-            Head: ApolloExpressionHeadNode { Expression: ApolloObjectNode obj }
-        } ? obj.Selection : null);
+            expression = head.Expression;
+        }
+
+        return expression;
+    }
+
+    private static ApolloSelectionListNode? GetSpreadSelection(ApolloPathNode path)
+        => UnwrapExpression(path) switch
+        {
+            ApolloPathNode { Selection: { } selection } => selection,
+            ApolloObjectNode obj => obj.Selection,
+            _ => null
+        };
+
+    private static ApolloMethodStepNode? GetMatch(ApolloPathNode path)
+        => UnwrapExpression(path) is ApolloPathNode { Selection: null } unwrapped
+            && unwrapped.Steps.LastOrDefault() is ApolloMethodStepNode { Name: "match" } match
+                ? match
+                : null;
+
+    private static IEnumerable<string> GetExpressionKeys(IApolloExpressionNode expression)
+        => UnwrapExpression(expression) switch
+        {
+            ApolloObjectNode obj => GetStaticKeys(obj.Selection),
+            ApolloPathNode path when GetSpreadSelection(path) is { } selection
+                => GetStaticKeys(selection),
+            ApolloPathNode path when GetMatch(path) is { } match => GetMatchKeys(match),
+            _ => []
+        };
+
+    private static bool HasUnknownExpressionKeys(IApolloExpressionNode expression)
+        => UnwrapExpression(expression) switch
+        {
+            ApolloObjectNode obj => HasUnknownSpreadKeys(obj.Selection),
+            ApolloPathNode path when GetSpreadSelection(path) is { } selection
+                => HasUnknownSpreadKeys(selection),
+            ApolloPathNode path when GetMatch(path) is { } match => HasUnknownMatchKeys(match),
+            _ => true
+        };
+
+    private static IEnumerable<string> GetMatchKeys(ApolloMethodStepNode match)
+    {
+        if (match.Arguments is not { } arguments)
+        {
+            yield break;
+        }
+
+        foreach (var argument in arguments)
+        {
+            if (argument is ApolloArrayNode { Items: [_, var result] })
+            {
+                foreach (var key in GetExpressionKeys(result))
+                {
+                    yield return key;
+                }
+            }
+        }
+    }
+
+    private static bool HasUnknownMatchKeys(ApolloMethodStepNode match)
+        => match.Arguments is not { } arguments || arguments.Any(argument =>
+            argument is not ApolloArrayNode { Items: [_, var result] }
+            || HasUnknownExpressionKeys(result));
+
+    private static bool HasUnknownSpreadKeys(ApolloSelectionListNode selection)
+        => selection.Items is
+            [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item]
+            ? HasUnknownExpressionKeys(item.Path)
+            : selection.Items.Any(member => member is ApolloPathSelectionNode spread
+                && spread.Kind is ApolloPathSelectionKind.Spread
+                    or ApolloPathSelectionKind.ImplicitSpread
+                && (GetSpreadSelection(spread.Path) is { } nested
+                    ? HasUnknownSpreadKeys(nested)
+                    : GetMatch(spread.Path) is not { } match || HasUnknownMatchKeys(match)));
 
     private static FunctionCallNode SpreadKey(int ordinal, string name)
         => Call(Seed(), "spread_key", [new IntValueNode(FormattableString.Invariant($"{ordinal}")),
