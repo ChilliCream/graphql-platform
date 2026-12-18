@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 #endif
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Planning.Partitioners;
+using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
@@ -105,6 +106,23 @@ public sealed partial class OperationPlanner
             // The root __typename is resolved by the gateway and has no source schema to plan against.
             if (rootSelection is FieldNode { Name.Value: IntrospectionFieldNames.TypeName })
             {
+                continue;
+            }
+
+            if (operationType is FusionObjectTypeDefinition mutationType
+                && ReplicatedMutationGroupPartitioner.TryPartition(
+                    _schema, mutationType, rootSelection, indexBuilder, out var partitions))
+            {
+                // The serial executor drains consecutive partitions before the next mutation root.
+                for (var j = partitions.Count - 1; j >= 0; j--)
+                {
+                    var (owner, selection) = partitions[j];
+                    var branch = new SelectionSetNode([selection]);
+                    indexBuilder.Register(selectionSetId, branch);
+                    firstSelectionSet = new OwnedMutationSelectionSet(selectionSetId, branch, mutationType, owner);
+                    backlog = backlog.Push(OperationWorkItem.CreateRoot(firstSelectionSet));
+                }
+
                 continue;
             }
 
