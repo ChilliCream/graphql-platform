@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Text;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -447,8 +448,21 @@ internal ref struct JsonVariableCoercion
         else
         {
             value = ParseLiteral(element, depth);
+            var isOutsideInt32Range = false;
 
-            if (!((IScalarTypeDefinition)scalarType).IsValueCompatible(value))
+            if (value is FloatValueNode floatValue)
+            {
+                if ((scalarType.SerializationType & ScalarSerializationType.Int) != 0)
+                {
+                    value = ConvertIntegralFloatAtInt(scalarType, floatValue);
+                }
+            }
+            else if (value is IntValueNode intLiteral)
+            {
+                isOutsideInt32Range = IsOutsideInt32RangeAtInt(scalarType, intLiteral);
+            }
+
+            if (isOutsideInt32Range || !((IScalarTypeDefinition)scalarType).IsValueCompatible(value))
             {
                 error = ErrorBuilder.New()
                     .SetMessage(
@@ -464,6 +478,49 @@ internal ref struct JsonVariableCoercion
 
         error = null;
         return true;
+    }
+
+    private static bool IsBuiltInInt(FusionScalarTypeDefinition scalarType)
+        => scalarType.Name.Equals(SpecScalarNames.Int.Name, StringComparison.Ordinal);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IValueNode ConvertIntegralFloatAtInt(
+        FusionScalarTypeDefinition scalarType,
+        FloatValueNode floatValue)
+    {
+        if (!IsBuiltInInt(scalarType))
+        {
+            return floatValue;
+        }
+
+        var lexeme = floatValue.AsSpan();
+
+        if (Utf8Parser.TryParse(lexeme, out decimal number, out var consumed)
+            && consumed == lexeme.Length
+            && number == decimal.Truncate(number)
+            && number is >= int.MinValue and <= int.MaxValue)
+        {
+            return new IntValueNode((int)number);
+        }
+
+        return floatValue;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool IsOutsideInt32RangeAtInt(
+        FusionScalarTypeDefinition scalarType,
+        IntValueNode intLiteral)
+    {
+        var segment = intLiteral.AsMemorySegment();
+
+        // an integer literal of fewer than 10 bytes always fits into 32 bits.
+        if (segment.Length < 10 || !IsBuiltInInt(scalarType))
+        {
+            return false;
+        }
+
+        var lexeme = segment.Span;
+        return !Utf8Parser.TryParse(lexeme, out int _, out var consumed) || consumed != lexeme.Length;
     }
 
     private readonly bool TryParseEnum(
