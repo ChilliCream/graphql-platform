@@ -2444,8 +2444,7 @@ public sealed partial class OperationPlanner
         Backlog backlog)
     {
         var stepId = current.Steps.NextId();
-        var nodePlanStep = current.Steps.OfType<NodeFieldPlanStep>().LastOrDefault() ??
-            throw new InvalidOperationException($"Expected to find a {nameof(NodeFieldPlanStep)} in the existing steps.");
+        var nodePlanStep = (NodeFieldPlanStep)current.Steps[workItem.NodeStepIndex];
         var stepDepth = workItem.EstimatedDepth;
         var index = current.SelectionSetIndex;
 
@@ -2556,7 +2555,8 @@ public sealed partial class OperationPlanner
         var steps = current.Steps;
 
         // Add a new branch to the existing node plan step
-        steps = steps.Replace(nodePlanStep,
+        steps = steps.SetItem(
+            workItem.NodeStepIndex,
             nodePlanStep with
             {
                 Branches = nodePlanStep.Branches.SetItem(workItem.SelectionSet.Type.Name, operationPlanStep)
@@ -2768,6 +2768,7 @@ public sealed partial class OperationPlanner
                 selectionPath.AppendFragment(type.Name));
 
             var newWorkItem = new NodeLookupWorkItem(
+                NodeStepIndex: current.Steps.Count,
                 Lookup: null,
                 responseName,
                 idArgumentValue,

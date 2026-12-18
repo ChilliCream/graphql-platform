@@ -801,7 +801,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             // Supertype fragments remain applicable because their possible types include the
             // concrete parent.
             if (type is FusionObjectTypeDefinition objectType
-                && !ContainsType(schema.GetPossibleTypes(typeCondition, includeInaccessible: true), objectType))
+                && !typeCondition.IsPossibleType(objectType))
             {
                 return (null, null);
             }
@@ -1007,8 +1007,10 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             return false;
         }
 
-        var parentPossibleTypes = schema.GetPossibleTypes(parentType, includeInaccessible: true);
-        var conditionPossibleTypes = schema.GetPossibleTypes(typeCondition, includeInaccessible: true);
+        ReadOnlySpan<FusionObjectTypeDefinition> parentPossibleTypes =
+            typeCondition is FusionObjectTypeDefinition concrete
+                ? parentType.IsPossibleType(concrete) ? [concrete] : []
+                : schema.GetPossibleTypes(parentType, includeInaccessible: true).AsSpan();
 
         if (allowedRuntimeTypes is not null)
         {
@@ -1017,7 +1019,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             foreach (var possibleType in parentPossibleTypes)
             {
                 if (allowedRuntimeTypes.Contains(possibleType.Name)
-                    && ContainsType(conditionPossibleTypes, possibleType)
+                    && typeCondition.IsPossibleType(possibleType)
                     && (narrowedSourceType is null
                         || ReferenceEquals(narrowedSourceType, possibleType))
                     && IsPossibleTypeInSource(parentType, possibleType, schemaName))
@@ -1032,8 +1034,8 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
 
         if (narrowedSourceType is not null)
         {
-            if (!ContainsType(parentPossibleTypes, narrowedSourceType)
-                || !ContainsType(conditionPossibleTypes, narrowedSourceType))
+            if (!parentType.IsPossibleType(narrowedSourceType)
+                || !typeCondition.IsPossibleType(narrowedSourceType))
             {
                 possibleTypes = Array.Empty<FusionObjectTypeDefinition>();
                 return true;
@@ -1055,7 +1057,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
         foreach (var possibleType in parentPossibleTypes)
         {
             if (!IsPossibleTypeInSource(parentType, possibleType, schemaName)
-                || !ContainsType(conditionPossibleTypes, possibleType))
+                || !typeCondition.IsPossibleType(possibleType))
             {
                 continue;
             }
@@ -1085,7 +1087,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
         foreach (var possibleType in parentPossibleTypes)
         {
             if (IsPossibleTypeInSource(parentType, possibleType, schemaName)
-                && ContainsType(conditionPossibleTypes, possibleType))
+                && typeCondition.IsPossibleType(possibleType))
             {
                 expandedTypes.Add(possibleType);
             }
@@ -1245,21 +1247,6 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
     private bool IsApolloFederationSchema(string schemaName)
         => schema.GetSourceSchemaConnectorKind(schemaName)
             == ConnectorKindNames.ApolloFederation;
-
-    private static bool ContainsType(
-        ImmutableArray<FusionObjectTypeDefinition> possibleTypes,
-        FusionObjectTypeDefinition type)
-    {
-        foreach (var possibleType in possibleTypes)
-        {
-            if (ReferenceEquals(possibleType, type))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     private bool IsInterfaceObjectPossibleType(
         ITypeDefinition parentType,
