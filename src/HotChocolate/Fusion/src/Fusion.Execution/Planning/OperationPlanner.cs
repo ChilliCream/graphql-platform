@@ -18,6 +18,7 @@ using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 using ArgumentNode = HotChocolate.Language.ArgumentNode;
 using NameNode = HotChocolate.Language.NameNode;
+using ThrowHelper = HotChocolate.Fusion.Execution.ThrowHelper;
 
 namespace HotChocolate.Fusion.Planning;
 
@@ -2443,8 +2444,12 @@ public sealed partial class OperationPlanner
         PlanQueue possiblePlans,
         Backlog backlog)
     {
+        if (current.Steps.ById(workItem.NodeStepId) is not NodeFieldPlanStep nodePlanStep)
+        {
+            throw ThrowHelper.NodeFieldPlanStepExpected(workItem.NodeStepId);
+        }
+
         var stepId = current.Steps.NextId();
-        var nodePlanStep = (NodeFieldPlanStep)current.Steps[workItem.NodeStepIndex];
         var stepDepth = workItem.EstimatedDepth;
         var index = current.SelectionSetIndex;
 
@@ -2556,7 +2561,7 @@ public sealed partial class OperationPlanner
 
         // Add a new branch to the existing node plan step
         steps = steps.SetItem(
-            workItem.NodeStepIndex,
+            workItem.NodeStepId - 1,
             nodePlanStep with
             {
                 Branches = nodePlanStep.Branches.SetItem(workItem.SelectionSet.Type.Name, operationPlanStep)
@@ -2768,7 +2773,7 @@ public sealed partial class OperationPlanner
                 selectionPath.AppendFragment(type.Name));
 
             var newWorkItem = new NodeLookupWorkItem(
-                NodeStepIndex: current.Steps.Count,
+                NodeStepId: nodeStep.Id,
                 Lookup: null,
                 responseName,
                 idArgumentValue,

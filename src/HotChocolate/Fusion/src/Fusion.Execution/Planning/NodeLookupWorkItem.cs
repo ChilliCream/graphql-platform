@@ -4,7 +4,7 @@ using HotChocolate.Language;
 namespace HotChocolate.Fusion.Planning;
 
 internal sealed record NodeLookupWorkItem(
-    int NodeStepIndex,
+    int NodeStepId,
     Lookup? Lookup,
     string ResponseName,
     IValueNode IdArgumentValue,
