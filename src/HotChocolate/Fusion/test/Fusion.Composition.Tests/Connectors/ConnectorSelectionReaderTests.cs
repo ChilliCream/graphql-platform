@@ -1,3 +1,4 @@
+using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using HotChocolate.Types.Mutable.Serialization;
 
@@ -67,12 +68,30 @@ public sealed class ConnectorSelectionReaderTests
             result.Fields.Select(f => f.Type.Name).ToArray());
     }
 
+    [Fact]
+    public void Reader_Should_ProvideElementFields_When_SelectionIsRootList()
+    {
+        // arrange
+        var schema = CreateSchema();
+        var type = schema.QueryType!.Fields["users"].Type;
+
+        // act
+        var result = ConnectorSelectionReader.ReadProvidedFields(schema, "[{ id name }]", type.AsTypeDefinition());
+
+        // assert
+        Assert.True(result.IsParsed);
+        Assert.Equal(
+            ["User.id", "User.name"],
+            result.Fields.Select(f => f.Field.Coordinate.ToString()).ToArray());
+    }
+
     private static MutableSchemaDefinition CreateSchema()
         => SchemaParser.Parse(
             // lang=graphql
             """
             type Query {
                 node: Node
+                users: [User!]!
             }
 
             interface Node {

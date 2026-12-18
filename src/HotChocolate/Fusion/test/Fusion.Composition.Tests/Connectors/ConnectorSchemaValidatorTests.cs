@@ -83,6 +83,100 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.True(log.IsEmpty);
     }
 
+    [Theory]
+    [InlineData("[{ id }]", 1)]
+    [InlineData("id | [{ id }]", 6)]
+    [InlineData("id ?? [{ id }]", 7)]
+    public void Validate_Should_RejectRootList_When_UsedInRequire(string selection, int column)
+    {
+        // arrange
+        var schema = new SourceSchemaText("crm", $$"""
+            type Query {
+                id: ID!
+                user(ids: [ID!]! @require(field: "{{selection}}")): ID
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal("MAPPING_CONSTRUCT_NOT_ALLOWED", entry.Code);
+        Assert.Equal(
+            $"'root list' is not allowed in @require (crm, Query.user(ids:), 1:{column}): root lists are only allowed in connector request and response mappings.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectRootList_When_UsedInIs()
+    {
+        // arrange
+        var schema = new SourceSchemaText("crm", """
+            type Query {
+                user(id: ID! @is(field: "[{ id }]")): User @lookup
+            }
+
+            type User {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal("MAPPING_CONSTRUCT_NOT_ALLOWED", entry.Code);
+        Assert.Equal(
+            "'root list' is not allowed in @is (crm, Query.user(id:), 1:1): root lists are only allowed in connector request and response mappings.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_AcceptRootList_When_UsedInRequest()
+    {
+        // arrange
+        var schema = new SourceSchemaText("crm", """
+            type Query {
+                user(id: ID!): ID
+                    @http(method: POST, route: "https://crm.example.com/users", body: "[{ id: $args.id }]", selection: "id")
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Validate_Should_AcceptRootList_When_UsedInResponse()
+    {
+        // arrange
+        var schema = new SourceSchemaText("crm", """
+            type Query {
+                users: [User!]! @http(route: "https://crm.example.com/users", selection: "[{ id name }]")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
     [Fact]
     public void Validate_Should_Fail_When_SourceIsDeclaredTwice()
     {
