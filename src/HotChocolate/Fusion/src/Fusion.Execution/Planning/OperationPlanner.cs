@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 19, 0);
+    public static Version Version { get; } = new(2, 20, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1829,6 +1829,11 @@ public sealed partial class OperationPlanner
             return;
         }
 
+        if (!CanGroupApolloRequirements(currentStep, workItem))
+        {
+            return;
+        }
+
         // next we try to inline the requirements into non-dependant siblings or parents.
         var steps = current.Steps;
         var index = current.SelectionSetIndex.ToBuilder();
@@ -2391,7 +2396,7 @@ public sealed partial class OperationPlanner
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
     }
 
-    private static bool TryFindMergeableRequirementLookupStep(
+    private bool TryFindMergeableRequirementLookupStep(
         PlanNode current,
         FieldRequirementWorkItem workItem,
         Lookup lookup,
@@ -2411,7 +2416,8 @@ public sealed partial class OperationPlanner
                     workItem.Selection.Field.DeclaringType.Name,
                     StringComparison.Ordinal)
                 && ConditionsEqual(candidate.Conditions, workItem.Conditions)
-                && !IsOrDependsOnAny(candidate, workItem.Dependents, current.Steps))
+                && !IsOrDependsOnAny(candidate, workItem.Dependents, current.Steps)
+                && CanGroupApolloRequirements(candidate, workItem))
             {
                 step = candidate;
                 stepIndex = i;
@@ -2421,6 +2427,179 @@ public sealed partial class OperationPlanner
 
         step = null!;
         stepIndex = -1;
+        return false;
+    }
+
+    private bool CanGroupApolloRequirements(OperationPlanStep step, FieldRequirementWorkItem workItem)
+    {
+        if (step.Lookup is not { IsInternal: true } lookup
+            || _schema.GetSourceSchemaConnectorKind(step.SchemaName ?? lookup.SchemaName)
+                != ConnectorKindNames.ApolloFederation
+            || step.Requirements.Count == 0
+            || workItem.Selection.Field.Sources[step.SchemaName ?? lookup.SchemaName].Requirements is not { } required)
+        {
+            return true;
+        }
+
+        // Use schema field names from the map's reads and from the consumer's structural path.
+        // Neither map output labels nor response keys name representation properties.
+        var entitySelections = GetSelectionSetNodeFromPath(step.Definition, step.Source);
+        var incoming = new List<ISelectionNode>();
+        foreach (var map in required.Fields)
+        {
+            if (map is null)
+            {
+                continue;
+            }
+
+            if (required.ContextRequirements.Count > 0)
+            {
+                var names = new List<string>();
+                CollectContextNames(map, names);
+                if (names.Count > 0)
+                {
+                    continue;
+                }
+            }
+
+            if (ProjectApolloRequirement(step, entitySelections, workItem.Selection.Path, map) is { } projected)
+            {
+                incoming.AddRange(projected.Selections);
+            }
+        }
+
+        if (incoming.Count == 0)
+        {
+            return true;
+        }
+
+        var incomingSelections = new SelectionSetNode(incoming);
+        var entityTypes = _schema.GetPossibleTypes(step.Type, includeInaccessible: true);
+        var compareDeclaredInterface =
+            entityTypes.IsEmpty && step.Type is FusionInterfaceTypeDefinition;
+        if (compareDeclaredInterface)
+        {
+            entityTypes = default;
+        }
+
+        foreach (var requirement in step.Requirements.Values)
+        {
+            if (requirement.ContextRoots.IsDefaultOrEmpty
+                && ProjectApolloRequirement(step, entitySelections, requirement.Path, requirement.Map) is { } existing
+                && HasApolloRequirementConflict(
+                    incomingSelections,
+                    existing,
+                    step.Type,
+                    step.Type,
+                    entityTypes,
+                    compareDeclaredInterface))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static SelectionSetNode? ProjectApolloRequirement(
+        OperationPlanStep step,
+        SelectionSetNode entitySelections,
+        SelectionPath path,
+        IValueSelectionNode map)
+    {
+        if (path.Length < step.Target.Length || !path.Slice(step.Target.Length).Equals(step.Target))
+        {
+            return null;
+        }
+
+        return Project(entitySelections, step.Target.Length);
+
+        SelectionSetNode? Project(SelectionSetNode selections, int index)
+        {
+            if (index == path.Length)
+            {
+                return ValueSelectionToSelectionSetRewriter.Rewrite([map]);
+            }
+
+            var segment = path[index];
+            foreach (var selection in selections.Selections)
+            {
+                if (selection is InlineFragmentNode { TypeCondition: null } wrapper
+                    && Project(wrapper.SelectionSet, index) is { } wrapped)
+                {
+                    return wrapped;
+                }
+
+                if (segment.Kind is SelectionPathSegmentKind.InlineFragment
+                    && selection is InlineFragmentNode fragment
+                    && fragment.TypeCondition?.Name.Value == segment.Name
+                    && Project(fragment.SelectionSet, index + 1) is { } fragmentChildren)
+                {
+                    return new SelectionSetNode([fragment.WithSelectionSet(fragmentChildren)]);
+                }
+
+                if (segment.Kind is SelectionPathSegmentKind.Field
+                    && selection is FieldNode { SelectionSet: { } children } field
+                    && (field.Alias?.Value ?? field.Name.Value) == segment.Name
+                    && Project(children, index + 1) is { } fieldChildren)
+                {
+                    return new SelectionSetNode([field.WithAlias(null).WithSelectionSet(fieldChildren)]);
+                }
+            }
+
+            // A concrete type segment can narrow an abstract selection set without a separate fragment.
+            return segment.Kind is SelectionPathSegmentKind.InlineFragment
+                && Project(selections, index + 1) is { } narrowed
+                    ? new SelectionSetNode(
+                        [new InlineFragmentNode(null, new NamedTypeNode(segment.Name), [], narrowed)])
+                    : null;
+        }
+    }
+
+    private bool HasApolloRequirementConflict(
+        SelectionSetNode left,
+        SelectionSetNode right,
+        ITypeDefinition? leftType,
+        ITypeDefinition? rightType,
+        ImmutableArray<FusionObjectTypeDefinition> types,
+        bool compareDeclaredInterface)
+    {
+        var leftFields = new List<ScopedRequirementField>();
+        var rightFields = new List<ScopedRequirementField>();
+        CollectRequirementFields(left, leftFields, leftType, types, compareDeclaredInterface);
+        CollectRequirementFields(right, rightFields, rightType, types, compareDeclaredInterface);
+
+        foreach (var leftField in leftFields)
+        {
+            var key = new RequirementFieldSelectionKey(leftField.Field);
+            foreach (var rightField in rightFields)
+            {
+                if (key.Name != rightField.Field.Name.Value || !TypesOverlap(leftField.Types, rightField.Types))
+                {
+                    continue;
+                }
+
+                if (!key.Matches(rightField.Field)
+                    || (leftField.Field.SelectionSet is null) != (rightField.Field.SelectionSet is null))
+                {
+                    return true;
+                }
+
+                if (leftField.Field.SelectionSet is { } leftChildren
+                    && rightField.Field.SelectionSet is { } rightChildren
+                    && HasApolloRequirementConflict(
+                        leftChildren,
+                        rightChildren,
+                        leftField.OutputType?.NamedType(),
+                        rightField.OutputType?.NamedType(),
+                        default,
+                        compareDeclaredInterface: false))
+                {
+                    return true;
+                }
+            }
+        }
+
         return false;
     }
 
@@ -3789,6 +3968,15 @@ public sealed partial class OperationPlanner
         List<ScopedRequirementField> fields,
         ITypeDefinition? parentType,
         ImmutableArray<FusionObjectTypeDefinition> types)
+        => CollectRequirementFields(selectionSet, fields, parentType, types,
+            compareDeclaredInterface: false);
+
+    private void CollectRequirementFields(
+        SelectionSetNode selectionSet,
+        List<ScopedRequirementField> fields,
+        ITypeDefinition? parentType,
+        ImmutableArray<FusionObjectTypeDefinition> types,
+        bool compareDeclaredInterface)
     {
         foreach (var selection in selectionSet.Selections)
         {
@@ -3799,8 +3987,16 @@ public sealed partial class OperationPlanner
             else if (selection is InlineFragmentNode fragment)
             {
                 var fragmentType = GetRequirementFragmentType(fragment, parentType);
+                var sameScope = compareDeclaredInterface
+                    && ReferenceEquals(parentType, fragmentType);
+                var fragmentTypes = sameScope
+                    ? types
+                    : NarrowRequirementTypes(
+                        compareDeclaredInterface ? [] : types,
+                        fragment,
+                        fragmentType);
                 CollectRequirementFields(
-                    fragment.SelectionSet, fields, fragmentType, NarrowRequirementTypes(types, fragment, fragmentType));
+                    fragment.SelectionSet, fields, fragmentType, fragmentTypes, sameScope);
             }
         }
     }
