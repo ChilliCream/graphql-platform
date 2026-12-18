@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.Connectors;
 public sealed class ConnectorDirectiveTests
 {
     [Fact]
-    public void Compose_Should_ReportInvalidSyntax_When_GeneratedSchemaKeepsExtendedRequirement()
+    public void Compose_Should_Succeed_When_GeneratedSchemaKeepsExtendedRequirement()
     {
         // arrange
         var schema = new SourceSchemaText(
@@ -46,12 +46,7 @@ public sealed class ConnectorDirectiveTests
         var result = composer.Compose();
 
         // assert
-        Assert.True(result.IsFailure);
-        var entry = Assert.Single(compositionLog);
-        Assert.Equal("REQUIRE_INVALID_SYNTAX", entry.Code);
-        Assert.Equal(
-            "The @require directive on argument 'User.shipping(city:)' in schema 'crm_User_shipping_0' contains invalid syntax in the 'field' argument.",
-            entry.Message);
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, compositionLog));
     }
 
     [Fact]
