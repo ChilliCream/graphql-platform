@@ -1007,10 +1007,9 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             return false;
         }
 
-        ReadOnlySpan<FusionObjectTypeDefinition> parentPossibleTypes =
-            typeCondition is FusionObjectTypeDefinition concrete
-                ? parentType.IsPossibleType(concrete) ? [concrete] : []
-                : schema.GetPossibleTypes(parentType, includeInaccessible: true).AsSpan();
+        var parentPossibleTypes = typeCondition is FusionObjectTypeDefinition concrete
+            ? parentType.IsPossibleType(concrete) ? [concrete] : []
+            : schema.GetPossibleTypes(parentType, includeInaccessible: true).AsSpan();
 
         if (allowedRuntimeTypes is not null)
         {
