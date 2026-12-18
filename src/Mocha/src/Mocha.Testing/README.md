@@ -237,8 +237,10 @@ records each message. Each `WaitAsync` searches the full history, including prio
 
 `StartMessageBusAsync(ct)` starts all registered messaging services in order. Its handle stops
 them in reverse order. For a stopped outbox test use
-`StartMessageBusAsync(MessagingWorkers.Runtime, ct)` on a fresh provider. Use
-`MessageEnvelopeReader.Parse` and `runtime.DeserializeMessage(envelope)` to decode stored bytes.
+`StartMessageBusAsync(MessagingWorkers.Runtime, ct)` on a fresh provider. With the EF Core
+PostgreSQL outbox, `context.ReadOutboxMessagesAsync(ct)` returns the persisted envelopes, and
+`runtime.DeserializeMessage(envelope)` decodes a payload. Use `MessageEnvelopeReader.Parse` for
+bytes stored elsewhere.
 
 `Staged<T>()` and `RolledBack<T>()` list outbox messages by outcome, including a rollback to a
 savepoint. `Published<T>()` and `Sent<T>()` exclude rolled back and uncommitted outbox messages

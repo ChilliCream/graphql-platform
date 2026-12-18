@@ -61,7 +61,7 @@ saga.ExpectCompleted();
 Assert.True(saga.ExpectReplyMessage<QuickRefundResponse>().Success);
 ```
 
-To control metadata, use `DeliverAsync` with a `MessageInput`. It returns the step instead of throwing: the previous state, resulting state, outcome, error and the calls made during that step. `ReplyToAsync` delivers a reply to a recorded send with its saga headers and reply address, so parallel commands can be answered in either order. `FaultAsync` delivers a negative acknowledgement for a recorded send, as a failed peer would. Call `RequireSuccess()` on a step to throw its error.
+To control metadata, use `DeliverAsync` with a `MessageInput`. It returns the step instead of throwing: the previous state, resulting state, outcome, error and the calls made during that step. `ReplyToAsync` delivers a reply to a recorded send with its saga headers and reply address, so parallel commands can be answered in either order. `FaultAsync` delivers a negative acknowledgement for a recorded send, as a failed peer would. Call `RequireSuccess()` on a step to throw its error, or `RequireHandled()` to also fail when the saga neither saved nor removed its state.
 
 ```csharp
 var input = new MessageInput
