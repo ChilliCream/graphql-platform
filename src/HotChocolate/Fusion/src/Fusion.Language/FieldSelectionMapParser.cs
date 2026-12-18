@@ -49,7 +49,7 @@ public ref struct FieldSelectionMapParser
         {
             Expect(TokenKind.StartOfFile);
             Expect(TokenKind.LeftBrace);
-            var node = ParseValueSelectionOrChoice(allowRootList: false);
+            var node = ParseValueSelectionOrChoice(allowRootList: false, isArgument: false);
             if (_reader.TokenKind == TokenKind.EndOfFile)
             {
                 throw new FieldSelectionMapSyntaxException(opening, "Unterminated template expression.");
@@ -86,30 +86,42 @@ public ref struct FieldSelectionMapParser
 
         Expect(TokenKind.StartOfFile);
 
-        var selectedValue = ParseValueSelectionOrChoice(allowRootList: true);
+        var selectedValue = ParseValueSelectionOrChoice(allowRootList: true, isArgument: false);
 
         Expect(TokenKind.EndOfFile);
 
         return selectedValue;
     }
 
-    private IValueSelectionNode ParseValueSelectionOrChoice(bool allowRootList)
+    /// <summary>
+    /// Parses a value selection or a choice of value selections. In argument position, which is
+    /// a function call argument or a lambda body, every operand has to start with a lambda
+    /// parameter or a <c>$</c>.
+    /// </summary>
+    private IValueSelectionNode ParseValueSelectionOrChoice(bool allowRootList, bool isArgument)
     {
-        var start = Start();
+        // In argument position the node is only counted once the source text turns out to be a
+        // choice.
+        var start = isArgument ? CurrentToken() : Start();
 
-        var first = ParseCoalesce(allowRootList);
+        var first = ParseCoalesce(allowRootList, isArgument);
         ImmutableArray<IValueSelectionNode>.Builder? branches = null;
 
         while (_reader.TokenKind == TokenKind.Pipe)
         {
             if (branches is null)
             {
+                if (isArgument)
+                {
+                    CountNode();
+                }
+
                 branches = ImmutableArray.CreateBuilder<IValueSelectionNode>();
                 branches.Add(first);
             }
 
             MoveNext(); // skip "|"
-            branches.Add(ParseCoalesce(allowRootList));
+            branches.Add(ParseCoalesce(allowRootList, isArgument));
         }
 
         var location = CreateLocation(in start);
@@ -119,11 +131,11 @@ public ref struct FieldSelectionMapParser
             : new ChoiceValueSelectionNode(location, branches.ToImmutable());
     }
 
-    private IValueSelectionNode ParseCoalesce(bool allowRootList)
+    private IValueSelectionNode ParseCoalesce(bool allowRootList, bool isArgument)
     {
         var start = CurrentToken();
 
-        var first = ParseValueSelection(allowRootList);
+        var first = ParseOperand(allowRootList, isArgument);
 
         if (_reader.TokenKind != TokenKind.QuestionQuestion)
         {
@@ -139,10 +151,48 @@ public ref struct FieldSelectionMapParser
         while (_reader.TokenKind == TokenKind.QuestionQuestion)
         {
             MoveNext(); // skip "??"
-            branches.Add(ParseValueSelection(allowRootList));
+            branches.Add(ParseOperand(allowRootList, isArgument));
         }
 
         return new CoalesceValueSelectionNode(CreateLocation(in start), branches.ToImmutable());
+    }
+
+    private IValueSelectionNode ParseOperand(bool allowRootList, bool isArgument)
+    {
+        if (isArgument)
+        {
+            ExpectArgumentOperandStart();
+        }
+
+        return ParseValueSelection(allowRootList);
+    }
+
+    private readonly void ExpectArgumentOperandStart()
+    {
+        // ReSharper disable once SwitchStatementHandlesSomeKnownEnumValuesWithDefault
+        switch (_reader.TokenKind)
+        {
+            case TokenKind.Dollar:
+                return;
+
+            case TokenKind.Name when IsLambdaParameterInScope(_reader.Value):
+                return;
+
+            case TokenKind.Name:
+            case TokenKind.LeftBrace:
+            case TokenKind.LeftAngleBracket:
+                throw new FieldSelectionMapSyntaxException(
+                    _reader,
+                    ArgumentOperandMustStartWithParameter);
+
+            default:
+                // A string token is a key outside of function call arguments, so it does not
+                // start an operand here.
+                throw new FieldSelectionMapSyntaxException(
+                    _reader,
+                    UnexpectedToken,
+                    _reader.TokenKind);
+        }
     }
 
     private IValueSelectionNode ParseValueSelection(bool allowRootList)
@@ -351,7 +401,8 @@ public ref struct FieldSelectionMapParser
     /// <summary>
     /// Parses a function call argument by its first tokens. A name followed by <c>=&gt;</c> is a
     /// lambda, a <c>$</c> or a name that is a lambda parameter in scope starts a value selection,
-    /// and anything else is a literal, so a name that is not a parameter is an enum value.
+    /// and anything else is a literal, so a name that is not a parameter is an enum value and a
+    /// string token is a string value.
     /// </summary>
     private IFunctionArgumentNode ParseFunctionArgument()
     {
@@ -362,10 +413,8 @@ public ref struct FieldSelectionMapParser
                 return ParseLambda();
 
             case TokenKind.Dollar:
-                return ParseValueSelection(allowRootList: false);
-
             case TokenKind.Name when IsLambdaParameterInScope(_reader.Value):
-                return ParseValueSelection(allowRootList: false);
+                return ParseValueSelectionOrChoice(allowRootList: false, isArgument: true);
 
             case TokenKind.LeftSquareBracket:
                 return ParseFunctionArgumentList();
@@ -413,15 +462,12 @@ public ref struct FieldSelectionMapParser
             throw new FieldSelectionMapSyntaxException(_reader, LambdaBodyMustStartWithParameter);
         }
 
-        return ParseValueSelection(allowRootList: false);
+        return ParseValueSelectionOrChoice(allowRootList: false, isArgument: true);
     }
 
     private IFunctionArgumentNode ParseFunctionArgumentList()
     {
         var start = Start();
-
-        var wasCommaSignificant = _isCommaSignificant;
-        _isCommaSignificant = false;
 
         Expect(TokenKind.LeftSquareBracket);
 
@@ -433,9 +479,10 @@ public ref struct FieldSelectionMapParser
             var item = ParseFunctionArgument();
             isConstant &= item is IValueNode;
             items.Add(item);
-        }
 
-        _isCommaSignificant = wasCommaSignificant;
+            // A comma ends the element, it is optional between elements.
+            Skip(TokenKind.Comma);
+        }
 
         Expect(TokenKind.RightSquareBracket);
 
@@ -460,9 +507,6 @@ public ref struct FieldSelectionMapParser
     {
         var start = Start();
 
-        var wasCommaSignificant = _isCommaSignificant;
-        _isCommaSignificant = false;
-
         Expect(TokenKind.LeftBrace);
 
         var fields = ImmutableArray.CreateBuilder<FunctionArgumentObjectFieldNode>();
@@ -478,9 +522,10 @@ public ref struct FieldSelectionMapParser
 
             isConstant &= value is IValueNode;
             fields.Add(new FunctionArgumentObjectFieldNode(CreateLocation(in fieldStart), name, value));
-        }
 
-        _isCommaSignificant = wasCommaSignificant;
+            // A comma ends the element, it is optional between elements.
+            Skip(TokenKind.Comma);
+        }
 
         Expect(TokenKind.RightBrace);
 
@@ -592,9 +637,6 @@ public ref struct FieldSelectionMapParser
     {
         var start = Start();
 
-        var wasCommaSignificant = _isCommaSignificant;
-        _isCommaSignificant = false;
-
         Expect(TokenKind.LeftBrace);
 
         var fields = ImmutableArray.CreateBuilder<ObjectFieldSelectionNode>();
@@ -602,9 +644,10 @@ public ref struct FieldSelectionMapParser
         while (_reader.TokenKind != TokenKind.RightBrace)
         {
             fields.Add(ParseObjectFieldSelection());
-        }
 
-        _isCommaSignificant = wasCommaSignificant;
+            // Inside function call arguments a comma ends the field, it is optional between fields.
+            Skip(TokenKind.Comma);
+        }
 
         Expect(TokenKind.RightBrace);
 
@@ -635,7 +678,7 @@ public ref struct FieldSelectionMapParser
         if (_reader.TokenKind == TokenKind.Colon)
         {
             MoveNext(); // skip ":"
-            selectedValue = ParseValueSelectionOrChoice(allowRootList: false);
+            selectedValue = ParseValueSelectionOrChoice(allowRootList: false, isArgument: false);
         }
 
         var location = CreateLocation(in start);
@@ -852,9 +895,6 @@ public ref struct FieldSelectionMapParser
     {
         var start = Start();
 
-        var wasCommaSignificant = _isCommaSignificant;
-        _isCommaSignificant = false;
-
         Expect(TokenKind.LeftSquareBracket);
 
         ListValueSelectionNode? selectedListValue = null;
@@ -866,10 +906,11 @@ public ref struct FieldSelectionMapParser
         }
         else
         {
-            selectedValue = ParseValueSelectionOrChoice(allowRootList: false);
+            selectedValue = ParseValueSelectionOrChoice(allowRootList: false, isArgument: false);
         }
 
-        _isCommaSignificant = wasCommaSignificant;
+        // Inside function call arguments a comma ends the element.
+        Skip(TokenKind.Comma);
 
         end = _reader.End;
         Expect(TokenKind.RightSquareBracket);

@@ -1479,7 +1479,6 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f(x => x->eq(x))", "a->f(x => x->eq(x))")]
     [InlineData("a->f({ k: x => x.b })", "a->f({ k: x => x.b })")]
     [InlineData("a->f([x => x.b, 1])", "a->f([x => x.b, 1])")]
-    [InlineData("a->f([x, => x])", "a->f([x => x])")]
     [InlineData("{ ids: items->map(i => i.id) }", "{ ids: items->map(i => i.id) }")]
     public void Parse_Lambda_Valid(string sourceText, string expected)
     {
@@ -1509,6 +1508,7 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f((x) => x)", "Unexpected token: LeftParenthesis.")]
     [InlineData("a->f(=> x)", "Unexpected token: FatArrow.")]
     [InlineData("a->f(x, => x)", "Unexpected token: FatArrow.")]
+    [InlineData("a->f([x, => x])", "Unexpected token: FatArrow.")]
     [InlineData("a->f(x =>, x)", "Unexpected token: Comma.")]
     [InlineData("a->f(x => $args, .y)", "Expected a `Period`-token, but found a `Comma`-token.")]
     [InlineData("a->f(x = x)", "Unexpected character `=`.")]
@@ -1727,7 +1727,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_Should_ProduceListSelection_When_CommaPrecedesBracketInsideListArgument()
+    public void Parse_Should_ProduceTwoListItems_When_CommaPrecedesBracketInsideListArgument()
     {
         // arrange
         var parser = new FieldSelectionMapParser("a->f([$args.x, [b]])");
@@ -1738,7 +1738,9 @@ public sealed class FieldSelectionMapParserTests
         // assert
         var call = Assert.IsType<FunctionCallNode>(result);
         var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
-        Assert.IsType<PathListValueSelectionNode>(Assert.Single(list.Items));
+        Assert.Equal(2, list.Items.Length);
+        Assert.IsType<PathNode>(list.Items[0]);
+        Assert.IsType<ListValueNode>(list.Items[1]);
     }
 
     [Fact]
@@ -2054,11 +2056,12 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    [InlineData("a->f($args.x ?? $args.y)")]
-    [InlineData("a->f($args.x ?? $args.y, 1)")]
     [InlineData("a->f(1 ?? 2)")]
-    [InlineData("a->f(x => x.b ?? x.c)")]
-    public void Parse_Should_ThrowExpectedComma_When_CoalesceAppearsInsideFunctionArguments(string sourceText)
+    [InlineData("a->f(1 | 2)")]
+    [InlineData("a->f(\"x\" ?? \"y\")")]
+    [InlineData("a->f(ACTIVE ?? $args.x)")]
+    [InlineData("a->f([1, 2] ?? $args.x)")]
+    public void Parse_Should_ThrowExpectedComma_When_OperatorFollowsLiteralArgument(string sourceText)
     {
         // arrange & act
         void Act() => new FieldSelectionMapParser(sourceText).Parse();
@@ -2180,6 +2183,223 @@ public sealed class FieldSelectionMapParserTests
         // assert
         Assert.Equal(
             expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceTwoListItems_When_CommaPrecedesBracketAfterLambdaInListArgument()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a->f([x => x.b, [c]])").Parse();
+
+        // assert
+        var call = Assert.IsType<FunctionCallNode>(node);
+        var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
+        Assert.Equal(2, list.Items.Length);
+        Assert.IsType<PathNode>(Assert.IsType<LambdaNode>(list.Items[0]).Body);
+        Assert.IsType<ListValueNode>(list.Items[1]);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceOneListItem_When_NoCommaPrecedesBracketAfterLambdaInListArgument()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a->f([x => x.b[c]])").Parse();
+
+        // assert
+        var call = Assert.IsType<FunctionCallNode>(node);
+        var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
+        var lambda = Assert.IsType<LambdaNode>(Assert.Single(list.Items));
+        Assert.IsType<PathListValueSelectionNode>(lambda.Body);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceTwoFields_When_CommaPrecedesBracketInObjectArgument()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a->f({ a: $args.x, b: [1] })").Parse();
+
+        // assert
+        var call = Assert.IsType<FunctionCallNode>(node);
+        var obj = Assert.IsType<FunctionArgumentObjectNode>(Assert.Single(call.Arguments));
+        Assert.Equal(2, obj.Fields.Length);
+        Assert.IsType<PathNode>(obj.Fields[0].Value);
+        Assert.IsType<ListValueNode>(obj.Fields[1].Value);
+    }
+
+    [Theory]
+    [InlineData("a->f([[x => x.b, [c]]])", "a->f([[x => x.b, [c]]])")]
+    [InlineData("a->f({ a: [x => x.b, [c]] })", "a->f({ a: [x => x.b, [c]] })")]
+    [InlineData("a->f([x => x.b [c]])", "a->f([x => x.b[c]])")]
+    [InlineData("a->f([1 2])", "a->f([1, 2])")]
+    [InlineData("a->f([1, 2,])", "a->f([1, 2])")]
+    [InlineData("a->f({ a: 1 b: 2 })", "a->f({ a: 1, b: 2 })")]
+    [InlineData("a->f({ a: 1, b: 2, })", "a->f({ a: 1, b: 2 })")]
+    [InlineData("a->f($args.x.{ a: b, c })", "a->f($args.x.{ a: b, c })")]
+    [InlineData("a->f($args.x.{ a: b c })", "a->f($args.x.{ a: b, c })")]
+    [InlineData("a->f($args.x[b,])", "a->f($args.x[b])")]
+    public void Parse_Should_KeepCommasOptionalBetweenElements_When_LiteralsAreNestedInArguments(
+        string sourceText,
+        string expected)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("a->f($args.x.{ a: b, .c })", "Expected a `Name`-token, but found a `Period`-token.")]
+    [InlineData("a->f($args.x.{ a: $args.y, <T>.b })", "Expected a `Name`-token, but found a `LeftAngleBracket`-token.")]
+    [InlineData("a->f([1,, 2])", "Unexpected token: Comma.")]
+    [InlineData("a->f({ a: 1,, b: 2 })", "Expected a `Name`-token, but found a `Comma`-token.")]
+    [InlineData("a->f([x => x.b, .c])", "Unexpected token: Period.")]
+    [InlineData("a->f([x => x., c])", "Expected a `Name`-token, but found a `Comma`-token.")]
+    [InlineData("a->f({ a: x => x.b, ->g() })", "Expected a `Name`-token, but found a `Arrow`-token.")]
+    public void Parse_Should_ThrowSyntaxException_When_CommaPrecedesContinuationInNestedArgument(
+        string sourceText,
+        string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Parse_Should_ContinuePathAcrossComma_When_ObjectSelectionIsOutsideCallArguments()
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser("{ a: b, .c }").Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal("{ a: b.c }", result);
+    }
+
+    [Theory]
+    [InlineData("a->f($args.x ?? $args.y)")]
+    [InlineData("a->f($args.x ?? $args.y ?? $(\"n\"))")]
+    [InlineData("a->f($args.x | $args.y)")]
+    [InlineData("a->f($args.x ?? $args.y | $args.z ?? $args.w)")]
+    [InlineData("a->f($args.x ?? $args.y, 1)")]
+    [InlineData("a->f($args.x ?? $args.y, $args.z | $args.w)")]
+    [InlineData("a->f($args.x->g(1, 2) ?? $(\"d\"))")]
+    [InlineData("items->filter(x => x.a ?? $(\"n\"))")]
+    [InlineData("items->filter(x => x.a | x.b)")]
+    [InlineData("a->f(x => x.a ?? x.b, y => y.c | $args.d)")]
+    [InlineData("a->f(x => x.a ?? x.b->g(y => y.c ?? x.d))")]
+    [InlineData("a->f([$args.x ?? $args.y, 1])")]
+    [InlineData("a->f({ k: $args.x ?? $args.y, l: 1 })")]
+    [InlineData("a->f($args.x.{ b: c ?? d, e })")]
+    [InlineData("a->f(x => x.{ b: c ?? d | e })")]
+    [InlineData("a->f($args.x ?? $args.y) ?? b")]
+    public void Parse_Should_AcceptOperators_When_ArgumentIsValueSelection(string sourceText)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(sourceText, result);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceCoalesceArgument_When_ArgumentUsesCoalesce()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a->f($args.x ?? $args.y, 1)").Parse();
+
+        // assert
+        var call = Assert.IsType<FunctionCallNode>(node);
+        Assert.Equal(2, call.Arguments.Length);
+        var coalesce = Assert.IsType<CoalesceValueSelectionNode>(call.Arguments[0]);
+        Assert.Equal(["$args.x", "$args.y"], coalesce.Branches.Select(b => b.ToString()));
+        Assert.IsType<IntValueNode>(call.Arguments[1]);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceChoiceBody_When_LambdaBodyUsesPipe()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a->f(x => x.a ?? x.b | x.c, 1)").Parse();
+
+        // assert
+        var call = Assert.IsType<FunctionCallNode>(node);
+        var lambda = Assert.IsType<LambdaNode>(call.Arguments[0]);
+        var choice = Assert.IsType<ChoiceValueSelectionNode>(lambda.Body);
+        Assert.Equal(["x.a ?? x.b", "x.c"], choice.Branches.Select(b => b.ToString()));
+        Assert.IsType<IntValueNode>(call.Arguments[1]);
+    }
+
+    [Theory]
+    [InlineData("a->f($args.x ?? 1)", "Unexpected token: IntValue.")]
+    [InlineData("a->f($args.x ?? y)", "An operand of a function call argument must start with a lambda parameter or `$`.")]
+    [InlineData("a->f($args.x | y)", "An operand of a function call argument must start with a lambda parameter or `$`.")]
+    [InlineData("a->f($args.x ?? { b })", "An operand of a function call argument must start with a lambda parameter or `$`.")]
+    [InlineData("a->f(x => x.b ?? c)", "An operand of a function call argument must start with a lambda parameter or `$`.")]
+    [InlineData("a->f(x => x.b ?? [c])", "Unexpected token: LeftSquareBracket.")]
+    [InlineData("a->f($args.x ?? \"y\")", "Unexpected token: StringValue.")]
+    [InlineData("a->f($args.x ?? $args.y ?? 2)", "Unexpected token: IntValue.")]
+    [InlineData("a->f($args.x, ?? $args.y)", "Unexpected token: QuestionQuestion.")]
+    [InlineData("a->f($args.x, | $args.y)", "Unexpected token: Pipe.")]
+    [InlineData("a->f($args.x ??, $args.y)", "Unexpected token: Comma.")]
+    [InlineData("a->f($args.x |, $args.y)", "Unexpected token: Comma.")]
+    [InlineData("a->f(x => x.b ??, x)", "Unexpected token: Comma.")]
+    [InlineData("a->f($args.x ?? )", "Unexpected token: RightParenthesis.")]
+    [InlineData("a->f($args.x ?? $args.y ??)", "Unexpected token: RightParenthesis.")]
+    [InlineData("a->f($args.x ?? ?? $args.y)", "Unexpected token: QuestionQuestion.")]
+    public void Parse_Should_ThrowSyntaxException_When_ArgumentOperandIsInvalid(
+        string sourceText,
+        string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("a->f($args.x ?? $args.y)", 18)]
+    [InlineData("a->f($args.x | $args.y)", 18)]
+    [InlineData("a->f(x => x.b ?? x.c)", 22)]
+    public void Parse_Should_Succeed_When_ArgumentOperatorNodesAreWithinNodeLimit(
+        string sourceText,
+        int nodeCount)
+    {
+        // arrange
+        var options = new FieldSelectionMapParserOptions(maxAllowedNodes: nodeCount);
+
+        // act
+        var node = new FieldSelectionMapParser(sourceText, options).Parse();
+
+        // assert
+        Assert.Equal(sourceText, node.Print(indented: false));
+    }
+
+    [Theory]
+    [InlineData("a->f($args.x ?? $args.y)", 18)]
+    [InlineData("a->f($args.x | $args.y)", 18)]
+    [InlineData("a->f(x => x.b ?? x.c)", 22)]
+    public void Parse_Should_ThrowSyntaxException_When_ArgumentOperatorNodesExceedNodeLimit(
+        string sourceText,
+        int nodeCount)
+    {
+        // arrange & act
+        void Act()
+        {
+            var options = new FieldSelectionMapParserOptions(maxAllowedNodes: nodeCount - 1);
+            new FieldSelectionMapParser(sourceText, options).Parse();
+        }
+
+        // assert
+        Assert.Equal(
+            $"Source text contains more than {nodeCount - 1} nodes. Parsing aborted.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 }
