@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mocha.Events;
 
 namespace Mocha.Testing;
 
@@ -143,13 +144,28 @@ public sealed class MessageTracker
         }
 
         var completed = false;
+        var returned = false;
         try
         {
-            await TestRunContext.InvokeAsync(scope, action)
-                .AsTask()
-                .WaitAsync(deadline.Token)
-                .ConfigureAwait(false);
+            try
+            {
+                await TestRunContext.InvokeAsync(scope, action)
+                    .AsTask()
+                    .WaitAsync(deadline.Token)
+                    .ConfigureAwait(false);
+            }
+            catch (RemoteErrorException error)
+            {
+                TrackedMessage? failure;
+                lock (_history)
+                {
+                    failure = scope.FirstFailureOf(error.MessageId, from);
+                }
 
+                throw ThrowHelper.RequestFailed(error, failure, Slice(scope, from));
+            }
+
+            returned = true;
             while (true)
             {
                 TrackedMessage? failure;
@@ -197,7 +213,12 @@ public sealed class MessageTracker
                 pending = scope.DescribePending(time.GetUtcNow());
             }
 
-            throw ThrowHelper.RunTimedOut(timeout, pending, Slice(scope, from));
+            throw ThrowHelper.RunTimedOut(
+                timeout,
+                pending,
+                returned,
+                options.Until is not null,
+                Slice(scope, from));
         }
         finally
         {

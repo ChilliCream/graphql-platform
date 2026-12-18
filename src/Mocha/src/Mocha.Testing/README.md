@@ -145,8 +145,12 @@ listed in `run.Scheduled`.
 - The first failure ends the run with a `MessageTrackingException` that names the consumer,
   the error and the timeline. `AllowFailures` lets the run continue through retries and
   returns the failures in `run.Failed`.
-- A run fails after 30 seconds with a description of the work still in flight. Set `Timeout`
-  to change the deadline. The deadline is disabled while a debugger is attached.
+- A request in the action that is answered with a fault ends the run the same way. The
+  `RemoteErrorException` is the inner exception. Catch it in the action to assert on the
+  failure.
+- A run fails after 30 seconds with a description of the work still in flight, or with a note
+  that `Until` is not satisfied when all work has finished. Set `Timeout` to change the
+  deadline. The deadline is disabled while a debugger is attached.
 - `run.Timeline` holds the events of the run in order. `Dispatched`, `Consumed`, `Failed`,
   `Scheduled` and `Unrouted` group them. `Unrouted` lists messages that reached no queue.
 - `ContinueAsync` runs another action in the same run, for example advancing a

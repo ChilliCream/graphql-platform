@@ -67,6 +67,22 @@ internal sealed class CausalScope(MessageTracker tracker)
 
     public TrackedMessage? FirstFailure(int from) => First(_failures, from);
 
+    public TrackedMessage? FirstFailureOf(string? messageId, int from)
+    {
+        if (messageId is not null)
+        {
+            foreach (var index in _failures)
+            {
+                if (index >= from && _events[index].MessageId == messageId)
+                {
+                    return _events[index];
+                }
+            }
+        }
+
+        return null;
+    }
+
     public TrackedMessage? FirstUntracked(int from) => First(_untracked, from);
 
     public ImmutableArray<TrackedMessage> Unrouted(int from, int to)

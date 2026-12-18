@@ -1,4 +1,5 @@
 using System.Text;
+using Mocha.Events;
 
 namespace Mocha.Testing;
 
@@ -108,16 +109,41 @@ internal static partial class ThrowHelper
             TrackingDiagnostics.Format(events.ToArray()),
             failure.Error);
 
+    public static MessageTrackingException RequestFailed(
+        RemoteErrorException error,
+        TrackedMessage? failure,
+        IEnumerable<TrackedMessage> events)
+        => new(
+            "The run failed: "
+                + (failure is null
+                    ? TrackingDiagnostics.Describe(error)
+                    : $"{TrackingDiagnostics.Describe(failure)}: "
+                        + TrackingDiagnostics.Describe(failure.Error!))
+                + ". A request in the action was answered with this fault. To assert on the "
+                + $"failure instead, catch {nameof(RemoteErrorException)} in the action and set "
+                + "TestRunOptions.AllowFailures.",
+            TrackingDiagnostics.Format(events.ToArray()),
+            error);
+
     public static MessageTrackingException RunTimedOut(
         TimeSpan timeout,
         string pending,
+        bool actionReturned,
+        bool hasCondition,
         IEnumerable<TrackedMessage> events)
         => new(
-            $"The run did not complete within {timeout:c}. Still in flight:"
-                + Environment.NewLine
-                + (pending.Length == 0
-                    ? "  (the action itself)" + Environment.NewLine
-                    : pending),
+            $"The run did not complete within {timeout:c}. "
+                + (actionReturned && pending.Length == 0
+                    ? "All observed work has finished"
+                        + (hasCondition
+                            ? ", but TestRunOptions.Until is not satisfied."
+                            : " as the deadline passed.")
+                    : "Still in flight:"
+                        + Environment.NewLine
+                        + (actionReturned
+                            ? string.Empty
+                            : "  (the action itself)" + Environment.NewLine)
+                        + pending),
             TrackingDiagnostics.Format(events.ToArray()));
 
     public static MessageTrackingException RunNeedsCondition(
