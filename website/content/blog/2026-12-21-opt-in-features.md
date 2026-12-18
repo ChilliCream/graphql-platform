@@ -1,5 +1,5 @@
 ---
-date: "2026-09-08"
+date: "2026-12-21"
 title: "Opt-In Features: The Other Half of @deprecated"
 description: "@requiresOptIn lets a GraphQL schema ship a field before it is stable. Learn its origins, how it pairs with @deprecated, and how to use it in Hot Chocolate and Fusion."
 tags:
