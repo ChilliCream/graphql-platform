@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Language;
@@ -36,18 +35,10 @@ public class DateTypeTests
         Assert.Equal(expectedDate, date);
     }
 
-    [Theory]
-    [InlineData("en-US")]
-    [InlineData("en-AU")]
-    [InlineData("en-GB")]
-    [InlineData("de-CH")]
-    [InlineData("de-de")]
-    public void CoerceInputLiteral_DifferentCulture(string cultureName)
+    [CulturedFact(["en-US", "en-AU", "en-GB", "de-CH", "de-DE"])]
+    public void CoerceInputLiteral_DifferentCulture()
     {
         // arrange
-        Thread.CurrentThread.CurrentCulture =
-            CultureInfo.GetCultureInfo(cultureName);
-
         var type = new DateType();
         var literal = new StringValueNode("2018-06-29");
         var expectedDate = new DateOnly(2018, 6, 29);
