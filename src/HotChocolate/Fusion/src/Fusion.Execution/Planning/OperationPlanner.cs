@@ -1976,15 +1976,9 @@ public sealed partial class OperationPlanner
     }
 
     private static IValueNode? GetRequirementDefault(RequiredArgument argument, IValueSelectionNode map)
-        => argument.DefaultValue is { } value && UsesExtendedRequirementSyntax(map) ? value : null;
-
-    private static bool UsesExtendedRequirementSyntax(IFieldSelectionMapSyntaxNode node)
-        => node.Kind is FieldSelectionMapSyntaxKind.FunctionCall
-                or FieldSelectionMapSyntaxKind.Lambda
-                or FieldSelectionMapSyntaxKind.CoalesceValueSelection
-                or FieldSelectionMapSyntaxKind.LiteralValueSelection
-            || node is PathNode { ContextName.Value: "context" }
-            || node.GetNodes().Any(UsesExtendedRequirementSyntax);
+        => argument.DefaultValue is { } value && OperationRequirement.UsesExtendedSyntax(map)
+            ? value
+            : null;
 
     private void PlanFieldWithRequirement(
         FieldRequirementWorkItem workItem,
