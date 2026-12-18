@@ -4,6 +4,7 @@ using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
 using Mocha.Testing;
 using Mocha.Transport.Postgres;
+using Npgsql;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 
@@ -76,7 +77,8 @@ public sealed class TransactionCommitFailureTests(PostgresFixture fixture) : ICl
         Assert.Empty(observed.Consumed);
         var failed = Assert.Single(observed.Failed);
         Assert.Equal(typeof(SeatRequestedHandler), failed.ConsumerType);
-        Assert.NotNull(failed.Error);
+        var commitError = Assert.IsType<PostgresException>(failed.Error);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, commitError.SqlState);
         Assert.Empty(all.Consumed);
         Assert.Single(all.Failed);
     }
