@@ -117,8 +117,8 @@ public abstract class FusionComplexTypeDefinition : IComplexTypeDefinition, IFus
 
     /// <summary>
     /// Gets a value indicating whether this type is an entity type.
-    /// An entity type has lookups that allow it to be resolved independently by source
-    /// schemas, either on the type itself or through an interface or union it belongs to.
+    /// An entity type is shared and has lookups that allow it to be
+    /// resolved independently by source schemas.
     /// </summary>
     public abstract bool IsEntityType { get; }
 
@@ -169,19 +169,6 @@ public abstract class FusionComplexTypeDefinition : IComplexTypeDefinition, IFus
 
         _completed = true;
     }
-
-    /// <summary>
-    /// Marks this type as an entity type if <paramref name="schema"/> has lookups that resolve it.
-    /// </summary>
-    internal void CompleteEntityType(FusionSchemaDefinition schema)
-    {
-        if (schema.GetPossibleLookups(this).Length > 0)
-        {
-            SetEntityFlag();
-        }
-    }
-
-    private protected abstract void SetEntityFlag();
 
     /// <inheritdoc />
     public bool Equals(IType? other) => Equals(other, TypeComparison.Reference);

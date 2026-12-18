@@ -110,9 +110,16 @@ public sealed class FusionInterfaceTypeDefinition(
         {
             _flags |= FusionTypeFlags.Shared;
         }
-    }
 
-    private protected override void SetEntityFlag() => _flags |= FusionTypeFlags.Entity;
+        foreach (var source in sources)
+        {
+            if (source.Lookups.Length > 0)
+            {
+                _flags |= FusionTypeFlags.Entity;
+                break;
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a <see cref="InterfaceTypeDefinitionNode"/> from a

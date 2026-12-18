@@ -151,7 +151,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: c066ef31fb705d1a5984dbde536cd3fa03ef7ec891ba2f98b5aae8bcf1cb6897
+  id: 6cc037e5e13cd530c76fd5eaaa7daf62cd75d4bcd82b18295dc8a0e63f425d84
   operation:
     - document: |
         {
@@ -202,4 +202,4 @@ operationPlan:
         shortHash: 518024b3
         xxHash: 6736169198113937193
       resultSelectionSet: >-
-        { users }
+        { users { id } }

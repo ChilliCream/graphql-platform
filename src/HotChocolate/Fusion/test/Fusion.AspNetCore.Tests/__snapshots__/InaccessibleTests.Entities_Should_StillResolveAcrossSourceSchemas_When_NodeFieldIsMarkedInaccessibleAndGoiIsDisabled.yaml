@@ -140,7 +140,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 80b66724d2c3d26907fdcfd07e575f9737c2b4d3641c86687b83ba189b606fff
+  id: 8f47b0dfa65997dd426194091b219891e9ca1533b12de5dc6885deb7d8826189
   operation:
     - document: |
         {
@@ -174,7 +174,7 @@ operationPlan:
         shortHash: 86e50b59
         xxHash: 7481296915692399038
       resultSelectionSet: >-
-        { reviews }
+        { reviews { body id } }
     - id: 2
       type: Operation
       schema: b

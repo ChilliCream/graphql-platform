@@ -233,7 +233,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 8a9cd62e12500a73a4b241467b15f5c7491cf73c208931042c18d62b6fd1c275
+  id: 77e3dd3865b73d8832b3633e5cfb4fe5b72dad2022a5822d92e89e2ef3f89438
   operation:
     - document: |
         {
@@ -287,7 +287,7 @@ operationPlan:
         shortHash: 82c4bb3a
         xxHash: 1605218674284851859
       resultSelectionSet: >-
-        { users }
+        { users { id } }
     - id: 3
       type: Operation
       schema: C

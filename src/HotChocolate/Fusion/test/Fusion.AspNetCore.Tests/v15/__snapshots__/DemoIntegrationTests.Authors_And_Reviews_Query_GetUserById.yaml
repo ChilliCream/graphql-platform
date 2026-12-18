@@ -94,7 +94,7 @@ sourceSchemas:
         id: ID!
       }
 operationPlan:
-  id: 9bc159d0f5f4ad808b0f384c14fb91cf97630a52a0e1c95097f90dfa8725de1d
+  id: deeca47fd1b1b36f4e1ac76b6a5c7b050e07f09732185094c025670bb2f35ee3
   operation:
     - document: |
         query GetUser {
@@ -126,4 +126,4 @@ operationPlan:
         shortHash: b62b59b0
         xxHash: 5844137195733769004
       resultSelectionSet: >-
-        { userById }
+        { userById { id } }
