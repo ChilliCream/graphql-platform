@@ -141,9 +141,9 @@ internal sealed class ApolloMappingConverter(
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
         {
-            var anonymous = ConvertPath(item.Path, type, scope);
+            // The path converts the object this call returns, so it keeps its ordered state.
             _lastObjectIsOrdered = false;
-            return anonymous;
+            return ConvertPath(item.Path, type, scope);
         }
 
         var names = new List<string>();

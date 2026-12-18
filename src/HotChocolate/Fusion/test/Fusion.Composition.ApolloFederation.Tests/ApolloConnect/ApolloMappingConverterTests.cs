@@ -218,6 +218,11 @@ public sealed class ApolloMappingConverterTests
         """
         $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_echo(x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))->fusion__apollo_project(x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("x"))).{  }
         """)]
+    // An ordered object behind a grouped anonymous path orders the enclosing object.
+    [InlineData("{ ...$.d { $({ sky: $.a?, land: 1, sky: 2 }) }, id: 1 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_project(x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) })), $(["sky", "land"])], { id: $(1) })
+        """)]
     public void Convert_Should_PreserveContributionOrder_When_ObjectKeysRepeat(
         string source,
         string snapshot)
@@ -721,6 +726,16 @@ public sealed class ApolloMappingConverterTests
     [InlineData("{ ...$->match(['a', { sky: 1, land: 2 }], ['b', { sky: 3 }], ['c', { land: 4 }]) }",
         """
         $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { sky: $(1), land: $(2) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { sky: $(3) } }]->fusion__apollo_ungroup()], ["c", x2 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { land: $(4) } }]->fusion__apollo_ungroup()])).{ sky: $(true)->fusion__apollo_spread_key(0, "sky"), land: $(true)->fusion__apollo_spread_key(0, "land") }
+        """)]
+    // The same holds for a match behind a grouped object.
+    [InlineData("{ ...$({ $->match(['a', { sky: $.a?, land: 1, sky: 2 }]) }), id: 1 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) })]), $(["sky", "land"])], { id: $(1) })
+        """)]
+    // The same holds for a grouped ordered object inside a match arm.
+    [InlineData("{ ...$->match(['a', { $({ sky: $.a?, land: 1, sky: 2 }) }]), id: 1 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) })]), $(["sky", "land"])], { id: $(1) })
         """)]
     public void Convert_Should_PreserveContributionOrder_When_SpreadContainsMatch(
         string source,
