@@ -1,0 +1,148 @@
+title: Lookup_Should_KeepSharedFields_When_NoAbstractLookupCoversTheObject
+request:
+  document: |
+    {
+      article {
+        title
+        description
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "article": {
+          "title": "Article: QXJ0aWNsZTozMzYwMjE1NjA5",
+          "description": null
+        }
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        article: Article @shareable
+      }
+
+      type Article implements Content @key(fields: "id") {
+        id: ID! @shareable
+        title: String
+      }
+
+      interface Content {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_4eb26c73_1 {
+              article {
+                title
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "article": {
+                    "title": "Article: QXJ0aWNsZTozMzYwMjE1NjA5"
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        article: Article @shareable @null
+        contentById(id: ID!): Content @lookup
+      }
+
+      type Article @key(fields: "id") {
+        id: ID! @shareable
+        description: String
+      }
+
+      type Video implements Content @key(fields: "id") {
+        id: ID!
+      }
+
+      interface Content {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_4eb26c73_2 {
+              article {
+                description
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "article": null
+                }
+              }
+operationPlan:
+  id: a1d653e622b7e46069c55ddad82e6ce517e9ee81eeadca8b8c1b8e7e7c5c2df8
+  operation:
+    - document: |
+        {
+          article {
+            title
+            description
+          }
+        }
+      kind: Query
+      id: 2a704dc619904a6076fcca9d350ced5d
+      hash: 4eb26c736fb109f9c717b3ad99e9ca65
+      shortHash: 4eb26c73
+  searchSpace: 2
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_4eb26c73_1
+        kind: Query
+        document: |
+          query Op_4eb26c73_1 {
+            article {
+              title
+            }
+          }
+        hash: d149839ffe71e95a3d71669662fc1094c8547b80c97ced8c8fea523e3bb8ad3f
+        shortHash: d149839f
+        xxHash: 16642184210989464188
+      resultSelectionSet: >-
+        { article { title } }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_4eb26c73_2
+        kind: Query
+        document: |
+          query Op_4eb26c73_2 {
+            article {
+              description
+            }
+          }
+        hash: 8aab32d7f328ff707778cf4bd228a8691ef73de8f7f664aa52d7782c6efb1cfb
+        shortHash: 8aab32d7
+        xxHash: 4540875643358297986
+      resultSelectionSet: >-
+        { article { description } }

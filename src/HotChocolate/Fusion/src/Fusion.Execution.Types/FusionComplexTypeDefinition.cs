@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HotChocolate.Features;
 using HotChocolate.Fusion.Types.Collections;
 using HotChocolate.Fusion.Types.Directives;
@@ -163,10 +164,13 @@ public abstract class FusionComplexTypeDefinition : IComplexTypeDefinition, IFus
         }
     } = FeatureCollection.Empty;
 
-    private protected void Complete()
+    internal ImmutableArray<Lookup> PossibleLookups { get; private set; } = [];
+
+    private protected void Complete(ImmutableArray<Lookup> possibleLookups)
     {
         ThrowHelper.EnsureNotSealed(_completed);
 
+        PossibleLookups = possibleLookups;
         _completed = true;
     }
 
