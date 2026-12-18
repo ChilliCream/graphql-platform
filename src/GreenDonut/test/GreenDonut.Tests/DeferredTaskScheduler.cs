@@ -2,17 +2,11 @@ using System.Collections.Concurrent;
 
 namespace GreenDonut;
 
-/// <summary>
-/// A task scheduler that holds queued tasks until the test runs them.
-/// </summary>
 internal sealed class DeferredTaskScheduler : TaskScheduler
 {
     private readonly ConcurrentQueue<Task> _tasks = new();
     private Task? _inlineTask;
 
-    /// <summary>
-    /// Gets the number of tasks that wait to be run.
-    /// </summary>
     public int PendingCount => _tasks.Count;
 
     /// <summary>

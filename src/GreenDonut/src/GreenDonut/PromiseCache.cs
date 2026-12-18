@@ -137,7 +137,6 @@ public sealed partial class PromiseCache : IPromiseCache
         LookupSource? lookupSource = null;
         if (source is not null && !promise.IsClone)
         {
-            // A value that returns to a cache key type it came from stops propagating.
             if (source.Source?.Contains(key.Type) == true)
             {
                 promise = promise.Clone();
@@ -182,7 +181,6 @@ public sealed partial class PromiseCache : IPromiseCache
                 return winner;
             }
 
-            // This cache does not evict or cancel intercepted entries.
             if (intercepted)
             {
                 (_intercepted ??= []).Add(candidate);

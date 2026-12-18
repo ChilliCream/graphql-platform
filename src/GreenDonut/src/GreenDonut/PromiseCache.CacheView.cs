@@ -2,7 +2,6 @@ namespace GreenDonut;
 
 public sealed partial class PromiseCache
 {
-    // A view changes the cache only while the cache is in the generation the view belongs to.
     private abstract class CacheView(PromiseCache owner, int generation) : IPromiseCache
     {
         protected PromiseCache Owner => owner;
@@ -40,7 +39,6 @@ public sealed partial class PromiseCache
         public void Clear() => owner.Clear(generation);
     }
 
-    // The cache key types that a transformed value was propagated through.
     private sealed class LookupSource(string type, LookupSource? parent)
     {
         public string Type { get; } = type;

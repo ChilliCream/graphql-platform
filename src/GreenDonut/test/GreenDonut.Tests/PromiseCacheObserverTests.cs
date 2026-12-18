@@ -389,7 +389,6 @@ public sealed class PromiseCacheObserverTests
         Assert.Equal(2, store.FetchCount);
     }
 
-    // Evicts the lookup and keeps its source, in a ten-entry cache that holds only those two.
     private static async Task EvictLookupAsync(
         PromiseCache cache,
         DeferredTaskScheduler scheduler,

@@ -150,8 +150,6 @@ internal sealed class PromiseCacheObserver<TKey, TValue, TObservedValue>
         {
             var cacheKey = new PromiseCacheKey(_cacheKeyType, keyValuePair.Value.Key);
             var value = keyValuePair.Value.Value;
-
-            // A clone of the observed value does not notify subscribers again.
             var cloned = IsObservedValue(value, observed);
             cache.TryAdd(cacheKey, Promise<TValue>.Create(value, cloned));
         }

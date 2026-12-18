@@ -83,7 +83,6 @@ public sealed partial class PromiseCache
             return false;
         }
 
-        // Adds the targets to the pending continuation or returns how the caller delivers instead.
         public ReplayAction Join(ImmutableArray<Subscription> targets)
         {
             if (Promise.Task.IsCompleted)
