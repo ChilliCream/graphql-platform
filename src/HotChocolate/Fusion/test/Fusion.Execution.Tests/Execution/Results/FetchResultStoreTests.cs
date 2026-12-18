@@ -438,8 +438,11 @@ public sealed class FetchResultStoreTests : FusionTestBase
         }
     }
 
-    [Fact]
-    public void AddPartialResults_Should_UseFirstReportedError_When_SiblingErrorsDoNotExplainNullData()
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"items":null}""")]
+    public void AddPartialResults_Should_UseFirstReportedError_When_NullHasOnlyDescendantErrors(
+        string data)
     {
         // arrange
         var schema = ComposeSchema(
@@ -455,9 +458,9 @@ public sealed class FetchResultStoreTests : FusionTestBase
         using var store = CreateLiveStore(
             schema,
             "{ items { name } }",
-            """
+            $$"""
             {
-              "data": null,
+              "data": {{data}},
               "errors": [
                 {"message":"first","path":["items",1,"name"]},
                 {"message":"second","path":["items",0,"name"]}
