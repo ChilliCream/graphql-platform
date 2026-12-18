@@ -81,22 +81,7 @@ public readonly partial struct CompositeResultElement
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool MoveNext()
         {
-            var start = _start;
             var end = _end;
-
-            if (_cursor == start)
-            {
-                var first = start + 1;
-                if (first < end)
-                {
-                    _cursor = first;
-                    return true;
-                }
-
-                _cursor = end;
-                return false;
-            }
-
             var next = _cursor + 1;
             if (next < end)
             {
@@ -106,6 +91,17 @@ public readonly partial struct CompositeResultElement
 
             _cursor = end;
             return false;
+        }
+
+        /// <summary>
+        /// Advances to the next element of an array with a known matching length.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal CompositeResultElement NextElement()
+        {
+            _cursor++;
+            Debug.Assert(_cursor < _end, "The lists must have the same size.");
+            return new CompositeResultElement(_document, _cursor);
         }
 
         /// <inheritdoc />

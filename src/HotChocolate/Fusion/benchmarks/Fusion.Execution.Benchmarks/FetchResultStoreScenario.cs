@@ -26,6 +26,18 @@ public enum FetchResultStoreCase
     /// <summary>A single list fetch with leaves, lists and nested objects.</summary>
     FlatRoot,
 
+    /// <summary>Eight populated nullable leaf fields per product.</summary>
+    Leaves,
+
+    /// <summary>The same leaf selections as <see cref="Leaves"/>, all null.</summary>
+    NullLeaves,
+
+    /// <summary>Both sources return a null shared parent with only nullable children.</summary>
+    SharedOptionalNull,
+
+    /// <summary>Both sources return a null shared parent with a required child.</summary>
+    SharedRequiredNull,
+
     /// <summary>A list fetch and a lookup per entity that adds fields and a nested list.</summary>
     LookupBatch,
 
@@ -93,6 +105,7 @@ internal sealed class FetchResultStoreScenario : IDisposable
     private const int MaxRetainedLength = 256;
 
     private static readonly Lazy<FusionSchemaDefinition> s_schema = new(ComposeSchema);
+    internal static FusionSchemaDefinition Schema => s_schema.Value;
 
     private readonly FusionSchemaDefinition _schema;
     private readonly Operation _operation;
@@ -130,6 +143,10 @@ internal sealed class FetchResultStoreScenario : IDisposable
     public static bool IsSuccessCase(FetchResultStoreCase @case)
         => @case
             is FetchResultStoreCase.FlatRoot
+            or FetchResultStoreCase.Leaves
+            or FetchResultStoreCase.NullLeaves
+            or FetchResultStoreCase.SharedOptionalNull
+            or FetchResultStoreCase.SharedRequiredNull
             or FetchResultStoreCase.LookupBatch
             or FetchResultStoreCase.LookupDuplicates
             or FetchResultStoreCase.SharedObjectLookup
@@ -478,7 +495,7 @@ internal sealed class FetchResultStoreScenario : IDisposable
         return [.. fetches];
     }
 
-    private static OperationPlan PlanOperation(FusionSchemaDefinition schema, string operation)
+    internal static OperationPlan PlanOperation(FusionSchemaDefinition schema, string operation)
     {
         const string id = "123456789101112";
         var rewriter = new DocumentRewriter(schema);
@@ -726,6 +743,27 @@ internal sealed class FetchResultStoreScenario : IDisposable
                     + "dimension { height width depth } } }",
                     ErrorHandlingMode.Propagate,
                     [Root(Products, Data(List("products", n, Item(FullProductItem))))]),
+
+                FetchResultStoreCase.Leaves or FetchResultStoreCase.NullLeaves => new(
+                    "{ products { a:description b:description c:description d:description "
+                    + "e:description f:description g:description h:description } }",
+                    ErrorHandlingMode.Propagate,
+                    [
+                        Root(Products, Data(List("products", n, Item(
+                            @case is FetchResultStoreCase.Leaves
+                                ? """{"a":"x","b":"x","c":"x","d":"x","e":"x","f":"x","g":"x","h":"x"}"""
+                                : """{"a":null,"b":null,"c":null,"d":null,"e":null,"f":null,"g":null,"h":null}"""))))
+                    ]),
+
+                FetchResultStoreCase.SharedOptionalNull or FetchResultStoreCase.SharedRequiredNull => new(
+                    @case is FetchResultStoreCase.SharedOptionalNull
+                        ? "{ products { id details { color weight } } }"
+                        : "{ products { id details { material weight } } }",
+                    ErrorHandlingMode.Propagate,
+                    [
+                        Root(Products, Data(List("products", n, Item("""{"id":"p#","details":null}""")))),
+                        Lookup(Reviews, Entity("""{"details":null}"""))
+                    ]),
 
                 FetchResultStoreCase.LookupBatch => new(
                     ProductQuery,

@@ -21,6 +21,17 @@ internal static class ErrorHelper
     private static readonly ImmutableOrderedDictionary<string, object?> s_nonNullViolationExtensions
         = ImmutableOrderedDictionary<string, object?>.Empty.Add("code", ErrorCodes.Execution.NonNullViolation);
 
+    public static IError UnexpectedExecutionError()
+        => ErrorBuilder.New()
+            .SetMessage("Unexpected Execution Error")
+            .Build();
+
+    public static IError SharedListLengthMismatch(Path path)
+        => ErrorBuilder.New()
+            .SetMessage("Cannot merge shared list results with different lengths.")
+            .SetPath(path)
+            .Build();
+
     public static OperationResult EmptyVariableBatch()
         => RequestError(
             ErrorBuilder.New()

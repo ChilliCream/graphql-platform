@@ -601,11 +601,9 @@ public sealed partial class CompositeResultDocument
             MemoryMarshal.Write(RowSpan(cursor), in row);
         }
 
-        // Overwrites an existing row's value payload in place, preserving only its parent pointer
-        // (int 0). Every other packed field is fully rewritten so no stale bits survive from a
-        // prior value written into this slot.
+        // Replaces the value, preserving its parent pointer, and returns the previous token type.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal readonly void ReplacePreserveParent(
+        internal readonly ElementTokenType ReplacePreserveParent(
             Cursor cursor,
             ElementTokenType tokenType,
             int location = 0,
@@ -621,6 +619,9 @@ public sealed partial class CompositeResultDocument
             Debug.Assert((int)flags is >= 0 and <= DbRow.FlagsMask);
 
             ref var row = ref RowRef(cursor);
+
+            ref var sourceAndType = ref Unsafe.Add(ref row, DbRow.SourceAndTypeOffset);
+            var previous = DbRow.ReadTokenType(Unsafe.ReadUnaligned<int>(ref sourceAndType));
 
             // int 1: OperationReferenceId + OperationReferenceType + Flags
             Unsafe.WriteUnaligned(
@@ -638,9 +639,8 @@ public sealed partial class CompositeResultDocument
                 (location != 0 ? location : numberOfRows) & 0x1FFFFFFF);
 
             // int 4: SourceDocumentId + TokenType. int 0 (parent) is intentionally left untouched.
-            Unsafe.WriteUnaligned(
-                ref Unsafe.Add(ref row, DbRow.SourceAndTypeOffset),
-                DbRow.PackSourceAndType(tokenType, sourceDocumentId));
+            Unsafe.WriteUnaligned(ref sourceAndType, DbRow.PackSourceAndType(tokenType, sourceDocumentId));
+            return previous;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

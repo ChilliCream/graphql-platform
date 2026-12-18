@@ -57,7 +57,7 @@ public class FetchResultStoreMergeBenchmark
 
     // BenchmarkDotNet cannot build for the benchmark target framework yet, so every run
     // shares the host process.
-    private sealed class InProcessConfig : ManualConfig
+    internal sealed class InProcessConfig : ManualConfig
     {
         public InProcessConfig()
             => AddJob(

@@ -172,7 +172,7 @@ public sealed class SelectionSet : ISelectionSet
         foreach (var selection in Selections)
         {
             selection.Seal(this);
-            hasOnlyNullableLeafFields &= selection.IsLeaf && !selection.IsNonNull;
+            hasOnlyNullableLeafFields &= selection.IsNullableLeaf;
         }
 
         HasOnlyNullableLeafFields = hasOnlyNullableLeafFields;

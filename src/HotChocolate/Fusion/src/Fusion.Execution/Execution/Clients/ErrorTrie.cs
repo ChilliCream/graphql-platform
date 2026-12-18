@@ -55,6 +55,35 @@ public sealed class ErrorTrie : Dictionary<object, ErrorTrie>
     public IError? Error { get; set; }
 
     /// <summary>
+    /// Gets the first error the source reported at or below this path.
+    /// </summary>
+    internal IError? FindFirstReportedError()
+    {
+        var node = this;
+        while (node.Error is null || node.ErrorIndex != FirstErrorIndex)
+        {
+            ErrorTrie? first = null;
+            foreach (var child in node)
+            {
+                if (child.Value.FirstErrorIndex == FirstErrorIndex)
+                {
+                    first = child.Value;
+                    break;
+                }
+            }
+
+            if (first is null)
+            {
+                return FindFirstError();
+            }
+
+            node = first;
+        }
+
+        return node.Error;
+    }
+
+    /// <summary>
     /// Finds and returns the first error encountered in the trie using depth-first traversal.
     /// </summary>
     public IError? FindFirstError()

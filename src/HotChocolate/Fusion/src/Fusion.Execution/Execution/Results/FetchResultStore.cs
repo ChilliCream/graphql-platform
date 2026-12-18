@@ -39,6 +39,7 @@ internal sealed partial class FetchResultStore : IDisposable
     private const int MaxRetainedForwardedVariableCapacity = 16 * 1024;
     private const int MaxStackAllocPathSegments = 32;
     private const int MaxLinearProducerScanLength = 4;
+    private const int MinAdditionalTargetsForLeafCopy = 2;
 
     /// <summary>
     /// The bytes a leaf key holds in front of every value: the kind marker and the value length.
@@ -781,19 +782,25 @@ AddErrors_Next:
         ErrorTrie? errorTrie,
         ResultSelectionSet resultSelectionSet)
     {
+        if (resultData.IsNullOrInvalidated)
+        {
+            return false;
+        }
+
+        var primary = path.IsRoot ? resultData : GetStartResult(path);
         var additionalTargets = new AdditionalTargets(this, additionalPaths);
 
-        if (additionalTargets.Length > 0 && errorTrie is null && !_valueCompletion.HasPendingSharedNulls)
+        if (additionalTargets.Length >= MinAdditionalTargetsForLeafCopy && errorTrie is null)
         {
             return SaveSafeResultWithLeafCopy(
                 resultData,
-                path,
+                primary,
                 additionalTargets,
                 dataElement,
                 resultSelectionSet);
         }
 
-        if (!SaveSafeResult(resultData, path, dataElement, errorTrie, resultSelectionSet))
+        if (!SaveSafeResult(resultData, primary, dataElement, errorTrie, resultSelectionSet))
         {
             return false;
         }
@@ -806,7 +813,7 @@ AddErrors_Next:
                 continue;
             }
 
-            if (!SaveSafeResult(resultData, additionalTargets, i, dataElement, errorTrie, resultSelectionSet))
+            if (!SaveSafeResult(resultData, additionalTargets[i], dataElement, errorTrie, resultSelectionSet))
             {
                 return false;
             }
@@ -846,7 +853,7 @@ AddErrors_Next:
         var primary = source.GetElement(resultPath.PathCursor);
         var additionalTargets = new AdditionalTargets(this, resultPath.AdditionalPaths);
 
-        if (additionalTargets.Length > 0 && errorTrie is null && !_valueCompletion.HasPendingSharedNulls)
+        if (additionalTargets.Length >= MinAdditionalTargetsForLeafCopy && errorTrie is null)
         {
             return SaveSafeResultWithLeafCopy(
                 resultData,
@@ -866,38 +873,19 @@ AddErrors_Next:
 
         for (var i = 0; i < additionalTargets.Length; i++)
         {
-            if (reportedTargets?.Add(additionalTargets[i].Cursor) == false)
+            var target = additionalTargets[i];
+            if (reportedTargets?.Add(target.Cursor) == false)
             {
                 continue;
             }
 
-            if (!SaveSafeResult(resultData, additionalTargets, i, dataElement, errorTrie, resultSelectionSet))
+            if (!SaveSafeResult(resultData, target, dataElement, errorTrie, resultSelectionSet))
             {
                 return false;
             }
         }
 
         return true;
-    }
-
-    private bool SaveSafeResultWithLeafCopy(
-        CompositeResultElement resultData,
-        CompactPath path,
-        AdditionalTargets additionalTargets,
-        SourceResultElement dataElement,
-        ResultSelectionSet resultSelectionSet)
-    {
-        if (resultData.IsNullOrInvalidated)
-        {
-            return false;
-        }
-
-        return SaveSafeResultWithLeafCopy(
-            resultData,
-            path.IsRoot ? resultData : GetStartResult(path),
-            additionalTargets,
-            dataElement,
-            resultSelectionSet);
     }
 
     /// <summary>
@@ -912,11 +900,6 @@ AddErrors_Next:
         SourceResultElement dataElement,
         ResultSelectionSet resultSelectionSet)
     {
-        if (resultData.IsNullOrInvalidated)
-        {
-            return false;
-        }
-
         var errorCount = _errors?.Count ?? 0;
 
         if (!SaveSafeResult(resultData, primary, dataElement, errorTrie: null, resultSelectionSet))
@@ -931,7 +914,6 @@ AddErrors_Next:
         try
         {
             var canCopy = errorCount == (_errors?.Count ?? 0)
-                && !_valueCompletion.HasPendingSharedNulls
                 && TryCollectLeafValues(primary, dataElement, resultSelectionSet, ref leafCount, out primarySelectionSet);
             var leafValues = _leafValues.AsSpan(0, leafCount);
 
@@ -954,10 +936,6 @@ AddErrors_Next:
                 {
                     return false;
                 }
-
-                // Once a shared null is pending, the remaining targets are completed from the
-                // source data.
-                canCopy &= !_valueCompletion.HasPendingSharedNulls;
             }
 
             return true;
@@ -1157,32 +1135,11 @@ AddErrors_Next:
 
     private bool SaveSafeResult(
         CompositeResultElement resultData,
-        CompactPath path,
-        SourceResultElement dataElement,
-        ErrorTrie? errorTrie,
-        ResultSelectionSet resultSelectionSet)
-    {
-        if (resultData.IsNullOrInvalidated)
-        {
-            return false;
-        }
-
-        var element = path.IsRoot ? resultData : GetStartResult(path);
-        return SaveSafeResult(resultData, element, dataElement, errorTrie, resultSelectionSet);
-    }
-
-    private bool SaveSafeResult(
-        CompositeResultElement resultData,
         CompositeResultElement element,
         SourceResultElement dataElement,
         ErrorTrie? errorTrie,
         ResultSelectionSet resultSelectionSet)
     {
-        if (resultData.IsNullOrInvalidated)
-        {
-            return false;
-        }
-
         Debug.Assert(element.ValueKind is JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined);
 
         if (element.IsNullOrInvalidated)
@@ -1204,22 +1161,6 @@ AddErrors_Next:
 
         resultData.Invalidate();
         return false;
-    }
-
-    private bool SaveSafeResult(
-        CompositeResultElement resultData,
-        AdditionalTargets additionalTargets,
-        int index,
-        SourceResultElement dataElement,
-        ErrorTrie? errorTrie,
-        ResultSelectionSet resultSelectionSet)
-    {
-        if (resultData.IsNullOrInvalidated)
-        {
-            return false;
-        }
-
-        return SaveSafeResult(resultData, additionalTargets[index], dataElement, errorTrie, resultSelectionSet);
     }
 
     public ImmutableArray<VariableValues> CreateVariableValueSets(
@@ -1332,7 +1273,7 @@ AddErrors_Next:
             // Entities are only reused while the result has no errors and the requirements
             // read no context roots.
             if (_errors is { Count: > 0 }
-                || _valueCompletion.HasPendingSharedNulls
+                || _valueCompletion.HasPendingSharedErrors
                 || HasContextRoots(requiredData))
             {
                 return BuildVariableValueSetsUnsafe(
@@ -1921,7 +1862,7 @@ AddErrors_Next:
         }
     }
 
-    private static void EnsureLength<T>(ref T[] buffer, int required, int preservedCount)
+    internal static void EnsureLength<T>(ref T[] buffer, int required, int preservedCount)
     {
         if (required > buffer.Length)
         {
@@ -1932,7 +1873,7 @@ AddErrors_Next:
         }
     }
 
-    private static void ReturnPooled<T>(ref T[] buffer)
+    internal static void ReturnPooled<T>(ref T[] buffer)
     {
         if (buffer.Length > 0)
         {
@@ -4241,37 +4182,7 @@ AddErrors_Next:
     }
 
     private CompositeResultElement GetStartResult(CompactPath path)
-    {
-        var element = _result.Data;
-
-        for (var i = 0; i < path.Length; i++)
-        {
-            var segment = path[i];
-
-            if (element.ValueKind is JsonValueKind.Null)
-            {
-                return element;
-            }
-
-            if (segment >= 0)
-            {
-                if (element.ValueKind is not JsonValueKind.Object)
-                {
-                    throw new InvalidOperationException(
-                        $"The path segment '{segment}' does not exist in the data.");
-                }
-
-                element = element.GetPropertyBySelectionId(segment);
-            }
-            else
-            {
-                var index = ~segment;
-                element = element[index];
-            }
-        }
-
-        return element;
-    }
+        => _result.GetElement(path);
 
     private void InitializeTargetPaths(ImmutableArray<VariableValues> importedValues)
     {
@@ -4470,7 +4381,7 @@ AddErrors_Next:
         _forwardedVariableWriter?.Dispose();
         _pathPool?.Dispose();
         ReleaseVariableValueArrays();
-        _valueCompletion.Clean();
+        _valueCompletion.Dispose();
     }
 
     private void ReturnPathSegmentsUnsafe(ReadOnlySpan<SourceSchemaResult> results)

@@ -16,6 +16,7 @@ internal sealed class ResultSelectionSet
     private const string ResponseNameDirective = "fusion__responseName";
 
     private readonly ResultSelection[] _selections;
+    private readonly bool _hasChildren;
     private readonly ResultFragment[] _fragments;
     private readonly string[] _allResponseNames;
     private readonly SourceResponseNameMapping[]? _sourceResponseNameMappings;
@@ -23,6 +24,7 @@ internal sealed class ResultSelectionSet
     private readonly ConcurrentDictionary<
         IComplexTypeDefinition,
         Dictionary<string, ResultSelectionSet?>>? _selectionsByType;
+    private volatile SharedField? _sharedField;
 
     private ResultSelectionSet(
         ResultSelection[] selections,
@@ -31,6 +33,8 @@ internal sealed class ResultSelectionSet
         SourceResponseNameMapping[]? sourceResponseNameMappings)
     {
         _selections = selections;
+        _hasChildren = selections.Any(static field => field.Child is not null)
+            || fragments.Any(static fragment => fragment.Body._hasChildren);
         _fragments = fragments;
         _selectionsByType = fragments.Length == 0 ? null : new();
         _allResponseNames = allResponseNames;
@@ -88,6 +92,61 @@ internal sealed class ResultSelectionSet
     internal bool UsesDictionaryLookup => _childLookup is not null;
 
     /// <summary>
+    /// Gets the child selections that may require completion after a nullable shared field
+    /// returned null. The parent must have no runtime fragments.
+    /// </summary>
+    internal ResultSelectionSet? GetSharedNullContribution(Selection selection)
+    {
+        var cached = _sharedField;
+        if (cached?.Selection == selection)
+        {
+            return cached.Contribution;
+        }
+
+        var children = TryGetChild(selection.ResponseName);
+        if (children is not null && children.HasOnlyNullableLeafContributions(selection))
+        {
+            children = null;
+        }
+
+        if (cached is null)
+        {
+            _sharedField = new SharedField(selection, children);
+        }
+
+        return children;
+    }
+
+    internal bool HasOnlyNullableLeafContributions(Selection selection)
+    {
+        if (selection.NamedType is not IObjectTypeDefinition objectType
+            || selection.GetSelectionSet(objectType) is not { } fields)
+        {
+            return false;
+        }
+
+        if (fields.HasOnlyNullableLeafFields)
+        {
+            return true;
+        }
+
+        if (selection.Type.Kind is not TypeKind.Object || HasSourceResponseNameMappings)
+        {
+            return false;
+        }
+
+        foreach (var name in ResponseNames)
+        {
+            if (!fields.TryGetSelection(name, out var field) || field.IsInternal || !field.IsNullableLeaf)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Gets the first matching child when the runtime type is unknown.
     /// </summary>
     public ResultSelectionSet? TryGetChild(string responseName)
@@ -112,7 +171,7 @@ internal sealed class ResultSelectionSet
     /// Gets the children selected under a response name by all fragments applicable to the runtime type.
     /// </summary>
     public ResultSelectionSet? TryGetChild(string responseName, IComplexTypeDefinition? objectType)
-        => TryGetSelection(responseName, objectType, out var child) ? child : null;
+        => _hasChildren && TryGetSelection(responseName, objectType, out var child) ? child : null;
 
     internal bool TryGetSelection(
         string responseName,
@@ -671,4 +730,6 @@ internal sealed class ResultSelectionSet
             && namedType is FusionInterfaceTypeDefinition interfaceType
             && interfaceType.Sources.TryGetMember(sourceSchemaName, out var source)
             && source.IsInterfaceObject;
+
+    private sealed record SharedField(Selection Selection, ResultSelectionSet? Contribution);
 }

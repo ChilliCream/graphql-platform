@@ -8,6 +8,26 @@ namespace HotChocolate.Fusion.Text.Json;
 
 public class SourceResultDocumentTests
 {
+    [Theory]
+    [InlineData("""{"na\u006de":42}""")]
+    [InlineData("""{"name":1,"na\u006de":42}""")]
+    [InlineData("""{"name":42,"na\u006dex":1}""")]
+    [InlineData("""{"name":42,"na\u006d\u0065\u0065\u0065\u0065":1}""")]
+    public void TryGetProperty_Should_ReturnLastMatchingValue_When_PropertyNamesAreEscaped(string payload)
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        var json = Encoding.UTF8.GetBytes(payload);
+        using var document = SourceResultDocument.Parse(arena, json, json.Length);
+
+        // act
+        var found = document.Root.TryGetProperty("name"u8, out var property);
+
+        // assert
+        Assert.True(found);
+        Assert.Equal(42, property.GetInt32());
+    }
+
     [Fact]
     public void Parse_Should_NotThrow_When_DisposedAndInputBufferIsNotPooled()
     {

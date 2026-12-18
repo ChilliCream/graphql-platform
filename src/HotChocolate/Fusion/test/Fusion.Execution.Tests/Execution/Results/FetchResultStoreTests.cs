@@ -48,6 +48,241 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
     private static readonly Operation s_snapshotOperation = PlanOperation(s_snapshotSchema, "{ noop }").Operation;
 
+    [Theory]
+    [InlineData("""["items",0]""", "items[0]")]
+    [InlineData("""["items",0,"detail"]""", "items[0].detail")]
+    public void AddPartialResults_Should_ReportOneError_When_ObjectHasBothDataAndAnError(
+        string sourcePath,
+        string expectedPath)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { items: [Item] }
+            type Item { detail: Detail }
+            type Detail { name: String }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = CreateLiveStore(
+            schema,
+            "{ items { detail { name } } }",
+            $$$"""
+            {
+              "data": {"items":[{"detail":{"name":"kept"}}]},
+              "errors": [{"message":"failed","path":{{{sourcePath}}}}]
+            }
+            """,
+            resultArena,
+            sourceArena);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"items":[{"detail":{"name":"kept"}}]}""");
+        var error = Assert.Single(store.Errors!);
+        Assert.Equal(expectedPath, error.Path?.Print());
+        Assert.Equal("failed", error.Message);
+    }
+
+    [Fact]
+    public void AddPartialResults_Should_MatchNames_When_PropertiesAreReorderedOrOmitted()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { first: Int items: [Item] }
+            type Item { a: Int b: Int }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = CreateLiveStore(
+            schema,
+            "{ first items { a b } }",
+            """{"data":{"items":[{"b":2,"a":1},{"b":3},{"a":4,"b":null}],"first":5}}""",
+            resultArena,
+            sourceArena);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot(
+            """{"first":5,"items":[{"a":1,"b":2},{"a":null,"b":3},{"a":4,"b":null}]}""");
+        Assert.Null(store.Errors);
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public void CreateVariableValueSets_Should_ReuseOnlyWithoutErrors_When_SharedNullIsPending(
+        bool hasError,
+        int expectedReuse)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: A
+            type Query { foos: [Foo] bars: [Foo] detail: Detail @shareable }
+            type Foo { key: String name: String }
+            type Detail @shareable { material: String! }
+            """,
+            """
+            # name: B
+            type Query { detail: Detail @shareable }
+            type Detail @shareable { weight: Int }
+            """);
+        var plan = PlanOperation(schema, "{ foos { key name } bars { key name } detail { material weight } }");
+        var node = plan.RootNodes.Cast<OperationExecutionNode>().Single(n => n.SchemaName == "A");
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = new FetchResultStore();
+        store.Initialize(
+            resultArena,
+            schema,
+            DefaultErrorHandler.Default,
+            plan.Operation,
+            ErrorHandlingMode.Propagate,
+            includeFlags: default,
+            deferFlags: default,
+            pathSegmentLocalPoolCapacity: 16);
+        var errors = hasError ? ""","errors":[{"message":"failed","path":["detail"]}]""" : "";
+        var source = CreateSourceSchemaResult(
+            sourceArena,
+            CompactPath.Root,
+            $$"""
+            {
+              "data":{"foos":[{"key":"a"}],"bars":[{"key":"a","name":"kept"}],"detail":null}
+              {{errors}}
+            }
+            """);
+        store.AddPartialResult(SelectionPath.Root, source, node.ResultSelectionSet, hasError);
+        var requirement = new OperationRequirement(
+            "__fusion_1_key",
+            new NamedTypeNode("String"),
+            SelectionPath.Root,
+            new FieldSelectionMapParser("key").Parse(),
+            [],
+            null);
+        var candidates = new EntityReuseCandidateList(
+            [SelectionPath.Root.AppendField("bars")], ["name"], ["key"], []);
+
+        // act
+        var remaining = store.CreateVariableValueSets(
+            [SelectionPath.Root.AppendField("foos")], [], [requirement], candidates, out var reused);
+
+        // assert
+        Assert.Equal(expectedReuse, reused);
+        Assert.Equal(1 - expectedReuse, remaining.Length);
+    }
+
+    [Fact]
+    public void AddPartialResults_Should_UseFirstReportedError_When_SiblingErrorsDoNotExplainNullData()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { items: [Item] }
+            type Item { name: String }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = CreateLiveStore(
+            schema,
+            "{ items { name } }",
+            """
+            {
+              "data": null,
+              "errors": [
+                {"message":"first","path":["items",1,"name"]},
+                {"message":"second","path":["items",0,"name"]}
+              ]
+            }
+            """,
+            resultArena,
+            sourceArena);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"items":null}""");
+        var error = Assert.Single(store.Errors!);
+        Assert.Equal("items", error.Path?.Print());
+        Assert.Equal("first", error.Message);
+    }
+
+    [Theory]
+    [InlineData("AB", false)]
+    [InlineData("BA", false)]
+    [InlineData("AB", true)]
+    [InlineData("BA", true)]
+    public void FinalizeResult_Should_CheckRequiredChildrenOnlyOnPopulatedParents_When_SharedRowsAreNull(
+        string order,
+        bool populateSecond)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: A
+            type Query { rows: [Row] @shareable }
+            type Row @shareable { detail: Detail @shareable }
+            type Detail @shareable { material: String! }
+            """,
+            """
+            # name: B
+            type Query { rows: [Row] @shareable }
+            type Row @shareable { detail: Detail @shareable }
+            type Detail @shareable { weight: Int }
+            """);
+        var plan = PlanOperation(schema, "{ rows { detail { material weight } } }");
+        var nodes = plan.RootNodes.Cast<OperationExecutionNode>().ToDictionary(n => n.SchemaName!);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = new FetchResultStore();
+        store.Initialize(
+            resultArena,
+            schema,
+            DefaultErrorHandler.Default,
+            plan.Operation,
+            ErrorHandlingMode.Propagate,
+            includeFlags: default,
+            deferFlags: default,
+            pathSegmentLocalPoolCapacity: 16);
+
+        // act
+        foreach (var name in order)
+        {
+            var result = CreateSourceSchemaResult(
+                sourceArena,
+                CompactPath.Root,
+                name == 'B' && populateSecond
+                    ? """{"data":{"rows":[{"detail":null},{"detail":{"weight":1}}]}}"""
+                    : """{"data":{"rows":[{"detail":null},{"detail":null}]}}""");
+            store.AddPartialResult(
+                SelectionPath.Root,
+                result,
+                nodes[name.ToString()].ResultSelectionSet,
+                containsErrors: false);
+        }
+
+        store.FinalizeResult(PolicyEvaluationResult.Empty);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"rows":[{"detail":null},{"detail":null}]}""");
+        if (populateSecond)
+        {
+            var error = Assert.Single(store.Errors!);
+            Assert.Equal("HC0018", error.Code);
+            Assert.Equal("rows[1].detail.material", error.Path?.Print());
+        }
+        else
+        {
+            Assert.Null(store.Errors);
+        }
+    }
+
     [Fact]
     public void FinalizeResult_Should_UseCurrentObject_When_ParentWasReplaced()
     {
@@ -5599,11 +5834,12 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
         var payload = Encoding.UTF8.GetBytes(payloadJson);
         var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
+        var result = new SourceSchemaResult(CompactPath.Root, document);
         var added = store.AddPartialResults(
             SelectionPath.Root,
-            [new SourceSchemaResult(CompactPath.Root, document)],
+            [result],
             node.ResultSelectionSet,
-            containsErrors: false);
+            result.HasErrors);
         Assert.True(added);
 
         return store;

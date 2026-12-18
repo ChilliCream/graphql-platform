@@ -141,17 +141,57 @@ public sealed partial class CompositeResultDocument : IDisposable
         return _operation.GetSelectionById(row.OperationReferenceId);
     }
 
+    /// <summary>
+    /// Resolves a path of selection ids and list indices, stopping at the first null.
+    /// </summary>
+    internal CompositeResultElement GetElement(CompactPath path)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var element = Data;
+
+        foreach (var segment in path.Segments)
+        {
+            var cursor = element.Cursor;
+            var row = _metaDb.GetValue(ref cursor);
+
+            if (row.TokenType is ElementTokenType.Null)
+            {
+                return element;
+            }
+
+            if (segment < 0)
+            {
+                element = GetArrayIndexElement(cursor, row, ~segment);
+            }
+            else if (row.TokenType is ElementTokenType.StartObject)
+            {
+                element = GetPropertyBySelectionId(cursor, row, segment);
+            }
+            else
+            {
+                throw ThrowHelper.ResultPathSegmentNotFound(segment);
+            }
+        }
+
+        return element;
+    }
+
     internal CompositeResultElement GetArrayIndexElement(Cursor current, int arrayIndex)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
         var row = _metaDb.GetValue(ref current);
+        return GetArrayIndexElement(current, row, arrayIndex);
+    }
+
+    private CompositeResultElement GetArrayIndexElement(Cursor current, DbRow row, int arrayIndex)
+    {
         CheckExpectedType(ElementTokenType.StartArray, row.TokenType);
 
         if ((uint)arrayIndex >= (uint)row.NumberOfRows)
         {
-            throw new IndexOutOfRangeException(
-                $"Array index {arrayIndex} is out of range for an array of length {row.NumberOfRows}.");
+            throw ThrowHelper.ResultArrayIndexOutOfRange(arrayIndex, row.NumberOfRows);
         }
 
         // first element is at +1 after StartArray
@@ -665,12 +705,12 @@ public sealed partial class CompositeResultDocument : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void AssignCompositeValue(CompositeResultElement target, CompositeResultElement value)
     {
-        TrackValueReplacement(target.Cursor);
         _shapeVersion++;
-        _metaDb.ReplacePreserveParent(
+        var previous = _metaDb.ReplacePreserveParent(
             cursor: target.Cursor,
             tokenType: ElementTokenType.Reference,
             location: value.Cursor.Value);
+        TrackValueReplacement(previous);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -695,37 +735,30 @@ public sealed partial class CompositeResultDocument : IDisposable
         Debug.Assert(IsSourceRegistered(parent), "Expected the source document of the source element to be registered.");
 
         var tokenType = sourceRow.TokenType.ToElementTokenType();
-        TrackValueReplacement(target.Cursor);
 
-        if (tokenType is ElementTokenType.StartObject or ElementTokenType.StartArray)
+        var isContainer = tokenType is ElementTokenType.StartObject or ElementTokenType.StartArray;
+        if (isContainer)
         {
             _shapeVersion++;
-            _metaDb.ReplacePreserveParent(
-                cursor: target.Cursor,
-                tokenType: tokenType,
-                location: sourceCursor.Chunk,
-                sizeOrLength: sourceCursor.Row,
-                sourceDocumentId: parent.Id,
-                flags: ElementFlags.SourceResult);
-            return;
         }
 
-        _metaDb.ReplacePreserveParent(
+        var previous = _metaDb.ReplacePreserveParent(
             cursor: target.Cursor,
             tokenType: tokenType,
-            location: sourceRow.Location,
-            sizeOrLength: sourceRow.SizeOrLength,
+            location: isContainer ? sourceCursor.Chunk : sourceRow.Location,
+            sizeOrLength: isContainer ? sourceCursor.Row : sourceRow.SizeOrLength,
             sourceDocumentId: parent.Id,
             flags: ElementFlags.SourceResult);
+        TrackValueReplacement(previous);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void AssignNullValue(CompositeResultElement target)
     {
-        TrackValueReplacement(target.Cursor);
-        _metaDb.ReplacePreserveParent(
+        var previous = _metaDb.ReplacePreserveParent(
             cursor: target.Cursor,
             tokenType: ElementTokenType.Null);
+        TrackValueReplacement(previous);
     }
 
     /// <summary>
@@ -771,14 +804,14 @@ public sealed partial class CompositeResultDocument : IDisposable
     {
         Debug.Assert(IsAssignableLeafValue(source), "The source row must hold an assignable leaf value.");
 
-        TrackValueReplacement(target);
-        _metaDb.ReplacePreserveParent(
+        var previous = _metaDb.ReplacePreserveParent(
             cursor: target,
             tokenType: source.TokenType,
             location: source.Location,
             sizeOrLength: source.SizeOrLength,
             sourceDocumentId: source.SourceDocumentId,
             flags: source.Flags);
+        TrackValueReplacement(previous);
     }
 
     /// <summary>
@@ -951,10 +984,9 @@ public sealed partial class CompositeResultDocument : IDisposable
         => Array.IndexOf(_sources, source, 0, _sourceCount) >= 0;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void TrackValueReplacement(Cursor target)
+    private void TrackValueReplacement(ElementTokenType previous)
     {
-        if (_metaDb.GetElementTokenType(target, resolveReferences: false)
-            is ElementTokenType.Reference or ElementTokenType.StartObject or ElementTokenType.StartArray)
+        if (previous is ElementTokenType.Reference or ElementTokenType.StartObject or ElementTokenType.StartArray)
         {
             _layoutVersion++;
             _shapeVersion++;

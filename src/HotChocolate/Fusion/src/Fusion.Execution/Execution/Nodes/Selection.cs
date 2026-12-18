@@ -190,6 +190,8 @@ public sealed class Selection : ISelection
     /// <inheritdoc />
     public bool IsLeaf => (_flags & Flags.Leaf) == Flags.Leaf;
 
+    internal bool IsNullableLeaf => (_flags & (Flags.Leaf | Flags.NonNull)) == Flags.Leaf;
+
     /// <inheritdoc />
     public bool IsEnumValue => (_flags & Flags.EnumValue) == Flags.EnumValue;
 
