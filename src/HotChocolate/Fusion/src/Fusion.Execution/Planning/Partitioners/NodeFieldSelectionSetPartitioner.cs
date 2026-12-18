@@ -100,7 +100,7 @@ internal sealed class NodeFieldSelectionSetPartitioner(FusionSchemaDefinition sc
         return new SelectionSetNode(selections);
     }
 
-    private class Context
+    private sealed class Context
     {
         public List<NodeField>? NodeFields { get; set; }
 

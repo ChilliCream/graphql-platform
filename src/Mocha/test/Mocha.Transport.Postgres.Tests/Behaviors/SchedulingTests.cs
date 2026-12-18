@@ -5,7 +5,7 @@ using Npgsql;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class SchedulingTests
+public sealed class SchedulingTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
     private readonly PostgresFixture _fixture;

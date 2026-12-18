@@ -1,6 +1,6 @@
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresTransportConfigurationTests
+public sealed class PostgresTransportConfigurationTests
 {
     [Fact]
     public void DefaultName_Should_BePostgres()

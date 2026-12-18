@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class OperationNotSupportedFieldRuleTests()
+public sealed class OperationNotSupportedFieldRuleTests()
     : DocumentValidatorVisitorTestBase(builder => builder.AddOperationRules())
 {
     [Fact]

@@ -1,6 +1,6 @@
 namespace HotChocolate.Configuration.Validation;
 
-public class InterfaceTypeValidation : TypeValidationTestBase
+public sealed class InterfaceTypeValidation : TypeValidationTestBase
 {
     [Fact]
     public void Fields_With_Two_Underscores_Are_Not_Allowed()

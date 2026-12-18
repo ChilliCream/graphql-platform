@@ -6,7 +6,7 @@ namespace HotChocolate.CostAnalysis;
 /// <summary>
 /// Tests list-size precedence, defaults, and variable values.
 /// </summary>
-public class ListSizeResolverTests
+public sealed class ListSizeResolverTests
 {
     private static readonly IReadOnlyDictionary<string, SlicingArgumentValue> s_noSlicingArguments =
         new Dictionary<string, SlicingArgumentValue>();

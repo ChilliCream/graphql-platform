@@ -1,6 +1,6 @@
 namespace HotChocolate.Language;
 
-public class ErrorTests
+public sealed class ErrorTests
 {
     [Fact]
     public void Missing_EndBrace_For_SelectionSet()

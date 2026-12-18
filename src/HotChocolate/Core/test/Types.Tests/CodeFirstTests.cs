@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate;
 
-public class CodeFirstTests
+public sealed class CodeFirstTests
 {
     [Fact]
     public void InferSchemaWithNonNullRefTypes()

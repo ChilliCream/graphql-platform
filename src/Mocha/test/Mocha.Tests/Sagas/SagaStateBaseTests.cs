@@ -2,7 +2,7 @@ using Mocha.Sagas;
 
 namespace Mocha.Tests;
 
-public class SagaStateBaseTests
+public sealed class SagaStateBaseTests
 {
     [Fact]
     public void SagaStateBase_DefaultConstructor_Should_InitializeWithDefaultValues_When_Created()

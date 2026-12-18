@@ -7,7 +7,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class ObjectFieldDescriptorTests : DescriptorTestBase
+public sealed class ObjectFieldDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void SetGenericType()

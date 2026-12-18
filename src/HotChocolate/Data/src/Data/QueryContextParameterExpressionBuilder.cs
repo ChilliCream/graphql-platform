@@ -89,5 +89,5 @@ internal sealed class QueryContextParameterExpressionBuilder()
             sortContext?.AsSortDefinition<T>());
     }
 
-    private record FactoryCacheEntry(MethodInfo FactoryMethod, Expression? Factory = null);
+    private sealed record FactoryCacheEntry(MethodInfo FactoryMethod, Expression? Factory = null);
 }

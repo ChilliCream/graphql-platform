@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Integration.Spec;
 
-public class MutationTests
+public sealed class MutationTests
 {
     [Fact]
     public async Task Ensure_Mutations_Are_Executed_Serially()

@@ -7,7 +7,7 @@ namespace Mocha.Transport.InMemory.Tests.Descriptors;
 /// Verifies the delivery behavior and endpoint materialization of the unified
 /// <c>t.Queue(name)</c> API on the in-memory transport.
 /// </summary>
-public class InMemoryUnifiedQueueTests
+public sealed class InMemoryUnifiedQueueTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

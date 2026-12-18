@@ -5,7 +5,7 @@ using OperationRequestBuilder = HotChocolate.Execution.OperationRequestBuilder;
 
 namespace HotChocolate.Types;
 
-public class InputObjectTypeAttributeTests
+public sealed class InputObjectTypeAttributeTests
 {
     [Fact]
     public void Change_Field_Name_With_Attribute()

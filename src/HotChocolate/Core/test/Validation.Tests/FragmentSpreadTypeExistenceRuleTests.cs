@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class FragmentSpreadTypeExistenceRuleTests
+public sealed class FragmentSpreadTypeExistenceRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FragmentSpreadTypeExistenceRuleTests()

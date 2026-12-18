@@ -8,7 +8,7 @@ namespace Mocha.Tests.MessageTypes;
 /// covering the deterministic routing rules defined in W3: flagged default, sole transport,
 /// first transport fallback, and scheme-qualified destination.
 /// </summary>
-public class MessageRouterTransportSelectionTests
+public sealed class MessageRouterTransportSelectionTests
 {
     [Fact]
     public void GetEndpoint_Should_RouteToFlaggedTransport_When_OneIsDefaultTransport()

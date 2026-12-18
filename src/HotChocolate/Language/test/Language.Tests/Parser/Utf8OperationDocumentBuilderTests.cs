@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace HotChocolate.Language;
 
-public class Utf8OperationDocumentBuilderTests
+public sealed class Utf8OperationDocumentBuilderTests
 {
     [Fact]
     public void Complete_Should_EmitBatchedOperation_When_TwoItemsShareOneDocument()

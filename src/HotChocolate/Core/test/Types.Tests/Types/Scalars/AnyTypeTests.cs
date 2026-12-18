@@ -10,7 +10,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Types;
 
-public class AnyTypeTests
+public sealed class AnyTypeTests
 {
     [Fact]
     public async Task Output_Return_Object()

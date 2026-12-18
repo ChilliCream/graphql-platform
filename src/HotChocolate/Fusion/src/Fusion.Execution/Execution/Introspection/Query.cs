@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution.Introspection;
 
-internal class Query : ITypeResolverInterceptor
+internal sealed class Query : ITypeResolverInterceptor
 {
     private readonly bool _enableSemanticIntrospection;
 

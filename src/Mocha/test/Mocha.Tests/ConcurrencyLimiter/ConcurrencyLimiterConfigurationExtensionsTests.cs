@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class ConcurrencyLimiterConfigurationExtensionsTests
+public sealed class ConcurrencyLimiterConfigurationExtensionsTests
 {
     [Fact]
     public async Task AddConcurrencyLimiter_Should_ConfigureMiddleware_When_CalledOnHost()

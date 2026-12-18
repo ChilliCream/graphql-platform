@@ -15,7 +15,7 @@ using Xunit.Sdk;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class FusionHttpEndpointIntegrationTests : HttpEndpointIntegrationTestBase
+public sealed class FusionHttpEndpointIntegrationTests : HttpEndpointIntegrationTestBase
 {
     private TestServer _subgraph = null!;
     private DocumentNode _compositeSchema = null!;

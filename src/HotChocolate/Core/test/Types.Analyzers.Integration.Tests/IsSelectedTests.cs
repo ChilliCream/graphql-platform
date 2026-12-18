@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class IsSelectedTests
+public sealed class IsSelectedTests
 {
     [Fact]
     public async Task BuildSchemaAsync_Should_RejectInvalidIsSelectedPattern_When_ResolverIsSourceGenerated()

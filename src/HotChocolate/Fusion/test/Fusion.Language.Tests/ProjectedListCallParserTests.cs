@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Language;
 
-public class ProjectedListCallParserTests
+public sealed class ProjectedListCallParserTests
 {
     [Fact]
     public void Parse_Should_UseWholeListAsReceiver_When_ArrowFollowsPathProjection()

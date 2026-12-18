@@ -3,7 +3,7 @@ using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilterVisitorBooleanTests
+public sealed class QueryableFilterVisitorBooleanTests
 {
     private static readonly Foo[] s_fooEntities =
     [

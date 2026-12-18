@@ -1,6 +1,6 @@
 namespace HotChocolate.Language;
 
-public class ParserOptionsTests
+public sealed class ParserOptionsTests
 {
     [Fact]
     public void Constructor_Should_UseTheGivenExperimentalOptions_When_ExperimentalIsProvided()

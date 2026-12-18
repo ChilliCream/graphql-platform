@@ -8,7 +8,7 @@ using static HotChocolate.Language.Utf8GraphQLParser;
 
 namespace HotChocolate.ApolloFederation;
 
-public class FieldSetTypeTests
+public sealed class FieldSetTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()

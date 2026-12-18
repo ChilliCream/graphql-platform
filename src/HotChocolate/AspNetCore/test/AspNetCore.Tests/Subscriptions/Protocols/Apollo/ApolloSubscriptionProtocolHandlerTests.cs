@@ -7,7 +7,7 @@ using Moq;
 
 namespace HotChocolate.AspNetCore.Subscriptions.Protocols.Apollo;
 
-public class ApolloSubscriptionProtocolHandlerTests
+public sealed class ApolloSubscriptionProtocolHandlerTests
 {
     [Fact]
     public async Task OnReceiveAsync_Should_DisposeRequest_When_StartIdIsNotUnique()

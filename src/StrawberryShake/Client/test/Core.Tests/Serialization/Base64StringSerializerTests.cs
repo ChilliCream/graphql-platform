@@ -1,6 +1,6 @@
 namespace StrawberryShake.Serialization;
 
-public class Base64StringSerializerTests
+public sealed class Base64StringSerializerTests
 {
     private Base64StringSerializer Serializer { get; } = new();
 

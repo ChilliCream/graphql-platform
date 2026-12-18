@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Features;
 
-public class FeatureCollectionTests
+public sealed class FeatureCollectionTests
 {
     [Fact]
     public void AddedInterfaceIsReturned()
