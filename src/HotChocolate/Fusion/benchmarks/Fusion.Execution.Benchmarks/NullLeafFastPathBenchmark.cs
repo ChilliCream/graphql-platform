@@ -18,8 +18,36 @@ using Microsoft.Extensions.ObjectPool;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
-/// Compares two isolated implementations of nullable leaf completion.
-/// <see cref="FetchResultStoreMergeBenchmark"/> measures the production merge and finalization.
+/// <para>
+/// Measures the merge-loop cost of source properties whose JSON value is null.
+/// </para>
+/// <para>
+/// The scalar fast path of the four BuildResult/TryCompleteObjectValue property loops
+/// (ValueCompletion.cs lines 129, 182, 1218 and 1264) only covers String, Number, True
+/// and False (ValueCompletionExtensions.IsScalarValue, lines 1477-1479), so a null-valued
+/// property always takes the slow route: a <c>ResultSelectionSet.TryGetChild</c> response
+/// name lookup (lines 147, 200, 1236, 1282) whose result the null path never consumes,
+/// then a non-inlined <c>TryCompleteValue</c> call whose null handling (lines 808-872)
+/// ends in a single <c>SetNullValue</c> or, for value-type named types, no write at all.
+/// </para>
+/// <para>
+/// The candidate widens the fast-path kind test from String..False to String..Null
+/// (still one range compare, the kinds are contiguous) and handles null inside the
+/// fast path: nullable selections get a direct <c>SetNullValue</c> (or, for value-type
+/// named types, no write), reproducing the errorTrie-null null semantics of
+/// TryCompleteValue exactly, while IsNonNull nulls fall through to the
+/// error-generating slow path. An earlier variant that added a separate null branch
+/// after the scalar fast path regressed the all-scalar shape by 4-6%; folding the
+/// test into the existing range check is the redesign. The baseline drives the real
+/// <c>ResultSelectionSet.TryGetChild</c> plus a byte-faithful local copy of the
+/// TryCompleteValue null branches; every other operation in both loops (property lookup,
+/// snapshot, scalar completion) is the same real product internal on both sides.
+/// </para>
+/// <para>
+/// Shapes: AllNull (every property null, isolates the per-null saving), Half (2 of 4
+/// null on a PageInfo-like set), Mixed (1 of 4 null on the productById set), and Dense
+/// (0 nulls, the regression gate for the added branch).
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]
@@ -572,7 +600,7 @@ public class NullLeafFastPathBenchmark : FusionBenchmarkBase
 
                 if (!selection.IsNonNull)
                 {
-                    if (!selection.CanMergeFieldResults)
+                    if (!selection.IsValueTypeNamedType)
                     {
                         resultField.SetNullValue();
                     }
@@ -634,7 +662,7 @@ public class NullLeafFastPathBenchmark : FusionBenchmarkBase
         // lines 838-872
         if (isNullOrUndefined)
         {
-            if (sourceValueKind is JsonValueKind.Null && selection.CanMergeFieldResults)
+            if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
             {
                 if (errorTrie?.FindFirstError() is { } && resultSelectionSet is not null)
                 {

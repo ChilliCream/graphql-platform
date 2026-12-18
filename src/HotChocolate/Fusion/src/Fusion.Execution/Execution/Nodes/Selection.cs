@@ -229,6 +229,11 @@ public sealed class Selection : ISelection
     internal TypeKind UnwrappedKind => _unwrappedKind;
 
     /// <summary>
+    /// Gets whether the named return type is a shared value type.
+    /// </summary>
+    internal bool IsValueTypeNamedType => _namedType.IsSharedValueType();
+
+    /// <summary>
     /// Gets whether multiple source schemas can contribute to the field value.
     /// </summary>
     internal bool CanMergeFieldResults
