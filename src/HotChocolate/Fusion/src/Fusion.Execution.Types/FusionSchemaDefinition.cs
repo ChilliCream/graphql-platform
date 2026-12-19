@@ -803,6 +803,8 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         }
     }
 
+    internal ulong[][] AbstractTypeMemberships { get; private set; } = [];
+
     internal void Seal()
     {
         if (_sealed)
@@ -810,10 +812,121 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
             return;
         }
 
+        AbstractTypeMemberships = CompileAbstractTypeMemberships();
         _sealed = true;
         _features = _features.ToReadOnly();
         _unionTypes = [.. Types.AsEnumerable(allowInaccessibleFields: true)
             .OfType<FusionUnionTypeDefinition>()];
+    }
+
+    private ulong[][] CompileAbstractTypeMemberships()
+    {
+        var count = 0;
+        var types = Types.AsEnumerable(allowInaccessibleFields: true);
+        foreach (var type in types)
+        {
+            switch (type)
+            {
+                case FusionInterfaceTypeDefinition contract:
+                    contract.AbstractTypeIndex = count++;
+                    break;
+
+                case FusionUnionTypeDefinition union:
+                    union.AbstractTypeIndex = count++;
+                    break;
+            }
+        }
+
+        if (count == 0)
+        {
+            return [];
+        }
+
+        var wordCount = (count + 63) >> 6;
+        Dictionary<FusionObjectTypeDefinition, ulong[]>? unions = null;
+        foreach (var type in types)
+        {
+            if (type is FusionUnionTypeDefinition union)
+            {
+                var index = union.AbstractTypeIndex;
+                foreach (var member in union.Types.AsEnumerable(allowInaccessibleTypes: true))
+                {
+                    unions ??= [with(ReferenceEqualityComparer.Instance)];
+                    if (!unions.TryGetValue(member, out var bits))
+                    {
+                        bits = new ulong[wordCount];
+                        unions.Add(member, bits);
+                    }
+
+                    bits[index >> 6] |= 1UL << index;
+                }
+            }
+        }
+
+        var memberships = new Dictionary<ulong[], int>(MembershipComparer.Instance);
+        var buffer = new ulong[wordCount];
+        foreach (var type in types)
+        {
+            if (type is not FusionComplexTypeDefinition complex)
+            {
+                continue;
+            }
+
+            if (unions is not null
+                && complex is FusionObjectTypeDefinition obj
+                && unions.TryGetValue(obj, out var unionBits))
+            {
+                unionBits.CopyTo(buffer, 0);
+            }
+
+            // Opaque interface values also match their own type condition.
+            if (complex is FusionInterfaceTypeDefinition contract)
+            {
+                var index = contract.AbstractTypeIndex;
+                buffer[index >> 6] |= 1UL << index;
+            }
+
+            for (var i = 0; i < complex.Implements.Count; i++)
+            {
+                var index = complex.Implements[i].AbstractTypeIndex;
+                buffer[index >> 6] |= 1UL << index;
+            }
+
+            if (!memberships.TryGetValue(buffer, out var id))
+            {
+                id = memberships.Count;
+                memberships.Add((ulong[])buffer.Clone(), id);
+            }
+
+            complex.AbstractTypeMembershipId = id;
+            Array.Clear(buffer);
+        }
+
+        var result = new ulong[memberships.Count][];
+        foreach (var (bits, id) in memberships)
+        {
+            result[id] = bits;
+        }
+
+        return result;
+    }
+
+    private sealed class MembershipComparer : IEqualityComparer<ulong[]>
+    {
+        public static readonly MembershipComparer Instance = new();
+
+        public bool Equals(ulong[]? x, ulong[]? y) => x.AsSpan().SequenceEqual(y);
+
+        public int GetHashCode(ulong[] bits)
+        {
+            var hash = new HashCode();
+            foreach (var word in bits)
+            {
+                hash.Add(word);
+            }
+
+            return hash.ToHashCode();
+        }
     }
 
     [MemberNotNull(nameof(_plannerTopologyCache))]

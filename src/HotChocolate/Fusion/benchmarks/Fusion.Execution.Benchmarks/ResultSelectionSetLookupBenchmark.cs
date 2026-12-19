@@ -64,7 +64,8 @@ public class ResultSelectionSetLookupBenchmark : FusionBenchmarkBase
         }
         """;
 
-    // 12 direct fields, no fragments. Produces a LargeResultSelectionSet (dictionary).
+    // 12 direct fields with 3 children, no fragments. The product lookup scans its
+    // 3 children, the flattened variant uses a dictionary.
     private const string LargeSource =
         """
         {
@@ -135,10 +136,10 @@ public class ResultSelectionSetLookupBenchmark : FusionBenchmarkBase
                 "The 4-field shape no longer uses a linear scan.");
         }
 
-        if (!largeProduct.UsesDictionaryLookup)
+        if (largeProduct.UsesDictionaryLookup)
         {
             throw new InvalidOperationException(
-                "The 12-field shape no longer uses a dictionary lookup.");
+                "The 12-field shape no longer uses a linear scan for its 3 children.");
         }
 
         var smallFlat = FlatResultSelectionSet.Create(smallNode, schema);

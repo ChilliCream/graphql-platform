@@ -18,6 +18,8 @@ public abstract class FusionComplexTypeDefinition : IComplexTypeDefinition, IFus
     private FusionInterfaceTypeDefinitionCollection _implements = null!;
     private bool _completed;
 
+    internal int AbstractTypeMembershipId { get; set; }
+
     protected FusionComplexTypeDefinition(
         string name,
         string? description,
