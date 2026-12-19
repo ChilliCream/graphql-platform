@@ -77,3 +77,15 @@ These fields now have a field cost of `10` per selection, where 16.7 charged `1`
 - Fields with a resolver that an application's own `TypeInterceptor` adds.
 
 An operation whose field cost was close to `MaxFieldCost` can now exceed it and be rejected with the error code `HC0047`. [Raise `MaxFieldCost`](../security/cost-analysis.md#adjust-maxfieldcost-and-maxtypecost) if such operations must still run. To keep a lower cost for a field that your own interceptor adds, give the field an explicit `@cost` directive, which the cost analyzer does not replace.
+
+# Changes in patch releases
+
+## 16.8.3
+
+### Latitude and Longitude scalars use the invariant culture
+
+The `Latitude` and `Longitude` scalars parse and format numbers with the invariant culture. Before 16.8.3, they used the server's culture, so a server with a decimal comma, such as `de-DE`, misread input and wrote output like `51° 30' 28,8" N`. Update clients that expect a decimal comma.
+
+### Latitude and Longitude scalars read back what they write
+
+The `Latitude` and `Longitude` scalars write every value in a form they accept as input, accept latitude `±90` and longitude `±180`, and read a lowercase `s` or `w` as a negative value. Before 16.8.3, values between `-1` and `0` and seconds that rounded up to `60` were written in forms the scalars rejected, the limits were rejected, and a lowercase `s` or `w` read as positive. Update clients that depend on the previous output.
