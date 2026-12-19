@@ -25,7 +25,7 @@ public sealed class ConnectSchemaTranslatorTests
         """;
 
     [Fact]
-    public void Translate_Should_Compose_FieldConnectorWithThis()
+    public void Translate_Should_BindThisToArgument_When_FieldConnectorReadsThis()
     {
         // arrange
         const string schema =
@@ -40,19 +40,57 @@ public sealed class ConnectSchemaTranslatorTests
             """;
 
         // act
-        var output = Compose(Links + schema);
+        var output = ComposeCompact(Links + schema);
 
         // assert
-        Assert.Contains(
+        output.MatchInlineSnapshot(
             """
-            route: "https://example.com/users/{$args.fusion__id->fusion__apollo_template()}/name"
-            """,
-            output);
-        Assert.Contains("""requirements: [{ argument: "fusion__id", map: "id" }]""", output);
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__type(schema: USERS_USER_NAME_0) {
+              user: User
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__http(
+                  schema: USERS_QUERY_USER_0
+                  method: "GET"
+                  route: "https://example.com/user{$(\"\")->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\") }"
+                )
+            }
+
+            type User
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__type(schema: USERS_USER_NAME_0)
+              @fusion__lookup(
+                schema: USERS_USER_NAME_0
+                key: "id"
+                field: "fusion__lookup_userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID!
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__field(schema: USERS_USER_NAME_0)
+              name: String
+                @fusion__field(schema: USERS_USER_NAME_0)
+                @fusion__http(
+                  schema: USERS_USER_NAME_0
+                  method: "GET"
+                  route: "https://example.com/users/{$args.fusion__id->fusion__apollo_template()}/name"
+                  selection: "$(true)->fusion__apollo_root()"
+                  requirements: [{ argument: "fusion__id", map: "id" }]
+                )
+            }
+            """);
     }
 
     [Fact]
-    public void Translate_Should_Compose_EntityTrueLookup()
+    public void Translate_Should_GenerateLookup_When_ConnectorIsMarkedAsEntity()
     {
         // arrange
         const string schema =
@@ -68,19 +106,44 @@ public sealed class ConnectSchemaTranslatorTests
             """;
 
         // act
-        var output = Compose(Links + schema);
+        var output = ComposeCompact(Links + schema);
 
         // assert
-        Assert.Contains(
+        output.MatchInlineSnapshot(
             """
-            route: "https://example.com/users/{$args.key->fusion__apollo_template()}"
-            """,
-            output);
-        Assert.Contains("""map: ["id"]""", output);
+            schema {
+              query: Query
+            }
+
+            type Query @fusion__type(schema: USERS_QUERY_USER_0) {
+              user(key: ID! @fusion__inputField(schema: USERS_QUERY_USER_0)): User
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__http(
+                  schema: USERS_QUERY_USER_0
+                  method: "GET"
+                  route: "https://example.com/users/{$args.key->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"key\"), name: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"name\") }"
+                )
+            }
+
+            type User
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__lookup(
+                schema: USERS_QUERY_USER_0
+                key: "id"
+                field: "user(key: ID!): User"
+                map: ["id"]
+                path: null
+                internal: false
+              ) {
+              id: ID! @fusion__field(schema: USERS_QUERY_USER_0)
+              name: String @fusion__field(schema: USERS_QUERY_USER_0)
+            }
+            """);
     }
 
     [Fact]
-    public void Translate_Should_Compose_TypeLevelConnector()
+    public void Translate_Should_GenerateInternalLookup_When_ConnectorIsOnObjectType()
     {
         // arrange
         const string schema =
@@ -95,19 +158,55 @@ public sealed class ConnectSchemaTranslatorTests
             """;
 
         // act
-        var output = Compose(Links + schema);
+        var output = ComposeCompact(Links + schema);
 
         // assert
-        Assert.Contains(
+        output.MatchInlineSnapshot(
             """
-            route: "https://example.com/users/{$args.fusion__id->fusion__apollo_template()}"
-            """,
-            output);
-        Assert.Contains("fusion__lookup_User_0", output);
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+              @fusion__type(schema: USERS_QUERY_USER_0) {
+              user: User
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__http(
+                  schema: USERS_QUERY_USER_0
+                  method: "GET"
+                  route: "https://example.com/user{$(\"\")->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\") }"
+                )
+            }
+
+            type User
+              @fusion__type(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__http(
+                schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0
+                method: "GET"
+                route: "https://example.com/users/{$args.fusion__id->fusion__apollo_template()}"
+                selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\"), name: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"name\") }"
+              )
+              @fusion__lookup(
+                schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0
+                key: "id"
+                field: "fusion__lookup_User_0(fusion__id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID!
+                @fusion__field(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+                @fusion__field(schema: USERS_QUERY_USER_0)
+              name: String @fusion__field(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+            }
+            """);
     }
 
     [Fact]
-    public void Translate_Should_Compose_TypeLevelBatchConnector()
+    public void Translate_Should_GenerateBatchLookup_When_ObjectTypeConnectorReadsBatch()
     {
         // arrange
         const string schema =
@@ -123,19 +222,64 @@ public sealed class ConnectSchemaTranslatorTests
             """;
 
         // act
-        var output = Compose(Links + schema);
+        var output = ComposeCompact(Links + schema);
 
         // assert
-        Assert.Contains(
+        output.MatchInlineSnapshot(
             """
-            batchArgument: "batch"
-            """,
-            output);
-        Assert.Contains("batchMaxSize: 10", output);
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+              @fusion__type(schema: USERS_QUERY_USER_0) {
+              user: User
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__http(
+                  schema: USERS_QUERY_USER_0
+                  method: "GET"
+                  route: "https://example.com/user{$(\"\")->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\") }"
+                )
+            }
+
+            type User
+              @fusion__type(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__http(
+                schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0
+                method: "POST"
+                route: "https://example.com/users{$(\"\")->fusion__apollo_template()}"
+                body: "$args.batch->fusion__apollo_prop(\"id\")"
+                selection: "[{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\"), name: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"name\") }]"
+                batchArgument: "batch"
+                batchMaxSize: 10
+                batchKey: "{ id }"
+              )
+              @fusion__lookup(
+                schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0
+                key: "id"
+                field: "fusion__lookup_fusion__lookup_User_0(batch: fusion__lookup_User_0_key!): User"
+                map: ["{ id }"]
+                path: null
+                internal: true
+              ) {
+              id: ID!
+                @fusion__field(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+                @fusion__field(schema: USERS_QUERY_USER_0)
+              name: String @fusion__field(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+            }
+
+            input fusion__lookup_User_0_key
+              @fusion__type(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0) {
+              id: ID! @fusion__inputField(schema: USERS_QUERY_FUSION_LOOKUP_USER_0_0)
+            }
+            """);
     }
 
     [Fact]
-    public void Translate_Should_Compose_RequestlessConnector()
+    public void Translate_Should_EmitMap_When_ConnectorHasNoHttp()
     {
         // arrange
         const string schema =
@@ -150,15 +294,51 @@ public sealed class ConnectSchemaTranslatorTests
             """;
 
         // act
-        var output = Compose(Links + schema);
+        var output = ComposeCompact(Links + schema);
 
         // assert
-        Assert.Contains("@fusion__map(", output);
-        Assert.Contains(
+        output.MatchInlineSnapshot(
             """
-            selection: "$args.fusion__id"
-            """,
-            output);
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__type(schema: USERS_USER_LABEL_0) {
+              user: User
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__http(
+                  schema: USERS_QUERY_USER_0
+                  method: "GET"
+                  route: "https://example.com/user{$(\"\")->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\") }"
+                )
+            }
+
+            type User
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__type(schema: USERS_USER_LABEL_0)
+              @fusion__lookup(
+                schema: USERS_USER_LABEL_0
+                key: "id"
+                field: "fusion__lookup_userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID!
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__field(schema: USERS_USER_LABEL_0)
+              label: String
+                @fusion__field(schema: USERS_USER_LABEL_0)
+                @fusion__map(
+                  schema: USERS_USER_LABEL_0
+                  selection: "$args.fusion__id"
+                  requirements: [{ argument: "fusion__id", map: "id" }]
+                )
+            }
+            """);
     }
 
     [Theory]
@@ -185,7 +365,7 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Contains("@fusion__http(", output);
+        Assert.Equal(["@fusion__http("], ReadLines(output, "@fusion__http("));
         Assert.Equal(fields.Split(' '), GetFields(output, "User"));
     }
 
@@ -205,7 +385,7 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Contains(label, output);
+        Assert.Equal(label, Assert.Single(ReadLines(output, "label: \"")));
     }
 
     [Theory]
@@ -276,9 +456,11 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Contains("""
+        Assert.Equal(
+            """
             route: "https://example.com/value{$(\"\")->fusion__apollo_template()}"
-            """, output);
+            """,
+            Assert.Single(ReadLines(output, "route: \"")));
     }
 
     [Theory]
@@ -467,24 +649,31 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Contains(
+        Assert.Equal(
             """
             fusion__config_users_crm: fusion__Any @fusion__inaccessible @fusion__from_settings(path: "$.sourceSchemas.crm.config")
             """,
-            output);
-        Assert.Contains("""fusion__env_TENANT: String @fusion__from_environment_variable(name: "TENANT")""", output);
-        Assert.Contains(
+            Assert.Single(ReadLines(output, "fusion__config_users_crm:")));
+        Assert.Equal(
+            """
+            fusion__env_TENANT: String @fusion__from_environment_variable(name: "TENANT")
+            """,
+            Assert.Single(ReadLines(output, "fusion__env_TENANT:")));
+        Assert.Equal(
             """
             fusion__context: fusion__Any @fusion__inaccessible @fusion__from_router_context(path: "$")
             """,
-            output);
-        Assert.Contains(
+            Assert.Single(ReadLines(output, "fusion__context:")));
+        Assert.Equal(
             """
             pathSegments: "$context.fusion__config_users_crm->fusion__apollo_prop(\"prefix\")"
-            """, output);
-        Assert.Contains("""
+            """,
+            Assert.Single(ReadLines(output, "pathSegments: \"")));
+        Assert.Equal(
+            """
             route: "/{$context.fusion__config_users_crm->fusion__apollo_prop(\"paths\")->fusion__apollo_prop(\"user\")->fusion__apollo_template()}/{$context.fusion__env_TENANT->fusion__apollo_template()}/{$context.fusion__context->fusion__apollo_prop(\"claims\")->fusion__apollo_prop(\"user\")->fusion__apollo_template()}"
-            """, output);
+            """,
+            Assert.Single(ReadLines(output, "route: \"")));
     }
 
     [Fact]
@@ -621,7 +810,7 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(schema);
 
         // assert
-        Assert.Contains("@fusion__map(", output);
+        Assert.Equal(["@fusion__map("], ReadLines(output, "@fusion__map("));
     }
 
     [Fact]
@@ -639,13 +828,53 @@ public sealed class ConnectSchemaTranslatorTests
             """;
 
         // act
-        var output = Compose(Links + schema);
+        var output = ComposeCompact(Links + schema);
 
         // assert
-        Assert.Contains("""
-            route: "https://example.com/manager/{$args.fusion__id->fusion__apollo_template()}"
-            """, output);
-        Assert.Equal(["id", "manager"], GetFields(output, "User"));
+        output.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__type(schema: USERS_USER_MANAGER_0) {
+              user: User
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__http(
+                  schema: USERS_QUERY_USER_0
+                  method: "GET"
+                  route: "https://example.com/user{$(\"\")->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\") }"
+                )
+            }
+
+            type User
+              @fusion__type(schema: USERS_QUERY_USER_0)
+              @fusion__type(schema: USERS_USER_MANAGER_0)
+              @fusion__lookup(
+                schema: USERS_USER_MANAGER_0
+                key: "id"
+                field: "fusion__lookup_userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID!
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__field(schema: USERS_USER_MANAGER_0)
+              manager: User
+                @fusion__field(schema: USERS_USER_MANAGER_0)
+                @fusion__http(
+                  schema: USERS_USER_MANAGER_0
+                  method: "GET"
+                  route: "https://example.com/manager/{$args.fusion__id->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\") }"
+                  requirements: [{ argument: "fusion__id", map: "id" }]
+                )
+            }
+            """);
     }
 
     [Fact]
@@ -662,10 +891,14 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Contains("input fusion__RouterContext @fusion__inaccessible", output);
-        Assert.Contains("""
+        Assert.Equal(
+            "input fusion__RouterContext @fusion__inaccessible {",
+            Assert.Single(ReadLines(output, "input fusion__RouterContext")));
+        Assert.Equal(
+            """
             route: "https://example.com/{$context.http.request.headers->fusion__apollo_prop(\"tenant\")->fusion__apollo_template()}"
-            """, output);
+            """,
+            Assert.Single(ReadLines(output, "route: \"")));
     }
 
     [Theory]
@@ -737,8 +970,8 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Contains("key: \"id\"", output);
-        Assert.Contains("""map: ["id"]""", output);
+        Assert.Equal(["key: \"id\""], ReadLines(output, "key: \""));
+        Assert.Equal(["map: [\"id\"]"], ReadLines(output, "map: [\""));
     }
 
     [Fact]
@@ -786,7 +1019,7 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Contains("batchArgument: \"batch\"", output);
+        Assert.Equal(["batchArgument: \"batch\""], ReadLines(output, "batchArgument: \""));
         Assert.Equal(map, output.Split('\n').Select(line => line.Trim()).Single(line =>
             line.StartsWith("map: [\"{", StringComparison.Ordinal)));
     }
@@ -895,9 +1128,11 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(schema);
 
         // assert
-        Assert.Contains("""
+        Assert.Equal(
+            """
             route: "https://example.com/value{$(\"\")->fusion__apollo_template()}"
-            """, output);
+            """,
+            Assert.Single(ReadLines(output, "route: \"")));
     }
 
     [Fact]
@@ -920,10 +1155,8 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(schema);
 
         // assert
-        Assert.Contains("""
-            isSuccess: "$response.status"
-            """, output);
-        Assert.Contains("@fusion__map(", output);
+        Assert.Equal(["isSuccess: \"$response.status\""], ReadLines(output, "isSuccess: \""));
+        Assert.Equal(["@fusion__map("], ReadLines(output, "@fusion__map("));
     }
 
     [Theory]
@@ -1235,11 +1468,23 @@ public sealed class ConnectSchemaTranslatorTests
             .Fields.Select(field => field.Name.Value).ToArray();
 
     private static string Compose(string schema, params SourceSchemaText[] additionalSchemas)
+        => Compose(new SchemaComposerOptions(), schema, additionalSchemas);
+
+    private static string ComposeCompact(string schema)
+        => Compose(
+            new SchemaComposerOptions { Merger = { AddFusionDefinitions = false } },
+            schema,
+            []);
+
+    private static string Compose(
+        SchemaComposerOptions options,
+        string schema,
+        SourceSchemaText[] additionalSchemas)
     {
         var log = new CompositionLog();
         var result = new SchemaComposer(
             [new SourceSchemaText("users", schema), .. additionalSchemas],
-            new SchemaComposerOptions(),
+            options,
             log).Compose();
         Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
         return result.Value.ToString();
