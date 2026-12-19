@@ -279,6 +279,134 @@ public sealed class InMemorySagaIsolationTests
         Assert.Null(loaded);
     }
 
+    [Fact]
+    public async Task LoadAsync_Should_ReturnSeed_When_SeedIsNotOfTheSagaStateType()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var saga = new SeatSaga();
+        var storage = new InMemorySagaStateStorage();
+        var store = new InMemorySagaStore(storage);
+        var seed = new NoteState { Text = "note" };
+        storage.Save(saga.Name, seed.Id, seed);
+
+        // act
+        var loaded = await store.LoadAsync<SagaStateBase>(saga, seed.Id, ct);
+
+        // assert
+        Assert.Same(seed, loaded);
+    }
+
+    [Fact]
+    public async Task LoadAsync_Should_ReadTypedState_When_SerializerReadsUntypedStateAsJsonElement()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var saga = new SeatSaga { Serializer = new JsonElementSerializer() };
+        var store = new InMemorySagaStore(new InMemorySagaStateStorage());
+        var state = new SeatState { Seats = [3] };
+        await store.SaveAsync(saga, state, ct);
+
+        // act
+        var loaded = await store.LoadAsync<SeatState>(saga, state.Id, ct);
+        var asOther = await store.LoadAsync<NoteState>(saga, state.Id, ct);
+
+        // assert
+        Assert.Equal([3], loaded!.Seats);
+        Assert.Null(asOther);
+    }
+
+    [Fact]
+    public async Task CommitAsync_Should_FailUntilReloaded_When_AnotherStoreCommittedAfterLoad()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var saga = new SeatSaga();
+        var storage = new InMemorySagaStateStorage();
+        var state = new SeatState { Seats = [1] };
+        await new InMemorySagaStore(storage).SaveAsync(saga, state, ct);
+        var first = new InMemorySagaStore(storage);
+        var second = new InMemorySagaStore(storage);
+        var firstTransaction = await first.StartTransactionAsync(ct);
+        var secondTransaction = await second.StartTransactionAsync(ct);
+        var firstState = await first.LoadAsync<SeatState>(saga, state.Id, ct);
+        var secondState = await second.LoadAsync<SeatState>(saga, state.Id, ct);
+        firstState!.Seats.Add(2);
+        secondState!.Seats.Add(3);
+        await first.SaveAsync(saga, firstState, ct);
+        await second.SaveAsync(saga, secondState, ct);
+        await firstTransaction.CommitAsync(ct);
+
+        // act
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => secondTransaction.CommitAsync(ct));
+        var reloaded = await second.LoadAsync<SeatState>(saga, state.Id, ct);
+        reloaded!.Seats.Add(3);
+        await second.SaveAsync(saga, reloaded, ct);
+
+        // assert
+        var stored = await new InMemorySagaStore(storage).LoadAsync<SeatState>(saga, state.Id, ct);
+        Assert.Equal(
+            $"The state of saga '{saga.Name}' with id '{state.Id}' was modified concurrently.",
+            error.Message);
+        Assert.Equal([1, 2, 3], stored!.Seats);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteAsync_Should_FailAndKeepNewerState_When_AnotherStoreSavedAfterLoad(
+        bool inTransaction)
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var saga = new SeatSaga();
+        var storage = new InMemorySagaStateStorage();
+        var state = new SeatState { Seats = [1] };
+        await new InMemorySagaStore(storage).SaveAsync(saga, state, ct);
+        var updater = new InMemorySagaStore(storage);
+        var deleter = new InMemorySagaStore(storage);
+        var update = await updater.LoadAsync<SeatState>(saga, state.Id, ct);
+        await deleter.LoadAsync<SeatState>(saga, state.Id, ct);
+        update!.Seats.Add(2);
+        await updater.SaveAsync(saga, update, ct);
+        var transaction = inTransaction ? await deleter.StartTransactionAsync(ct) : null;
+
+        // act
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () =>
+            {
+                await deleter.DeleteAsync(saga, state.Id, ct);
+                if (transaction is not null)
+                {
+                    await transaction.CommitAsync(ct);
+                }
+            });
+
+        // assert
+        var stored = await new InMemorySagaStore(storage).LoadAsync<SeatState>(saga, state.Id, ct);
+        Assert.Equal([1, 2], stored!.Seats);
+    }
+
+    [Fact]
+    public async Task SaveAsync_Should_OverwriteStoredState_When_StoreDidNotLoadIt()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var saga = new SeatSaga();
+        var storage = new InMemorySagaStateStorage();
+        var seed = new SeatState { Seats = [1] };
+        storage.Save(saga.Name, seed.Id, seed);
+        var store = new InMemorySagaStore(storage);
+
+        // act
+        await store.SaveAsync(saga, new SeatState { Id = seed.Id, Seats = [2] }, ct);
+
+        // assert
+        var stored = await new InMemorySagaStore(storage).LoadAsync<SeatState>(saga, seed.Id, ct);
+        Assert.Equal([2], stored!.Seats);
+    }
+
     private sealed class SeatState : SagaStateBase
     {
         public List<int> Seats { get; set; } = [];
@@ -352,5 +480,26 @@ public sealed class InMemorySagaIsolationTests
 
         public void Serialize(object message, IBufferWriter<byte> writer)
             => Serialize((SeatState)message, writer);
+    }
+
+    private sealed class JsonElementSerializer : ISagaStateSerializer
+    {
+        public T? Deserialize<T>(ReadOnlyMemory<byte> body)
+            => JsonSerializer.Deserialize<T>(body.Span);
+
+        public object? Deserialize(ReadOnlyMemory<byte> body)
+            => JsonSerializer.Deserialize<JsonElement>(body.Span);
+
+        public void Serialize<T>(T message, IBufferWriter<byte> writer)
+        {
+            using var json = new Utf8JsonWriter(writer);
+            JsonSerializer.Serialize(json, message);
+        }
+
+        public void Serialize(object message, IBufferWriter<byte> writer)
+        {
+            using var json = new Utf8JsonWriter(writer);
+            JsonSerializer.Serialize(json, message, message.GetType());
+        }
     }
 }

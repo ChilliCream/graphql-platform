@@ -283,6 +283,10 @@ internal static class ThrowHelper
             $"No instance of saga '{saga.Name}' exists for correlation id '{correlationId}', "
             + $"so the event '{eventType.Name}' cannot be applied.");
 
+    public static Exception SagaStateModifiedConcurrently(string sagaName, Guid id)
+        => new InvalidOperationException(
+            $"The state of saga '{sagaName}' with id '{id}' was modified concurrently.");
+
     public static Exception SagaEventIsRequest(Type eventType)
         => new InvalidOperationException(
             $"Event type '{eventType}' is a request and should be handled with 'OnRequest' method.");

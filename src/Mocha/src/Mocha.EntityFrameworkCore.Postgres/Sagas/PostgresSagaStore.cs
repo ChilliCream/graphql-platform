@@ -206,10 +206,7 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
 
         var stateJson = reader.GetFieldValue<ReadOnlyMemory<byte>>(0);
         var version = reader.GetFieldValue<Guid>(1);
-        if (saga.StateSerializer.Deserialize(stateJson) is not T state)
-        {
-            return default;
-        }
+        var state = saga.StateSerializer.DeserializeState<T>(stateJson, saga.StateType);
 
         if (state is SagaStateBase)
         {

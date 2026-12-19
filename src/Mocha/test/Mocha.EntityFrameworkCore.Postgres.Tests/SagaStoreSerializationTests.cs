@@ -47,7 +47,63 @@ public sealed class SagaStoreSerializationTests(PostgresFixture fixture)
         Assert.Null(asOther);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LoadAsync_Should_ReadTypedState_When_SerializerReadsUntypedStateAsJsonElement(
+        bool useRawSql)
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var options = new DbContextOptionsBuilder<TestDbContext>()
+            .UseTestNpgsql(connectionString)
+            .Options;
+        await using var context = new TestDbContext(options);
+        await context.Database.EnsureCreatedAsync(ct);
+        ISagaStore store = useRawSql
+            ? new PostgresSagaStore(
+                context,
+                PostgresSagaStoreQueries.From(new SagaStateTableInfo()),
+                TimeProvider.System)
+            : new DbContextSagaStore(context);
+        using var storeDisposal = (IDisposable)store;
+        var saga = new TestSaga(new JsonElementSerializer());
+        var state = new TestSagaState { Data = "reserved" };
+        await store.SaveAsync(saga, state, ct);
+        context.ChangeTracker.Clear();
+
+        // act
+        var loaded = await store.LoadAsync<TestSagaState>(saga, state.Id, ct);
+        var asOther = await store.LoadAsync<OtherState>(saga, state.Id, ct);
+
+        // assert
+        Assert.Equal("reserved", loaded!.Data);
+        Assert.Null(asOther);
+    }
+
     private sealed class OtherState : SagaStateBase;
+
+    private sealed class JsonElementSerializer : ISagaStateSerializer
+    {
+        public T? Deserialize<T>(ReadOnlyMemory<byte> body)
+            => JsonSerializer.Deserialize<T>(body.Span);
+
+        public object? Deserialize(ReadOnlyMemory<byte> body)
+            => JsonSerializer.Deserialize<JsonElement>(body.Span);
+
+        public void Serialize<T>(T message, IBufferWriter<byte> writer)
+        {
+            using var json = new Utf8JsonWriter(writer);
+            JsonSerializer.Serialize(json, message);
+        }
+
+        public void Serialize(object message, IBufferWriter<byte> writer)
+        {
+            using var json = new Utf8JsonWriter(writer);
+            JsonSerializer.Serialize(json, message, message.GetType());
+        }
+    }
 
     private sealed class CustomSerializer : ISagaStateSerializer
     {

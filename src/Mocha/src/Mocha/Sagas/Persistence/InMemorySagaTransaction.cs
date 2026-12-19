@@ -6,12 +6,22 @@ namespace Mocha.Sagas;
 internal sealed class InMemorySagaTransaction : ISagaTransaction
 {
     private readonly InMemorySagaStateStorage _storage;
+    private readonly Dictionary<(string SagaName, Guid Id), InMemorySagaState?> _versions;
     private readonly Dictionary<(string SagaName, Guid Id), InMemorySagaState?> _stagedChanges = [];
     private bool _isActive = true;
 
-    public InMemorySagaTransaction(InMemorySagaStateStorage storage)
+    /// <summary>
+    /// Creates a transaction whose commit fails when an entry in <paramref name="versions"/> was
+    /// replaced or removed since it was observed.
+    /// </summary>
+    /// <param name="storage">The storage the changes are applied to.</param>
+    /// <param name="versions">The entries last observed by the owning store, by key.</param>
+    public InMemorySagaTransaction(
+        InMemorySagaStateStorage storage,
+        Dictionary<(string SagaName, Guid Id), InMemorySagaState?> versions)
     {
         _storage = storage;
+        _versions = versions;
     }
 
     public bool IsActive => _isActive;
@@ -43,7 +53,7 @@ internal sealed class InMemorySagaTransaction : ISagaTransaction
     {
         if (_stagedChanges.TryGetValue((sagaName, id), out var staged))
         {
-            state = staged.HasValue ? staged.Value.Read<T>() : default;
+            state = staged is null ? default : staged.Read<T>();
             return true;
         }
 
@@ -60,19 +70,14 @@ internal sealed class InMemorySagaTransaction : ISagaTransaction
 
         _isActive = false;
 
-        foreach (var ((sagaName, id), state) in _stagedChanges)
+        try
         {
-            if (state is null)
-            {
-                _storage.Delete(sagaName, id);
-            }
-            else
-            {
-                _storage.Save(sagaName, id, state.Value);
-            }
+            _storage.Apply(_stagedChanges, _versions);
         }
-
-        _stagedChanges.Clear();
+        finally
+        {
+            _stagedChanges.Clear();
+        }
 
         return Task.CompletedTask;
     }

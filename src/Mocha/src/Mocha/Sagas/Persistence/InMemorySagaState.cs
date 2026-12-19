@@ -5,11 +5,13 @@ namespace Mocha.Sagas;
 
 /// <summary>
 /// A serialized store entry or a state supplied directly through the low-level storage API.
+/// Each instance is a distinct version of a stored saga state.
 /// </summary>
-internal readonly struct InMemorySagaState
+internal sealed class InMemorySagaState
 {
     private readonly SagaStateBase? _seed;
     private readonly ISagaStateSerializer? _serializer;
+    private readonly Type? _stateType;
     private readonly byte[]? _body;
 
     public InMemorySagaState(SagaStateBase seed) => _seed = seed;
@@ -17,6 +19,7 @@ internal readonly struct InMemorySagaState
     public InMemorySagaState(Saga saga, SagaStateBase state)
     {
         _serializer = GetSerializer(saga);
+        _stateType = saga.StateType;
         using var writer = new PooledArrayWriter();
         _serializer.Serialize((object)state, writer);
         _body = writer.WrittenMemory.ToArray();
@@ -26,7 +29,7 @@ internal readonly struct InMemorySagaState
     {
         if (_serializer is not null)
         {
-            return _serializer.Deserialize(_body) is T state ? state : default;
+            return _serializer.DeserializeState<T>(_body, _stateType!);
         }
 
         if (_seed is not T typed)
@@ -34,7 +37,9 @@ internal readonly struct InMemorySagaState
             return default;
         }
 
-        return saga is null ? typed : new InMemorySagaState(saga, _seed).Read<T>();
+        return saga is not null && _seed.GetType() == saga.StateType
+            ? new InMemorySagaState(saga, _seed).Read<T>()
+            : typed;
     }
 
     private static ISagaStateSerializer GetSerializer(Saga saga)

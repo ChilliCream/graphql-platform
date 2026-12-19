@@ -3,10 +3,14 @@ namespace Mocha.Sagas;
 /// <summary>
 /// A scoped in-memory implementation of <see cref="ISagaStore"/> for development, testing,
 /// and scenarios where saga state persistence is not required across process restarts.
+/// Applying a save or delete, directly or on commit, fails with an
+/// <see cref="InvalidOperationException"/> when another store changed the state after this store
+/// last loaded, saved or deleted it.
 /// </summary>
 public sealed class InMemorySagaStore : ISagaStore
 {
     private readonly InMemorySagaStateStorage _storage;
+    private readonly Dictionary<(string SagaName, Guid Id), InMemorySagaState?> _versions = [];
     private InMemorySagaTransaction? _transaction;
 
     /// <summary>
@@ -26,7 +30,7 @@ public sealed class InMemorySagaStore : ISagaStore
             return Task.FromResult<ISagaTransaction>(NoOpSagaTransaction.Instance);
         }
 
-        _transaction = new InMemorySagaTransaction(_storage);
+        _transaction = new InMemorySagaTransaction(_storage, _versions);
 
         return Task.FromResult<ISagaTransaction>(_transaction);
     }
@@ -43,7 +47,7 @@ public sealed class InMemorySagaStore : ISagaStore
         }
         else
         {
-            _storage.Save(saga.Name, state.Id, snapshot);
+            _storage.Apply([new((saga.Name, state.Id), snapshot)], _versions);
         }
 
         return Task.CompletedTask;
@@ -58,7 +62,7 @@ public sealed class InMemorySagaStore : ISagaStore
         }
         else
         {
-            _storage.Delete(saga.Name, id);
+            _storage.Apply([new((saga.Name, id), null)], _versions);
         }
 
         return Task.CompletedTask;
@@ -73,6 +77,9 @@ public sealed class InMemorySagaStore : ISagaStore
             return Task.FromResult(staged);
         }
 
-        return Task.FromResult(_storage.Load<T>(saga, id));
+        var state = _storage.Get(saga.Name, id);
+        _versions[(saga.Name, id)] = state;
+
+        return Task.FromResult(state is null ? default : state.Read<T>(saga));
     }
 }
