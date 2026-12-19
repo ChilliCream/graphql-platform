@@ -620,7 +620,8 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal(LogEntryCodes.ConnectorSourceNameConflict, entry.Code);
         Assert.Equal(
             "The source 'api' in schema 'crm' is also declared in schema 'billing'. "
-            + "Source names share one namespace in the source schema settings, so they must be unique.",
+            + "Source names share one namespace in the source schema settings, "
+            + "so they must be unique.",
             entry.Message);
     }
 
