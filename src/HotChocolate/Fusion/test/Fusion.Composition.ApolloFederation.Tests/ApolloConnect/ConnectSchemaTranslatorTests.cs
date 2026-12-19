@@ -326,9 +326,12 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + first, new SourceSchemaText("other", Links + second));
 
         // assert
-        var definition = Utf8GraphQLParser.Parse(output).Definitions.OfType<InputObjectTypeDefinitionNode>()
+        var definition = Utf8GraphQLParser.Parse(output).Definitions
+            .OfType<InputObjectTypeDefinitionNode>()
             .Single(type => type.Name.Value == "fusion__RouterContext");
-        Assert.Equal(["fusion__env_TENANT", "http"], definition.Fields.Select(field => field.Name.Value));
+        Assert.Equal(
+            ["fusion__env_TENANT", "http"],
+            definition.Fields.Select(field => field.Name.Value));
     }
 
     [Fact]
@@ -349,7 +352,10 @@ public sealed class ConnectSchemaTranslatorTests
             """;
         var log = new CompositionLog();
         var composer = new SchemaComposer(
-            [new SourceSchemaText("users", Links + first), new SourceSchemaText("users_crm", Links + second)],
+            [
+                new SourceSchemaText("users", Links + first),
+                new SourceSchemaText("users_crm", Links + second)
+            ],
             new SchemaComposerOptions(),
             log);
 
@@ -573,7 +579,9 @@ public sealed class ConnectSchemaTranslatorTests
         // assert
         var error = Assert.Single(errors);
         Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
-        Assert.Equal("The Apollo connector argument key 'bad-name' is not a GraphQL name.", error.Message);
+        Assert.Equal(
+            "The Apollo connector argument key 'bad-name' is not a GraphQL name.",
+            error.Message);
     }
 
     [Theory]
@@ -640,7 +648,8 @@ public sealed class ConnectSchemaTranslatorTests
     public void Translate_Should_RejectUnresolvedBatchProperty_When_RequestAlsoReadsAKnownKey()
     {
         // arrange
-        var schema = BatchMethodSchema("{ ids: $batch.id values: $batch->map(@->get($env.BATCH_KEY)) }");
+        var schema = BatchMethodSchema(
+            "{ ids: $batch.id values: $batch->map(@->get($env.BATCH_KEY)) }");
 
         // act
         var errors = ComposeErrors(Links + schema);
@@ -802,7 +811,9 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     private static IEnumerable<string> ReadLines(string sdl, string prefix)
-        => sdl.Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith(prefix, StringComparison.Ordinal));
+        => sdl.Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.StartsWith(prefix, StringComparison.Ordinal));
 
     private static string[] GetFields(string output, string typeName)
         => Utf8GraphQLParser.Parse(output).Definitions
@@ -813,7 +824,9 @@ public sealed class ConnectSchemaTranslatorTests
     {
         var log = new CompositionLog();
         var result = new SchemaComposer(
-            [new SourceSchemaText("users", schema), .. additionalSchemas], new SchemaComposerOptions(), log).Compose();
+            [new SourceSchemaText("users", schema), .. additionalSchemas],
+            new SchemaComposerOptions(),
+            log).Compose();
         Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
         return result.Value.ToString();
     }
