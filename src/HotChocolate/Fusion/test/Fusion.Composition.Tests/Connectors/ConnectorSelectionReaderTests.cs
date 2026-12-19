@@ -135,10 +135,10 @@ public sealed class ConnectorSelectionReaderTests
         "User.id,User.name")]
     [InlineData(
         """$(true)->root()->spread_guard($args.a).{ name: $(1) }""",
-        "")]
+        "User.name")]
     [InlineData(
         """{ address: $args.value->first().{ city: $(1) } }""",
-        "User.address")]
+        "User.address,Address.city")]
     public void ReadProvidedFields_Should_ListPerKeyFields_When_ApolloFunctionsWrapTheObject(
         string source,
         string expected)
