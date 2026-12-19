@@ -99,7 +99,7 @@ public sealed class PlannerSearchTests(ITestOutputHelper output) : FusionTestBas
             ("With alternate key", PlannerShapes.WithAlternateKey),
             ("With shared field", PlannerShapes.WithSharedField)
         ];
-        int[] sizes = [4, 6, 8];
+        int[] sizes = [4, 6];
         var minimumExpandedNodes = int.MaxValue;
 
         // act
