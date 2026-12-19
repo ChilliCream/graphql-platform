@@ -90,7 +90,7 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     /// Allocates a scoped <see cref="IServiceProvider"/>, retrieves a pooled
     /// <see cref="ReceiveContext"/>, configures it via <paramref name="configure"/>, and
     /// executes the compiled middleware pipeline. Exceptions that escape the pipeline are
-    /// logged at the Critical level unless message processing was cancelled.
+    /// propagated to the transport and logged unless message processing was cancelled.
     /// </remarks>
     /// <typeparam name="TState">The type of caller-provided state passed to the configure action.</typeparam>
     /// <param name="configure">
@@ -133,9 +133,9 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                // exceptions should technically never bubble up here.
                 using var _ = logger.BeginMessageScope(LogLevel.Critical, context);
                 logger.LogCritical(ex, "Error processing message");
+                throw;
             }
             finally
             {
