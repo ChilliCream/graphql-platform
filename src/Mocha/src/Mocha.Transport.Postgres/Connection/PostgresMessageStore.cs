@@ -293,8 +293,8 @@ public sealed class PostgresMessageStore
                 FROM {_schemaOptions.MessageTable} m
                 INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
                 WHERE q.name = @queue_name
-                  AND m.consumer_id IS NULL
                   AND m.delivery_count < m.max_delivery_count
+                  AND m.consumer_id IS NULL
                   AND (m.expiration_time IS NULL OR m.expiration_time > now() AT TIME ZONE 'utc')
                   AND (m.scheduled_time IS NULL OR m.scheduled_time <= now() AT TIME ZONE 'utc')
                   AND (m.last_delivered IS NULL OR m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) <= now() AT TIME ZONE 'utc')
