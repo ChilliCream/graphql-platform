@@ -133,10 +133,11 @@ internal sealed class ApolloMappingConverter(
     private IValueSelectionNode ConvertObject(ApolloSelectionListNode selection, IType? type, Scope scope)
     {
         // Only the object assembled by this call can be ordered, not objects nested in its values.
-        if (TryConvertQuotedOutputKey(selection, out var encoded))
+        // The native language cannot spell an empty key.
+        if (selection.Items.Any(item => GetOutputKey(item) is { Length: 0 }))
         {
             _lastObjectIsOrdered = false;
-            return encoded;
+            return Encode(selection.Location, "empty output key");
         }
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
@@ -209,6 +210,13 @@ internal sealed class ApolloMappingConverter(
 
         if (requiresOrderedMerge)
         {
+            // The fields of a function argument object are plain names and cannot be quoted.
+            if (entries.Any(entry => entry.Name is { } key && !IsGraphQLName(key)))
+            {
+                _lastObjectIsOrdered = false;
+                return Encode(selection.Location, "quoted output key in an ordered merge");
+            }
+
             var ordered = ImmutableArray.CreateBuilder<IFunctionArgumentNode>(entries.Count);
             // A fixed value keeps the spread hint separate from a postfix list projection.
             foreach (var (name, value, spreadKeys) in entries)
@@ -234,7 +242,8 @@ internal sealed class ApolloMappingConverter(
                 ? values[0].Value
                 : Call(Seed(), "merge", values.Select(entry => (IFunctionArgumentNode)AsArgument(entry.Value))
                     .ToImmutableArray());
-            fields.Add(new ObjectFieldSelectionNode(new NameNode(name), value));
+            fields.Add(new ObjectFieldSelectionNode(
+                null, new NameNode(name), [], value, isNameQuoted: !IsGraphQLName(name)));
         }
 
         // The guard evaluates its operands once against its receiver and returns that receiver unless a spread is null.
@@ -297,7 +306,7 @@ internal sealed class ApolloMappingConverter(
     {
         foreach (var item in selection.Items)
         {
-            if (GetOutputKey(item) is { } name && IsGraphQLName(name))
+            if (GetOutputKey(item) is { Length: > 0 } name)
             {
                 yield return name;
             }
@@ -680,18 +689,6 @@ internal sealed class ApolloMappingConverter(
             type is null ? receiver : Call(receiver, "as_object", []),
             "project",
             [Lambda(NewParameter(), body)]);
-    }
-
-    private bool TryConvertQuotedOutputKey(ApolloSelectionListNode selection, out IValueSelectionNode encoded)
-    {
-        if (selection.Items.Any(item => GetOutputKey(item) is { } name && !IsGraphQLName(name)))
-        {
-            encoded = Encode(selection.Location, "quoted output key");
-            return true;
-        }
-
-        encoded = null!;
-        return false;
     }
 
     private IValueSelectionNode Encode(ApolloMappingLocation location, string construct)
