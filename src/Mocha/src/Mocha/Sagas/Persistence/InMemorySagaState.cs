@@ -18,7 +18,7 @@ internal readonly struct InMemorySagaState
     {
         _serializer = GetSerializer(saga);
         using var writer = new PooledArrayWriter();
-        _serializer.Serialize(state, writer);
+        _serializer.Serialize((object)state, writer);
         _body = writer.WrittenMemory.ToArray();
     }
 
@@ -26,7 +26,7 @@ internal readonly struct InMemorySagaState
     {
         if (_serializer is not null)
         {
-            return _serializer.Deserialize<T>(_body);
+            return _serializer.Deserialize(_body) is T state ? state : default;
         }
 
         if (_seed is not T typed)

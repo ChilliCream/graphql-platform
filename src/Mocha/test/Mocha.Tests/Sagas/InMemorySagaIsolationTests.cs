@@ -7,8 +7,10 @@ namespace Mocha.Tests;
 
 public sealed class InMemorySagaIsolationTests
 {
-    [Fact]
-    public async Task Rollback_Should_RestoreNestedValues_When_LoadedStateMutates()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Rollback_Should_RestoreNestedValues_When_LoadedStateMutates(bool saveChanges)
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -22,7 +24,11 @@ public sealed class InMemorySagaIsolationTests
         var transaction = await store.StartTransactionAsync(ct);
         var update = await store.LoadAsync<SeatState>(saga, state.Id, ct);
         update!.Seats.Add(9);
-        await store.SaveAsync(saga, update, ct);
+        if (saveChanges)
+        {
+            await store.SaveAsync(saga, update, ct);
+        }
+
         await transaction.RollbackAsync(ct);
 
         // assert
@@ -113,6 +119,36 @@ public sealed class InMemorySagaIsolationTests
         Assert.Null(await store.LoadAsync<CallbackState>(saga, state.Id, ct));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveAsync_Should_PreservePreviousState_When_OverwriteFails(bool inTransaction)
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var saga = new CallbackSaga();
+        var store = new InMemorySagaStore(new InMemorySagaStateStorage());
+        var transaction = inTransaction ? await store.StartTransactionAsync(ct) : null;
+        var state = new CallbackState { State = "Pending" };
+        await store.SaveAsync(saga, state, ct);
+        state.State = "Changed";
+        state.Callback = () => 1;
+
+        // act
+        await Assert.ThrowsAsync<NotSupportedException>(() => store.SaveAsync(saga, state, ct));
+        var previous = await store.LoadAsync<CallbackState>(saga, state.Id, ct);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(ct);
+        }
+
+        var committed = await store.LoadAsync<CallbackState>(saga, state.Id, ct);
+
+        // assert
+        Assert.Equal("Pending", previous!.State);
+        Assert.Equal("Pending", committed!.State);
+    }
+
     [Fact]
     public async Task SaveAsync_Should_StoreCopy_When_SavedInstanceMutatesWithoutTransaction()
     {
@@ -198,12 +234,17 @@ public sealed class InMemorySagaIsolationTests
         Assert.Same(seed, storage.Load<SeatState>(saga.Name, seed.Id));
     }
 
-    [Fact]
-    public async Task Load_Should_MatchOnlyTheSagaStateType_When_StateWasSavedThroughStore()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Load_Should_MatchOnlyTheSagaStateType_When_StateWasSavedThroughStore(
+        bool useCustomSerializer)
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var saga = new SeatSaga();
+        var saga = useCustomSerializer
+            ? new SeatSaga { Serializer = new SeatSerializer() }
+            : new SeatSaga();
         var storage = new InMemorySagaStateStorage();
         var store = new InMemorySagaStore(storage);
         var state = new SeatState { Seats = [3] };
@@ -306,7 +347,7 @@ public sealed class InMemorySagaIsolationTests
         {
             Writes++;
             using var json = new Utf8JsonWriter(writer);
-            JsonSerializer.Serialize(json, (SeatState)(object)message!);
+            JsonSerializer.Serialize(json, message);
         }
 
         public void Serialize(object message, IBufferWriter<byte> writer)

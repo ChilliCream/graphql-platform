@@ -32,15 +32,18 @@ public sealed class InMemorySagaStore : ISagaStore
     }
 
     /// <inheritdoc />
-    public Task SaveAsync<T>(Saga saga, T state, CancellationToken cancellationToken) where T : SagaStateBase
+    public Task SaveAsync<T>(Saga saga, T state, CancellationToken cancellationToken)
+        where T : SagaStateBase
     {
+        var snapshot = new InMemorySagaState(saga, state);
+
         if (_transaction is { IsActive: true })
         {
-            _transaction.StageSave(saga.Name, state.Id, new InMemorySagaState(saga, state));
+            _transaction.StageSave(saga.Name, state.Id, snapshot);
         }
         else
         {
-            _storage.Save(saga.Name, state.Id, new InMemorySagaState(saga, state));
+            _storage.Save(saga.Name, state.Id, snapshot);
         }
 
         return Task.CompletedTask;
