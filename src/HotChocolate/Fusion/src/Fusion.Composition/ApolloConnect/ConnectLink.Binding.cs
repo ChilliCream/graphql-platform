@@ -1,3 +1,4 @@
+using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Definitions;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Types;
@@ -31,10 +32,73 @@ internal sealed partial class ConnectLink
         var boundTypes = new HashSet<string>(StringComparer.Ordinal);
         link.BindDefinitions(schema, definitions, boundTypes, connectNames, sourceNames);
         new ConnectDirectiveBindingVisitor(schema, boundTypes).VisitSchema(schema, definitions);
+        BindUndeclaredRequires(schema);
 
         bool IsMissing(string name)
             => schema.DirectiveDefinitions.TryGetDirective(name, out var definition)
                 && definition is MissingDirectiveDefinition;
+    }
+
+    // Apollo drops @requires from a connector schema under any name the federation link imports
+    // it as. Binding the renamed and namespaced spellings keeps them from failing validation
+    // before the preprocessor removes them.
+    private static void BindUndeclaredRequires(MutableSchemaDefinition schema)
+    {
+        var vocabulary = FederationVocabulary.Resolve(
+            schema,
+            [FederationDirectiveNames.Requires],
+            []);
+
+        foreach (var name in vocabulary.DirectiveNames)
+        {
+            if (!schema.DirectiveDefinitions.TryGetDirective(name, out var missing)
+                || missing is not MissingDirectiveDefinition)
+            {
+                continue;
+            }
+
+            var stringType = schema.Types.TryGetType<MutableScalarTypeDefinition>(
+                SpecScalarNames.String.Name,
+                out var existing)
+                ? existing
+                : BuiltIns.String.Create();
+            var definition = new MutableDirectiveDefinition(name)
+            {
+                Arguments =
+                {
+                    new MutableInputFieldDefinition(
+                        WellKnownArgumentNames.Fields,
+                        new NonNullType(stringType))
+                },
+                Locations = DirectiveLocation.FieldDefinition
+            };
+
+            schema.DirectiveDefinitions.Remove(name);
+            schema.DirectiveDefinitions.Add(definition);
+
+            foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
+            {
+                foreach (var field in type.Fields)
+                {
+                    BindRequires(field.Directives, name, definition);
+                }
+            }
+        }
+    }
+
+    private static void BindRequires(
+        DirectiveCollection directives,
+        string name,
+        MutableDirectiveDefinition definition)
+    {
+        for (var i = 0; i < directives.Count; i++)
+        {
+            var directive = directives[i];
+            if (directive.Name == name)
+            {
+                directives[i] = new Directive(definition, directive.Arguments);
+            }
+        }
     }
 
     private void BindDefinitions(

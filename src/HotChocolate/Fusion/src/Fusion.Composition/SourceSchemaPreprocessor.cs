@@ -144,6 +144,12 @@ internal sealed partial class SourceSchemaPreprocessor(
             return;
         }
 
+        // The federation link is removed below, so the spellings of @requires are resolved first.
+        var requires = FederationVocabulary.Resolve(
+            schema,
+            [FederationDirectiveNames.Requires],
+            []);
+
         SourceExternalFieldMetadata.Capture(schema);
         TransformAuthDirectivesToFusion.Apply(schema);
         RemoveFederationInfrastructure.Apply(
@@ -151,8 +157,13 @@ internal sealed partial class SourceSchemaPreprocessor(
             TransformFromContextToRequire.ResolveVocabulary(schema));
 
         // Apollo derives the requirements of a connector from its $this references and drops
-        // @requires when it expands a connector schema.
-        RemoveDirectiveApplications([FederationDirectiveNames.Requires]);
+        // @requires, under whatever name the federation link imports it, when it expands a
+        // connector schema: apollographql/router v2.19.2 (d6c2dd756e),
+        // apollo-federation/src/connectors/expand/mod.rs:1015-1016 (the comment on why it cannot
+        // stay) and :1031-1039 (the deny list, resolved with directive_name_in_schema).
+        RemoveDirectiveApplications(
+            new HashSet<string>(requires.DirectiveNames, StringComparer.Ordinal));
+        requires.RemoveDefinitions(schema);
         RewriteKeyDirectives.Apply(schema);
         MarkKeyFieldsShareable.Apply(schema, schemas);
 

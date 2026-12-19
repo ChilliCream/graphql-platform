@@ -467,6 +467,8 @@ public sealed class ConnectSchemaTranslatorTests
     [InlineData("selection", "fusion__optional", 2)]
     [InlineData("selection", "fusion__apollo_template", 2)]
     [InlineData("selection", "bogus", 2)]
+    [InlineData("selection", "encode", 2)]
+    [InlineData("selection", "decode", 2)]
     [InlineData("route", "fusion__optional", 29)]
     [InlineData("route", "bogus", 29)]
     [InlineData("header", "fusion__optional", 9)]
@@ -528,6 +530,31 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal(
             $"The method '->{method}' is not defined in the Apollo mapping language."
             + $" (line 1, column {column})",
+            error.Message);
+    }
+
+    [Fact]
+    public void Translate_Should_RejectEncode_When_ApolloDoesNotExposeItAsPublicMethod()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              value: String @connect(
+                http: { GET: "https://example.com/value" }
+                selection: "$->encode()"
+              )
+            }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
+        Assert.Equal(
+            "The method '->encode' is not defined in the Apollo mapping language."
+            + " (line 1, column 2)",
             error.Message);
     }
 
@@ -649,31 +676,22 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Equal(
+        var lines = new[]
+        {
+            "fusion__config_users_crm:",
+            "fusion__env_TENANT:",
+            "fusion__context:",
+            "pathSegments: \"",
+            "route: \""
+        }.SelectMany(prefix => ReadLines(output, prefix));
+        string.Join('\n', lines).MatchInlineSnapshot(
             """
             fusion__config_users_crm: fusion__Any @fusion__inaccessible @fusion__from_settings(path: "$.sourceSchemas.crm.config")
-            """,
-            Assert.Single(ReadLines(output, "fusion__config_users_crm:")));
-        Assert.Equal(
-            """
             fusion__env_TENANT: String @fusion__from_environment_variable(name: "TENANT")
-            """,
-            Assert.Single(ReadLines(output, "fusion__env_TENANT:")));
-        Assert.Equal(
-            """
             fusion__context: fusion__Any @fusion__inaccessible @fusion__from_router_context(path: "$")
-            """,
-            Assert.Single(ReadLines(output, "fusion__context:")));
-        Assert.Equal(
-            """
             pathSegments: "$context.fusion__config_users_crm->fusion__apollo_prop(\"prefix\")"
-            """,
-            Assert.Single(ReadLines(output, "pathSegments: \"")));
-        Assert.Equal(
-            """
             route: "/{$context.fusion__config_users_crm->fusion__apollo_prop(\"paths\")->fusion__apollo_prop(\"user\")->fusion__apollo_template()}/{$context.fusion__env_TENANT->fusion__apollo_template()}/{$context.fusion__context->fusion__apollo_prop(\"claims\")->fusion__apollo_prop(\"user\")->fusion__apollo_template()}"
-            """,
-            Assert.Single(ReadLines(output, "route: \"")));
+            """);
     }
 
     [Fact]
@@ -756,24 +774,26 @@ public sealed class ConnectSchemaTranslatorTests
 
     [Theory]
     [InlineData(
-        "", "connect",
+        "", "connect", "HCV0026",
         """
         The directive '@connect' on 'Query.value' is not defined in the schema. (Schema: 'users')
         """)]
     [InlineData(
-        Links, "conect",
+        Links, "conect", "HCV0026",
         """
         The directive '@conect' on 'Query.value' is not defined in the schema. (Schema: 'users')
         """)]
     [InlineData(
         """extend schema @link(url: "https://specs.apollo.dev/connect/v0.5", import: ["@connect"])""",
         "connect",
+        "CONNECT_VERSION_NOT_SUPPORTED",
         """
         The connect specification version 'v0.5' in schema 'users' is not supported. Supported versions are v0.1 to v0.4.
         """)]
     public void Translate_Should_NotBindDirective_When_ConnectNameOrVersionIsNotRecognized(
         string links,
         string directive,
+        string expectedCode,
         string expected)
     {
         // arrange
@@ -786,7 +806,9 @@ public sealed class ConnectSchemaTranslatorTests
         var errors = ComposeErrors(schema);
 
         // assert
-        Assert.Equal(expected, Assert.Single(errors).Message);
+        var error = Assert.Single(errors);
+        Assert.Equal(expectedCode, error.Code);
+        Assert.Equal(expected, error.Message);
     }
 
     [Theory]
@@ -1350,6 +1372,40 @@ public sealed class ConnectSchemaTranslatorTests
             """);
     }
 
+    [Theory]
+    [InlineData("@needs(fields: \"weight\")", "{ name: \"@requires\", as: \"@needs\" }")]
+    [InlineData("@federation__requires(fields: \"weight\")", "\"@provides\"")]
+    public void Translate_Should_DropRequires_When_ItIsImportedUnderAnotherName(
+        string requires,
+        string requiresImport)
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              product(id: ID!): Product @connect(
+                http: { GET: "https://example.com/products/{$args.id}" }
+                selection: "id name"
+                entity: true
+              )
+            }
+            type Product @key(fields: "id") {
+              id: ID!
+              name: String @shareable
+              weight: Int @external
+              shipping: Int REQUIRES @connect(
+                http: { GET: "https://example.com/shipping/{$this.id}/{$this.weight}" }
+                selection: "$"
+              )
+            }
+            """;
+
+        // act
+        var output = ComposeMixed(schema, requires, requiresImport);
+
+        // assert
+        Assert.Equal(ComposeMixed(schema, ""), output);
+    }
+
     [Fact]
     public void Translate_Should_DropRequires_When_ParentConnectorProvidesRequiringField()
     {
@@ -1423,12 +1479,15 @@ public sealed class ConnectSchemaTranslatorTests
             """);
     }
 
-    private static string ComposeMixed(string schema, string requires)
+    private static string ComposeMixed(
+        string schema,
+        string requires,
+        string requiresImport = "\"@requires\"")
     {
-        const string links = """
+        var links = $"""
             extend schema @link(
               url: "https://specs.apollo.dev/federation/v2.10"
-              import: ["@key", "@external", "@requires", "@shareable"]
+              import: ["@key", "@external", {requiresImport}, "@shareable"]
             )
             extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
 
