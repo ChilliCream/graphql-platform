@@ -35,6 +35,17 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
     /// </summary>
     public IReadOnlyList<InMemoryBinding> Bindings => _bindings;
 
+    internal void DrainQueues()
+    {
+        lock (_lock)
+        {
+            foreach (var queue in _queues)
+            {
+                queue.Drain();
+            }
+        }
+    }
+
     public InMemoryTopic GetOrAddTopic(
         string name,
         Func<string, InMemoryTopicConfiguration> factory)

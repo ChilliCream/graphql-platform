@@ -49,8 +49,21 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     /// <returns>A task that completes when the envelope has been written to the internal channel.</returns>
     public ValueTask SendAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ValueTask.FromCanceled(cancellationToken);
+        }
+
         var item = InMemoryQueueItem.Create(envelope);
-        return _channel.Writer.WriteAsync(item, cancellationToken);
+        return _channel.Writer.WriteAsync(item, CancellationToken.None);
+    }
+
+    internal void Drain()
+    {
+        while (_channel.Reader.TryRead(out var item))
+        {
+            item.Dispose();
+        }
     }
 
     /// <summary>

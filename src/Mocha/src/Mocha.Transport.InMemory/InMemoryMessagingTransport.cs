@@ -262,4 +262,10 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
     {
         return new InMemoryDispatchEndpoint(this);
     }
+
+    public override ValueTask DisposeAsync()
+    {
+        _topology?.DrainQueues();
+        return ValueTask.CompletedTask;
+    }
 }

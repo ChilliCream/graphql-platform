@@ -7,6 +7,52 @@ namespace Mocha.Transport.InMemory.Tests;
 public sealed class InMemoryQueueTests
 {
     [Fact]
+    public async Task DisposeAsync_Should_DrainQueues_When_MessagesArePending()
+    {
+        // arrange
+        var runtime = new ServiceCollection().AddMessageBus().AddInMemory().BuildRuntime();
+        var transport = runtime.Transports.OfType<InMemoryMessagingTransport>().Single();
+        var topology = Assert.IsType<InMemoryMessagingTopology>(transport.Topology);
+        var queue = topology.AddQueue(new InMemoryQueueConfiguration { Name = "pending" });
+        var envelope = new MessageEnvelope { Body = "queued"u8.ToArray() };
+        var ct = TestContext.Current.CancellationToken;
+        await queue.SendAsync(envelope, ct);
+        await queue.SendAsync(envelope, ct);
+
+        // act
+        await transport.DisposeAsync();
+
+        // assert
+        await queue.SendAsync(new MessageEnvelope { MessageId = "next" }, ct);
+        await using var reader = queue.ConsumeAsync(ct).GetAsyncEnumerator(ct);
+        Assert.True(await reader.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct));
+        using var item = reader.Current;
+        Assert.Equal("next", item.Envelope.MessageId);
+    }
+
+    [Fact]
+    public async Task SendAsync_Should_SkipEnqueue_When_AlreadyCancelled()
+    {
+        // arrange
+        var runtime = new ServiceCollection().AddMessageBus().AddInMemory().BuildRuntime();
+        var transport = runtime.Transports.OfType<InMemoryMessagingTransport>().Single();
+        var topology = Assert.IsType<InMemoryMessagingTopology>(transport.Topology);
+        var queue = topology.AddQueue(new InMemoryQueueConfiguration { Name = "cancelled" });
+        var ct = TestContext.Current.CancellationToken;
+
+        // act
+        var send = queue.SendAsync(new MessageEnvelope(), new CancellationToken(true));
+        await queue.SendAsync(new MessageEnvelope { MessageId = "next" }, ct);
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(send.AsTask);
+        await using var reader = queue.ConsumeAsync(ct).GetAsyncEnumerator(ct);
+        Assert.True(await reader.MoveNextAsync());
+        using var item = reader.Current;
+        Assert.Equal("next", item.Envelope.MessageId);
+    }
+
+    [Fact]
     public async Task Messages_Should_Be_Consumed_In_Send_Order()
     {
         // arrange
