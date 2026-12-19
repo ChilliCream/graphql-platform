@@ -2762,6 +2762,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; is not allowed in {1} ({2}, {3}, {4}:{5}): {6}..
+        /// </summary>
+        internal static string MappingPlaceValidator_InvalidConstruct {
+            get {
+                return ResourceManager.GetString("MappingPlaceValidator_InvalidConstruct", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; is marked @routerContext but is used as the type of router context field &apos;{2}&apos;. Remove the marker..
         /// </summary>
         internal static string LogEntryHelper_RouterContextNestedRoot {
