@@ -1088,12 +1088,15 @@ internal static class ConnectorSchemaSplitter
         SplitPlan plan)
     {
         var definitions = new List<IDefinitionNode>();
+        var hasSchemaDefinition = false;
 
         foreach (var definition in document.Definitions)
         {
             switch (definition)
             {
                 case SchemaDefinitionNode schemaDefinition:
+                    hasSchemaDefinition = true;
+
                     var operationTypes = schemaDefinition.OperationTypes
                         .Where(t => plan.IsTypeKept(t.Type.Name.Value))
                         .ToArray();
@@ -1190,6 +1193,20 @@ internal static class ConnectorSchemaSplitter
                     definitions.Add(definition);
                     break;
             }
+        }
+
+        // A schema without a root operation type is formatted without a schema definition, so
+        // its directives are carried over on a schema extension.
+        if (!hasSchemaDefinition && schema.Directives.Count > 0)
+        {
+            var directives = new List<DirectiveNode>(schema.Directives.Count);
+
+            foreach (var directive in schema.Directives)
+            {
+                directives.Add(directive.ToSyntaxNode());
+            }
+
+            definitions.Insert(0, new SchemaExtensionNode(null, directives, []));
         }
 
         return new DocumentNode(definitions);

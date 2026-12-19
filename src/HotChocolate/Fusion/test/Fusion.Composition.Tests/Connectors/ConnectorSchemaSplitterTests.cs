@@ -1553,6 +1553,50 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_KeepSchemaDirectives_When_SchemaHasNoRootType()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateSchemaWithoutRootType());
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var generated = Assert.Single(result.Value);
+        Assert.Equal("crm_User_orders_0", generated.Name);
+        Assert.True(generated.Directives.ContainsName("httpSource"));
+    }
+
+    [Fact]
+    public void Compose_Should_DeclareHttpSource_When_SchemaHasNoRootType()
+    {
+        // arrange
+        var users = new SourceSchemaText(
+            "users",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(
+            [CreateSchemaWithoutRootType(), users]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Directives.ContainsName("fusion__http_source"));
+    }
+
+    [Fact]
     public void Split_Should_SkipConnector_When_SelectionProvidesNoField()
     {
         // arrange
@@ -1845,6 +1889,28 @@ public sealed class ConnectorSchemaSplitterTests
             + "must specify a string value for the 'field' argument.",
             error.Message);
     }
+
+    private static SourceSchemaText CreateSchemaWithoutRootType()
+        => new(
+            "crm",
+            // lang=graphql
+            """
+            extend schema @httpSource(name: "crm", baseUrl: "https://crm.example.com")
+
+            type User @key(fields: "id") {
+                id: ID!
+                orders(userId: ID! @require(field: "id")): [Order]
+                    @http(
+                        source: "crm"
+                        route: "/users/{$args.userId}/orders"
+                        selection: "items[{ id }]"
+                    )
+            }
+
+            type Order {
+                id: ID!
+            }
+            """);
 
     private static SourceSchemaText CreateLookupSchema(
         string internalDirective = "",
