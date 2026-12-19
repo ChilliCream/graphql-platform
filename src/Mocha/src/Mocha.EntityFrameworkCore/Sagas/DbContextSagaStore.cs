@@ -167,7 +167,7 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
             _buffers ??= [];
 
             _arrayWriter.Reset();
-            saga.StateSerializer.Serialize(state, _arrayWriter);
+            saga.StateSerializer.Serialize((object)state, _arrayWriter);
 
             var writtenMemory = _arrayWriter.WrittenMemory;
 
@@ -195,7 +195,7 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
 
             var writtenMemory = _arrayWriter.WrittenMemory;
 
-            return saga.StateSerializer.Deserialize<T>(writtenMemory) ?? default;
+            return saga.StateSerializer.Deserialize(writtenMemory) is T state ? state : default;
         }
     }
 
