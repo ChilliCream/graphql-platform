@@ -206,6 +206,28 @@ internal static class ConnectorSelectionReader
 
                 break;
 
+            case FunctionCallNode
+            {
+                Name.Value: "fusion__apollo_merge",
+                Receiver: LiteralValueSelectionNode { Value: BooleanValueNode }
+            } perKeyMerge:
+                foreach (var argument in perKeyMerge.Arguments)
+                {
+                    if (GetContributionSelection(argument) is { } contribution)
+                    {
+                        CollectProvidedFields(schema, contribution, type, parent, provided);
+                    }
+                }
+
+                break;
+
+            // Only reserved functions wrap an object that composition itself generated.
+            case { } when IsApolloCall(selectionMap)
+                && GetContributionSelection(selectionMap) is { } wrapped
+                && !ReferenceEquals(wrapped, selectionMap):
+                CollectProvidedFields(schema, wrapped, type, parent, provided);
+                break;
+
             case PathObjectValueSelectionNode pathObjectSelection:
                 CollectProvidedFields(schema, pathObjectSelection.ObjectValueSelection, type, parent, provided);
                 break;
@@ -274,6 +296,18 @@ internal static class ConnectorSelectionReader
             _ => null
         };
 
+    private static bool IsApolloCall(IValueSelectionNode selection)
+        => selection switch
+        {
+            FunctionCallNode call
+                => call.Name.Value.StartsWith("fusion__apollo_", StringComparison.Ordinal),
+            FunctionCallObjectValueSelectionNode { Receiver: var receiver }
+                => IsApolloCall(receiver),
+            FunctionCallListValueSelectionNode { Receiver: var receiver }
+                => IsApolloCall(receiver),
+            _ => false
+        };
+
     private static IValueSelectionNode? GetContributionSelection(IFunctionArgumentNode value)
         => value switch
         {
@@ -291,6 +325,11 @@ internal static class ConnectorSelectionReader
                     }
                 }
             } => GetContributionSelection(grouped),
+            FunctionCallNode
+            {
+                Name.Value: "fusion__apollo_project",
+                Arguments: [LambdaNode lambda]
+            } => GetContributionSelection(lambda.Body),
             FunctionCallObjectValueSelectionNode obj => obj.ObjectValueSelection,
             FunctionCallListValueSelectionNode list => list.ListValueSelection,
             IValueSelectionNode selection => selection,
