@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mocha.Threading;
@@ -19,7 +18,7 @@ internal sealed class MessageBusInboxWorker(
     IServiceProvider provider,
     TimeProvider timeProvider,
     ILogger<InboxCleanupProcessor> cleanupLogger,
-    ILogger<MessageBusInboxWorker> logger) : IHostedService
+    ILogger<MessageBusInboxWorker> logger) : IMessagingHostedService
 {
     private readonly object _lock = new();
     private ContinuousTask? _task;

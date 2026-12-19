@@ -36,11 +36,11 @@ public sealed class InMemorySagaStore : ISagaStore
     {
         if (_transaction is { IsActive: true })
         {
-            _transaction.StageSave(saga.Name, state.Id, state);
+            _transaction.StageSave(saga.Name, state.Id, new InMemorySagaState(saga, state));
         }
         else
         {
-            _storage.Save(saga.Name, state.Id, state);
+            _storage.Save(saga.Name, state.Id, new InMemorySagaState(saga, state));
         }
 
         return Task.CompletedTask;
@@ -70,6 +70,6 @@ public sealed class InMemorySagaStore : ISagaStore
             return Task.FromResult(staged);
         }
 
-        return Task.FromResult(_storage.Load<T>(saga.Name, id));
+        return Task.FromResult(_storage.Load<T>(saga, id));
     }
 }

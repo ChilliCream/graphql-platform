@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,20 +19,69 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture) : ICl
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task ProcessAsync_Should_ReportPhysicalSend_When_PollingClockAdvances()
+    {
+        // arrange
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var clock = new FakeTimeProvider();
+        var recorder = new DeliveryRecorder();
+        var observer = new RelayObserver();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            TimeSpan.FromHours(1),
+            recorder,
+            clock,
+            observer);
+        var firstPollEnded = ObserveFirstPoll(provider);
+        await using var host = await MessagingTestHost.StartAsync(provider, TestToken);
+        await firstPollEnded.WaitAsync(s_timeout, TestToken);
+        var pending = CreateEnvelope(provider);
+        await MessageRows.InsertOutboxAsync(connectionString, pending, TestToken);
+
+        // act
+        clock.Advance(TimeSpan.FromHours(1));
+        await observer.Sent.Task.WaitAsync(s_timeout, TestToken);
+        var delivered = await recorder.Delivered.Task.WaitAsync(s_timeout, TestToken);
+
+        // assert
+        Assert.Equal("pending", delivered.Value);
+        Assert.Equal(
+            [
+                (MessageDeliveryKind.TransportSending, pending.MessageId),
+                (MessageDeliveryKind.TransportSent, pending.MessageId)
+            ],
+            observer.Sends);
+    }
+
+    [Fact]
     public async Task ProcessAsync_Should_RetryFailedSend_When_RegisteredClockDoesNotAdvance()
     {
         // arrange
         var connectionString = await fixture.CreateDatabaseAsync();
         var recorder = new DeliveryRecorder { FailFirstAttempt = true };
-        // with an hour-long polling interval, only the wait until the failed row is due can retry it in time
-        await using var provider = await CreateProviderAsync(connectionString, TimeSpan.FromHours(1), recorder);
-        await MessageRows.InsertOutboxAsync(connectionString, CreateEnvelope(provider), TestToken);
+        var observer = new RelayObserver();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            TimeSpan.FromHours(1),
+            recorder,
+            observer: observer);
+        var pending = CreateEnvelope(provider);
+        await MessageRows.InsertOutboxAsync(connectionString, pending, TestToken);
 
         // act
         await using var host = await MessagingTestHost.StartAsync(provider, TestToken);
         var delivered = await recorder.Delivered.Task.WaitAsync(s_timeout, TestToken);
+        await observer.Sent.Task.WaitAsync(s_timeout, TestToken);
 
         // assert
+        Assert.Equal(
+            [
+                (MessageDeliveryKind.TransportSending, pending.MessageId),
+                (MessageDeliveryKind.TransportFailed, pending.MessageId),
+                (MessageDeliveryKind.TransportSending, pending.MessageId),
+                (MessageDeliveryKind.TransportSent, pending.MessageId)
+            ],
+            observer.Sends);
         Assert.Equal(2, recorder.Attempts);
         Assert.Equal("pending", delivered.Value);
     }
@@ -97,7 +147,9 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture) : ICl
     private static async Task<ServiceProvider> CreateProviderAsync(
         string connectionString,
         TimeSpan pollingInterval,
-        DeliveryRecorder recorder)
+        DeliveryRecorder recorder,
+        TimeProvider? pollingClock = null,
+        RelayObserver? observer = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(s_now));
@@ -105,8 +157,19 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture) : ICl
         services.AddSingleton(recorder);
         services.AddDbContext<TestDbContext>(options => options.UseTestNpgsql(connectionString));
         var builder = services.AddMessageBus();
-        builder.AddEntityFramework<TestDbContext>(
-            ef => ef.UsePostgresOutbox(options => options.PollingInterval = pollingInterval));
+        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(options =>
+        {
+            options.PollingInterval = pollingInterval;
+            if (pollingClock is not null)
+            {
+                options.PollingTimeProvider = pollingClock;
+            }
+        }));
+        if (observer is not null)
+        {
+            builder.AddDiagnosticEventListener(observer);
+        }
+
         builder.AddEventHandler<ClockEventHandler>();
         builder.AddInMemory();
 
@@ -153,6 +216,28 @@ public sealed class PostgresOutboxRelayClockTests(PostgresFixture fixture) : ICl
             if (Interlocked.Increment(ref _attempts) == 1 && FailFirstAttempt)
             {
                 throw new InvalidOperationException("The first send failed deliberately.");
+            }
+        }
+    }
+
+    private sealed class RelayObserver : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        public ConcurrentQueue<(MessageDeliveryKind Kind, string? Id)> Sends { get; } = new();
+
+        public TaskCompletionSource Sent { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind is MessageDeliveryKind.TransportSending
+                or MessageDeliveryKind.TransportFailed
+                or MessageDeliveryKind.TransportSent)
+            {
+                Sends.Enqueue((delivery.Kind, delivery.Envelope?.MessageId));
+                if (delivery.Kind == MessageDeliveryKind.TransportSent)
+                {
+                    Sent.TrySetResult();
+                }
             }
         }
     }

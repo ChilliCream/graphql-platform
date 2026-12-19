@@ -35,6 +35,23 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
     /// </summary>
     public IReadOnlyList<InMemoryBinding> Bindings => _bindings;
 
+    internal InMemoryMessagingTransport MessagingTransport => Transport;
+
+    internal void DropQueuedItems(MessageDeliveryObservers? observers)
+    {
+        InMemoryQueue[] queues;
+
+        lock (_lock)
+        {
+            queues = [.. _queues];
+        }
+
+        foreach (var queue in queues)
+        {
+            queue.DropQueuedItems(observers);
+        }
+    }
+
     public InMemoryTopic GetOrAddTopic(
         string name,
         Func<string, InMemoryTopicConfiguration> factory)

@@ -14,6 +14,7 @@ internal sealed class ConsumerRetryMiddleware(
     ImmutableArray<ExceptionPolicyRule> exceptionPolicyRules,
     Consumer consumer,
     IConsumerExecutionStrategy executionStrategy,
+    TimeProvider timeProvider,
     ILogger<ConsumerRetryMiddleware> logger)
 {
     public async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
@@ -38,16 +39,20 @@ internal sealed class ConsumerRetryMiddleware(
                 static (s) => s.executionStrategy.ExecuteAsync(
                     s.context,
                     ct => ExecuteAttemptAsync(s.next, s.context, s.retryState, s.consumer, ct)),
-                onRetry: static (s, exception, attempt, delay)
-                    => s.logger.RetryingMessage(
-                        exception,
-                        s.context.MessageId,
-                        s.consumer.Name,
-                        attempt,
-                        delay),
-                onDiscard: static (s, exception)
-                    => s.logger.MessageDiscarded(exception, s.context.MessageId),
-                context.CancellationToken)
+                onRetry: static (s, exception, attempt, delay) =>
+                {
+                    s.logger.RetryingMessage(exception, s.context.MessageId, s.consumer.Name, attempt, delay);
+                    s.context.ReportDelivery(MessageDeliveryKind.Retrying, exception, delay: delay);
+                },
+                onDiscard: static (s, exception) =>
+                {
+                    s.logger.MessageDiscarded(exception, s.context.MessageId);
+                    s.context.ReportDelivery(MessageDeliveryKind.Discarded, exception);
+                },
+                timeProvider,
+                context.CancellationToken,
+                onExhausted: static (s, exception)
+                    => s.context.ReportDelivery(MessageDeliveryKind.RetriesExhausted, exception))
             .ConfigureAwait(false);
     }
 
@@ -121,6 +126,7 @@ internal sealed class ConsumerRetryMiddleware(
                     feature?.Rules.ToImmutableArray() ?? [],
                     context.Consumer,
                     context.GetConsumerExecutionStrategy(),
+                    context.Services.GetTimeProvider(),
                     context.Services.GetRequiredService<ILogger<ConsumerRetryMiddleware>>());
 
                 return ctx => middleware.InvokeAsync(ctx, next);

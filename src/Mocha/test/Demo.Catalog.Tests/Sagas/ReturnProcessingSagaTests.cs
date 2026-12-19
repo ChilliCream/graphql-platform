@@ -1,7 +1,7 @@
 using Demo.Catalog.Sagas;
 using Demo.Contracts.Commands;
 using Demo.Contracts.Events;
-using Mocha.Sagas.Tests;
+using Mocha.Testing;
 
 namespace Demo.Catalog.Tests.Sagas;
 
@@ -77,98 +77,87 @@ public sealed class ReturnProcessingSagaTests
     [Fact]
     public async Task Should_TransitionToAwaitingInspection_And_SendInspectCommand_When_PackageReceived()
     {
-        var tester = SagaTester.Create(new ReturnProcessingSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new ReturnProcessingSaga());
 
-        await tester
-            .Plan()
-            .On(CreatePackageReceivedEvent())
-            .ExpectState("AwaitingInspection")
-            .ExpectSendMessage<InspectReturnCommand>(
-                (_, cmd) =>
-                {
-                    Assert.Equal(s_orderId, cmd.OrderId);
-                    Assert.Equal(s_productId, cmd.ProductId);
-                    Assert.Equal(Quantity, cmd.Quantity);
-                    Assert.Equal(s_returnId, cmd.ReturnId);
-                })
-            .RunAll();
+        // act
+        await tester.ExecuteAsync(CreatePackageReceivedEvent(), ct);
+
+        // assert
+        tester.ExpectState("AwaitingInspection");
+        var command = tester.ExpectSentMessage<InspectReturnCommand>();
+        Assert.Equal(s_orderId, command.OrderId);
+        Assert.Equal(s_productId, command.ProductId);
+        Assert.Equal(Quantity, command.Quantity);
+        Assert.Equal(s_returnId, command.ReturnId);
     }
 
     [Fact]
     public async Task Should_SendRestockAndRefund_When_InspectionCompletes()
     {
-        var tester = SagaTester.Create(new ReturnProcessingSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new ReturnProcessingSaga());
+        await tester.ExecuteAsync(CreatePackageReceivedEvent(), ct);
 
-        await tester
-            .Plan()
-            .On(CreatePackageReceivedEvent())
-            .ExpectState("AwaitingInspection")
-            .ThenOn(CreateInspectionResponse())
-            .ExpectState("AwaitingBothReplies")
-            .ExpectSendMessage<RestockInventoryCommand>(
-                (_, cmd) =>
-                {
-                    Assert.Equal(s_orderId, cmd.OrderId);
-                    Assert.Equal(s_productId, cmd.ProductId);
-                    Assert.Equal(Quantity, cmd.Quantity);
-                    Assert.Equal(s_returnId, cmd.ReturnId);
-                })
-            .ExpectSendMessage<ProcessRefundCommand>(
-                (_, cmd) =>
-                {
-                    Assert.Equal(s_orderId, cmd.OrderId);
-                    Assert.Equal(Amount, cmd.Amount);
-                    Assert.Equal(CustomerId, cmd.CustomerId);
-                })
-            .RunAll();
+        // act
+        await tester.ExecuteAsync(CreateInspectionResponse(), ct);
+
+        // assert
+        tester.ExpectState("AwaitingBothReplies");
+        var restock = tester.ExpectSentMessage<RestockInventoryCommand>();
+        var refund = tester.ExpectSentMessage<ProcessRefundCommand>();
+        Assert.Equal(
+            (s_orderId, s_productId, Quantity, s_returnId),
+            (restock.OrderId, restock.ProductId, restock.Quantity, restock.ReturnId));
+        Assert.Equal(
+            (s_orderId, Amount, CustomerId),
+            (refund.OrderId, refund.Amount, refund.CustomerId));
     }
 
-    [Fact]
-    public async Task Should_Complete_When_RestockArrivesFirst_ThenRefund()
+    [Theory]
+    [InlineData(true, "RestockDoneAwaitingRefund")]
+    [InlineData(false, "RefundDoneAwaitingRestock")]
+    public async Task ReplyToAsync_Should_Complete_When_BothCommandsHaveReplied(
+        bool restockFirst,
+        string intermediateState)
     {
-        var tester = SagaTester.Create(new ReturnProcessingSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var saga = SagaTester.Create(new ReturnProcessingSaga());
+        var received = await saga.DeliverAsync(CreatePackageReceivedEvent(), new MessageInput(), ct);
+        var inspection = Assert.Single(received.Sends<InspectReturnCommand>());
+        var inspected = await saga.ReplyToAsync(inspection, CreateInspectionResponse(), ct);
+        var refund = Assert.Single(inspected.Sends<ProcessRefundCommand>());
+        var restock = Assert.Single(inspected.Sends<RestockInventoryCommand>());
 
-        await tester
-            .Plan()
-            .On(CreatePackageReceivedEvent())
-            .ThenOn(CreateInspectionResponse())
-            .ThenOn(CreateRestockResponse())
-            .ExpectState("RestockDoneAwaitingRefund")
-            .ThenOn(CreateRefundSuccessResponse())
-            .ExpectState("Completed")
-            .ExpectCompletion()
-            .RunAll();
+        // act
+        var first = restockFirst
+            ? await saga.ReplyToAsync(restock, CreateRestockResponse(), ct)
+            : await saga.ReplyToAsync(refund, CreateRefundSuccessResponse(), ct);
+        var second = restockFirst
+            ? await saga.ReplyToAsync(refund, CreateRefundSuccessResponse(), ct)
+            : await saga.ReplyToAsync(restock, CreateRestockResponse(), ct);
 
-        // Verify final state values before cleanup
-        // State is cleaned up after Finally, so we check outbox instead
-        var refundCmd = tester.ExpectSentMessage<ProcessRefundCommand>();
-        Assert.Equal(s_orderId, refundCmd.OrderId);
-    }
-
-    [Fact]
-    public async Task Should_Complete_When_RefundArrivesFirst_ThenRestock()
-    {
-        var tester = SagaTester.Create(new ReturnProcessingSaga());
-
-        await tester
-            .Plan()
-            .On(CreatePackageReceivedEvent())
-            .ThenOn(CreateInspectionResponse())
-            .ThenOn(CreateRefundSuccessResponse())
-            .ExpectState("RefundDoneAwaitingRestock")
-            .ThenOn(CreateRestockResponse())
-            .ExpectState("Completed")
-            .ExpectCompletion()
-            .RunAll();
+        // assert
+        Assert.Equal(s_orderId, refund.Message.OrderId);
+        Assert.Equal(intermediateState, first.State?.State);
+        Assert.Equal("Completed", second.State?.State);
+        Assert.True(second.Removed);
     }
 
     [Fact]
     public async Task Should_PopulateStateFromEvent_When_StateFactoryCreates()
     {
-        var tester = SagaTester.Create(new ReturnProcessingSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new ReturnProcessingSaga());
 
-        await tester.Plan().On(CreatePackageReceivedEvent()).RunAll();
+        // act
+        await tester.ExecuteAsync(CreatePackageReceivedEvent(), ct);
 
+        // assert
         var state = tester.State!;
         Assert.Equal(s_orderId, state.OrderId);
         Assert.Equal(s_productId, state.ProductId);
@@ -183,32 +172,32 @@ public sealed class ReturnProcessingSagaTests
     [Fact]
     public async Task Should_SetFailureReason_When_RefundFails_DuringParallelPhase()
     {
-        var tester = SagaTester.Create(new ReturnProcessingSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new ReturnProcessingSaga());
+        await tester.ExecuteAsync(CreatePackageReceivedEvent(), ct);
+        await tester.ExecuteAsync(CreateInspectionResponse(), ct);
 
-        await tester
-            .Plan()
-            .On(CreatePackageReceivedEvent())
-            .ThenOn(CreateInspectionResponse())
-            .ThenOn(CreateRefundFailureResponse())
-            .ExpectState("RefundDoneAwaitingRestock")
-            .RunAll();
+        // act
+        await tester.ExecuteAsync(CreateRefundFailureResponse(), ct);
 
-        var state = tester.State!;
+        // assert
+        var state = tester.ExpectState("RefundDoneAwaitingRestock");
         Assert.Equal("Payment gateway unavailable", state.FailureReason);
     }
 
     [Fact]
     public async Task Should_StoreInspectionResult_When_InspectionResponds()
     {
-        var tester = SagaTester.Create(new ReturnProcessingSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new ReturnProcessingSaga());
+        await tester.ExecuteAsync(CreatePackageReceivedEvent(), ct);
 
-        await tester
-            .Plan()
-            .On(CreatePackageReceivedEvent())
-            .ThenOn(CreateInspectionResponse(InspectionResult.Defective))
-            .RunAll();
+        // act
+        await tester.ExecuteAsync(CreateInspectionResponse(InspectionResult.Defective), ct);
 
-        var state = tester.State!;
-        Assert.Equal(InspectionResult.Defective, state.InspectionResult);
+        // assert
+        Assert.Equal(InspectionResult.Defective, tester.State!.InspectionResult);
     }
 }

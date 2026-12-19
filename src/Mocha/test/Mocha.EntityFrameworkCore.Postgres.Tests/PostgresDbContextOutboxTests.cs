@@ -1,6 +1,7 @@
 #if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -19,6 +20,184 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task PublishAsync_Should_ReportOutboxOutcome_When_TransactionEnds(
+        bool stageWithContext,
+        bool commit)
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var listener = new OutboxObserver();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            configureBus: b => b.AddDiagnosticEventListener(listener));
+        await EnsureCreatedAsync(provider);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+        var message = new OrderPlaced { OrderId = 1 };
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+
+        // act
+        if (stageWithContext)
+        {
+            await db.Outbox(bus).PublishAsync(message, TestToken);
+            await db.SaveChangesAsync(TestToken);
+        }
+        else
+        {
+            await bus.PublishAsync(message, TestToken);
+        }
+
+        var pending = listener.Events.ToArray();
+        if (commit)
+        {
+            await transaction.CommitAsync(TestToken);
+        }
+        else
+        {
+            await transaction.RollbackAsync(TestToken);
+        }
+
+        // assert
+        var staged = Assert.Single(pending);
+        var outcome = commit ? MessageDeliveryKind.OutboxCommitted : MessageDeliveryKind.OutboxRolledBack;
+        Assert.Equal(MessageDeliveryKind.OutboxStaged, staged.Kind);
+        Assert.NotNull(staged.Id);
+        Assert.Equal([staged, (outcome, staged.Id, transaction.TransactionId)], listener.Events);
+        Assert.Equal(commit ? 1 : 0, await CountOutboxRowsAsync(connectionString));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PublishAsync_Should_ReportOutcomeUnknown_When_TransactionRollsBackToSavepoint(
+        bool stageWithContext)
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var listener = new OutboxObserver();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            configureBus: b => b.AddDiagnosticEventListener(listener));
+        await EnsureCreatedAsync(provider);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+
+        async Task StageAsync(int orderId)
+        {
+            if (stageWithContext)
+            {
+                await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = orderId }, TestToken);
+                await db.SaveChangesAsync(TestToken);
+            }
+            else
+            {
+                await bus.PublishAsync(new OrderPlaced { OrderId = orderId }, TestToken);
+            }
+        }
+
+        // act
+        await StageAsync(1);
+        await transaction.CreateSavepointAsync("second", TestToken);
+        await StageAsync(2);
+        await transaction.RollbackToSavepointAsync("second", TestToken);
+        await transaction.CommitAsync(TestToken);
+
+        // assert
+        var id = transaction.TransactionId;
+        var staged = listener.Events
+            .Where(e => e.Kind == MessageDeliveryKind.OutboxStaged)
+            .ToArray();
+        Assert.Equal(2, staged.Length);
+        Assert.Equal(
+            [
+                (MessageDeliveryKind.OutboxOutcomeUnknown, staged[0].Id, id),
+                (MessageDeliveryKind.OutboxOutcomeUnknown, staged[1].Id, id)
+            ],
+            listener.Events.Skip(2));
+        Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PublishAsync_Should_ReportBothWritesOnce_When_AmbientTransactionEnds(bool commit)
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var listener = new OutboxObserver();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            configureBus: b => b.AddDiagnosticEventListener(listener));
+        await EnsureCreatedAsync(provider);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+
+        // act
+        using (var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
+            await db.SaveChangesAsync(TestToken);
+            await bus.PublishAsync(new OrderPlaced { OrderId = 2 }, TestToken);
+            if (commit)
+            {
+                transaction.Complete();
+            }
+        }
+
+        // assert
+        var outcome = commit ? MessageDeliveryKind.OutboxCommitted : MessageDeliveryKind.OutboxRolledBack;
+        var staged = listener.Events.Where(e => e.Kind == MessageDeliveryKind.OutboxStaged).ToArray();
+        var completed = listener.Events.Where(e => e.Kind == outcome).ToArray();
+        Assert.Equal(2, staged.Length);
+        Assert.Equal(staged.Select(e => e.Id).Order(), completed.Select(e => e.Id).Order());
+        Assert.Single(completed.Select(e => e.TransactionId).Distinct());
+        Assert.Equal(commit ? 2 : 0, await CountOutboxRowsAsync(connectionString));
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ObserveOneCommit_When_RetryFollowsFailedSave()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var listener = new OutboxObserver();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            configureBus: b => b.AddDiagnosticEventListener(listener));
+        await EnsureCreatedAsync(provider);
+        await SaveOrderAsync(provider, 1);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+        var order = db.Orders.Add(new Order { Id = 1 });
+        await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
+
+        // act
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestToken));
+        var beforeRetry = listener.Events.ToArray();
+        order.State = EntityState.Detached;
+        await db.SaveChangesAsync(TestToken);
+        await db.SaveChangesAsync(TestToken);
+
+        // assert
+        Assert.DoesNotContain(beforeRetry, e => e.Kind == MessageDeliveryKind.OutboxCommitted);
+        var committed = Assert.Single(listener.Events, e => e.Kind == MessageDeliveryKind.OutboxCommitted);
+        Assert.Equal(listener.Events[0].Id, committed.Id);
+        Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
+    }
 
     [Fact]
     public async Task OutboxPublishAsync_Should_WriteRowOnSave_When_NoTransactionIsActive()
@@ -1457,6 +1636,23 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         {
             recorder.Record(message.OrderId);
             return default;
+        }
+    }
+
+    private sealed class OutboxObserver : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        public List<(MessageDeliveryKind Kind, string? Id, Guid? TransactionId)> Events { get; } = [];
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind
+                is MessageDeliveryKind.OutboxStaged
+                or MessageDeliveryKind.OutboxCommitted
+                or MessageDeliveryKind.OutboxRolledBack
+                or MessageDeliveryKind.OutboxOutcomeUnknown)
+            {
+                Events.Add((delivery.Kind, delivery.Envelope?.MessageId, delivery.TransactionId));
+            }
         }
     }
 

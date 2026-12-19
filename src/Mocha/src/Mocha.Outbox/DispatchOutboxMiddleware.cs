@@ -44,7 +44,7 @@ public sealed class DispatchOutboxMiddleware
         var outbox = context.Features.Get<IMessageOutbox>()
             ?? context.Services.GetRequiredService<IMessageOutbox>();
 
-        return outbox.PersistAsync(envelope, context.CancellationToken);
+        return outbox.PersistAsync(envelope, context);
     }
 
     /// <summary>

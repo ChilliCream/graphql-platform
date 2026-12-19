@@ -22,7 +22,9 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
     private readonly List<Consumer> _consumers = [];
 
-    private readonly Dictionary<Type, Func<Saga>> _sagas = [];
+    private readonly List<Func<Saga>> _sagas = [];
+
+    private readonly HashSet<Type> _defaultSagas = [];
 
     private readonly List<MessagingTransport> _transports = [];
 
@@ -176,8 +178,17 @@ public partial class MessageBusBuilder : IMessageBusBuilder
     /// <inheritdoc />
     public IMessageBusBuilder AddSaga<TSaga>() where TSaga : Saga, new()
     {
-        _sagas.TryAdd(typeof(TSaga), static () => new TSaga());
+        if (_defaultSagas.Add(typeof(TSaga)))
+        {
+            _sagas.Add(static () => new TSaga());
+        }
 
+        return this;
+    }
+
+    internal IMessageBusBuilder AddSaga<TSaga>(Func<TSaga> createSaga) where TSaga : Saga
+    {
+        _sagas.Add(createSaga);
         return this;
     }
 
@@ -289,6 +300,17 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
         services.AddSingleton(diagnosticEvents);
 
+        var observers = listeners
+            .OfType<IMessageDeliveryObserver>()
+            .Distinct<IMessageDeliveryObserver>(ReferenceEqualityComparer.Instance)
+            .ToArray();
+        if (observers.Length > 0)
+        {
+            services.AddSingleton(sp => new MessageDeliveryObservers(
+                observers,
+                sp.GetRequiredService<ILogger<MessageDeliveryObservers>>()));
+        }
+
         var naming = applicationServices.GetService<IBusNamingConventions>();
 
         if (naming is not null)
@@ -378,9 +400,14 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         }
 
         var sagas = new List<Saga>();
-        foreach (var createSaga in _sagas.Values)
+        var sagaTypes = new HashSet<Type>();
+        foreach (var createSaga in _sagas)
         {
-            var saga = createSaga();
+            var saga = createSaga() ?? throw ThrowHelper.NullSagaFactoryResult();
+            if (!sagaTypes.Add(saga.GetType()))
+            {
+                throw ThrowHelper.DuplicateSagaFactory(saga.GetType());
+            }
 
             consumerList.Add(saga.Consumer);
             sagas.Add(saga);
@@ -413,6 +440,11 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         foreach (var configure in _configureFeatures)
         {
             configure(features);
+        }
+
+        if (_messagingOptions.IsAotCompatible && features.Get<NestedMessageTypeFeature>() is not null)
+        {
+            throw ThrowHelper.NestedMessageTypesRequireReflection();
         }
 
         var middlewareFeature = new MiddlewareFeature(

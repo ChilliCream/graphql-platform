@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Mocha.Middlewares;
 
 namespace Mocha.EntityFrameworkCore;
 
@@ -58,6 +59,30 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
 
     public int Version { get; private set; }
 
+    public OutboxDeliveryNotifications? Notifications { get; set; }
+
+    public Guid? ExternalTransactionId { get; set; }
+
+    public void ObserveEntry(object entity, MessageDeliveryObservers observers, MessageEnvelope envelope)
+    {
+        Notifications ??= new OutboxDeliveryNotifications();
+        Notifications.Stage(entity, observers, envelope);
+        if (_saveTransactionId is { } id)
+        {
+            Notifications.Saving(entity, id);
+        }
+    }
+
+    public void ObserveWrite(
+        DbContext context,
+        MessageDeliveryObservers observers,
+        MessageEnvelope envelope,
+        Guid transactionId)
+    {
+        Notifications ??= new OutboxDeliveryNotifications();
+        Notifications.Written(context, observers, envelope, transactionId, ExternalTransactionId);
+    }
+
     /// <summary>
     /// Marks the start of a save of the context.
     /// </summary>
@@ -65,6 +90,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     {
         IsSaving = true;
         _saveTransactionId = null;
+        Notifications?.SaveStarted();
     }
 
     /// <summary>
@@ -131,6 +157,9 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     public void ResetState()
     {
         Version++;
+        Notifications?.Abandon();
+        Notifications = null;
+        ExternalTransactionId = null;
         HasUncommittedMessages = false;
         HasStagedMessages = false;
         SuppressCommitSignal = false;

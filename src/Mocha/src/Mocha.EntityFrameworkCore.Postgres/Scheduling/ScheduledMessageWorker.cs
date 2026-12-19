@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Hosting;
 using Mocha.Threading;
 
 namespace Mocha.Scheduling;
@@ -8,7 +7,8 @@ namespace Mocha.Scheduling;
 /// running the processing loop as a continuous background task.
 /// </summary>
 /// <param name="dispatcher">The dispatcher that performs the scheduled message dispatch loop.</param>
-internal sealed class ScheduledMessageWorker(ScheduledMessageDispatcher dispatcher) : IHostedService
+internal sealed class ScheduledMessageWorker(ScheduledMessageDispatcher dispatcher)
+    : IMessagingHostedService
 {
     private readonly object _lock = new();
     private ContinuousTask? _task;

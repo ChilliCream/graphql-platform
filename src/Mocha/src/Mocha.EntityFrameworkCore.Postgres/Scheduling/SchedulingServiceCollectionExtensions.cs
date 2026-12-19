@@ -71,7 +71,7 @@ public static class SchedulingServiceCollectionExtensions
 
         builder.Services.AddSingleton<ScheduledMessageWorker>();
 
-        builder.Services.AddHostedService(sp => sp.GetRequiredService<ScheduledMessageWorker>());
+        builder.Services.AddMessagingHostedService<ScheduledMessageWorker>(MessagingWorkers.Scheduler);
 
         builder.Services.TryAddScoped(sp =>
             EfCoreScheduledMessageStore.Create(contextType, builder.Name, sp)

@@ -6,6 +6,11 @@ namespace Mocha.Outbox;
 public sealed class PostgresOutboxOptions
 {
     /// <summary>
+    /// Gets or sets the clock for database polling delays. Defaults to system time.
+    /// </summary>
+    public TimeProvider PollingTimeProvider { get; set; } = TimeProvider.System;
+
+    /// <summary>
     /// Gets or sets how long an idle worker waits before checking the database for messages to send
     /// when no notification arrives. The default is 10 seconds.
     /// </summary>

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Mocha.EntityFrameworkCore;
+using Npgsql;
 
 namespace Mocha.Outbox;
 
@@ -33,7 +34,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
     /// <inheritdoc />
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        CompleteSave(eventData.Context, succeeded: true);
+        CompleteSave(eventData.Context);
         return result;
     }
 
@@ -43,38 +44,73 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
         int result,
         CancellationToken cancellationToken = default)
     {
-        CompleteSave(eventData.Context, succeeded: true);
+        CompleteSave(eventData.Context);
         return new(result);
     }
 
     /// <inheritdoc />
     public override void SaveChangesFailed(DbContextErrorEventData eventData)
-        => CompleteSave(eventData.Context, succeeded: false);
+        => FailSave(eventData.Context, eventData.Exception);
 
     /// <inheritdoc />
     public override Task SaveChangesFailedAsync(
         DbContextErrorEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        CompleteSave(eventData.Context, succeeded: false);
+        FailSave(eventData.Context, eventData.Exception);
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
     public override void SaveChangesCanceled(DbContextEventData eventData)
-        => CompleteSave(eventData.Context, succeeded: false);
+        => FailSave(eventData.Context, null);
 
     /// <inheritdoc />
     public override Task SaveChangesCanceledAsync(
         DbContextEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        CompleteSave(eventData.Context, succeeded: false);
+        FailSave(eventData.Context, null);
         return Task.CompletedTask;
     }
 
-    private static void CompleteSave(DbContext? context, bool succeeded)
-        => context?.GetService<DbContextOutboxState>().EndSave(succeeded);
+    private static void CompleteSave(DbContext? context)
+    {
+        if (context is not null)
+        {
+            var state = context.GetService<DbContextOutboxState>();
+            state.EndSave(succeeded: true);
+            state.Notifications?.Saved(context, state.ExternalTransactionId);
+        }
+    }
+
+    private static void FailSave(DbContext? context, Exception? exception)
+    {
+        if (context is not null)
+        {
+            var state = context.GetService<DbContextOutboxState>();
+            state.EndSave(succeeded: false);
+            state.Notifications?.SaveFailed(context, IsRejected(exception));
+        }
+    }
+
+    private static bool IsRejected(Exception? exception)
+    {
+        if (exception is DbUpdateConcurrencyException)
+        {
+            return true;
+        }
+
+        for (; exception is not null; exception = exception.InnerException)
+        {
+            if (exception is PostgresException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static void PrepareSave(DbContext? context)
     {
@@ -104,7 +140,9 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
                 throw ThrowHelper.OutboxRequiresAtomicSave(context.GetType());
             }
 
-            entry.Entity.TransactionId = state.GetSaveTransactionId(context, entry.Entity.Id);
+            var id = state.GetSaveTransactionId(context, entry.Entity.Id);
+            entry.Entity.TransactionId = id;
+            state.Notifications?.Saving(entry.Entity, id);
         }
     }
 

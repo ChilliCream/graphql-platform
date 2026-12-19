@@ -222,7 +222,7 @@ public sealed class ScheduledMessageDispatcher
 
                     try
                     {
-                        await SendAsync(envelope, endpoint, cancellationToken)
+                        await SendAsync(id, envelope, endpoint, cancellationToken)
                             .ConfigureAwait(false);
 
                         await reader.CloseAsync().ConfigureAwait(false);
@@ -368,6 +368,7 @@ public sealed class ScheduledMessageDispatcher
     }
 
     private async ValueTask SendAsync(
+        Guid id,
         MessageEnvelope envelope,
         DispatchEndpoint endpoint,
         CancellationToken cancellationToken)
@@ -408,6 +409,11 @@ public sealed class ScheduledMessageDispatcher
 
                 context.Envelope = envelope;
 
+                _runtime.GetDeliveryObservers()?.Report(new(
+                    MessageDeliveryKind.ScheduleReleased,
+                    context,
+                    envelope,
+                    Token: EfCoreScheduledMessageStore.ProviderPrefix + id.ToString("D")));
                 await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
             }
             finally

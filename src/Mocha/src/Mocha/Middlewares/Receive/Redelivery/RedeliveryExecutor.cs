@@ -48,7 +48,7 @@ internal static class RedeliveryExecutor
 
         if (delayedRetryCount >= maxAttempts)
         {
-            return RedeliveryDecision.Rethrow;
+            return RedeliveryDecision.Exhausted;
         }
 
         // Calculate the delay for this redelivery attempt.

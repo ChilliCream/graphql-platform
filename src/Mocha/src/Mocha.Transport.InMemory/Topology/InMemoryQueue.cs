@@ -13,6 +13,8 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     private readonly Channel<InMemoryQueueItem> _channel = Channel.CreateUnbounded<InMemoryQueueItem>();
 
     private ImmutableArray<InMemoryBinding> _bindings = [];
+    private InMemoryMessagingTransport? _transport;
+    private int _receivers;
 
     /// <summary>
     /// Gets the name that uniquely identifies this queue within the topology.
@@ -27,6 +29,7 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     protected override void OnInitialize(InMemoryQueueConfiguration configuration)
     {
         Name = configuration.Name!;
+        _transport = (Topology as InMemoryMessagingTopology)?.MessagingTransport;
     }
 
     protected override void OnComplete(InMemoryQueueConfiguration configuration)
@@ -49,8 +52,45 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     /// <returns>A task that completes when the envelope has been written to the internal channel.</returns>
     public ValueTask SendAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ValueTask.FromCanceled(cancellationToken);
+        }
+
         var item = InMemoryQueueItem.Create(envelope);
-        return _channel.Writer.WriteAsync(item, cancellationToken);
+
+        if (_transport is { Observers: { } observers } transport && transport.ReportsEnqueued(this))
+        {
+            item.EnqueuedReported = true;
+            observers.Report(
+                new(MessageDeliveryKind.Enqueued, Envelope: item.Envelope, Address: Address));
+        }
+
+        return _channel.Writer.WriteAsync(item, CancellationToken.None);
+    }
+
+    internal bool HasReceiver => Volatile.Read(ref _receivers) > 0;
+
+    internal void AddReceiver() => Interlocked.Increment(ref _receivers);
+
+    internal void RemoveReceiver() => Interlocked.Decrement(ref _receivers);
+
+    internal void DropQueuedItems(MessageDeliveryObservers? observers)
+    {
+        while (_channel.Reader.TryRead(out var item))
+        {
+            using (item)
+            {
+                if (item.EnqueuedReported)
+                {
+                    observers?.Report(
+                        new(
+                            MessageDeliveryKind.SettlementSkipped,
+                            Envelope: item.Envelope,
+                            Address: Address));
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -91,6 +131,8 @@ public class InMemoryQueueItem : IDisposable
     /// Gets the message envelope carried by this queue item.
     /// </summary>
     public MessageEnvelope Envelope => _envelope;
+
+    internal bool EnqueuedReported { get; set; }
 
     /// <summary>
     /// Returns the rented buffer to the shared array pool.

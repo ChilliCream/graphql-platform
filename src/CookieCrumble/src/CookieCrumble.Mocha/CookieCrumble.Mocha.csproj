@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>CookieCrumble.Mocha</AssemblyName>
+    <RootNamespace>CookieCrumble.Mocha</RootNamespace>
+    <Description>Snapshot Mocha message flows, delivery attempts and saga steps with CookieCrumble.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <ProjectReference Include="../CookieCrumble/CookieCrumble.csproj" />
+    <ProjectReference Include="../../../Mocha/src/Mocha.Testing/Mocha.Testing.csproj" />
+  </ItemGroup>
+</Project>

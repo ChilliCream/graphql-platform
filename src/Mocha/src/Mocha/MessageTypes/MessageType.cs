@@ -190,6 +190,25 @@ public class MessageType
         EnclosedMessageIdentities = enclosedMessageIdentities.ToImmutableArray();
 
         IsCompleted = true;
+
+        if (RuntimeType.IsAbstract
+            && context.Features.Get<NestedMessageTypeFeature>() is not null
+            && !context.Services.GetRequiredService<IReadOnlyMessagingOptions>().IsAotCompatible)
+        {
+            RegisterNestedCases(context);
+        }
+    }
+
+    [RequiresUnreferencedCode("Discovers public nested cases of an abstract message contract.")]
+    private void RegisterNestedCases(IMessagingConfigurationContext context)
+    {
+        foreach (var candidate in RuntimeType.GetNestedTypes())
+        {
+            if (!candidate.ContainsGenericParameters && RuntimeType.IsAssignableFrom(candidate))
+            {
+                context.Messages.GetOrAdd(context, candidate);
+            }
+        }
     }
 
     [RequiresUnreferencedCode(

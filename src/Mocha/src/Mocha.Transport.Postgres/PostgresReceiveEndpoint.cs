@@ -1,5 +1,8 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mocha.Features;
+using Mocha.Middlewares;
 using Mocha.Threading;
 using Mocha.Transport.Postgres.Features;
 
@@ -19,6 +22,7 @@ namespace Mocha.Transport.Postgres;
 public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport)
     : ReceiveEndpoint<PostgresReceiveEndpointConfiguration>(transport)
 {
+    private MessageDeliveryObservers? _observers;
     private int _maxBatchSize;
     private int _maxConcurrency;
     private readonly Guid _consumerId = Guid.NewGuid();
@@ -33,6 +37,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     private IDisposable? _notificationSubscription;
     private AsyncAutoResetEvent? _signal;
     private PostgresDelayedTrigger? _delayedTrigger;
+    private PostgresQueue? _errorQueue;
 
     protected override void OnInitialize(
         IMessagingConfigurationContext context,
@@ -51,6 +56,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         IMessagingConfigurationContext context,
         PostgresReceiveEndpointConfiguration configuration)
     {
+        _observers = context.Services.GetService<MessageDeliveryObservers>();
         if (configuration.QueueName is null)
         {
             throw new InvalidOperationException("Queue name is required");
@@ -69,6 +75,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     {
         var logger = context.Services.GetRequiredService<ILogger<PostgresReceiveEndpoint>>();
 
+        var errorEndpoint = Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint as PostgresDispatchEndpoint;
+        _errorQueue = ReferenceEquals(errorEndpoint?.Transport, transport) ? errorEndpoint?.Queue : null;
+
         _signal = new AsyncAutoResetEvent();
         _cts = new CancellationTokenSource();
 
@@ -82,6 +91,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 _signal.Set();
             }
         });
+
+        transport.AddReceiver(Queue.Name);
+        _observers?.Report(new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address));
 
         _pollingTask = PollMessagesAsync(logger, _cts.Token);
 
@@ -147,6 +159,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
                 consecutiveFailures = 0;
 
+                await MoveExhaustedMessagesAsync(logger, cancellationToken).ConfigureAwait(false);
+
                 // After draining all messages, check for future scheduled messages
                 await UpdateScheduledTriggerAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -199,16 +213,18 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         ILogger logger,
         CancellationToken cancellationToken)
     {
+        var settlement = _observers is null ? null : new StrongBox<MessageEnvelope?>();
         try
         {
             await ExecuteAsync(
                     static (context, state) =>
                     {
                         var feature = context.Features.GetOrSet<PostgresReceiveFeature>();
-                        feature.MessageItem = state;
-                        feature.TransportMessageId = state.TransportMessageId;
+                        feature.MessageItem = state.message;
+                        feature.TransportMessageId = state.message.TransportMessageId;
+                        feature.Settlement = state.settlement;
                     },
-                    message,
+                    (message, settlement),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -220,7 +236,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         }
         catch (Exception ex)
         {
-            await ReleaseFailedMessageAsync(message, ex, logger).ConfigureAwait(false);
+            await ReleaseFailedMessageAsync(message, ex, logger, settlement?.Value).ConfigureAwait(false);
             return;
         }
 
@@ -230,28 +246,105 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             await transport.MessageStore
                 .DeleteMessageAsync(message.TransportMessageId, CancellationToken.None)
                 .ConfigureAwait(false);
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.Acknowledged,
+                    Envelope: settlement?.Value,
+                    Address: Queue.Address));
         }
         catch (Exception ex)
         {
-            await ReleaseFailedMessageAsync(message, ex, logger).ConfigureAwait(false);
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.SettlementFailed,
+                    Envelope: settlement?.Value,
+                    Exception: ex,
+                    Address: Queue.Address));
+            await ReleaseFailedMessageAsync(message, ex, logger, settlement?.Value).ConfigureAwait(false);
         }
     }
 
-    private async Task ReleaseFailedMessageAsync(PostgresMessageItem message, Exception exception, ILogger logger)
+    private async Task ReleaseFailedMessageAsync(
+        PostgresMessageItem message,
+        Exception exception,
+        ILogger logger,
+        MessageEnvelope? envelope)
     {
         logger.MessageProcessingFailed(exception, message.TransportMessageId);
 
         try
         {
             var errorInfo = ErrorInfo.From(exception);
+
+            if (message.ExceededMaxDelivery
+                && _errorQueue is { } errorQueue
+                && await transport.MessageStore
+                    .MoveToErrorQueueAsync(
+                        message.TransportMessageId,
+                        _consumerId,
+                        errorQueue.Name,
+                        errorInfo,
+                        exception.GetType().FullName ?? exception.GetType().Name,
+                        DateTimeOffset.UtcNow,
+                        CancellationToken.None)
+                    .ConfigureAwait(false))
+            {
+                ReportMoved(envelope, exception, errorQueue);
+                logger.MessageMovedToErrorQueue(message.TransportMessageId, Queue.Name, errorQueue.Name);
+                return;
+            }
+
             await transport.MessageStore
                 .ReleaseMessageAsync(message.TransportMessageId, errorInfo, CancellationToken.None)
                 .ConfigureAwait(false);
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.Released,
+                    Envelope: envelope,
+                    Exception: exception,
+                    Address: Queue.Address));
+
+            if (message.ExceededMaxDelivery)
+            {
+                logger.MessageKeptAfterMaxDelivery(message.TransportMessageId, Queue.Name);
+            }
         }
         catch (Exception releaseEx)
         {
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.SettlementFailed,
+                    Envelope: envelope,
+                    Exception: releaseEx,
+                    Address: Queue.Address));
             logger.MessageReleaseFailed(releaseEx, message.TransportMessageId);
         }
+    }
+
+    private void ReportMoved(
+        MessageEnvelope? envelope,
+        Exception? exception,
+        PostgresQueue errorQueue)
+    {
+        if (_observers is not { } observers)
+        {
+            return;
+        }
+
+        if (envelope is not null && transport.ReportsEnqueued(errorQueue.Name))
+        {
+            observers.Report(
+                new(MessageDeliveryKind.Enqueued, Envelope: envelope, Address: errorQueue.Address));
+        }
+
+        observers.Report(
+            new(
+                MessageDeliveryKind.DeadLettered,
+                Envelope: envelope,
+                Exception: exception,
+                Address: errorQueue.Address));
+        observers.Report(
+            new(MessageDeliveryKind.Acknowledged, Envelope: envelope, Address: Queue.Address));
     }
 
     private async Task ReleaseLeasedMessagesAsync(PostgresMessageBatch batch, ILogger logger)
@@ -274,6 +367,37 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         catch (Exception ex)
         {
             logger.LeasedMessagesReleaseFailed(ex, Queue.Name);
+        }
+    }
+
+    private async Task MoveExhaustedMessagesAsync(ILogger logger, CancellationToken cancellationToken)
+    {
+        if (_errorQueue is not { } errorQueue)
+        {
+            return;
+        }
+
+        var moved = await transport.MessageStore
+            .MoveExhaustedMessagesAsync(
+                _maxBatchSize,
+                Queue.Name,
+                errorQueue.Name,
+                DateTimeOffset.UtcNow,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var message in moved)
+        {
+            var envelope = message.MessageId is null
+                ? null
+                : new MessageEnvelope { MessageId = message.MessageId };
+            ReportMoved(envelope, exception: null, errorQueue);
+            logger.MessageMovedToErrorQueue(message.TransportMessageId, Queue.Name, errorQueue.Name);
+        }
+
+        if (moved.Count >= _maxBatchSize)
+        {
+            _signal!.Set();
         }
     }
 
@@ -339,6 +463,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             _pollingTask = null;
         }
 
+        transport.RemoveReceiver(Queue.Name);
+        _observers?.Report(new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address));
+
         if (_delayedTrigger is not null)
         {
             await _delayedTrigger.DisposeAsync().ConfigureAwait(false);
@@ -366,6 +493,25 @@ internal static partial class Logs
 
     [LoggerMessage(LogLevel.Error, "Error releasing message {TransportMessageId}.")]
     public static partial void MessageReleaseFailed(this ILogger logger, Exception exception, Guid transportMessageId);
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "Message {TransportMessageId} reached its maximum delivery count in queue {QueueName} and was moved to "
+            + "error queue {ErrorQueueName}.")]
+    public static partial void MessageMovedToErrorQueue(
+        this ILogger logger,
+        Guid transportMessageId,
+        string queueName,
+        string errorQueueName);
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "Message {TransportMessageId} reached its maximum delivery count and stays in queue {QueueName} "
+            + "without further deliveries, because the message could not be moved to an error queue.")]
+    public static partial void MessageKeptAfterMaxDelivery(
+        this ILogger logger,
+        Guid transportMessageId,
+        string queueName);
 
     [LoggerMessage(LogLevel.Error, "Error releasing the leased messages of queue {QueueName} while stopping.")]
     public static partial void LeasedMessagesReleaseFailed(this ILogger logger, Exception exception, string queueName);

@@ -94,6 +94,8 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     /// </summary>
     public bool IsDefaultTransport { get; private set; }
 
+    public virtual bool ReportsQueueDeliveries => false;
+
     /// <summary>
     /// The convention registry scoped to this transport, applied during routing and endpoint configuration.
     /// </summary>

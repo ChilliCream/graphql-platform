@@ -7,6 +7,15 @@ namespace Mocha;
 
 internal static class ThrowHelper
 {
+    public static InvalidOperationException NullSagaFactoryResult()
+        => new("A saga factory returned null.");
+
+    public static InvalidOperationException DuplicateSagaFactory(Type type)
+        => new($"More than one registration produced the saga type '{type.FullName}'.");
+
+    public static InvalidOperationException InvalidSagaSnapshot(Type type)
+        => new($"The configured saga serializer could not restore state '{type.FullName}'.");
+
     public static Exception HeaderDictionaryKeyMustBeString(string headerKey, object? dictionaryKey)
     {
         var keyType = dictionaryKey?.GetType().FullName ?? "null";
@@ -38,6 +47,12 @@ internal static class ThrowHelper
             $"Message type '{messageType.FullName}' was not registered at startup. "
             + "Register it via the source generator or AddMessage<T>(). "
             + "Set IsAotCompatible = false to allow runtime type registration.");
+
+    public static Exception NestedMessageTypesRequireReflection()
+        => new InvalidOperationException(
+            "AddNestedMessageTypes() finds the nested types of an abstract message type by reflection, "
+            + "which is not available when IsAotCompatible is true. "
+            + "Remove AddNestedMessageTypes() and register each nested message type with AddMessage<T>().");
 
     public static Exception DuplicateMessageIdentity(string identity, Type messageType, Type existingMessageType)
         => new InvalidOperationException(

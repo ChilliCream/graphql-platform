@@ -1,5 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mocha.Configuration.Faults;
+using Mocha.Features;
+using Mocha.Middlewares;
 using Mocha.Threading;
 
 namespace Mocha.Transport.InMemory;
@@ -12,13 +15,17 @@ namespace Mocha.Transport.InMemory;
 /// Message processing uses a <see cref="ChannelProcessor{T}"/> with N concurrent workers
 /// (where N = MaxConcurrency) that each read directly from the queue via
 /// <see cref="InMemoryQueue.ConsumeAsync"/> and invoke <see cref="ReceiveEndpoint.ExecuteAsync"/>
-/// for each envelope. Faulted messages are logged but do not stop any consumer loop.
+/// for each envelope. A message whose pipeline throws is moved to the error queue of the endpoint
+/// and does not stop any consumer loop.
 /// </remarks>
 public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport)
     : ReceiveEndpoint<InMemoryReceiveEndpointConfiguration>(transport)
 {
     private int _maxDegreeOfParallelism = Environment.ProcessorCount;
     private ChannelProcessor<InMemoryQueueItem>? _processor;
+    private MessageDeliveryObservers? _observers;
+    private InMemoryQueue? _errorQueue;
+    private TimeProvider _timeProvider = TimeProvider.System;
 
     /// <summary>
     /// Gets the in-memory queue this endpoint is consuming from.
@@ -59,6 +66,17 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
     protected override ValueTask OnStartAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken)
     {
         var logger = context.Services.GetRequiredService<ILogger<InMemoryReceiveEndpoint>>();
+        _observers = context.Services.GetService<MessageDeliveryObservers>();
+        _timeProvider = context.Services.GetService<TimeProvider>() ?? TimeProvider.System;
+
+        var errorEndpoint = Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint as InMemoryDispatchEndpoint;
+        _errorQueue =
+            ReferenceEquals(errorEndpoint?.Transport, transport) && !ReferenceEquals(errorEndpoint?.Queue, Queue)
+                ? errorEndpoint?.Queue
+                : null;
+
+        Queue.AddReceiver();
+        _observers?.Report(new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address));
 
         _processor = new ChannelProcessor<InMemoryQueueItem>(
             Queue.ConsumeAsync,
@@ -78,15 +96,56 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
                     item.Envelope,
                     cancellationToken)
                 .ConfigureAwait(false);
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.Acknowledged,
+                    Envelope: item.Envelope,
+                    Address: Queue.Address));
         }
-        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested)
         {
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.SettlementSkipped,
+                    Envelope: item.Envelope,
+                    Exception: ex,
+                    Address: Queue.Address));
             // Message processing was cancelled during shutdown.
+        }
+        catch (Exception ex) when (_errorQueue is { } errorQueue)
+        {
+            var envelope = WithFault(item.Envelope, ex);
+            await errorQueue.SendAsync(envelope, CancellationToken.None).ConfigureAwait(false);
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.DeadLettered,
+                    Envelope: envelope,
+                    Exception: ex,
+                    Address: errorQueue.Address));
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.Acknowledged,
+                    Envelope: item.Envelope,
+                    Address: Queue.Address));
+            logger.MessageMovedToErrorQueue(ex, item.Envelope.MessageId, Queue.Name, errorQueue.Name);
         }
         catch (Exception ex)
         {
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.Discarded,
+                    Envelope: item.Envelope,
+                    Exception: ex,
+                    Address: Queue.Address));
             logger.LogCritical(ex, "Error processing message");
         }
+    }
+
+    private MessageEnvelope WithFault(MessageEnvelope envelope, Exception exception)
+    {
+        var faulted = new MessageEnvelope(envelope) { Headers = envelope.Headers ?? new Headers() };
+        faulted.Headers.AddFault(FaultInfo.From(Guid.NewGuid(), _timeProvider.GetUtcNow(), exception));
+        return faulted;
     }
 
     protected override async ValueTask OnStopAsync(
@@ -98,5 +157,23 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
             await _processor.DisposeAsync().ConfigureAwait(false);
             _processor = null;
         }
+
+        Queue.RemoveReceiver();
+        _observers?.Report(new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address));
+        _errorQueue = null;
     }
+}
+
+internal static partial class Logs
+{
+    [LoggerMessage(
+        LogLevel.Error,
+        "Message {MessageId} failed outside the fault handling of queue {QueueName} and was moved to error queue "
+            + "{ErrorQueueName}.")]
+    public static partial void MessageMovedToErrorQueue(
+        this ILogger logger,
+        Exception exception,
+        string? messageId,
+        string queueName,
+        string errorQueueName);
 }

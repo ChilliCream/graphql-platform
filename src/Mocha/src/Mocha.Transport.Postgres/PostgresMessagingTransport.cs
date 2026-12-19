@@ -1,6 +1,9 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mocha.Features;
+using Mocha.Middlewares;
 using Mocha.Transport.Postgres.Tasks;
 
 namespace Mocha.Transport.Postgres;
@@ -17,6 +20,8 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     private readonly PostgresBackgroundTaskScheduler _backgroundTasks = new();
     private IReadOnlyPostgresSchemaOptions _schemaOptions = null!;
     private bool _autoMigrate;
+    private readonly ConcurrentDictionary<string, int> _receivers = new(StringComparer.Ordinal);
+    private FaultTargets? _faultTargets;
 
     /// <summary>
     /// Creates a new PostgreSQL transport with the specified configuration delegate.
@@ -31,6 +36,10 @@ public sealed class PostgresMessagingTransport : MessagingTransport
 
     /// <inheritdoc />
     public override MessagingTopology Topology => _topology;
+
+    public override bool ReportsQueueDeliveries => true;
+
+    internal MessageDeliveryObservers? Observers { get; private set; }
 
     /// <summary>
     /// Gets the connection manager responsible for providing PostgreSQL connections.
@@ -68,6 +77,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
 
         _schemaOptions = configuration.SchemaOptions;
         _autoMigrate = configuration.AutoMigrate;
+        Observers = context.Services.GetService<MessageDeliveryObservers>();
 
         var connectionManagerLogger = context.Services.GetRequiredService<ILogger<PostgresConnectionManager>>();
         ConnectionManager = new PostgresConnectionManager(
@@ -171,6 +181,10 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             }
         }
 
+        var reporter = Observers is null
+            ? null
+            : new PostgresDroppedMessageReporter(this, Observers);
+
         // Register and start background tasks
         _backgroundTasks.Add(
             new ConsumerHeartbeatTask(
@@ -194,7 +208,8 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             new QueueOverflowCleanupTask(
                 ConnectionManager,
                 _schemaOptions,
-                context.Services.GetRequiredService<ILogger<QueueOverflowCleanupTask>>()));
+                context.Services.GetRequiredService<ILogger<QueueOverflowCleanupTask>>(),
+                reporter));
         _backgroundTasks.Add(
             new QueueMonitoringTask(
                 ConnectionManager,
@@ -209,7 +224,8 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             new MessageCleanupTask(
                 ConnectionManager,
                 _schemaOptions,
-                context.Services.GetRequiredService<ILogger<MessageCleanupTask>>()));
+                context.Services.GetRequiredService<ILogger<MessageCleanupTask>>(),
+                reporter));
 
         _backgroundTasks.Start();
     }
@@ -438,6 +454,61 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         }
     }
 
+    internal Uri GetQueueAddress(string queueName)
+        => PostgresQueue.CreateAddress(_topology.Address, queueName);
+
+    internal void AddReceiver(string queueName)
+        => _receivers.AddOrUpdate(queueName, 1, static (_, count) => count + 1);
+
+    internal void RemoveReceiver(string queueName)
+        => _receivers.AddOrUpdate(queueName, 0, static (_, count) => Math.Max(0, count - 1));
+
+    internal void ReportEnqueued(
+        IReadOnlyList<string> queueNames,
+        MessageEnvelope envelope,
+        string? token)
+    {
+        if (Observers is not { } observers)
+        {
+            return;
+        }
+
+        foreach (var queueName in queueNames)
+        {
+            if (ReportsEnqueued(queueName))
+            {
+                observers.Report(
+                    new(
+                        MessageDeliveryKind.Enqueued,
+                        Envelope: envelope,
+                        Token: token,
+                        Address: GetQueueAddress(queueName)));
+            }
+        }
+    }
+
+    internal bool ReportsEnqueued(string queueName)
+        => (_receivers.TryGetValue(queueName, out var count) && count > 0)
+            || !IsFaultTarget(queueName);
+
+    private bool IsFaultTarget(string queueName)
+    {
+        var endpoints = ReceiveEndpoints;
+        var targets = Volatile.Read(ref _faultTargets);
+
+        if (targets is null || !ReferenceEquals(targets.Endpoints, endpoints))
+        {
+            targets = FaultTargets.Create(endpoints, out var isComplete);
+
+            if (isComplete)
+            {
+                Volatile.Write(ref _faultTargets, targets);
+            }
+        }
+
+        return targets.Queues.Contains(queueName);
+    }
+
     private PostgresConsumerManager? GetQueueOwner(PostgresQueue queue)
     {
         if (RuntimeMode != MessagingRuntimeMode.DispatchOnly)
@@ -496,6 +567,40 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         if (ConnectionManager is not null)
         {
             await ConnectionManager.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private sealed class FaultTargets(
+        IReadOnlySet<ReceiveEndpoint> endpoints,
+        HashSet<string> queues)
+    {
+        public IReadOnlySet<ReceiveEndpoint> Endpoints => endpoints;
+
+        public HashSet<string> Queues => queues;
+
+        public static FaultTargets Create(
+            IReadOnlySet<ReceiveEndpoint> endpoints,
+            out bool isComplete)
+        {
+            var queues = new HashSet<string>(StringComparer.Ordinal);
+            isComplete = true;
+
+            foreach (var endpoint in endpoints)
+            {
+                isComplete &= endpoint.IsCompleted;
+                Add(queues, endpoint.Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint);
+                Add(queues, endpoint.Features.Get<ReceiveSkippedEndpointFeature>()?.Endpoint);
+            }
+
+            return new FaultTargets(endpoints, queues);
+        }
+
+        private static void Add(HashSet<string> queues, DispatchEndpoint? endpoint)
+        {
+            if (endpoint is PostgresDispatchEndpoint { Queue: { } queue })
+            {
+                queues.Add(queue.Name);
+            }
         }
     }
 }

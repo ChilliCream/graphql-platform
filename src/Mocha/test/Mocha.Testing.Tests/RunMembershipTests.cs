@@ -1,0 +1,188 @@
+using Mocha.Sagas;
+
+namespace Mocha.Testing.Tests;
+
+public sealed class RunMembershipTests
+{
+    private static readonly TimeSpan s_deadline = TimeSpan.FromMinutes(1);
+    private static readonly TestRunOptions s_options = new() { Timeout = s_deadline };
+
+    [Fact]
+    public async Task RunAsync_Should_IncludeMessage_When_DispatchCarriesAnImportedCause()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await InMemoryTestHost.StartAsync(
+            b => b.AddTestEventHandler<Book>(_ => { }, "reader")
+                .UseDispatch(
+                    new DispatchMiddlewareConfiguration(
+                        (_, next) => context =>
+                        {
+                            context.CausationId = "upstream";
+                            return next(context);
+                        },
+                        "Bridge"),
+                    before: "Instrumentation"),
+            ct);
+
+        // act
+        var run = await host.RunAsync(bus => bus.PublishAsync(new Book(1), ct), s_options, ct);
+
+        // assert
+        Assert.Equal([new Book(1)], run.Published<Book>().Select(m => m.Message));
+        Assert.Equal(["upstream"], run.Published<Book>().Select(m => m.CausationId));
+        Assert.Equal(["reader"], run.Consumed<Book>().Select(m => m.ConsumerName));
+        Assert.Throws<MessageTrackingException>(run.ShouldNotHavePublished<Book>);
+    }
+
+    [Fact]
+    public async Task RunAsync_Should_IncludeFinalReply_When_SagaAnswersTheRequest()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await InMemoryTestHost.StartAsync(
+            b => b.AddSaga<LoanSaga>()
+                .AddTestRequestHandler<Find, Book>(f => new Book(f.Id)),
+            ct);
+        Receipt? receipt = null;
+
+        // act
+        var run = await host.RunAsync(
+            async bus => receipt = await bus.RequestAsync(new Borrow(25), ct),
+            s_options,
+            ct);
+
+        // assert
+        Assert.Equal(new Receipt(25), receipt);
+        Assert.Equal(
+            [new Receipt(25)],
+            run.Dispatched.Select(m => m.Message).OfType<Receipt>());
+    }
+
+    [Fact]
+    public async Task RunAsync_Should_IncludeBatchOutput_When_BatchHandlerPublishes()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await InMemoryTestHost.StartAsync(
+            b => b.AddBatchHandler<Shelver>(o =>
+                {
+                    o.MaxBatchSize = 2;
+                    o.BatchTimeout = TimeSpan.FromDays(1);
+                })
+                .AddTestEventHandler<Book>(_ => { }, "reader"),
+            ct);
+
+        // act
+        var run = await host.RunAsync(
+            async bus =>
+            {
+                await bus.PublishAsync(new Loan(1), ct);
+                await bus.PublishAsync(new Loan(2), ct);
+            },
+            s_options,
+            ct);
+
+        // assert
+        Assert.Equal(2, run.Consumed<Loan>().Count);
+        Assert.Equal([new Book(2)], run.Published<Book>().Select(m => m.Message));
+        Assert.Equal(["reader"], run.Consumed<Book>().Select(m => m.ConsumerName));
+        Assert.Throws<MessageTrackingException>(run.ShouldNotHavePublished<Book>);
+    }
+
+    [Fact]
+    public async Task RunAsync_Should_RefuseSecondRun_When_AnotherRunIsStillOpen()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var host = await InMemoryTestHost.StartAsync(
+            b => b.AddTestEventHandler<Book>(_ => { }, "reader")
+                .UseDispatch(
+                    new DispatchMiddlewareConfiguration(
+                        (_, next) => context =>
+                        {
+                            context.ConversationId = "import-17";
+                            return next(context);
+                        },
+                        "Import"),
+                    before: "Instrumentation"),
+            ct);
+        var first = host.RunAsync(
+            async bus =>
+            {
+                await bus.PublishAsync(new Book(1), ct);
+                opened.SetResult();
+                await release.Task;
+            },
+            s_options,
+            ct);
+        await opened.Task.WaitAsync(ct);
+
+        // act
+        Exception? refusal;
+        bool firstWasOpen;
+        try
+        {
+            refusal = await Record.ExceptionAsync(
+                () => host.RunAsync(bus => bus.PublishAsync(new Book(2), ct), s_options, ct));
+            firstWasOpen = !first.IsCompleted;
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        var run = await first;
+
+        // assert
+        Assert.True(firstWasOpen);
+        Assert.Equal(
+            "Another run is open on this tracker. An exclusive run holds everything the tracker "
+                + "records while it is open, so it cannot overlap another run. Await the open run "
+                + "first, or set TestRunOptions.Attribution to RunAttribution.Causal on every run "
+                + "that overlaps.",
+            Assert.IsType<MessageTrackingException>(refusal).Headline());
+        Assert.Equal([new Book(1)], run.Published<Book>().Select(m => m.Message));
+    }
+
+    public sealed record Book(int Id);
+
+    public sealed record Loan(int Id);
+
+    public sealed record Find(int Id) : IEventRequest<Book>;
+
+    public sealed record Borrow(int BookId) : IEventRequest<Receipt>;
+
+    public sealed record Receipt(int BookId);
+
+    public sealed class Shelver(IMessageBus bus) : IBatchEventHandler<Loan>
+    {
+        public async ValueTask HandleAsync(
+            IMessageBatch<Loan> batch,
+            CancellationToken cancellationToken)
+        {
+            await bus.PublishAsync(new Book(batch.Count), cancellationToken);
+        }
+    }
+
+    public sealed class LoanState : SagaStateBase
+    {
+        public int BookId { get; init; }
+    }
+
+    public sealed class LoanSaga : Saga<LoanState>
+    {
+        protected override void Configure(ISagaDescriptor<LoanState> descriptor)
+        {
+            descriptor.Initially()
+                .OnRequest<Borrow>()
+                .StateFactory(m => new LoanState { BookId = m.BookId })
+                .Send(s => new Find(s.BookId))
+                .TransitionTo("Waiting");
+            descriptor.During("Waiting").OnReply<Book>().TransitionTo("Done");
+            descriptor.Finally("Done").Respond(s => new Receipt(s.BookId));
+        }
+    }
+}

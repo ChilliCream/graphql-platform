@@ -38,6 +38,9 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
         var headers = PostgresMessageHeadersWriter.Write(feature, envelope);
         var target = PostgresDispatchTargetResolver.Resolve(endpoint, envelope);
 
+        var queues = transport.Observers is null ? null : new List<string>();
+        string token;
+
         if (target.IsTopic)
         {
             var ids = await transport.MessageStore
@@ -46,6 +49,7 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
                     headers,
                     target.Name,
                     scheduledTime,
+                    queues,
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -54,19 +58,29 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
                 return "";
             }
 
-            return TokenPrefix + string.Join(',', ids);
+            token = TokenPrefix + string.Join(',', ids);
+        }
+        else
+        {
+            var id = await transport.MessageStore
+                .SendScheduledAsync(
+                    envelope.Body,
+                    headers,
+                    target.Name,
+                    scheduledTime,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            queues?.Add(target.Name);
+            token = TokenPrefix + id;
         }
 
-        var id = await transport.MessageStore
-            .SendScheduledAsync(
-                envelope.Body,
-                headers,
-                target.Name,
-                scheduledTime,
-                cancellationToken)
-            .ConfigureAwait(false);
+        if (queues is not null)
+        {
+            transport.ReportEnqueued(queues, envelope, token);
+        }
 
-        return TokenPrefix + id;
+        return token;
     }
 
     public async ValueTask<bool> CancelAsync(string token, CancellationToken cancellationToken)

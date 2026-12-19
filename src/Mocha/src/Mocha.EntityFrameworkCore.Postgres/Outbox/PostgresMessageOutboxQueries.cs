@@ -58,6 +58,8 @@ internal sealed class PostgresMessageOutboxQueries
     /// </summary>
     public string RescheduleEvent { get; set; } = null!;
 
+    public string ReadEvents { get; set; } = null!;
+
     /// <summary>
     /// Creates a new <see cref="PostgresMessageOutboxQueries"/> instance with SQL queries built from the provided table metadata.
     /// </summary>
@@ -166,6 +168,12 @@ internal sealed class PostgresMessageOutboxQueries
                 SET "{t.TimesSent}" = @TimesSent,
                     "{t.CreatedAt}" = clock_timestamp() + INTERVAL '{RetryDelaySeconds} seconds'
                 WHERE "{t.Id}" = @EventId;
+                """,
+
+            ReadEvents = $"""
+                SELECT "{t.Id}", "{t.Envelope}", "{t.TimesSent}", "{t.TransactionId}"
+                FROM {table}
+                ORDER BY "{t.Id}";
                 """
         };
     }

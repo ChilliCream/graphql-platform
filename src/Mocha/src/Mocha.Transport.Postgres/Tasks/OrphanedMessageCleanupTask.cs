@@ -33,7 +33,7 @@ internal sealed class OrphanedMessageCleanupTask(
                 UPDATE {naming.MessageTable}
                 SET consumer_id = NULL
                 WHERE consumer_id IS NOT NULL
-                  AND last_delivered < now() AT TIME ZONE 'utc' - @lockTimeout
+                  AND last_delivered < now() - @lockTimeout
                 RETURNING queue_id
             )
             SELECT pg_notify(

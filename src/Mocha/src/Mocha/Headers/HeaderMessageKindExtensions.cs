@@ -1,6 +1,6 @@
 namespace Mocha;
 
-internal static class HeaderMessageKindExtensions
+public static class HeaderMessageKindExtensions
 {
     public static bool IsReply(this IReadOnlyHeaders headers)
     {

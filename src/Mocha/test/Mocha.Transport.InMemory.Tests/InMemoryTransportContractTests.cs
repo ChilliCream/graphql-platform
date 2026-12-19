@@ -1,0 +1,282 @@
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using Mocha.Middlewares;
+using static Mocha.MessageDeliveryKind;
+
+namespace Mocha.Transport.InMemory.Tests;
+
+public sealed class InMemoryTransportContractTests : TransportContractTests
+{
+    private const string Poison = "poison";
+
+    protected override Task<ContractBus> CreateBusAsync(
+        ContractTopology topology,
+        Action<IMessageBusHostBuilder> configure)
+    {
+        var builder = new ServiceCollection().AddMessageBus();
+        configure(builder);
+        builder.AddInMemory(t => Configure(t, topology));
+
+        var bus = new ContractBus(builder.Services.BuildServiceProvider(), static () => default);
+        return Task.FromResult(bus);
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportMoveThenAcknowledgeSource_When_PipelineThrowsAndErrorQueueIsConsumed()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.ConsumedErrorQueue,
+            b => UsePoisonMiddleware(b)
+                .AddEventHandler<FailingOrderHandler>()
+                .AddConsumer<OrderErrorConsumer>());
+
+        // act
+        await PublishAsync(bus, Poison);
+        await recorder.WaitAsync(Acknowledged, $"/q/{OrdersErrorQueue}", 1, TestToken);
+        await recorder.WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 1, TestToken);
+
+        // assert
+        var messageId = recorder.Of(TransportSending).Single().MessageId!;
+        var moved = recorder.Of(DeadLettered).Single();
+        var facts = OrderedQueueFacts(recorder, messageId);
+        Assert.Equal(
+            [
+                $"Enqueued /q/{OrdersQueue}",
+                $"Enqueued /q/{OrdersErrorQueue}",
+                $"DeadLettered /q/{OrdersErrorQueue}",
+                $"Acknowledged /q/{OrdersQueue}"
+            ],
+            facts.Where(f => f != $"Acknowledged /q/{OrdersErrorQueue}"));
+        Assert.Single(facts, f => f == $"Acknowledged /q/{OrdersErrorQueue}");
+        Assert.IsType<InvalidOperationException>(moved.Exception);
+        Assert.False(moved.HasContext);
+    }
+
+    [Fact]
+    public async Task Receive_Should_NotReportEnqueuedAtErrorQueue_When_PipelineThrowsAndErrorQueueIsNotConsumed()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.UnconsumedErrorQueue,
+            b => UsePoisonMiddleware(b).AddEventHandler<FailingOrderHandler>());
+
+        // act
+        await PublishAsync(bus, Poison);
+        await recorder.WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 1, TestToken);
+
+        // assert
+        var messageId = recorder.Of(TransportSending).Single().MessageId!;
+        Assert.Equal(
+            [
+                $"Enqueued /q/{OrdersQueue}",
+                $"DeadLettered /q/{OrdersErrorQueue}",
+                $"Acknowledged /q/{OrdersQueue}"
+            ],
+            OrderedQueueFacts(recorder, messageId));
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportDiscardedAtQueue_When_PipelineThrowsWithoutErrorQueue()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.NoErrorQueue,
+            b => UsePoisonMiddleware(b).AddEventHandler<FailingOrderHandler>());
+
+        // act
+        await PublishAsync(bus, Poison);
+        await recorder.WaitAsync(Discarded, $"/q/{OrdersQueue}", 1, TestToken);
+
+        // assert
+        var messageId = recorder.Of(TransportSending).Single().MessageId!;
+        Assert.Equal(
+            [$"Enqueued /q/{OrdersQueue}", $"Discarded /q/{OrdersQueue}"],
+            OrderedQueueFacts(recorder, messageId));
+        Assert.IsType<InvalidOperationException>(recorder.Of(Discarded).Single().Exception);
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_ReportSettlementSkipped_When_HandlerIsInterrupted()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var gate = new HandlerGate();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b =>
+            {
+                b.Services.AddSingleton(gate);
+                b.AddEventHandler<BlockingOrderHandler>();
+            });
+        await PublishAsync(bus, "blocked");
+        await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(60), TestToken);
+        var queue = bus.ConsumedQueues.Single(q => q != bus.ReplyQueue).AbsolutePath;
+
+        // act
+        await bus.Runtime.StopAsync(TestToken);
+        await recorder.WaitAsync(SettlementSkipped, queue, 1, TestToken);
+
+        // assert
+        var messageId = recorder.Of(TransportSending).Single().MessageId!;
+        Assert.Equal(
+            [$"Enqueued {queue}", $"SettlementSkipped {queue}"],
+            OrderedQueueFacts(recorder, messageId));
+        Assert.IsAssignableFrom<OperationCanceledException>(
+            recorder.Of(SettlementSkipped).Single().Exception);
+        Assert.Single(recorder.Of(ReceiverStopped), f => f.Queue == queue);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_ReportSettlementSkipped_When_CopyIsStillQueued()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var bus = await StartBusAsync(recorder, ContractTopology.UnconsumedQueue, _ => { });
+        await SendAsync(bus, "left");
+        await bus.Runtime.StopAsync(TestToken);
+        var beforeDispose = recorder.Of(SettlementSkipped).Count;
+
+        // act
+        await bus.DisposeAsync();
+
+        // assert
+        var messageId = recorder.Of(TransportSending).Single().MessageId!;
+        Assert.Equal(0, beforeDispose);
+        Assert.Equal(
+            [$"Enqueued /q/{UnconsumedQueue}", $"SettlementSkipped /q/{UnconsumedQueue}"],
+            OrderedQueueFacts(recorder, messageId));
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_ReportNothingAtErrorQueue_When_CopyWasNotReportedAsEnqueued()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.UnconsumedErrorQueue,
+            b => b.AddEventHandler<FailingOrderHandler>());
+        await PublishAsync(bus, "fails");
+        await recorder.WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 1, TestToken);
+
+        // act
+        await bus.DisposeAsync();
+
+        // assert
+        Assert.Equal(2, recorder.Of(TransportSent).Count);
+        Assert.DoesNotContain(recorder.Facts, f => f.Queue == $"/q/{OrdersErrorQueue}");
+    }
+
+    [Fact]
+    public async Task SendAsync_Should_NotReportEnqueued_When_CancellationIsAlreadyRequested()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(recorder, ContractTopology.UnconsumedQueue, _ => { });
+        var topology = (InMemoryMessagingTopology)bus.Transport.Topology;
+        var queue = topology.Queues.Single(q => q.Name == UnconsumedQueue);
+        var envelope = new MessageEnvelope { MessageId = "cancelled", Body = "{}"u8.ToArray() };
+
+        // act
+        var error = await Record.ExceptionAsync(
+            async () => await queue.SendAsync(envelope, new CancellationToken(canceled: true)));
+        await queue.SendAsync(new MessageEnvelope(envelope) { MessageId = "accepted" }, TestToken);
+
+        // assert
+        Assert.IsAssignableFrom<OperationCanceledException>(error);
+        Assert.Equal(["accepted"], recorder.Of(Enqueued).Select(f => f.MessageId));
+    }
+
+    private static string[] OrderedQueueFacts(DeliveryRecorder recorder, string messageId)
+        =>
+        [
+            .. recorder.Facts
+                .Where(f => f.Address is not null && f.MessageId == messageId)
+                .Select(f => $"{f.Kind} {f.Queue}")
+        ];
+
+    private static IMessageBusHostBuilder UsePoisonMiddleware(IMessageBusHostBuilder builder)
+    {
+        var middleware = new ReceiveMiddlewareConfiguration(
+            static (context, next) => context.Endpoint.Name == OrdersQueue
+                ? receive => IsPoison(receive)
+                    ? throw new InvalidOperationException("The receive pipeline failed.")
+                    : next(receive)
+                : next,
+            "contract-poison");
+
+        builder.ConfigureMessageBus(
+            bus => bus.UseReceive(middleware, before: ReceiveMiddlewares.DeadLetter.Key));
+        return builder;
+    }
+
+    private static bool IsPoison(IReceiveContext context)
+        => Encoding.UTF8.GetString(context.Envelope!.Body.Span).Contains(Poison, StringComparison.Ordinal);
+
+    private static void Configure(IInMemoryMessagingTransportDescriptor transport, ContractTopology topology)
+    {
+        switch (topology)
+        {
+            case ContractTopology.UnconsumedQueue:
+                transport.DeclareQueue(UnconsumedQueue);
+                transport
+                    .DispatchEndpoint("contract-unconsumed-dispatch")
+                    .ToQueue(UnconsumedQueue)
+                    .Send<ProcessPayment>();
+                break;
+
+            case ContractTopology.UnhandledMessage:
+                transport.Queue(OrdersQueue).Handler<FirstOrderHandler>();
+                transport
+                    .DispatchEndpoint("contract-unhandled-dispatch")
+                    .ToQueue(OrdersQueue)
+                    .Send<ProcessPayment>();
+                break;
+
+            case ContractTopology.NoErrorQueue:
+                transport.Queue(OrdersQueue).Handler<FailingOrderHandler>();
+                break;
+
+            case ContractTopology.UnconsumedErrorQueue:
+                transport
+                    .Queue(OrdersQueue)
+                    .Handler<FailingOrderHandler>()
+                    .FaultEndpoint(new Uri($"memory:///q/{OrdersErrorQueue}"));
+                break;
+
+            case ContractTopology.ConsumedErrorQueue:
+                transport
+                    .Queue(OrdersQueue)
+                    .Handler<FailingOrderHandler>()
+                    .FaultEndpoint(new Uri($"memory:///q/{OrdersErrorQueue}"));
+                transport
+                    .Queue(OrdersErrorQueue)
+                    .Consumer<OrderErrorConsumer>()
+                    .Kind(ReceiveEndpointKind.Error);
+                break;
+        }
+    }
+
+    public sealed class HandlerGate
+    {
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public sealed class BlockingOrderHandler(HandlerGate gate) : IEventHandler<OrderCreated>
+    {
+        public async ValueTask HandleAsync(OrderCreated message, CancellationToken cancellationToken)
+        {
+            gate.Entered.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+    }
+}

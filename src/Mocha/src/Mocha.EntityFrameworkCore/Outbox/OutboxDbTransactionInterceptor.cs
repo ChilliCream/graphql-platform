@@ -11,6 +11,90 @@ namespace Mocha.EntityFrameworkCore;
 internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
 {
     /// <inheritdoc />
+    public override Task TransactionRolledBackAsync(
+        DbTransaction transaction,
+        TransactionEndEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        TransactionRolledBack(transaction, eventData);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public override void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData)
+    {
+        if (eventData.Context is { } context)
+        {
+            context.GetService<DbContextOutboxState>().Notifications?
+                .Completed(context, eventData.TransactionId, committed: false);
+        }
+    }
+
+    public override void RolledBackToSavepoint(
+        DbTransaction transaction,
+        TransactionEventData eventData)
+    {
+        if (eventData.Context is { } context)
+        {
+            var state = context.GetService<DbContextOutboxState>();
+            state.Notifications?.SavepointRolledBack(
+                context,
+                eventData.TransactionId,
+                state.IsSaving);
+        }
+    }
+
+    public override Task RolledBackToSavepointAsync(
+        DbTransaction transaction,
+        TransactionEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        RolledBackToSavepoint(transaction, eventData);
+        return Task.CompletedTask;
+    }
+
+    public override void TransactionFailed(
+        DbTransaction transaction,
+        TransactionErrorEventData eventData)
+    {
+        if (eventData.Context is { } context)
+        {
+            context.GetService<DbContextOutboxState>().Notifications?
+                .Failed(context, eventData.TransactionId);
+        }
+    }
+
+    public override Task TransactionFailedAsync(
+        DbTransaction transaction,
+        TransactionErrorEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        TransactionFailed(transaction, eventData);
+        return Task.CompletedTask;
+    }
+
+    public override DbTransaction TransactionUsed(
+        DbConnection connection,
+        TransactionEventData eventData,
+        DbTransaction result)
+    {
+        if (eventData.Context is { } context)
+        {
+            var state = context.GetService<DbContextOutboxState>();
+            state.ExternalTransactionId = eventData.TransactionId;
+        }
+
+        return result;
+    }
+
+    public override ValueTask<DbTransaction> TransactionUsedAsync(
+        DbConnection connection,
+        TransactionEventData eventData,
+        DbTransaction result,
+        CancellationToken cancellationToken = default)
+        => new(TransactionUsed(connection, eventData, result));
+
+    /// <inheritdoc />
     public override Task TransactionCommittedAsync(
         DbTransaction transaction,
         TransactionEndEventData eventData,
@@ -31,6 +115,7 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
 
         var state = context.GetService<DbContextOutboxState>();
 
+        state.Notifications?.Completed(context, eventData.TransactionId, committed: true);
         if (state.HasUncommittedMessages)
         {
             state.HasUncommittedMessages = false;
