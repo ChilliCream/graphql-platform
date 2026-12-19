@@ -117,19 +117,36 @@ internal sealed class MappingPlaceValidator(
                     Visit(projection.Receiver, text, contextType));
                 return null;
 
-            case PathSegmentNode segment when place is MappingPlace.Is:
-                if (segment.TypeName is { } typeName)
+            case PathSegmentNode segment:
+                if (segment.IsFieldNameQuoted)
                 {
-                    Report(
-                        $"<{typeName.Value}>",
-                        "a type condition must start a map",
-                        typeName.Location);
+                    ValidateQuotedKey(
+                        segment.FieldName.Value,
+                        segment.FieldName.Location,
+                        readSide: true);
                 }
 
-                ValidateArguments(segment.Arguments);
+                if (place is MappingPlace.Is)
+                {
+                    if (segment.TypeName is { } typeName)
+                    {
+                        Report(
+                            $"<{typeName.Value}>",
+                            "a type condition must start a map",
+                            typeName.Location);
+                    }
+
+                    ValidateArguments(segment.Arguments);
+                }
+
                 break;
 
             case ObjectFieldSelectionNode field:
+                if (field.IsNameQuoted)
+                {
+                    ValidateQuotedKey(field.Name.Value, field.Name.Location, readSide: false);
+                }
+
                 if (field.ValueSelection is null && contextType is not null)
                 {
                     ValidateContextField(contextType, field.Name.Value, field.Name.Location);
@@ -229,6 +246,24 @@ internal sealed class MappingPlaceValidator(
                 "field arguments",
                 "a lookup map cannot pass arguments to a field",
                 first.Location);
+        }
+    }
+
+    private void ValidateQuotedKey(string key, MappingLocation? location, bool readSide)
+    {
+        UsesExtendedSyntax = true;
+
+        var reason = place switch
+        {
+            MappingPlace.Is => "a lookup map cannot use quoted keys",
+            MappingPlace.Require => "a requirement cannot use quoted keys",
+            MappingPlace.Request when readSide => "a request mapping can quote only output keys",
+            _ => null
+        };
+
+        if (reason is not null)
+        {
+            Report(key, reason, location);
         }
     }
 
