@@ -562,7 +562,10 @@ public sealed class ConnectorSchemaValidatorTests
         var log = new CompositionLog();
 
         // act
-        var isValid = ConnectorSchemaValidator.Validate(schemas.Single(s => s.Name == "crm"), schemas, log);
+        var isValid = ConnectorSchemaValidator.Validate(
+            schemas.Single(s => s.Name == "crm"),
+            schemas,
+            log);
 
         // assert
         Assert.False(isValid);
@@ -607,7 +610,9 @@ public sealed class ConnectorSchemaValidatorTests
         var log = new CompositionLog();
 
         // act
-        var results = schemas.Select(s => ConnectorSchemaValidator.Validate(s, schemas, log)).ToArray();
+        var results = schemas
+            .Select(s => ConnectorSchemaValidator.Validate(s, schemas, log))
+            .ToArray();
 
         // assert
         Assert.Equal([true, false], results);
