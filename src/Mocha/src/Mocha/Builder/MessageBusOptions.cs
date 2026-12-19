@@ -14,7 +14,7 @@ public static class MessageBusServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the message bus runtime, default middleware, and supporting services into the
-    /// dependency injection container.
+    /// dependency injection container. Repeated calls configure the same bus.
     /// </summary>
     /// <param name="services">
     /// The service collection to register services into.
@@ -24,6 +24,13 @@ public static class MessageBusServiceCollectionExtensions
     /// </returns>
     public static IMessageBusHostBuilder AddMessageBus(this IServiceCollection services)
     {
+        if (services.Any(d => d.ServiceType == typeof(IHostedService)
+            && !d.IsKeyedService
+            && d.ImplementationType == typeof(MessagingRuntimeHostedService)))
+        {
+            return new MessageBusHostBuilder(services, string.Empty);
+        }
+
         services.AddLogging();
         services.AddScoped<ConsumeContextAccessor>();
         services.AddScoped<IMessageBus, DefaultMessageBus>();
