@@ -210,22 +210,29 @@ internal sealed class ApolloMappingConverter(
 
         if (requiresOrderedMerge)
         {
-            // The fields of a function argument object are plain names and cannot be quoted.
-            if (entries.Any(entry => entry.Name is { } key && !IsGraphQLName(key)))
-            {
-                _lastObjectIsOrdered = false;
-                return Encode(selection.Location, "quoted output key in an ordered merge");
-            }
-
             var ordered = ImmutableArray.CreateBuilder<IFunctionArgumentNode>(entries.Count);
             // A fixed value keeps the spread hint separate from a postfix list projection.
             foreach (var (name, value, spreadKeys) in entries)
             {
-                ordered.Add(name is not null
-                    ? new FunctionArgumentObjectNode([new(new NameNode(name), AsArgument(value))])
-                    : new FunctionArgumentListNode(
+                if (name is null)
+                {
+                    ordered.Add(new FunctionArgumentListNode(
                         [value, new LiteralValueSelectionNode(new ListValueNode(
                             [.. spreadKeys!.Select(key => new StringValueNode(key))]))]));
+                }
+                else if (IsGraphQLName(name))
+                {
+                    ordered.Add(new FunctionArgumentObjectNode(
+                        [new(new NameNode(name), AsArgument(value))]));
+                }
+                else
+                {
+                    // The fields of a function argument object are plain names, so an entry with a
+                    // quoted name is a grouped object literal instead.
+                    var field = new ObjectFieldSelectionNode(
+                        null, new NameNode(name), [], AsArgument(value), isNameQuoted: true);
+                    ordered.Add(AsArgument(new ObjectValueSelectionNode([field])));
+                }
             }
 
             return Call(

@@ -596,7 +596,6 @@ public sealed class ApolloMappingConverterTests
     [Theory]
     [InlineData("id: 1, nested: $({ \"\": 1 })", "empty output key",
         """{ id: $(1), nested: $("eyAiIjogMSB9")->fusion__apollo_encoded("v0.4") }""")]
-    [InlineData("{ a: $.x, 'q k': 2, a: 3 }", "quoted output key in an ordered merge", """$("eyBhOiAkLngsICdxIGsnOiAyLCBhOiAzIH0=")->fusion__apollo_encoded("v0.4")""")]
     [InlineData("$.item->as(1)", "invalid as binding", """$("JC5pdGVtLT5hcygxKQ==")->fusion__apollo_encoded("v0.4")""")]
     public void Convert_Should_LogWarning_When_ConstructUsesEncodedFallback(
         string source,
@@ -622,7 +621,9 @@ public sealed class ApolloMappingConverterTests
 
     [Theory]
     [InlineData("\"sold-to\": $args.soldTo", """{ 'sold-to': soldTo }""")]
-    [InlineData("id: 1, nested: $({ \"sold-to\": 1 })", """{ id: $(1), nested: { 'sold-to': $(1) } }""")]
+    [InlineData(
+        "id: 1, nested: $({ \"sold-to\": 1 })",
+        """{ id: $(1), nested: { 'sold-to': $(1) } }""")]
     [InlineData("'it\\'s': 1, \"a\\\\b\": 2", """{ 'it\'s': $(1), 'a\\b': $(2) }""")]
     public void Convert_Should_EmitNativeQuotedKey_When_OutputKeyIsNotAName(
         string source,
@@ -658,10 +659,36 @@ public sealed class ApolloMappingConverterTests
             document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
 
         // assert
-        var selection = Assert.IsType<ObjectValueSelectionNode>(FieldSelectionMapParser.Parse(native));
+        var selection = Assert.IsType<ObjectValueSelectionNode>(
+            FieldSelectionMapParser.Parse(native));
         var field = Assert.Single(selection.Fields);
         Assert.Equal("sold-to", field.Name.Value);
         Assert.True(field.IsNameQuoted);
+    }
+
+    [Theory]
+    [InlineData(
+        "a: $.x, 'q k': 2, a: 3",
+        """$({})->fusion__apollo_merge({ a: $(true)->fusion__apollo_root()->fusion__apollo_prop("x") }, $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(2) } }]->fusion__apollo_ungroup(), { a: $(3) })""")]
+    [InlineData(
+        "'q k': $.a, b: 1, 'q k': $.b",
+        """$({})->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(true)->fusion__apollo_root()->fusion__apollo_prop("a") } }]->fusion__apollo_ungroup(), { b: $(1) }, $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(true)->fusion__apollo_root()->fusion__apollo_prop("b") } }]->fusion__apollo_ungroup())""")]
+    public void Convert_Should_GroupQuotedEntry_When_OrderedMergeHasQuotedOutputKey(
+        string source,
+        string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -690,8 +717,10 @@ public sealed class ApolloMappingConverterTests
         native.MatchInlineSnapshot(snapshot);
         Assert.True(result.IsSuccess);
         var user = Assert.Single(result.Value).Types["User"];
-        Assert.Equal(["id", "unrelated"], ((IEnumerable<MutableOutputFieldDefinition>)((MutableObjectTypeDefinition)user).Fields)
-            .Select(field => field.Name));
+        Assert.Equal(
+            ["id", "unrelated"],
+            ((IEnumerable<MutableOutputFieldDefinition>)((MutableObjectTypeDefinition)user).Fields)
+                .Select(field => field.Name));
     }
 
     [Theory]
