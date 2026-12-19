@@ -179,22 +179,9 @@ internal static class ConnectorSelectionReader
             case ObjectValueSelectionNode objectSelection:
                 foreach (var fieldSelection in objectSelection.Fields)
                 {
-                    // Only reserved functions wrap an object that composition itself generated.
-                    var valueSelection = fieldSelection.ValueSelection;
-                    CollectProvidedField(
-                        fieldSelection.Name.Value,
-                        valueSelection is not null && IsApolloCall(valueSelection)
-                            ? GetContributionSelection(valueSelection)
-                            : valueSelection);
+                    CollectProvidedField(fieldSelection.Name.Value, fieldSelection.ValueSelection);
                 }
 
-                break;
-
-            case FunctionCallObjectValueSelectionNode
-            {
-                Receiver: FunctionCallNode { Name.Value: "fusion__apollo_spread_guard" }
-            } guarded:
-                CollectProvidedFields(schema, guarded.ObjectValueSelection, type, parent, provided);
                 break;
 
             case { } when FindOrderedMerge(selectionMap) is { } merge:
@@ -217,6 +204,28 @@ internal static class ConnectorSelectionReader
                     }
                 }
 
+                break;
+
+            case FunctionCallNode
+            {
+                Name.Value: "fusion__apollo_merge",
+                Receiver: LiteralValueSelectionNode { Value: BooleanValueNode }
+            } perKeyMerge:
+                foreach (var argument in perKeyMerge.Arguments)
+                {
+                    if (GetContributionSelection(argument) is { } contribution)
+                    {
+                        CollectProvidedFields(schema, contribution, type, parent, provided);
+                    }
+                }
+
+                break;
+
+            // Only reserved functions wrap an object that composition itself generated.
+            case { } when IsApolloCall(selectionMap)
+                && GetContributionSelection(selectionMap) is { } wrapped
+                && !ReferenceEquals(wrapped, selectionMap):
+                CollectProvidedFields(schema, wrapped, type, parent, provided);
                 break;
 
             case PathObjectValueSelectionNode pathObjectSelection:
