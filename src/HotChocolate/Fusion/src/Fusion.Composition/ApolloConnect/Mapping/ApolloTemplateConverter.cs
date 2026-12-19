@@ -60,8 +60,20 @@ internal static class ApolloTemplateConverter
                 }
 
                 result.Append('{');
-                result.Append(ApolloMappingConverter.ConvertTemplateExpression(
-                    expression.Mapping, bindings, expression.Text, log));
+                try
+                {
+                    result.Append(ApolloMappingConverter.ConvertTemplateExpression(
+                        expression.Mapping, bindings, expression.Text, log));
+                }
+                catch (ApolloMappingSyntaxException ex)
+                {
+                    // The expression starts after its opening brace.
+                    throw ThrowHelper.InvalidTemplateExpression(
+                        new ApolloMappingReader(text),
+                        expression.Start + 1 + ex.Position,
+                        ex.Message);
+                }
+
                 result.Append('}');
             }
         }

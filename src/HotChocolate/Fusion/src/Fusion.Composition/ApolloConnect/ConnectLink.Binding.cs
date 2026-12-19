@@ -11,7 +11,7 @@ internal sealed partial class ConnectLink
 {
     public static void BindUndeclaredDirectives(MutableSchemaDefinition schema, ICompositionLog log)
     {
-        if (!TryRead(schema, log, out var link))
+        if (!TryRead(schema, log, out var link) || !link.IsApplied(schema))
         {
             return;
         }

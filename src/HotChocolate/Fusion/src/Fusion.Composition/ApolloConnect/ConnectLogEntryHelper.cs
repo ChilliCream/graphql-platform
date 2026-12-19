@@ -1,3 +1,4 @@
+using HotChocolate.Fusion.ApolloConnect.Mapping;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.Properties.CompositionResources;
@@ -176,6 +177,19 @@ internal static class ConnectLogEntryHelper
             coordinate,
             schema,
             message);
+
+    public static LogEntry InvalidMapping(
+        ApolloMappingSyntaxException error,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => Create(
+            LogEntryCodes.ConnectInvalidMapping,
+            ConnectSchemaTranslator_InvalidMappingAt,
+            coordinate,
+            schema,
+            error.Message,
+            error.Line,
+            error.Column);
 
     public static LogEntry InvalidParentPath(
         string path,

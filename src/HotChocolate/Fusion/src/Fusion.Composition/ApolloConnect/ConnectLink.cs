@@ -68,7 +68,7 @@ internal sealed partial class ConnectLink
 
     /// <summary>
     /// Reads the connect <c>@link</c> of the schema. A link to an unsupported version writes an
-    /// error to the log.
+    /// error to the log when the schema applies <c>@connect</c> or <c>@source</c>.
     /// </summary>
     /// <param name="schema">
     /// The schema whose <c>@link</c> directives are read.
@@ -109,12 +109,7 @@ internal sealed partial class ConnectLink
             }
 
             var versionText = url.Value[(markerIndex + UrlMarker.Length)..];
-
-            if (!TryParseVersion(versionText, out var version))
-            {
-                log.Write(ConnectLogEntryHelper.VersionNotSupported(versionText, schema));
-                return false;
-            }
+            var isSupported = TryParseVersion(versionText, out var version);
 
             var @namespace =
                 directive.Arguments.TryGetValue("as", out var asValue)
@@ -122,17 +117,29 @@ internal sealed partial class ConnectLink
                     ? alias.Value
                     : DefaultNamespace;
 
-            link = new ConnectLink(version, @namespace);
+            var candidate = new ConnectLink(version, @namespace);
 
             if (directive.Arguments.TryGetValue("import", out var importValue)
                 && importValue is ListValueNode imports)
             {
                 foreach (var import in imports.Items)
                 {
-                    link.AddImport(import);
+                    candidate.AddImport(import);
                 }
             }
 
+            if (!isSupported)
+            {
+                // A link that is never applied leaves the schema to the federation path.
+                if (candidate.IsApplied(schema))
+                {
+                    log.Write(ConnectLogEntryHelper.VersionNotSupported(versionText, schema));
+                }
+
+                return false;
+            }
+
+            link = candidate;
             return true;
         }
 
@@ -181,6 +188,57 @@ internal sealed partial class ConnectLink
             {
                 schema.Types.Remove(name);
             }
+        }
+    }
+
+    /// <summary>
+    /// Determines whether the schema applies the <c>@connect</c> or the <c>@source</c> directive.
+    /// </summary>
+    /// <param name="schema">
+    /// The schema whose directive applications are checked.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when the schema applies <c>@connect</c> to a type or field, or <c>@source</c>
+    /// to the schema; otherwise, <c>false</c>.
+    /// </returns>
+    public bool IsApplied(MutableSchemaDefinition schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+
+        if (Contains(schema.Directives, IsSourceName))
+        {
+            return true;
+        }
+
+        foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
+        {
+            if (Contains(type.Directives, IsConnectName))
+            {
+                return true;
+            }
+
+            foreach (var field in type.Fields)
+            {
+                if (Contains(field.Directives, IsConnectName))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
+        static bool Contains(DirectiveCollection directives, Predicate<string> matches)
+        {
+            foreach (var directive in directives)
+            {
+                if (matches(directive.Name))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 

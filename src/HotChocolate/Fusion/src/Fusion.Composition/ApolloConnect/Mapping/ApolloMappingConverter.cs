@@ -18,6 +18,19 @@ internal sealed class ApolloMappingConverter(
 {
     private const string Prefix = "fusion__apollo_";
     private const string SpreadGuard = "spread_guard";
+
+    // The public methods of the Apollo mapping language; Apollo applies the same set to every
+    // connect version from v0.1 to v0.4.
+    private static readonly HashSet<string> s_methods =
+    [
+        with(StringComparer.Ordinal),
+        "as", "echo", "map", "match", "first", "last", "slice", "size", "entries", "encode",
+        "decode", "jsonParse", "jsonStringify", "joinNotNull", "filter", "find", "gte", "lte",
+        "eq", "ne", "or", "and", "gt", "lt", "not", "in", "contains", "get", "toString",
+        "parseInt", "add", "sub", "mul", "div", "mod", "keysToCamelCase", "keysToCamelCaseDeep",
+        "split", "trim", "trimStart", "trimEnd", "withWarning", "withError"
+    ];
+
     private readonly HashSet<PathNode> _parameters = [];
     private int _nextParameter;
     private bool _lastObjectIsOrdered;
@@ -499,6 +512,9 @@ internal sealed class ApolloMappingConverter(
         {
             switch (path.Steps[i])
             {
+                case ApolloMethodStepNode method when !s_methods.Contains(method.Name):
+                    throw ThrowHelper.UnknownMethod(method);
+
                 case ApolloKeyStepNode key:
                     receiver = Property(receiver, key.Key.Name, HasOptionalStep(path, i + 1));
                     break;

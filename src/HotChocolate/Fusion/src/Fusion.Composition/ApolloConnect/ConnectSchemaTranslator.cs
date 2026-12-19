@@ -79,7 +79,7 @@ internal sealed class ConnectSchemaTranslator(
             }
             catch (ApolloMappingSyntaxException ex)
             {
-                log.Write(ConnectLogEntryHelper.InvalidMapping(ex.Message, null, schema));
+                log.Write(ConnectLogEntryHelper.InvalidMapping(ex, null, schema));
             }
             catch (InvalidOperationException ex)
             {
@@ -95,8 +95,7 @@ internal sealed class ConnectSchemaTranslator(
             }
             catch (ApolloMappingSyntaxException ex)
             {
-                log.Write(
-                    ConnectLogEntryHelper.InvalidMapping(ex.Message, connector.Coordinate, schema));
+                log.Write(ConnectLogEntryHelper.InvalidMapping(ex, connector.Coordinate, schema));
             }
         }
     }

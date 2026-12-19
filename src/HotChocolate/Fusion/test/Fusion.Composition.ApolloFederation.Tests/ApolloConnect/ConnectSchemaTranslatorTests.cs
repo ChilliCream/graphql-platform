@@ -15,6 +15,15 @@ public sealed class ConnectSchemaTranslatorTests
 
         """;
 
+    private const string FederationLink =
+        """
+        extend schema @link(
+          url: "https://specs.apollo.dev/federation/v2.10"
+          import: ["@key", "@external", "@requires"]
+        )
+
+        """;
+
     [Fact]
     public void Translate_Should_Compose_FieldConnectorWithThis()
     {
@@ -270,6 +279,147 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Contains("""
             route: "https://example.com/value{$(\"\")->fusion__apollo_template()}"
             """, output);
+    }
+
+    [Theory]
+    [InlineData("selection", "fusion__optional", 2)]
+    [InlineData("selection", "fusion__apollo_template", 2)]
+    [InlineData("selection", "bogus", 2)]
+    [InlineData("route", "fusion__optional", 29)]
+    [InlineData("route", "bogus", 29)]
+    [InlineData("header", "fusion__optional", 9)]
+    [InlineData("header", "bogus", 9)]
+    [InlineData("baseURL", "fusion__optional", 31)]
+    [InlineData("baseURL", "bogus", 31)]
+    public void Translate_Should_RejectMethod_When_ApolloDoesNotDefineIt(
+        string place,
+        string method,
+        int column)
+    {
+        // arrange
+        var schema = place switch
+        {
+            "selection" => $$"""
+                type Query {
+                  value: String @connect(
+                    http: { GET: "https://example.com/value" }
+                    selection: "$->{{method}}"
+                  )
+                }
+                """,
+            "route" => $$"""
+                type Query {
+                  value: String @connect(
+                    http: { GET: "https://example.com/value/{$->{{method}}}" }
+                    selection: "$"
+                  )
+                }
+                """,
+            "header" => $$"""
+                type Query {
+                  value(a: String): String @connect(
+                    http: {
+                      GET: "https://example.com/value"
+                      headers: [{ name: "x", value: "{$args.a->{{method}}}" }]
+                    }
+                    selection: "$"
+                  )
+                }
+                """,
+            _ => $$"""
+                extend schema @source(
+                  name: "api"
+                  http: { baseURL: "https://example.com/{$config.a->{{method}}}" }
+                )
+                type Query {
+                  value: String @connect(source: "api", http: { GET: "/value" }, selection: "$")
+                }
+                """
+        };
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
+        Assert.Equal(
+            $"The method '->{method}' is not defined in the Apollo mapping language."
+            + $" (line 1, column {column})",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("v0.4")]
+    [InlineData("v0.9")]
+    public void Compose_Should_MatchFederationOutput_When_ConnectLinkIsNotApplied(string version)
+    {
+        // arrange
+        const string schema = """
+            type Query { user: User }
+            type User @key(fields: "id") { id: ID! name: String }
+            """;
+        var connectLink = $$"""
+            extend schema @link(
+              url: "https://specs.apollo.dev/connect/{{version}}"
+              import: ["@connect"]
+            )
+
+            """;
+
+        // act
+        var linked = Compose(FederationLink + connectLink + schema);
+
+        // assert
+        Assert.Equal(Compose(FederationLink + schema), linked);
+    }
+
+    [Fact]
+    public void Compose_Should_MatchFederationOutput_When_UnappliedConnectLinkSitsNextToRequires()
+    {
+        // arrange
+        const string connectLink = """
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+
+            """;
+        const string schema = """
+            type Query { product: Product }
+            type Product @key(fields: "id") {
+              id: ID!
+              weight: Int @external
+              shipping: Int @requires(fields: "weight")
+            }
+            """;
+        var other = new SourceSchemaText(
+            "other",
+            FederationLink + """
+                type Query { other: String }
+                type Product @key(fields: "id") { id: ID! weight: Int }
+                """);
+
+        // act
+        var linked = Compose(FederationLink + connectLink + schema, other);
+
+        // assert
+        Assert.Equal(Compose(FederationLink + schema, other), linked);
+    }
+
+    [Fact]
+    public void Compose_Should_KeepUndeclaredLinkError_When_ConnectLinkIsNotAppliedWithoutFederation()
+    {
+        // arrange
+        const string schema = """
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+            type Query { user: String }
+            """;
+
+        // act
+        var errors = ComposeErrors(schema);
+
+        // assert
+        Assert.Equal(
+            "The directive '@link' on 'schema' is not defined in the schema. (Schema: 'users')",
+            Assert.Single(errors).Message);
     }
 
     [Fact]
@@ -580,7 +730,8 @@ public sealed class ConnectSchemaTranslatorTests
         var error = Assert.Single(errors);
         Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
         Assert.Equal(
-            "The Apollo connector argument key 'bad-name' is not a GraphQL name.",
+            "The Apollo connector argument key 'bad-name' is not a GraphQL name."
+            + " (line 1, column 7)",
             error.Message);
     }
 
@@ -658,7 +809,8 @@ public sealed class ConnectSchemaTranslatorTests
         var error = Assert.Single(errors);
         Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
         Assert.Equal(
-            "An Apollo batch connector must use a literal property name or numeric index in get().",
+            "An Apollo batch connector must use a literal property name or numeric index in get()."
+            + " (line 1, column 39)",
             error.Message);
     }
 

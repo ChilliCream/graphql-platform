@@ -48,10 +48,13 @@ internal sealed partial class SourceSchemaPreprocessor(
             StampHttpConnectorKind.Apply(schema);
         }
 
-        var isConnectSchema = ConnectLink.TryRead(schema, _log, out var connectLink);
-        if (connectLink is not null)
+        // A schema that links the connect specification without applying it stays on the
+        // federation path.
+        var isConnectSchema = ConnectLink.TryRead(schema, _log, out var connectLink)
+            && connectLink.IsApplied(schema);
+        if (isConnectSchema)
         {
-            PreprocessConnectSchema(connectLink);
+            PreprocessConnectSchema(connectLink!);
         }
 
         var isFederationSchema = !isConnectSchema

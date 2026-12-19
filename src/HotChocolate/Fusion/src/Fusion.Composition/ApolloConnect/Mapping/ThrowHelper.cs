@@ -106,6 +106,13 @@ internal static class ThrowHelper
             location.Line,
             location.Column);
 
+    public static ApolloMappingSyntaxException UnknownMethod(ApolloMethodStepNode method)
+        => new(
+            $"The method '->{method.Name}' is not defined in the Apollo mapping language.",
+            method.Location.Start,
+            method.Location.Line,
+            method.Location.Column);
+
     private static ApolloMappingSyntaxException Create(
         ApolloMappingReader reader,
         int position,

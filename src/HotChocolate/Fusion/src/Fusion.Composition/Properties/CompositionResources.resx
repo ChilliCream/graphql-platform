@@ -84,6 +84,9 @@
   <data name="ConnectSchemaTranslator_InvalidMapping" xml:space="preserve">
     <value>{0}</value>
   </data>
+  <data name="ConnectSchemaTranslator_InvalidMappingAt" xml:space="preserve">
+    <value>{0} (line {1}, column {2})</value>
+  </data>
   <data name="ConnectSchemaTranslator_InvalidParentPath" xml:space="preserve">
     <value>The Apollo connector cannot bind $this path '{0}' on type '{1}'.</value>
   </data>
