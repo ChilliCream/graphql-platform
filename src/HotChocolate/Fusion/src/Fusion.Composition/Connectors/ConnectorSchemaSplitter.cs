@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Collections.Immutable;
 using System.Text;
 using HotChocolate.Features;
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Comparers;
 using HotChocolate.Fusion.Errors;
@@ -279,7 +280,9 @@ internal static class ConnectorSchemaSplitter
                     schema.Name,
                     occurrence.Type.Name,
                     occurrence.Field.Name,
-                    occurrence.Index));
+                    occurrence.Index,
+                    schema.Features.Get<TranslatedConnectDirectives>()
+                        ?.GetLabel(occurrence.Directive)));
             generatedSchema.Features.Set(new ConnectorRequirementMetadata(requirements));
 
             if (batchMaxSizes.TryGetValue(occurrence.Field, out var maxSize))
@@ -865,7 +868,8 @@ internal static class ConnectorSchemaSplitter
 
         foreach (var argument in occurrence.Field.Arguments)
         {
-            if (argument.Directives.FirstOrDefault(Require) is not { } require
+            if (plan.IsArgumentOwnedByAnotherConnector(argument)
+                || argument.Directives.FirstOrDefault(Require) is not { } require
                 || !require.Arguments.TryGetValue(ArgumentNames.Field, out var value)
                 || value is not StringValueNode { Value: { Length: > 0 } map }
                 || !ConnectorSelectionReader.TryParse(map, out var selectionMap, out _))
@@ -1212,7 +1216,9 @@ internal static class ConnectorSchemaSplitter
 
             // The @require arguments of another connected field belong to its own connector.
             var arguments = isConnectedField
-                ? field.Arguments.Where(a => !plan.IsArgumentRemoved(a.Name.Value))
+                ? field.Arguments.Where(a => !plan.IsArgumentRemoved(a.Name.Value)
+                    && !plan.IsArgumentOwnedByAnotherConnector(
+                        occurrence.Field.Arguments[a.Name.Value]))
                 : field.Arguments.Where(a => !a.Directives.Any(d => d.Name.Value == Require));
 
             if (isConnectedField && plan.RemoveLookup)
@@ -1643,6 +1649,10 @@ internal static class ConnectorSchemaSplitter
         private readonly HashSet<string> _removedArguments = [with(StringComparer.Ordinal)];
 
         public ConnectorOccurrence Occurrence { get; } = occurrence;
+
+        public bool IsArgumentOwnedByAnotherConnector(MutableInputFieldDefinition argument)
+            => schema.Features.Get<TranslatedConnectDirectives>()
+                ?.IsArgumentOwnedByAnotherDirective(Occurrence.Directive, argument) == true;
 
         public bool RemoveLookup { get; set; }
 

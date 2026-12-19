@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Connectors;
 using HotChocolate.Fusion.Errors;
@@ -47,9 +48,15 @@ internal sealed partial class SourceSchemaPreprocessor(
             StampHttpConnectorKind.Apply(schema);
         }
 
-        var isFederationSchema = isApolloFederationV1
-            || (FederationSchemaTransformer.IsFederationSchema(schema)
-                && FederationSchemaAnalyzer.Validate(schema, _log));
+        var isConnectSchema = ConnectLink.TryRead(schema, _log, out var connectLink);
+        if (connectLink is not null)
+        {
+            PreprocessConnectSchema(connectLink);
+        }
+
+        var isFederationSchema = !isConnectSchema
+            && (isApolloFederationV1 || (FederationSchemaTransformer.IsFederationSchema(schema)
+                && FederationSchemaAnalyzer.Validate(schema, _log)));
 
         if (isFederationSchema)
         {
@@ -115,7 +122,7 @@ internal sealed partial class SourceSchemaPreprocessor(
             }
         }
 
-        if (isFederationSchema)
+        if (isFederationSchema || isConnectSchema)
         {
             RemoveExternalFields.Apply(schema);
             RemoveEmptyQueryRoot.Apply(schema);
@@ -124,6 +131,28 @@ internal sealed partial class SourceSchemaPreprocessor(
         return _log.HasErrors
             ? ErrorHelper.SourceSchemaPreprocessingFailed()
             : CompositionResult.Success();
+    }
+
+    private void PreprocessConnectSchema(ConnectLink link)
+    {
+        var translator = new ConnectSchemaTranslator(schema, link.Version, _log);
+        if (!translator.ValidateAuthoredSchema())
+        {
+            return;
+        }
+
+        SourceExternalFieldMetadata.Capture(schema);
+        TransformAuthDirectivesToFusion.Apply(schema);
+        RemoveFederationInfrastructure.Apply(
+            schema,
+            TransformFromContextToRequire.ResolveVocabulary(schema));
+        RewriteKeyDirectives.Apply(schema);
+        MarkKeyFieldsShareable.Apply(schema, schemas);
+
+        var applications = ConnectApplications.Read(schema, link, _log);
+        link.RemoveApplications(schema);
+        translator.Translate(applications);
+        StampHttpConnectorKind.Apply(schema);
     }
 
     /// <summary>

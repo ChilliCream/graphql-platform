@@ -168,6 +168,132 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to An Apollo connector schema cannot author @batch on a field.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_AuthoredBatchNotSupported {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_AuthoredBatchNotSupported", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An Apollo batch connector must read at least one key from $batch.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_BatchKeyRequired {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_BatchKeyRequired", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An Apollo connector cannot use both $batch and $this.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_ConflictingRequestVariables {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_ConflictingRequestVariables", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses Apollo connectors and cannot import @context or @fromContext.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_ContextImportNotSupported {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_ContextImportNotSupported", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Apollo connector id &apos;{0}&apos; is already used in schema &apos;{1}&apos;.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_DuplicateId {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_DuplicateId", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The Apollo connector cannot bind $batch key &apos;{0}&apos; on type &apos;{1}&apos;.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_InvalidBatchKey {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_InvalidBatchKey", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to $batch requires an HTTP connector on an object type.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_InvalidBatchLocation {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_InvalidBatchLocation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Apollo connector id &apos;{0}&apos; is not a GraphQL name.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_InvalidId {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_InvalidId", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An Apollo connector must be applied to an object type or field.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_InvalidLocation {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_InvalidLocation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}
+        /// </summary>
+        internal static string ConnectSchemaTranslator_InvalidMapping {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_InvalidMapping", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The Apollo connector cannot bind $this path &apos;{0}&apos; on type &apos;{1}&apos;.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_InvalidParentPath {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_InvalidParentPath", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An Apollo connector on an object type requires http and cannot specify entity: false.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_InvalidTypeLevelConnector {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_InvalidTypeLevelConnector", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The generated router context field &apos;{0}&apos; in schema &apos;{1}&apos; conflicts with another field from &apos;{2}&apos;.
+        /// </summary>
+        internal static string RouterContextComposer_TranslatedFieldCollision {
+            get {
+                return ResourceManager.GetString("RouterContextComposer_TranslatedFieldCollision", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An Apollo connector must specify a selection.
+        /// </summary>
+        internal static string ConnectSchemaTranslator_SelectionRequired {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_SelectionRequired", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} (Schema: &apos;{1}&apos;).
         /// </summary>
         internal static string CompositionLogExtensions_EntryMessageWithSchemaName {

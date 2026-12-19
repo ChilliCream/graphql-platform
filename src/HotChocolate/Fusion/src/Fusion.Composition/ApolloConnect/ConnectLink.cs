@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.ApolloConnect;
 /// The Apollo connect specification a schema links, with the names under which the schema spells
 /// the <c>@connect</c> and <c>@source</c> directives and the connect input types and scalars.
 /// </summary>
-internal sealed class ConnectLink
+internal sealed partial class ConnectLink
 {
     internal const string UrlMarker = "specs.apollo.dev/connect/";
 
@@ -34,6 +34,7 @@ internal sealed class ConnectLink
     private readonly HashSet<string> _connectNames = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _sourceNames = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _typeNames = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, string> _linkedTypeNames = [with(StringComparer.Ordinal)];
 
     private ConnectLink(ConnectVersion version, string @namespace)
     {
@@ -46,6 +47,7 @@ internal sealed class ConnectLink
         {
             _typeNames.Add(name);
             _typeNames.Add($"{@namespace}__{name}");
+            _linkedTypeNames.Add(name, $"{@namespace}__{name}");
         }
     }
 
@@ -182,6 +184,30 @@ internal sealed class ConnectLink
         }
     }
 
+    public void RemoveApplications(MutableSchemaDefinition schema)
+    {
+        Remove(schema.Directives, IsSourceName);
+        foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
+        {
+            Remove(type.Directives, IsConnectName);
+            foreach (var field in type.Fields)
+            {
+                Remove(field.Directives, IsConnectName);
+            }
+        }
+
+        static void Remove(DirectiveCollection directives, Predicate<string> matches)
+        {
+            for (var i = directives.Count - 1; i >= 0; i--)
+            {
+                if (matches(directives[i].Name))
+                {
+                    directives.RemoveAt(i);
+                }
+            }
+        }
+    }
+
     private static bool TryParseVersion(string text, out ConnectVersion version)
     {
         switch (text)
@@ -265,6 +291,7 @@ internal sealed class ConnectLink
         if (Array.IndexOf(s_typeNames, name) >= 0)
         {
             _typeNames.Add(alias ?? name);
+            _linkedTypeNames[name] = alias ?? name;
         }
     }
 }

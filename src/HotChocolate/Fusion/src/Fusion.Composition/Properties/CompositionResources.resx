@@ -54,6 +54,48 @@
   <data name="ConnectLink_VersionNotSupported" xml:space="preserve">
     <value>The connect specification version '{0}' in schema '{1}' is not supported. Supported versions are v0.1 to v0.4.</value>
   </data>
+  <data name="ConnectSchemaTranslator_AuthoredBatchNotSupported" xml:space="preserve">
+    <value>An Apollo connector schema cannot author @batch on a field.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_BatchKeyRequired" xml:space="preserve">
+    <value>An Apollo batch connector must read at least one key from $batch.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_ConflictingRequestVariables" xml:space="preserve">
+    <value>An Apollo connector cannot use both $batch and $this.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_ContextImportNotSupported" xml:space="preserve">
+    <value>Schema '{0}' uses Apollo connectors and cannot import @context or @fromContext.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_DuplicateId" xml:space="preserve">
+    <value>Apollo connector id '{0}' is already used in schema '{1}'.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_InvalidBatchKey" xml:space="preserve">
+    <value>The Apollo connector cannot bind $batch key '{0}' on type '{1}'.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_InvalidBatchLocation" xml:space="preserve">
+    <value>$batch requires an HTTP connector on an object type.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_InvalidId" xml:space="preserve">
+    <value>Apollo connector id '{0}' is not a GraphQL name.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_InvalidLocation" xml:space="preserve">
+    <value>An Apollo connector must be applied to an object type or field.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_InvalidMapping" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="ConnectSchemaTranslator_InvalidParentPath" xml:space="preserve">
+    <value>The Apollo connector cannot bind $this path '{0}' on type '{1}'.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_InvalidTypeLevelConnector" xml:space="preserve">
+    <value>An Apollo connector on an object type requires http and cannot specify entity: false.</value>
+  </data>
+  <data name="RouterContextComposer_TranslatedFieldCollision" xml:space="preserve">
+    <value>The generated router context field '{0}' in schema '{1}' conflicts with another field from '{2}'.</value>
+  </data>
+  <data name="ConnectSchemaTranslator_SelectionRequired" xml:space="preserve">
+    <value>An Apollo connector must specify a selection.</value>
+  </data>
   <data name="CompositionLogExtensions_EntryMessageWithSchemaName" xml:space="preserve">
     <value>{0} (Schema: '{1}')</value>
   </data>

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
@@ -107,6 +108,73 @@ internal sealed class RouterContextComposer
             [.. types.Values.Select(static t => t.ToType())],
             scalarNames,
             isUsed);
+    }
+
+    public CompositionResult<RouterContextDefinition> AddTranslatedFields(
+        RouterContextDefinition definition)
+    {
+        var additions = new Dictionary<string, RouterContextField>(StringComparer.Ordinal);
+        var readsContext = false;
+        foreach (var schema in _sourceSchemas)
+        {
+            if (schema.Features.Get<ConnectRouterContext>() is not { } context)
+            {
+                continue;
+            }
+
+            readsContext |= !definition.IsUsed && ConnectorContextReference.Exists(schema);
+            foreach (var field in context.Fields)
+            {
+                var existing = definition.Root.Fields.FirstOrDefault(
+                    existing => existing.Name == field.Name);
+                if (existing is not null
+                    || (additions.TryGetValue(field.Name, out existing)
+                        && !SameBinding(existing, field)))
+                {
+                    _log.Write(
+                        ConnectLogEntryHelper.RouterContextCollision(
+                            field.Name, existing.Owner.Name, schema));
+                    continue;
+                }
+
+                additions.TryAdd(field.Name, field);
+            }
+        }
+
+        if (additions.Count == 0 && !readsContext && !_log.HasErrors)
+        {
+            return definition;
+        }
+
+        var scalarNames = definition.ScalarNames;
+        var usesAny = additions.Values.Any(static field =>
+            field.Type.NamedType().Name.Value == ConnectRouterContext.AnyType);
+        if (usesAny)
+        {
+            scalarNames = scalarNames.Add(ConnectRouterContext.AnyType);
+        }
+
+        ValidateTypeNames(definition.IsUsed
+            ? (usesAny ? [ConnectRouterContext.AnyType] : [])
+            : definition.Types.Select(static type => type.Name).Concat(scalarNames));
+        if (_log.HasErrors)
+        {
+            return ErrorHelper.RouterContextCompositionFailed();
+        }
+
+        var root = definition.Root with
+        {
+            Fields = definition.Root.Fields.AddRange(additions.Values)
+        };
+        return new RouterContextDefinition(
+            definition.Types.SetItem(0, root), scalarNames, isUsed: true);
+
+        static bool SameBinding(RouterContextField left, RouterContextField right)
+            => left.Type.NamedType().Name.Value == right.Type.NamedType().Name.Value
+                && left.Binding?.Kind == right.Binding?.Kind
+                && left.Binding?.Value == right.Binding?.Value
+                && left.Binding?.SettingsSourceSchemaName
+                    == right.Binding?.SettingsSourceSchemaName;
     }
 
     private static string GetRootName(

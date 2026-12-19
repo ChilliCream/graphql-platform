@@ -1,3 +1,4 @@
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Connectors;
 using HotChocolate.Fusion.Definitions;
@@ -169,6 +170,11 @@ internal sealed class SourceSchemaParser(
         {
             TransformAuthDirectivesToFusion.Apply(schema);
             TransformFromContextToRequire.BindUndeclaredDirectives(schema);
+        }
+
+        if (!isApolloFederationV1 && !_log.HasErrors)
+        {
+            ConnectLink.BindUndeclaredDirectives(schema, _log);
         }
 
         if (isApolloFederationV1

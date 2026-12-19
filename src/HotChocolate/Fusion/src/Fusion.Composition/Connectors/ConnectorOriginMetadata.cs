@@ -7,7 +7,12 @@ namespace HotChocolate.Fusion.Connectors;
 /// </summary>
 internal sealed class ConnectorOriginMetadata
 {
-    public ConnectorOriginMetadata(string schemaName, string typeName, string fieldName, int index)
+    public ConnectorOriginMetadata(
+        string schemaName,
+        string typeName,
+        string fieldName,
+        int index,
+        string? label = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(schemaName);
         ArgumentException.ThrowIfNullOrEmpty(typeName);
@@ -18,6 +23,7 @@ internal sealed class ConnectorOriginMetadata
         TypeName = typeName;
         FieldName = fieldName;
         Index = index;
+        Label = label;
     }
 
     /// <summary>
@@ -40,4 +46,9 @@ internal sealed class ConnectorOriginMetadata
     /// <c>@map</c> directives on the field.
     /// </summary>
     public int Index { get; }
+
+    /// <summary>
+    /// Gets the optional display label of the connector.
+    /// </summary>
+    public string? Label { get; }
 }

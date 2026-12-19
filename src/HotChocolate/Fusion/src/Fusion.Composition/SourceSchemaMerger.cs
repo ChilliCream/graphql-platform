@@ -2629,7 +2629,8 @@ internal sealed partial class SourceSchemaMerger
                     arguments.Add(
                         new ArgumentAssignment(
                             ArgumentNames.Label,
-                            $"{origin.TypeName}.{origin.FieldName}#{origin.Index}"));
+                            origin.Label
+                                ?? $"{origin.TypeName}.{origin.FieldName}#{origin.Index}"));
                 }
 
                 if (schema.Features.Get<ApolloFederationCompatibilityMetadata>()

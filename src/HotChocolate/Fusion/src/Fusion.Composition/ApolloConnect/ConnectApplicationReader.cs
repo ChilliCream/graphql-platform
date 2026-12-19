@@ -87,7 +87,7 @@ internal sealed class ConnectApplicationReader
         ConnectBatch? batch = null;
         ConnectErrors? errors = null;
         string? selection = null;
-        var entity = false;
+        bool? entity = null;
         string? isSuccess = null;
 
         foreach (var argument in _directive.Arguments)
@@ -119,7 +119,7 @@ internal sealed class ConnectApplicationReader
                     break;
 
                 case "entity":
-                    entity = ReadBoolean(argument.Value, "entity") ?? false;
+                    entity = ReadBoolean(argument.Value, "entity");
                     break;
 
                 case "isSuccess":
@@ -141,8 +141,9 @@ internal sealed class ConnectApplicationReader
                 batch,
                 errors,
                 selection,
-                entity,
-                isSuccess)
+                entity.GetValueOrDefault(),
+                isSuccess,
+                entity.HasValue)
             : null;
     }
 

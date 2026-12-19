@@ -1,3 +1,4 @@
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
@@ -319,6 +320,12 @@ internal static class ConnectorSchemaValidator
         MutableSchemaDefinition schema,
         Action<LogEntry> write)
     {
+        // The Apollo connect translation generates calls to the reserved functions itself.
+        if (schema.Features.Get<TranslatedConnectDirectives>()?.Contains(directive) == true)
+        {
+            return;
+        }
+
         var pending = new Stack<Mapping.IFieldSelectionMapSyntaxNode>();
         pending.Push(node);
 
