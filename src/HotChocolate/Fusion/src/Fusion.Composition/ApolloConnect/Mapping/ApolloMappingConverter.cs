@@ -149,8 +149,6 @@ internal sealed class ApolloMappingConverter(
         var names = new List<string>();
         var contributions = new Dictionary<string, List<(int Index, IValueSelectionNode Value)>>(
             StringComparer.Ordinal);
-        var unknownSpreads = new List<(int Index, int Ordinal)>();
-        var dynamicSpreads = new List<int>();
         var spreadOperands = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
         var entries = new List<(string? Name, IValueSelectionNode Value, string[]? SpreadKeys)>();
         var guaranteedKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -188,12 +186,8 @@ internal sealed class ApolloMappingConverter(
                     AddContribution(key, i, SpreadKey(ordinal, key));
                 }
 
-                if (HasUnknownExpressionKeys(spread.Path))
-                {
-                    unknownSpreads.Add((i, ordinal));
-                    dynamicSpreads.Add(i);
-                    previousCandidate = (null, position++);
-                }
+                // Keys that only the runtime operand supplies are not in the per-key spelling.
+                requiresOrderedMerge |= HasUnknownExpressionKeys(spread.Path);
 
                 continue;
             }
@@ -211,8 +205,6 @@ internal sealed class ApolloMappingConverter(
             AddContribution(name, i, fieldValue);
         }
 
-        // Keys named after a spread are only known once all members are visited.
-        requiresOrderedMerge |= HasPresenceDependentOrder(names, contributions, dynamicSpreads);
         _lastObjectIsOrdered = requiresOrderedMerge;
 
         if (requiresOrderedMerge)
@@ -238,19 +230,6 @@ internal sealed class ApolloMappingConverter(
         foreach (var name in names)
         {
             var values = contributions[name];
-            if (unknownSpreads.Count > 0)
-            {
-                foreach (var (index, ordinal) in unknownSpreads)
-                {
-                    if (!values.Any(value => value.Index == index))
-                    {
-                        values.Add((index, SpreadKey(ordinal, name)));
-                    }
-                }
-
-                values.Sort((left, right) => left.Index.CompareTo(right.Index));
-            }
-
             var value = values.Count == 1
                 ? values[0].Value
                 : Call(Seed(), "merge", values.Select(entry => (IFunctionArgumentNode)AsArgument(entry.Value))
@@ -296,73 +275,6 @@ internal sealed class ApolloMappingConverter(
         }
     }
 
-    /// <summary>
-    /// Determines whether a spread with runtime keys can insert static keys in an order
-    /// that the per-key spelling does not keep.
-    /// </summary>
-    private static bool HasPresenceDependentOrder(
-        List<string> names,
-        Dictionary<string, List<(int Index, IValueSelectionNode Value)>> contributions,
-        List<int> dynamicSpreads)
-    {
-        foreach (var spread in dynamicSpreads)
-        {
-            string? movable = null;
-            var movableCount = 0;
-
-            // A key with a literal contribution before the spread already has its position.
-            foreach (var name in names)
-            {
-                if (!HasLiteralBefore(contributions[name], spread))
-                {
-                    movable = name;
-                    movableCount++;
-                }
-            }
-
-            if (movableCount > 1)
-            {
-                return true;
-            }
-
-            if (movable is null)
-            {
-                continue;
-            }
-
-            // A missing early contribution lets the spread insert the key after a later key.
-            var first = contributions[movable][0].Index;
-            if (first < spread)
-            {
-                foreach (var name in names)
-                {
-                    var other = contributions[name][0].Index;
-                    if (name != movable && other > first && other < spread)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private static bool HasLiteralBefore(
-        List<(int Index, IValueSelectionNode Value)> values,
-        int position)
-    {
-        foreach (var (index, value) in values)
-        {
-            if (index < position && value is LiteralValueSelectionNode)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private static bool IsOrderedObjectMerge(IValueSelectionNode value)
         => value is FunctionCallNode
         {
@@ -406,12 +318,13 @@ internal sealed class ApolloMappingConverter(
 
     private static IApolloExpressionNode UnwrapExpression(IApolloExpressionNode expression)
     {
+        // An optional step maps null to a missing value but does not change the listed keys.
         while (expression is ApolloPathNode
             {
-                Steps.IsEmpty: true,
                 Selection: null,
                 Head: ApolloExpressionHeadNode head
-            })
+            } group
+            && group.Steps.All(step => step is ApolloOptionalStepNode))
         {
             expression = head.Expression;
         }
@@ -429,7 +342,8 @@ internal sealed class ApolloMappingConverter(
 
     private static ApolloMethodStepNode? GetMatch(ApolloPathNode path)
         => UnwrapExpression(path) is ApolloPathNode { Selection: null } unwrapped
-            && unwrapped.Steps.LastOrDefault() is ApolloMethodStepNode { Name: "match" } match
+            && unwrapped.Steps.LastOrDefault(step => step is not ApolloOptionalStepNode)
+                is ApolloMethodStepNode { Name: "match" } match
                 ? match
                 : null;
 
