@@ -114,6 +114,25 @@ public sealed class ConnectorSelectionReaderTests
             result.Fields.Select(f => f.Parent?.Field.Coordinate.ToString()));
     }
 
+    [Fact]
+    public void ReadProvidedFields_Should_KeepProvidedFields_When_SelectionReadsQuotedKeys()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var result = ConnectorSelectionReader.ReadProvidedFields(
+            schema,
+            "{ id: 'user-id' address: 'home-address'.{ city: 'city-name' } }",
+            schema.Types["User"]);
+
+        // assert
+        Assert.True(result.IsParsed);
+        Assert.Equal(
+            ["User.id", "User.address", "Address.city"],
+            result.Fields.Select(f => f.Field.Coordinate.ToString()).ToArray());
+    }
+
     private static MutableSchemaDefinition CreateSchema()
         => SchemaParser.Parse(
             // lang=graphql

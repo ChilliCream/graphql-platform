@@ -150,7 +150,13 @@ internal static class ConnectorSelectionReader
                     {
                         CollectSegment(
                             schema,
-                            new PathSegmentNode(null, fieldSelection.Name, fieldSelection.Arguments, null, null),
+                            new PathSegmentNode(
+                                null,
+                                fieldSelection.Name,
+                                fieldSelection.Arguments,
+                                null,
+                                null,
+                                fieldSelection.IsNameQuoted),
                             type,
                             read);
                     }
