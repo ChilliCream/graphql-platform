@@ -161,14 +161,14 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
         try
         {
             await next(context).ConfigureAwait(false);
-
-            await transaction.CommitAsync(context.CancellationToken).ConfigureAwait(false);
         }
         catch (Exception)
         {
             await transaction.RollbackAsync(context.CancellationToken).ConfigureAwait(false);
             throw;
         }
+
+        await transaction.CommitAsync(context.CancellationToken).ConfigureAwait(false);
     }
 
     public static ConsumerMiddlewareConfiguration Create(Type contextType)
