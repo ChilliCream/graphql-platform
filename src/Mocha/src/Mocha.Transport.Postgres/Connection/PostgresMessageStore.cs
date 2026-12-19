@@ -294,16 +294,17 @@ public sealed class PostgresMessageStore
                 INNER JOIN {_schemaOptions.QueueTable} q ON m.queue_id = q.id
                 WHERE q.name = @queue_name
                   AND m.consumer_id IS NULL
-                  AND (m.expiration_time IS NULL OR m.expiration_time > now() AT TIME ZONE 'utc')
-                  AND (m.scheduled_time IS NULL OR m.scheduled_time <= now() AT TIME ZONE 'utc')
-                  AND (m.last_delivered IS NULL OR m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) <= now() AT TIME ZONE 'utc')
+                  AND (m.expiration_time IS NULL OR m.expiration_time > now())
+                  AND (m.scheduled_time IS NULL OR m.scheduled_time <= now())
+                  AND (m.last_delivered IS NULL
+                    OR m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) <= now())
                 FOR UPDATE SKIP LOCKED
                 LIMIT @count
             ),
             updated_messages AS (
                 UPDATE {_schemaOptions.MessageTable}
                 SET consumer_id = @consumer_id,
-                    last_delivered = now() AT TIME ZONE 'utc',
+                    last_delivered = now(),
                     delivery_count = {_schemaOptions.MessageTable}.delivery_count + 1
                 FROM eligible_messages em
                 WHERE {_schemaOptions.MessageTable}.transport_message_id = em.transport_message_id
@@ -556,10 +557,11 @@ public sealed class PostgresMessageStore
             WHERE q.name = @queue_name
               AND m.consumer_id IS NULL
               AND m.delivery_count < m.max_delivery_count
-              AND (m.expiration_time IS NULL OR m.expiration_time > now() AT TIME ZONE 'utc')
+              AND (m.expiration_time IS NULL OR m.expiration_time > now())
               AND (
                   m.scheduled_time IS NOT NULL OR
-                  (m.last_delivered IS NOT NULL AND m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) > now() AT TIME ZONE 'utc')
+                  (m.last_delivered IS NOT NULL
+                    AND m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) > now())
               );
             """;
 
