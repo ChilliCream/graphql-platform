@@ -149,6 +149,10 @@ internal sealed partial class SourceSchemaPreprocessor(
         RemoveFederationInfrastructure.Apply(
             schema,
             TransformFromContextToRequire.ResolveVocabulary(schema));
+
+        // Apollo derives the requirements of a connector from its $this references and drops
+        // @requires when it expands a connector schema.
+        RemoveDirectiveApplications([FederationDirectiveNames.Requires]);
         RewriteKeyDirectives.Apply(schema);
         MarkKeyFieldsShareable.Apply(schema, schemas);
 

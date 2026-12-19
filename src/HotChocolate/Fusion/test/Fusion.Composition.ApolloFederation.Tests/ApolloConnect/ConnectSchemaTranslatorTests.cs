@@ -962,6 +962,217 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal(["key: \"id\"", "key: \"id\""], ReadLines(output, "key: \""));
     }
 
+    [Fact]
+    public void Translate_Should_DropRequires_When_ConnectorFieldReadsRequirementThroughThis()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              product(id: ID!): Product @connect(
+                http: { GET: "https://example.com/products/{$args.id}" }
+                selection: "id name"
+                entity: true
+              )
+            }
+            type Product @key(fields: "id") {
+              id: ID!
+              name: String @shareable
+              weight: Int @external
+              shipping: Int REQUIRES @connect(
+                http: { GET: "https://example.com/shipping/{$this.id}/{$this.weight}" }
+                selection: "$"
+              )
+            }
+            """;
+
+        // act
+        var output = ComposeMixed(schema, "@requires(fields: \"weight\")");
+
+        // assert
+        Assert.Equal(ComposeMixed(schema, ""), output);
+        output.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: OTHER)
+              @fusion__type(schema: USERS_PRODUCT_SHIPPING_0)
+              @fusion__type(schema: USERS_QUERY_PRODUCT_0) {
+              other: String @fusion__field(schema: OTHER)
+              product(id: ID! @fusion__inputField(schema: USERS_QUERY_PRODUCT_0)): Product
+                @fusion__field(schema: USERS_QUERY_PRODUCT_0)
+                @fusion__http(
+                  schema: USERS_QUERY_PRODUCT_0
+                  method: "GET"
+                  route: "https://example.com/products/{$args.id->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\"), name: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"name\") }"
+                )
+            }
+
+            type Product
+              @fusion__type(schema: OTHER)
+              @fusion__type(schema: USERS_PRODUCT_SHIPPING_0)
+              @fusion__type(schema: USERS_QUERY_PRODUCT_0)
+              @fusion__lookup(
+                schema: OTHER
+                key: "id"
+                field: "fusion__lookup_productById(id: ID!): Product"
+                map: ["id"]
+                path: null
+                internal: true
+              )
+              @fusion__lookup(
+                schema: USERS_PRODUCT_SHIPPING_0
+                key: "id"
+                field: "fusion__lookup_productById(id: ID!): Product"
+                map: ["id"]
+                path: null
+                internal: true
+              )
+              @fusion__lookup(
+                schema: USERS_QUERY_PRODUCT_0
+                key: "id"
+                field: "product(id: ID!): Product"
+                map: ["id"]
+                path: null
+                internal: false
+              ) {
+              id: ID!
+                @fusion__field(schema: OTHER)
+                @fusion__field(schema: USERS_PRODUCT_SHIPPING_0)
+                @fusion__field(schema: USERS_QUERY_PRODUCT_0)
+              name: String
+                @fusion__field(schema: OTHER)
+                @fusion__field(schema: USERS_QUERY_PRODUCT_0)
+              shipping: Int
+                @fusion__field(schema: USERS_PRODUCT_SHIPPING_0)
+                @fusion__http(
+                  schema: USERS_PRODUCT_SHIPPING_0
+                  method: "GET"
+                  route: "https://example.com/shipping/{$args.fusion__id->fusion__apollo_template()}/{$args.fusion__weight->fusion__apollo_template()}"
+                  selection: "$(true)->fusion__apollo_root()"
+                  requirements: [{ argument: "fusion__id", map: "id" }]
+                )
+                @fusion__requires(
+                  schema: USERS_PRODUCT_SHIPPING_0
+                  requirements: "weight"
+                  field: "shipping(fusion__weight: Int): Int"
+                  map: ["weight"]
+                )
+              weight: Int @fusion__field(schema: OTHER)
+            }
+            """);
+    }
+
+    [Fact]
+    public void Translate_Should_DropRequires_When_ParentConnectorProvidesRequiringField()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              product(id: ID!): Product @connect(
+                http: { GET: "https://example.com/products/{$args.id}" }
+                selection: "id shipping"
+                entity: true
+              )
+            }
+            type Product @key(fields: "id") {
+              id: ID!
+              weight: Int @external
+              shipping: Int REQUIRES
+            }
+            """;
+
+        // act
+        var output = ComposeMixed(schema, "@requires(fields: \"weight\")");
+
+        // assert
+        Assert.Equal(ComposeMixed(schema, ""), output);
+        output.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: OTHER)
+              @fusion__type(schema: USERS_QUERY_PRODUCT_0) {
+              other: String @fusion__field(schema: OTHER)
+              product(id: ID! @fusion__inputField(schema: USERS_QUERY_PRODUCT_0)): Product
+                @fusion__field(schema: USERS_QUERY_PRODUCT_0)
+                @fusion__http(
+                  schema: USERS_QUERY_PRODUCT_0
+                  method: "GET"
+                  route: "https://example.com/products/{$args.id->fusion__apollo_template()}"
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\"), shipping: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"shipping\") }"
+                )
+            }
+
+            type Product
+              @fusion__type(schema: OTHER)
+              @fusion__type(schema: USERS_QUERY_PRODUCT_0)
+              @fusion__lookup(
+                schema: OTHER
+                key: "id"
+                field: "fusion__lookup_productById(id: ID!): Product"
+                map: ["id"]
+                path: null
+                internal: true
+              )
+              @fusion__lookup(
+                schema: USERS_QUERY_PRODUCT_0
+                key: "id"
+                field: "product(id: ID!): Product"
+                map: ["id"]
+                path: null
+                internal: false
+              ) {
+              id: ID!
+                @fusion__field(schema: OTHER)
+                @fusion__field(schema: USERS_QUERY_PRODUCT_0)
+              name: String @fusion__field(schema: OTHER)
+              shipping: Int @fusion__field(schema: USERS_QUERY_PRODUCT_0)
+              weight: Int @fusion__field(schema: OTHER)
+            }
+            """);
+    }
+
+    private static string ComposeMixed(string schema, string requires)
+    {
+        const string links = """
+            extend schema @link(
+              url: "https://specs.apollo.dev/federation/v2.10"
+              import: ["@key", "@external", "@requires", "@shareable"]
+            )
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+
+            """;
+        const string other = """
+            extend schema @link(
+              url: "https://specs.apollo.dev/federation/v2.10"
+              import: ["@key", "@shareable"]
+            )
+            type Query { other: String }
+            type Product @key(fields: "id") {
+              id: ID!
+              name: String @shareable
+              weight: Int @shareable
+            }
+            """;
+        var log = new CompositionLog();
+        var result = new SchemaComposer(
+            [
+                new SourceSchemaText("users", links + schema.Replace("REQUIRES", requires)),
+                new SourceSchemaText("other", other)
+            ],
+            new SchemaComposerOptions { Merger = { AddFusionDefinitions = false } },
+            log).Compose();
+        Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
+        return result.Value.ToString();
+    }
+
     private static IEnumerable<string> ReadLines(string sdl, string prefix)
         => sdl.Split('\n')
             .Select(line => line.Trim())
