@@ -15,6 +15,19 @@ namespace HotChocolate.Fusion.Text.Json;
 public sealed class CompositeResultDocumentTests : FusionTestBase
 {
     [Fact]
+    public void ToElementTokenType_Should_PreserveTokenNames_When_ConvertingJsonTokens()
+    {
+        // arrange
+        var tokens = Enum.GetValues<JsonTokenType>();
+
+        // act
+        var names = tokens.Select(token => token.ToElementTokenType().ToString()).ToArray();
+
+        // assert
+        Assert.Equal(Enum.GetNames<JsonTokenType>(), names);
+    }
+
+    [Fact]
     public void Initialize_Basic_Result()
     {
         // arrange

@@ -57,33 +57,46 @@ internal readonly struct CompositeObjectContext
         return new CompositeResultElement(_document, valueCursor);
     }
 
+    /// <summary>
+    /// Resolves a source property by its position when the name matches the selection at that
+    /// position. Missing or reordered fields fall back to the name lookup.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryGetProperty(
+        ReadOnlySpan<byte> propertyName,
+        int position,
+        out CompositeResultElement value,
+        out Selection selection)
+    {
+        if (!HasSelectionProperties)
+        {
+            return TryGetRawObjectProperty(propertyName, out value, out selection);
+        }
+
+        // The linear name lookup already checks position zero first.
+        var selections = _selectionSet!.Selections;
+        if ((uint)position < (uint)selections.Length
+            && position != 0
+            && propertyName.SequenceEqual(selections[position].Utf8ResponseName))
+        {
+            selection = selections[position];
+        }
+        else if (!_selectionSet.TryGetSelection(propertyName, out selection!))
+        {
+            value = default;
+            return false;
+        }
+
+        value = GetProperty(selection);
+        return true;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetProperty(
         ReadOnlySpan<byte> propertyName,
         out CompositeResultElement value,
         out Selection selection)
-    {
-        // An object that a selection set describes resolves the property by its selection;
-        // a single row (EndObject only) has no properties.
-        if (_selectionSet is { } selectionSet && _numberOfRows != 1)
-        {
-            if (selectionSet.TryGetSelection(propertyName, out var found))
-            {
-                selection = found;
-                var valueCursor = _objectStartCursor + CompositeResultDocument.GetValueRowOffset(selectionSet, found);
-                Debug.Assert(_document._metaDb.GetElementTokenType(valueCursor - 1) is ElementTokenType.PropertyName);
-                Debug.Assert(_document._metaDb.Get(valueCursor - 1).OperationReferenceId == found.Id);
-                value = new CompositeResultElement(_document, valueCursor);
-                return true;
-            }
-
-            value = default;
-            selection = null!;
-            return false;
-        }
-
-        return TryGetRawObjectProperty(propertyName, out value, out selection);
-    }
+        => TryGetProperty(propertyName, -1, out value, out selection);
 
     public bool TryGetVisibleProperty(
         string responseName,
