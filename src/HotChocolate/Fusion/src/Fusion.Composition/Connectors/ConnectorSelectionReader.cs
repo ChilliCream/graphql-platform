@@ -5,6 +5,7 @@ using HotChocolate.Fusion.Rewriters;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
+using BooleanValueNode = HotChocolate.Fusion.Language.BooleanValueNode;
 using ListValueNode = HotChocolate.Fusion.Language.ListValueNode;
 using ObjectValueNode = HotChocolate.Fusion.Language.ObjectValueNode;
 using StringValueNode = HotChocolate.Fusion.Language.StringValueNode;
