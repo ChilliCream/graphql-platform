@@ -43,10 +43,22 @@ public sealed class PathSegmentNode : IFieldSelectionMapSyntaxNode
         ImmutableArray<ArgumentNode> arguments,
         NameNode? typeName,
         PathSegmentNode? pathSegment)
+        : this(location, fieldName, arguments, typeName, pathSegment, false)
+    {
+    }
+
+    public PathSegmentNode(
+        Location? location,
+        NameNode fieldName,
+        ImmutableArray<ArgumentNode> arguments,
+        NameNode? typeName,
+        PathSegmentNode? pathSegment,
+        bool isFieldNameQuoted)
     {
         ArgumentNullException.ThrowIfNull(fieldName);
 
         FieldName = fieldName;
+        IsFieldNameQuoted = isFieldNameQuoted;
         Arguments = arguments.IsDefault ? [] : arguments;
         TypeName = typeName;
         PathSegment = pathSegment;
@@ -57,7 +69,22 @@ public sealed class PathSegmentNode : IFieldSelectionMapSyntaxNode
 
     public Location? Location { get; }
 
+    /// <summary>
+    /// Gets the field name, or the unquoted key when <see cref="IsFieldNameQuoted"/> is
+    /// <c>true</c>.
+    /// </summary>
     public NameNode FieldName { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the field name is written as a quoted key.
+    /// </summary>
+    public bool IsFieldNameQuoted { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="IsFieldNameQuoted"/> is serialized, which is
+    /// only the case for a quoted field name.
+    /// </summary>
+    public bool ShouldSerializeIsFieldNameQuoted() => IsFieldNameQuoted;
 
     /// <summary>
     /// Gets the arguments applied to the field of this path segment.
