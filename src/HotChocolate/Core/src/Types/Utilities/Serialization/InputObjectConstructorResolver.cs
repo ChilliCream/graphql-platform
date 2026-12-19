@@ -66,7 +66,7 @@ internal static class InputObjectConstructorResolver
         }
 
         throw new InvalidOperationException(
-            $"No compatible constructor found for input type type `{type.FullName}`.\r\n"
+            $"No compatible constructor found for input type type '{type.FullName}'.\r\n"
             + "Either you have to provide a public constructor with settable properties or "
             + "a public constructor that allows to pass in values for read-only properties. "
             + $"There was no way to set the following properties: {string.Join(", ", required)}.");

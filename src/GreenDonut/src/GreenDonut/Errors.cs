@@ -7,8 +7,8 @@ internal static class Errors
         int valuesCount)
     {
         var error = new InvalidOperationException("Fetch should have "
-            + $"returned exactly \"{keysCount}\" value(s), but instead "
-            + $"returned \"{valuesCount}\" value(s).");
+            + $"returned exactly '{keysCount}' value(s), but instead "
+            + $"returned '{valuesCount}' value(s).");
 
         return error;
     }

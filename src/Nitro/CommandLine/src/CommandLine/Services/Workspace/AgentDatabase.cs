@@ -333,7 +333,7 @@ internal sealed class AgentDatabase
         {
             throw new AgentWorkspaceSchemaMismatchException(
                 $"The agent workspace database has schema v{version}, expected v{CurrentVersion}. "
-                + "Run `nitro agent init` to migrate it.");
+                + "Run 'nitro agent init' to migrate it.");
         }
     }
 

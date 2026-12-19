@@ -100,7 +100,7 @@
     <value>There was no executor configured for client {0}</value>
   </data>
   <data name="JsonErrorParser_ParseError_MessageCannotBeNull" xml:space="preserve">
-    <value>The error format is invalid and was missing the property `message`.</value>
+    <value>The error format is invalid and was missing the property 'message'.</value>
   </data>
   <data name="Location_Location_Line_OutOfRange" xml:space="preserve">
     <value>line is a 1-base index and cannot be less than one.</value>

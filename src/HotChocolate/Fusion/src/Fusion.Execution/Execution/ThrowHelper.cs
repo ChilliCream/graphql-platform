@@ -249,7 +249,7 @@ internal static class ThrowHelper
         string variableName) =>
         new(ErrorBuilder.New()
             .SetMessage(
-                "The variable with the name `{0}` does not exist.",
+                "The variable with the name '{0}' does not exist.",
                 variableName)
             .Build());
 
@@ -258,7 +258,7 @@ internal static class ThrowHelper
         Type type) =>
         new(ErrorBuilder.New()
             .SetMessage(
-                "The variable with the name `{0}` is not of the requested type `{1}`.",
+                "The variable with the name '{0}' is not of the requested type '{1}'.",
                 variableName,
                 type.FullName ?? string.Empty)
             .Build());
@@ -269,7 +269,7 @@ internal static class ThrowHelper
         return new(
             ErrorBuilder.New()
                 .SetMessage(
-                    "Variable `{0}` is required.",
+                    "Variable '{0}' is required.",
                     variableDefinition.Variable.Name.Value)
                 .SetCode(ErrorCodes.Execution.NonNullViolation)
                 .SetExtension("variable", variableDefinition.Variable.Name.Value)
@@ -283,7 +283,7 @@ internal static class ThrowHelper
         return new(
             ErrorBuilder.New()
                 .SetMessage(
-                    "Variable `{0}` is not an input type.",
+                    "Variable '{0}' is not an input type.",
                     variableDefinition.Variable.Name.Value)
                 .SetCode(ErrorCodes.Execution.MustBeInputType)
                 .SetExtension("variable", variableDefinition.Variable.Name.Value)

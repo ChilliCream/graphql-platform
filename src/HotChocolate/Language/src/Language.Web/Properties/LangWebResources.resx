@@ -25,7 +25,7 @@
     <value>The specified hash format is not supported.</value>
   </data>
   <data name="ParseMany_InvalidOpenToken" xml:space="preserve">
-    <value>Expected a {0} token but found `{1}`.</value>
+    <value>Expected a {0} token but found '{1}'.</value>
   </data>
   <data name="ThrowHelper_InvalidVariablesValue" xml:space="preserve">
     <value>Invalid 'variables' value. Expected object, array, or null, but got {0}.</value>

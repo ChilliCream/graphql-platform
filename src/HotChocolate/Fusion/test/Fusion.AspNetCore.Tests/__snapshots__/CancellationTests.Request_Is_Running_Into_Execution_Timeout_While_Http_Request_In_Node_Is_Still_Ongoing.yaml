@@ -11,7 +11,7 @@ response:
     {
       "errors": [
         {
-          "message": "The request exceeded the configured timeout of \u006000:00:00.2500000\u0060.",
+          "message": "The request exceeded the configured timeout of \u002700:00:00.2500000\u0027.",
           "extensions": {
             "code": "HC0045"
           }

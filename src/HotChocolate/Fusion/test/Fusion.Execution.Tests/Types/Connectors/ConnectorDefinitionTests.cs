@@ -404,7 +404,7 @@ public sealed class ConnectorDefinitionTests
         "fusion__map",
         "selection: \"id\", requirements: [{ argument: \"id\", map: \"%\" }]",
         "requirements.map",
-        "Unexpected character `%`.")]
+        "Unexpected character '%'.")]
     public void Create_Should_ReportDirectiveAndField_When_MappingIsInvalid(
         string directive,
         string arguments,
@@ -422,7 +422,7 @@ public sealed class ConnectorDefinitionTests
 
         // assert
         var invalid = Assert.IsType<DirectiveParserException>(error);
-        Assert.Equal($"Invalid `{argument}` mapping on @{directive} at `Query.value`: {message}", invalid.Message);
+        Assert.Equal($"Invalid '{argument}' mapping on @{directive} at 'Query.value': {message}", invalid.Message);
     }
 
     [Fact]

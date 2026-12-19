@@ -901,7 +901,7 @@
     <value>The specified type is not an abstract type.</value>
   </data>
   <data name="LogEntryHelper_InputWithMissingOneOf" xml:space="preserve">
-    <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf` directive, since the same type has been annotated with it in schema '{2}'.</value>
+    <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf' directive, since the same type has been annotated with it in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_RouterContextFieldDeclaredTwice" xml:space="preserve">
     <value>The router context field '{0}' is declared by '{1}' and '{2}'.</value>

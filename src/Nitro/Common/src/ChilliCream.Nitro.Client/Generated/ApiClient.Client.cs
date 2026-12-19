@@ -242422,11 +242422,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListClientPublishedVersionsCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryResult> ResultDataFactory { get; }
@@ -242920,10 +242920,10 @@ namespace ChilliCream.Nitro.Client.State
         public ShowClientCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowClientCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowClientCommandQueryResult> ResultDataFactory { get; }
@@ -243502,11 +243502,11 @@ namespace ChilliCream.Nitro.Client.State
         public UnpublishClientBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUnpublishClientResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _clientUnpublishProtectionRuleKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ClientUnpublishProtectionRuleKind>("ClientUnpublishProtectionRuleKind") ?? throw new global::System.ArgumentException("No serializer for type `ClientUnpublishProtectionRuleKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _durationParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.TimeSpan>("Duration") ?? throw new global::System.ArgumentException("No serializer for type `Duration` found.");
+            _clientUnpublishProtectionRuleKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ClientUnpublishProtectionRuleKind>("ClientUnpublishProtectionRuleKind") ?? throw new global::System.ArgumentException("No serializer for type 'ClientUnpublishProtectionRuleKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _durationParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.TimeSpan>("Duration") ?? throw new global::System.ArgumentException("No serializer for type 'Duration' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUnpublishClientResult> ResultDataFactory { get; }
@@ -243729,10 +243729,10 @@ namespace ChilliCream.Nitro.Client.State
         public PageClientVersionDetailQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPageClientVersionDetailQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPageClientVersionDetailQueryResult> ResultDataFactory { get; }
@@ -244269,11 +244269,11 @@ namespace ChilliCream.Nitro.Client.State
         public SelectClientPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectClientPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectClientPromptQueryResult> ResultDataFactory { get; }
@@ -244692,11 +244692,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadClientBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadClientResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadClientResult> ResultDataFactory { get; }
@@ -244843,11 +244843,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateClientVersionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateClientVersionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateClientVersionResult> ResultDataFactory { get; }
@@ -244977,10 +244977,10 @@ namespace ChilliCream.Nitro.Client.State
         public OnClientVersionValidationUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnClientVersionValidationUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnClientVersionValidationUpdatedResult> ResultDataFactory { get; }
@@ -245323,10 +245323,10 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteClientByIdCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteClientByIdCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteClientByIdCommandMutationResult> ResultDataFactory { get; }
@@ -245708,11 +245708,11 @@ namespace ChilliCream.Nitro.Client.State
         public PublishClientVersionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishClientVersionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishClientVersionResult> ResultDataFactory { get; }
@@ -245849,12 +245849,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnClientVersionPublishUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnClientVersionPublishUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnClientVersionPublishUpdatedResult> ResultDataFactory { get; }
@@ -247723,11 +247723,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListClientCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientCommandQueryResult> ResultDataFactory { get; }
@@ -248410,10 +248410,10 @@ namespace ChilliCream.Nitro.Client.State
         public CreateClientCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateClientCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateClientCommandMutationResult> ResultDataFactory { get; }
@@ -248798,9 +248798,9 @@ namespace ChilliCream.Nitro.Client.State
         public ShowApiCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowApiCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowApiCommandQueryResult> ResultDataFactory { get; }
@@ -249221,9 +249221,9 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteApiCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type `Version` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type 'Version' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiCommandQueryResult> ResultDataFactory { get; }
@@ -249566,9 +249566,9 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteApiCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiCommandMutationResult> ResultDataFactory { get; }
@@ -249799,11 +249799,11 @@ namespace ChilliCream.Nitro.Client.State
         public SelectApiPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectApiPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type `Version` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type 'Version' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectApiPromptQueryResult> ResultDataFactory { get; }
@@ -250081,11 +250081,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListApiCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListApiCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type `Version` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type 'Version' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListApiCommandQueryResult> ResultDataFactory { get; }
@@ -250361,9 +250361,9 @@ namespace ChilliCream.Nitro.Client.State
         public SetApiSettingsCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISetApiSettingsCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISetApiSettingsCommandMutationResult> ResultDataFactory { get; }
@@ -250588,10 +250588,10 @@ namespace ChilliCream.Nitro.Client.State
         public CreateApiCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateApiCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _apiKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ApiKind>("ApiKind") ?? throw new global::System.ArgumentException("No serializer for type `ApiKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _apiKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ApiKind>("ApiKind") ?? throw new global::System.ArgumentException("No serializer for type 'ApiKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateApiCommandMutationResult> ResultDataFactory { get; }
@@ -250917,8 +250917,8 @@ namespace ChilliCream.Nitro.Client.State
         public CancelFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICancelFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICancelFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -251027,9 +251027,9 @@ namespace ChilliCream.Nitro.Client.State
         public CommitFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICommitFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICommitFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -251137,8 +251137,8 @@ namespace ChilliCream.Nitro.Client.State
         public StartFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IStartFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IStartFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -251249,11 +251249,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateFusionConfigurationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateFusionConfigurationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateFusionConfigurationResult> ResultDataFactory { get; }
@@ -251380,12 +251380,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnFusionConfigurationValidationUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnFusionConfigurationValidationUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnFusionConfigurationValidationUpdatedResult> ResultDataFactory { get; }
@@ -252953,11 +252953,11 @@ namespace ChilliCream.Nitro.Client.State
         public BeginFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IBeginFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IBeginFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -253099,12 +253099,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnFusionConfigurationPublishingTaskChangedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnFusionConfigurationPublishingTaskChangedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnFusionConfigurationPublishingTaskChangedResult> ResultDataFactory { get; }
@@ -255065,11 +255065,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadFusionSubgraphBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadFusionSubgraphResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadFusionSubgraphResult> ResultDataFactory { get; }
@@ -255219,14 +255219,14 @@ namespace ChilliCream.Nitro.Client.State
         public FusionStageCompositionSettingsBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IFusionStageCompositionSettingsResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _compositionDirectiveMergeBehaviorParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionDirectiveMergeBehavior>("CompositionDirectiveMergeBehavior") ?? throw new global::System.ArgumentException("No serializer for type `CompositionDirectiveMergeBehavior` found.");
-            _compositionEnumValuesMergeBehaviorParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionEnumValuesMergeBehavior>("CompositionEnumValuesMergeBehavior") ?? throw new global::System.ArgumentException("No serializer for type `CompositionEnumValuesMergeBehavior` found.");
-            _compositionNodeResolutionParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionNodeResolution>("CompositionNodeResolution") ?? throw new global::System.ArgumentException("No serializer for type `CompositionNodeResolution` found.");
-            _compositionShareableFieldRuntimeTypeRoutingParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionShareableFieldRuntimeTypeRouting>("CompositionShareableFieldRuntimeTypeRouting") ?? throw new global::System.ArgumentException("No serializer for type `CompositionShareableFieldRuntimeTypeRouting` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _compositionDirectiveMergeBehaviorParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionDirectiveMergeBehavior>("CompositionDirectiveMergeBehavior") ?? throw new global::System.ArgumentException("No serializer for type 'CompositionDirectiveMergeBehavior' found.");
+            _compositionEnumValuesMergeBehaviorParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionEnumValuesMergeBehavior>("CompositionEnumValuesMergeBehavior") ?? throw new global::System.ArgumentException("No serializer for type 'CompositionEnumValuesMergeBehavior' found.");
+            _compositionNodeResolutionParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionNodeResolution>("CompositionNodeResolution") ?? throw new global::System.ArgumentException("No serializer for type 'CompositionNodeResolution' found.");
+            _compositionShareableFieldRuntimeTypeRoutingParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionShareableFieldRuntimeTypeRouting>("CompositionShareableFieldRuntimeTypeRouting") ?? throw new global::System.ArgumentException("No serializer for type 'CompositionShareableFieldRuntimeTypeRouting' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IFusionStageCompositionSettingsResult> ResultDataFactory { get; }
@@ -255701,9 +255701,9 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -255811,8 +255811,8 @@ namespace ChilliCream.Nitro.Client.State
         public ForceDeleteStageByApiIdCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IForceDeleteStageByApiIdCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IForceDeleteStageByApiIdCommandMutationResult> ResultDataFactory { get; }
@@ -256046,8 +256046,8 @@ namespace ChilliCream.Nitro.Client.State
         public UpdateStagesBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUpdateStagesResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUpdateStagesResult> ResultDataFactory { get; }
@@ -256496,8 +256496,8 @@ namespace ChilliCream.Nitro.Client.State
         public ListStagesQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListStagesQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListStagesQueryResult> ResultDataFactory { get; }
@@ -256926,11 +256926,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListEnvironmentCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListEnvironmentCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type `Version` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type 'Version' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListEnvironmentCommandQueryResult> ResultDataFactory { get; }
@@ -257142,8 +257142,8 @@ namespace ChilliCream.Nitro.Client.State
         public ShowEnvironmentCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowEnvironmentCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowEnvironmentCommandQueryResult> ResultDataFactory { get; }
@@ -257485,8 +257485,8 @@ namespace ChilliCream.Nitro.Client.State
         public CreateEnvironmentCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateEnvironmentCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateEnvironmentCommandMutationResult> ResultDataFactory { get; }
@@ -257736,10 +257736,10 @@ namespace ChilliCream.Nitro.Client.State
         public ListApiKeyCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListApiKeyCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListApiKeyCommandQueryResult> ResultDataFactory { get; }
@@ -257951,8 +257951,8 @@ namespace ChilliCream.Nitro.Client.State
         public CreateApiKeyCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutationResult> ResultDataFactory { get; }
@@ -258185,8 +258185,8 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteApiKeyCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiKeyCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiKeyCommandMutationResult> ResultDataFactory { get; }
@@ -258333,10 +258333,10 @@ namespace ChilliCream.Nitro.Client.State
         public SelectMcpFeatureCollectionPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectMcpFeatureCollectionPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectMcpFeatureCollectionPromptQueryResult> ResultDataFactory { get; }
@@ -258530,11 +258530,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadMcpFeatureCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadMcpFeatureCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadMcpFeatureCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -258681,11 +258681,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateMcpFeatureCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -258815,10 +258815,10 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateMcpFeatureCollectionCommandSubscriptionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandSubscriptionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandSubscriptionResult> ResultDataFactory { get; }
@@ -259195,8 +259195,8 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteMcpFeatureCollectionByIdCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteMcpFeatureCollectionByIdCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteMcpFeatureCollectionByIdCommandMutationResult> ResultDataFactory { get; }
@@ -259320,8 +259320,8 @@ namespace ChilliCream.Nitro.Client.State
         public CreateMcpFeatureCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateMcpFeatureCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateMcpFeatureCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -259452,10 +259452,10 @@ namespace ChilliCream.Nitro.Client.State
         public ListMcpFeatureCollectionCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListMcpFeatureCollectionCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListMcpFeatureCollectionCommandQueryResult> ResultDataFactory { get; }
@@ -259914,11 +259914,11 @@ namespace ChilliCream.Nitro.Client.State
         public PublishMcpFeatureCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -260055,12 +260055,12 @@ namespace ChilliCream.Nitro.Client.State
         public PublishMcpFeatureCollectionCommandSubscriptionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandSubscriptionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandSubscriptionResult> ResultDataFactory { get; }
@@ -261929,11 +261929,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListPersonalAccessTokenCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListPersonalAccessTokenCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListPersonalAccessTokenCommandQueryResult> ResultDataFactory { get; }
@@ -262140,9 +262140,9 @@ namespace ChilliCream.Nitro.Client.State
         public CreatePersonalAccessTokenCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreatePersonalAccessTokenCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreatePersonalAccessTokenCommandMutationResult> ResultDataFactory { get; }
@@ -262303,9 +262303,9 @@ namespace ChilliCream.Nitro.Client.State
         public RevokePersonalAccessTokenCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IRevokePersonalAccessTokenCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IRevokePersonalAccessTokenCommandMutationResult> ResultDataFactory { get; }
@@ -262446,10 +262446,10 @@ namespace ChilliCream.Nitro.Client.State
         public SelectOpenApiCollectionPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectOpenApiCollectionPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectOpenApiCollectionPromptQueryResult> ResultDataFactory { get; }
@@ -262643,11 +262643,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadOpenApiCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadOpenApiCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadOpenApiCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -262793,10 +262793,10 @@ namespace ChilliCream.Nitro.Client.State
         public ListOpenApiCollectionCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListOpenApiCollectionCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListOpenApiCollectionCommandQueryResult> ResultDataFactory { get; }
@@ -263255,11 +263255,11 @@ namespace ChilliCream.Nitro.Client.State
         public PublishOpenApiCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -263396,12 +263396,12 @@ namespace ChilliCream.Nitro.Client.State
         public PublishOpenApiCollectionCommandSubscriptionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandSubscriptionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandSubscriptionResult> ResultDataFactory { get; }
@@ -265270,11 +265270,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateOpenApiCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -265404,10 +265404,10 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateOpenApiCollectionCommandSubscriptionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandSubscriptionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandSubscriptionResult> ResultDataFactory { get; }
@@ -265784,8 +265784,8 @@ namespace ChilliCream.Nitro.Client.State
         public CreateOpenApiCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateOpenApiCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateOpenApiCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -265914,8 +265914,8 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteOpenApiCollectionByIdCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteOpenApiCollectionByIdCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteOpenApiCollectionByIdCommandMutationResult> ResultDataFactory { get; }
@@ -266040,9 +266040,9 @@ namespace ChilliCream.Nitro.Client.State
         public ShowWorkspaceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowWorkspaceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowWorkspaceCommandQueryResult> ResultDataFactory { get; }
@@ -266379,9 +266379,9 @@ namespace ChilliCream.Nitro.Client.State
         public CreateWorkspaceCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateWorkspaceCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateWorkspaceCommandMutationResult> ResultDataFactory { get; }
@@ -266564,10 +266564,10 @@ namespace ChilliCream.Nitro.Client.State
         public ListWorkspaceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListWorkspaceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListWorkspaceCommandQueryResult> ResultDataFactory { get; }
@@ -266760,10 +266760,10 @@ namespace ChilliCream.Nitro.Client.State
         public SetDefaultWorkspaceCommand_SelectWorkspace_QueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISetDefaultWorkspaceCommand_SelectWorkspace_QueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISetDefaultWorkspaceCommand_SelectWorkspace_QueryResult> ResultDataFactory { get; }
@@ -266957,11 +266957,11 @@ namespace ChilliCream.Nitro.Client.State
         public PublishSchemaVersionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishSchemaVersionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishSchemaVersionResult> ResultDataFactory { get; }
@@ -267098,12 +267098,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnSchemaVersionPublishUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnSchemaVersionPublishUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnSchemaVersionPublishUpdatedResult> ResultDataFactory { get; }
@@ -269002,11 +269002,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadSchemaBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadSchemaResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadSchemaResult> ResultDataFactory { get; }
@@ -269148,11 +269148,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateSchemaVersionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateSchemaVersionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateSchemaVersionResult> ResultDataFactory { get; }
@@ -269289,12 +269289,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnSchemaVersionValidationUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnSchemaVersionValidationUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnSchemaVersionValidationUpdatedResult> ResultDataFactory { get; }
@@ -270870,9 +270870,9 @@ namespace ChilliCream.Nitro.Client.State
         public ShowServiceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowServiceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowServiceCommandQueryResult> ResultDataFactory { get; }
@@ -271032,13 +271032,13 @@ namespace ChilliCream.Nitro.Client.State
         public ListLogCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListLogCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListLogCommandQueryResult> ResultDataFactory { get; }
@@ -271307,14 +271307,14 @@ namespace ChilliCream.Nitro.Client.State
         public ListAttributeValueCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListAttributeValueCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetrySignalKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySignalKind>("OpenTelemetrySignalKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetrySignalKind` found.");
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
+            _openTelemetrySignalKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySignalKind>("OpenTelemetrySignalKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetrySignalKind' found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListAttributeValueCommandQueryResult> ResultDataFactory { get; }
@@ -271555,13 +271555,13 @@ namespace ChilliCream.Nitro.Client.State
         public ShowLogCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowLogCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetryLogBodyKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryLogBodyKind>("OpenTelemetryLogBodyKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryLogBodyKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _longParser = serializerResolver.GetLeafValueParser<global::System.Int64, global::System.Int64>("Long") ?? throw new global::System.ArgumentException("No serializer for type `Long` found.");
+            _openTelemetryLogBodyKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryLogBodyKind>("OpenTelemetryLogBodyKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryLogBodyKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _longParser = serializerResolver.GetLeafValueParser<global::System.Int64, global::System.Int64>("Long") ?? throw new global::System.ArgumentException("No serializer for type 'Long' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowLogCommandQueryResult> ResultDataFactory { get; }
@@ -271874,13 +271874,13 @@ namespace ChilliCream.Nitro.Client.State
         public ListServiceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListServiceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListServiceCommandQueryResult> ResultDataFactory { get; }
@@ -272152,11 +272152,11 @@ namespace ChilliCream.Nitro.Client.State
         public ShowTraceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowTraceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowTraceCommandQueryResult> ResultDataFactory { get; }
@@ -272681,14 +272681,14 @@ namespace ChilliCream.Nitro.Client.State
         public ListTraceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListTraceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _openTelemetrySpanKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySpanKind>("OpenTelemetrySpanKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetrySpanKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _openTelemetrySpanKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySpanKind>("OpenTelemetrySpanKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetrySpanKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListTraceCommandQueryResult> ResultDataFactory { get; }
@@ -272966,13 +272966,13 @@ namespace ChilliCream.Nitro.Client.State
         public ListAttributeKeyCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListAttributeKeyCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetrySignalKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySignalKind>("OpenTelemetrySignalKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetrySignalKind` found.");
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _openTelemetrySignalKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySignalKind>("OpenTelemetrySignalKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetrySignalKind' found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListAttributeKeyCommandQueryResult> ResultDataFactory { get; }

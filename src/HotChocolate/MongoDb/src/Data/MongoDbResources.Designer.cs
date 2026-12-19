@@ -60,7 +60,7 @@ namespace HotChocolate.Data.MongoDb {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided value for filter `{0}` of type {1} is invalid. Null values are not supported..
+        ///   Looks up a localized string similar to The provided value for filter &apos;{0}&apos; of type {1} is invalid. Null values are not supported..
         /// </summary>
         internal static string ErrorHelper_Filtering_CreateNonNullError {
             get {
@@ -69,7 +69,7 @@ namespace HotChocolate.Data.MongoDb {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided value for sorting `{0}` of type {1} is invalid. Null values are not supported..
+        ///   Looks up a localized string similar to The provided value for sorting &apos;{0}&apos; of type {1} is invalid. Null values are not supported..
         /// </summary>
         internal static string ErrorHelper_Sorting_CreateNonNullError {
             get {

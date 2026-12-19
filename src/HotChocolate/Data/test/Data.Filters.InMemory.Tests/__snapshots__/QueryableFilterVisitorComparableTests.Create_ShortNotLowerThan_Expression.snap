@@ -51,7 +51,7 @@ null
 {
   "errors": [
     {
-      "message": "The provided value for filter `nlt` of type ShortOperationFilterInput is invalid. Null values are not supported.",
+      "message": "The provided value for filter 'nlt' of type ShortOperationFilterInput is invalid. Null values are not supported.",
       "path": [
         "root"
       ],

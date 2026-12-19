@@ -1574,7 +1574,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; must be annotated with the &apos;@oneOf` directive, since the same type has been annotated with it in schema &apos;{2}&apos;..
+        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; must be annotated with the &apos;@oneOf&apos; directive, since the same type has been annotated with it in schema &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_InputWithMissingOneOf {
             get {

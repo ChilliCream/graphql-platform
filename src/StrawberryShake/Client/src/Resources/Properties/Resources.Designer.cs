@@ -177,7 +177,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The error format is invalid and was missing the property `message`..
+        ///   Looks up a localized string similar to The error format is invalid and was missing the property &apos;message&apos;..
         /// </summary>
         internal static string JsonErrorParser_ParseError_MessageCannotBeNull {
             get {

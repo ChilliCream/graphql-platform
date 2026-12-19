@@ -53,7 +53,7 @@ internal sealed class TaskStore(
     {
         var workspaceDirectory = FindWorkspaceDirectory()
             ?? throw new ExitException(
-                "No agent workspace found. Run `nitro agent init` first.");
+                "No agent workspace found. Run 'nitro agent init' first.");
 
         return await database.ConnectAsync(workspaceDirectory, cancellationToken);
     }
@@ -1205,12 +1205,12 @@ internal sealed class TaskStore(
 
             if (status == TaskStates.Closed)
             {
-                throw new ExitException("Use `nitro agent tasks close` to close a task.");
+                throw new ExitException("Use 'nitro agent tasks close' to close a task.");
             }
 
             if (status == TaskStates.Tombstone)
             {
-                throw new ExitException("Use `nitro agent tasks delete` to delete a task.");
+                throw new ExitException("Use 'nitro agent tasks delete' to delete a task.");
             }
 
             if (status == TaskStates.Archived)
@@ -1220,12 +1220,12 @@ internal sealed class TaskStore(
 
             if (task.Status == TaskStates.Closed)
             {
-                throw new ExitException("Use `nitro agent tasks reopen` to reopen a task.");
+                throw new ExitException("Use 'nitro agent tasks reopen' to reopen a task.");
             }
 
             if (task.Status == TaskStates.Archived)
             {
-                throw new ExitException("Use `nitro agent tasks reopen` to reopen a task.");
+                throw new ExitException("Use 'nitro agent tasks reopen' to reopen a task.");
             }
 
             if (status != task.Status)

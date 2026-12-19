@@ -578,7 +578,7 @@ namespace Foo.Bar.State
             _entityStore = entityStore ?? throw new global::System.ArgumentNullException(nameof(entityStore));
             _idSerializer = idSerializer ?? throw new global::System.ArgumentNullException(nameof(idSerializer));
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _amenityParser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.Amenity>("Amenity") ?? throw new global::System.ArgumentException("No serializer for type `Amenity` found.");
+            _amenityParser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.Amenity>("Amenity") ?? throw new global::System.ArgumentException("No serializer for type 'Amenity' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::Foo.Bar.IGetAllResult> ResultDataFactory { get; }

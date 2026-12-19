@@ -73,7 +73,7 @@ public static class DataLoaderListBatchTests
 
         // assert
         var ex = await Assert.ThrowsAsync<KeyNotFoundException>(Error);
-        Assert.Equal("The key `1` could not be resolved.", ex.Message);
+        Assert.Equal("The key '1' could not be resolved.", ex.Message);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public static class DataLoaderListBatchTests
 
         // assert
         var ex = await Assert.ThrowsAsync<KeyNotFoundException>(Error);
-        Assert.Equal("The keys `1, 3` could not be resolved.", ex.Message);
+        Assert.Equal("The keys '1, 3' could not be resolved.", ex.Message);
     }
 
     [Fact]

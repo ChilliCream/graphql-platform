@@ -78,7 +78,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The argument `{0}` of the `@mutation` directive must be null or a {1} value..
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; of the &apos;@mutation&apos; directive must be null or a {1} value..
         /// </summary>
         internal static string ThrowHelper_DirectiveArgument_Unexpected_Value {
             get {
@@ -97,7 +97,7 @@ namespace HotChocolate.Types.Properties {
         
         /// <summary>
         ///   Looks up a localized string similar to Could not find a unique type name for input type of the argument {0} on field {1}. The type name {2} collides with {3}.
-        ///Check the attribute `[Input(TypeName= &quot;{2}&quot;)]` or the method `.Input(typeName: &quot;{2}&quot;)` on type {4} for naming collisions..
+        ///Check the attribute &apos;[Input(TypeName= &quot;{2}&quot;)]&apos; or the method &apos;.Input(typeName: &quot;{2}&quot;)&apos; on type {4} for naming collisions..
         /// </summary>
         internal static string ThrowHelper_InputMiddleware_ArgumentTypeNameMismatch {
             get {
@@ -106,7 +106,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The schema building directive `@mutation` can only be applied on object fields..
+        ///   Looks up a localized string similar to The schema building directive &apos;@mutation&apos; can only be applied on object fields..
         /// </summary>
         internal static string ThrowHelper_MutationConventionDirective_In_Wrong_Location {
             get {
@@ -124,7 +124,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The mutation payload type `{0}` must be an object type..
+        ///   Looks up a localized string similar to The mutation payload type &apos;{0}&apos; must be an object type..
         /// </summary>
         internal static string ThrowHelper_MutationPayloadMustBeObject {
             get {
@@ -142,7 +142,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to `{0}` is not a valid argument of the directive `@mutation`..
+        ///   Looks up a localized string similar to &apos;{0}&apos; is not a valid argument of the directive &apos;@mutation&apos;..
         /// </summary>
         internal static string ThrowHelper_UnknownDirectiveArgument {
             get {

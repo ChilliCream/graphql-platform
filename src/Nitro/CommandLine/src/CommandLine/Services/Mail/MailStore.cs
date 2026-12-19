@@ -31,7 +31,7 @@ internal sealed class MailStore(
     {
         var workspaceDirectory = FindWorkspaceDirectory()
             ?? throw new ExitException(
-                "No agent workspace found. Run `nitro agent init` first.");
+                "No agent workspace found. Run 'nitro agent init' first.");
 
         return await database.ConnectAsync(workspaceDirectory, cancellationToken);
     }

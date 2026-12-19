@@ -474,7 +474,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
         AssertNormalizedError(
             result,
             """
-            A mail wake daemon holds the database in '<temp>/acme/.git/nitro' (lease until 2026-01-01 00:00:10Z). Close the `nitro agent` board or the process running it, then restore again.
+            A mail wake daemon holds the database in '<temp>/acme/.git/nitro' (lease until 2026-01-01 00:00:10Z). Close the 'nitro agent' board or the process running it, then restore again.
             """);
         Assert.True(File.Exists(Path.Combine(ProjectNitroDirectory, "stray.txt")));
     }

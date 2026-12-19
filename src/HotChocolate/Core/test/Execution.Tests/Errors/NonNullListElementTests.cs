@@ -198,7 +198,7 @@ public sealed class NonNullListElementTests
             {
               "errors": [
                 {
-                  "message": "Int cannot coerce the runtime value of type `System.String` into the result value format.",
+                  "message": "Int cannot coerce the runtime value of type 'System.String' into the result value format.",
                   "path": [
                     "foo",
                     "nonNullInts",

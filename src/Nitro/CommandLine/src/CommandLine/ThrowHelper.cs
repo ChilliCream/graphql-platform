@@ -70,7 +70,7 @@ internal static class ThrowHelper
     }
 
     public static ExitException NoAgentWorkspaceFound()
-        => Exit("No agent workspace found. Run `nitro agent init` first.");
+        => Exit("No agent workspace found. Run 'nitro agent init' first.");
 
     public static ExitException UserHomeDirectoryNotResolved()
         => Exit("Could not resolve the current user's home directory.");
@@ -82,9 +82,9 @@ internal static class ThrowHelper
         string command,
         IReadOnlyList<string> events)
         => Exit(
-            $"'{conflictingSettingsPath}' already runs Nitro's `{conflictingCommand}` hooks under "
-            + $"{string.Join(", ", events)}. Next to the `{command}` hooks in '{settingsPath}' they would "
-            + $"handle every event twice. Remove the `{conflictingCommand}` entries from "
+            $"'{conflictingSettingsPath}' already runs Nitro's '{conflictingCommand}' hooks under "
+            + $"{string.Join(", ", events)}. Next to the '{command}' hooks in '{settingsPath}' they would "
+            + $"handle every event twice. Remove the '{conflictingCommand}' entries from "
             + $"'{conflictingSettingsPath}', keeping any other hooks, then run the command again. "
             + "Nothing was written.");
 
@@ -152,7 +152,7 @@ internal static class ThrowHelper
         => Exit(
             $"A mail wake daemon holds the database in '{workspaceDirectory}' "
             + $"(lease until {leaseExpiresAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}Z). "
-            + "Close the `nitro agent` board or the process running it, then restore again.");
+            + "Close the 'nitro agent' board or the process running it, then restore again.");
 
     public static ExitException RestoreActivityUnknown(IEnumerable<string> databasePaths)
         => Exit(

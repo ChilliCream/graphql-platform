@@ -71,7 +71,7 @@ public sealed class ListTraceCommandTests(NitroCommandFixture fixture) : Telemet
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -91,7 +91,7 @@ public sealed class ListTraceCommandTests(NitroCommandFixture fixture) : Telemet
         // assert
         result.AssertError(
             """
-            Could not determine workspace. Either login via `nitro login` or specify the '--workspace-id' option.
+            Could not determine workspace. Either login via 'nitro login' or specify the '--workspace-id' option.
             """);
     }
 

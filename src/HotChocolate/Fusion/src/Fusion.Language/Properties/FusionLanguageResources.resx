@@ -25,28 +25,28 @@
     <value>Code is not a punctuator.</value>
   </data>
   <data name="DisallowedNameCharacterAfterNumber" xml:space="preserve">
-    <value>Unexpected character `{0}` following a number.</value>
+    <value>Unexpected character '{0}' following a number.</value>
   </data>
   <data name="ExpectedCommaBetweenFunctionArguments" xml:space="preserve">
     <value>Expected ',' between function arguments.</value>
   </data>
   <data name="InvalidCharacterEscapeSequence" xml:space="preserve">
-    <value>Invalid character escape sequence: `\{0}`.</value>
+    <value>Invalid character escape sequence: '\{0}'.</value>
   </data>
   <data name="InvalidCharacterWithinString" xml:space="preserve">
-    <value>Invalid character within string: `{0}`.</value>
+    <value>Invalid character within string: '{0}'.</value>
   </data>
   <data name="InvalidNumber" xml:space="preserve">
-    <value>Invalid number, expected a digit but got `{0}`.</value>
+    <value>Invalid number, expected a digit but got '{0}'.</value>
   </data>
   <data name="InvalidToken" xml:space="preserve">
-    <value>Expected a `{0}`-token, but found a `{1}`-token.</value>
+    <value>Expected a '{0}'-token, but found a '{1}'-token.</value>
   </data>
   <data name="InvalidUnicodeEscapeSequence" xml:space="preserve">
     <value>Invalid Unicode escape sequence.</value>
   </data>
   <data name="LambdaBodyMustStartWithParameter" xml:space="preserve">
-    <value>A lambda body must start with a lambda parameter or `$`.</value>
+    <value>A lambda body must start with a lambda parameter or '$'.</value>
   </data>
   <data name="LambdaParameterAlreadyDefined" xml:space="preserve">
     <value>The lambda parameter '{0}' is already defined by an enclosing lambda.</value>
@@ -61,10 +61,10 @@
     <value>The source text cannot be empty.</value>
   </data>
   <data name="UnexpectedCharacter" xml:space="preserve">
-    <value>Unexpected character `{0}`.</value>
+    <value>Unexpected character '{0}'.</value>
   </data>
   <data name="UnexpectedDigit" xml:space="preserve">
-    <value>Invalid number, unexpected digit after 0: `{0}`.</value>
+    <value>Invalid number, unexpected digit after 0: '{0}'.</value>
   </data>
   <data name="UnexpectedToken" xml:space="preserve">
     <value>Unexpected token: {0}.</value>

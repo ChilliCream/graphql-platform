@@ -471,12 +471,12 @@ Introspection exposes this surface, mirroring how deprecated fields, enum values
 
 ### Troubleshooting
 
-**Problem:** The directive definition `@custom` must not reference itself.
+**Problem:** The directive definition '@custom' must not reference itself.
 
 - **Cause:** A directive is applied to its own definition or to one of its own arguments. Self-reference is not allowed.
 - **Solution:** Apply a different directive, or remove the self-application.
 
-**Problem:** The specified directive `@onObject` is not allowed on the current location `DirectiveDefinition`.
+**Problem:** The specified directive '@onObject' is not allowed on the current location 'DirectiveDefinition'.
 
 - **Cause:** The applied directive's definition does not include the `DIRECTIVE_DEFINITION` location.
 - **Solution:** Add `DIRECTIVE_DEFINITION` to that directive's locations (`on DIRECTIVE_DEFINITION` in SDL, or `descriptor.Location(DirectiveLocation.DirectiveDefinition)` in code-first).

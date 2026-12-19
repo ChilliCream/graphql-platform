@@ -39,7 +39,7 @@ public sealed class ArchiveMailCommandTests(NitroCommandFixture fixture)
         // assert
         result.AssertError(
             """
-            No agent workspace found. Run `nitro agent init` first.
+            No agent workspace found. Run 'nitro agent init' first.
             """);
     }
 

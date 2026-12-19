@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "The type of variable \u0060cat\u0060 is not an input type.",
+  "message": "The type of variable \u0027cat\u0027 is not an input type.",
   "locations": [
     {
       "line": 1,
@@ -32,7 +32,7 @@
 
 ---------------
 {
-  "message": "The type of variable \u0060dog\u0060 is not an input type.",
+  "message": "The type of variable \u0027dog\u0027 is not an input type.",
   "locations": [
     {
       "line": 5,
@@ -64,7 +64,7 @@
 
 ---------------
 {
-  "message": "The type of variable \u0060pets\u0060 is not an input type.",
+  "message": "The type of variable \u0027pets\u0027 is not an input type.",
   "locations": [
     {
       "line": 9,
@@ -96,7 +96,7 @@
 
 ---------------
 {
-  "message": "The type of variable \u0060catOrDog\u0060 is not an input type.",
+  "message": "The type of variable \u0027catOrDog\u0027 is not an input type.",
   "locations": [
     {
       "line": 13,

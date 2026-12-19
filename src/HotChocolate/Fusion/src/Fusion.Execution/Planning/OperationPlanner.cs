@@ -4098,7 +4098,7 @@ public sealed partial class OperationPlanner
         if (!didInline)
         {
             throw new InvalidOperationException(
-                $"Selections `{selectionsToInline}` could not be inlined into selection set of type "
+                $"Selections '{selectionsToInline}' could not be inlined into selection set of type "
                 + $"'{selectionSetType.Name}', as no selection set with the id {targetSelectionSetId} was found.");
         }
 

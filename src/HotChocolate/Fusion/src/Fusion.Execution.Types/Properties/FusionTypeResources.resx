@@ -19,7 +19,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="FusionTypeDefinitionCollection_TypeName_NotFound" xml:space="preserve">
-    <value>A type with the name `{0}` does not exist.</value>
+    <value>A type with the name '{0}' does not exist.</value>
   </data>
   <data name="FusionTypeDefinitionCollection_TypeIsNotOfRequestedT" xml:space="preserve">
     <value>The specified type '{0}' is not a {1}.</value>

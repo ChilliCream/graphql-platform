@@ -276,7 +276,7 @@ internal static class ThrowHelper
             ErrorBuilder.New()
                 .SetMessage(
                     ThrowHelper_InvalidInputFieldNames,
-                    string.Join(", ", invalidFieldNames.Select(t => $"`{t}`")),
+                    string.Join(", ", invalidFieldNames.Select(t => $"'{t}'")),
                     type.Name)
                 .SetInputPath(path)
                 .SetExtension("type", type.Name)
@@ -558,7 +558,7 @@ internal static class ThrowHelper
         return new GraphQLException(
             ErrorBuilder.New()
                 .SetMessage(
-                    "The node id type name `{0}` does not match the expected type name `{1}`.",
+                    "The node id type name '{0}' does not match the expected type name '{1}'.",
                     shortenedTypeName,
                     expectedTypeName)
                 .SetCode(ErrorCodes.Execution.NodeIdTypeMismatch)

@@ -593,7 +593,7 @@ public sealed class MultipartFormReaderTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(Action);
         Assert.Equal(
             "This form is being accessed with a failed antiforgery validation. Validate the "
-            + "`IAntiforgeryValidationFeature` on the request before reading from the form.",
+            + "'IAntiforgeryValidationFeature' on the request before reading from the form.",
             exception.Message);
     }
 

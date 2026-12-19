@@ -18,7 +18,7 @@ internal static class ThrowHelper
 
     public static Exception MiddlewareKeyNotFound(string key)
         => new InvalidOperationException(
-            $"The middleware with the key `{key}` was not found.");
+            $"The middleware with the key '{key}' was not found.");
 
     public static Exception UnknownHandlerKind(MediatorHandlerKind kind)
         => new InvalidOperationException(

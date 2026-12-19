@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "Field \u0022field\u0022 of type \u0022Query\u0022 must have a selection of subfields. Did you mean \u0022field { ... }\u0022?",
+  "message": "Field \u0027field\u0027 of type \u0027Query\u0027 must have a selection of subfields. Did you mean \u0027field { ... }\u0027?",
   "locations": [
     {
       "line": 2,

@@ -22,7 +22,7 @@
     <value>MartenQueryableCombinator {0} could not combine expression. {1} is an invalid combinator.</value>
   </data>
   <data name="ErrorHelper_CreateNonNullError" xml:space="preserve">
-    <value>The provided value for filter `{0}` of type {1} is invalid. Null values are not supported.</value>
+    <value>The provided value for filter '{0}' of type {1} is invalid. Null values are not supported.</value>
   </data>
   <data name="Sorting_InvalidState_ParentIsNoFieldSelector" xml:space="preserve">
     <value>Sorting is in an invalid state. The parent was no sort field selector. This error occurred on {0}.{1}: {2}</value>
