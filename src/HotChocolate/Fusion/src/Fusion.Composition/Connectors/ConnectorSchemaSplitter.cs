@@ -1128,12 +1128,59 @@ internal static class ConnectorSchemaSplitter
                                 FilterKeys(schema, interfaceType.Name.Value, interfaceType.Directives, plan)));
                     break;
 
+                case ObjectTypeExtensionNode objectExtension
+                    when plan.IsTypeKept(objectExtension.Name.Value):
+                    definitions.Add(
+                        objectExtension
+                            .WithFields(
+                                FilterFields(
+                                    objectExtension.Name.Value,
+                                    objectExtension.Fields,
+                                    plan))
+                            .WithInterfaces(FilterNamedTypes(objectExtension.Interfaces, plan))
+                            .WithDirectives(
+                                FilterKeys(
+                                    schema,
+                                    objectExtension.Name.Value,
+                                    objectExtension.Directives,
+                                    plan)));
+                    break;
+
+                case InterfaceTypeExtensionNode interfaceExtension
+                    when plan.IsTypeKept(interfaceExtension.Name.Value):
+                    definitions.Add(
+                        interfaceExtension
+                            .WithFields(
+                                FilterFields(
+                                    interfaceExtension.Name.Value,
+                                    interfaceExtension.Fields,
+                                    plan))
+                            .WithInterfaces(FilterNamedTypes(interfaceExtension.Interfaces, plan))
+                            .WithDirectives(
+                                FilterKeys(
+                                    schema,
+                                    interfaceExtension.Name.Value,
+                                    interfaceExtension.Directives,
+                                    plan)));
+                    break;
+
                 case UnionTypeDefinitionNode unionType when plan.IsTypeKept(unionType.Name.Value):
                     definitions.Add(unionType.WithTypes(FilterNamedTypes(unionType.Types, plan)));
                     break;
 
+                case UnionTypeExtensionNode unionExtension
+                    when plan.IsTypeKept(unionExtension.Name.Value):
+                    definitions.Add(
+                        unionExtension.WithTypes(FilterNamedTypes(unionExtension.Types, plan)));
+                    break;
+
                 case INamedSyntaxNode namedType
-                    and (InputObjectTypeDefinitionNode or EnumTypeDefinitionNode or ScalarTypeDefinitionNode)
+                    and (InputObjectTypeDefinitionNode
+                        or EnumTypeDefinitionNode
+                        or ScalarTypeDefinitionNode
+                        or InputObjectTypeExtensionNode
+                        or EnumTypeExtensionNode
+                        or ScalarTypeExtensionNode)
                     when plan.IsTypeKept(namedType.Name.Value):
                     definitions.Add(definition);
                     break;
