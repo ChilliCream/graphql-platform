@@ -1,0 +1,829 @@
+using HotChocolate.Fusion.Logging;
+using HotChocolate.Fusion.Options;
+using HotChocolate.Fusion.RouterContext;
+using HotChocolate.Language;
+using HotChocolate.Types.Mutable.Serialization;
+
+namespace HotChocolate.Fusion.ApolloConnect;
+
+public sealed class ConnectSchemaTranslatorTests
+{
+    private const string Links =
+        """
+        extend schema @link(url: "https://specs.apollo.dev/federation/v2.10", import: ["@key"])
+        extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect", "@source"])
+
+        """;
+
+    [Fact]
+    public void Translate_Should_Compose_FieldConnectorWithThis()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            type User @key(fields: "id") {
+              id: ID!
+              name: String @connect(http: { GET: "https://example.com/users/{$this.id}/name" }, selection: "$" )
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains(
+            """
+            route: "https://example.com/users/{$args.fusion__id->fusion__apollo_template()}/name"
+            """,
+            output);
+        Assert.Contains("""requirements: [{ argument: "fusion__id", map: "id" }]""", output);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_EntityTrueLookup()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              user(key: ID!): User @connect(
+                http: { GET: "https://example.com/users/{$args.key}" }
+                selection: "id: key name"
+                entity: true
+              )
+            }
+            type User { id: ID! name: String }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains(
+            """
+            route: "https://example.com/users/{$args.key->fusion__apollo_template()}"
+            """,
+            output);
+        Assert.Contains("""map: ["id"]""", output);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_TypeLevelConnector()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            type User @connect(http: { GET: "https://example.com/users/{$this.id}" }, selection: "id name") {
+              id: ID!
+              name: String
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains(
+            """
+            route: "https://example.com/users/{$args.fusion__id->fusion__apollo_template()}"
+            """,
+            output);
+        Assert.Contains("fusion__lookup_User_0", output);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_TypeLevelBatchConnector()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            type User @connect(
+              http: { POST: "https://example.com/users", body: "$batch.id" }
+              selection: "id name"
+              batch: { maxSize: 10 }
+            ) { id: ID! name: String }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains(
+            """
+            batchArgument: "batch"
+            """,
+            output);
+        Assert.Contains("batchMaxSize: 10", output);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_RequestlessConnector()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            type User @key(fields: "id") {
+              id: ID!
+              label: String @connect(selection: "$this.id")
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains("@fusion__map(", output);
+        Assert.Contains(
+            """
+            selection: "$args.fusion__id"
+            """,
+            output);
+    }
+
+    [Theory]
+    [InlineData("User", "$.user { id: $.'user-id' }", "id")]
+    [InlineData("[User!]!", "$.users { id: $.'user-id' }", "id")]
+    [InlineData("User", "id ...$.details", "id")]
+    [InlineData("[User!]!", "id ...$.details", "id")]
+    [InlineData("User", "id $.info { unrelated }", "id unrelated")]
+    [InlineData("[User!]!", "id $.info { unrelated }", "id unrelated")]
+    public void Translate_Should_PreserveProvidedFields_When_SelectionProjectsACall(
+        string returnType,
+        string selection,
+        string fields)
+    {
+        // arrange
+        var schema = $$"""
+            type Query {
+              user: {{returnType}} @connect(http: { GET: "https://example.com/user" }, selection: "{{selection}}")
+            }
+            type User { id: ID! {{(fields == "id" ? "" : "unrelated: String")}} }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains("@fusion__http(", output);
+        Assert.Equal(fields.Split(' '), GetFields(output, "User"));
+    }
+
+    [Theory]
+    [InlineData("id: \"findUser\",", "label: \"findUser\"")]
+    [InlineData("", "label: \"Query.user#0\"")]
+    public void Translate_Should_EmitOriginLabel_When_ConnectorHasAnOptionalId(string id, string label)
+    {
+        // arrange
+        var schema = $$"""
+            type Query {
+              user: ID @connect({{id}} http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains(label, output);
+    }
+
+    [Theory]
+    [InlineData("find-user", "Apollo connector id 'find-user' is not a GraphQL name.")]
+    [InlineData("findUser", "Apollo connector id 'findUser' is already used in schema 'users'.")]
+    public void Translate_Should_RejectId_When_InvalidOrDuplicate(string id, string message)
+    {
+        // arrange
+        var schema = $$"""
+            type Query {
+              user: ID @connect(id: "findUser", http: { GET: "https://example.com/user" }, selection: "id")
+              other: ID @connect(id: "{{id}}", http: { GET: "https://example.com/other" }, selection: "id")
+            }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_ID", error.Code);
+        Assert.Equal(message, error.Message);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(Links)]
+    public void Translate_Should_RejectInternalFunctions_When_NativeDirectiveWasAuthored(string links)
+    {
+        // arrange
+        const string authored = """
+            authored: String @http(
+              route: "https://example.com/value{$(\"\")->fusion__apollo_template()}"
+              selection: "value"
+            )
+            """;
+        var translated = links.Length > 0
+            ? """translated: String @connect(http: { GET: "https://example.com/value" }, selection: "$")"""
+            : "";
+        var schema = $$"""
+            type Query { {{translated}} {{authored}} }
+            """;
+
+        // act
+        var errors = ComposeErrors(links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("Query.authored", error.Coordinate.ToString());
+        Assert.Equal(
+            """
+            The function 'fusion__apollo_template' is reserved and cannot be called in @http route on 'Query.authored' in schema 'users'.
+            """,
+            error.Message);
+    }
+
+    [Fact]
+    public void Translate_Should_PassInternalFunctions_When_DirectiveWasGenerated()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              value: String @connect(http: { GET: "https://example.com/value" }, selection: "$")
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains("""
+            route: "https://example.com/value{$(\"\")->fusion__apollo_template()}"
+            """, output);
+    }
+
+    [Fact]
+    public void Translate_Should_EmitRouterContextBindings_When_ExternalVariablesAreReferenced()
+    {
+        // arrange
+        const string schema = """
+            extend schema @source(name: "crm", http: { baseURL: "https://example.com", path: "$config.prefix" })
+            type Query {
+              value: String @connect(
+                source: "crm"
+                http: { GET: "/{$config.paths.user}/{$env.TENANT}/{$context.claims.user}" }
+                selection: "value"
+              )
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains(
+            """
+            fusion__config_users_crm: fusion__Any @fusion__inaccessible @fusion__from_settings(path: "$.sourceSchemas.crm.config")
+            """,
+            output);
+        Assert.Contains("""fusion__env_TENANT: String @fusion__from_environment_variable(name: "TENANT")""", output);
+        Assert.Contains(
+            """
+            fusion__context: fusion__Any @fusion__inaccessible @fusion__from_router_context(path: "$")
+            """,
+            output);
+        Assert.Contains(
+            """
+            pathSegments: "$context.fusion__config_users_crm->fusion__apollo_prop(\"prefix\")"
+            """, output);
+        Assert.Contains("""
+            route: "/{$context.fusion__config_users_crm->fusion__apollo_prop(\"paths\")->fusion__apollo_prop(\"user\")->fusion__apollo_template()}/{$context.fusion__env_TENANT->fusion__apollo_template()}/{$context.fusion__context->fusion__apollo_prop(\"claims\")->fusion__apollo_prop(\"user\")->fusion__apollo_template()}"
+            """, output);
+    }
+
+    [Fact]
+    public void Translate_Should_CollapseRouterContextFields_When_SchemasShareAnEnvironmentVariable()
+    {
+        // arrange
+        const string first = """
+            type Query { first: String @connect(http: { GET: "https://example.com/{$env.TENANT}" }, selection: "value") }
+            """;
+        const string second = """
+            type Query { second: String @connect(http: { GET: "https://example.com/{$env.TENANT}" }, selection: "value") }
+            """;
+
+        // act
+        var output = Compose(Links + first, new SourceSchemaText("other", Links + second));
+
+        // assert
+        var definition = Utf8GraphQLParser.Parse(output).Definitions.OfType<InputObjectTypeDefinitionNode>()
+            .Single(type => type.Name.Value == "fusion__RouterContext");
+        Assert.Equal(["fusion__env_TENANT", "http"], definition.Fields.Select(field => field.Name.Value));
+    }
+
+    [Fact]
+    public void Translate_Should_ReportBothSchemas_When_GeneratedRouterContextFieldsCollide()
+    {
+        // arrange
+        const string first = """
+            extend schema @source(name: "crm_eu", http: { baseURL: "https://example.com" })
+            type Query {
+              first: String @connect(source: "crm_eu", http: { GET: "/{$config.user}" }, selection: "value")
+            }
+            """;
+        const string second = """
+            extend schema @source(name: "eu", http: { baseURL: "https://example.com" })
+            type Query {
+              second: String @connect(source: "eu", http: { GET: "/{$config.user}" }, selection: "value")
+            }
+            """;
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [new SourceSchemaText("users", Links + first), new SourceSchemaText("users_crm", Links + second)],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log, entry => entry.Severity == LogSeverity.Error);
+        Assert.Equal("CONNECT_ROUTER_CONTEXT_COLLISION", error.Code);
+        Assert.Equal(
+            """
+            The generated router context field 'fusion__config_users_crm_eu' in schema 'users_crm' conflicts with another field from 'users'.
+            """,
+            error.Message);
+    }
+
+    [Fact]
+    public void AddTranslatedFields_Should_ReturnOriginalDefinition_When_SchemaIsNative()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var schema = SchemaParser.Parse("type Query { value: String }");
+        var composer = new RouterContextComposer([schema], null, log);
+        var original = composer.Compose().Value;
+
+        // act
+        var extended = composer.AddTranslatedFields(original).Value;
+
+        // assert
+        Assert.Same(original, extended);
+    }
+
+    [Theory]
+    [InlineData(
+        "", "connect",
+        """
+        The directive '@connect' on 'Query.value' is not defined in the schema. (Schema: 'users')
+        """)]
+    [InlineData(
+        Links, "conect",
+        """
+        The directive '@conect' on 'Query.value' is not defined in the schema. (Schema: 'users')
+        """)]
+    [InlineData(
+        """extend schema @link(url: "https://specs.apollo.dev/connect/v0.5", import: ["@connect"])""",
+        "connect",
+        """
+        The connect specification version 'v0.5' in schema 'users' is not supported. Supported versions are v0.1 to v0.4.
+        """)]
+    public void Translate_Should_NotBindDirective_When_ConnectNameOrVersionIsNotRecognized(
+        string links,
+        string directive,
+        string expected)
+    {
+        // arrange
+        var schema = $$"""
+            {{links}}
+            type Query { value: String @{{directive}}(selection: "value") }
+            """;
+
+        // act
+        var errors = ComposeErrors(schema);
+
+        // assert
+        Assert.Equal(expected, Assert.Single(errors).Message);
+    }
+
+    [Theory]
+    [InlineData(Links, "connect", "directive @connect(selection: String!) on FIELD_DEFINITION")]
+    [InlineData("""
+        extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: [{ name: "@connect", as: "@rest" }])
+        """, "rest", "")]
+    public void Translate_Should_Compose_When_ConnectNameIsRenamedOrAlreadyDeclared(
+        string links,
+        string directive,
+        string declaration)
+    {
+        // arrange
+        var schema = $$"""
+            {{links}}
+            {{declaration}}
+            type Query { value: String @{{directive}}(selection: "value") }
+            """;
+
+        // act
+        var output = Compose(schema);
+
+        // assert
+        Assert.Contains("@fusion__map(", output);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_When_FieldReturnsItsParentType()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            type User {
+              id: ID!
+              manager: User @connect(http: { GET: "https://example.com/manager/{$this.id}" }, selection: "id")
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains("""
+            route: "https://example.com/manager/{$args.fusion__id->fusion__apollo_template()}"
+            """, output);
+        Assert.Equal(["id", "manager"], GetFields(output, "User"));
+    }
+
+    [Fact]
+    public void Translate_Should_EmitBuiltInRouterContext_When_OnlyRequestHeadersAreRead()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              value: String @connect(http: { GET: "https://example.com/{$request.headers.tenant}" }, selection: "value")
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains("input fusion__RouterContext @fusion__inaccessible", output);
+        Assert.Contains("""
+            route: "https://example.com/{$context.http.request.headers->fusion__apollo_prop(\"tenant\")->fusion__apollo_template()}"
+            """, output);
+    }
+
+    [Theory]
+    [InlineData(
+        """extend schema @link(url: "https://specs.apollo.dev/federation/v2.10", import: ["@context"])""",
+        "Schema 'users' uses Apollo connectors and cannot import @context or @fromContext.")]
+    [InlineData(
+        """
+        extend schema @link(url: "https://specs.apollo.dev/federation/v2.10",
+          import: [{ name: "@fromContext", as: "@fromCtx" }])
+        """,
+        "Schema 'users' uses Apollo connectors and cannot import @context or @fromContext.")]
+    public void Translate_Should_RejectSchema_When_FederationContextDirectiveIsImported(string link, string message)
+    {
+        // arrange
+        const string schema = """
+            type Query { value: String @connect(selection: "value") }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + link + '\n' + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_CONNECTOR", error.Code);
+        Assert.Equal(message, error.Message);
+    }
+
+    [Theory]
+    [InlineData(
+        """http: { POST: "https://example.com/{$this.id}", body: "$batch.id" }""",
+        "An Apollo connector cannot use both $batch and $this.")]
+    [InlineData(
+        """http: { GET: "https://example.com/{$this.id}" }, entity: false""",
+        "An Apollo connector on an object type requires http and cannot specify entity: false.")]
+    public void Translate_Should_RejectTypeLevelConnector_When_EntityBindingIsInvalid(string arguments, string message)
+    {
+        // arrange
+        var schema = $$"""
+            type Query { user: User @connect(selection: "id") }
+            type User @connect({{arguments}}, selection: "id") { id: ID! }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        Assert.Equal(message, Assert.Single(errors).Message);
+    }
+
+    [Theory]
+    [InlineData("$args.key")]
+    [InlineData("$args.'key'")]
+    public void Translate_Should_MapLookupToSelectedField_When_ArgumentNameDiffers(string key)
+    {
+        // arrange
+        var schema = $$"""
+            type Query {
+              user(key: ID!): User @connect(
+                http: { GET: "https://example.com/users/{$args.key}" }
+                selection: "id: {{key}} name"
+                entity: true
+              )
+            }
+            type User { id: ID! name: String }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains("key: \"id\"", output);
+        Assert.Contains("""map: ["id"]""", output);
+    }
+
+    [Fact]
+    public void Translate_Should_ReportTranslationError_When_QuotedArgumentKeyIsNotAName()
+    {
+        // arrange
+        const string schema = """
+            type Query { user: String @connect(selection: "$args.'bad-name'") }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
+        Assert.Equal("The Apollo connector argument key 'bad-name' is not a GraphQL name.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("$batch.id", """map: ["{ id }"]""")]
+    [InlineData("$batch { id }", """map: ["{ id }"]""")]
+    [InlineData("$batch->map(@.id)", """map: ["{ id }"]""")]
+    [InlineData("{ ids: $batch.id names: $batch->map(@.name) }", """map: ["{ id, name }"]""")]
+    [InlineData("$batch->as($items)->map($items.id)", """map: ["{ id }"]""")]
+    [InlineData("{ ids: $batch.id other: $([])->map(@.other) }", """map: ["{ id }"]""")]
+    [InlineData("{ ids: $batch.id other: $([])->as($batch)->map($batch.other) }", """map: ["{ id }"]""")]
+    public void Translate_Should_MapEveryBatchKey_When_RequestReadsBatchElements(string body, string map)
+    {
+        // arrange
+        var schema = $$"""
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id name")
+            }
+            type User @connect(
+              http: { POST: "https://example.com/users", body: "{{body}}" }
+              selection: "id name extra"
+            ) { id: ID! name: String extra: String }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Contains("batchArgument: \"batch\"", output);
+        Assert.Equal(map, output.Split('\n').Select(line => line.Trim()).Single(line =>
+            line.StartsWith("map: [\"{", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(
+        "$batch->filter(@.id->eq('abc'))->map(@.name)",
+        """map: ["{ id, name }"]""")]
+    [InlineData(
+        "$batch->find(@.id->eq('abc')).name",
+        """map: ["{ id, name }"]""")]
+    [InlineData("$batch->map(@->get('id'))", """map: ["{ id }"]""")]
+    [InlineData(
+        "{ ids: $batch.id names: $batch->map(@->get('name')) }",
+        """map: ["{ id, name }"]""")]
+    [InlineData("$batch->get(0)->get('id')", """map: ["{ id }"]""")]
+    [InlineData(
+        "{ ids: $batch.id unrelated: $([])->filter(@.id)->map(@->get(@.other)) }",
+        """map: ["{ id }"]""")]
+    [InlineData(
+        "{ ids: $batch.id unrelated: $([])->as($batch)->map($batch->get(@.other)) }",
+        """map: ["{ id }"]""")]
+    public void Translate_Should_MapCompleteBatchKey_When_MethodsReadBatchElements(string body, string map)
+    {
+        // arrange
+        var schema = BatchMethodSchema(body);
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Equal(map, Assert.Single(ReadLines(output, "map: [\"{")));
+    }
+
+    [Fact]
+    public void Translate_Should_RejectUnresolvedBatchProperty_When_RequestAlsoReadsAKnownKey()
+    {
+        // arrange
+        var schema = BatchMethodSchema("{ ids: $batch.id values: $batch->map(@->get($env.BATCH_KEY)) }");
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
+        Assert.Equal(
+            "An Apollo batch connector must use a literal property name or numeric index in get().",
+            error.Message);
+    }
+
+    private static string BatchMethodSchema(string body)
+        => $$"""
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id name")
+            }
+            type User @connect(
+              http: { POST: "https://example.com/users", body: "{{body}}" }
+              selection: "id name extra"
+            ) { id: ID! name: String extra: String }
+            """;
+
+    [Theory]
+    [InlineData("v0.1", "URLTemplate")]
+    [InlineData("v0.2", "URLTemplate")]
+    [InlineData("v0.3", "URLTemplate")]
+    [InlineData("v0.4", "URLPathTemplate")]
+    public void Translate_Should_BindMissingLinkedTypes_When_ConnectIsPartiallyDeclared(string version, string scalar)
+    {
+        // arrange
+        var schema = $$"""
+            extend schema @link(url: "https://specs.apollo.dev/connect/{{version}}", import: ["@connect"])
+            directive @connect(http: connect__ConnectHTTP, selection: connect__JSONSelection!) on FIELD_DEFINITION
+            input connect__ConnectHTTP { GET: connect__{{scalar}} }
+            type Query { value: String @connect(http: { GET: "https://example.com/value" }, selection: "value") }
+            """;
+
+        // act
+        var output = Compose(schema);
+
+        // assert
+        Assert.Contains("""
+            route: "https://example.com/value{$(\"\")->fusion__apollo_template()}"
+            """, output);
+    }
+
+    [Fact]
+    public void Translate_Should_AcceptSharedArguments_When_LinkUsesV02()
+    {
+        // arrange
+        const string schema = """
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.2", import: ["@connect"])
+            type Query {
+              value: String @connect(
+                http: { GET: "https://example.com/value" }
+                selection: "value"
+                isSuccess: "$status"
+              )
+              local: String @connect(selection: "local")
+            }
+            """;
+
+        // act
+        var output = Compose(schema);
+
+        // assert
+        Assert.Contains("""
+            isSuccess: "$response.status"
+            """, output);
+        Assert.Contains("@fusion__map(", output);
+    }
+
+    [Theory]
+    [InlineData("v0.1", "bogus: 1", "bogus")]
+    [InlineData("v0.2", "bogus: 1", "bogus")]
+    [InlineData("v0.3", "bogus: 1", "bogus")]
+    [InlineData("v0.4", "bogus: 1", "bogus")]
+    [InlineData("v0.4", "http: { GET: \"https://example.com/value\", bogus: 1 }", "http.bogus")]
+    public void Translate_Should_RejectApplication_When_SupportedLinkDoesNotDefineArgument(
+        string version,
+        string arguments,
+        string argument)
+    {
+        // arrange
+        var schema = $$"""
+            extend schema @link(url: "https://specs.apollo.dev/connect/{{version}}", import: ["@connect"])
+            type Query { value: String @connect(selection: "value", {{arguments}}) }
+            """;
+
+        // act
+        var errors = ComposeErrors(schema);
+
+        // assert
+        Assert.Equal(
+            $$"""
+            The argument '{{argument}}' on @connect at 'Query.value' in schema 'users' is not part of the connect specification.
+            """,
+            Assert.Single(errors).Message);
+    }
+
+    [Fact]
+    public void Translate_Should_KeepOnlyOwnedRequirements_When_FieldHasRepeatedConnectors()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id other")
+            }
+            type User {
+              id: ID!
+              other: ID!
+              name: String
+                @connect(http: { GET: "https://example.com/a/{$this.id}" }, selection: "value")
+                @connect(http: { GET: "https://example.com/b/{$this.other}" }, selection: "value")
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Equal(
+            [
+                """requirements: [{ argument: "fusion__id", map: "id" }]""",
+                """requirements: [{ argument: "fusion__other", map: "other" }]"""
+            ],
+            ReadLines(output, "requirements: [{"));
+        Assert.Equal(["key: \"id\"", "key: \"other\""], ReadLines(output, "key: \""));
+    }
+
+    [Fact]
+    public void Translate_Should_KeepAuthoredRequirementOnBothOccurrences_When_ConnectorsAreNative()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              user: User @http(route: "https://example.com/user", selection: "{ id }")
+            }
+            type User {
+              id: ID!
+              name(id: ID! @require(field: "id")): String
+                @http(route: "https://example.com/a/{$args.id}", selection: "value")
+                @http(route: "https://example.com/b/{$args.id}", selection: "value")
+            }
+            """;
+
+        // act
+        var output = Compose(schema);
+
+        // assert
+        Assert.Equal(
+            [
+                """requirements: [{ argument: "id", map: "id" }]""",
+                """requirements: [{ argument: "id", map: "id" }]"""
+            ],
+            ReadLines(output, "requirements: [{"));
+        Assert.Equal(["key: \"id\"", "key: \"id\""], ReadLines(output, "key: \""));
+    }
+
+    private static IEnumerable<string> ReadLines(string sdl, string prefix)
+        => sdl.Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith(prefix, StringComparison.Ordinal));
+
+    private static string[] GetFields(string output, string typeName)
+        => Utf8GraphQLParser.Parse(output).Definitions
+            .OfType<ObjectTypeDefinitionNode>().Single(type => type.Name.Value == typeName)
+            .Fields.Select(field => field.Name.Value).ToArray();
+
+    private static string Compose(string schema, params SourceSchemaText[] additionalSchemas)
+    {
+        var log = new CompositionLog();
+        var result = new SchemaComposer(
+            [new SourceSchemaText("users", schema), .. additionalSchemas], new SchemaComposerOptions(), log).Compose();
+        Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
+        return result.Value.ToString();
+    }
+
+    private static LogEntry[] ComposeErrors(string schema)
+    {
+        var log = new CompositionLog();
+        var result = new SchemaComposer(
+            [new SourceSchemaText("users", schema)], new SchemaComposerOptions(), log).Compose();
+        Assert.True(result.IsFailure, result.IsSuccess ? result.Value.ToString() : null);
+        return log.Where(entry => entry.Severity == LogSeverity.Error).ToArray();
+    }
+}
