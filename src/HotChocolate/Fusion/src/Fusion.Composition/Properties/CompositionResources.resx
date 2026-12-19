@@ -405,6 +405,12 @@
   <data name="LogEntryHelper_ConnectorSourceDuplicated" xml:space="preserve">
     <value>The source '{0}' is declared more than once in schema '{1}'.</value>
   </data>
+  <data name="LogEntryHelper_ConnectorSourceNamesSchema" xml:space="preserve">
+    <value>The source '{0}' in schema '{1}' has the name of the source schema '{2}'. Source names and source schema names share one namespace in the source schema settings, so they must be unique.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSourceDeclaredInOtherSchema" xml:space="preserve">
+    <value>The source '{0}' in schema '{1}' is also declared in schema '{2}'. Source names share one namespace in the source schema settings, so they must be unique.</value>
+  </data>
   <data name="LogEntryHelper_ConnectorSourceUnknown" xml:space="preserve">
     <value>The connector on '{0}' in schema '{1}' references the unknown source '{2}'.</value>
   </data>

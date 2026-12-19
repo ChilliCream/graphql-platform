@@ -339,6 +339,40 @@ internal static class LogEntryHelper
             .Build();
     }
 
+    public static LogEntry ConnectorSourceNamesSchema(
+        string sourceName,
+        MutableSchemaDefinition schema,
+        MutableSchemaDefinition namedSchema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSourceNamesSchema,
+                sourceName,
+                schema.Name,
+                namedSchema.Name)
+            .SetCode(LogEntryCodes.ConnectorSourceNameConflict)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSourceDeclaredInOtherSchema(
+        string sourceName,
+        MutableSchemaDefinition schema,
+        MutableSchemaDefinition otherSchema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSourceDeclaredInOtherSchema,
+                sourceName,
+                schema.Name,
+                otherSchema.Name)
+            .SetCode(LogEntryCodes.ConnectorSourceNameConflict)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry ConnectorSourceUnknown(
         Directive directive,
         MutableOutputFieldDefinition field,
