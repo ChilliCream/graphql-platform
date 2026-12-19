@@ -1736,9 +1736,9 @@ public sealed class FieldSelectionMapParserTests
         // assert
         var call = Assert.IsType<FunctionCallNode>(result);
         var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
-        Assert.Equal(2, list.Items.Length);
-        Assert.IsType<PathNode>(list.Items[0]);
-        Assert.IsType<ListValueNode>(list.Items[1]);
+        Assert.Equal(
+            [typeof(PathNode), typeof(ListValueNode)],
+            list.Items.Select(item => item.GetType()));
     }
 
     [Fact]
@@ -2193,9 +2193,10 @@ public sealed class FieldSelectionMapParserTests
         // assert
         var call = Assert.IsType<FunctionCallNode>(node);
         var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
-        Assert.Equal(2, list.Items.Length);
-        Assert.IsType<PathNode>(Assert.IsType<LambdaNode>(list.Items[0]).Body);
-        Assert.IsType<ListValueNode>(list.Items[1]);
+        Assert.Equal(
+            [typeof(LambdaNode), typeof(ListValueNode)],
+            list.Items.Select(item => item.GetType()));
+        Assert.IsType<PathNode>(((LambdaNode)list.Items[0]).Body);
     }
 
     [Fact]
@@ -2207,8 +2208,8 @@ public sealed class FieldSelectionMapParserTests
         // assert
         var call = Assert.IsType<FunctionCallNode>(node);
         var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
-        var lambda = Assert.IsType<LambdaNode>(Assert.Single(list.Items));
-        Assert.IsType<PathListValueSelectionNode>(lambda.Body);
+        Assert.Equal([typeof(LambdaNode)], list.Items.Select(item => item.GetType()));
+        Assert.IsType<PathListValueSelectionNode>(((LambdaNode)list.Items[0]).Body);
     }
 
     [Fact]
@@ -2220,9 +2221,9 @@ public sealed class FieldSelectionMapParserTests
         // assert
         var call = Assert.IsType<FunctionCallNode>(node);
         var obj = Assert.IsType<FunctionArgumentObjectNode>(Assert.Single(call.Arguments));
-        Assert.Equal(2, obj.Fields.Length);
-        Assert.IsType<PathNode>(obj.Fields[0].Value);
-        Assert.IsType<ListValueNode>(obj.Fields[1].Value);
+        Assert.Equal(
+            [typeof(PathNode), typeof(ListValueNode)],
+            obj.Fields.Select(field => field.Value.GetType()));
     }
 
     [Theory]
