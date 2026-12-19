@@ -1516,6 +1516,42 @@ public sealed class ConnectorSchemaSplitterTests
         Assert.Equal("Product", Assert.IsType<MutableObjectTypeDefinition>(field.Type).Name);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("schema { query: Query }")]
+    public void Split_Should_KeepSchemaDirectives_When_SchemaIsExtended(string schemaDefinition)
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                $$"""
+                {{schemaDefinition}}
+
+                extend schema @httpSource(name: "crm", baseUrl: "https://crm.example.com")
+
+                type Query {
+                    productById(id: ID!): Product
+                        @lookup
+                        @http(source: "crm", route: "/products/{$args.id}", selection: "{ id }")
+                }
+
+                type Product {
+                    id: ID!
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var generated = Assert.Single(result.Value);
+        Assert.Equal("crm_Query_productById_0", generated.Name);
+        Assert.True(generated.Directives.ContainsName("httpSource"));
+    }
+
     [Fact]
     public void Split_Should_SkipConnector_When_SelectionProvidesNoField()
     {
