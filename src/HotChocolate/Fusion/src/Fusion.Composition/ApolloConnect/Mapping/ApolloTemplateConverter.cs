@@ -52,7 +52,7 @@ internal static class ApolloTemplateConverter
             }
             else if (part is ApolloTemplateExpression expression)
             {
-                if (sourceName is not null && HasDisallowedVariable(expression.Mapping, []))
+                if (sourceName is not null && HasDisallowedVariable(expression.Mapping))
                 {
                     throw HotChocolate.Fusion.ThrowHelper.ApolloBaseUrlDisallowedVariable(
                         sourceName,
@@ -85,6 +85,9 @@ internal static class ApolloTemplateConverter
 
         return result.ToString();
     }
+
+    public static bool HasDisallowedVariable(ApolloMappingDocumentNode mapping)
+        => HasDisallowedVariable(mapping, []);
 
     private static bool HasDisallowedVariable(object? node, ImmutableHashSet<string> locals)
         => node switch

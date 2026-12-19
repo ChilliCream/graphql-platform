@@ -48,12 +48,13 @@ internal sealed class ConnectDirectiveTranslator(
 
     public Directive TranslateConnector(
         ConnectApplication connector,
+        string selectionText,
         ApolloMappingDocumentNode selection,
         IOutputType type,
         IReadOnlyDictionary<string, IValueSelectionNode> bindings)
     {
         var map = ApolloMappingConverter.Convert(
-            selection, bindings, connector.Selection!, type, log);
+            selection, bindings, selectionText, type, log);
         List<ArgumentAssignment> arguments = [new(ArgumentNames.Selection, map)];
         if (connector.Http is not { } http)
         {

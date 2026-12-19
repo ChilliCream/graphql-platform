@@ -168,17 +168,6 @@ internal static class ConnectLogEntryHelper
             schema);
 
     public static LogEntry InvalidMapping(
-        string message,
-        SchemaCoordinate? coordinate,
-        MutableSchemaDefinition schema)
-        => Create(
-            LogEntryCodes.ConnectInvalidMapping,
-            ConnectSchemaTranslator_InvalidMapping,
-            coordinate,
-            schema,
-            message);
-
-    public static LogEntry InvalidMapping(
         ApolloMappingSyntaxException error,
         SchemaCoordinate? coordinate,
         MutableSchemaDefinition schema)

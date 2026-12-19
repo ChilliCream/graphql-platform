@@ -249,15 +249,6 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to {0}
-        /// </summary>
-        internal static string ConnectSchemaTranslator_InvalidMapping {
-            get {
-                return ResourceManager.GetString("ConnectSchemaTranslator_InvalidMapping", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to {0} (line {1}, column {2}).
         /// </summary>
         internal static string ConnectSchemaTranslator_InvalidMappingAt {

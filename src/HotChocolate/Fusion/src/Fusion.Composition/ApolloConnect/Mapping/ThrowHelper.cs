@@ -106,6 +106,15 @@ internal static class ThrowHelper
             location.Line,
             location.Column);
 
+    public static ApolloMappingSyntaxException BaseUrlDisallowedVariable(
+        ApolloMappingReader reader,
+        int position,
+        string sourceName)
+        => Create(
+            reader,
+            position,
+            $"The baseURL of source '{sourceName}' can only use $config and $env.");
+
     public static ApolloMappingSyntaxException UnknownMethod(ApolloMethodStepNode method)
         => new(
             $"The method '->{method.Name}' is not defined in the Apollo mapping language.",

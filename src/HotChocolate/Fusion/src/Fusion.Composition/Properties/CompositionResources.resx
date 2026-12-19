@@ -81,9 +81,6 @@
   <data name="ConnectSchemaTranslator_InvalidLocation" xml:space="preserve">
     <value>An Apollo connector must be applied to an object type or field.</value>
   </data>
-  <data name="ConnectSchemaTranslator_InvalidMapping" xml:space="preserve">
-    <value>{0}</value>
-  </data>
   <data name="ConnectSchemaTranslator_InvalidMappingAt" xml:space="preserve">
     <value>{0} (line {1}, column {2})</value>
   </data>

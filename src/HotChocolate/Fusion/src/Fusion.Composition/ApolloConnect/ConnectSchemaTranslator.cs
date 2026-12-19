@@ -81,10 +81,6 @@ internal sealed class ConnectSchemaTranslator(
             {
                 log.Write(ConnectLogEntryHelper.InvalidMapping(ex, null, schema));
             }
-            catch (InvalidOperationException ex)
-            {
-                log.Write(ConnectLogEntryHelper.InvalidMapping(ex.Message, null, schema));
-            }
         }
 
         foreach (var connector in applications.Connectors)
@@ -150,9 +146,9 @@ internal sealed class ConnectSchemaTranslator(
             return;
         }
 
-        var field = typeLevel
-            ? CreateLookup(parent, batchPaths.Length > 0)
-            : parent.Fields[connector.Coordinate.MemberName!];
+        var field = connector.Coordinate.MemberName is { } member
+            ? parent.Fields[member]
+            : CreateLookup(parent, batchPaths.Length > 0);
         if (typeLevel)
         {
             field.Directives.Add(new Directive(schema.DirectiveDefinitions[DirectiveNames.Lookup]));
@@ -177,7 +173,7 @@ internal sealed class ConnectSchemaTranslator(
         }
 
         var directive = _directives.TranslateConnector(
-            connector, selection, field.Type, bindings.Values);
+            connector, text, selection, field.Type, bindings.Values);
         field.Directives.Add(directive);
         _translated.Add(directive, connector.Id);
         foreach (var argument in field.Arguments.AsEnumerable().Skip(firstGeneratedArgument))
@@ -272,7 +268,13 @@ internal sealed class ConnectSchemaTranslator(
             return false;
         }
 
-        var input = new MutableInputObjectTypeDefinition($"{field.Name}_key");
+        var inputName = $"{field.Name}_key";
+        for (var i = 1; schema.Types.ContainsName(inputName); i++)
+        {
+            inputName = $"{field.Name}_key_{i.ToString(CultureInfo.InvariantCulture)}";
+        }
+
+        var input = new MutableInputObjectTypeDefinition(inputName);
         foreach (var key in keys)
         {
             if (FindInputType(parent, key) is not { } type || key.Contains('.'))

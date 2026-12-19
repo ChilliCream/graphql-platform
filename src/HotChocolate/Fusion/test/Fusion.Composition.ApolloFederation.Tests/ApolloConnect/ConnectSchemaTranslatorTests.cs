@@ -350,6 +350,32 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     [Theory]
+    [InlineData("$args.x")]
+    [InlineData("$this.x")]
+    [InlineData("$request.headers.x")]
+    public void Translate_Should_RejectBaseUrl_When_ItReadsVariablesOtherThanConfigAndEnv(
+        string variable)
+    {
+        // arrange
+        var schema = $$"""
+            extend schema @source(name: "api", http: { baseURL: "https://example.com/{{{variable}}}" })
+            type Query {
+              value: String @connect(source: "api", http: { GET: "/value" }, selection: "$")
+            }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
+        Assert.Equal(
+            "The baseURL of source 'api' can only use $config and $env. (line 1, column 21)",
+            error.Message);
+    }
+
+    [Theory]
     [InlineData("v0.4")]
     [InlineData("v0.9")]
     public void Compose_Should_MatchFederationOutput_When_ConnectLinkIsNotApplied(string version)
@@ -812,6 +838,31 @@ public sealed class ConnectSchemaTranslatorTests
             "An Apollo batch connector must use a literal property name or numeric index in get()."
             + " (line 1, column 39)",
             error.Message);
+    }
+
+    [Theory]
+    [InlineData("input fusion__lookup_User_0_key { id: ID }")]
+    [InlineData("scalar fusion__lookup_User_0_key")]
+    public void Translate_Should_PickFreeKeyTypeName_When_AuthoredTypeUsesTheGeneratedName(
+        string authored)
+    {
+        // arrange
+        var schema = $$"""
+            type Query { value: String @connect(http: { GET: "https://example.com/a" }, selection: "$") }
+            {{authored}}
+            type User @connect(
+              http: { POST: "https://example.com/users", body: "ids: $batch.id" }
+              selection: "id name"
+            ) { id: ID! name: String }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Equal(
+            "input fusion__lookup_User_0_key_1",
+            Assert.Single(ReadLines(output, "input fusion__lookup_User_0_key_1")));
     }
 
     private static string BatchMethodSchema(string body)

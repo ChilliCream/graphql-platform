@@ -30,7 +30,7 @@ internal sealed class ConnectBindings(
     {
         if (application.Http is { } http)
         {
-            ReadTemplate(http.BaseUrl);
+            ReadTemplate(http.BaseUrl, isBaseUrl: true);
             ReadHeaders(http.Headers);
             ReadMapping(http.Path);
             ReadMapping(http.QueryParams);
@@ -82,13 +82,23 @@ internal sealed class ConnectBindings(
         }
     }
 
-    private void ReadTemplate(string? text)
+    private void ReadTemplate(string? text, bool isBaseUrl = false)
     {
         if (text is not null)
         {
             var parts = ApolloTemplateParser.Parse(text, version);
             foreach (var part in parts.OfType<ApolloTemplateExpression>())
             {
+                if (isBaseUrl
+                    && source is not null
+                    && ApolloTemplateConverter.HasDisallowedVariable(part.Mapping))
+                {
+                    throw Mapping.ThrowHelper.BaseUrlDisallowedVariable(
+                        new ApolloMappingReader(text),
+                        part.Start,
+                        source);
+                }
+
                 _references.Read(part.Mapping);
             }
         }

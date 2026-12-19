@@ -50,11 +50,11 @@ internal sealed partial class SourceSchemaPreprocessor(
 
         // A schema that links the connect specification without applying it stays on the
         // federation path.
-        var isConnectSchema = ConnectLink.TryRead(schema, _log, out var connectLink)
-            && connectLink.IsApplied(schema);
-        if (isConnectSchema)
+        var isConnectSchema = false;
+        if (ConnectLink.TryRead(schema, _log, out var connectLink) && connectLink.IsApplied(schema))
         {
-            PreprocessConnectSchema(connectLink!);
+            isConnectSchema = true;
+            PreprocessConnectSchema(connectLink);
         }
 
         var isFederationSchema = !isConnectSchema
