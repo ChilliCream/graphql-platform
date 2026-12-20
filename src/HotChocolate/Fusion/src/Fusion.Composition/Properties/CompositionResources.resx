@@ -88,7 +88,7 @@
     <value>The Apollo connector cannot bind $this path '{0}' on type '{1}'.</value>
   </data>
   <data name="ConnectSchemaTranslator_InvalidTypeLevelConnector" xml:space="preserve">
-    <value>An Apollo connector on an object type requires http and cannot specify entity: false.</value>
+    <value>An Apollo connector on an object type requires 'http' and cannot specify 'entity: false'.</value>
   </data>
   <data name="ConnectSchemaTranslator_RequiresNotFederationRequires" xml:space="preserve">
     <value>The directive '@requires' on '{0}' is not the federation @requires, which the federation link of schema '{1}' names '@{2}'.</value>

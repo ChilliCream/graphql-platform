@@ -267,7 +267,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to An Apollo connector on an object type requires http and cannot specify entity: false.
+        ///   Looks up a localized string similar to An Apollo connector on an object type requires &apos;http&apos; and cannot specify &apos;entity: false&apos;.
         /// </summary>
         internal static string ConnectSchemaTranslator_InvalidTypeLevelConnector {
             get {

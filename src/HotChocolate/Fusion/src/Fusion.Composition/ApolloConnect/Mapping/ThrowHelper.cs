@@ -101,7 +101,7 @@ internal static class ThrowHelper
 
     public static ApolloMappingSyntaxException UnresolvedBatchGet(ApolloMappingLocation location)
         => new(
-            "An Apollo batch connector must use a literal property name or numeric index in get().",
+            "An Apollo batch connector must use a literal property name or numeric index in 'get()'.",
             location.Start,
             location.Line,
             location.Column);
@@ -113,7 +113,7 @@ internal static class ThrowHelper
         => Create(
             reader,
             position,
-            $"The baseURL of source '{sourceName}' can only use $config and $env.");
+            $"The 'baseURL' of source '{sourceName}' can only use $config and $env.");
 
     public static ApolloMappingSyntaxException UnknownMethod(ApolloMethodStepNode method)
         => new(
