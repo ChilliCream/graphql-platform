@@ -42,129 +42,84 @@ internal sealed class ProvidedFieldsSyntaxWalker()
     }
 
     protected override ISyntaxVisitorAction Enter(
-        ObjectValueSelectionNode selectionNode,
+        IFieldSelectionMapSyntaxNode node,
         Context context)
     {
-        foreach (var fieldSelection in selectionNode.Fields)
+        switch (node)
         {
-            CollectField(fieldSelection.Name.Value, fieldSelection.ValueSelection, context);
+            case ObjectValueSelectionNode objectSelection:
+                foreach (var fieldSelection in objectSelection.Fields)
+                {
+                    CollectField(fieldSelection.Name.Value, fieldSelection.ValueSelection, context);
+                }
+
+                break;
+
+            case FunctionCallNode call:
+                ApolloMappingConverter.ForEachOrderedMergeContribution(
+                    call,
+                    (Walker: this, Context: context),
+                    static (key, value, state)
+                        => state.Walker.CollectField(key, value, state.Context));
+                break;
+
+            case PathObjectValueSelectionNode pathObjectSelection:
+                Visit(pathObjectSelection.ObjectValueSelection, context);
+                break;
+
+            case PathListValueSelectionNode pathListSelection:
+                Visit(pathListSelection.ListValueSelection, context);
+                break;
+
+            case ListValueSelectionNode listSelection:
+                Visit(listSelection.ElementSelection, context);
+                break;
+
+            case ChoiceValueSelectionNode choiceSelection:
+                foreach (var branch in choiceSelection.Branches)
+                {
+                    Visit(branch, context);
+                }
+
+                break;
+
+            case CoalesceValueSelectionNode coalesce:
+                foreach (var branch in coalesce.Branches)
+                {
+                    Visit(branch, context);
+                }
+
+                break;
+
+            case FunctionCallObjectValueSelectionNode callObject:
+                Visit(callObject.ObjectValueSelection, context);
+                break;
+
+            case FunctionCallListValueSelectionNode callList:
+                Visit(callList.ListValueSelection, context);
+                break;
         }
 
-        return Skip;
-    }
-
-    protected override ISyntaxVisitorAction Enter(FunctionCallNode node, Context context)
-    {
-        ApolloMappingConverter.ForEachOrderedMergeContribution(
-            node,
-            (Walker: this, Context: context),
-            static (key, value, state) => state.Walker.CollectField(key, value, state.Context));
-
-        return Skip;
-    }
-
-    protected override ISyntaxVisitorAction Enter(
-        PathObjectValueSelectionNode node,
-        Context context)
-    {
-        Visit(node.ObjectValueSelection, node, context);
-        return Skip;
-    }
-
-    protected override ISyntaxVisitorAction Enter(PathListValueSelectionNode node, Context context)
-    {
-        Visit(node.ListValueSelection, node, context);
-        return Skip;
-    }
-
-    protected override ISyntaxVisitorAction Enter(
-        ListValueSelectionNode selectionNode,
-        Context context)
-    {
-        Visit(selectionNode.ElementSelection, selectionNode, context);
-        return Skip;
-    }
-
-    protected override ISyntaxVisitorAction Enter(ChoiceValueSelectionNode node, Context context)
-    {
-        foreach (var branch in node.Branches)
-        {
-            Visit(branch, node, context);
-        }
-
-        return Skip;
-    }
-
-    protected override ISyntaxVisitorAction Enter(CoalesceValueSelectionNode node, Context context)
-    {
-        foreach (var branch in node.Branches)
-        {
-            Visit(branch, node, context);
-        }
-
-        return Skip;
-    }
-
-    protected override ISyntaxVisitorAction Enter(
-        FunctionCallObjectValueSelectionNode node,
-        Context context)
-    {
-        Visit(node.ObjectValueSelection, node, context);
-        return Skip;
-    }
-
-    protected override ISyntaxVisitorAction Enter(
-        FunctionCallListValueSelectionNode node,
-        Context context)
-    {
-        Visit(node.ListValueSelection, node, context);
         return Skip;
     }
 
     private void CollectField(string name, IValueSelectionNode? valueSelection, Context context)
     {
-        foreach (var declaringType in GetTypesWithFields(context.Schema, context.Type))
-        {
-            if (!declaringType.Fields.TryGetField(name, out var field))
-            {
-                continue;
-            }
-
-            var providedField = new ConnectorProvidedField(
-                context.Type,
-                declaringType,
-                field,
-                context.Parent);
-            context.Provided.Add(providedField);
-
-            if (valueSelection is not null)
-            {
-                Visit(
-                    valueSelection,
-                    context with { Type = field.Type.AsTypeDefinition(), Parent = providedField });
-            }
-        }
-    }
-
-    private static IEnumerable<MutableComplexTypeDefinition> GetTypesWithFields(
-        MutableSchemaDefinition schema,
-        ITypeDefinition type)
-    {
-        switch (type)
+        switch (context.Type)
         {
             case MutableObjectTypeDefinition objectType:
-                yield return objectType;
+                CollectField(objectType, name, valueSelection, context);
                 break;
 
             case MutableInterfaceTypeDefinition interfaceType:
-                yield return interfaceType;
+                CollectField(interfaceType, name, valueSelection, context);
 
-                foreach (var implementingType in
-                    schema.Types.OfType<MutableComplexTypeDefinition>())
+                foreach (var type in context.Schema.Types)
                 {
-                    if (implementingType.IsImplementing(interfaceType.Name))
+                    if (type is MutableComplexTypeDefinition implementingType
+                        && implementingType.IsImplementing(interfaceType.Name))
                     {
-                        yield return implementingType;
+                        CollectField(implementingType, name, valueSelection, context);
                     }
                 }
 
@@ -173,10 +128,36 @@ internal sealed class ProvidedFieldsSyntaxWalker()
             case MutableUnionTypeDefinition unionType:
                 foreach (var memberType in unionType.Types)
                 {
-                    yield return memberType;
+                    CollectField(memberType, name, valueSelection, context);
                 }
 
                 break;
+        }
+    }
+
+    private void CollectField(
+        MutableComplexTypeDefinition declaringType,
+        string name,
+        IValueSelectionNode? valueSelection,
+        Context context)
+    {
+        if (!declaringType.Fields.TryGetField(name, out var field))
+        {
+            return;
+        }
+
+        var providedField = new ConnectorProvidedField(
+            context.Type,
+            declaringType,
+            field,
+            context.Parent);
+        context.Provided.Add(providedField);
+
+        if (valueSelection is not null)
+        {
+            Visit(
+                valueSelection,
+                context with { Type = field.Type.AsTypeDefinition(), Parent = providedField });
         }
     }
 
