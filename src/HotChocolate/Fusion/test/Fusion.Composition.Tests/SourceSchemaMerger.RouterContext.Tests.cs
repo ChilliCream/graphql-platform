@@ -99,7 +99,7 @@ public sealed class SourceSchemaMergerRouterContextTests
                     @http(
                         source: "crm"
                         route: "/users/{$args.id}"
-                        queryParams: "tenant={$context.http.request.headers.tenant}"
+                        queryParams: "{ tenant: $context.http.request.headers.tenant }"
                         selection: "{ id }"
                     )
             }
@@ -142,7 +142,7 @@ public sealed class SourceSchemaMergerRouterContextTests
                     @http(
                         source: "crm"
                         route: "/users/{$args.id}"
-                        queryParams: "tenant={$contextual.tenant}"
+                        queryParams: "{ tenant: $args.id ?? $(\"$contextual.tenant\") }"
                         selection: "{ id }"
                     )
             }
