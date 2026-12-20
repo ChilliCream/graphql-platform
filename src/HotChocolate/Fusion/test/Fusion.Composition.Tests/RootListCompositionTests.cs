@@ -27,7 +27,7 @@ public sealed class RootListCompositionTests
         var entry = Assert.Single(log);
         Assert.Equal("MAPPING_CONSTRUCT_NOT_ALLOWED", entry.Code);
         Assert.Equal(
-            "'root list' is not allowed in @require (A, User.value(arg:), 1:1): "
+            "'root list' is not allowed in '@require' ('A', 'User.value(arg:)', 1:1): "
             + "root lists are only allowed in connector request and response mappings.",
             entry.Message);
         Assert.Equal(
@@ -54,7 +54,7 @@ public sealed class RootListCompositionTests
         var entry = Assert.Single(log);
         Assert.Equal("MAPPING_CONSTRUCT_NOT_ALLOWED", entry.Code);
         Assert.Equal(
-            "'root list' is not allowed in @is (A, Query.userById(id:), 1:1): "
+            "'root list' is not allowed in '@is' ('A', 'Query.userById(id:)', 1:1): "
             + "root lists are only allowed in connector request and response mappings.",
             entry.Message);
         Assert.Equal(
