@@ -858,9 +858,6 @@
   <data name="SatisfiabilityValidator_ContextPathNotResolvable" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' reads '{2}' from the context '{3}', which cannot be resolved from type '{4}'.</value>
   </data>
-  <data name="SatisfiabilityValidator_CycleDetected" xml:space="preserve">
-    <value>Cycle detected: '{0} -&gt; {1}'.</value>
-  </data>
   <data name="SatisfiabilityValidator_InterfaceObjectNoCoveringLookup" xml:space="preserve">
     <value>The query path '{0}' cannot be satisfied: values of '{1}' produced by source schema '{2}' are opaque, and no source schema provides a lookup for '{1}' that covers the possible type(s) {3} introduced by source schema(s) {4}.</value>
   </data>
