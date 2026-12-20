@@ -36,7 +36,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// named types never have a child set, so the lookup is skipped. Stage 2 is a
 /// lazily built copy-on-write memo mapping a <see cref="SelectionSet"/> to an
 /// array of child <see cref="ResultSelectionSet"/> references indexed by
-/// <c>selection.Id - selectionSet.Id - 1</c>, the dense id invariant that
+/// <c>selection.Id - selectionSet.Id - 1</c>, the dense ID invariant that
 /// CompositeObjectContext.cs line 48 already relies on. Memo entries are built by
 /// calling the existing TryGetChild once per selection, so lookup semantics are
 /// identical by construction, and the type-aware map is only used when the runtime
@@ -80,7 +80,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
     private const string OperationId = "123456789101112";
 
     // The composite operation. Its compiled SelectionSets provide the real
-    // Selection/SelectionSet ids that feed the indexed map math.
+    // Selection/SelectionSet IDs that feed the indexed map math.
     private const string QuerySource =
         """
         {
@@ -347,7 +347,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
     /// <summary>
     /// Candidate optimization in steady state: the leaf gate skips leaf selections
     /// entirely and the remaining properties read a prebuilt child array indexed by
-    /// selection id, fetched once per row from the plan-lifetime memo.
+    /// selection ID, fetched once per row from the plan-lifetime memo.
     /// </summary>
     [Benchmark]
     public int IndexedChildMap_Warm()
@@ -562,7 +562,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
             var set = workload.SelectionSet;
             var selections = set.Selections;
 
-            // The indexed map relies on the dense id invariant that
+            // The indexed map relies on the dense ID invariant that
             // CompositeObjectContext.cs line 48 already uses in production.
             for (var i = 0; i < selections.Length; i++)
             {

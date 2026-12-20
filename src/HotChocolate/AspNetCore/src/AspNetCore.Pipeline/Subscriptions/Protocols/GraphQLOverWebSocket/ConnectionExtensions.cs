@@ -14,7 +14,7 @@ public static class ConnectionExtensions
         this ISocketConnection connection,
         CancellationToken cancellationToken)
         => connection.CloseAsync(
-            "The subscription id is not unique.",
+            "The subscription ID is not unique.",
             CloseReasons.SubscriberNotUnique,
             cancellationToken);
 

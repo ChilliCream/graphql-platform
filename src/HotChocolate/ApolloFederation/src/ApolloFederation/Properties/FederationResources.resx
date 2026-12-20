@@ -148,7 +148,7 @@
     <value>The compose directive attribute is used on '{0}' without specifying the name.</value>
   </data>
   <data name="ThrowHelper_Link_Url_CannotBeEmpty" xml:space="preserve">
-    <value>The link attribute is used on '{0}' without specifying the url.</value>
+    <value>The link attribute is used on '{0}' without specifying the URL.</value>
   </data>
   <data name="ThrowHelper_Contact_Name_CannotBeEmpty" xml:space="preserve">
     <value>The contact attribute is used on '{0}' without specifying the name.</value>

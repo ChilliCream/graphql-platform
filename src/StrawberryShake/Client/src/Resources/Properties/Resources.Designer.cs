@@ -96,7 +96,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid entity id..
+        ///   Looks up a localized string similar to Invalid entity ID..
         /// </summary>
         internal static string EntityStore_InvalidEntityId {
             get {
@@ -285,7 +285,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation with id &apos;{0}&apos; was already registered on the operation manager.
+        ///   Looks up a localized string similar to Operation with ID &apos;{0}&apos; was already registered on the operation manager.
         /// </summary>
         internal static string SessionManager_OperationWasAlreadyRegistered {
             get {
@@ -339,7 +339,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The configuration of socket client &apos;{0}&apos; is invalid. Uri was missing..
+        ///   Looks up a localized string similar to The configuration of socket client &apos;{0}&apos; is invalid. URI was missing..
         /// </summary>
         internal static string SocketClient_URIWasNotSpecified {
             get {
