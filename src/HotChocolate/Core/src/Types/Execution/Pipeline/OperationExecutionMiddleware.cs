@@ -162,7 +162,7 @@ internal sealed class OperationExecutionMiddleware
         catch (OperationCanceledException)
         {
             // if an operation is canceled we will abandon the rented operation contexts
-            // to ensure that that abandoned tasks do not leak into new operations.
+            // to ensure that abandoned tasks do not leak into new operations.
             AbandonContexts(ref operationContextBuffer, variableSets.Length);
 
             // we rethrow so that another middleware can deal with the cancellation.
@@ -269,7 +269,7 @@ internal sealed class OperationExecutionMiddleware
         catch (OperationCanceledException)
         {
             // if an operation is canceled we will abandon the rented operation context
-            // to ensure that that abandoned tasks do not leak into new operations.
+            // to ensure that abandoned tasks do not leak into new operations.
             operationContextOwner = null;
 
             // we rethrow so that another middleware can deal with the cancellation.

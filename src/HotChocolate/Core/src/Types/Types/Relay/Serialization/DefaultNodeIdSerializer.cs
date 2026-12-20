@@ -202,7 +202,7 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
 
             span = span[..written];
 
-            // make urls safe base64
+            // make URLs safe base64
             if (urlSafeBase64)
             {
                 for (var i = 0; i < span.Length; i++)
@@ -273,7 +273,7 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
         }
 
         // if we need to produce the legacy identifier format we need
-        // to look up the value code for the id value.
+        // to look up the value code for the ID value.
         valueSpan[0] = LegacyDelimiter;
         valueSpan[1] = LegacyNodeIdSerializer.GetLegacyValueCode(value);
         return valueSpan[2..];

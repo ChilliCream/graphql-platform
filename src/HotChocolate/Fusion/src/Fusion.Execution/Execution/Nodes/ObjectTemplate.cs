@@ -91,7 +91,7 @@ internal readonly struct ObjectTemplate
             // __typename resolves to the concrete type of this selection set. Synthesizing
             // it here means payloads that never echo __typename (such as broker event
             // streams) still report it, while a subgraph that does echo it simply overwrites
-            // the slot with the identical value. The value row stores the selection-set id
+            // the slot with the identical value. The value row stores the selection-set ID
             // as an inline string reference, so the interned type name is resolved (and
             // quoted) lazily when read.
             var valueRow =
