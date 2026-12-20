@@ -174,7 +174,7 @@ internal sealed class SourceSchemaParser(
 
         if (!isApolloFederationV1 && !_log.HasErrors)
         {
-            ConnectLink.BindUndeclaredDirectives(schema, _log);
+            ConnectLink.BindUndeclaredDirectives(schema, sourceSchemaText, _log);
         }
 
         if (isApolloFederationV1

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.RouterContext;
@@ -327,9 +326,18 @@ internal sealed class MappingPlaceValidator(
 
     private string? ValidateContextField(string typeName, string name, MappingLocation? location)
     {
-        // Only mappings the Apollo connect translation generated read below its untyped fields.
-        if (typeName is "HttpHeaders" || (translated && typeName is ConnectRouterContext.AnyType))
+        if (typeName == "HttpHeaders")
         {
+            return null;
+        }
+
+        // The Apollo connect translation generates the router context fields it reads itself.
+        if (!translated && name.StartsWith("fusion__", StringComparison.Ordinal))
+        {
+            Report(
+                name,
+                "router context fields named fusion__ are reserved for generated mappings",
+                location);
             return null;
         }
 

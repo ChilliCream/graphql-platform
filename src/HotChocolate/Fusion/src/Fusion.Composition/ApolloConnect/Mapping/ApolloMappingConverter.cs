@@ -144,10 +144,7 @@ internal sealed class ApolloMappingConverter(
             item => GetOutputKey(item) is { } key && !IsGraphQLName(key));
         if (quoted is not null)
         {
-            throw ThrowHelper.ConstructNotSupported(
-                quoted.Location,
-                "quoted output key",
-                GetOutputKey(quoted)!);
+            throw ThrowHelper.ConstructNotSupported(quoted.Location, "quoted output key");
         }
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
@@ -606,7 +603,7 @@ internal sealed class ApolloMappingConverter(
                 Selection: null
             })
         {
-            throw NotSupported(method.Location, "as binding");
+            throw ThrowHelper.ConstructNotSupported(method.Location, "as binding");
         }
 
         var local = NewParameter();

@@ -553,19 +553,19 @@ public sealed class ApolloMappingConverterTests
     [Theory]
     [InlineData(
         "id: 1, nested: $({ \"sold-to\": 1 })",
-        "The Apollo mapping quoted output key 'sold-to' is not supported yet.",
+        "The Apollo mapping quoted output key is not supported yet.",
         1, 20)]
     [InlineData(
         "{ ...$.d->echo({ sky: $.x?, land: 1, sky: 2 }) { 'q k': 1 } }",
-        "The Apollo mapping quoted output key 'q k' is not supported yet.",
+        "The Apollo mapping quoted output key is not supported yet.",
         1, 50)]
     [InlineData(
         "id: 1 '': $.x",
-        "The Apollo mapping quoted output key '' is not supported yet.",
+        "The Apollo mapping quoted output key is not supported yet.",
         1, 7)]
     [InlineData(
         "$.item->as(1)",
-        "The Apollo mapping as binding '->as(1)' is not supported yet.",
+        "The Apollo mapping as binding is not supported yet.",
         1, 7)]
     public void Convert_Should_RejectConstruct_When_ConverterDoesNotSupportIt(
         string source,

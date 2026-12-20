@@ -124,6 +124,15 @@ internal static class ThrowHelper
 
     public static ApolloMappingSyntaxException ConstructNotSupported(
         ApolloMappingLocation location,
+        string construct)
+        => new(
+            $"The Apollo mapping {construct} is not supported yet.",
+            location.Start,
+            location.Line,
+            location.Column);
+
+    public static ApolloMappingSyntaxException ConstructNotSupported(
+        ApolloMappingLocation location,
         string construct,
         string text)
         => new(

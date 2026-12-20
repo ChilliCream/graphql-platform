@@ -592,19 +592,19 @@ public sealed class ConnectSchemaTranslatorTests
     [InlineData(
         "/user",
         "id 'user-id': $.id",
-        "The Apollo mapping quoted output key 'user-id' is not supported yet. (line 1, column 4)")]
+        "The Apollo mapping quoted output key is not supported yet. (line 1, column 4)")]
     [InlineData(
         "/user",
         "id ...$.a { '': $.b }",
-        "The Apollo mapping quoted output key '' is not supported yet. (line 1, column 13)")]
+        "The Apollo mapping quoted output key is not supported yet. (line 1, column 13)")]
     [InlineData(
         "/user",
         "id: $.id->as(1)",
-        "The Apollo mapping as binding '->as(1)' is not supported yet. (line 1, column 9)")]
+        "The Apollo mapping as binding is not supported yet. (line 1, column 9)")]
     [InlineData(
         "/{$.id->as(1)}",
         "id",
-        "The Apollo mapping as binding '->as(1)' is not supported yet. (line 1, column 26)")]
+        "The Apollo mapping as binding is not supported yet. (line 1, column 26)")]
     public void Translate_Should_ReportInvalidMapping_When_ConverterDoesNotSupportConstruct(
         string path,
         string selection,
@@ -660,22 +660,36 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     [Theory]
-    [InlineData("users")]
-    [InlineData("native")]
-    public void Compose_Should_RejectAuthoredContextRead_When_ItReadsBelowGeneratedContextField(
-        string authoredSchemaName)
+    [InlineData("users", "fusion__context", "fusion__context")]
+    [InlineData("users", "fusion__context.a.b", "fusion__context")]
+    [InlineData("users", "fusion__config_users_api", "fusion__config_users_api")]
+    [InlineData("native", "fusion__context.a", "fusion__context")]
+    [InlineData("native", "fusion__config_users_api", "fusion__config_users_api")]
+    [InlineData("native", "fusion__config_users_api.a.b", "fusion__config_users_api")]
+    public void Compose_Should_RejectAuthoredContextRead_When_ItReadsGeneratedContextField(
+        string authoredSchemaName,
+        string path,
+        string field)
     {
         // arrange
-        const string authored = """
+        var authored = $$"""
             other: String @http(
-              route: "https://example.com/{$context.fusion__context.a.b}"
+              route: "https://example.com/{$context.{{path}}}"
               selection: "value"
             )
             """;
         var apollo = $$"""
+            extend schema @source(
+              name: "api"
+              http: {
+                baseURL: "https://example.com"
+                headers: [{ name: "a", value: "{$config.x}" }]
+              }
+            )
             type Query {
               user: User @connect(
-                http: { GET: "https://example.com/u", headers: [{ name: "a", value: "{$context.x}" }] }
+                source: "api"
+                http: { GET: "/u", headers: [{ name: "b", value: "{$context.x}" }] }
                 selection: "id"
               )
               {{(authoredSchemaName == "users" ? authored : "")}}
@@ -696,8 +710,8 @@ public sealed class ConnectSchemaTranslatorTests
         // assert
         Assert.True(result.IsFailure);
         Assert.Equal(
-            $"'a' is not allowed in route ({authoredSchemaName}, Query.other, 1:47): "
-            + "the router context has no field named 'a' at this path.",
+            $"'{field}' is not allowed in route ({authoredSchemaName}, Query.other, 1:31): "
+            + "router context fields named fusion__ are reserved for generated mappings.",
             Assert.Single(log, entry => entry.Severity == LogSeverity.Error).Message);
     }
 
@@ -1591,15 +1605,10 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     [Theory]
-    [InlineData("{ name: \"@requires\", as: \"@needs\" }", "", "needs")]
-    [InlineData("\"@provides\"", "", "federation__requires")]
-    [InlineData(
-        "{ name: \"@requires\", as: \"@needs\" }",
-        "directive @requires(fields: String!) on FIELD_DEFINITION",
-        "needs")]
+    [InlineData("{ name: \"@requires\", as: \"@needs\" }", "needs")]
+    [InlineData("\"@provides\"", "federation__requires")]
     public void Translate_Should_RejectDefaultRequires_When_FederationLinkGivesItAnotherName(
         string requiresImport,
-        string declaration,
         string requiresName)
     {
         // arrange
@@ -1609,7 +1618,6 @@ public sealed class ConnectSchemaTranslatorTests
               import: ["@key", "@external", {{requiresImport}}]
             )
             extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
-            {{declaration}}
             type Query {
               product(id: ID!): Product @connect(
                 http: { GET: "https://example.com/products/{$args.id}" }
@@ -1637,6 +1645,49 @@ public sealed class ConnectSchemaTranslatorTests
             "The directive '@requires' on 'Product.shipping' is not the federation @requires,"
             + $" which the federation link of schema 'users' names '@{requiresName}'.",
             error.Message);
+    }
+
+    [Fact]
+    public void Translate_Should_KeepCustomRequires_When_AuthorDeclaresItNextToRenamedImport()
+    {
+        // arrange
+        const string requiresImport = "{ name: \"@requires\", as: \"@needs\" }";
+        const string schema = """
+            directive @requires(fields: String!) on FIELD_DEFINITION
+            type Query {
+              product(id: ID!): Product @connect(
+                http: { GET: "https://example.com/products/{$args.id}" }
+                selection: "id name"
+                entity: true
+              )
+            }
+            type Product @key(fields: "id") {
+              id: ID!
+              name: String @shareable REQUIRES
+            }
+            """;
+        const string links = $$"""
+            extend schema @link(
+              url: "https://specs.apollo.dev/federation/v2.10"
+              import: ["@key", "@shareable", {{requiresImport}}]
+            )
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+
+            """;
+
+        const string requires = "@requires(fields: \"id\")";
+
+        // act
+        var preprocessed = Preprocess(links + schema.Replace("REQUIRES", requires));
+        var output = ComposeMixed(schema, requires, requiresImport);
+
+        // assert
+        var product = (MutableObjectTypeDefinition)preprocessed.Types["Product"];
+        Assert.True(preprocessed.DirectiveDefinitions.ContainsName("requires"));
+        Assert.Equal(
+            requires,
+            Assert.Single(product.Fields["name"].Directives["requires"]).ToString());
+        Assert.Equal(ComposeMixed(schema, "", requiresImport), output);
     }
 
     [Fact]
@@ -1783,6 +1834,11 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     private static string[] PreprocessHttpSources(string sdl)
+        => Preprocess(sdl).Directives[WellKnownDirectiveNames.HttpSource]
+            .Select(directive => directive.ToString())
+            .ToArray();
+
+    private static MutableSchemaDefinition Preprocess(string sdl)
     {
         var log = new CompositionLog();
         var schema = new SourceSchemaParser(new SourceSchemaText("users", sdl), log).Parse().Value;
@@ -1790,9 +1846,7 @@ public sealed class ConnectSchemaTranslatorTests
             new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
         var result = new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
         Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
-        return schema.Directives[WellKnownDirectiveNames.HttpSource]
-            .Select(directive => directive.ToString())
-            .ToArray();
+        return schema;
     }
 
     private static LogEntry[] ComposeErrors(string schema)

@@ -140,8 +140,9 @@ internal sealed partial class SourceSchemaPreprocessor(
     {
         // The federation link is removed below, so the name of @requires is resolved first.
         var requires = ConnectLink.ResolveRequiresName(schema);
+        var customRequires = ConnectLink.FindCustomRequires(schema, requires);
         var translator = new ConnectSchemaTranslator(schema, link.Version, _log);
-        if (!translator.ValidateAuthoredSchema(requires))
+        if (!translator.ValidateAuthoredSchema(requires, customRequires is not null))
         {
             return;
         }
@@ -152,11 +153,19 @@ internal sealed partial class SourceSchemaPreprocessor(
             schema,
             TransformFromContextToRequire.ResolveVocabulary(schema));
 
+        // Apollo keeps the custom @requires as an ordinary directive: it is not the federation
+        // one, so its expansion does not drop it (v2.19.2, expand/mod.rs:360-374).
+        if (customRequires is not null)
+        {
+            schema.DirectiveDefinitions.Add(customRequires);
+        }
+
         // Apollo derives the requirements of a connector from its $this references and drops
         // @requires, under the name the federation link gives it, when it expands a connector
         // schema: apollographql/router v2.19.2 (d6c2dd756e),
         // apollo-federation/src/connectors/expand/mod.rs:1015-1016 (the comment on why it cannot
-        // stay) and :1031-1039 (the deny list, resolved with directive_name_in_schema).
+        // stay) and :1031-1039 (the deny list, resolved with directive_name_in_schema; :360-374
+        // for v0.4).
         RemoveDirectiveApplications(new HashSet<string>([requires], StringComparer.Ordinal));
         schema.DirectiveDefinitions.Remove(requires);
         RewriteKeyDirectives.Apply(schema);
