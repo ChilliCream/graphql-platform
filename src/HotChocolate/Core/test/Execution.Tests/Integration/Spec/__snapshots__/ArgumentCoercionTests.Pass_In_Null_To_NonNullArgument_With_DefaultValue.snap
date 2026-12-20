@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Detected a non-null violation in argument `name`.",
+      "message": "Detected a non-null violation in argument 'name'.",
       "path": [
         "sayHello"
       ],

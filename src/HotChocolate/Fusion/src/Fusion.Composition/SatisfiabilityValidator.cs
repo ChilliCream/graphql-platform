@@ -603,8 +603,8 @@ internal sealed partial class SatisfiabilityValidator
                     FieldSelectionMapContextNamesExtractor.Instance.Extract(argument.Value)
                         .Select(
                             name => _contextScopes.TryGetValue(scope, schemaName, name, out var value)
-                                ? $"{name}: {value.ObjectType.Name}"
-                                : name));
+                                ? $"'{name}: {value.ObjectType.Name}'"
+                                : $"'{name}'"));
 
                 errors.Add(
                     new SatisfiabilityError(

@@ -171,7 +171,7 @@ public sealed class LoginAgentCommandTests(NitroCommandFixture fixture) : AgentC
 
         // assert: a name nothing allocated is rejected, and never created.
         result.AssertError(
-            "Unknown actor 'never-allocated'. Run `nitro agent login` to allocate one, or `nitro agent list` to see the actors this workspace knows.");
+            "Unknown actor 'never-allocated'. Run 'nitro agent login' to allocate one, or 'nitro agent list' to see the actors this workspace knows.");
         Assert.Equal("0", await QueryScalarAsync("SELECT COUNT(*) FROM agents"));
     }
 
@@ -190,6 +190,6 @@ public sealed class LoginAgentCommandTests(NitroCommandFixture fixture) : AgentC
 
         // assert
         result.AssertError(
-            "Unknown actor 'never-allocated'. Run `nitro agent login` to allocate one, or `nitro agent list` to see the actors this workspace knows.");
+            "Unknown actor 'never-allocated'. Run 'nitro agent login' to allocate one, or 'nitro agent list' to see the actors this workspace knows.");
     }
 }

@@ -159,7 +159,11 @@ file static class Extensions
         }
 
         return "Available default receive endpoints: "
-            + string.Join("; ", endpoints.Select(static t => $"{t.Transport}: {string.Join(", ", t.Endpoints)}"))
+            + string.Join(
+                "; ",
+                endpoints.Select(static t =>
+                    $"'{t.Transport}': "
+                    + string.Join(", ", t.Endpoints.Select(static e => $"'{e}'"))))
             + ".";
     }
 

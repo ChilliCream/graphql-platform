@@ -75,14 +75,16 @@ public sealed class InMemoryDispatchEndpoint(InMemoryMessagingTransport transpor
                 else
                 {
                     throw new InvalidOperationException(
-                        $"Cannot determine topic or queue name from destination address {destinationAddress}");
+                        "Cannot determine topic or queue name from destination address "
+                        + $"'{destinationAddress}'");
                 }
             }
 
             if (resource is null)
             {
                 throw new InvalidOperationException(
-                    $"Cannot determine topic or queue name from destination address {destinationAddress}");
+                    "Cannot determine topic or queue name from destination address "
+                    + $"'{destinationAddress}'");
             }
         }
         else

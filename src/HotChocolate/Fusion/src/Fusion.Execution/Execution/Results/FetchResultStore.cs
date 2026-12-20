@@ -4022,7 +4022,8 @@ AddErrors_Next:
                     break;
 
                 default:
-                    throw new NotImplementedException($"Segment kind {segment.Kind} is not supported.");
+                    throw new NotImplementedException(
+                        $"Segment kind '{segment.Kind}' is not supported.");
             }
         }
 
@@ -4078,7 +4079,8 @@ AddErrors_Next:
                     break;
 
                 default:
-                    throw new NotImplementedException($"Segment kind {segment.Kind} is not supported.");
+                    throw new NotImplementedException(
+                        $"Segment kind '{segment.Kind}' is not supported.");
             }
         }
 

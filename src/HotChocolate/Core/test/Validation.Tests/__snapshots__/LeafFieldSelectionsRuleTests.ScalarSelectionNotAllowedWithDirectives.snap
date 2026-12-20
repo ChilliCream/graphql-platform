@@ -1,5 +1,5 @@
 {
-  "message": "Field \u0022name\u0022 must not have a selection since type \u0022String!\u0022 has no subfields.",
+  "message": "Field \u0027name\u0027 must not have a selection since type \u0027String!\u0027 has no subfields.",
   "locations": [
     {
       "line": 3,

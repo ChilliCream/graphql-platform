@@ -1,5 +1,5 @@
 {
-  "message": "Required input field DeprecatedNonNullInput.obsoleteWithReason cannot be deprecated.",
+  "message": "Required input field 'DeprecatedNonNullInput.obsoleteWithReason' cannot be deprecated.",
   "type": "DeprecatedNonNullInput",
   "extensions": {
     "field": "obsoleteWithReason",

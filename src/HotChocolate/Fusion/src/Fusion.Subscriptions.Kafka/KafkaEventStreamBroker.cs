@@ -634,7 +634,7 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         {
             var names = string.Join(
                 ", ",
-                remaining.Select(p => $"{p.Topic}[{p.Partition.Value}]"));
+                remaining.Select(p => $"'{p.Topic}[{p.Partition.Value}]'"));
             throw new EventStreamSeedingException(
                 "The Kafka subscription could not establish start positions for the following "
                 + $"partitions within the seeding deadline: {names}.");

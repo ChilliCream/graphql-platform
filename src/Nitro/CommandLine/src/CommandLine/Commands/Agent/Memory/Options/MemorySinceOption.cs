@@ -23,7 +23,7 @@ internal sealed class MemorySinceOption : Option<DateTimeOffset?>
                 return parsed.ToUniversalTime();
             }
 
-            result.AddError($"Option '{OptionName}' received an invalid value: {value}");
+            result.AddError($"Option '{OptionName}' received an invalid value: '{value}'");
             return null;
         };
     }

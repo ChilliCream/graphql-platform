@@ -1,5 +1,5 @@
 {
-  "message": "The field \u0060unknown_pet_field\u0060 does not exist on the type \u0060Pet\u0060.",
+  "message": "The field \u0027unknown_pet_field\u0027 does not exist on the type \u0027Pet\u0027.",
   "locations": [
     {
       "line": 2,

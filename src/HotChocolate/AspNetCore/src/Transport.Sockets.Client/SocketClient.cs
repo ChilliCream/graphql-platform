@@ -98,7 +98,7 @@ public sealed class SocketClient : ISocket
         if (protocolHandler is null)
         {
             throw new NotSupportedException(
-                $"The sub-protocol `{socket.SubProtocol}` is not supported.");
+                $"The sub-protocol '{socket.SubProtocol}' is not supported.");
         }
 
         var client = new SocketClient(socket, protocolHandler);

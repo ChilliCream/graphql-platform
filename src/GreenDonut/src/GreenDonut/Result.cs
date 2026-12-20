@@ -69,7 +69,7 @@ public readonly record struct Result<TValue>
     /// An error result.
     /// </returns>
     public static Result<TValue> Reject<TKey>(TKey key)
-        => new(new KeyNotFoundException($"The key {key} could not be resolved."));
+        => new(new KeyNotFoundException($"The key '{key}' could not be resolved."));
 
     /// <summary>
     /// Creates a new value result.

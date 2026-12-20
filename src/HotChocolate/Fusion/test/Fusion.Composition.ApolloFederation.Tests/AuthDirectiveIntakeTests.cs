@@ -379,7 +379,7 @@ public sealed class AuthDirectiveIntakeTests
         [
             """
             {
-                "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.me' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[]].",
+                "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.me' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[]]'.",
                 "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                 "severity": "Error",
                 "coordinate": "Query.me",

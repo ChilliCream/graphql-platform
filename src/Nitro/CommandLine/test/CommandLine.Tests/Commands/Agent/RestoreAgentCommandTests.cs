@@ -186,7 +186,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
         AssertNormalizedError(
             result,
             """
-            The archive format version 2 is not supported. This version of Nitro reads format version 1.
+            The archive format version '2' is not supported. This version of Nitro reads format version '1'.
             """);
         Assert.True(File.Exists(Path.Combine(ProjectNitroDirectory, "research", "epic-1-topic", "notes.md")));
     }
@@ -229,7 +229,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
         AssertNormalizedError(
             result,
             $"""
-            The agent database 'repo/.nitro/agents/agents.db' in the archive has schema version {AgentDatabase.CurrentVersion + 1}, which is newer than the version {AgentDatabase.CurrentVersion} this version of Nitro supports. Update Nitro to restore it.
+            The agent database 'repo/.nitro/agents/agents.db' in the archive has schema version '{AgentDatabase.CurrentVersion + 1}', which is newer than the version '{AgentDatabase.CurrentVersion}' this version of Nitro supports. Update Nitro to restore it.
             """);
         Assert.True(File.Exists(Path.Combine(ProjectNitroDirectory, "research", "epic-1-topic", "notes.md")));
     }
@@ -253,7 +253,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
         AssertNormalizedError(
             result,
             $"""
-            The agent database 'git/nitro/agents.db' in the archive has schema version {AgentDatabase.CurrentVersion + 1}, which is newer than the version {AgentDatabase.CurrentVersion} this version of Nitro supports. Update Nitro to restore it.
+            The agent database 'git/nitro/agents.db' in the archive has schema version '{AgentDatabase.CurrentVersion + 1}', which is newer than the version '{AgentDatabase.CurrentVersion}' this version of Nitro supports. Update Nitro to restore it.
             """);
     }
 
@@ -421,7 +421,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
 
         // assert
         result.AssertError(
-            "Agents are active in this workspace and hold its database open: mira, nova. "
+            "Agents are active in this workspace and hold its database open: 'mira', 'nova'. "
             + "Use --force to restore anyway.");
         Assert.True(File.Exists(Path.Combine(ProjectNitroDirectory, "stray.txt")));
     }
@@ -474,7 +474,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
         AssertNormalizedError(
             result,
             """
-            A mail wake daemon holds the database in '<temp>/acme/.git/nitro' (lease until 2026-01-01 00:00:10Z). Close the `nitro agent` board or the process running it, then restore again.
+            A mail wake daemon holds the database in '<temp>/acme/.git/nitro' (lease until 2026-01-01 00:00:10Z). Close the 'nitro agent' board or the process running it, then restore again.
             """);
         Assert.True(File.Exists(Path.Combine(ProjectNitroDirectory, "stray.txt")));
     }
@@ -517,7 +517,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
 
         // assert
         result.AssertError(
-            "Agents are active in this workspace and hold its database open: mira. "
+            "Agents are active in this workspace and hold its database open: 'mira'. "
             + "Use --force to restore anyway.");
         Assert.True(File.Exists(Path.Combine(ProjectNitroDirectory, "stray.txt")));
     }
@@ -541,7 +541,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
         Assert.Equal(1, result.ExitCode);
         result.StdErr.Replace(Directory.GetParent(WorkingDirectory)!.FullName, "<temp>").MatchInlineSnapshot(
             """
-            Could not check whether agents are using the workspace database: <temp>/acme/.git/nitro/agents.db. Use --force to restore anyway.
+            Could not check whether agents are using the workspace database: '<temp>/acme/.git/nitro/agents.db'. Use --force to restore anyway.
             """);
         Assert.True(File.Exists(Path.Combine(ProjectNitroDirectory, "stray.txt")));
     }
@@ -578,7 +578,7 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
         AssertNormalizedError(
             result,
             """
-            Could not check whether agents are using the workspace database: <temp>/acme/.git/nitro/agents.db. Use --force to restore anyway.
+            Could not check whether agents are using the workspace database: '<temp>/acme/.git/nitro/agents.db'. Use --force to restore anyway.
             """);
     }
 
@@ -601,8 +601,8 @@ public sealed partial class RestoreAgentCommandTests(NitroCommandFixture fixture
 
         // assert
         result.AssertError(
-            $"The agent database '{entryName}' in the archive has schema version {AgentDatabase.CurrentVersion + 1}, "
-            + $"which is newer than the version {AgentDatabase.CurrentVersion} this version of Nitro supports. "
+            $"The agent database '{entryName}' in the archive has schema version '{AgentDatabase.CurrentVersion + 1}', "
+            + $"which is newer than the version '{AgentDatabase.CurrentVersion}' this version of Nitro supports. "
             + "Update Nitro to restore it.");
         Assert.True(File.Exists(Path.Combine(ProjectNitroDirectory, "research", "epic-1-topic", "notes.md")));
     }

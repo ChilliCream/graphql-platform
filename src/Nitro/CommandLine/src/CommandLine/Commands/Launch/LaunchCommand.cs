@@ -35,7 +35,7 @@ internal sealed class LaunchCommand : Command
 
         if (!browser.TryOpen(url))
         {
-            throw new ExitException($"Could not open a browser at {url.EscapeMarkup()}.");
+            throw new ExitException($"Could not open a browser at '{url.EscapeMarkup()}'.");
         }
 
         console.OkLine($"[link={url.EscapeMarkup()}]Nitro[/] is launched!");

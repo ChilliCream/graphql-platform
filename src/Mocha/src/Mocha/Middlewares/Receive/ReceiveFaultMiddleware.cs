@@ -70,12 +70,15 @@ internal sealed class ReceiveFaultMiddleware(
         FaultInfo fault)
     {
         var exceptionType = fault.Exceptions.FirstOrDefault()?.ExceptionType;
+        var reason = exceptionType is null
+            ? "The message faulted"
+            : $"The message faulted with an exception of type '{exceptionType}'";
 
         var notAcknowledged = new NotAcknowledgedEvent(
             context.CorrelationId,
             context.MessageId,
             fault.ErrorCode,
-            $"The message faulted with an exception of type {exceptionType}");
+            reason);
 
         var bus = context.Services.GetRequiredService<IMessageBus>();
 

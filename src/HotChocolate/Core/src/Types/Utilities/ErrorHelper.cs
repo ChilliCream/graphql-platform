@@ -205,7 +205,7 @@ internal static class ErrorHelper
                 ErrorHelper_OneOfInputObjectMustHaveNullableFieldsWithoutDefaults,
                 type.Name,
                 fieldNames.Length is 1 ? string.Empty : "s",
-                string.Join(", ", fieldNames))
+                string.Join(", ", fieldNames.Select(n => $"'{n}'")))
             .SetType(type)
             .SetSpecifiedBy(type.Kind, rfc: 825)
             .Build();
@@ -671,7 +671,7 @@ internal static class ErrorHelper
             .SetMessage(
                 ErrorHelper_DuplicateDataMiddlewareDetected_Message,
                 field.ToString(),
-                string.Join(", ", duplicateMiddleware))
+                string.Join(", ", duplicateMiddleware.Select(m => $"'{m}'")))
             .SetCode(ErrorCodes.Schema.MiddlewareOrderInvalid)
             .SetTypeSystemObject(type)
             .SetExtension(nameof(field), field)
@@ -783,7 +783,7 @@ internal static class ErrorHelper
                 ErrorHelper_DuplicateFieldName_Message,
                 field,
                 s,
-                string.Join(", ", duplicateFieldNames),
+                string.Join(", ", duplicateFieldNames.Select(n => $"'{n}'")),
                 @is,
                 coordinate.ToString())
             .SetCode(ErrorCodes.Schema.DuplicateFieldNames)

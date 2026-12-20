@@ -130,7 +130,7 @@ public sealed class HttpEndpointIntegrationTests : HttpEndpointIntegrationTestBa
         // assert
         Assert.Equal(
             $"No IOpenApiDefinitionStorage is registered for schema '{ISchemaDefinition.DefaultName}'. "
-            + "Call `AddOpenApiDefinitionStorage(...)` when configuring the GraphQL server.",
+            + "Call 'AddOpenApiDefinitionStorage(...)' when configuring the GraphQL server.",
             exception.Message);
     }
 
@@ -149,7 +149,7 @@ public sealed class HttpEndpointIntegrationTests : HttpEndpointIntegrationTestBa
 
         // assert
         Assert.Equal(
-            "Call `AddOpenApi()` when configuring the GraphQL server.",
+            "Call 'AddOpenApi()' when configuring the GraphQL server.",
             exception.Message);
     }
 

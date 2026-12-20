@@ -16,7 +16,7 @@ response:
     {
       "errors": [
         {
-          "message": "The field \u0060unknown\u0060 is not defined on the input object type \u0060SearchInput\u0060.",
+          "message": "The field \u0027unknown\u0027 is not defined on the input object type \u0027SearchInput\u0027.",
           "extensions": {
             "variable": "input"
           }

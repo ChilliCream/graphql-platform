@@ -33,7 +33,7 @@ public sealed class InputObjectFieldNamesRuleTests
             """,
             t => Assert.Equal(
                 "The specified input object field "
-                + "`favoriteCookieFlavor` does not exist.",
+                + "'favoriteCookieFlavor' does not exist.",
                 t.Message));
     }
 
@@ -54,7 +54,7 @@ public sealed class InputObjectFieldNamesRuleTests
             """,
             t => Assert.Equal(
                 "The specified input object field "
-                + "`favoriteCookieFlavor` does not exist.",
+                + "'favoriteCookieFlavor' does not exist.",
                 t.Message));
     }
 
@@ -70,7 +70,7 @@ public sealed class InputObjectFieldNamesRuleTests
             """,
             t => Assert.Equal(
                 "The specified input object field "
-                + "`favoriteCookieFlavor` does not exist.",
+                + "'favoriteCookieFlavor' does not exist.",
                 t.Message));
     }
 }

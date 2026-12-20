@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Flags need to have at least one selection. Type: FlagsEnumFlagsInput",
+      "message": "Flags need to have at least one selection. Type: 'FlagsEnumFlagsInput'",
       "path": [
         "test"
       ]

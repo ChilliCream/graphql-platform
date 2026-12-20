@@ -84,8 +84,8 @@ public sealed class PooledFeatureCollection : IFeatureCollection
             if (feature is null && Nullable.GetUnderlyingType(typeof(TFeature)) is null)
             {
                 throw new InvalidOperationException(
-                    $"{typeof(TFeature).FullName} does not exist in the feature collection "
-                        + "and because it is a struct the method can't return null. "
+                    $"'{typeof(TFeature).FullName}' does not exist in the feature collection "
+                        + "and because it is a struct the method cannot return null. "
                         + $"Use 'featureCollection[typeof({typeof(TFeature).FullName})] is not null' "
                         + "to check if the feature exists.");
             }

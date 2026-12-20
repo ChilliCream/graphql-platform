@@ -191,7 +191,8 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
             }
             else
             {
-                throw new InvalidOperationException($"Unknown destination kind: {configuration.DestinationKind}");
+                throw new InvalidOperationException(
+                    $"Unknown destination kind: '{configuration.DestinationKind}'");
             }
 
             binding.SetSource(source);

@@ -38,8 +38,8 @@ namespace Microsoft.Extensions.DependencyInjection
     "Severity": "Error",
     "WarningLevel": 0,
     "Location": ": (7,1)-(7,10)",
-    "MessageFormat": "Use HotChocolate.Authorization.{0} instead",
-    "Message": "Use HotChocolate.Authorization.AuthorizeAttribute instead",
+    "MessageFormat": "Use 'HotChocolate.Authorization.{0}' instead",
+    "Message": "Use 'HotChocolate.Authorization.AuthorizeAttribute' instead",
     "Category": "TypeSystem",
     "CustomTags": []
   }

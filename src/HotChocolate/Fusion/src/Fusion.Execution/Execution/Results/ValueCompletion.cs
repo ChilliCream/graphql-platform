@@ -691,10 +691,21 @@ internal sealed class ValueCompletion
     /// resolves is completed like an entity instead.
     /// </summary>
     private bool IsSharedValueTypeWithoutLookup(CompositeResultElement target)
-        => target.Type?.NamedType() is { } type
-            && type.IsSharedValueType()
-            && (type is not FusionObjectTypeDefinition
-                || _schema.GetPossibleLookups(type).IsDefaultOrEmpty);
+    {
+        var type = target.Type?.NamedType();
+        if (type is null || !type.IsSharedValueType())
+        {
+            return false;
+        }
+
+        if (type.IsAbstractType()
+            && target.SelectionSet?.Type is FusionObjectTypeDefinition runtimeType)
+        {
+            type = runtimeType;
+        }
+
+        return type is not FusionObjectTypeDefinition || _schema.GetPossibleLookups(type).IsEmpty;
+    }
 
     private bool CompleteFailedLookup(
         ErrorTrie errorTrie,
@@ -710,7 +721,7 @@ internal sealed class ValueCompletion
             {
                 if (!TryGetFieldErrorTrie(responseName, out var fieldErrorTrie)
                     || !objectContext.TryGetVisibleProperty(responseName, out _, out var selection)
-                    || selection.Field.IsIntrospectionField)
+                    || !IsLookupField(resultSelectionSet, selection))
                 {
                     continue;
                 }
@@ -737,7 +748,7 @@ internal sealed class ValueCompletion
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             if (!objectContext.TryGetVisibleProperty(responseName, out var field, out var selection)
-                || selection.Field.IsIntrospectionField
+                || !IsLookupField(resultSelectionSet, selection)
                 || field.ValueKind is not JsonValueKind.Undefined
                 || (errorTrie.Count > 0 && TryGetFieldErrorTrie(responseName, out _)))
             {
@@ -792,6 +803,11 @@ internal sealed class ValueCompletion
             var selection = fieldResult.AssertSelection();
             var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
 
+            if (!IsLookupField(resultSelectionSet, selection))
+            {
+                continue;
+            }
+
             if (!TryCompleteValue(
                     source,
                     fieldResult,
@@ -815,6 +831,37 @@ internal sealed class ValueCompletion
         }
 
         return ApplyPocketedErrors(target);
+    }
+
+    private static bool IsLookupField(ResultSelectionSet selections, Selection selection)
+        => !selection.Field.IsIntrospectionField
+            && (selections.Fragments.IsEmpty
+                || selection.DeclaringSelectionSet.Type is not FusionObjectTypeDefinition runtimeType
+                || AppliesToType(selections, selection.ResponseName, runtimeType));
+
+    private static bool AppliesToType(
+        ResultSelectionSet selections,
+        string responseName,
+        FusionObjectTypeDefinition runtimeType)
+    {
+        foreach (var field in selections.Selections)
+        {
+            if (field.ResponseName == responseName)
+            {
+                return true;
+            }
+        }
+
+        foreach (var fragment in selections.Fragments)
+        {
+            if (fragment.TypeCondition?.IsPossibleType(runtimeType) != false
+                && AppliesToType(fragment.Body, responseName, runtimeType))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool TryInitializeTargetObject(CompositeResultElement target)

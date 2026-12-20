@@ -1463,7 +1463,7 @@ public sealed partial class AnnotationBasedMutations
             (SchemaException?)(await Assert.ThrowsAsync<SchemaException>(Act)).Errors[0].Exception;
 
         Assert.Equal(
-            "Adding an error type `CustomException` to field `doSomething` failed as query or "
+            "Adding an error type 'CustomException' to field 'doSomething' failed as query or "
             + "mutation conventions were not enabled.",
             exception?.Errors[0].Message);
     }

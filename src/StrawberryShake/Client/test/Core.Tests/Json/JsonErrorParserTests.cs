@@ -30,7 +30,7 @@ public sealed class JsonErrorParserTests
         // assert
         var error = Assert.Single(errors!);
         Assert.Equal(
-            "The error format is invalid and was missing the property `message`.",
+            "The error format is invalid and was missing the property 'message'.",
             error.Message);
     }
 

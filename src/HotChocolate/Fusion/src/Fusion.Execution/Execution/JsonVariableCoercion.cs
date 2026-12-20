@@ -203,7 +203,7 @@ internal ref struct JsonVariableCoercion
         }
 
         throw new NotSupportedException(
-            $"The type `{type.FullTypeName()}` is not a valid input type.");
+            $"The type '{type.FullTypeName()}' is not a valid input type.");
     }
 
     private bool TryParseInputObject(
@@ -249,7 +249,7 @@ internal ref struct JsonVariableCoercion
         {
             value = null;
             error = ErrorBuilder.New()
-                .SetMessage("The OneOf Input Object `{0}` requires that exactly one field is supplied and that field must not be `null`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.", inputObjectType.Name)
+                .SetMessage("The OneOf Input Object '{0}' requires that exactly one field is supplied and that field must not be 'null'. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.", inputObjectType.Name)
                 .SetCode(ErrorCodes.Execution.OneOfNoFieldSet)
                 .SetPath(BuildPath())
                 .Build();
@@ -260,7 +260,7 @@ internal ref struct JsonVariableCoercion
         {
             value = null;
             error = ErrorBuilder.New()
-                .SetMessage("More than one field of the OneOf Input Object `{0}` is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.", inputObjectType.Name)
+                .SetMessage("More than one field of the OneOf Input Object '{0}' is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.", inputObjectType.Name)
                 .SetCode(ErrorCodes.Execution.OneOfMoreThanOneFieldSet)
                 .SetPath(BuildPath())
                 .Build();
@@ -296,7 +296,7 @@ internal ref struct JsonVariableCoercion
                     value = null;
                     error = ErrorBuilder.New()
                         .SetMessage(
-                            "The field `{0}` is not defined on the input object type `{1}`.",
+                            "The field '{0}' is not defined on the input object type '{1}'.",
                             property.Name,
                             inputObjectType.Name)
                         .SetExtension("variable", $"{BuildPath()}")
@@ -314,7 +314,7 @@ internal ref struct JsonVariableCoercion
                 {
                     value = null;
                     error = ErrorBuilder.New()
-                        .SetMessage("`null` was set to the field `{0}` of the OneOf Input Object `{1}`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.", property.Name, inputObjectType.Name)
+                        .SetMessage("'null' was set to the field '{0}' of the OneOf Input Object '{1}'. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.", property.Name, inputObjectType.Name)
                         .SetCode(ErrorCodes.Execution.OneOfFieldIsNull)
                         .SetPath(BuildPath())
                         .SetCoordinate(fieldDefinition.Coordinate)
@@ -370,7 +370,7 @@ internal ref struct JsonVariableCoercion
                         {
                             value = null;
                             error = ErrorBuilder.New()
-                                .SetMessage("The required input field `{0}` is missing.", field.Name)
+                                .SetMessage("The required input field '{0}' is missing.", field.Name)
                                 .SetPath(BuildPath(field.Name))
                                 .SetExtension("field", field.Coordinate.ToString())
                                 .Build();
@@ -452,7 +452,7 @@ internal ref struct JsonVariableCoercion
             {
                 error = ErrorBuilder.New()
                     .SetMessage(
-                        "The value `{0}` is not a valid value for the scalar type `{1}`.",
+                        "The value '{0}' is not a valid value for the scalar type '{1}'.",
                         value,
                         scalarType.Name)
                     .SetExtension("variable", $"{BuildPath()}")
@@ -505,7 +505,7 @@ internal ref struct JsonVariableCoercion
         value = null;
         error = ErrorBuilder.New()
             .SetMessage(
-                "The value `{0}` is not a valid value for the enum type `{1}`.",
+                "The value '{0}' is not a valid value for the enum type '{1}'.",
                 element.GetString(),
                 enumType.Name)
             .SetExtension("variable", $"{BuildPath()}")
@@ -615,7 +615,8 @@ internal ref struct JsonVariableCoercion
             }
 
             default:
-                throw new InvalidOperationException($"Unexpected JSON value kind: {element.ValueKind}");
+                throw new InvalidOperationException(
+                    $"Unexpected JSON value kind: '{element.ValueKind}'");
         }
     }
 

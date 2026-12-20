@@ -63,7 +63,7 @@ public sealed class ValidateOpenApiCollectionCommandTests(NitroCommandFixture fi
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -293,7 +293,7 @@ public sealed class ValidateOpenApiCollectionCommandTests(NitroCommandFixture fi
             └── ✕ OpenAPI collection failed validation.
                 └── OpenAPI collection 'petstore' (ID: collection-1)
                     └── Endpoint 'GET /fail'
-                        └── The field `person` does not exist on the type `Query`. (1:14)
+                        └── The field 'person' does not exist on the type 'Query'. (1:14)
             """);
         result.StdErr.MatchInlineSnapshot(
             """

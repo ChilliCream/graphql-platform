@@ -5,7 +5,7 @@ namespace HotChocolate.Language.Utilities;
 internal static class ThrowHelper
 {
     public static void NodeKindIsNotSupported(SyntaxKind kind) =>
-        throw new NotSupportedException($"The node kind {kind} is not supported.");
+        throw new NotSupportedException($"The node kind '{kind}' is not supported.");
 
     public static Exception SchemaCoordinate_MemberNameCannotBeSetOnADirectiveCoordinate(
         string argumentName) =>

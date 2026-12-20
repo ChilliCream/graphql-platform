@@ -19,31 +19,31 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="SourceText_Empty" xml:space="preserve">
-    <value>The source text mustn't be null or empty.</value>
+    <value>The source text must not be null or empty.</value>
   </data>
   <data name="ComputeHash_FormatNotSupported" xml:space="preserve">
     <value>The specified hash format is not supported.</value>
   </data>
   <data name="ParseMany_InvalidOpenToken" xml:space="preserve">
-    <value>Expected a {0} token but found `{1}`.</value>
+    <value>Expected a '{0}' token but found '{1}'.</value>
   </data>
   <data name="ThrowHelper_InvalidVariablesValue" xml:space="preserve">
-    <value>Invalid 'variables' value. Expected object, array, or null, but got {0}.</value>
+    <value>Invalid 'variables' value. Expected object, array, or null, but got '{0}'.</value>
   </data>
   <data name="ThrowHelper_InvalidExtensionsValue" xml:space="preserve">
-    <value>Invalid 'extensions' value. Expected object or null, but got {0}.</value>
+    <value>Invalid 'extensions' value. Expected object or null, but got '{0}'.</value>
   </data>
   <data name="ThrowHelper_InvalidQueryValue" xml:space="preserve">
-    <value>Invalid 'query' value. Expected string or null, but got {0}.</value>
+    <value>Invalid 'query' value. Expected string or null, but got '{0}'.</value>
   </data>
   <data name="ThrowHelper_InvalidDocumentIdValue" xml:space="preserve">
-    <value>Invalid 'id' or 'documentId' value. Expected string or null, but got {0}.</value>
+    <value>Invalid 'id' or 'documentId' value. Expected string or null, but got '{0}'.</value>
   </data>
   <data name="ThrowHelper_InvalidOperationNameValue" xml:space="preserve">
-    <value>Invalid 'operationName' value. Expected string or null, but got {0}.</value>
+    <value>Invalid 'operationName' value. Expected string or null, but got '{0}'.</value>
   </data>
   <data name="ThrowHelper_InvalidOnErrorValue" xml:space="preserve">
-    <value>Invalid 'onError' value. Expected string or null, but got {0}.</value>
+    <value>Invalid 'onError' value. Expected string or null, but got '{0}'.</value>
   </data>
   <data name="ThrowHelper_UnknownOnErrorValue" xml:space="preserve">
     <value>Unknown 'onError' value '{0}'. Allowed values are 'PROPAGATE' or 'NULL'.</value>
@@ -58,6 +58,6 @@
     <value>Invalid request structure. Expected object or array.</value>
   </data>
   <data name="ThrowHelper_InvalidOperationTypeStructure" xml:space="preserve">
-    <value>Invalid 'operationType' value. Expected string or null, but got {0}.</value>
+    <value>Invalid 'operationType' value. Expected string or null, but got '{0}'.</value>
   </data>
 </root>

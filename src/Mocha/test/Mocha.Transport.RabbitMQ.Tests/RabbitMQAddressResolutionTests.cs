@@ -119,7 +119,7 @@ public sealed class RabbitMQAddressResolutionTests
 
         // assert
         Assert.Equal(
-            "No transport can handle address: " + addressValue,
+            "No transport can handle address: '" + addressValue + "'",
             Assert.IsType<InvalidOperationException>(exception).Message);
     }
 

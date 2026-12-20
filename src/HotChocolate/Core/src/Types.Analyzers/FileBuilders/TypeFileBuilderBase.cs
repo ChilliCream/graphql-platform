@@ -860,7 +860,10 @@ public abstract class TypeFileBuilderBase(StringBuilder sb)
                         using (Writer.IncreaseIndent())
                         {
                             Writer.WriteIndentedLine(
-                                "throw new global::{0}(\"Batch resolver parameter '{1}' must be a list type (List<T>, IReadOnlyList<T>, T[], or ImmutableArray<T>). Got: {2}.\");",
+                                "throw new global::{0}(\"Batch resolver parameter '{1}' "
+                                + "must be a list type "
+                                + "(List<T>, IReadOnlyList<T>, T[], or ImmutableArray<T>). "
+                                + "Got: '{2}'.\");",
                                 WellKnownTypes.InvalidOperationException,
                                 GeneratorUtils.EscapeForStringLiteral(parameter.Name),
                                 GeneratorUtils.EscapeForStringLiteral(parameter.Type.ToDisplayString()));

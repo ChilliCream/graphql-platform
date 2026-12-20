@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Unexpected token: Name.",
+      "message": "Unexpected token: 'Name'.",
       "locations": [
         {
           "line": 1,

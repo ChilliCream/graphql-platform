@@ -135,7 +135,7 @@ internal sealed class SelectionExpressionBuilder
         if (entityType is null)
         {
             throw new InvalidOperationException(
-                $"Unable to resolve the entity type from `{typeof(TRoot).FullName}`.");
+                $"Unable to resolve the entity type from '{typeof(TRoot).FullName}'.");
         }
 
         var typeNode = new TypeNode(entityType.RuntimeType);

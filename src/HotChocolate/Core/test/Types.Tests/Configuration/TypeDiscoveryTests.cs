@@ -74,7 +74,7 @@ public sealed class TypeDiscoveryTests
                 .Create();
 
         Assert.Equal(
-            "The name `LocalDate` was already registered by another type.",
+            "The name 'LocalDate' was already registered by another type.",
             Assert.Throws<SchemaException>(Act).Errors[0].Message);
     }
 

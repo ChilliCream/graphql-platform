@@ -305,7 +305,7 @@ public sealed class EnumTypeTests : TypeTestBase
         Assert.Throws<SchemaException>(Action)
             .Errors.Single().Message.MatchInlineSnapshot(
                 """
-                `SÆT` is not a valid GraphQL name.
+                'SÆT' is not a valid GraphQL name.
                 https://spec.graphql.org/September2025/#sec-Names
                  (Parameter 'value')
                 """);

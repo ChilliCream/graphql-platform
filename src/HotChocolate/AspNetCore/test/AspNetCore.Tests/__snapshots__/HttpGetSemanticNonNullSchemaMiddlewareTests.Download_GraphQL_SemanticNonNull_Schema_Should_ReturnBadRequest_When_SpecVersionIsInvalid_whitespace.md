@@ -3,9 +3,9 @@
 ```text
 Headers:
 Content-Type: application/graphql-response+json; charset=utf-8
-Content-Length: 218
+Content-Length: 222
 -------------------------->
 Status Code: BadRequest
 -------------------------->
-{"errors":[{"message":"The spec version '   ' is not supported. Supported values: october-2021, september-2025.","extensions":{"code":"HC0134","specVersion":"   ","supportedValues":["october-2021","september-2025"]}}]}
+{"errors":[{"message":"The spec version '   ' is not supported. Supported values: 'october-2021', 'september-2025'.","extensions":{"code":"HC0134","specVersion":"   ","supportedValues":["october-2021","september-2025"]}}]}
 ```

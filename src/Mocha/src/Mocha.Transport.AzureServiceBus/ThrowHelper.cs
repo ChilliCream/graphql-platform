@@ -89,11 +89,15 @@ internal static class ThrowHelper
         string endpointName,
         string queueName,
         TimeSpan? declaredAutoDeleteOnIdle)
-        => new InvalidOperationException(
+    {
+        var declared = declaredAutoDeleteOnIdle is { } value ? $"'{value}'" : "unset";
+
+        return new InvalidOperationException(
             $"Endpoint '{endpointName}' is marked Temporary(), but queue '{queueName}' was already declared "
-            + $"with AutoDeleteOnIdle '{declaredAutoDeleteOnIdle?.ToString() ?? "unset"}', which does not "
+            + $"with AutoDeleteOnIdle {declared}, which does not "
             + "match the endpoint's resolved idle timeout. Align the queue declaration's AutoDeleteOnIdle "
             + "with the endpoint's Temporary() idle timeout.");
+    }
 
     public static Exception SubscriptionAlreadyExists(string source, string destination)
         => new InvalidOperationException(
@@ -117,7 +121,7 @@ internal static class ThrowHelper
     {
         var address = destinationAddress.ToString();
         return new InvalidOperationException(
-            $"Cannot determine topic or queue name from destination address {address}");
+            $"Cannot determine topic or queue name from destination address '{address}'");
     }
 
     public static Exception DispatchEndpointDestinationNotConfigured()

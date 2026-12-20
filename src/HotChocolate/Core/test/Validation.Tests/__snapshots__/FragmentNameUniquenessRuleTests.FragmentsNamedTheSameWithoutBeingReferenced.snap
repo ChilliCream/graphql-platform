@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "There are multiple fragments with the name \u0060fragA\u0060.",
+  "message": "There are multiple fragments with the name \u0027fragA\u0027.",
   "locations": [
     {
       "line": 7,
@@ -16,7 +16,7 @@
 
 ---------------
 {
-  "message": "The specified fragment \u0060fragA\u0060 is not used within the current document.",
+  "message": "The specified fragment \u0027fragA\u0027 is not used within the current document.",
   "locations": [
     {
       "line": 7,

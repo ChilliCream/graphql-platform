@@ -189,7 +189,7 @@ public sealed class ConnectionTypeFileBuilder(StringBuilder sb) : TypeFileBuilde
             return isNullable ? type : $"global::{WellKnownTypes.NonNullType}<{type}>";
         }
 
-        throw new InvalidOperationException($"Unsupported type: {typeSymbol}");
+        throw new InvalidOperationException($"Unsupported type: '{typeSymbol}'");
     }
 
     private static INamedTypeSymbol? GetListInnerType(INamedTypeSymbol typeSymbol)

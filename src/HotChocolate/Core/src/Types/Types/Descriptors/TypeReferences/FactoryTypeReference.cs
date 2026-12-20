@@ -83,7 +83,7 @@ public sealed class FactoryTypeReference : TypeReference
         {
             throw new InvalidOperationException(
                 string.Format(
-                    "This type reference `{0}` does not represent a list type and thus has no element type.",
+                    "This type reference '{0}' does not represent a list type and thus has no element type.",
                     TypeStructure.ToString(indented: false)));
         }
 

@@ -806,7 +806,7 @@ internal sealed class TypeInitializer
                         SchemaErrorBuilder.New()
                             .SetMessage(
                                 TypeInitializer_CannotFindType,
-                                string.Join(", ", notFound.Reverse()))
+                                string.Join(", ", notFound.Reverse().Select(t => $"'{t}'")))
                             .SetTypeSystemObject(type.Type)
                             .Build());
                 }
@@ -816,7 +816,7 @@ internal sealed class TypeInitializer
                         .SetMessage(
                             TypeInitializer_CannotResolveDependency,
                             name,
-                            string.Join(", ", needed))
+                            string.Join(", ", needed.Select(t => $"'{t}'")))
                         .SetTypeSystemObject(type.Type)
                         .Build());
             }

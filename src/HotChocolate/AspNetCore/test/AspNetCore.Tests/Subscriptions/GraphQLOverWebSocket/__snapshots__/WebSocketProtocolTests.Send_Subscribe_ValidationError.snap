@@ -3,7 +3,7 @@
   "type": "error",
   "payload": [
     {
-      "message": "The field `_stars` does not exist on the type `Review`.",
+      "message": "The field '_stars' does not exist on the type 'Review'.",
       "locations": [
         {
           "line": 1,

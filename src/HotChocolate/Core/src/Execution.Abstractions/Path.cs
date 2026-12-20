@@ -267,7 +267,7 @@ public abstract class Path : IEquatable<Path>, IComparable<Path>
         if (path.Length < Length)
         {
             throw new ArgumentException(
-                "The path span mustn't be smaller than the length of the path.",
+                "The path span must not be smaller than the length of the path.",
                 nameof(path));
         }
 

@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Variable `b` is required.",
+      "message": "Variable 'b' is required.",
       "extensions": {
         "code": "HC0018",
         "variable": "b"

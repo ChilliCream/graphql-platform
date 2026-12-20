@@ -1173,7 +1173,7 @@ public sealed partial class ResultDocument : IDisposable
     {
         if (expected != actual)
         {
-            throw new ArgumentOutOfRangeException($"Expected {expected} but found {actual}.");
+            throw new ArgumentOutOfRangeException($"Expected '{expected}' but found '{actual}'.");
         }
     }
 

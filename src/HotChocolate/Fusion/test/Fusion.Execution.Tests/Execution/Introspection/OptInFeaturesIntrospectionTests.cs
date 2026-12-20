@@ -263,7 +263,7 @@ public sealed class OptInFeaturesIntrospectionTests : FusionTestBase
             {
               "errors": [
                 {
-                  "message": "The argument `includeOptIn` does not exist.",
+                  "message": "The argument 'includeOptIn' does not exist.",
                   "locations": [
                     {
                       "line": 3,
@@ -328,7 +328,7 @@ public sealed class OptInFeaturesIntrospectionTests : FusionTestBase
             {
               "errors": [
                 {
-                  "message": "The field `optInFeatures` does not exist on the type `__Schema`.",
+                  "message": "The field 'optInFeatures' does not exist on the type '__Schema'.",
                   "locations": [
                     {
                       "line": 3,

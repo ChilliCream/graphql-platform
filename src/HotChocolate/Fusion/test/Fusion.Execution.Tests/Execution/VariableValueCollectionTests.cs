@@ -30,7 +30,7 @@ public sealed class VariableValueCollectionTests : FusionTestBase
             () => collection.Add("a", new VariableValue("a", booleanType, BooleanValueNode.False)));
 
         // assert
-        Assert.Equal("The variable a already exists in the variable value collection.", exception.Message);
+        Assert.Equal("The variable 'a' already exists in the variable value collection.", exception.Message);
     }
 
     [Fact]

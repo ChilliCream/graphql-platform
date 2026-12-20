@@ -405,7 +405,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out byte value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid byte.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid byte.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
@@ -460,7 +460,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out short value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid short.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid short.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
@@ -515,7 +515,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out int value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid int.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid int.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
@@ -570,7 +570,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out long value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid long.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid long.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
@@ -625,7 +625,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out sbyte value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid sbyte.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid sbyte.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
@@ -680,7 +680,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out ushort value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid ushort.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid ushort.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
@@ -735,7 +735,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out uint value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid uint.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid uint.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
@@ -790,7 +790,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out ulong value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid ulong.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid ulong.");
             }
 
             Span<byte> buffer = stackalloc byte[9];

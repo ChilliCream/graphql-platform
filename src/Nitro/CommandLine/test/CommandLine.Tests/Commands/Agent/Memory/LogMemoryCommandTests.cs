@@ -126,7 +126,7 @@ public sealed class LogMemoryCommandTests(NitroCommandFixture fixture)
         var result = await ExecuteCommandAsync("agent", "memory", "log", "some text");
 
         // assert
-        result.AssertError("No agent workspace found. Run `nitro agent init` first.");
+        result.AssertError("No agent workspace found. Run 'nitro agent init' first.");
     }
 
     [Fact]

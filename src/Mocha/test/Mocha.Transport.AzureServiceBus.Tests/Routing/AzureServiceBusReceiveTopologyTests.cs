@@ -180,7 +180,7 @@ public sealed class AzureServiceBusReceiveTopologyTests
 
         // assert
         Assert.Equal(
-            "No transport can handle address: " + destination,
+            "No transport can handle address: '" + destination + "'",
             Assert.IsType<InvalidOperationException>(exception).Message);
     }
 

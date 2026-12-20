@@ -30,8 +30,8 @@
     "Severity": "Error",
     "WarningLevel": 0,
     "Location": ": (24,83)-(24,86)",
-    "MessageFormat": "The first parameter of a [DataLoader<T>] method must be {0}",
-    "Message": "The first parameter of a [DataLoader<T>] method must be IReadOnlyList<TKey>",
+    "MessageFormat": "The first parameter of a [DataLoader<T>] method must be '{0}'",
+    "Message": "The first parameter of a [DataLoader<T>] method must be 'IReadOnlyList<TKey>'",
     "Category": "DataLoader",
     "CustomTags": []
   },
@@ -41,8 +41,8 @@
     "Severity": "Error",
     "WarningLevel": 0,
     "Location": ": (28,57)-(28,75)",
-    "MessageFormat": "The first parameter of a [DataLoader<T>] method must be {0}",
-    "Message": "The first parameter of a [DataLoader<T>] method must be TKey",
+    "MessageFormat": "The first parameter of a [DataLoader<T>] method must be '{0}'",
+    "Message": "The first parameter of a [DataLoader<T>] method must be 'TKey'",
     "Category": "DataLoader",
     "CustomTags": []
   },

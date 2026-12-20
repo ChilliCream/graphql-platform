@@ -44,7 +44,7 @@ public sealed class InboxMailCommandTests(NitroCommandFixture fixture)
         // assert
         result.AssertError(
             """
-            No agent workspace found. Run `nitro agent init` first.
+            No agent workspace found. Run 'nitro agent init' first.
             """);
     }
 

@@ -52,15 +52,15 @@ internal sealed class IsSelectedPatternValidation : ISchemaValidationRule
                 }
 
                 var message = new StringBuilder();
-                message.Append("The specified pattern on field `");
+                message.Append("The specified pattern on field '");
                 message.Append(context.Root.Coordinate.ToString());
-                message.AppendLine("` is invalid:");
-                message.AppendLine($"`{context.Pattern}`");
+                message.AppendLine("' is invalid:");
+                message.AppendLine($"'{context.Pattern}'");
                 message.AppendLine();
                 message.Append("The field ");
-                message.Append($"`{node.Name.Value}`");
+                message.Append($"'{node.Name.Value}'");
                 message.Append(" does not exist on type ");
-                message.Append($"`{typeContext.Name}`.");
+                message.Append($"'{typeContext.Name}'.");
 
                 context.Error =
                     SchemaErrorBuilder.New()
@@ -72,13 +72,13 @@ internal sealed class IsSelectedPatternValidation : ISchemaValidationRule
             else
             {
                 var message = new StringBuilder();
-                message.Append("The specified pattern on field `");
+                message.Append("The specified pattern on field '");
                 message.Append(context.Root.Coordinate.ToString());
-                message.AppendLine("` is invalid:");
-                message.AppendLine($"`{context.Pattern}`");
+                message.AppendLine("' is invalid:");
+                message.AppendLine($"'{context.Pattern}'");
                 message.AppendLine();
                 message.Append("The field declaring type ");
-                message.Append($"`{typeContext.Name}`");
+                message.Append($"'{typeContext.Name}'");
                 message.Append(" must be an object type or interface type.");
 
                 context.Error =
@@ -112,15 +112,15 @@ internal sealed class IsSelectedPatternValidation : ISchemaValidationRule
                 if (!type.IsAssignableFrom(field.Type.NamedType()))
                 {
                     var message = new StringBuilder();
-                    message.Append("The specified pattern on field `");
+                    message.Append("The specified pattern on field '");
                     message.Append(context.Root.Coordinate.ToString());
-                    message.AppendLine("` is invalid:");
-                    message.AppendLine($"`{context.Pattern}`");
+                    message.AppendLine("' is invalid:");
+                    message.AppendLine($"'{context.Pattern}'");
                     message.AppendLine();
                     message.Append("The type condition ");
-                    message.Append($"`{type.Name}`");
+                    message.Append($"'{type.Name}'");
                     message.Append(" of the inline fragment is not assignable from the parent field type ");
-                    message.Append($"`{field.Type.NamedType().Name}`.");
+                    message.Append($"'{field.Type.NamedType().Name}'.");
 
                     context.Error =
                         SchemaErrorBuilder.New()

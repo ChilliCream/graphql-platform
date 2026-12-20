@@ -79,7 +79,7 @@ namespace HotChocolate.AspNetCore.Authorization.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The `{0}` authorization policy does not exist..
+        ///   Looks up a localized string similar to The &apos;{0}&apos; authorization policy does not exist..
         /// </summary>
         internal static string AuthorizeMiddleware_PolicyNotFound {
             get {

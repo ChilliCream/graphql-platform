@@ -27,7 +27,7 @@ subscription {
 {
   "errors": [
     {
-      "message": "This GraphQL schema does not support `Subscription` operations."
+      "message": "This GraphQL schema does not support 'Subscription' operations."
     }
   ]
 }

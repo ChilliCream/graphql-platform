@@ -636,7 +636,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                     else
                     {
                         throw new InvalidOperationException(
-                            $"Dependency node with ID {dependencyId} not found for node {node.Id}.");
+                            $"Dependency node with ID '{dependencyId}' not found "
+                            + $"for node '{node.Id}'.");
                     }
                 }
             }
@@ -656,7 +657,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                         else
                         {
                             throw new InvalidOperationException(
-                                $"Branch node with ID {nodeId} not found for node {node.Id}.");
+                                $"Branch node with ID '{nodeId}' not found "
+                                + $"for node '{node.Id}'.");
                         }
                     }
                 }
@@ -670,7 +672,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                     else
                     {
                         throw new InvalidOperationException(
-                            $"Fallback node with ID {fallback} not found for node {node.Id}.");
+                            $"Fallback node with ID '{fallback}' not found "
+                            + $"for node '{node.Id}'.");
                     }
                 }
             }
@@ -785,7 +788,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             "EventStream" => ParseEventStreamNodeInfo(nodeElement, id, schema),
             "Introspection" => ParseIntrospectionNodeInfo(nodeElement, id, operation),
             "Node" => ParseNodeFieldNodeInfo(nodeElement, id, operation),
-            _ => throw new NotSupportedException($"Unsupported node type: {nodeType}")
+            _ => throw new NotSupportedException($"Unsupported node type: '{nodeType}'")
         };
     }
 #endif
@@ -1202,7 +1205,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
                     default:
                         throw new InvalidOperationException(
-                            $"Unsupported dependency element kind: {dependencyElement.ValueKind}.");
+                            "Unsupported dependency element kind: "
+                            + $"'{dependencyElement.ValueKind}'.");
                 }
             }
 

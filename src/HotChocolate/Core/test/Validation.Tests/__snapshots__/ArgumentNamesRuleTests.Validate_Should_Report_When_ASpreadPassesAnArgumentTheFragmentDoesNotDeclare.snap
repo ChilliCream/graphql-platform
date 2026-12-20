@@ -1,5 +1,5 @@
 {
-  "message": "The argument \u0060unknown\u0060 does not exist.",
+  "message": "The argument \u0027unknown\u0027 does not exist.",
   "locations": [
     {
       "line": 3,

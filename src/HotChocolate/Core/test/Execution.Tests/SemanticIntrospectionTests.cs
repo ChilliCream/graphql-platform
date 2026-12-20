@@ -153,7 +153,7 @@ public sealed class SemanticIntrospectionTests
             {
               "errors": [
                 {
-                  "message": "The `first` argument must not exceed 150.",
+                  "message": "The 'first' argument must not exceed 150.",
                   "path": [
                     "__search"
                   ]
@@ -187,7 +187,7 @@ public sealed class SemanticIntrospectionTests
             {
               "errors": [
                 {
-                  "message": "The `first` argument must be greater than zero.",
+                  "message": "The 'first' argument must be greater than zero.",
                   "path": [
                     "__search"
                   ]
@@ -224,7 +224,7 @@ public sealed class SemanticIntrospectionTests
             {
               "errors": [
                 {
-                  "message": "The `coordinates` argument must not exceed 150 items.",
+                  "message": "The 'coordinates' argument must not exceed 150 items.",
                   "path": [
                     "__definitions"
                   ]
@@ -1204,7 +1204,7 @@ public sealed class SemanticIntrospectionTests
             {
               "errors": [
                 {
-                  "message": "The field `__search` does not exist on the type `Query`.",
+                  "message": "The field '__search' does not exist on the type 'Query'.",
                   "locations": [
                     {
                       "line": 2,
@@ -1248,7 +1248,7 @@ public sealed class SemanticIntrospectionTests
             {
               "errors": [
                 {
-                  "message": "The field `__definitions` does not exist on the type `Query`.",
+                  "message": "The field '__definitions' does not exist on the type 'Query'.",
                   "locations": [
                     {
                       "line": 2,

@@ -205,7 +205,8 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
             else
             {
                 throw new InvalidOperationException(
-                    $"Cannot determine exchange or queue name from destination address {destinationAddress}");
+                    "Cannot determine exchange or queue name from destination address "
+                    + $"'{destinationAddress}'");
             }
 
             var kind = path[ranges[kindIndex]];
@@ -226,7 +227,8 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
             else
             {
                 throw new InvalidOperationException(
-                    $"Cannot determine exchange or queue name from destination address {destinationAddress}");
+                    "Cannot determine exchange or queue name from destination address "
+                    + $"'{destinationAddress}'");
             }
         }
         else

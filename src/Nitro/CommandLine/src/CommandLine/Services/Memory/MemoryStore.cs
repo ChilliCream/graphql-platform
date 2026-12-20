@@ -20,7 +20,7 @@ internal sealed class MemoryStore(
     private async Task<SqliteConnection> ConnectAsync(CancellationToken cancellationToken)
     {
         var workspaceDirectory = FindWorkspaceDirectory()
-            ?? throw new ExitException("No agent workspace found. Run `nitro agent init` first.");
+            ?? throw new ExitException("No agent workspace found. Run 'nitro agent init' first.");
 
         return await database.ConnectAsync(workspaceDirectory, cancellationToken);
     }

@@ -23,7 +23,7 @@ public sealed class AllVariableUsagesAreAllowedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The variable `intArg` is not compatible with the "
+                "The variable 'intArg' is not compatible with the "
                 + "type of the current location.",
                 t.Message));
     }
@@ -52,7 +52,7 @@ public sealed class AllVariableUsagesAreAllowedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The variable `intArg` is not compatible with the "
+                "The variable 'intArg' is not compatible with the "
                 + "type of the current location.",
                 t.Message));
     }
@@ -70,7 +70,7 @@ public sealed class AllVariableUsagesAreAllowedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The variable `booleanListArg` is not compatible with the "
+                "The variable 'booleanListArg' is not compatible with the "
                 + "type of the current location.",
                 t.Message));
     }
@@ -88,7 +88,7 @@ public sealed class AllVariableUsagesAreAllowedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The variable `booleanArg` is not compatible with the "
+                "The variable 'booleanArg' is not compatible with the "
                 + "type of the current location.",
                 t.Message));
     }
@@ -136,7 +136,7 @@ public sealed class AllVariableUsagesAreAllowedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The variable `nullableBoolean` is not compatible with the "
+                "The variable 'nullableBoolean' is not compatible with the "
                 + "type of the current location.",
                 t.Message));
     }
@@ -154,7 +154,7 @@ public sealed class AllVariableUsagesAreAllowedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The variable `booleanList` is not compatible with the "
+                "The variable 'booleanList' is not compatible with the "
                 + "type of the current location.",
                 t.Message));
     }
@@ -408,7 +408,7 @@ public sealed class AllVariableUsagesAreAllowedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The variable `intArg` is not compatible with the type of the current location.",
+                "The variable 'intArg' is not compatible with the type of the current location.",
                 t.Message));
     }
 

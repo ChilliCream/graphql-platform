@@ -341,7 +341,12 @@ public sealed class MediatorGenerator : IIncrementalGenerator
                 // MO0002: Duplicate handler (commands and queries must have exactly one)
                 // Notifications are allowed to have multiple handlers, but message types
                 // tracked by MessageTypeInspector are commands/queries only (not notifications)
-                var handlerNames = string.Join(", ", matchingHandlers.Select(h => h.HandlerTypeName).OrderBy(n => n));
+                var handlerNames = string.Join(
+                    ", ",
+                    matchingHandlers
+                        .Select(h => h.HandlerTypeName)
+                        .OrderBy(n => n)
+                        .Select(n => $"'{n}'"));
                 context.ReportDiagnostic(
                     Diagnostic.Create(Errors.DuplicateHandler, location, messageType.MessageTypeName, handlerNames));
             }

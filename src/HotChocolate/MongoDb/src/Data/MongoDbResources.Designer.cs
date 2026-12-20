@@ -60,7 +60,7 @@ namespace HotChocolate.Data.MongoDb {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided value for filter `{0}` of type {1} is invalid. Null values are not supported..
+        ///   Looks up a localized string similar to The provided value for filter &apos;{0}&apos; of type &apos;{1}&apos; is invalid. Null values are not supported..
         /// </summary>
         internal static string ErrorHelper_Filtering_CreateNonNullError {
             get {
@@ -69,7 +69,7 @@ namespace HotChocolate.Data.MongoDb {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided value for sorting `{0}` of type {1} is invalid. Null values are not supported..
+        ///   Looks up a localized string similar to The provided value for sorting &apos;{0}&apos; of type &apos;{1}&apos; is invalid. Null values are not supported..
         /// </summary>
         internal static string ErrorHelper_Sorting_CreateNonNullError {
             get {
@@ -78,7 +78,7 @@ namespace HotChocolate.Data.MongoDb {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to MongoDbCombinator {0} could not combine expression. {1} is an invalid combinator.
+        ///   Looks up a localized string similar to MongoDbCombinator &apos;{0}&apos; could not combine expression. &apos;{1}&apos; is an invalid combinator.
         /// </summary>
         internal static string Filtering_MongoDbCombinator_InvalidCombinator {
             get {
@@ -87,7 +87,7 @@ namespace HotChocolate.Data.MongoDb {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to MongoDbCombinator {0} could not combine expressions. There were no expressions to combine..
+        ///   Looks up a localized string similar to MongoDbCombinator &apos;{0}&apos; could not combine expressions. There were no expressions to combine..
         /// </summary>
         internal static string Filtering_MongoDbCombinator_QueueEmpty {
             get {
@@ -96,7 +96,7 @@ namespace HotChocolate.Data.MongoDb {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided source {0} is not supported for mongo paging.
+        ///   Looks up a localized string similar to The provided source &apos;{0}&apos; is not supported for mongo paging.
         /// </summary>
         internal static string Paging_SourceIsNotSupported {
             get {

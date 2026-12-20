@@ -13,7 +13,7 @@ response:
     {
       "errors": [
         {
-          "message": "Field \u0022type\u0022 of type \u0022__Type!\u0022 must have a selection of subfields. Did you mean \u0022type { ... }\u0022?",
+          "message": "Field \u0027type\u0027 of type \u0027__Type!\u0027 must have a selection of subfields. Did you mean \u0027type { ... }\u0027?",
           "locations": [
             {
               "line": 4,

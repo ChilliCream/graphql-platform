@@ -13,7 +13,7 @@ public static class OpenApiEndpointRouteBuilderExtensions
     {
         var manager = endpoints.ServiceProvider.GetService<OpenApiManager>()
             ?? throw new InvalidOperationException(
-                "Call `AddOpenApi()` when configuring the GraphQL server.");
+                "Call 'AddOpenApi()' when configuring the GraphQL server.");
 
         TryResolveSchemaName(manager, ref schemaName);
         schemaName ??= ISchemaDefinition.DefaultName;

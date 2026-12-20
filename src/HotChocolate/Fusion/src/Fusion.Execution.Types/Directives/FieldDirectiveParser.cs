@@ -54,14 +54,14 @@ internal static class FieldDirectiveParser
 
                 default:
                     throw new DirectiveParserException(
-                        $"The argument `{argument.Name.Value}` is not supported on @field.");
+                        $"The argument '{argument.Name.Value}' is not supported on @field.");
             }
         }
 
         if (string.IsNullOrEmpty(schemaKey))
         {
             throw new DirectiveParserException(
-                "The `schema` argument is required on the @field directive.");
+                "The 'schema' argument is required on the @field directive.");
         }
 
         return new FieldDirective(

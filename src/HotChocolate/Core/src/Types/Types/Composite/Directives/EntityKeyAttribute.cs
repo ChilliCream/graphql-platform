@@ -71,7 +71,7 @@ public class EntityKeyAttribute : DescriptorAttribute
 
             default:
                 throw new NotSupportedException(
-                    $"The {descriptor.GetType().Name} descriptor is not supported.");
+                    $"The '{descriptor.GetType().Name}' descriptor is not supported.");
         }
     }
 }

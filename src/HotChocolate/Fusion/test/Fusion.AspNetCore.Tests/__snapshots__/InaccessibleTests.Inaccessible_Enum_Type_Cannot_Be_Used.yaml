@@ -9,7 +9,7 @@ response:
     {
       "errors": [
         {
-          "message": "The argument \u0060status\u0060 does not exist.",
+          "message": "The argument \u0027status\u0027 does not exist.",
           "locations": [
             {
               "line": 2,

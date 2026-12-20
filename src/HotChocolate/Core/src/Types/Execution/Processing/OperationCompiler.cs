@@ -405,7 +405,8 @@ public sealed partial class OperationCompiler
                     if (!first.Node.Name.Value.Equals(next.Node.Name.Value, StringComparison.Ordinal))
                     {
                         throw new InvalidOperationException(
-                            $"The syntax nodes for the response name {responseName} are not all the same.");
+                            "The syntax nodes for the response name "
+                            + $"'{responseName}' are not all the same.");
                     }
 
                     if (next.PathConditionFlags.Word0 == 0 && IsOverflowEmpty(next.PathConditionFlags.Overflow))

@@ -127,7 +127,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
             "PUT" => HttpMethod.Put,
             "DELETE" => HttpMethod.Delete,
             "PATCH" => HttpMethod.Patch,
-            _ => throw new NotSupportedException($"HTTP method {httpMethod} is not supported.")
+            _ => throw new NotSupportedException($"HTTP method '{httpMethod}' is not supported.")
         };
     }
 #else
@@ -140,7 +140,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
             "PUT" => OperationType.Put,
             "DELETE" => OperationType.Delete,
             "PATCH" => OperationType.Patch,
-            _ => throw new NotSupportedException($"HTTP method {httpMethod} is not supported.")
+            _ => throw new NotSupportedException($"HTTP method '{httpMethod}' is not supported.")
         };
     }
 #endif

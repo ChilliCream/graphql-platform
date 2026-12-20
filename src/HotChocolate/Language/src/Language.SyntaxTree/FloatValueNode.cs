@@ -230,7 +230,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out float value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid float.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid float.");
             }
 
             Span<byte> buffer = stackalloc byte[17];
@@ -269,7 +269,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out double value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid double.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid double.");
             }
 
             Span<byte> buffer = stackalloc byte[17];
@@ -308,7 +308,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out decimal value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid decimal.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid decimal.");
             }
 
             Span<byte> buffer = stackalloc byte[17];

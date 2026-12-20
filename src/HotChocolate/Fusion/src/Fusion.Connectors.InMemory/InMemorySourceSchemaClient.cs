@@ -279,7 +279,7 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                 if (!TryGetResultPath(request, variableIndex, out var path, out var additionalPaths))
                 {
                     throw new InvalidOperationException(
-                        $"Invalid variable index {variableIndex} for request {requestIndex}.");
+                        $"Invalid variable index '{variableIndex}' for request {requestIndex}.");
                 }
 
                 var resultDocument = SerializeToDocument(context.Memory, operationResult, _formatter);

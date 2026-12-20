@@ -242,7 +242,7 @@ internal static class ThrowHelper
         Type convention) =>
         new(SchemaErrorBuilder.New()
             .SetMessage(
-                "Unable to create a convention instance from {0}.",
+                "Unable to create a convention instance from '{0}'.",
                 convention.FullName ?? convention.Name)
             .Build());
 

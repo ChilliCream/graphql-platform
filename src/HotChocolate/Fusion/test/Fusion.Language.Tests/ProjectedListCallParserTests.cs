@@ -140,18 +140,18 @@ public sealed class ProjectedListCallParserTests
     }
 
     [Theory]
-    [InlineData("addresses[zip]->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
-    [InlineData("matrix->first()[id]->last", "Expected a `LeftParenthesis`-token, but found a `EndOfFile`-token.")]
-    [InlineData("addresses[zip]->first(1", "Expected a `RightParenthesis`-token, but found a `EndOfFile`-token.")]
+    [InlineData("addresses[zip]->", "Expected a 'Name'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("matrix->first()[id]->last", "Expected a 'LeftParenthesis'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("addresses[zip]->first(1", "Expected a 'RightParenthesis'-token, but found a 'EndOfFile'-token.")]
     [InlineData("addresses[zip]->first(1 2)", "Expected ',' between function arguments.")]
     [InlineData("items->pick($args.addresses[zip]->first() 2)", "Expected ',' between function arguments.")]
     [InlineData("items->pick($args.matrix->first()[id]->last() 2)", "Expected ',' between function arguments.")]
-    [InlineData("addresses[zip].code", "Expected a `EndOfFile`-token, but found a `Period`-token.")]
-    [InlineData("matrix->first()[id][code]", "Expected a `EndOfFile`-token, but found a `LeftSquareBracket`-token.")]
-    [InlineData("addresses.{ zip }->first()", "Expected a `EndOfFile`-token, but found a `Arrow`-token.")]
-    [InlineData("matrix->first().{ id }->last()", "Expected a `EndOfFile`-token, but found a `Arrow`-token.")]
-    [InlineData("$([1, 2])[id]->first()", "Expected a `EndOfFile`-token, but found a `Arrow`-token.")]
-    [InlineData("$({ items: [1, 2] }).items[id]->first()", "Expected a `EndOfFile`-token, but found a `Arrow`-token.")]
+    [InlineData("addresses[zip].code", "Expected a 'EndOfFile'-token, but found a 'Period'-token.")]
+    [InlineData("matrix->first()[id][code]", "Expected a 'EndOfFile'-token, but found a 'LeftSquareBracket'-token.")]
+    [InlineData("addresses.{ zip }->first()", "Expected a 'EndOfFile'-token, but found a 'Arrow'-token.")]
+    [InlineData("matrix->first().{ id }->last()", "Expected a 'EndOfFile'-token, but found a 'Arrow'-token.")]
+    [InlineData("$([1, 2])[id]->first()", "Expected a 'EndOfFile'-token, but found a 'Arrow'-token.")]
+    [InlineData("$({ items: [1, 2] }).items[id]->first()", "Expected a 'EndOfFile'-token, but found a 'Arrow'-token.")]
     public void Parse_Should_RejectMalformedOrUnsupportedContinuation_When_ProjectionIsFollowedByTail(
         string source,
         string expectedMessage)

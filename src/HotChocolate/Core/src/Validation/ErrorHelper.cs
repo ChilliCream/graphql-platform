@@ -31,7 +31,7 @@ internal static class ErrorHelper
             return ErrorBuilder.New()
                 .SetMessage(
                     "The following variables were not used: "
-                    + $"{string.Join(", ", unusedVariables)}.")
+                    + $"{string.Join(", ", unusedVariables.Select(v => $"'{v}'"))}.")
                 .AddLocation(node)
                 .SetPath(context.CreateErrorPath())
                 .SpecifiedBy("sec-All-Variables-Used")
@@ -46,7 +46,7 @@ internal static class ErrorHelper
                 .SetMessage(
                     Resources.ErrorHelper_FragmentVariableNotUsed,
                     node.Name.Value,
-                    string.Join(", ", unusedVariables))
+                    string.Join(", ", unusedVariables.Select(v => $"'{v}'")))
                 .AddLocation(node)
                 .SetPath(context.CreateErrorPath())
                 .SpecifiedBy("sec-All-Variables-Used")
@@ -60,7 +60,7 @@ internal static class ErrorHelper
             return ErrorBuilder.New()
                 .SetMessage(
                     "The following variables were not declared: "
-                    + $"{string.Join(", ", usedVariables)}.")
+                    + $"{string.Join(", ", usedVariables.Select(v => $"'{v}'"))}.")
                 .AddLocation(node)
                 .SetPath(context.CreateErrorPath())
                 .SpecifiedBy("sec-All-Variable-Uses-Defined")

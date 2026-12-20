@@ -118,7 +118,7 @@ public sealed class EventStreamEnrichmentErrorOverHttpTests(NatsResource nats) :
                   "data": null,
                   "errors": [
                     {
-                      "message": "The argument literal representation is `HotChocolate.Language.IntValueNode` which is not compatible with the request literal type `HotChocolate.Language.StringValueNode`.",
+                      "message": "The argument literal representation is 'HotChocolate.Language.IntValueNode' which is not compatible with the request literal type 'HotChocolate.Language.StringValueNode'.",
                       "path": [
                         "onCreateReview",
                         "review",

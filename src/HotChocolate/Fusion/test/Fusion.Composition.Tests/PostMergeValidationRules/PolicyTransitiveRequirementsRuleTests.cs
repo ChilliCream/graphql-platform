@@ -261,7 +261,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: @requiresScopes.",
+                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: '@requiresScopes'.",
                   "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
                   "severity": "Error",
                   "coordinate": "Product.delivery",
@@ -283,7 +283,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: @requiresScopes.",
+                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: '@requiresScopes'.",
                   "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
                   "severity": "Error",
                   "coordinate": "Product.delivery",
@@ -305,7 +305,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: @requiresScopes.",
+                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: '@requiresScopes'.",
                   "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
                   "severity": "Error",
                   "coordinate": "Product.delivery",
@@ -327,7 +327,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: @authenticated.",
+                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: '@authenticated'.",
                   "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
                   "severity": "Error",
                   "coordinate": "Product.delivery",
@@ -349,7 +349,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: @policy.",
+                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: '@policy'.",
                   "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
                   "severity": "Error",
                   "coordinate": "Product.delivery",
@@ -376,7 +376,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: @authenticated, @requiresScopes, @policy.",
+                  "message": "The field 'Product.delivery' depends on 'Product.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.weight'. Not covered: '@authenticated', '@requiresScopes', '@policy'.",
                   "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
                   "severity": "Error",
                   "coordinate": "Product.delivery",
@@ -419,7 +419,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Product.delivery' depends on 'Dimension.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Dimension.weight'. Not covered: @authenticated.",
+              "message": "The field 'Product.delivery' depends on 'Dimension.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Dimension.weight'. Not covered: '@authenticated'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.delivery",
@@ -429,7 +429,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             """,
             """
             {
-              "message": "The field 'Product.delivery' depends on 'Product.dimension' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.dimension'. Not covered: @authenticated.",
+              "message": "The field 'Product.delivery' depends on 'Product.dimension' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Product.dimension'. Not covered: '@authenticated'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.delivery",
@@ -473,7 +473,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Product.delivery' depends on 'Dimension.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Dimension.weight'. Not covered: @requiresScopes.",
+              "message": "The field 'Product.delivery' depends on 'Dimension.weight' through 'Product.delivery(weight:)' in schema 'A', but does not declare all policy requirements of 'Dimension.weight'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.delivery",
@@ -508,7 +508,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Product.label' depends on 'User.locale' through 'Product.label(locale:)' in schema 'A', but does not declare all policy requirements of 'User.locale'. Not covered: @requiresScopes.",
+              "message": "The field 'Product.label' depends on 'User.locale' through 'Product.label(locale:)' in schema 'A', but does not declare all policy requirements of 'User.locale'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.label",
@@ -551,7 +551,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Product.label' depends on 'Organization.defaultLocale' through 'Product.label(locale:)' in schema 'A', but does not declare all policy requirements of 'Organization.defaultLocale'. Not covered: @requiresScopes.",
+              "message": "The field 'Product.label' depends on 'Organization.defaultLocale' through 'Product.label(locale:)' in schema 'A', but does not declare all policy requirements of 'Organization.defaultLocale'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.label",
@@ -627,7 +627,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Product.delivery' depends on 'Dimension.weight' through 'Product.delivery(dimension:)' in schema 'A', but does not declare all policy requirements of 'Dimension.weight'. Not covered: @authenticated.",
+              "message": "The field 'Product.delivery' depends on 'Dimension.weight' through 'Product.delivery(dimension:)' in schema 'A', but does not declare all policy requirements of 'Dimension.weight'. Not covered: '@authenticated'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.delivery",
@@ -695,7 +695,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Product.headline' depends on 'Movie.title' through 'Product.headline(title:)' in schema 'A', but does not declare all policy requirements of 'Movie.title'. Not covered: @authenticated.",
+              "message": "The field 'Product.headline' depends on 'Movie.title' through 'Product.headline(title:)' in schema 'A', but does not declare all policy requirements of 'Movie.title'. Not covered: '@authenticated'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.headline",
@@ -745,7 +745,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Product.price' depends on 'Product.cost' through 'Product.price(cost:)' in schema 'B', but does not declare all policy requirements of 'Product.cost'. Not covered: @requiresScopes.",
+              "message": "The field 'Product.price' depends on 'Product.cost' through 'Product.price(cost:)' in schema 'B', but does not declare all policy requirements of 'Product.cost'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.price",
@@ -787,7 +787,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Product.name' depends on 'Product.id' through 'Query.productById' in schema 'B', but does not declare all policy requirements of 'Product.id'. Not covered: @requiresScopes.",
+              "message": "The field 'Product.name' depends on 'Product.id' through 'Query.productById' in schema 'B', but does not declare all policy requirements of 'Product.id'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Product.name",
@@ -835,7 +835,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Dog.name' depends on 'Dog.id' through 'Query.animalById' in schema 'B', but does not declare all policy requirements of 'Dog.id'. Not covered: @requiresScopes.",
+              "message": "The field 'Dog.name' depends on 'Dog.id' through 'Query.animalById' in schema 'B', but does not declare all policy requirements of 'Dog.id'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Dog.name",
@@ -917,7 +917,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Dog.name' depends on 'Dog.id' through 'Query.animalById' in schema 'B', but does not declare all policy requirements of 'Dog.id'. Not covered: @requiresScopes.",
+              "message": "The field 'Dog.name' depends on 'Dog.id' through 'Query.animalById' in schema 'B', but does not declare all policy requirements of 'Dog.id'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Dog.name",
@@ -1004,7 +1004,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Dog.name' depends on 'Dog.id' through 'Query.animalById' in schema 'B', but does not declare all policy requirements of 'Dog.id'. Not covered: @requiresScopes.",
+              "message": "The field 'Dog.name' depends on 'Dog.id' through 'Query.animalById' in schema 'B', but does not declare all policy requirements of 'Dog.id'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Dog.name",
@@ -1061,7 +1061,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
         [
             """
             {
-              "message": "The field 'Cat.age' depends on 'Cat.id' through 'Query.animalByKey' in schema 'B', but does not declare all policy requirements of 'Cat.id'. Not covered: @requiresScopes.",
+              "message": "The field 'Cat.age' depends on 'Cat.id' through 'Query.animalByKey' in schema 'B', but does not declare all policy requirements of 'Cat.id'. Not covered: '@requiresScopes'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Cat.age",
@@ -1141,7 +1141,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             """,
             """
             {
-              "message": "The member 'Node.id' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from Article.id -> Node.id in the source schemas 'A'.",
+              "message": "The member 'Node.id' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'Article.id -> Node.id' in the source schemas 'A'.",
               "code": "POLICY_INHERITED",
               "severity": "Warning",
               "coordinate": "Node.id",
@@ -1150,7 +1150,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             """,
             """
             {
-              "message": "The member 'Video.id' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from Article.id -> Node.id -> Video.id in the source schemas 'A'.",
+              "message": "The member 'Video.id' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'Article.id -> Node.id -> Video.id' in the source schemas 'A'.",
               "code": "POLICY_INHERITED",
               "severity": "Warning",
               "coordinate": "Video.id",
@@ -1159,7 +1159,7 @@ public sealed class PolicyTransitiveRequirementsRuleTests : RuleTestBase
             """,
             """
             {
-              "message": "The field 'Video.duration' depends on 'Video.id' through 'Query.videoById' in schema 'B', but does not declare all policy requirements of 'Video.id'. Not covered: @authenticated.",
+              "message": "The field 'Video.duration' depends on 'Video.id' through 'Query.videoById' in schema 'B', but does not declare all policy requirements of 'Video.id'. Not covered: '@authenticated'.",
               "code": "POLICY_TRANSITIVE_REQUIREMENTS_MISSING",
               "severity": "Error",
               "coordinate": "Video.duration",

@@ -4,7 +4,7 @@ internal static class ThrowHelper
 {
     public static Exception MissingPipeline(Type messageType)
         => new InvalidOperationException(
-            $"No pipeline registered for message type {messageType}");
+            $"No pipeline registered for message type '{messageType}'");
 
     public static Exception NotANotification(Type type)
         => new ArgumentException(
@@ -18,11 +18,11 @@ internal static class ThrowHelper
 
     public static Exception MiddlewareKeyNotFound(string key)
         => new InvalidOperationException(
-            $"The middleware with the key `{key}` was not found.");
+            $"The middleware with the key '{key}' was not found.");
 
     public static Exception UnknownHandlerKind(MediatorHandlerKind kind)
         => new InvalidOperationException(
-            $"Unknown handler kind: {kind}");
+            $"Unknown handler kind: '{kind}'");
 
     public static Exception HandlerInterfaceNotFound(Type handlerType)
         => new InvalidOperationException(

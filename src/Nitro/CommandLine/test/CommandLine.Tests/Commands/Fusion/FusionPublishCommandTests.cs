@@ -83,7 +83,7 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -698,16 +698,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             │       │   ├── ✓ Type system member NewType was added.
             │       │   └── ✕ Type system member OldType was removed.
             │       ├── Invalid GraphQL schema
-            │       │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │       │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │       ├── Client 'TestClient' (ID: client-1)
             │       │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │       │       └── foo (10:10)
             │       ├── OpenAPI collection 'petstore' (ID: collection-1)
             │       │   └── Endpoint 'GET /fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │       │   └── Tool 'Fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── An unexpected error occurred.
             │       ├── The validation timed out.
             │       └── The request did not become ready in time.
@@ -843,16 +843,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             │       │   ├── ✓ Type system member NewType was added.
             │       │   └── ✕ Type system member OldType was removed.
             │       ├── Invalid GraphQL schema
-            │       │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │       │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │       ├── Client 'TestClient' (ID: client-1)
             │       │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │       │       └── foo (10:10)
             │       ├── OpenAPI collection 'petstore' (ID: collection-1)
             │       │   └── Endpoint 'GET /fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │       │   └── Tool 'Fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── An unexpected error occurred.
             │       ├── The validation timed out.
             │       └── The request did not become ready in time.
@@ -904,16 +904,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             ├── Uploading configuration to 'dev'
             │   ├── ! Failed validation.
             │   │   ├── Invalid GraphQL schema
-            │   │   │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │   │   │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │   │   ├── Client 'TestClient' (ID: client-1)
             │   │   │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │   │   │       └── foo (10:10)
             │   │   ├── OpenAPI collection 'petstore' (ID: collection-1)
             │   │   │   └── Endpoint 'GET /fail'
-            │   │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   │   └── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │   │       └── Tool 'Fail'
-            │   │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             │   ├── Your request has been approved.
             │   └── ✓ Uploaded configuration.
@@ -967,16 +967,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             ├── Uploading configuration to 'dev'
             │   ├── ! Failed validation.
             │   │   ├── Invalid GraphQL schema
-            │   │   │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │   │   │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │   │   ├── Client 'TestClient' (ID: client-1)
             │   │   │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │   │   │       └── foo (10:10)
             │   │   ├── OpenAPI collection 'petstore' (ID: collection-1)
             │   │   │   └── Endpoint 'GET /fail'
-            │   │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   │   └── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │   │       └── Tool 'Fail'
-            │   │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             │   └── ✕ Fusion configuration version was rejected.
             └── ✕ Failed to publish a new Fusion configuration version.
@@ -1715,7 +1715,7 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             ├── Downloading existing configuration from 'dev'
             │   └── ✓ Downloaded existing configuration from 'dev'.
             ├── Composing new configuration
-            │   ├── ! Failed to download the composition settings from stage 'dev': If you are targeting a self-hosted instance, make sure it's running the latest version.
+            │   ├── ! Failed to download the composition settings from stage 'dev': If you are targeting a self-hosted instance, make sure it is running the latest version.
             │   └── ✓ Composed new configuration.
             ├── Validating configuration against 'dev'
             │   ├── Validating...
@@ -2577,16 +2577,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             │       │   ├── ✓ Type system member NewType was added.
             │       │   └── ✕ Type system member OldType was removed.
             │       ├── Invalid GraphQL schema
-            │       │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │       │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │       ├── Client 'TestClient' (ID: client-1)
             │       │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │       │       └── foo (10:10)
             │       ├── OpenAPI collection 'petstore' (ID: collection-1)
             │       │   └── Endpoint 'GET /fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │       │   └── Tool 'Fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── An unexpected error occurred.
             │       ├── The validation timed out.
             │       └── The request did not become ready in time.
@@ -2656,16 +2656,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             │       │   ├── ✓ Type system member NewType was added.
             │       │   └── ✕ Type system member OldType was removed.
             │       ├── Invalid GraphQL schema
-            │       │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │       │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │       ├── Client 'TestClient' (ID: client-1)
             │       │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │       │       └── foo (10:10)
             │       ├── OpenAPI collection 'petstore' (ID: collection-1)
             │       │   └── Endpoint 'GET /fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │       │   └── Tool 'Fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── An unexpected error occurred.
             │       ├── The validation timed out.
             │       └── The request did not become ready in time.
@@ -2771,16 +2771,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             ├── Uploading configuration to 'dev'
             │   ├── ! Failed validation.
             │   │   ├── Invalid GraphQL schema
-            │   │   │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │   │   │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │   │   ├── Client 'TestClient' (ID: client-1)
             │   │   │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │   │   │       └── foo (10:10)
             │   │   ├── OpenAPI collection 'petstore' (ID: collection-1)
             │   │   │   └── Endpoint 'GET /fail'
-            │   │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   │   └── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │   │       └── Tool 'Fail'
-            │   │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             │   ├── Your request has been approved.
             │   └── ✓ Uploaded configuration.
@@ -2840,16 +2840,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             ├── Uploading configuration to 'dev'
             │   ├── ! Failed validation.
             │   │   ├── Invalid GraphQL schema
-            │   │   │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │   │   │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │   │   ├── Client 'TestClient' (ID: client-1)
             │   │   │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │   │   │       └── foo (10:10)
             │   │   ├── OpenAPI collection 'petstore' (ID: collection-1)
             │   │   │   └── Endpoint 'GET /fail'
-            │   │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   │   └── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │   │       └── Tool 'Fail'
-            │   │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             │   └── ✕ Fusion configuration version was rejected.
             └── ✕ Failed to publish a new Fusion configuration version.
@@ -4327,7 +4327,7 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             ├── Downloading existing configuration from 'dev'
             │   └── ✓ Downloaded existing configuration from 'dev'.
             ├── Composing new configuration
-            │   ├── ! Failed to download the composition settings from stage 'dev': If you are targeting a self-hosted instance, make sure it's running the latest version.
+            │   ├── ! Failed to download the composition settings from stage 'dev': If you are targeting a self-hosted instance, make sure it is running the latest version.
             │   └── ✓ Composed new configuration.
             ├── Validating configuration against 'dev'
             │   ├── Validating...
@@ -4509,16 +4509,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             │       │   ├── ✓ Type system member NewType was added.
             │       │   └── ✕ Type system member OldType was removed.
             │       ├── Invalid GraphQL schema
-            │       │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │       │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │       ├── Client 'TestClient' (ID: client-1)
             │       │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │       │       └── foo (10:10)
             │       ├── OpenAPI collection 'petstore' (ID: collection-1)
             │       │   └── Endpoint 'GET /fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │       │   └── Tool 'Fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── An unexpected error occurred.
             │       ├── The validation timed out.
             │       └── The request did not become ready in time.
@@ -4590,16 +4590,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             │       │   ├── ✓ Type system member NewType was added.
             │       │   └── ✕ Type system member OldType was removed.
             │       ├── Invalid GraphQL schema
-            │       │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │       │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │       ├── Client 'TestClient' (ID: client-1)
             │       │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │       │       └── foo (10:10)
             │       ├── OpenAPI collection 'petstore' (ID: collection-1)
             │       │   └── Endpoint 'GET /fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │       │   └── Tool 'Fail'
-            │       │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │       │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │       ├── An unexpected error occurred.
             │       ├── The validation timed out.
             │       └── The request did not become ready in time.
@@ -4709,16 +4709,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             ├── Uploading configuration to 'dev'
             │   ├── ! Failed validation.
             │   │   ├── Invalid GraphQL schema
-            │   │   │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │   │   │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │   │   ├── Client 'TestClient' (ID: client-1)
             │   │   │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │   │   │       └── foo (10:10)
             │   │   ├── OpenAPI collection 'petstore' (ID: collection-1)
             │   │   │   └── Endpoint 'GET /fail'
-            │   │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   │   └── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │   │       └── Tool 'Fail'
-            │   │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             │   ├── Your request has been approved.
             │   └── ✓ Uploaded configuration.
@@ -4780,16 +4780,16 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             ├── Uploading configuration to 'dev'
             │   ├── ! Failed validation.
             │   │   ├── Invalid GraphQL schema
-            │   │   │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │   │   │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │   │   ├── Client 'TestClient' (ID: client-1)
             │   │   │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
             │   │   │       └── foo (10:10)
             │   │   ├── OpenAPI collection 'petstore' (ID: collection-1)
             │   │   │   └── Endpoint 'GET /fail'
-            │   │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   │   └── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │   │       └── Tool 'Fail'
-            │   │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             │   └── ✕ Fusion configuration version was rejected.
             └── ✕ Failed to publish a new Fusion configuration version.

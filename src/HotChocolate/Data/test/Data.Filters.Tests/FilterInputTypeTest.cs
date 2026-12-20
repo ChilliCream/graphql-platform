@@ -264,8 +264,8 @@ public sealed class FilterInputTypeTest : FilterTestBase
         // assert
         var exception = Assert.Throws<SchemaException>(builder.Create);
         Assert.Contains(
-            "No filter convention found for scope `Foo`. Register a convention with "
-            + "`AddConvention<IFilterConvention, TYourConvention>(\"Foo\")` on the schema builder.",
+            "No filter convention found for scope 'Foo'. Register a convention with "
+            + "'AddConvention<IFilterConvention, TYourConvention>(\"Foo\")' on the schema builder.",
             exception.Message);
     }
 
@@ -285,7 +285,7 @@ public sealed class FilterInputTypeTest : FilterTestBase
         // assert
         var exception = Assert.Throws<SchemaException>(builder.Create);
         Assert.Contains(
-            "No default filter convention found. Call `AddFiltering()` on the schema builder.",
+            "No default filter convention found. Call 'AddFiltering()' on the schema builder.",
             exception.Message);
     }
 

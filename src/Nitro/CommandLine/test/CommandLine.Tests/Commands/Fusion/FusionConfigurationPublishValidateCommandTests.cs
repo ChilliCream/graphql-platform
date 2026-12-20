@@ -223,7 +223,7 @@ public sealed class FusionConfigurationPublishValidateCommandTests(NitroCommandF
             """);
         result.StdErr.MatchInlineSnapshot(
             """
-            Your request is in the queued state. Try to run `fusion-configuration publish start` once the request is ready.
+            Your request is in the queued state. Try to run 'fusion-configuration publish start' once the request is ready.
             """);
         Assert.Equal(1, result.ExitCode);
     }
@@ -316,7 +316,7 @@ public sealed class FusionConfigurationPublishValidateCommandTests(NitroCommandF
             """);
         result.StdErr.MatchInlineSnapshot(
             """
-            Your request is ready for the composition. Run `fusion-configuration publish start`.
+            Your request is ready for the composition. Run 'fusion-configuration publish start'.
             """);
         Assert.Equal(1, result.ExitCode);
     }

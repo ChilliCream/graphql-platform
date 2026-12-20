@@ -149,7 +149,7 @@ public sealed class FusionHttpEndpointIntegrationTests : HttpEndpointIntegration
         // assert
         Assert.Equal(
             $"No IOpenApiDefinitionStorage is registered for schema '{ISchemaDefinition.DefaultName}'. "
-            + "Call `AddOpenApiDefinitionStorage(...)` when configuring the GraphQL server.",
+            + "Call 'AddOpenApiDefinitionStorage(...)' when configuring the GraphQL server.",
             exception.Message);
     }
 

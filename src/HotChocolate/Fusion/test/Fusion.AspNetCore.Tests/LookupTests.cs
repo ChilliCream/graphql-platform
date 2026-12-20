@@ -370,6 +370,274 @@ public sealed class LookupTests : FusionTestBase
     [Theory]
     [InlineData(ErrorHandlingMode.Propagate)]
     [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_ReportNonNullErrors_When_InterfaceTypedFieldLookupReturnsNull(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              review: Review!
+            }
+
+            type Review {
+              id: ID!
+              content: Content
+            }
+
+            interface Content {
+              id: ID!
+            }
+
+            type Article implements Content @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              node(id: ID!): Node @lookup @shareable @null
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            interface Content {
+              id: ID!
+            }
+
+            type Article implements Node & Content @key(fields: "id") {
+              id: ID! @shareable
+              title: String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              review {
+                content {
+                  id
+                  ... on Article {
+                    title
+                  }
+                }
+              }
+            }
+            """,
+            onError: onError);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: "OnError_" + onError);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_ReportNonNullErrors_When_UnionTypedFieldLookupReturnsNull(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              content: Content
+            }
+
+            union Content = Article
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              node(id: ID!): Node @lookup @shareable @null
+              otherContent: Content
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            union Content = Article
+
+            type Article implements Node @key(fields: "id") {
+              id: ID! @shareable
+              title: String!
+              subtitle: String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              content {
+                ... on Article {
+                  id
+                  title
+                  subtitle
+                }
+              }
+            }
+            """,
+            onError: onError);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: "OnError_" + onError);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Lookup_Should_PreserveAliasedField_When_NullLookupSelectsAliasOnAnotherType(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              content: Content
+            }
+
+            interface Content {
+              id: ID!
+            }
+
+            type Article implements Content @key(fields: "id") {
+              id: ID! @shareable
+            }
+
+            type Video implements Content @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              lookup(id: ID!): Resource @lookup @internal @null
+              pingB: String
+            }
+
+            interface Resource {
+              id: ID!
+            }
+
+            interface Content implements Resource {
+              id: ID!
+              title: String
+            }
+
+            type Article implements Resource & Content @key(fields: "id") {
+              id: ID! @shareable
+              title: String
+            }
+
+            type Video implements Resource & Content @key(fields: "id") {
+              duration: String!
+              id: ID! @shareable
+              title: String
+            }
+            """);
+
+        using var server3 = CreateSourceSchema(
+            "c",
+            """
+            type Query {
+              articleById(id: ID!): Article @lookup @internal
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+              label(title: String @require(field: "title")): String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2),
+            ("c", server3)
+        ],
+        includeOperationPlan: false);
+
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              content {
+                id
+                title
+                ... on Video { value: duration }
+                ... on Article { value: label }
+              }
+            }
+            """,
+            onError: onError);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "content": {
+                  "id": "QXJ0aWNsZToyMDU4MzI3Nzg=",
+                  "title": null,
+                  "value": "Article: QXJ0aWNsZToyMDU4MzI3Nzg="
+                }
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
     public async Task Lookup_Should_IgnoreExcludedNonNullFields_When_InterfaceLookupReturnsNull(
         ErrorHandlingMode onError)
     {

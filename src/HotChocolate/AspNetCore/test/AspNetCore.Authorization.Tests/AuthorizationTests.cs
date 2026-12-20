@@ -141,7 +141,7 @@ public sealed class AuthorizationTests(TestServerFactory serverFactory)
               },
               "Errors": [
                 {
-                  "message": "The `HasAgeDefined` authorization policy does not exist.",
+                  "message": "The 'HasAgeDefined' authorization policy does not exist.",
                   "path": [
                     "age"
                   ],

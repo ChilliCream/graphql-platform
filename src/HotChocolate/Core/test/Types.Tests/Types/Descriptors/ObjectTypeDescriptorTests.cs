@@ -211,8 +211,8 @@ public sealed class ObjectTypeDescriptorTests : DescriptorTestBase
         var exception = Assert.Throws<SchemaException>(Action);
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
-            "The object type `Foo` cannot be deprecated because "
-            + "`SchemaOptions.EnableObjectDeprecation` is not enabled.",
+            "The object type 'Foo' cannot be deprecated because "
+            + "'SchemaOptions.EnableObjectDeprecation' is not enabled.",
             error.Message);
     }
 

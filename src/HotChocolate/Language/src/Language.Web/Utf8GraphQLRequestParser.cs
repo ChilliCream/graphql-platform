@@ -223,7 +223,7 @@ public ref struct Utf8GraphQLRequestParser
                 if (reader.TokenType is not JsonTokenType.PropertyName)
                 {
                     throw new InvalidGraphQLRequestException(
-                        $"Unexpected token type {reader.TokenType}. Expected PropertyName.");
+                        $"Unexpected token type '{reader.TokenType}'. Expected PropertyName.");
                 }
 
                 if (reader.ValueTextEquals("query"u8))

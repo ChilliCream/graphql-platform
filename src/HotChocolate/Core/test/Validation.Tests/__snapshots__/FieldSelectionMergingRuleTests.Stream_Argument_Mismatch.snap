@@ -1,5 +1,5 @@
 {
-  "message": "Fields \u0060fields\u0060 conflict because they have differing stream directives. ",
+  "message": "Fields \u0027fields\u0027 conflict because they have differing stream directives. ",
   "locations": [
     {
       "line": 4,

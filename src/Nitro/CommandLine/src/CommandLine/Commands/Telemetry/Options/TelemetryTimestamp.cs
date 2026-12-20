@@ -113,5 +113,5 @@ internal static class TelemetryTimestamp
         => $"Option '{optionName}' cannot be more than 60 days in the past.";
 
     private static string InvalidValueMessage(string optionName, string value)
-        => $"Option '{optionName}' received an invalid value: {value}";
+        => $"Option '{optionName}' received an invalid value: '{value}'";
 }

@@ -1055,9 +1055,9 @@ public abstract class IntegrationTestBase : IAsyncDisposable
         Assert.Collection(
             listener.ValidationErrorLog,
             firstError =>
-                Assert.Equal("The field `doesNotExist1` does not exist on the type `Query`.", firstError.Message),
+                Assert.Equal("The field 'doesNotExist1' does not exist on the type 'Query'.", firstError.Message),
             secondError =>
-                Assert.Equal("The field `doesNotExist2` does not exist on the type `Query`.", secondError.Message));
+                Assert.Equal("The field 'doesNotExist2' does not exist on the type 'Query'.", secondError.Message));
     }
 
     [Fact]
@@ -1169,9 +1169,9 @@ public abstract class IntegrationTestBase : IAsyncDisposable
         Assert.Collection(
             listener.ValidationErrorLog,
             firstError =>
-                Assert.Equal("The field `doesNotExist1` does not exist on the type `Query`.", firstError.Message),
+                Assert.Equal("The field 'doesNotExist1' does not exist on the type 'Query'.", firstError.Message),
             secondError =>
-                Assert.Equal("The field `doesNotExist2` does not exist on the type `Query`.", secondError.Message));
+                Assert.Equal("The field 'doesNotExist2' does not exist on the type 'Query'.", secondError.Message));
     }
 
     [Fact]

@@ -62,8 +62,8 @@ public sealed class DocumentValidatorTests
                 + "is invalid for execution.",
                 t.Message),
             t => Assert.Equal(
-                "The field `color` does not exist "
-                + "on the type `Dog`.",
+                "The field 'color' does not exist "
+                + "on the type 'Dog'.",
                 t.Message));
     }
 
@@ -116,7 +116,7 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "The operation name `getName` is not unique.",
+                "The operation name 'getName' is not unique.",
                 t.Message));
     }
 
@@ -176,7 +176,7 @@ public sealed class DocumentValidatorTests
                 }
             """,
             t => Assert.Equal(
-                "The argument `nonNullBooleanArg` is required.",
+                "The argument 'nonNullBooleanArg' is required.",
                 t.Message));
     }
 
@@ -194,8 +194,8 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "The field `disallowedSecondRootFieldNonExisting` does not exist "
-                + "on the type `Subscription`.",
+                "The field 'disallowedSecondRootFieldNonExisting' does not exist "
+                + "on the type 'Subscription'.",
                 t.Message),
             t => Assert.Equal(
                 "Subscription operations must have exactly one root field.",
@@ -241,7 +241,7 @@ public sealed class DocumentValidatorTests
 
         // assert
         Assert.Equal(
-            "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+            "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
             Assert.Single(result.Errors).Message);
     }
 
@@ -315,12 +315,12 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "The field `meowVolume` does not exist "
-                + "on the type `Dog`.",
+                "The field 'meowVolume' does not exist "
+                + "on the type 'Dog'.",
                 t.Message),
             t => Assert.Equal(
-                "The field `kawVolume` does not exist "
-                + "on the type `Dog`.",
+                "The field 'kawVolume' does not exist "
+                + "on the type 'Dog'.",
                 t.Message));
     }
 
@@ -341,7 +341,7 @@ public sealed class DocumentValidatorTests
             """,
             t => Assert.Equal(
                 "The following variables were not used: "
-                + "atOtherHomes.",
+                + "'atOtherHomes'.",
                 t.Message));
     }
 
@@ -384,28 +384,28 @@ public sealed class DocumentValidatorTests
                 }
                 """,
             t => Assert.Equal(
-                "The type of variable `cat` is not an input type.",
+                "The type of variable 'cat' is not an input type.",
                 t.Message),
             t => Assert.Equal(
-                "The following variables were not used: cat.",
+                "The following variables were not used: 'cat'.",
                 t.Message),
             t => Assert.Equal(
-                "The type of variable `dog` is not an input type.",
+                "The type of variable 'dog' is not an input type.",
                 t.Message),
             t => Assert.Equal(
-                "The following variables were not used: dog.",
+                "The following variables were not used: 'dog'.",
                 t.Message),
             t => Assert.Equal(
-                "The type of variable `pets` is not an input type.",
+                "The type of variable 'pets' is not an input type.",
                 t.Message),
             t => Assert.Equal(
-                "The following variables were not used: pets.",
+                "The following variables were not used: 'pets'.",
                 t.Message),
             t => Assert.Equal(
-                "The type of variable `catOrDog` is not an input type.",
+                "The type of variable 'catOrDog' is not an input type.",
                 t.Message),
             t => Assert.Equal(
-                "The following variables were not used: catOrDog.",
+                "The following variables were not used: 'catOrDog'.",
                 t.Message));
     }
 
@@ -420,7 +420,7 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "The specified fragment `conflictingBecauseAlias` "
+                "The specified fragment 'conflictingBecauseAlias' "
                 + "is not used within the current document.",
                 t.Message));
     }
@@ -441,10 +441,10 @@ public sealed class DocumentValidatorTests
                 }
             """,
             t => Assert.Equal(
-                "The argument `command` does not exist.",
+                "The argument 'command' does not exist.",
                 t.Message),
             t => Assert.Equal(
-                "The argument `dogCommand` is required.",
+                "The argument 'dogCommand' is required.",
                 t.Message));
     }
 
@@ -464,7 +464,7 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "The specified fragment `nameFragment` "
+                "The specified fragment 'nameFragment' "
                 + "is not used within the current document.",
                 t.Message));
     }
@@ -491,7 +491,7 @@ public sealed class DocumentValidatorTests
                 }
             """,
             t => Assert.Equal(
-                "There are multiple fragments with the name `fragmentOne`.",
+                "There are multiple fragments with the name 'fragmentOne'.",
                 t.Message));
     }
 
@@ -509,7 +509,7 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "Field \"barkVolume\" must not have a selection since type \"Int\" has no "
+                "Field 'barkVolume' must not have a selection since type 'Int' has no "
                 + "subfields.",
                 t.Message));
     }
@@ -577,7 +577,7 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "The specified fragment `undefinedFragment` "
+                "The specified fragment 'undefinedFragment' "
                 + "does not exist.",
                 t.Message));
     }
@@ -623,7 +623,7 @@ public sealed class DocumentValidatorTests
             t =>
             {
                 Assert.Equal(
-                    "Unknown type `NotInSchema`.",
+                    "Unknown type 'NotInSchema'.",
                     t.Message);
             });
     }
@@ -642,7 +642,7 @@ public sealed class DocumentValidatorTests
             """,
             t => Assert.Equal(
                 "The specified input object field "
-                + "`favoriteCookieFlavor` does not exist.",
+                + "'favoriteCookieFlavor' does not exist.",
                 t.Message));
     }
 
@@ -659,7 +659,7 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "`name` is a required field and cannot be null.",
+                "'name' is a required field and cannot be null.",
                 t.Message));
     }
 
@@ -676,7 +676,7 @@ public sealed class DocumentValidatorTests
             }
             """,
             t =>
-                Assert.Equal("There can be only one input field named `name`.", t.Message));
+                Assert.Equal("There can be only one input field named 'name'.", t.Message));
     }
 
     [Fact]
@@ -691,7 +691,7 @@ public sealed class DocumentValidatorTests
             }
             """,
             t => Assert.Equal(
-                "The specified directive `foo` "
+                "The specified directive 'foo' "
                 + "is not supported by the current schema.",
                 t.Message));
     }

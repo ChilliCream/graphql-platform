@@ -34,7 +34,7 @@ internal sealed class LoginCommand : Command
         if (!console.IsInteractive)
         {
             throw new ExitException(
-                "`nitro login` requires an interactive console. "
+                "'nitro login' requires an interactive console. "
                 + $"Use '{OptionalApiKeyOption.OptionName}' to authenticate command invocations in non-interactive environments.");
         }
 
@@ -67,7 +67,7 @@ internal sealed class LoginCommand : Command
         {
             console.OkLine(loggedIn);
             console.MarkupLine(
-                $"{Glyphs.ExclamationMark.Space()}You do not have any workspaces. Run `nitro launch` and create one.");
+                $"{Glyphs.ExclamationMark.Space()}You do not have any workspaces. Run 'nitro launch' and create one.");
             return ExitCodes.Success;
         }
 

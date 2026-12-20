@@ -87,7 +87,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The argument `{0}` has no type. Specify the type with `.Argument(&quot;{0}&quot;, a.Type&lt;MyType&gt;())` to fix this issue..
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; has no type. Specify the type with &apos;.Argument(&quot;{0}&quot;, a.Type&lt;MyType&gt;())&apos; to fix this issue..
         /// </summary>
         internal static string Argument_TypeIsNull {
             get {
@@ -105,7 +105,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Argument `{0}` of non-null type `{1}` must not be null..
+        ///   Looks up a localized string similar to Argument &apos;{0}&apos; of non-null type &apos;{1}&apos; must not be null..
         /// </summary>
         internal static string ArgumentValueBuilder_NonNull {
             get {
@@ -285,7 +285,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The DataLoader `{0}` needs to be register with the dependency injection provider..
+        ///   Looks up a localized string similar to The DataLoader &apos;{0}&apos; needs to be registered with the dependency injection provider..
         /// </summary>
         internal static string DataLoaderResolverContextExtensions_CreateDataLoader_AbstractType {
             get {
@@ -294,7 +294,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to create DataLoader `{0}`..
+        ///   Looks up a localized string similar to Unable to create DataLoader &apos;{0}&apos;..
         /// </summary>
         internal static string DataLoaderResolverContextExtensions_CreateDataLoader_UnableToCreate {
             get {
@@ -366,7 +366,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The DataLoader `{0}` was not of the requested type `{1}`..
+        ///   Looks up a localized string similar to The DataLoader &apos;{0}&apos; was not of the requested type &apos;{1}&apos;..
         /// </summary>
         internal static string DefaultDataLoaderRegistry_GetOrRegister {
             get {
@@ -512,7 +512,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified directive `@{0}` is unique and cannot be added twice..
+        ///   Looks up a localized string similar to The specified directive &apos;@{0}&apos; is unique and cannot be added twice..
         /// </summary>
         internal static string DirectiveCollection_DirectiveIsUnique {
             get {
@@ -521,7 +521,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified directive `@{0}` is not allowed on the current location `{1}`..
+        ///   Looks up a localized string similar to The specified directive &apos;@{0}&apos; is not allowed on the current location &apos;{1}&apos;..
         /// </summary>
         internal static string DirectiveCollection_LocationNotAllowed {
             get {
@@ -530,7 +530,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The directive extension `extend directive @{0}` targets an undefined directive..
+        ///   Looks up a localized string similar to The directive extension &apos;extend directive @{0}&apos; targets an undefined directive..
         /// </summary>
         internal static string DirectiveExtension_UnknownTarget {
             get {
@@ -728,7 +728,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The `{0}` directive does not declare any location on which it is valid..
+        ///   Looks up a localized string similar to The &apos;{0}&apos; directive does not declare any location on which it is valid..
         /// </summary>
         internal static string DirectiveType_NoLocations {
             get {
@@ -737,7 +737,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Replace Middleware with `Use`..
+        ///   Looks up a localized string similar to Replace Middleware with &apos;Use&apos;..
         /// </summary>
         internal static string DirectiveType_ReplaceWithUse {
             get {
@@ -809,7 +809,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The enum type `{0}` has no values..
+        ///   Looks up a localized string similar to The enum type &apos;{0}&apos; has no values..
         /// </summary>
         internal static string EnumType_NoValues {
             get {
@@ -827,7 +827,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The enum value `{0}` of the enum type extension is not assignable with the target enum type..
+        ///   Looks up a localized string similar to The enum value &apos;{0}&apos; of the enum type extension is not assignable with the target enum type..
         /// </summary>
         internal static string EnumTypeExtension_ValueTypeInvalid {
             get {
@@ -854,7 +854,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The field `{0}` must only declare additional arguments to an implemented field that are nullable..
+        ///   Looks up a localized string similar to The field &apos;{0}&apos; must only declare additional arguments to an implemented field that are nullable..
         /// </summary>
         internal static string ErrorHelper_AdditionalArgumentNotNullable {
             get {
@@ -953,7 +953,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The argument `{0}` of the implemented field `{1}` must be defined. The field `{2}` must include an argument of the same name for every argument defined on the implemented field of the interface type `{3}`..
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; of the implemented field &apos;{1}&apos; must be defined. The field &apos;{2}&apos; must include an argument of the same name for every argument defined on the implemented field of the interface type &apos;{3}&apos;..
         /// </summary>
         internal static string ErrorHelper_ArgumentNotImplemented {
             get {
@@ -971,7 +971,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The argument `{0}` does not exist on the directive `{1}`..
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; does not exist on the directive &apos;{1}&apos;..
         /// </summary>
         internal static string ErrorHelper_DirectiveCollection_ArgumentDoesNotExist {
             get {
@@ -980,7 +980,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The argument `{0}` of directive `{1}` mustn&apos;t be null..
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; of directive &apos;{1}&apos; must not be null..
         /// </summary>
         internal static string ErrorHelper_DirectiveCollection_ArgumentNonNullViolation {
             get {
@@ -989,7 +989,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The directive arguments have invalid values: &apos;{0}&apos; at {1}..
+        ///   Looks up a localized string similar to The directive arguments have invalid values at &apos;{1}&apos;: {0}.
         /// </summary>
         internal static string ErrorHelper_DirectiveCollection_ArgumentValueTypeIsWrong {
             get {
@@ -1016,7 +1016,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The field `{0}` declares the data middleware `{1}` more than once..
+        ///   Looks up a localized string similar to The field &apos;{0}&apos; declares the data middleware {1} more than once..
         /// </summary>
         internal static string ErrorHelper_DuplicateDataMiddlewareDetected_Message {
             get {
@@ -1025,7 +1025,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The following {0}{1} `{2}` {3} declared multiple times on `{4}`..
+        ///   Looks up a localized string similar to The following {0}{1} {2} {3} declared multiple times on &apos;{4}&apos;..
         /// </summary>
         internal static string ErrorHelper_DuplicateFieldName_Message {
             get {
@@ -1043,7 +1043,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The field `{0}` must be implemented by {1} type `{2}`..
+        ///   Looks up a localized string similar to The field &apos;{0}&apos; must be implemented by {1} type &apos;{2}&apos;..
         /// </summary>
         internal static string ErrorHelper_FieldNotImplemented {
             get {
@@ -1151,7 +1151,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There is no object type implementing interface `{0}`..
+        ///   Looks up a localized string similar to There is no object type implementing interface &apos;{0}&apos;..
         /// </summary>
         internal static string ErrorHelper_InterfaceHasNoImplementation {
             get {
@@ -1160,7 +1160,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The named argument `{0}` on field `{1}` must accept the same type `{2}` (invariant) as that named argument on the interface `{3}`..
+        ///   Looks up a localized string similar to The named argument &apos;{0}&apos; on field &apos;{1}&apos; must accept the same type &apos;{2}&apos; (invariant) as that named argument on the interface &apos;{3}&apos;..
         /// </summary>
         internal static string ErrorHelper_InvalidArgumentType {
             get {
@@ -1169,7 +1169,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Interface field {0}.{1} is not deprecated, so implementation field {2}.{3} must not be deprecated..
+        ///   Looks up a localized string similar to Interface field &apos;{0}.{1}&apos; is not deprecated, so implementation field &apos;{2}.{3}&apos; must not be deprecated..
         /// </summary>
         internal static string ErrorHelper_InvalidFieldDeprecation {
             get {
@@ -1178,7 +1178,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Field `{0}` must return a type which is equal to or a subtype of (covariant) the return type `{1}` of the interface field..
+        ///   Looks up a localized string similar to Field &apos;{0}&apos; must return a type which is equal to or a subtype of (covariant) the return type &apos;{1}&apos; of the interface field..
         /// </summary>
         internal static string ErrorHelper_InvalidFieldType {
             get {
@@ -1187,7 +1187,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The type of `{0}` is the deprecated type `{1}`. Either deprecate the field or change its return type..
+        ///   Looks up a localized string similar to The type of &apos;{0}&apos; is the deprecated type &apos;{1}&apos;. Either deprecate the field or change its return type..
         /// </summary>
         internal static string ErrorHelper_InvalidObjectDeprecation {
             get {
@@ -1196,7 +1196,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The middleware pipeline order for the field `{0}` is invalid. Middleware order is important especially with data pipelines. The correct order of a data pipeline is as follows: UseDbContext -&gt; UsePaging -&gt; UseProjection -&gt; UseFiltering -&gt; UseSorting. You may omit any of these middleware or have other middleware in between but you need to abide by the overall order. Your order is: {1}..
+        ///   Looks up a localized string similar to The middleware pipeline order for the field &apos;{0}&apos; is invalid. Middleware order is important especially with data pipelines. The correct order of a data pipeline is as follows: UseDbContext -&gt; UsePaging -&gt; UseProjection -&gt; UseFiltering -&gt; UseSorting. You may omit any of these middleware or have other middleware in between but you need to abide by the overall order. Your order is: {1}..
         /// </summary>
         internal static string ErrorHelper_MiddlewareOrderInvalid {
             get {
@@ -1205,7 +1205,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The {0} type `{1}` has to at least define one field in order to be valid..
+        ///   Looks up a localized string similar to The {0} type &apos;{1}&apos; has to at least define one field in order to be valid..
         /// </summary>
         internal static string ErrorHelper_NeedsOneAtLeastField {
             get {
@@ -1214,7 +1214,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The node resolver `{0}` must specify exactly one argument..
+        ///   Looks up a localized string similar to The node resolver &apos;{0}&apos; must specify exactly one argument..
         /// </summary>
         internal static string ErrorHelper_NodeResolver_MustHaveExactlyOneIdArg {
             get {
@@ -1223,7 +1223,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The node resolver `{0}` must return an object type..
+        ///   Looks up a localized string similar to The node resolver &apos;{0}&apos; must return an object type..
         /// </summary>
         internal static string ErrorHelper_NodeResolver_MustReturnObject {
             get {
@@ -1232,7 +1232,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The type `{0}` implementing the node interface must expose an id field..
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; implementing the node interface must expose an id field..
         /// </summary>
         internal static string ErrorHelper_NodeResolver_NodeTypeHasNoId {
             get {
@@ -1241,7 +1241,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The type `{0}` implements the node interface but does not provide a node resolver for re-fetching..
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; implements the node interface but does not provide a node resolver for re-fetching..
         /// </summary>
         internal static string ErrorHelper_NodeResolverMissing {
             get {
@@ -1250,7 +1250,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The type {0} is invalid because the runtime type is a {1}. It is not supported to have type system members as runtime types..
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; is invalid because the runtime type is a &apos;{1}&apos;. It is not supported to have type system members as runtime types..
         /// </summary>
         internal static string ErrorHelper_NoSchemaTypesAllowedAsRuntimeType {
             get {
@@ -1268,7 +1268,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The field `{0}.{1}` has no resolver..
+        ///   Looks up a localized string similar to The field &apos;{0}.{1}&apos; has no resolver..
         /// </summary>
         internal static string ErrorHelper_ObjectField_HasNoResolver {
             get {
@@ -1277,7 +1277,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to infer or resolve the type of field {0}.{1}. Try to explicitly provide the type like the following: `descriptor.Field(&quot;field&quot;).Type&lt;List&lt;StringType&gt;&gt;()`..
+        ///   Looks up a localized string similar to Unable to infer or resolve the type of field &apos;{0}.{1}&apos;. Try to explicitly provide the type like the following: &apos;descriptor.Field(&quot;field&quot;).Type&lt;List&lt;StringType&gt;&gt;()&apos;..
         /// </summary>
         internal static string ErrorHelper_ObjectType_UnableToInferOrResolveType {
             get {
@@ -1286,7 +1286,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to OneOf Input Object `{0}` must only have nullable fields without default values. Edit your type and make the field{1} `{2}` nullable and remove any defaults..
+        ///   Looks up a localized string similar to OneOf Input Object &apos;{0}&apos; must only have nullable fields without default values. Edit your type and make the field{1} {2} nullable and remove any defaults..
         /// </summary>
         internal static string ErrorHelper_OneOfInputObjectMustHaveNullableFieldsWithoutDefaults {
             get {
@@ -1295,7 +1295,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There is no node resolver registered for type `{0}`..
+        ///   Looks up a localized string similar to There is no node resolver registered for type &apos;{0}&apos;..
         /// </summary>
         internal static string ErrorHelper_Relay_NoNodeResolver {
             get {
@@ -1304,7 +1304,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Required argument {0} cannot be deprecated..
+        ///   Looks up a localized string similar to Required argument &apos;{0}&apos; cannot be deprecated..
         /// </summary>
         internal static string ErrorHelper_RequiredArgumentCannotBeDeprecated {
             get {
@@ -1313,7 +1313,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Required input field {0} cannot be deprecated..
+        ///   Looks up a localized string similar to Required input field &apos;{0}&apos; cannot be deprecated..
         /// </summary>
         internal static string ErrorHelper_RequiredFieldCannotBeDeprecated {
             get {
@@ -1340,7 +1340,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Field names starting with `__` are reserved for the GraphQL specification..
+        ///   Looks up a localized string similar to Field names starting with &apos;__&apos; are reserved for the GraphQL specification..
         /// </summary>
         internal static string ErrorHelper_TwoUnderscoresNotAllowedField {
             get {
@@ -1349,7 +1349,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Argument names starting with `__` are reserved for the GraphQL specification..
+        ///   Looks up a localized string similar to Argument names starting with &apos;__&apos; are reserved for the GraphQL specification..
         /// </summary>
         internal static string ErrorHelper_TwoUnderscoresNotAllowedOnArgument {
             get {
@@ -1358,7 +1358,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Names starting with `__` are reserved for the GraphQL specification..
+        ///   Looks up a localized string similar to Names starting with &apos;__&apos; are reserved for the GraphQL specification..
         /// </summary>
         internal static string ErrorHelper_TwoUnderscoresNotAllowedOnDirectiveName {
             get {
@@ -1394,7 +1394,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified key `{0}` does not exist on `context.ContextData`..
+        ///   Looks up a localized string similar to The specified key &apos;{0}&apos; does not exist on &apos;context.ContextData&apos;..
         /// </summary>
         internal static string ExpressionHelper_GetGlobalStateWithDefault_NoDefaults {
             get {
@@ -1403,7 +1403,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified key `{0}` does not exist on `context.ScopedContextData`..
+        ///   Looks up a localized string similar to The specified key &apos;{0}&apos; does not exist on &apos;context.ScopedContextData&apos;..
         /// </summary>
         internal static string ExpressionHelper_GetScopedStateWithDefault_NoDefaultValue {
             get {
@@ -1448,7 +1448,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not parse the native value of input field `{0}`..
+        ///   Looks up a localized string similar to Could not parse the native value of input field &apos;{0}&apos;..
         /// </summary>
         internal static string FieldInitHelper_InvalidDefaultValue {
             get {
@@ -1457,7 +1457,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} `{1}` has no fields declared..
+        ///   Looks up a localized string similar to {0} &apos;{1}&apos; has no fields declared..
         /// </summary>
         internal static string FieldInitHelper_NoFields {
             get {
@@ -1538,7 +1538,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The input object `{0}` does not have any fields..
+        ///   Looks up a localized string similar to The input object &apos;{0}&apos; does not have any fields..
         /// </summary>
         internal static string InputObjectType_NoFields {
             get {
@@ -1565,7 +1565,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The input value of type `{0}` must not be null..
+        ///   Looks up a localized string similar to The input value of type &apos;{0}&apos; must not be null..
         /// </summary>
         internal static string InputTypeNonNullCheck_ValueIsNull {
             get {
@@ -1592,7 +1592,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The arguments of the interface field {0} from interface {1} and {2} do not match and are implemented by object type {3}..
+        ///   Looks up a localized string similar to The arguments of the interface field &apos;{0}&apos; from interface &apos;{1}&apos; and &apos;{2}&apos; do not match and are implemented by object type &apos;{3}&apos;..
         /// </summary>
         internal static string InterfaceImplRule_ArgumentsDoNotMatch {
             get {
@@ -1601,7 +1601,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Object type {0} does not implement all arguments of field {1} from interface {2}..
+        ///   Looks up a localized string similar to Object type &apos;{0}&apos; does not implement all arguments of field &apos;{1}&apos; from interface &apos;{2}&apos;..
         /// </summary>
         internal static string InterfaceImplRule_ArgumentsNotImpl {
             get {
@@ -1610,7 +1610,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Object type {0} does not implement the field {1} from interface {2}..
+        ///   Looks up a localized string similar to Object type &apos;{0}&apos; does not implement the field &apos;{1}&apos; from interface &apos;{2}&apos;..
         /// </summary>
         internal static string InterfaceImplRule_FieldNotImpl {
             get {
@@ -1619,7 +1619,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The return type of the interface field {0} from interface {1} and {2} do not match and are implemented by object type {3}..
+        ///   Looks up a localized string similar to The return types of the interface field &apos;{0}&apos; from interface &apos;{1}&apos; and &apos;{2}&apos; do not match and are implemented by object type &apos;{3}&apos;..
         /// </summary>
         internal static string InterfaceImplRule_FieldTypeInvalid {
             get {
@@ -1628,7 +1628,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The return type of the interface field {0} does not match the field declared by object type {1}..
+        ///   Looks up a localized string similar to The return type of the interface field &apos;{0}&apos; does not match the field declared by object type &apos;{1}&apos;..
         /// </summary>
         internal static string InterfaceImplRule_ReturnTypeInvalid {
             get {
@@ -1817,7 +1817,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The object type `{0}` cannot be deprecated because `SchemaOptions.EnableObjectDeprecation` is not enabled..
+        ///   Looks up a localized string similar to The object type &apos;{0}&apos; cannot be deprecated because &apos;SchemaOptions.EnableObjectDeprecation&apos; is not enabled..
         /// </summary>
         internal static string ObjectTypeDescriptor_Deprecated_NotEnabled {
             get {
@@ -1853,7 +1853,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The resolver type {0} cannot be used, a non-abstract type is required..
+        ///   Looks up a localized string similar to The resolver type &apos;{0}&apos; cannot be used, a non-abstract type is required..
         /// </summary>
         internal static string ObjectTypeDescriptor_ResolveWith_NonAbstract {
             get {
@@ -1934,7 +1934,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The member expression must specify a property or method that is public and that belongs to the type {0}.
+        ///   Looks up a localized string similar to The member expression must specify a property or method that is public and that belongs to the type &apos;{0}&apos;.
         /// </summary>
         internal static string Reflection_MemberMust_BeMethodOrProperty {
             get {
@@ -1952,7 +1952,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0}Type cannot parse the provided value. The value does not match the required regular expression pattern..
+        ///   Looks up a localized string similar to &apos;{0}Type&apos; cannot parse the provided value. The value does not match the required regular expression pattern..
         /// </summary>
         internal static string RegexType_InvalidFormat {
             get {
@@ -2060,7 +2060,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A directive type mustn&apos;t be one of the base classes `DirectiveType` or `DirectiveType&lt;T&gt;` but must be a type inheriting from `DirectiveType` or `DirectiveType&lt;T&gt;`..
+        ///   Looks up a localized string similar to A directive type must not be one of the base classes &apos;DirectiveType&apos; or &apos;DirectiveType&lt;T&gt;&apos; but must be a type inheriting from &apos;DirectiveType&apos; or &apos;DirectiveType&lt;T&gt;&apos;..
         /// </summary>
         internal static string ResolverCompiler_UnknownParameterType {
             get {
@@ -2069,7 +2069,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified key `{0}` does not exist on `context.ContextData`.
+        ///   Looks up a localized string similar to The specified key &apos;{0}&apos; does not exist on &apos;context.ContextData&apos;.
         /// </summary>
         internal static string ResolverContextExtensions_ContextData_KeyNotFound {
             get {
@@ -2078,7 +2078,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The field name mustn&apos;t be null, empty or consist only of white spaces..
+        ///   Looks up a localized string similar to The field name must not be null, empty or consist only of white spaces..
         /// </summary>
         internal static string ResolverContextExtensions_IsSelected_FieldNameEmpty {
             get {
@@ -2087,7 +2087,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified key `{0}` does not exist on `context.LocalContextData`.
+        ///   Looks up a localized string similar to The specified key &apos;{0}&apos; does not exist on &apos;context.LocalContextData&apos;.
         /// </summary>
         internal static string ResolverContextExtensions_LocalContextData_KeyNotFound {
             get {
@@ -2096,7 +2096,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified key `{0}` does not exist on `context.ScopedContextData`.
+        ///   Looks up a localized string similar to The specified key &apos;{0}&apos; does not exist on &apos;context.ScopedContextData&apos;.
         /// </summary>
         internal static string ResolverContextExtensions_ScopedContextData_KeyNotFound {
             get {
@@ -2123,7 +2123,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} cannot coerce the given literal of type `{1}` to a runtime value..
+        ///   Looks up a localized string similar to &apos;{0}&apos; cannot coerce the given literal of type &apos;{1}&apos; to a runtime value..
         /// </summary>
         internal static string Scalar_Cannot_CoerceInputLiteral {
             get {
@@ -2132,7 +2132,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} cannot coerce the given value JSON element of type `{1}` to a runtime value..
+        ///   Looks up a localized string similar to &apos;{0}&apos; cannot coerce the given value JSON element of type &apos;{1}&apos; to a runtime value..
         /// </summary>
         internal static string Scalar_Cannot_CoerceInputValue {
             get {
@@ -2141,7 +2141,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} cannot coerce the runtime value of type `{1}` into the result value format..
+        ///   Looks up a localized string similar to &apos;{0}&apos; cannot coerce the runtime value of type &apos;{1}&apos; into the result value format..
         /// </summary>
         internal static string Scalar_Cannot_CoerceOutputValue {
             get {
@@ -2150,7 +2150,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} cannot convert the runtime value of type `{1}` to a GraphQL literal. .
+        ///   Looks up a localized string similar to &apos;{0}&apos; cannot convert the runtime value of type &apos;{1}&apos; to a GraphQL literal. .
         /// </summary>
         internal static string Scalar_Cannot_ConvertValueToLiteral {
             get {
@@ -2159,7 +2159,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The runtime value `{0}` of the scalar `{1}` has an invalid format..
+        ///   Looks up a localized string similar to The runtime value &apos;{0}&apos; of the scalar &apos;{1}&apos; has an invalid format..
         /// </summary>
         internal static string Scalar_FormatIsInvalid {
             get {
@@ -2222,7 +2222,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The root type `{0}` has already been registered..
+        ///   Looks up a localized string similar to The root type &apos;{0}&apos; has already been registered..
         /// </summary>
         internal static string SchemaBuilder_AddRootType_TypeAlreadyRegistered {
             get {
@@ -2249,7 +2249,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The type `System.Object` cannot be implicitly bound to a schema type..
+        ///   Looks up a localized string similar to The type &apos;System.Object&apos; cannot be implicitly bound to a schema type..
         /// </summary>
         internal static string SchemaBuilder_BindRuntimeType_ObjectNotAllowed {
             get {
@@ -2321,7 +2321,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The given schema has to inherit from `Schema` in order to be initializable..
+        ///   Looks up a localized string similar to The given schema has to inherit from &apos;Schema&apos; in order to be initializable..
         /// </summary>
         internal static string SchemaBuilder_SchemaTypeInvalid {
             get {
@@ -2330,7 +2330,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified type `{0}` is a GraphQL schema type. AddEnumType&lt;T&gt; is a helper method to register a runtime type as GraphQL enum type. Use AddType&lt;T&gt; to register GraphQL schema types..
+        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; is a GraphQL schema type. AddEnumType&lt;T&gt; is a helper method to register a runtime type as GraphQL enum type. Use AddType&lt;T&gt; to register GraphQL schema types..
         /// </summary>
         internal static string SchemaBuilderExtensions_AddEnumType_TIsSchemaType {
             get {
@@ -2339,7 +2339,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified type `{0}` is a GraphQL schema type. AddInputObjectType&lt;T&gt; is a helper method to register a runtime type as GraphQL input object type. Use AddType&lt;T&gt; to register GraphQL schema types..
+        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; is a GraphQL schema type. AddInputObjectType&lt;T&gt; is a helper method to register a runtime type as GraphQL input object type. Use AddType&lt;T&gt; to register GraphQL schema types..
         /// </summary>
         internal static string SchemaBuilderExtensions_AddInputObjectType_TIsSchemaType {
             get {
@@ -2348,7 +2348,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified type `{0}` is a GraphQL schema type. AddInterfaceType&lt;T&gt; is a helper method to register a runtime type as GraphQL interface type. Use AddType&lt;T&gt; to register GraphQL schema types..
+        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; is a GraphQL schema type. AddInterfaceType&lt;T&gt; is a helper method to register a runtime type as GraphQL interface type. Use AddType&lt;T&gt; to register GraphQL schema types..
         /// </summary>
         internal static string SchemaBuilderExtensions_AddInterfaceType_TIsSchemaType {
             get {
@@ -2357,7 +2357,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified type `{0}` is a GraphQL schema type. AddObjectType&lt;T&gt; is a helper method to register a runtime type as GraphQL object type. Use AddType&lt;T&gt; to register GraphQL schema types..
+        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; is a GraphQL schema type. AddObjectType&lt;T&gt; is a helper method to register a runtime type as GraphQL object type. Use AddType&lt;T&gt; to register GraphQL schema types..
         /// </summary>
         internal static string SchemaBuilderExtensions_AddObjectType_TIsSchemaType {
             get {
@@ -2393,7 +2393,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified type `{0}` is a GraphQL schema type. AddUnionType&lt;T&gt; is a helper method to register a runtime type as GraphQL union type. Use AddType&lt;T&gt; to register GraphQL schema types..
+        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; is a GraphQL schema type. AddUnionType&lt;T&gt; is a helper method to register a runtime type as GraphQL union type. Use AddType&lt;T&gt; to register GraphQL schema types..
         /// </summary>
         internal static string SchemaBuilderExtensions_AddUnionType_TIsSchemaType {
             get {
@@ -2402,7 +2402,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A directive type mustn&apos;t be one of the base classes `DirectiveType` or `DirectiveType&lt;T&gt;` but must be a type inheriting from `DirectiveType` or `DirectiveType&lt;T&gt;`..
+        ///   Looks up a localized string similar to A directive type must not be one of the base classes &apos;DirectiveType&apos; or &apos;DirectiveType&lt;T&gt;&apos; but must be a type inheriting from &apos;DirectiveType&apos; or &apos;DirectiveType&lt;T&gt;&apos;..
         /// </summary>
         internal static string SchemaBuilderExtensions_DirectiveTypeIsBaseType {
             get {
@@ -2411,7 +2411,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A directive type must inherit from `DirectiveType` or `DirectiveType&lt;T&gt;`..
+        ///   Looks up a localized string similar to A directive type must inherit from &apos;DirectiveType&apos; or &apos;DirectiveType&lt;T&gt;&apos;..
         /// </summary>
         internal static string SchemaBuilderExtensions_MustBeDirectiveType {
             get {
@@ -2420,7 +2420,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to For more details look at the `Errors` property..
+        ///   Looks up a localized string similar to For more details look at the &apos;Errors&apos; property..
         /// </summary>
         internal static string SchemaException_ErrorSummaryText {
             get {
@@ -2465,7 +2465,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified type `{0}` does not exist or is not of the specified kind `{1}`..
+        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; does not exist or is not of the specified kind &apos;{1}&apos;..
         /// </summary>
         internal static string SchemaTypes_GetType_DoesNotExist {
             get {
@@ -2564,7 +2564,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The `{0}` cannot be null or empty..
+        ///   Looks up a localized string similar to The &apos;{0}&apos; cannot be null or empty..
         /// </summary>
         internal static string String_Argument_NullOrEmpty {
             get {
@@ -2600,7 +2600,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Convention of type {0} in scope {1} could not be created.
+        ///   Looks up a localized string similar to Convention of type &apos;{0}&apos; in scope &apos;{1}&apos; could not be created.
         /// </summary>
         internal static string ThrowHelper_Convention_ConventionCouldNotBeCreated {
             get {
@@ -2609,7 +2609,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There are two conventions registered for {0} in scope {1}. Only one convention is allowed. Use convention extensions if additional configuration is needed. Colliding conventions are {2} and {3}.
+        ///   Looks up a localized string similar to There are two conventions registered for &apos;{0}&apos; in scope &apos;{1}&apos;. Only one convention is allowed. Use convention extensions if additional configuration is needed. Colliding conventions are &apos;{2}&apos; and &apos;{3}&apos;.
         /// </summary>
         internal static string ThrowHelper_Convention_TwoConventionsRegisteredForScope {
             get {
@@ -2618,7 +2618,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to create a convention instance from {0}..
+        ///   Looks up a localized string similar to Unable to create a convention instance from &apos;{0}&apos;..
         /// </summary>
         internal static string ThrowHelper_Convention_UnableToCreateConvention {
             get {
@@ -2627,7 +2627,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided type {0} is not a dataloader.
+        ///   Looks up a localized string similar to The provided type &apos;{0}&apos; is not a dataloader.
         /// </summary>
         internal static string ThrowHelper_DataLoader_InvalidType {
             get {
@@ -2636,7 +2636,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The event message is of the type `{0}` and cannot be casted to `{1}.`.
+        ///   Looks up a localized string similar to The event message is of the type &apos;{0}&apos; and cannot be cast to &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_EventMessage_InvalidCast {
             get {
@@ -2663,7 +2663,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The shape of the enum {0} is not known.
+        ///   Looks up a localized string similar to The shape of the enum &apos;{0}&apos; is not known.
         /// </summary>
         internal static string ThrowHelper_Flags_Enum_Shape_Unknown {
             get {
@@ -2672,7 +2672,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to One of the values of {0} does not have a valid name: {1}.
+        ///   Looks up a localized string similar to One of the values of &apos;{0}&apos; does not have a valid name: &apos;{1}&apos;.
         /// </summary>
         internal static string ThrowHelper_Flags_IllegalFlagEnumName {
             get {
@@ -2681,7 +2681,16 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Flags need to have at least one selection. Type: {0}.
+        ///   Looks up a localized string similar to One of the values of &apos;{0}&apos; does not have a valid name: value is null.
+        /// </summary>
+        internal static string ThrowHelper_Flags_IllegalFlagEnumNameIsNull {
+            get {
+                return ResourceManager.GetString("ThrowHelper_Flags_IllegalFlagEnumNameIsNull", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Flags need to have at least one selection. Type: &apos;{0}&apos;.
         /// </summary>
         internal static string ThrowHelper_Flags_Parser_NoSelection {
             get {
@@ -2690,7 +2699,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The value {0} is not known for type {1}.
+        ///   Looks up a localized string similar to The value &apos;{0}&apos; is not known for type &apos;{1}&apos;.
         /// </summary>
         internal static string ThrowHelper_Flags_Parser_UnknownSelection {
             get {
@@ -2699,7 +2708,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The type `{0}` does mot expect `{1}`..
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; does not expect &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_FormatResultLeaf_InvalidSyntaxKind {
             get {
@@ -2708,7 +2717,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The list result value of {0} must implement IList but is of the type {1}..
+        ///   Looks up a localized string similar to The list result value of &apos;{0}&apos; must implement IList but is of the type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_FormatResultList_InvalidObjectKind {
             get {
@@ -2717,7 +2726,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The input object `{1}` must to be of type `{2}` or serialized as `IReadOnlyDictionary&lt;string. object?&gt;` but not as `{0}`..
+        ///   Looks up a localized string similar to The input object &apos;{1}&apos; must be of type &apos;{2}&apos; or serialized as &apos;IReadOnlyDictionary&lt;string, object?&gt;&apos; but not as &apos;{0}&apos;..
         /// </summary>
         internal static string ThrowHelper_FormatResultObject_InvalidObjectKind {
             get {
@@ -2726,7 +2735,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The list runtime value of {0} must implement IEnumerable or IList but is of the type {1}..
+        ///   Looks up a localized string similar to The list runtime value of &apos;{0}&apos; must implement IEnumerable or IList but is of the type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_FormatValueList_InvalidObjectKind {
             get {
@@ -2735,7 +2744,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified type `{0}` is expected to be an input type..
+        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; is expected to be an input type..
         /// </summary>
         internal static string ThrowHelper_InputTypeExpected_Message {
             get {
@@ -2744,7 +2753,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The fields `{0}` do not exist on the type `{1}`..
+        ///   Looks up a localized string similar to The fields {0} do not exist on the type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_InvalidInputFieldNames {
             get {
@@ -2753,7 +2762,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The field `{0}` does not exist on the type `{1}`..
+        ///   Looks up a localized string similar to The field &apos;{0}&apos; does not exist on the type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_InvalidInputFieldNames_Single {
             get {
@@ -2762,7 +2771,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The value provided for `{0}` is not in a valid format..
+        ///   Looks up a localized string similar to The value provided for &apos;{0}&apos; is not in a valid format..
         /// </summary>
         internal static string ThrowHelper_InvalidTypeConversion {
             get {
@@ -2771,7 +2780,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The {0}-directive is missing the if-argument..
+        ///   Looks up a localized string similar to The &apos;{0}&apos;-directive is missing the if-argument..
         /// </summary>
         internal static string ThrowHelper_MissingDirectiveIfArgument {
             get {
@@ -2780,7 +2789,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Mutation conventions infer the error name from the mutation. In this case the error union was inferred from the mutation `{0}` as `{1}`, but the type initialization encountered another object with the name `{1}`. Either rename the error object or specify a naming exception for this particular mutation. You can do that by using the `UseMutationConventionAttribute` for instance..
+        ///   Looks up a localized string similar to Mutation conventions infer the error name from the mutation. In this case the error union was inferred from the mutation &apos;{0}&apos; as &apos;{1}&apos;, but the type initialization encountered another object with the name &apos;{1}&apos;. Either rename the error object or specify a naming exception for this particular mutation. You can do that by using the &apos;UseMutationConventionAttribute&apos; for instance..
         /// </summary>
         internal static string ThrowHelper_MutationDuplicateErrorName {
             get {
@@ -2789,7 +2798,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified id field `{0}` does not exist on `{1}`..
+        ///   Looks up a localized string similar to The specified id field &apos;{0}&apos; does not exist on &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_NodeAttribute_IdFieldNotFound {
             get {
@@ -2825,7 +2834,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to `null` was set to the field `{0}`of the OneOf Input Object `{1}`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null..
+        ///   Looks up a localized string similar to &apos;null&apos; was set to the field &apos;{0}&apos; of the OneOf Input Object &apos;{1}&apos;. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null..
         /// </summary>
         internal static string ThrowHelper_OneOfFieldIsNull {
             get {
@@ -2834,7 +2843,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to More than one field of the OneOf Input Object `{0}` is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null..
+        ///   Looks up a localized string similar to More than one field of the OneOf Input Object &apos;{0}&apos; is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null..
         /// </summary>
         internal static string ThrowHelper_OneOfMoreThanOneFieldSet {
             get {
@@ -2843,7 +2852,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The OneOf Input Objects `{0}` require that exactly one field must be supplied and that field must not be `null`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null..
+        ///   Looks up a localized string similar to The OneOf Input Objects &apos;{0}&apos; require that exactly one field must be supplied and that field must not be &apos;null&apos;. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null..
         /// </summary>
         internal static string ThrowHelper_OneOfNoFieldSet {
             get {
@@ -2852,7 +2861,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified type `{0}` is expected to be an output type..
+        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; is expected to be an output type..
         /// </summary>
         internal static string ThrowHelper_OutputTypeExpected_Message {
             get {
@@ -2861,7 +2870,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The syntax node `{0}` is incompatible with the type `{1}`..
+        ///   Looks up a localized string similar to The syntax node &apos;{0}&apos; is incompatible with the type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_ParseInputObject_InvalidSyntaxKind {
             get {
@@ -2888,7 +2897,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The item syntax node for a nested list must be `ListValue` but the parser found `{0}`..
+        ///   Looks up a localized string similar to The item syntax node for a nested list must be &apos;ListValue&apos; but the parser found &apos;{0}&apos;..
         /// </summary>
         internal static string ThrowHelper_ParseNestedList_InvalidSyntaxKind {
             get {
@@ -2897,7 +2906,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to resolve type from field `{0}`..
+        ///   Looks up a localized string similar to Unable to resolve type from field &apos;{0}&apos;..
         /// </summary>
         internal static string ThrowHelper_RelayIdFieldHelpers_NoFieldType {
             get {
@@ -2906,7 +2915,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The required input field `{0}` is missing..
+        ///   Looks up a localized string similar to The required input field &apos;{0}&apos; is missing..
         /// </summary>
         internal static string ThrowHelper_RequiredInputFieldIsMissing {
             get {
@@ -2915,7 +2924,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Argument `{0}` was not found on directive `@{1}`..
+        ///   Looks up a localized string similar to Argument &apos;{0}&apos; was not found on directive &apos;@{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_Schema_GetMember_DirectiveArgumentNotFound {
             get {
@@ -2924,7 +2933,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Directive `@{0}` not found..
+        ///   Looks up a localized string similar to Directive &apos;@{0}&apos; not found..
         /// </summary>
         internal static string ThrowHelper_Schema_GetMember_DirectiveNotFound {
             get {
@@ -2933,7 +2942,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Enum value `{0}` was not found on type `{1}`..
+        ///   Looks up a localized string similar to Enum value &apos;{0}&apos; was not found on type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_Schema_GetMember_EnumValueNotFound {
             get {
@@ -2942,7 +2951,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Argument `{0}` was not found on field `{1}.{2}`..
+        ///   Looks up a localized string similar to Argument &apos;{0}&apos; was not found on field &apos;{1}.{2}&apos;..
         /// </summary>
         internal static string ThrowHelper_Schema_GetMember_FieldArgNotFound {
             get {
@@ -2951,7 +2960,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Field `{0}` was not found on type `{1}`..
+        ///   Looks up a localized string similar to Field &apos;{0}&apos; was not found on type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_Schema_GetMember_FieldNotFound {
             get {
@@ -2960,7 +2969,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Input field `{0}` was not found on type `{1}`..
+        ///   Looks up a localized string similar to Input field &apos;{0}&apos; was not found on type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_Schema_GetMember_InputFieldNotFound {
             get {
@@ -2969,7 +2978,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The coordinate `{0}` is invalid for the type `{1}`..
+        ///   Looks up a localized string similar to The coordinate &apos;{0}&apos; is invalid for the type &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_Schema_GetMember_InvalidCoordinate {
             get {
@@ -2978,7 +2987,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A type with the name `{0}` was not found..
+        ///   Looks up a localized string similar to A type with the name &apos;{0}&apos; was not found..
         /// </summary>
         internal static string ThrowHelper_Schema_GetMember_TypeNotFound {
             get {
@@ -2987,7 +2996,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You need to specify the message type on {0}.{1}. (SubscribeAttribute).
+        ///   Looks up a localized string similar to You need to specify the message type on &apos;{0}.{1}&apos;. (SubscribeAttribute).
         /// </summary>
         internal static string ThrowHelper_SubscribeAttribute_MessageTypeUnspecified {
             get {
@@ -2996,7 +3005,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to find the subscribe resolver `{2}` defined on {0}.{1}. The subscribe resolver bust be a method that is public, non-static and on the same type as the resolver. (SubscribeAttribute).
+        ///   Looks up a localized string similar to Unable to find the subscribe resolver &apos;{2}&apos; defined on &apos;{0}.{1}&apos;. The subscribe resolver must be a method that is public, non-static and on the same type as the resolver. (SubscribeAttribute).
         /// </summary>
         internal static string ThrowHelper_SubscribeAttribute_SubscribeResolverNotFound {
             get {
@@ -3005,7 +3014,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You need to specify the topic type on {0}.{1}. (SubscribeAttribute).
+        ///   Looks up a localized string similar to You need to specify the topic type on &apos;{0}.{1}&apos;. (SubscribeAttribute).
         /// </summary>
         internal static string ThrowHelper_SubscribeAttribute_TopicTypeUnspecified {
             get {
@@ -3014,7 +3023,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The topic resolved from the arguments of `{0}` is the topic of another subscription field..
+        ///   Looks up a localized string similar to The topic resolved from the arguments of &apos;{0}&apos; is the topic of another subscription field..
         /// </summary>
         internal static string ThrowHelper_SubscribeResolver_TopicOfOtherField {
             get {
@@ -3023,7 +3032,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to resolve type reference `{0}`..
+        ///   Looks up a localized string similar to Unable to resolve type reference &apos;{0}&apos;..
         /// </summary>
         internal static string ThrowHelper_TypeCompletionContext_UnableToResolveType {
             get {
@@ -3032,7 +3041,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to create instance of type `{0}`..
+        ///   Looks up a localized string similar to Unable to create instance of type &apos;{0}&apos;..
         /// </summary>
         internal static string ThrowHelper_TypeRegistrar_CreateInstanceFailed {
             get {
@@ -3070,7 +3079,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The configuration delegate mustn&apos;t be null..
+        ///   Looks up a localized string similar to The configuration delegate must not be null..
         /// </summary>
         internal static string TypeConfiguration_ConfigureIsNull {
             get {
@@ -3079,7 +3088,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Definition mustn&apos;t be null..
+        ///   Looks up a localized string similar to Definition must not be null..
         /// </summary>
         internal static string TypeConfiguration_DefinitionIsNull {
             get {
@@ -3088,7 +3097,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to convert type from `{0}` to `{1}`.
+        ///   Looks up a localized string similar to Unable to convert type from &apos;{0}&apos; to &apos;{1}&apos;.
         /// </summary>
         internal static string TypeConversion_ConvertNotSupported {
             get {
@@ -3133,7 +3142,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The given type is not a {0}..
+        ///   Looks up a localized string similar to The given type is not a &apos;{0}&apos;..
         /// </summary>
         internal static string TypeExtensions_TypeIsNotOfT {
             get {
@@ -3160,7 +3169,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to resolve dependencies {1} for type `{0}`..
+        ///   Looks up a localized string similar to Unable to resolve dependencies {1} for type &apos;{0}&apos;..
         /// </summary>
         internal static string TypeInitializer_CannotResolveDependency {
             get {
@@ -3169,7 +3178,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The name `{0}` was already registered by another type..
+        ///   Looks up a localized string similar to The name &apos;{0}&apos; was already registered by another type..
         /// </summary>
         internal static string TypeInitializer_CompleteName_Duplicate {
             get {
@@ -3178,7 +3187,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The kind of the extension does not match the kind of the type `{0}`..
+        ///   Looks up a localized string similar to The kind of the extension does not match the kind of the type &apos;{0}&apos;..
         /// </summary>
         internal static string TypeInitializer_Merge_KindDoesNotMatch {
             get {
@@ -3295,7 +3304,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to infer or resolve a schema type from the type reference `{0}`..
+        ///   Looks up a localized string similar to Unable to infer or resolve a schema type from the type reference &apos;{0}&apos;..
         /// </summary>
         internal static string TypeRegistrar_TypesInconsistent {
             get {
@@ -3341,7 +3350,7 @@ namespace HotChocolate.Properties {
         
         /// <summary>
         ///   Looks up a localized string similar to The type name was not completed correctly and is still empty. Type names are not allowed to remain empty after name completion was executed.
-        ///Type: `{0}`.
+        ///Type: &apos;{0}&apos;.
         /// </summary>
         internal static string TypeSystemObjectBase_NameIsNull {
             get {
@@ -3440,7 +3449,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unknown format. Guid supports the following format chars: {{ `N`, `D`, `B`, `P` }}.
+        ///   Looks up a localized string similar to Unknown format. Guid supports the following format chars: {{ &apos;N&apos;, &apos;D&apos;, &apos;B&apos;, &apos;P&apos; }}.
         /// https://docs.microsoft.com/en-us/dotnet/api/system.buffers.text.utf8parser.tryparse?view=netcore-3.1#System_Buffers_Text_Utf8Parser_TryParse_System_ReadOnlySpan_System_Byte__System_Guid__System_Int32__System_Char.
         /// </summary>
         internal static string UuidType_FormatUnknown {
@@ -3450,7 +3459,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Variable `{0}` of type `{1}` must be an input type..
+        ///   Looks up a localized string similar to Variable &apos;{0}&apos; of type &apos;{1}&apos; must be an input type..
         /// </summary>
         internal static string VariableValueBuilder_InputType {
             get {
@@ -3459,7 +3468,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Variable `{0}` got invalid value..
+        ///   Looks up a localized string similar to Variable &apos;{0}&apos; got invalid value..
         /// </summary>
         internal static string VariableValueBuilder_InvalidValue {
             get {
@@ -3477,7 +3486,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Variable `{0}` of type `{1}` must not be null..
+        ///   Looks up a localized string similar to Variable &apos;{0}&apos; of type &apos;{1}&apos; must not be null..
         /// </summary>
         internal static string VariableValueBuilder_NonNull {
             get {
@@ -3486,7 +3495,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Detected non-null violation in variable `{0}`..
+        ///   Looks up a localized string similar to Detected non-null violation in variable &apos;{0}&apos;..
         /// </summary>
         internal static string VariableValueBuilder_NonNull_In_Graph {
             get {
@@ -3495,7 +3504,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Variable name mustn&apos;t be null or empty..
+        ///   Looks up a localized string similar to Variable name must not be null or empty..
         /// </summary>
         internal static string VariableValueBuilder_VarNameEmpty {
             get {
@@ -3504,7 +3513,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} requires a KeyValuePair&lt;TKey, TValue&gt; runtime type..
+        ///   Looks up a localized string similar to &apos;{0}&apos; requires a KeyValuePair&lt;TKey, TValue&gt; runtime type..
         /// </summary>
         internal static string ThrowHelper_KeyValuePairType_InvalidRuntimeType {
             get {

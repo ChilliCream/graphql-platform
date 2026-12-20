@@ -94,7 +94,7 @@ namespace Microsoft.Extensions.DependencyInjection
     "WarningLevel": 0,
     "Location": ": (4,14)-(4,32)",
     "MessageFormat": "Message type '{0}' has multiple handlers: {1}",
-    "Message": "Message type 'global::TestApp.CreateOrderCommand' has multiple handlers: global::TestApp.CreateOrderHandlerA, global::TestApp.CreateOrderHandlerB",
+    "Message": "Message type 'global::TestApp.CreateOrderCommand' has multiple handlers: 'global::TestApp.CreateOrderHandlerA', 'global::TestApp.CreateOrderHandlerB'",
     "Category": "Mediator",
     "CustomTags": []
   }

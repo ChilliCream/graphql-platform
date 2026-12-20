@@ -1,5 +1,5 @@
 {
-  "message": "Unknown type \u0060NotInSchema\u0060.",
+  "message": "Unknown type \u0027NotInSchema\u0027.",
   "locations": [
     {
       "line": 8,

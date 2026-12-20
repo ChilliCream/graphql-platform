@@ -36,11 +36,11 @@ public sealed class FieldMustBeDefinedRuleTests()
         // assert
         Assert.Collection(context.Errors,
             t => Assert.Equal(
-                "The field `meowVolume` does not exist "
-                + "on the type `Dog`.", t.Message),
+                "The field 'meowVolume' does not exist "
+                + "on the type 'Dog'.", t.Message),
             t => Assert.Equal(
-                "The field `kawVolume` does not exist "
-                + "on the type `Dog`.", t.Message));
+                "The field 'kawVolume' does not exist "
+                + "on the type 'Dog'.", t.Message));
         var snapshot = new Snapshot();
 
         foreach (var error in context.Errors)
@@ -100,8 +100,8 @@ public sealed class FieldMustBeDefinedRuleTests()
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "The field `nickname` does not exist "
-            + "on the type `Pet`.",
+            "The field 'nickname' does not exist "
+            + "on the type 'Pet'.",
             error.Message);
         context.Errors[0].MatchSnapshot();
     }

@@ -552,7 +552,7 @@ public partial class SchemaBuilder
             {
                 throw SchemaErrorBuilder.New()
                     .SetMessage(
-                        "Cannot register `{0}` as {1} type as it is not an object type. `{0}` is of type `{2}`.",
+                        "Cannot register '{0}' as {1} type as it is not an object type. '{0}' is of type '{2}'.",
                         namedType.Name,
                         operation,
                         namedType.GetType().FullName)

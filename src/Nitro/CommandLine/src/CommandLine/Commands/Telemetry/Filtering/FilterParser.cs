@@ -29,7 +29,7 @@ internal static class FilterParser
             if (Peek().Kind != FilterTokenKind.End)
             {
                 var token = Peek();
-                throw ThrowHelper.InvalidFilterSyntax($"Expected whitespace but \"{token.Text}\" found", token.Start);
+                throw ThrowHelper.InvalidFilterSyntax($"Expected whitespace but '{token.Text}' found", token.Start);
             }
 
             return node;
@@ -86,7 +86,7 @@ internal static class FilterParser
                 var next = Peek();
                 if (next.Start == children[^1].End)
                 {
-                    throw ThrowHelper.InvalidFilterSyntax($"Expected whitespace but \"{next.Text}\" found", next.Start);
+                    throw ThrowHelper.InvalidFilterSyntax($"Expected whitespace but '{next.Text}' found", next.Start);
                 }
 
                 children.Add(ParseUnary());

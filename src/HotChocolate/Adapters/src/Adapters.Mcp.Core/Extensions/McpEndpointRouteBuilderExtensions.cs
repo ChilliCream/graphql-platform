@@ -17,7 +17,7 @@ public static class McpEndpointRouteBuilderExtensions
         string? schemaName = null)
     {
         var manager = endpoints.ServiceProvider.GetService<McpManager>()
-            ?? throw new InvalidOperationException("Call `AddMcp()` when configuring the GraphQL server.");
+            ?? throw new InvalidOperationException("Call 'AddMcp()' when configuring the GraphQL server.");
 
         TryResolveSchemaName(manager, ref schemaName);
         schemaName ??= ISchemaDefinition.DefaultName;

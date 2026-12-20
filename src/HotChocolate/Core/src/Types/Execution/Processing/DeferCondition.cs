@@ -14,7 +14,8 @@ internal readonly struct DeferCondition(string? ifVariableName) : IEquatable<Def
         {
             if (!variableValues.TryGetValue<BooleanValueNode>(ifVariableName, out var value))
             {
-                throw new InvalidOperationException($"The variable {ifVariableName} has an invalid value.");
+                throw new InvalidOperationException(
+                    $"The variable '{ifVariableName}' has an invalid value.");
             }
 
             if (!value.Value)

@@ -112,7 +112,7 @@ public sealed class CoreIntegrationTests : IntegrationTestBase
 
         // assert
         Assert.Equal(
-            "Call `AddMcp()` when configuring the GraphQL server.",
+            "Call 'AddMcp()' when configuring the GraphQL server.",
             exception.Message);
     }
 

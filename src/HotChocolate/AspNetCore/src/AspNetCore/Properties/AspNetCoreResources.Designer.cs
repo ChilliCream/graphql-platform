@@ -132,7 +132,7 @@ namespace HotChocolate.AspNetCore.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to parse the accept header value `{0}`..
+        ///   Looks up a localized string similar to Unable to parse the accept header value &apos;{0}&apos;..
         /// </summary>
         internal static string ErrorHelper_InvalidAcceptMediaType {
             get {
@@ -168,7 +168,7 @@ namespace HotChocolate.AspNetCore.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to None of the `Accept` header values is supported..
+        ///   Looks up a localized string similar to None of the &apos;Accept&apos; header values is supported..
         /// </summary>
         internal static string ErrorHelper_NoSupportedAcceptMediaType {
             get {
@@ -195,7 +195,7 @@ namespace HotChocolate.AspNetCore.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The type `{0}` does not exist..
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; does not exist..
         /// </summary>
         internal static string ErrorHelper_TypeNotFound {
             get {
@@ -267,7 +267,7 @@ namespace HotChocolate.AspNetCore.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified response content-type `{0}` is not supported..
+        ///   Looks up a localized string similar to The specified response content-type &apos;{0}&apos; is not supported..
         /// </summary>
         internal static string ThrowHelper_Formatter_ResponseContentTypeNotSupported {
             get {
@@ -312,7 +312,7 @@ namespace HotChocolate.AspNetCore.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid JSON in the `map` multipart field; Expected type of Dictionary&lt;string, string[]&gt;..
+        ///   Looks up a localized string similar to Invalid JSON in the &apos;map&apos; multipart field; Expected type of Dictionary&lt;string, string[]&gt;..
         /// </summary>
         internal static string ThrowHelper_HttpMultipartMiddleware_InvalidMapJson {
             get {
@@ -321,7 +321,7 @@ namespace HotChocolate.AspNetCore.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid variable path `{0}` in `map`..
+        ///   Looks up a localized string similar to Invalid variable path &apos;{0}&apos; in &apos;map&apos;..
         /// </summary>
         internal static string ThrowHelper_HttpMultipartMiddleware_InvalidPath {
             get {
@@ -330,7 +330,7 @@ namespace HotChocolate.AspNetCore.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to No `map` specified..
+        ///   Looks up a localized string similar to No &apos;map&apos; specified..
         /// </summary>
         internal static string ThrowHelper_HttpMultipartMiddleware_MapNotSpecified {
             get {
@@ -357,7 +357,7 @@ namespace HotChocolate.AspNetCore.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The variable path must start with `variables`..
+        ///   Looks up a localized string similar to The variable path must start with &apos;variables&apos;..
         /// </summary>
         internal static string ThrowHelper_HttpMultipartMiddleware_PathMustStartWithVariable {
             get {

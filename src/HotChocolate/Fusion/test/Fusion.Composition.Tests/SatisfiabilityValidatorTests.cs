@@ -4411,7 +4411,7 @@ public sealed class SatisfiabilityValidatorTests
                           Unable to satisfy the requirement '{ description }' on field 'A:Product.sku<String>'.
                             Unable to satisfy the requirement 'description'.
                               Unable to access the required field 'Product.description' on path 'A:Query.productById<Product>'.
-                                Cycle detected in requirement: B:Product.description<String> -> A:Product.sku<String> -> B:Product.description<String>.
+                                Cycle detected in requirement: 'B:Product.description<String> -> A:Product.sku<String> -> B:Product.description<String>'.
 
             Unable to access the field 'Product.description' on path 'A:Query.productById<Product>'.
               Unable to satisfy the requirement '{ sku }' on field 'B:Product.description<String>'.
@@ -4423,7 +4423,7 @@ public sealed class SatisfiabilityValidatorTests
                           Unable to satisfy the requirement '{ sku }' on field 'B:Product.description<String>'.
                             Unable to satisfy the requirement 'sku'.
                               Unable to access the required field 'Product.sku' on path 'A:Query.productById<Product>'.
-                                Cycle detected in requirement: A:Product.sku<String> -> B:Product.description<String> -> A:Product.sku<String>.
+                                Cycle detected in requirement: 'A:Product.sku<String> -> B:Product.description<String> -> A:Product.sku<String>'.
 
             Unable to access the field 'Product.sku' on path 'B:Query.productById<Product>'.
               Unable to satisfy the requirement '{ description }' on field 'A:Product.sku<String>'.
@@ -4435,7 +4435,7 @@ public sealed class SatisfiabilityValidatorTests
                           Unable to satisfy the requirement '{ description }' on field 'A:Product.sku<String>'.
                             Unable to satisfy the requirement 'description'.
                               Unable to access the required field 'Product.description' on path 'B:Query.productById<Product>'.
-                                Cycle detected in requirement: B:Product.description<String> -> A:Product.sku<String> -> B:Product.description<String>.
+                                Cycle detected in requirement: 'B:Product.description<String> -> A:Product.sku<String> -> B:Product.description<String>'.
 
             Unable to access the field 'Product.description' on path 'B:Query.productById<Product>'.
               Unable to satisfy the requirement '{ sku }' on field 'B:Product.description<String>'.
@@ -4447,7 +4447,7 @@ public sealed class SatisfiabilityValidatorTests
                           Unable to satisfy the requirement '{ sku }' on field 'B:Product.description<String>'.
                             Unable to satisfy the requirement 'sku'.
                               Unable to access the required field 'Product.sku' on path 'B:Query.productById<Product>'.
-                                Cycle detected in requirement: A:Product.sku<String> -> B:Product.description<String> -> A:Product.sku<String>.
+                                Cycle detected in requirement: 'A:Product.sku<String> -> B:Product.description<String> -> A:Product.sku<String>'.
             """);
     }
 

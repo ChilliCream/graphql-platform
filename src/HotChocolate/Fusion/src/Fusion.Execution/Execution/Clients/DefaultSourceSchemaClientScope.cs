@@ -121,7 +121,8 @@ public sealed class DefaultSourceSchemaClientScope : ISourceSchemaClientScope
         }
 
         throw new NotSupportedException(
-            $"No client factory found for configuration type: {configuration.GetType().Name}.");
+            "No client factory found for configuration type: "
+            + $"'{configuration.GetType().Name}'.");
     }
 
     /// <summary>

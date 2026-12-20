@@ -104,7 +104,7 @@ public sealed class ForgetMemoryCommandTests(NitroCommandFixture fixture)
             "agent", "memory", "forget", "01hqzxk8xdtd3fk3f0z7c5g8vm", "--force");
 
         // assert
-        result.AssertError("No agent workspace found. Run `nitro agent init` first.");
+        result.AssertError("No agent workspace found. Run 'nitro agent init' first.");
     }
 
     [Fact]

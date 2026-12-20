@@ -122,8 +122,8 @@ public sealed class RegisterAgentCommandTests(NitroCommandFixture fixture)
 
         // assert
         result.AssertError(
-            "Unknown actor 'maya'. Run `nitro agent login` to allocate one, "
-            + "or `nitro agent list` to see the actors this workspace knows.");
+            "Unknown actor 'maya'. Run 'nitro agent login' to allocate one, "
+            + "or 'nitro agent list' to see the actors this workspace knows.");
         Assert.Equal("0", await QueryScalarAsync("SELECT COUNT(*) FROM agents"));
     }
 

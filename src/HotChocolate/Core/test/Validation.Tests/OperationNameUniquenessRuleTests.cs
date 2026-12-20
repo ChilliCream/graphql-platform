@@ -51,7 +51,7 @@ public sealed class OperationNameUniquenessRuleTests
             }
             """,
             t => Assert.Equal(
-                "The operation name `getName` is not unique.",
+                "The operation name 'getName' is not unique.",
                 t.Message));
     }
 
@@ -73,7 +73,7 @@ public sealed class OperationNameUniquenessRuleTests
             }
             """,
             t => Assert.Equal(
-                "The operation name `dogOperation` is not unique.",
+                "The operation name 'dogOperation' is not unique.",
                 t.Message));
     }
 

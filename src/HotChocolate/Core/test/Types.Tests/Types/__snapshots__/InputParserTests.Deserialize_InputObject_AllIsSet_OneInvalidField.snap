@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The field `field3` does not exist on the type `TestInput`.",
+      "message": "The field 'field3' does not exist on the type 'TestInput'.",
       "extensions": {
         "inputPath": [
           "root"

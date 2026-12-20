@@ -72,7 +72,7 @@ public sealed class PolicyOnInterfaceObjectRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with @authenticated. Annotate its fields instead.",
+                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with '@authenticated'. Annotate its fields instead.",
                   "code": "POLICY_ON_INTERFACE_OBJECT",
                   "severity": "Error",
                   "coordinate": "Media",
@@ -83,7 +83,7 @@ public sealed class PolicyOnInterfaceObjectRuleTests : RuleTestBase
                 """,
                 """
                 {
-                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with @requiresScopes. Annotate its fields instead.",
+                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with '@requiresScopes'. Annotate its fields instead.",
                   "code": "POLICY_ON_INTERFACE_OBJECT",
                   "severity": "Error",
                   "coordinate": "Media",
@@ -94,7 +94,7 @@ public sealed class PolicyOnInterfaceObjectRuleTests : RuleTestBase
                 """,
                 """
                 {
-                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with @policy. Annotate its fields instead.",
+                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with '@policy'. Annotate its fields instead.",
                   "code": "POLICY_ON_INTERFACE_OBJECT",
                   "severity": "Error",
                   "coordinate": "Media",

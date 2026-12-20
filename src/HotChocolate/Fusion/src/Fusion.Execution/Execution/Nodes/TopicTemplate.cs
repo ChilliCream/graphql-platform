@@ -68,7 +68,7 @@ internal static class TopicTemplate
                     if (end < 0)
                     {
                         throw new InvalidOperationException(
-                            $"The topic template `{topic}` contains an unterminated placeholder.");
+                            $"The topic template '{topic}' contains an unterminated placeholder.");
                     }
 
                     var expression = topic.AsSpan(i + 2, end - (i + 2));
@@ -78,8 +78,8 @@ internal static class TopicTemplate
                 }
 
                 throw new InvalidOperationException(
-                    $"The topic template `{topic}` contains an unescaped `{{`. "
-                    + "Use `{{` to write a literal brace.");
+                    $"The topic template '{topic}' contains an unescaped '{{'. "
+                    + "Use '{{' to write a literal brace.");
             }
 
             if (c == '}')
@@ -93,8 +93,8 @@ internal static class TopicTemplate
                 }
 
                 throw new InvalidOperationException(
-                    $"The topic template `{topic}` contains an unescaped `}}`. "
-                    + "Use `}}` to write a literal brace.");
+                    $"The topic template '{topic}' contains an unescaped '}}'. "
+                    + "Use '}}' to write a literal brace.");
             }
 
             builder.Append(c);

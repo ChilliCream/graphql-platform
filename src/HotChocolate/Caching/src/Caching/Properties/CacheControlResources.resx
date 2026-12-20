@@ -145,24 +145,24 @@
     <value>The value to cache is not tied to a single user.</value>
   </data>
   <data name="ErrorHelper_CacheControlBothMaxAgeAndInheritMaxAge" xml:space="preserve">
-    <value>Can not specify `inheritMaxAge: true` and a value for `maxAge` for the @cacheControl directive on the field {0}.</value>
+    <value>Cannot specify 'inheritMaxAge: true' and a value for 'maxAge' for the @cacheControl directive on the field '{0}'.</value>
   </data>
   <data name="ErrorHelper_CacheControlBothSharedMaxAgeAndInheritMaxAge" xml:space="preserve">
-    <value>Can not specify `inheritMaxAge: true` and a value for `sharedMaxAge` for the @cacheControl directive on the field {0}.</value>
+    <value>Cannot specify 'inheritMaxAge: true' and a value for 'sharedMaxAge' for the @cacheControl directive on the field '{0}'.</value>
   </data>
   <data name="ErrorHelper_CacheControlInheritMaxAgeOnQueryTypeField" xml:space="preserve">
-    <value>Can not specify `inheritMaxAge: true` for the @cacheControl directive on the field {0}, since it's a field of the Query root type {1}.</value>
+    <value>Cannot specify 'inheritMaxAge: true' for the @cacheControl directive on the field '{0}', since it is a field of the Query root type '{1}'.</value>
   </data>
   <data name="ErrorHelper_CacheControlInheritMaxAgeOnType" xml:space="preserve">
-    <value>Can not specify `inheritMaxAge: true` for the @cacheControl directive on the type {0}.</value>
+    <value>Cannot specify 'inheritMaxAge: true' for the @cacheControl directive on the type '{0}'.</value>
   </data>
   <data name="ErrorHelper_CacheControlNegativeMaxAge" xml:space="preserve">
-    <value>The `maxAge` value for the @cacheControl directive on the field {0} can not be negative.</value>
+    <value>The 'maxAge' value for the @cacheControl directive on the field '{0}' cannot be negative.</value>
   </data>
   <data name="ErrorHelper_CacheControlNegativeSharedMaxAge" xml:space="preserve">
-    <value>The `sharedMaxAge` value for the @cacheControl directive on the field {0} can not be negative.</value>
+    <value>The 'sharedMaxAge' value for the @cacheControl directive on the field '{0}' cannot be negative.</value>
   </data>
   <data name="ErrorHelper_CacheControlOnInterfaceField" xml:space="preserve">
-    <value>Can not specify @cacheControl directive on interface fields, such as {0}.</value>
+    <value>Cannot specify @cacheControl directive on interface fields, such as '{0}'.</value>
   </data>
 </root>

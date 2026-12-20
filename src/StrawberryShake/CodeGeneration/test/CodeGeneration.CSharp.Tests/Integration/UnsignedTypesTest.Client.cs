@@ -436,10 +436,10 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.UnsignedTypes.State
             _entityStore = entityStore ?? throw new global::System.ArgumentNullException(nameof(entityStore));
             _idSerializer = idSerializer ?? throw new global::System.ArgumentNullException(nameof(idSerializer));
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _unsignedByteParser = serializerResolver.GetLeafValueParser<global::System.Byte, global::System.Byte>("UnsignedByte") ?? throw new global::System.ArgumentException("No serializer for type `UnsignedByte` found.");
-            _unsignedShortParser = serializerResolver.GetLeafValueParser<global::System.UInt16, global::System.UInt16>("UnsignedShort") ?? throw new global::System.ArgumentException("No serializer for type `UnsignedShort` found.");
-            _unsignedIntParser = serializerResolver.GetLeafValueParser<global::System.UInt32, global::System.UInt32>("UnsignedInt") ?? throw new global::System.ArgumentException("No serializer for type `UnsignedInt` found.");
-            _unsignedLongParser = serializerResolver.GetLeafValueParser<global::System.UInt64, global::System.UInt64>("UnsignedLong") ?? throw new global::System.ArgumentException("No serializer for type `UnsignedLong` found.");
+            _unsignedByteParser = serializerResolver.GetLeafValueParser<global::System.Byte, global::System.Byte>("UnsignedByte") ?? throw new global::System.ArgumentException("No serializer for type 'UnsignedByte' found.");
+            _unsignedShortParser = serializerResolver.GetLeafValueParser<global::System.UInt16, global::System.UInt16>("UnsignedShort") ?? throw new global::System.ArgumentException("No serializer for type 'UnsignedShort' found.");
+            _unsignedIntParser = serializerResolver.GetLeafValueParser<global::System.UInt32, global::System.UInt32>("UnsignedInt") ?? throw new global::System.ArgumentException("No serializer for type 'UnsignedInt' found.");
+            _unsignedLongParser = serializerResolver.GetLeafValueParser<global::System.UInt64, global::System.UInt64>("UnsignedLong") ?? throw new global::System.ArgumentException("No serializer for type 'UnsignedLong' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::StrawberryShake.CodeGeneration.CSharp.Integration.UnsignedTypes.IUnsignedTypesResult> ResultDataFactory { get; }

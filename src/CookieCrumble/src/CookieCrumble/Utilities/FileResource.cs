@@ -7,6 +7,6 @@ public static class FileResource
         var path = Path.Combine("__resources__", name);
         return File.Exists(path)
             ? File.ReadAllText(path)
-            : throw new InvalidOperationException($"The test resource {path} is missing!");
+            : throw new InvalidOperationException($"The test resource '{path}' is missing!");
     }
 }

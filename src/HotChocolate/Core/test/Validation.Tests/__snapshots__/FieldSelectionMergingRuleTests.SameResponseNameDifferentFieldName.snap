@@ -1,5 +1,5 @@
 {
-  "message": "Fields \u0060catOrDog\u0060 and \u0060dogOrHuman\u0060 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
+  "message": "Fields \u0027catOrDog\u0027 and \u0027dogOrHuman\u0027 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
   "locations": [
     {
       "line": 2,

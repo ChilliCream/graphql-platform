@@ -60,7 +60,7 @@ namespace HotChocolate.Data.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You can specify either `first` or `last`, but not both as this can lead to unpredictable results..
+        ///   Looks up a localized string similar to You can specify either &apos;first&apos; or &apos;last&apos;, but not both as this can lead to unpredictable results..
         /// </summary>
         internal static string EfQueryableCursorPagingHandler_SliceAsync_FirstOrLast {
             get {
@@ -69,7 +69,7 @@ namespace HotChocolate.Data.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to In order to use cursor pagination, you must specify at least one key using the `OrderBy` method..
+        ///   Looks up a localized string similar to In order to use cursor pagination, you must specify at least one key using the &apos;OrderBy&apos; method..
         /// </summary>
         internal static string EfQueryableCursorPagingHandler_SliceAsync_NoOrder {
             get {
@@ -87,7 +87,7 @@ namespace HotChocolate.Data.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A DbContext of type `{0}` could not be retrieved from the `LocalContextData`. Most likely the `UseDbContext&lt;{0}&gt;()` middleware is missing..
+        ///   Looks up a localized string similar to A DbContext of type &apos;{0}&apos; could not be retrieved from the &apos;LocalContextData&apos;. Most likely the &apos;UseDbContext&lt;{0}&gt;()&apos; middleware is missing..
         /// </summary>
         internal static string ResolverContext_DbContext_MissingFromLocalState {
             get {

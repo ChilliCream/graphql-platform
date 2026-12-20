@@ -20,7 +20,8 @@ internal sealed class SpecVersionOption : Option<string>
             if (value is not null && !GraphQLSpecVersions.TryParse(value, out _))
             {
                 result.AddError(
-                    $"Unknown spec version '{value}'. Supported values: october-2021, september-2025.");
+                    $"Unknown spec version '{value}'. "
+                    + "Supported values: 'october-2021', 'september-2025'.");
             }
         });
     }

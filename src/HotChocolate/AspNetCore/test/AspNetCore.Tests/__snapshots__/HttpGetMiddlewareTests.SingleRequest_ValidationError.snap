@@ -4,7 +4,7 @@
   "Data": null,
   "Errors": [
     {
-      "message": "The following variables were not declared: episode.",
+      "message": "The following variables were not declared: 'episode'.",
       "locations": [
         {
           "line": 1,

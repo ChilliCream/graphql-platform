@@ -1,5 +1,5 @@
 {
-  "message": "The variable \u0060cat\u0060 is not compatible with the type of the current one-of location.",
+  "message": "The variable \u0027cat\u0027 is not compatible with the type of the current one-of location.",
   "locations": [
     {
       "line": 2,

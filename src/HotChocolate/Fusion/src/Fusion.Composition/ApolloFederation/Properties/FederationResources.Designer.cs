@@ -60,7 +60,7 @@ namespace HotChocolate.Fusion.ApolloFederation.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The @{0} directive is not supported..
+        ///   Looks up a localized string similar to The &apos;@{0}&apos; directive is not supported..
         /// </summary>
         internal static string FederationSchemaAnalyzer_DirectiveNotSupported {
             get {

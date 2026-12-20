@@ -48,7 +48,7 @@ public sealed class VentiSettingsPathResolverTests : IDisposable
         var exception = Assert.Throws<ExitException>(() => resolver.Resolve(HookInstallScopes.Project));
 
         // assert
-        exception.Message.MatchInlineSnapshot("No agent workspace found. Run `nitro agent init` first.");
+        exception.Message.MatchInlineSnapshot("No agent workspace found. Run 'nitro agent init' first.");
     }
 
     [Fact]

@@ -2,7 +2,7 @@
   "id": "abc",
   "type": "error",
   "payload": {
-    "message": "Unexpected token: }.",
+    "message": "Unexpected token: '}'.",
     "locations": [
       {
         "line": 1,

@@ -28,13 +28,13 @@ internal static class ImplementsDirectiveParser
                 if (schemaValue is not EnumValueNode { Value: { Length: > 0 } schemaName })
                 {
                     throw new InvalidOperationException(
-                        $"The directive `@fusion__implements` has an invalid value for `schema`.\r\n{directive}");
+                        $"The directive '@fusion__implements' has an invalid value for 'schema'.\r\n{directive}");
                 }
 
                 if (interfaceValue is not StringValueNode { Value.Length: > 0 } interfaceName)
                 {
                     throw new InvalidOperationException(
-                        $"The directive `@fusion__implements` has an invalid value for `interface`.\r\n{directive}");
+                        $"The directive '@fusion__implements' has an invalid value for 'interface'.\r\n{directive}");
                 }
 
                 var schemaKey = new SchemaKey(schemaName);

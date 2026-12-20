@@ -118,7 +118,7 @@ public sealed class FragmentSpreadTypeExistenceRuleTests
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "Unknown type `NotInSchema`.",
+            "Unknown type 'NotInSchema'.",
             error.Message);
         context.Errors.MatchSnapshot();
     }
@@ -150,7 +150,7 @@ public sealed class FragmentSpreadTypeExistenceRuleTests
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "Unknown type `NotInSchema`.",
+            "Unknown type 'NotInSchema'.",
             error.Message);
         context.Errors.MatchSnapshot();
     }

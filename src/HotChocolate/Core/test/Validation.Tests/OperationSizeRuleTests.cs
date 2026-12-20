@@ -184,7 +184,7 @@ public sealed class OperationSizeRuleTests
 
         // assert
         Assert.Equal(
-            "The specified fragment `Unknown` does not exist.",
+            "The specified fragment 'Unknown' does not exist.",
             Assert.Single(result.Errors).Message);
     }
 

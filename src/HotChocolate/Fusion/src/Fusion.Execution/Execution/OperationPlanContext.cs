@@ -756,9 +756,9 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             "A deferred incremental plan fetch references a mix of imported parent-sourced and local "
             + "requirement keys. The planner is expected to keep these scopes separate so that "
             + "each fetch sources its requirements from a single scope. Imported parent keys: ["
-            + string.Join(", ", imported)
+            + string.Join(", ", imported.Select(static k => $"'{k}'"))
             + "]. Local requested keys: ["
-            + string.Join(", ", local)
+            + string.Join(", ", local.Select(static k => $"'{k}'"))
             + "].");
     }
 

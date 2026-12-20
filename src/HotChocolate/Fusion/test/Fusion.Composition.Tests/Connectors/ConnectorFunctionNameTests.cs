@@ -31,7 +31,7 @@ public sealed class ConnectorFunctionNameTests
         Assert.Equal(LogEntryCodes.ConnectorFunctionNameReserved, entry.Code);
         Assert.Equal(LogSeverity.Error, entry.Severity);
         Assert.Equal(
-            $"The function '{functionName}' is reserved and cannot be called in @http body on "
+            $"The function '{functionName}' is reserved and cannot be called in '@http body' on "
             + "'Query.value' in schema 'crm'.",
             entry.Message);
     }
@@ -61,7 +61,7 @@ public sealed class ConnectorFunctionNameTests
         Assert.Equal(LogEntryCodes.ConnectorFunctionNameReserved, entry.Code);
         Assert.Equal("Query.value", entry.Coordinate?.ToString());
         Assert.Equal(
-            $"The function '{functionName}' is reserved and cannot be called in @map selection on "
+            $"The function '{functionName}' is reserved and cannot be called in '@map selection' on "
             + "'Query.value' in schema 'crm'.",
             entry.Message);
     }
@@ -85,14 +85,14 @@ public sealed class ConnectorFunctionNameTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.ConnectorFunctionNameReserved, entry.Code);
         Assert.Equal(
-            "The function 'fusion__apollo_merge' is reserved and cannot be called in @map selection "
+            "The function 'fusion__apollo_merge' is reserved and cannot be called in '@map selection' "
             + "on 'Query.user' in schema 'crm'.",
             entry.Message);
     }
 
     [Theory]
-    [InlineData("https://example.com/{$(true)->fusion__x()}", "fixed", "@http route")]
-    [InlineData("https://example.com", "{$(true)->fusion__x()}", "@http headers.value for header 'X-Test'")]
+    [InlineData("https://example.com/{$(true)->fusion__x()}", "fixed", "'@http route'")]
+    [InlineData("https://example.com", "{$(true)->fusion__x()}", "'@http headers.value' for header 'X-Test'")]
     public void Compose_Should_RejectReservedFunction_When_UsedInRequestTemplate(
         string route,
         string header,

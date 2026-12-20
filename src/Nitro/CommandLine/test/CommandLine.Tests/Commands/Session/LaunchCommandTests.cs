@@ -132,7 +132,7 @@ public sealed class LaunchCommandTests(NitroCommandFixture fixture) : SessionCom
         // assert
         result.AssertError(
             """
-            Could not open a browser at https://nitro.chillicream.com.
+            Could not open a browser at 'https://nitro.chillicream.com'.
             """);
         _browserLauncherMock.Verify(x => x.TryOpen(Constants.NitroWebUrl), Times.Once);
     }

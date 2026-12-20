@@ -47,7 +47,7 @@ public sealed class RouterContextPathTests
         Assert.True(result.IsFailure);
         var error = Assert.Single(log);
         Assert.Equal(
-            "The path '$.'open' of the @fromRouterContext directive on the router context field "
+            "The path '$.'open' of the '@fromRouterContext' directive on the router context field "
             + "'ShopContext.tenant' is invalid. A path is '$' optionally followed by '.name' "
             + "segments, where a segment can be quoted with single or double quotes, and must "
             + "not contain functions, wildcards or indexes.",

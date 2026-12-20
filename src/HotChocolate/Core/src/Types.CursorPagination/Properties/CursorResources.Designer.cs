@@ -123,7 +123,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The cursor specified in `{0}` has an invalid format..
+        ///   Looks up a localized string similar to The cursor specified in &apos;{0}&apos; has an invalid format..
         /// </summary>
         internal static string ThrowHelper_InvalidIndexCursor_Message {
             get {
@@ -132,7 +132,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You must provide a `first` value to properly paginate the `{0}`..
+        ///   Looks up a localized string similar to You must provide a &apos;first&apos; value to properly paginate the &apos;{0}&apos;..
         /// </summary>
         internal static string ThrowHelper_PagingHandler_FirstValueNotSet {
             get {
@@ -159,7 +159,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You must provide a `first` or `last` value to properly paginate the `{0}`..
+        ///   Looks up a localized string similar to You must provide a &apos;first&apos; or &apos;last&apos; value to properly paginate the &apos;{0}&apos;..
         /// </summary>
         internal static string ThrowHelper_PagingHandler_NoBoundariesSet {
             get {

@@ -7,5 +7,5 @@ internal static class Errors
     /// </summary>
     public static readonly string BA00001 = "BA00001";
     public static readonly string BA00001Message =
-        """The operation failed because the "data" property was empty""";
+        """The operation failed because the 'data' property was empty""";
 }

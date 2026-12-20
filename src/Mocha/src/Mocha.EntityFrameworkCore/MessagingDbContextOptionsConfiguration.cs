@@ -24,7 +24,7 @@ internal sealed class MessagingDbContextOptionsConfiguration<TContext>(
         var options = monitor.Get(name);
         if (options is null)
         {
-            throw new InvalidOperationException($"No options found for context {name}");
+            throw new InvalidOperationException($"No options found for context '{name}'");
         }
 
         optionsBuilder.AddMessagingExtensions(options, services);

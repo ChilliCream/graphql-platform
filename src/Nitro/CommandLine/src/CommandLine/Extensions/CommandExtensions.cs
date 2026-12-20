@@ -69,7 +69,8 @@ internal static class CommandExtensions
                 console.Error.WriteErrorLine(
                     "The server rejected the persisted operation of the command."
                     + Environment.NewLine
-                    + "If you are targeting a self-hosted instance, make sure it's running the latest version, or downgrade your CLI to match.");
+                    + "If you are targeting a self-hosted instance, make sure it is running "
+                    + "the latest version, or downgrade your CLI to match.");
             }
             catch (NitroClientGraphQLException ex)
             {

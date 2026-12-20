@@ -71,7 +71,7 @@ public sealed class ListLogsCommandTests(NitroCommandFixture fixture) : Telemetr
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -91,7 +91,7 @@ public sealed class ListLogsCommandTests(NitroCommandFixture fixture) : Telemetr
         // assert
         result.AssertError(
             """
-            Could not determine workspace. Either login via `nitro login` or specify the '--workspace-id' option.
+            Could not determine workspace. Either log in via 'nitro login' or specify the '--workspace-id' option.
             """);
     }
 
@@ -107,7 +107,7 @@ public sealed class ListLogsCommandTests(NitroCommandFixture fixture) : Telemetr
         // assert
         result.StdErr.MatchInlineSnapshot(
             """
-            Option '--since' received an invalid value: yesterday
+            Option '--since' received an invalid value: 'yesterday'
             """);
         Assert.Equal(1, result.ExitCode);
     }
@@ -124,7 +124,7 @@ public sealed class ListLogsCommandTests(NitroCommandFixture fixture) : Telemetr
         // assert
         result.StdErr.MatchInlineSnapshot(
             """
-            Option '--until' received an invalid value: yesterday
+            Option '--until' received an invalid value: 'yesterday'
             """);
         Assert.Equal(1, result.ExitCode);
     }

@@ -7,7 +7,7 @@ public sealed class RemoteErrorException(
     string errorCode,
     string? errorMessage,
     string? messageId,
-    string? correlationId) : Exception($"Remote error occurred: {errorCode} - {errorMessage}")
+    string? correlationId) : Exception($"Remote error occurred: '{errorCode}' - {errorMessage}")
 {
     /// <summary>
     /// Gets the error code returned by the remote handler.

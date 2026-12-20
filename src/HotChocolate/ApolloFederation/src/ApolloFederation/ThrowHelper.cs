@@ -48,7 +48,7 @@ internal static class ThrowHelper
             SchemaErrorBuilder.New()
                 .SetMessage(
                     "The specified external attribute was applied to "
-                    + "the member `{0}` of `{1}`, which is not a property.",
+                    + "the member '{0}' of '{1}', which is not a property.",
                     member?.Name,
                     type.FullName ?? type.Name)
                 .Build());
@@ -62,7 +62,7 @@ internal static class ThrowHelper
         new SchemaException(
             SchemaErrorBuilder.New()
                 .SetMessage(
-                    "The specified ReferenceResolver `{0}` does not exist on `{1}`.",
+                    "The specified ReferenceResolver '{0}' does not exist on '{1}'.",
                     type.FullName ?? type.Name,
                     referenceResolver)
                 .Build());

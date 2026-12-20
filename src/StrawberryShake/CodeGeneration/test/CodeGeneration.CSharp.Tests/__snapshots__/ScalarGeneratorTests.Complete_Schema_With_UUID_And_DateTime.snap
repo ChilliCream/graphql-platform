@@ -338,7 +338,7 @@ namespace Foo.Bar
                 "EDUCATION" => ExpenseCategory.Education,
                 "MISCELLANEOUS" => ExpenseCategory.Miscellaneous,
                 "PERSONAL_CARE" => ExpenseCategory.PersonalCare,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum ExpenseCategory")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum ExpenseCategory")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -361,7 +361,7 @@ namespace Foo.Bar
                 ExpenseCategory.Education => "EDUCATION",
                 ExpenseCategory.Miscellaneous => "MISCELLANEOUS",
                 ExpenseCategory.PersonalCare => "PERSONAL_CARE",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ExpenseCategory value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ExpenseCategory value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -391,7 +391,7 @@ namespace Foo.Bar
                 "DEBIT_CARD" => PaymentMethod.DebitCard,
                 "CREDIT_CARD" => PaymentMethod.CreditCard,
                 "PAY_PAL" => PaymentMethod.PayPal,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum PaymentMethod")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum PaymentMethod")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -403,7 +403,7 @@ namespace Foo.Bar
                 PaymentMethod.DebitCard => "DEBIT_CARD",
                 PaymentMethod.CreditCard => "CREDIT_CARD",
                 PaymentMethod.PayPal => "PAY_PAL",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum PaymentMethod value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum PaymentMethod value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -737,12 +737,12 @@ namespace Foo.Bar.State
             _entityStore = entityStore ?? throw new global::System.ArgumentNullException(nameof(entityStore));
             _idSerializer = idSerializer ?? throw new global::System.ArgumentNullException(nameof(idSerializer));
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _expenseCategoryParser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.ExpenseCategory>("ExpenseCategory") ?? throw new global::System.ArgumentException("No serializer for type `ExpenseCategory` found.");
-            _paymentMethodParser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.PaymentMethod>("PaymentMethod") ?? throw new global::System.ArgumentException("No serializer for type `PaymentMethod` found.");
-            _uUIDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Guid>("UUID") ?? throw new global::System.ArgumentException("No serializer for type `UUID` found.");
-            _decimalParser = serializerResolver.GetLeafValueParser<global::System.Decimal, global::System.Decimal>("Decimal") ?? throw new global::System.ArgumentException("No serializer for type `Decimal` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _expenseCategoryParser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.ExpenseCategory>("ExpenseCategory") ?? throw new global::System.ArgumentException("No serializer for type 'ExpenseCategory' found.");
+            _paymentMethodParser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.PaymentMethod>("PaymentMethod") ?? throw new global::System.ArgumentException("No serializer for type 'PaymentMethod' found.");
+            _uUIDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Guid>("UUID") ?? throw new global::System.ArgumentException("No serializer for type 'UUID' found.");
+            _decimalParser = serializerResolver.GetLeafValueParser<global::System.Decimal, global::System.Decimal>("Decimal") ?? throw new global::System.ArgumentException("No serializer for type 'Decimal' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::Foo.Bar.IAllExpensesResult> ResultDataFactory { get; }

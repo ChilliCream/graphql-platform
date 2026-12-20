@@ -1,5 +1,5 @@
 {
-  "message": "The operation name \u0060Foo\u0060 is not unique.",
+  "message": "The operation name \u0027Foo\u0027 is not unique.",
   "locations": [
     {
       "line": 5,

@@ -804,6 +804,6 @@ public sealed class QueryParserTests
             .Throws<SyntaxException>(Action)
             .Message
             .MatchInlineSnapshot(
-                "Expected a `Name`-token, but found a `LeftParenthesis`-token.");
+                "Expected a 'Name'-token, but found a 'LeftParenthesis'-token.");
     }
 }

@@ -11,7 +11,7 @@ public sealed class NodeIdMissingSerializerExceptionTests
         // assert
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
-            "No serializer registered for type `" + new string('a', 128) + "...`.",
+            "No serializer registered for type '" + new string('a', 128) + "...'.",
             error.Message);
         Assert.Equal(new string('a', 128) + "...", error.Extensions!["typeName"]);
     }

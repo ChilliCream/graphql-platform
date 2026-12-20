@@ -1,5 +1,5 @@
 {
-  "message": "The specified directive \u0060onField\u0060 is not supported by the current schema.",
+  "message": "The specified directive \u0027onField\u0027 is not supported by the current schema.",
   "locations": [
     {
       "line": 1,

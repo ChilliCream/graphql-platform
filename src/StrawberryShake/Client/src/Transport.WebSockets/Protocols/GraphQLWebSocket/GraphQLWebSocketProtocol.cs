@@ -135,7 +135,7 @@ public sealed class GraphQLWebSocketProtocol : SocketProtocolBase
                             cancellationToken),
 
                     _ => CloseSocketOnProtocolError(
-                        "Invalid message type received: " + message.Type,
+                        $"Invalid message type received: '{message.Type}'",
                         cancellationToken)
                 };
             }

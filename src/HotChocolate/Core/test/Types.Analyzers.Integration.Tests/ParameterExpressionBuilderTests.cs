@@ -59,7 +59,7 @@ public sealed class ParameterExpressionBuilderTests
         Assert.Equal(
             "Batch resolver parameter 'currentUser' must be a list type "
             + "(List<T>, IReadOnlyList<T>, T[], or ImmutableArray<T>). "
-            + "Got: HotChocolate.Types.BatchCurrentUser.",
+            + "Got: 'HotChocolate.Types.BatchCurrentUser'.",
             invalidOperationException.Message);
     }
 

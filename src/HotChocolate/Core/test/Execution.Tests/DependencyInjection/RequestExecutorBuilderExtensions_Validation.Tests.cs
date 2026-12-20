@@ -220,7 +220,7 @@ public sealed class RequestExecutorBuilderExtensionsValidationTests
             {
               "errors": [
                 {
-                  "message": "The field `a` does not exist on the type `Query`.",
+                  "message": "The field 'a' does not exist on the type 'Query'.",
                   "locations": [
                     {
                       "line": 1,

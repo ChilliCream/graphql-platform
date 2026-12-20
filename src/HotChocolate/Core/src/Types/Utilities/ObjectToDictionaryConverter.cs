@@ -127,7 +127,7 @@ internal sealed class ObjectToDictionaryConverter
                     else
                     {
                         throw new NotSupportedException(
-                            $"The dictionary entry type `{item.GetType().FullName}` is not supported.");
+                            $"The dictionary entry type '{item.GetType().FullName}' is not supported.");
                     }
                 }
             }
