@@ -11,6 +11,7 @@ internal static class MemoryId
     public const int Length = 26;
 
     // Lowercase Crockford base32 alphabet in ascending order.
+    // spell-checker:ignore abcdefghjkmnpqrstvwxyz
     private const string Alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
 
     public static string New(TimeProvider timeProvider) => New(timeProvider.GetUtcNow());

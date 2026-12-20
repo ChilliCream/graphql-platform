@@ -94,7 +94,7 @@ public sealed partial class ResultDocument
         public bool HasComplexChildren => _sizeOrLengthUnion < 0;
 
         /// <summary>
-        /// Number of metadb rows this element spans.
+        /// Number of MetaDb rows this element spans.
         /// </summary>
         /// <remarks>
         /// 27 bits = 134M rows

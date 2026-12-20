@@ -560,6 +560,7 @@ export function computeLayout(
     const SIDE_BOTTOM_BRIDGE_STEPS = 2;
     const SIDE_BOTTOM_BRIDGE_POWER_YZ = 1.15;
     const SIDE_BOTTOM_BRIDGE_POWER_R = 0.95;
+    // spell-checker:ignore colonly
     // TOP rim: hc-0-b8z, user ruling (ticket description, planner comment
     // 426) -- "the pillar top should look exactly like the bottom of the
     // pillar (no plinth)". WITHDRAWN: the flared-dome top rim (`Y=140,

@@ -17,7 +17,7 @@ internal static class IncrementalRfc1ResultFormatAdapter
         JsonSerializerOptions options,
         OperationResultFormatterContext context)
     {
-        // We capture the defragmentized document from the first result that carries it.
+        // We capture the defragmented document from the first result that carries it.
         // In a stream of incremental results, the document is the same on every result.
         context.InitializeDocument(result.Document);
         var deferLookup = context.DeferSelectionLookup;

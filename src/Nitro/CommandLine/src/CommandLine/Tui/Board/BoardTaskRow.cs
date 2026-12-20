@@ -18,6 +18,7 @@ internal static class BoardTaskRow
     private const string UnselectedPrefix = "  ";
 
     private const string TypeHeader = "TYPE";
+    // spell-checker:ignore PRIO
     private const string PriorityHeader = "PRIO";
     private const string IdHeader = "ID";
     private const string TitleHeader = "TITLE";
