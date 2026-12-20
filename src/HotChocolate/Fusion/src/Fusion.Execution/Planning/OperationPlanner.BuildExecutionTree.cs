@@ -2221,7 +2221,14 @@ public sealed partial class OperationPlanner
     {
         WireOperationDependencies(ctx);
         WireNodeFieldBranchesAndFallbacks(ctx);
+        WireAdditionalNodeDependencies(ctx);
     }
+
+    /// <summary>
+    /// Wires the dependencies of execution node kinds that a host of the planner adds,
+    /// after the dependencies of the built-in node kinds are wired.
+    /// </summary>
+    static partial void WireAdditionalNodeDependencies(ExecutionPlanBuildContext ctx);
 
     private static void WireOperationDependencies(ExecutionPlanBuildContext ctx)
     {
@@ -2288,28 +2295,36 @@ public sealed partial class OperationPlanner
             foreach (var dependencyId in stepDependencies)
             {
                 if (!ctx.ExecutionNodes.TryGetValue(dependencyId, out var childEntry)
-                    || childEntry is not (
-                        OperationExecutionNode
-                        or OperationBatchExecutionNode
-                        or ApolloOperationExecutionNode
-                        or ApolloOperationBatchExecutionNode
-                        or NodeFieldExecutionNode
-                        or EventStreamExecutionNode))
+                    || !IsWiredDependency(childEntry))
                 {
                     continue;
                 }
 
-                childEntry.AddDependent(entry);
-
-                if (IsEntityReuseOrderingDependency(entry, childEntry))
-                {
-                    entry.AddOptionalDependency(childEntry);
-                }
-                else
-                {
-                    entry.AddDependency(childEntry);
-                }
+                WireStandaloneDependency(entry, childEntry);
             }
+        }
+    }
+
+    private static bool IsWiredDependency(ExecutionNode node)
+        => node
+            is OperationExecutionNode
+            or OperationBatchExecutionNode
+            or ApolloOperationExecutionNode
+            or ApolloOperationBatchExecutionNode
+            or NodeFieldExecutionNode
+            or EventStreamExecutionNode;
+
+    private static void WireStandaloneDependency(ExecutionNode entry, ExecutionNode dependency)
+    {
+        dependency.AddDependent(entry);
+
+        if (IsEntityReuseOrderingDependency(entry, dependency))
+        {
+            entry.AddOptionalDependency(dependency);
+        }
+        else
+        {
+            entry.AddDependency(dependency);
         }
     }
 
