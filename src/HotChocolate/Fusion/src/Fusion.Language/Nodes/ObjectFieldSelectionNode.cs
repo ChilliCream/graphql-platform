@@ -63,12 +63,6 @@ public sealed class ObjectFieldSelectionNode : IFieldSelectionMapSyntaxNode
     public bool IsNameQuoted { get; }
 
     /// <summary>
-    /// Gets a value indicating whether <see cref="IsNameQuoted"/> is serialized, which is only
-    /// the case for a quoted member name.
-    /// </summary>
-    public bool ShouldSerializeIsNameQuoted() => IsNameQuoted;
-
-    /// <summary>
     /// Gets the arguments applied to this field.
     /// </summary>
     public ImmutableArray<ArgumentNode> Arguments { get; }
