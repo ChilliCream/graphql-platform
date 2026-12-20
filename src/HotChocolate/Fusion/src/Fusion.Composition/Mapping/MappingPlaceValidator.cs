@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.RouterContext;
@@ -16,7 +17,8 @@ internal sealed class MappingPlaceValidator(
     MappingPlace place,
     string site,
     SchemaCoordinate coordinate,
-    Action<LogEntry> write)
+    Action<LogEntry> write,
+    bool translated = false)
 {
     private static readonly HashSet<string> s_functions =
     [
@@ -145,8 +147,9 @@ internal sealed class MappingPlaceValidator(
             case FunctionCallNode call:
                 UsesExtendedSyntax = true;
                 var name = call.Name.Value;
+                // The Apollo connect translation generates calls to the internal functions itself.
                 var reason = name.StartsWith("fusion__", StringComparison.Ordinal)
-                    ? "internal functions cannot be used in authored mappings"
+                    ? translated ? null : "internal functions cannot be used in authored mappings"
                     : !s_functions.Contains(name)
                         ? "the function is not recognized"
                         : place is MappingPlace.Is
@@ -324,7 +327,7 @@ internal sealed class MappingPlaceValidator(
 
     private string? ValidateContextField(string typeName, string name, MappingLocation? location)
     {
-        if (typeName == "HttpHeaders")
+        if (typeName is "HttpHeaders" or ConnectRouterContext.AnyType)
         {
             return null;
         }
