@@ -535,6 +535,183 @@ public sealed class ConnectorSchemaValidatorTests
     }
 
     [Fact]
+    public void Validate_Should_Fail_When_SourceHasTheNameOfAnotherSourceSchema()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "billing", baseUrl: "https://crm.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    version: String @http(source: "billing", route: "/version", selection: "version")
+                }
+                """),
+            new SourceSchemaText(
+                "billing",
+                // lang=graphql
+                """
+                type Query {
+                    invoiceCount: Int
+                }
+                """));
+        var log = new CompositionLog();
+
+        // act
+        var isValid = ConnectorSchemaValidator.Validate(
+            schemas.Single(s => s.Name == "crm"),
+            schemas,
+            log);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorSourceNameConflict, entry.Code);
+        Assert.Equal(
+            "The source 'billing' in schema 'crm' has the name of the source schema 'billing'. "
+            + "Source names and source schema names share one namespace in the source schema "
+            + "settings, so they must be unique.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportOnce_When_TwoConnectorSchemasDeclareTheSameSource()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "api", baseUrl: "https://crm.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    version: String @http(source: "api", route: "/version", selection: "version")
+                }
+                """),
+            new SourceSchemaText(
+                "billing",
+                // lang=graphql
+                """
+                schema @httpSource(name: "api", baseUrl: "https://billing.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    invoiceCount: Int @http(source: "api", route: "/count", selection: "count")
+                }
+                """));
+        var log = new CompositionLog();
+
+        // act
+        var results = schemas
+            .Select(s => ConnectorSchemaValidator.Validate(s, schemas, log))
+            .ToArray();
+
+        // assert
+        Assert.Equal([true, false], results);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorSourceNameConflict, entry.Code);
+        Assert.Equal(
+            "The source 'api' in schema 'crm' is also declared in schema 'billing'. "
+            + "Source names share one namespace in the source schema settings, "
+            + "so they must be unique.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_SourceHasTheNameOfItsOwnSchema()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    version: String @http(source: "crm", route: "/version", selection: "version")
+                }
+                """),
+            new SourceSchemaText(
+                "billing",
+                // lang=graphql
+                """
+                schema @httpSource(name: "payments", baseUrl: "https://billing.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    invoiceCount: Int @http(source: "payments", route: "/count", selection: "count")
+                }
+                """),
+            new SourceSchemaText(
+                "shipping",
+                // lang=graphql
+                """
+                type Query {
+                    parcelCount: Int
+                }
+                """));
+        var log = new CompositionLog();
+
+        // act
+        var results = schemas
+            .Where(ConnectorSchemaDetector.IsConnectorSchema)
+            .Select(s => ConnectorSchemaValidator.Validate(s, schemas, log))
+            .ToArray();
+
+        // assert
+        Assert.Equal([true, true], results);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Compose_Should_Fail_When_SourceHasTheNameOfAnotherSourceSchema()
+    {
+        // arrange
+        SourceSchemaText[] schemas =
+        [
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "billing", baseUrl: "https://crm.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    version: String @http(source: "billing", route: "/version", selection: "version")
+                }
+                """),
+            new SourceSchemaText(
+                "billing",
+                // lang=graphql
+                """
+                type Query {
+                    invoiceCount: Int
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(schemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Contains(log, e => e.Code == LogEntryCodes.ConnectorSourceNameConflict);
+    }
+
+    [Fact]
     public void Compose_Should_StopBeforeTheSplit_When_ConnectorSchemaIsInvalid()
     {
         // arrange
