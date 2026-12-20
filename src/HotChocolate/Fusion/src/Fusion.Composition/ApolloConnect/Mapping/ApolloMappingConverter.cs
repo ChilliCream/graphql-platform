@@ -363,6 +363,105 @@ internal sealed class ApolloMappingConverter(
         return false;
     }
 
+    /// <summary>
+    /// Gets the output keys that a call generated for an ordered object merge contributes, in
+    /// order, each with the selection that provides its value. A spread contributes the keys of
+    /// its hint without a selection.
+    /// </summary>
+    /// <param name="call">
+    /// The call to inspect, which may wrap the merge in a projection or a list.
+    /// </param>
+    /// <returns>
+    /// The contributed keys, or an empty array when the call is not a generated ordered merge.
+    /// </returns>
+    public static ImmutableArray<(string Key, IValueSelectionNode? Value)>
+        GetOrderedMergeContributions(FunctionCallNode call)
+    {
+        if (FindOrderedMerge(call) is not { } merge)
+        {
+            return [];
+        }
+
+        var contributions = ImmutableArray.CreateBuilder<(string, IValueSelectionNode?)>();
+
+        foreach (var argument in merge.Arguments)
+        {
+            if (argument is FunctionArgumentObjectNode { Fields: [var field] })
+            {
+                contributions.Add((field.Name.Value, GetContributionSelection(field.Value)));
+            }
+            else if (argument is FunctionArgumentListNode spread
+                && spread.Items is [IValueSelectionNode, LiteralValueSelectionNode hint]
+                && hint.Value is ListValueNode keys
+                && AreStrings(keys))
+            {
+                foreach (var key in keys.Items)
+                {
+                    contributions.Add((((StringValueNode)key).Value, null));
+                }
+            }
+        }
+
+        return contributions.ToImmutable();
+    }
+
+    private static bool AreStrings(ListValueNode keys)
+    {
+        foreach (var key in keys.Items)
+        {
+            if (key is not StringValueNode)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static FunctionCallNode? FindOrderedMerge(IValueSelectionNode selection)
+        => selection switch
+        {
+            FunctionCallNode merge when IsOrderedObjectMerge(merge) => merge,
+            FunctionCallNode
+            {
+                Name.Value: Prefix + "project", Arguments: [LambdaNode lambda]
+            } => FindOrderedMerge(lambda.Body),
+            FunctionCallListValueSelectionNode
+            {
+                Receiver: FunctionCallNode
+                {
+                    Name.Value: Prefix + "as_list", Arguments.IsEmpty: true
+                }
+            } list => FindOrderedMerge(list.ListValueSelection),
+            ListValueSelectionNode list => FindOrderedMerge(list.ElementSelection),
+            _ => null
+        };
+
+    private static IValueSelectionNode? GetContributionSelection(IFunctionArgumentNode value)
+        => value switch
+        {
+            FunctionCallNode
+            {
+                Name.Value: Prefix + "ungroup",
+                Arguments.IsEmpty: true,
+                Receiver: FunctionCallListValueSelectionNode
+                {
+                    Receiver: FunctionCallNode
+                    {
+                        Name.Value: Prefix + "group", Arguments.IsEmpty: true
+                    },
+                    ListValueSelection.ElementSelection: ObjectValueSelectionNode
+                    {
+                        Fields: [{ Name.Value: "value", ValueSelection: { } grouped }]
+                    }
+                }
+            } => GetContributionSelection(grouped),
+            FunctionCallObjectValueSelectionNode obj => obj.ObjectValueSelection,
+            FunctionCallListValueSelectionNode list => list.ListValueSelection,
+            IValueSelectionNode selection => selection,
+            _ => null
+        };
+
     private static bool IsOrderedObjectMerge(IValueSelectionNode value)
         => value is FunctionCallNode
         {
