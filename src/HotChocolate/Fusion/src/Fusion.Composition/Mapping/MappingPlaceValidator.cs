@@ -327,7 +327,8 @@ internal sealed class MappingPlaceValidator(
 
     private string? ValidateContextField(string typeName, string name, MappingLocation? location)
     {
-        if (typeName is "HttpHeaders" or ConnectRouterContext.AnyType)
+        // Only mappings the Apollo connect translation generated read below its untyped fields.
+        if (typeName is "HttpHeaders" || (translated && typeName is ConnectRouterContext.AnyType))
         {
             return null;
         }

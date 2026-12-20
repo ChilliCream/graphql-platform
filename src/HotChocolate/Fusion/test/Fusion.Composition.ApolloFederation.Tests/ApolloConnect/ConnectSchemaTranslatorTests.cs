@@ -660,6 +660,48 @@ public sealed class ConnectSchemaTranslatorTests
             Assert.Single(log).Message);
     }
 
+    [Theory]
+    [InlineData("users")]
+    [InlineData("native")]
+    public void Compose_Should_RejectAuthoredContextRead_When_ItReadsBelowGeneratedContextField(
+        string authoredSchemaName)
+    {
+        // arrange
+        const string authored = """
+            other: String @http(
+              route: "https://example.com/{$context.fusion__context.a.b}"
+              selection: "value"
+            )
+            """;
+        var apollo = $$"""
+            type Query {
+              user: User @connect(
+                http: { GET: "https://example.com/u", headers: [{ name: "a", value: "{$context.x}" }] }
+                selection: "id"
+              )
+              {{(authoredSchemaName == "users" ? authored : "")}}
+            }
+            type User { id: ID }
+            """;
+        SourceSchemaText[] schemas = authoredSchemaName == "users"
+            ? [new SourceSchemaText("users", Links + apollo)]
+            : [
+                new SourceSchemaText("users", Links + apollo),
+                new SourceSchemaText("native", $"type Query {{ {authored} }}")
+            ];
+        var log = new CompositionLog();
+
+        // act
+        var result = new SchemaComposer(schemas, new SchemaComposerOptions(), log).Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            $"'a' is not allowed in route ({authoredSchemaName}, Query.other, 1:47): "
+            + "the router context has no field named 'a' at this path.",
+            Assert.Single(log, entry => entry.Severity == LogSeverity.Error).Message);
+    }
+
     [Fact]
     public void Translate_Should_EmitHttpSource_When_OneSchemaExtensionLinksAndDeclaresSource()
     {
