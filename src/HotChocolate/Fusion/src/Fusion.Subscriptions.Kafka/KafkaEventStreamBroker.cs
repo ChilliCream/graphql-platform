@@ -282,7 +282,7 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
                 })
                 .Build();
 
-            // A unique group id per Subscribe call gives every GraphQL subscriber its own fan-out
+            // A unique group ID per Subscribe call gives every GraphQL subscriber its own fan-out
             // stream instead of Kafka's competing-consumer load balancing. Starting positions for
             // every assigned partition are chosen in the partitions-assigned handler, which avoids a
             // single-partition Assign and lets multi-topic and multi-partition subscriptions resume.

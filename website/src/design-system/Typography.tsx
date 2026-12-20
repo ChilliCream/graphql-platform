@@ -66,7 +66,7 @@ type TypographyProps = {
   anchor?: boolean;
   /**
    * Trailing content for heading variants, rendered after the permalink
-   * anchor. Excluded from the heading text, so ids and the TOC stay stable.
+   * anchor. Excluded from the heading text, so IDs and the TOC stay stable.
    */
   adornment?: ReactNode;
 } & Omit<ComponentPropsWithoutRef<"div">, "children">;

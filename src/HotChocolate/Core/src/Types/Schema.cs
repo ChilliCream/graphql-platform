@@ -215,7 +215,8 @@ public partial class Schema
     }
 
     /// <summary>
-    /// Attempts to retrieve the .NET type of the id field from an object type that implements the Node interface.
+    /// Attempts to retrieve the .NET type of the <c>id</c> field from an object type that
+    /// implements the Node interface.
     /// </summary>
     public Type? GetNodeIdRuntimeType(string typeName)
     {
