@@ -370,7 +370,8 @@ internal sealed class ApolloMappingConverter(
     /// nothing.
     /// </summary>
     /// <param name="call">
-    /// The call to inspect, which may wrap the merge in a projection or a list.
+    /// The call to inspect. A projection is followed into its lambda body, and lists in that
+    /// body are followed into their elements.
     /// </param>
     /// <param name="state">
     /// The state that is passed on to <paramref name="contribute"/>.
