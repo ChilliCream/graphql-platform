@@ -363,6 +363,108 @@ internal sealed class ApolloMappingConverter(
         return false;
     }
 
+    /// <summary>
+    /// Passes each output key that a call generated for an ordered object merge contributes, in
+    /// order, to <paramref name="contribute"/>, with the selection that provides its value. A
+    /// spread contributes the keys of its hint without a selection. Any other call contributes
+    /// nothing.
+    /// </summary>
+    /// <param name="call">
+    /// The call to inspect. A projection is followed into its lambda body, and lists in that
+    /// body are followed into their elements.
+    /// </param>
+    /// <param name="state">
+    /// The state that is passed on to <paramref name="contribute"/>.
+    /// </param>
+    /// <param name="contribute">
+    /// Receives each contributed key, the selection of its value and the state.
+    /// </param>
+    public static void ForEachOrderedMergeContribution<TState>(
+        FunctionCallNode call,
+        TState state,
+        Action<string, IValueSelectionNode?, TState> contribute)
+    {
+        if (FindOrderedMerge(call) is not { } merge)
+        {
+            return;
+        }
+
+        foreach (var argument in merge.Arguments)
+        {
+            if (argument is FunctionArgumentObjectNode { Fields: [var field] })
+            {
+                contribute(field.Name.Value, GetContributionSelection(field.Value), state);
+            }
+            else if (argument is FunctionArgumentListNode spread
+                && spread.Items is [IValueSelectionNode, LiteralValueSelectionNode hint]
+                && hint.Value is ListValueNode keys
+                && AreStrings(keys))
+            {
+                foreach (var key in keys.Items)
+                {
+                    contribute(((StringValueNode)key).Value, null, state);
+                }
+            }
+        }
+    }
+
+    private static bool AreStrings(ListValueNode keys)
+    {
+        foreach (var key in keys.Items)
+        {
+            if (key is not StringValueNode)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static FunctionCallNode? FindOrderedMerge(IValueSelectionNode selection)
+        => selection switch
+        {
+            FunctionCallNode merge when IsOrderedObjectMerge(merge) => merge,
+            FunctionCallNode
+            {
+                Name.Value: Prefix + "project", Arguments: [LambdaNode lambda]
+            } => FindOrderedMerge(lambda.Body),
+            FunctionCallListValueSelectionNode
+            {
+                Receiver: FunctionCallNode
+                {
+                    Name.Value: Prefix + "as_list", Arguments.IsEmpty: true
+                }
+            } list => FindOrderedMerge(list.ListValueSelection),
+            ListValueSelectionNode list => FindOrderedMerge(list.ElementSelection),
+            _ => null
+        };
+
+    private static IValueSelectionNode? GetContributionSelection(IFunctionArgumentNode value)
+        => value switch
+        {
+            FunctionCallNode
+            {
+                Name.Value: Prefix + "ungroup",
+                Arguments.IsEmpty: true,
+                Receiver: FunctionCallListValueSelectionNode
+                {
+                    Receiver: FunctionCallNode
+                    {
+                        Name.Value: Prefix + "group", Arguments.IsEmpty: true
+                    },
+                    ListValueSelection.ElementSelection: ObjectValueSelectionNode
+                    {
+                        Fields: [{ Name.Value: "value", ValueSelection: { } grouped }]
+                    }
+                }
+            } => GetContributionSelection(grouped),
+            FunctionCallObjectValueSelectionNode obj => obj.ObjectValueSelection,
+            FunctionCallListValueSelectionNode list => list.ListValueSelection,
+            IValueSelectionNode selection => selection,
+            _ => null
+        };
+
     private static bool IsOrderedObjectMerge(IValueSelectionNode value)
         => value is FunctionCallNode
         {
