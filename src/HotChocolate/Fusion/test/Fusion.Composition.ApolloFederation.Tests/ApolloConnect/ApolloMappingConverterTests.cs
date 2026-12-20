@@ -703,10 +703,11 @@ public sealed class ApolloMappingConverterTests
         var log = new CompositionLog();
         var type = GetUserType(ParseSchema(returnType, "{ id }", log));
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
-        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, type, log);
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, type, log);
         var schema = ParseSchema(returnType, native, log);
-        var schemas = ImmutableSortedSet.Create(new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
+        var schemas = ImmutableSortedSet.Create(
+            new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
         new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
 
         // act
