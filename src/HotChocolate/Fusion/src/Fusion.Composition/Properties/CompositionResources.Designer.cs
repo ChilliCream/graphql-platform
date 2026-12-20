@@ -2537,15 +2537,6 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Cycle detected: &apos;{0} -&gt; {1}&apos;..
-        /// </summary>
-        internal static string SatisfiabilityValidator_CycleDetected {
-            get {
-                return ResourceManager.GetString("SatisfiabilityValidator_CycleDetected", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to The query path &apos;{0}&apos; cannot be satisfied: values of &apos;{1}&apos; produced by source schema &apos;{2}&apos; are opaque, and no source schema provides a lookup for &apos;{1}&apos; that covers the possible type(s) {3} introduced by source schema(s) {4}..
         /// </summary>
         internal static string SatisfiabilityValidator_InterfaceObjectNoCoveringLookup {

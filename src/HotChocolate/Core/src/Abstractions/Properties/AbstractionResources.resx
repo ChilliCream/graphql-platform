@@ -117,65 +117,8 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="DirectiveArgument_NameMustNotBeNullOrEmpty" xml:space="preserve">
-    <value>The directive argument name must not be null or empty.</value>
-  </data>
-  <data name="Name_MustNotBeEmpty" xml:space="preserve">
-    <value>The specified name must not be empty.</value>
-  </data>
-  <data name="OperationRequestBuilder_QueryIsNull" xml:space="preserve">
-    <value>You must specify a query before creating a query request.</value>
-  </data>
-  <data name="State_KeyMustNotBeNullOrEmpty" xml:space="preserve">
-    <value>The state key must not be null or empty.</value>
-  </data>
-  <data name="Type_NameIsNotValid" xml:space="preserve">
-    <value>'{0}' is not a valid GraphQL type name.</value>
-  </data>
-  <data name="Error_Unknown_Error" xml:space="preserve">
-    <value>Unknown Error</value>
-  </data>
-  <data name="Error_Message_Must_Not_Be_Null" xml:space="preserve">
-    <value>The message must not be null or empty.</value>
-  </data>
-  <data name="Error_WithMessage_Message_Cannot_Be_Empty" xml:space="preserve">
-    <value>Message cannot be null or empty.</value>
-  </data>
-  <data name="Path_WithPath_Path_Value_NotSupported" xml:space="preserve">
-    <value>Only string or int is allowed as path segment.</value>
-  </data>
-  <data name="Error_SetExtension_Key_Cannot_Be_Empty" xml:space="preserve">
-    <value>Key cannot be null or empty.</value>
-  </data>
-  <data name="Location_Line_Is_1_Based" xml:space="preserve">
-    <value>line is a 1-base index and cannot be less than one.</value>
-  </data>
-  <data name="Location_Column_Is_1_Based" xml:space="preserve">
-    <value>column is a 1-base index and cannot be less than one.</value>
-  </data>
-  <data name="SingleValueExtensionData_KeyNotFound" xml:space="preserve">
-    <value>The specified key '{0}' was not found.</value>
-  </data>
-  <data name="ExtensionDataKeyCollection_CopyTo_ArrayNotBigEnough" xml:space="preserve">
-    <value>The array has not enough space to fit all elements.</value>
-  </data>
-  <data name="ExtensionDataCollection_CollectionIsReadOnly" xml:space="preserve">
-    <value>This collection is read-only.</value>
-  </data>
-  <data name="ResultValue_NameIsNullOrEmpty" xml:space="preserve">
-    <value>Value cannot be null or whitespace.</value>
-  </data>
   <data name="ThrowHelper_TryRewriteNullability_InvalidNullabilityStructure" xml:space="preserve">
     <value>The nullability modifier does not match the field type structure.</value>
-  </data>
-  <data name="ThrowHelper_SchemaCoordinate_ArgumentNameCannotBeSetWithoutMemberName" xml:space="preserve">
-    <value>A argument name without a member name is only allowed on directive coordinates.</value>
-  </data>
-  <data name="ThrowHelper_SchemaCoordinate_MemberNameCannotBeSetOnADirectiveCoordinate" xml:space="preserve">
-    <value>A directive cannot contain a member name.</value>
-  </data>
-  <data name="NameUtils_InvalidGraphQLName" xml:space="preserve">
-    <value>The specified name is not a valid GraphQL name.</value>
   </data>
   <data name="MutationResult_ErrorElementIsNull" xml:space="preserve">
     <value>Errors are not allowed to be null</value>

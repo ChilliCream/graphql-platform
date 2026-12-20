@@ -45,12 +45,6 @@ namespace HotChocolate.Subscriptions.Redis.Properties {
             }
         }
         
-        internal static string JsonMessageSerializer_Deserialize_MessageIsNull {
-            get {
-                return ResourceManager.GetString("JsonMessageSerializer_Deserialize_MessageIsNull", resourceCulture);
-            }
-        }
-        
         internal static string RedisTopic_SubscribedToRedis {
             get {
                 return ResourceManager.GetString("RedisTopic_SubscribedToRedis", resourceCulture);

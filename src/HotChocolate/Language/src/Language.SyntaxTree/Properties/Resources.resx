@@ -110,9 +110,6 @@
   <data name="EnumValueNode_ValueIsNull" xml:space="preserve">
     <value>The value string representation must not be null.</value>
   </data>
-  <data name="EnumValueNode_ValueIsEmpty" xml:space="preserve">
-    <value>The value must not be empty.</value>
-  </data>
   <data name="FloatValueNode_ValueEmpty" xml:space="preserve">
     <value>The value of a float value must not be empty.</value>
   </data>

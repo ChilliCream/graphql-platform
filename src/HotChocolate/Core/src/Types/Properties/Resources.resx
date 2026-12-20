@@ -120,17 +120,8 @@
   <data name="ThrowHelper_FieldDoesNotExistOnType" xml:space="preserve">
     <value>Field '{0}' does not exist on type '{1}'.</value>
   </data>
-  <data name="ObjectBuffer_IsEmpty" xml:space="preserve">
-    <value>Buffer is full.</value>
-  </data>
-  <data name="ObjectBuffer_IsUsedUp" xml:space="preserve">
-    <value>Buffer is used up.</value>
-  </data>
   <data name="PreparedSelection_ReadOnly" xml:space="preserve">
     <value>The selection is read-only.</value>
-  </data>
-  <data name="DeferredResult_ReadResultsAsync_ReadOnlyOnce" xml:space="preserve">
-    <value>You can only read a response stream once.</value>
   </data>
   <data name="ErrorHelper_ArgumentNonNullError_Message" xml:space="preserve">
     <value>Detected a non-null violation in argument '{0}'.</value>
@@ -222,12 +213,6 @@
   <data name="ThrowHelper_OperationExecutionMiddleware_NoBatchDispatcher_Message" xml:space="preserve">
     <value>Make sure that you have registered an IBatchDispatcher with your scoped request services.</value>
   </data>
-  <data name="OperationCompiler_Compile_SelectionSetIsEmpty" xml:space="preserve">
-    <value>The operation selection set is empty.</value>
-  </data>
-  <data name="ExecutionRequestExecutorExtensions_ExecuteAsync_QueryCannotBeNullOrEmpty" xml:space="preserve">
-    <value>The query cannot be null or empty.</value>
-  </data>
   <data name="RequestExecutorBuilder_Convention_NotSupported" xml:space="preserve">
     <value>The specified convention type is not supported.</value>
   </data>
@@ -240,35 +225,11 @@
   <data name="ErrorHelper_RequestTimeout" xml:space="preserve">
     <value>The request exceeded the configured timeout of {0}.</value>
   </data>
-  <data name="ResultHelper_BuildResult_InvalidResult" xml:space="preserve">
-    <value>A GraphQL result must have data, errors or both.</value>
-  </data>
-  <data name="BatchExecutionTask_AddExecutionTask_SerialTasksNotAllowed" xml:space="preserve">
-    <value>Serial execution tasks cannot be batched.</value>
-  </data>
-  <data name="QueryPlan_InvalidFragmentId" xml:space="preserve">
-    <value>Invalid fragment id.</value>
-  </data>
-  <data name="WorkBacklog_NotFullyInitialized" xml:space="preserve">
-    <value>The WorkBacklog is not fully initialized.</value>
-  </data>
   <data name="ThrowHelper_ResolverContext_CannotCastParent" xml:space="preserve">
     <value>The resolver parent type of field '{0}' is '{1}' but the resolver requested the type '{2}'. The resolver was unable to cast the parent type to the requested type.</value>
   </data>
   <data name="ExecutionResultExtensions_OnlyQueryResults" xml:space="preserve">
     <value>Only query results are supported.</value>
-  </data>
-  <data name="SelectionVariants_ReadOnly" xml:space="preserve">
-    <value>This SelectionVariants instance is read-only.</value>
-  </data>
-  <data name="OperationCompiler_FragmentNotFound" xml:space="preserve">
-    <value>The document did not contain a fragment definition with the name '{0}'.</value>
-  </data>
-  <data name="SelectionSetOptimizerContext_InvalidFieldName" xml:space="preserve">
-    <value>The '{0}' is not a valid GraphQL field name.</value>
-  </data>
-  <data name="OperationCompiler_ToManyIncludeConditions" xml:space="preserve">
-    <value>The operation compiler only allows for 64 unique include conditions.</value>
   </data>
   <data name="SelectionVariants_TypeContextInvalid" xml:space="preserve">
     <value>The specified type '{0}' is not a possible type to this selection set.</value>
@@ -288,23 +249,11 @@
   <data name="ThrowHelper_JsonFormatter_ResultNotSupported" xml:space="preserve">
     <value>The '{0}' only supports formatting 'IQueryResult'.</value>
   </data>
-  <data name="ResultBuilder_DataAndItemsNotAllowed" xml:space="preserve">
-    <value>It is not allowed to set 'items' and 'data' at the same time.</value>
-  </data>
   <data name="MiddlewareContext_ReplaceArgument_InvalidKey" xml:space="preserve">
     <value>There is no argument with the name '{0}'.</value>
   </data>
-  <data name="VariableValueOrLiteral_NullNotAllowed" xml:space="preserve">
-    <value>The runtime value can only be null if the literal is also null.</value>
-  </data>
-  <data name="Operation_GetPossibleTypes_NoSelectionSet" xml:space="preserve">
-    <value>The specified selection does not have a selection set.</value>
-  </data>
   <data name="MiddlewareContext_ReplaceArguments_NullNotAllowed" xml:space="preserve">
     <value>It is not allowed to replace the arguments with null.</value>
-  </data>
-  <data name="SelectionSetOptimizerContext_AddSelection_ResponseNameNotTheSame" xml:space="preserve">
-    <value>The provided response name must be the same as on the selection.</value>
   </data>
   <data name="VariableCoercionHelper_CoerceVariableValues_VariablesMustBeObject" xml:space="preserve">
     <value>Variable values must be a JSON Object.</value>
