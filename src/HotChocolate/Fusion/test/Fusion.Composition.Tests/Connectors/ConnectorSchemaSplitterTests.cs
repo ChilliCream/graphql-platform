@@ -1557,6 +1557,60 @@ public sealed class ConnectorSchemaSplitterTests
         Assert.Equal(expectedProvides, GetProvides(user.Fields["self"]));
     }
 
+    [Theory]
+    [InlineData(
+        """$(true)->fusion__apollo_root()->fusion__apollo_spread_guard($args.a).{ name: $(1), id: $(true)->fusion__apollo_spread_key(0, "id") }""",
+        "key,id,name,self",
+        "name id")]
+    [InlineData(
+        """{ address: $args.value->fusion__apollo_project(x => $args.v->fusion__apollo_group()[{ value: { city: $(1) } }]->fusion__apollo_ungroup()) }""",
+        "key,address,self",
+        "address { city }")]
+    [InlineData(
+        """{ address: $(true)->fusion__apollo_merge($args.x->fusion__apollo_project(x => $args.v->fusion__apollo_group()[{ value: { city: $(1) } }]->fusion__apollo_ungroup()), $args.y->fusion__apollo_project(x1 => $args.v->fusion__apollo_group()[{ value: { city: $(2) } }]->fusion__apollo_ungroup())) }""",
+        "key,address,self",
+        "address { city }")]
+    [InlineData(
+        """$(true)->fusion__apollo_root()->fusion__apollo_prop("data")->fusion__apollo_as_object().{ id: $(1), name: $(2) }""",
+        "key,id,name,self",
+        "id name")]
+    [InlineData(
+        """$(true)->fusion__apollo_root()->fusion__apollo_prop("data")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1), name: $(2) } }]->fusion__apollo_ungroup())""",
+        "key,id,name,self",
+        "id name")]
+    [InlineData(
+        """$(true)->fusion__apollo_root()->fusion__apollo_prop("data")->fusion__apollo_as_list()[{ id: $(1), name: $(2) }]""",
+        "key,id,name,self",
+        "id name")]
+    [InlineData(
+        """$(true)->root()->spread_guard($args.a).{ name: $(1) }""",
+        "key,name,self",
+        "name")]
+    [InlineData(
+        """{ address: $args.value->first().{ city: $(1) } }""",
+        "key,address,self",
+        "address { city }")]
+    public void Split_Should_ProvidePerKeyFields_When_ApolloFunctionsWrapTheObject(
+        string selection,
+        string expectedFields,
+        string? expectedProvides)
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateSelectionSchema("self", "User", selection));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var user = Assert.IsType<MutableObjectTypeDefinition>(
+            result.Value.Single(s => s.Name == "crm_User_self_0").Types["User"]);
+        Assert.Equal(
+            expectedFields,
+            string.Join(',', user.Fields.AsEnumerable().Select(f => f.Name)));
+        Assert.Equal(expectedProvides, GetProvides(user.Fields["self"]));
+    }
+
     [Fact]
     public void Split_Should_ProvideMergeKeysUnderTheirParent_When_OrderedMergeIsProjected()
     {
