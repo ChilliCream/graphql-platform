@@ -265,11 +265,13 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                     {
                         if (TryGetResultPath(request, vi, out var vp, out var vap))
                         {
-                            var vssr = vap.IsDefaultOrEmpty
+                            var variableSetResult = vap.IsDefaultOrEmpty
                                 ? new SourceSchemaResult(vp, document)
                                 : new SourceSchemaResult(vp, document, additionalPaths: vap);
 
-                            yield return new SourceSchemaBatchResult(requestIndex, vssr);
+                            yield return new SourceSchemaBatchResult(
+                                requestIndex,
+                                variableSetResult);
                         }
                     }
 

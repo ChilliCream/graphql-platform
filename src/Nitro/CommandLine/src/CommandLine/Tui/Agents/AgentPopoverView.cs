@@ -91,7 +91,7 @@ internal static class AgentPopoverView
         lines.Add(FormatHeaderLine("Role", agent.Role.Length == 0 ? "-" : Markup.Escape(agent.Role)));
         lines.Add(FormatHeaderLine("Harness", Markup.Escape(FormatHarness(agent))));
         lines.Add(FormatHeaderLine(
-            "Session id", agent.SessionId is { Length: > 0 } sessionId ? Markup.Escape(sessionId) : "-"));
+            "Session ID", agent.SessionId is { Length: > 0 } sessionId ? Markup.Escape(sessionId) : "-"));
         lines.Add(FormatHeaderLine("Started", Markup.Escape(FormatAge(agent.StartedAt, now))));
         lines.Add(FormatHeaderLine("Last Seen", Markup.Escape(FormatAge(agent.LastSeenAt, now))));
 
@@ -183,7 +183,7 @@ internal static class AgentPopoverView
     }
 
     /// <summary>
-    /// Formats one ticket participation row: id, status, and title, dimmed when closed or
+    /// Formats one ticket participation row: ID, status, and title, dimmed when closed or
     /// archived. Truncated to <paramref name="width"/>.
     /// </summary>
     public static string FormatTicketRow(TaskItem task, int width)

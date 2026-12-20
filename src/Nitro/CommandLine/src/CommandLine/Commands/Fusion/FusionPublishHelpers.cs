@@ -664,7 +664,7 @@ internal static class FusionPublishHelpers
                 EnumValuesMergeBehavior = ToEnumValuesMergeBehavior(settings.EnumValuesMergeBehavior),
                 RemoveUnreferencedDefinitions = settings.RemoveUnreferencedDefinitions,
                 TagMergeBehavior = ToDirectiveMergeBehavior(settings.TagMergeBehavior),
-                NodeResolution = ToNodeResultion(settings.NodeResolution)
+                NodeResolution = ToNodeResolution(settings.NodeResolution)
             },
             ApolloFederationCompatibility = new CompositionSettings.ApolloFederationCompatibilitySettings
             {
@@ -715,7 +715,7 @@ internal static class FusionPublishHelpers
             _ => throw new ArgumentOutOfRangeException(nameof(routing), routing, null)
         };
 
-    private static NodeResolution? ToNodeResultion(CompositionNodeResolution? nodeResolution)
+    private static NodeResolution? ToNodeResolution(CompositionNodeResolution? nodeResolution)
         => nodeResolution switch
         {
             null => null,
