@@ -428,5 +428,17 @@ namespace HotChocolate.Fusion.Properties {
                 return ResourceManager.GetString("LookupEntityQueryRewriter_RepresentationsVariableMissing", resourceCulture);
             }
         }
+
+        internal static string GatewayConfigurationValidator_ConnectorRequiresNitroRouter {
+            get {
+                return ResourceManager.GetString("GatewayConfigurationValidator_ConnectorRequiresNitroRouter", resourceCulture);
+            }
+        }
+
+        internal static string GatewayConfigurationValidator_RequirementRequiresNitroRouter {
+            get {
+                return ResourceManager.GetString("GatewayConfigurationValidator_RequirementRequiresNitroRouter", resourceCulture);
+            }
+        }
     }
 }

@@ -70,9 +70,9 @@ public sealed class RequireInvalidSyntaxRuleTests : RuleTestBase
     [InlineData("{ value: id->filter(x => x->eq(x)) }")]
     [InlineData("{ value: id ?? fallback }")]
     [InlineData("{ value: $(42) }")]
-    public void Validate_Should_ReportInvalidSyntax_When_MappingUsesExtendedSyntax(string mapping)
+    public void Validate_Should_Succeed_When_MappingUsesExtendedSyntax(string mapping)
     {
-        AssertInvalid(
+        AssertValid(
             [
                 $$"""
                 type User @key(fields: "id") {
@@ -82,19 +82,6 @@ public sealed class RequireInvalidSyntaxRuleTests : RuleTestBase
 
                 type Profile {
                     name: String
-                }
-                """
-            ],
-            [
-                """
-                {
-                    "message": "The @require directive on argument 'User.profile(name:)' in schema 'A' contains invalid syntax in the 'field' argument.",
-                    "code": "REQUIRE_INVALID_SYNTAX",
-                    "severity": "Error",
-                    "coordinate": "User.profile(name:)",
-                    "member": "require",
-                    "schema": "A",
-                    "extensions": {}
                 }
                 """
             ]);

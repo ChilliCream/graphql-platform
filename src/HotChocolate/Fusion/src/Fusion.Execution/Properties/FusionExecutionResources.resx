@@ -210,4 +210,10 @@
   <data name="LookupEntityQueryRewriter_RepresentationsVariableMissing" xml:space="preserve">
     <value>The Apollo entities operation does not read its representations from a variable.</value>
   </data>
+  <data name="GatewayConfigurationValidator_ConnectorRequiresNitroRouter" xml:space="preserve">
+    <value>The source schema '{0}' uses HTTP connectors, which require Nitro Router. This gateway cannot execute the configuration.</value>
+  </data>
+  <data name="GatewayConfigurationValidator_RequirementRequiresNitroRouter" xml:space="preserve">
+    <value>The requirement on '{0}.{1}' in source schema '{2}' uses mapping functions or the router context, which require Nitro Router. This gateway cannot execute the configuration.</value>
+  </data>
 </root>
