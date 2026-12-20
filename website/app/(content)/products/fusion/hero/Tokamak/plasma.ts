@@ -185,17 +185,18 @@ export function projectStreak(
  * the full ring, its tube angle `phi` winding `windCount` times as `theta`
  * sweeps 0..2*PI, so it reads as a helix threaded through the streak band
  * rather than a flat sine drawn in 2D. `twistPhase` advances over time for
- * the twisting motion. Runs at the torus' own major radius (`ampl = 1`) with
- * a tube amplitude under the streak band's own tube radius so it threads
- * through the band rather than swinging outside it as an unrelated loop.
+ * the twisting motion. Runs at the torus' own major radius
+ * (`amplitude = 1`) with a tube amplitude under the streak band's own tube
+ * radius so it threads through the band rather than swinging outside it as an
+ * unrelated loop.
  */
 export function projectHelix(
   torus: TorusParams,
   camera: Camera,
   twistPhase: number,
   windCount = 3,
-  ampl = 1,
-  tubeAmpl = 0.5,
+  amplitude = 1,
+  tubeAmplitude = 0.5,
   samples = 128,
 ): ShadedPoint[] {
   const pts: ShadedPoint[] = [];
@@ -203,8 +204,8 @@ export function projectHelix(
     const theta = (i / samples) * Math.PI * 2;
     const phi = twistPhase + theta * windCount;
     const world = torusPoint(
-      torus.R * ampl,
-      torus.a * tubeAmpl,
+      torus.R * amplitude,
+      torus.a * tubeAmplitude,
       theta,
       phi,
       torus.y,
@@ -245,7 +246,7 @@ export function occludeHelixBehindColumn(
 /**
  * Splits a per-point-classified path into contiguous runs (e.g. the
  * helix's or a streak's far-side-behind-the-column points vs its near-side
- * points), each boundary point duplicated into both neighbouring runs so
+ * points), each boundary point duplicated into both neighboring runs so
  * the runs still meet with no visible gap. Used for the helix (drawing its
  * far half before the live front streaks and its near half after, so the
  * thread reads as partly hidden by the column and crossed by the front
@@ -275,7 +276,7 @@ export function angularDelta(a: number, b: number): number {
   return Math.abs(d);
 }
 
-/** hc-0-540 fix direction 3: a moving, soft-edged brightened neighbourhood of streaks, never a single point. */
+/** hc-0-540 fix direction 3: a moving, soft-edged brightened neighborhood of streaks, never a single point. */
 export interface SurgeState {
   readonly active: boolean;
   /** The brightened zone's current centre, in torus `theta`. */
@@ -294,7 +295,7 @@ const SURGE_QUARTER_TURN = Math.PI / 2;
 
 /**
  * Every `SURGE_PERIOD_S` (within the ticket's 2-4s cadence), a group of
- * neighbouring streaks brightens 1.5-2x and sweeps a quarter turn over
+ * neighboring streaks brightens 1.5-2x and sweeps a quarter turn over
  * about a second, then fades (fix direction 3) -- the reference's brighter
  * bands, never a single dot on a path. One surge "cycle" fires per
  * `SURGE_PERIOD_S` window; its own centre angle and sweep direction are
@@ -338,7 +339,7 @@ export function computeSurge(
   return { active: true, sweepTheta, halfWidth, envelope };
 }
 
-/** 0 outside the surge's brightened zone, up to `surge.envelope` at its centre, quadratic falloff to the edge -- a soft-edged neighbourhood, not a hand-set spike at one theta. */
+/** 0 outside the surge's brightened zone, up to `surge.envelope` at its centre, quadratic falloff to the edge -- a soft-edged neighborhood, not a hand-set spike at one theta. */
 export function surgeWeight(theta: number, surge: SurgeState): number {
   if (!surge.active || surge.envelope <= 0) {
     return 0;

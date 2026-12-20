@@ -15,7 +15,7 @@ public interface IOperationSession : IDisposable
     event EventHandler? Completed;
 
     /// <summary>
-    /// Gets the subscription id that the client has provided.
+    /// Gets the subscription ID that the client has provided.
     /// </summary>
     string Id { get; }
 

@@ -71,7 +71,7 @@ public sealed class ServiceTypeTests
 
                 "Links definitions within the document to external schemas."
                 directive @link(
-                  "Gets imported specification url."
+                  "Gets imported specification URL."
                   url: String!
                   "Gets optional list of imported element names."
                   import: [String!]
@@ -139,7 +139,7 @@ public sealed class ServiceTypeTests
 
                 "Links definitions within the document to external schemas."
                 directive @link(
-                  "Gets imported specification url."
+                  "Gets imported specification URL."
                   url: String!
                   "Gets optional list of imported element names."
                   import: [String!]
@@ -218,7 +218,7 @@ public sealed class ServiceTypeTests
 
                 "Links definitions within the document to external schemas."
                 directive @link(
-                  "Gets imported specification url."
+                  "Gets imported specification URL."
                   url: String!
                   "Gets optional list of imported element names."
                   import: [String!]
@@ -308,7 +308,7 @@ public sealed class ServiceTypeTests
 
                 "Links definitions within the document to external schemas."
                 directive @link(
-                  "Gets imported specification url."
+                  "Gets imported specification URL."
                   url: String!
                   "Gets optional list of imported element names."
                   import: [String!]

@@ -28,7 +28,7 @@ internal interface ICodexHookHandler
 
     /// <summary>
     /// The idle-turn gate: resolves the workspace from <paramref name="payload"/>'s
-    /// <c>cwd</c>, matches the session row by thread id, and queues one digest via
+    /// <c>cwd</c>, matches the session row by thread ID, and queues one digest via
     /// <c>codex queue --thread</c> for unread messages not yet claimed on the gate
     /// channel. A message already claimed is not re-queued.
     /// </summary>

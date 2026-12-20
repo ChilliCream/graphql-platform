@@ -33,7 +33,7 @@ Kick off with GraphQL by understanding its fundamental concepts such as operatio
 
 **Module 2: Building a Database Driven Application**
 
-Explore how to build GraphQL apis using Entity Framework Core, with features like paging, filtering, sorting, and projections. The session will also cover some advanced concepts like field middlewares.
+Explore how to build GraphQL APIs using Entity Framework Core, with features like paging, filtering, sorting, and projections. The session will also cover some advanced concepts like field middlewares.
 
 **Module 3: Building APIs with Simple Layering**
 
@@ -67,7 +67,7 @@ Review of techniques to evolve a GraphQL schema over time without breaking exist
 
 **Module 11: Introduction to Distributed GraphQL**
 
-Covering the concepts and implementation of distributed GraphQL with fusion to allow scalable, efficiently distributed data across different services and servers.
+Covering the concepts and implementation of distributed GraphQL with Fusion to allow scalable, efficiently distributed data across different services and servers.
 
 **Module 12: Authentication / Authorization**
 

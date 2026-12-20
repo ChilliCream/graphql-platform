@@ -11,7 +11,7 @@ public interface IExecutionTask
     uint Id { get; set; }
 
     /// <summary>
-    /// Gets the execution branch id.
+    /// Gets the execution branch ID.
     /// </summary>
     int BranchId { get; }
 

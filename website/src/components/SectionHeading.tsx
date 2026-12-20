@@ -8,7 +8,7 @@ interface SectionHeadingProps {
   readonly eyebrow?: string;
   readonly title: ReactNode;
   readonly description?: ReactNode;
-  /** Heading element id, e.g. for an `aria-labelledby` on the enclosing section. */
+  /** Heading element ID, e.g. for an `aria-labelledby` on the enclosing section. */
   readonly titleId?: string;
   readonly align?: Align;
   readonly size?: Size;

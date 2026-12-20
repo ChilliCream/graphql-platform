@@ -1893,7 +1893,7 @@ internal sealed class TaskStore(
     }
 
     // Enforces TaskStates.ClosedTaskCap: when the closed count exceeds the
-    // cap, moves the oldest closed tasks (by closed_at, tie-break id) to
+    // cap, moves the oldest closed tasks (by `closed_at`, tie-break `id`) to
     // Archived until exactly the cap remains. Runs in its own transaction,
     // after the caller's close transaction has already committed.
     private async Task ArchiveExcessClosedTasksAsync(
@@ -3008,7 +3008,7 @@ internal sealed class TaskStore(
     }
 
     /// <summary>
-    /// A comment id and its associated task id.
+    /// A comment ID and its associated task ID.
     /// </summary>
     internal sealed class CommentOrphanRow
     {
@@ -3017,7 +3017,7 @@ internal sealed class TaskStore(
     }
 
     /// <summary>
-    /// A task id and its label.
+    /// A task ID and its label.
     /// </summary>
     internal sealed class TaskLabelRow
     {
