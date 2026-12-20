@@ -1107,12 +1107,15 @@ internal static class ConnectorSchemaSplitter
         SplitPlan plan)
     {
         var definitions = new List<IDefinitionNode>();
+        var hasSchemaDefinition = false;
 
         foreach (var definition in document.Definitions)
         {
             switch (definition)
             {
                 case SchemaDefinitionNode schemaDefinition:
+                    hasSchemaDefinition = true;
+
                     var operationTypes = schemaDefinition.OperationTypes
                         .Where(t => plan.IsTypeKept(t.Type.Name.Value))
                         .ToArray();
@@ -1147,12 +1150,59 @@ internal static class ConnectorSchemaSplitter
                                 FilterKeys(schema, interfaceType.Name.Value, interfaceType.Directives, plan)));
                     break;
 
+                case ObjectTypeExtensionNode objectExtension
+                    when plan.IsTypeKept(objectExtension.Name.Value):
+                    definitions.Add(
+                        objectExtension
+                            .WithFields(
+                                FilterFields(
+                                    objectExtension.Name.Value,
+                                    objectExtension.Fields,
+                                    plan))
+                            .WithInterfaces(FilterNamedTypes(objectExtension.Interfaces, plan))
+                            .WithDirectives(
+                                FilterKeys(
+                                    schema,
+                                    objectExtension.Name.Value,
+                                    objectExtension.Directives,
+                                    plan)));
+                    break;
+
+                case InterfaceTypeExtensionNode interfaceExtension
+                    when plan.IsTypeKept(interfaceExtension.Name.Value):
+                    definitions.Add(
+                        interfaceExtension
+                            .WithFields(
+                                FilterFields(
+                                    interfaceExtension.Name.Value,
+                                    interfaceExtension.Fields,
+                                    plan))
+                            .WithInterfaces(FilterNamedTypes(interfaceExtension.Interfaces, plan))
+                            .WithDirectives(
+                                FilterKeys(
+                                    schema,
+                                    interfaceExtension.Name.Value,
+                                    interfaceExtension.Directives,
+                                    plan)));
+                    break;
+
                 case UnionTypeDefinitionNode unionType when plan.IsTypeKept(unionType.Name.Value):
                     definitions.Add(unionType.WithTypes(FilterNamedTypes(unionType.Types, plan)));
                     break;
 
+                case UnionTypeExtensionNode unionExtension
+                    when plan.IsTypeKept(unionExtension.Name.Value):
+                    definitions.Add(
+                        unionExtension.WithTypes(FilterNamedTypes(unionExtension.Types, plan)));
+                    break;
+
                 case INamedSyntaxNode namedType
-                    and (InputObjectTypeDefinitionNode or EnumTypeDefinitionNode or ScalarTypeDefinitionNode)
+                    and (InputObjectTypeDefinitionNode
+                        or EnumTypeDefinitionNode
+                        or ScalarTypeDefinitionNode
+                        or InputObjectTypeExtensionNode
+                        or EnumTypeExtensionNode
+                        or ScalarTypeExtensionNode)
                     when plan.IsTypeKept(namedType.Name.Value):
                     definitions.Add(definition);
                     break;
@@ -1162,6 +1212,20 @@ internal static class ConnectorSchemaSplitter
                     definitions.Add(definition);
                     break;
             }
+        }
+
+        // A schema without a root operation type is formatted without a schema definition, so
+        // its directives are carried over on a schema extension.
+        if (!hasSchemaDefinition && schema.Directives.Count > 0)
+        {
+            var directives = new List<DirectiveNode>(schema.Directives.Count);
+
+            foreach (var directive in schema.Directives)
+            {
+                directives.Add(directive.ToSyntaxNode());
+            }
+
+            definitions.Insert(0, new SchemaExtensionNode(null, directives, []));
         }
 
         return new DocumentNode(definitions);
