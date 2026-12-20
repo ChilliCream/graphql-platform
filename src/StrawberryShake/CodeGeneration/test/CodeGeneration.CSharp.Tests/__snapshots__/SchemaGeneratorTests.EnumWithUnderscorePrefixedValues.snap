@@ -118,7 +118,7 @@ namespace Foo.Bar
                 "_1" => Enum1._1,
                 "_1_2" => Enum1._12,
                 "__2" => Enum1._2,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum Enum1")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum Enum1")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -130,7 +130,7 @@ namespace Foo.Bar
                 Enum1._1 => "_1",
                 Enum1._12 => "_1_2",
                 Enum1._2 => "__2",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum Enum1 value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum Enum1 value '{runtimeValue}' cannot be converted to string")};
         }
     }
 

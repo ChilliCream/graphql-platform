@@ -1,5 +1,5 @@
 {
-  "message": "The following variables of fragment \u0027unusedVariable\u0027 were not used: atOtherHomes.",
+  "message": "The following variables of fragment \u0027unusedVariable\u0027 were not used: \u0027atOtherHomes\u0027.",
   "locations": [
     {
       "line": 7,

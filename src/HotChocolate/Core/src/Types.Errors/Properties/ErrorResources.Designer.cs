@@ -69,7 +69,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Error while building type {0}. The runtime type {1} does not define a property named &apos;Message&apos;.
+        ///   Looks up a localized string similar to Error while building type &apos;{0}&apos;. The runtime type &apos;{1}&apos; does not define a property named &apos;Message&apos;.
         /// </summary>
         internal static string ThrowHelper_ErrorObjectType_MessageWasNotDefinedOnError {
             get {

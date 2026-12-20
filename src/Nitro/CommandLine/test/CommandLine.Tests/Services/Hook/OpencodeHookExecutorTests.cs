@@ -110,7 +110,7 @@ public sealed class OpencodeHookExecutorTests
             output,
             error,
             (_, _) => throw new AgentWorkspaceSchemaMismatchException(
-                "The agent workspace database has schema v1, expected v2. Run 'nitro agent init' to migrate it."),
+                "The agent workspace database has schema 'v1', expected 'v2'. Run 'nitro agent init' to migrate it."),
             cancellationToken);
 
         // assert

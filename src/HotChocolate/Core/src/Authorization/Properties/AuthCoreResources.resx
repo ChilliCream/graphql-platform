@@ -34,7 +34,7 @@
     <value>The state must be initialized for query authorization to be applied.</value>
   </data>
   <data name="ThrowHelper_UnauthorizedType" xml:space="preserve">
-    <value>{0}: Invalid schema state for authorization.</value>
+    <value>'{0}': Invalid schema state for authorization.</value>
   </data>
   <data name="ThrowHelper_UnableToResolveTypeReg" xml:space="preserve">
     <value>Unable to resolve a type registration.</value>

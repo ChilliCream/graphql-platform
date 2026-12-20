@@ -422,7 +422,7 @@ public sealed class ConnectorDefinitionTests
 
         // assert
         var invalid = Assert.IsType<DirectiveParserException>(error);
-        Assert.Equal($"Invalid '{argument}' mapping on @{directive} at 'Query.value': {message}", invalid.Message);
+        Assert.Equal($"Invalid '{argument}' mapping on '@{directive}' at 'Query.value': {message}", invalid.Message);
     }
 
     [Fact]

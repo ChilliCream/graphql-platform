@@ -21,7 +21,7 @@ band6124e80f3f5fc839830c1f6b
 {
   "errors": [
     {
-      "message": "The provided value for filter 'nin' of type ObjectIdOperationFilterInput is invalid. Null values are not supported.",
+      "message": "The provided value for filter 'nin' of type 'ObjectIdOperationFilterInput' is invalid. Null values are not supported.",
       "path": [
         "root"
       ],
@@ -43,7 +43,7 @@ nullAnd6124e80f3f5fc839830c1f6b
 {
   "errors": [
     {
-      "message": "The provided value for filter 'nin' of type ObjectIdOperationFilterInput is invalid. Null values are not supported.",
+      "message": "The provided value for filter 'nin' of type 'ObjectIdOperationFilterInput' is invalid. Null values are not supported.",
       "path": [
         "root"
       ],

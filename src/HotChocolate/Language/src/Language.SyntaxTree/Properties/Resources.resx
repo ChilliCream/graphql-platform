@@ -99,7 +99,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="DirectiveLocation_Value_CannotBeNullOrEmpty" xml:space="preserve">
-    <value>The value mustn't be null or empty.</value>
+    <value>The value must not be null or empty.</value>
   </data>
   <data name="ThrowHelper_SchemaCoordinate_ArgumentNameCannotBeSetWithoutMemberName" xml:space="preserve">
     <value>A argument name without a member name is only allowed on directive coordinates.</value>
@@ -108,16 +108,16 @@
     <value>A directive cannot contain a member name.</value>
   </data>
   <data name="EnumValueNode_ValueIsNull" xml:space="preserve">
-    <value>The value string representation mustn't be null.</value>
+    <value>The value string representation must not be null.</value>
   </data>
   <data name="EnumValueNode_ValueIsEmpty" xml:space="preserve">
-    <value>The value mustn't be empty.</value>
+    <value>The value must not be empty.</value>
   </data>
   <data name="FloatValueNode_ValueEmpty" xml:space="preserve">
-    <value>The value of a float value mustn't be empty.</value>
+    <value>The value of a float value must not be empty.</value>
   </data>
   <data name="IntValueNode_ValueCannotBeEmpty" xml:space="preserve">
-    <value>The value of an int value node mustn't be empty.</value>
+    <value>The value of an int value node must not be empty.</value>
   </data>
   <data name="NameNode_Name_CannotBeNullOrEmpty" xml:space="preserve">
     <value>The value of a name node cannot be null or empty.</value>

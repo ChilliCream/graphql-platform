@@ -45,7 +45,8 @@ internal sealed class ReusableFieldContext(
                 return casted;
             }
 
-            throw new InvalidCastException($"The argument value is not of type {typeof(T).Name}.");
+            throw new InvalidCastException(
+                $"The argument value is not of type '{typeof(T).Name}'.");
         }
 
         throw new KeyNotFoundException($"The argument '{name}' does not exist.");

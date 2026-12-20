@@ -118,16 +118,16 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="DirectiveArgument_NameMustNotBeNullOrEmpty" xml:space="preserve">
-    <value>The directive argument name be mustn't null or empty.</value>
+    <value>The directive argument name must not be null or empty.</value>
   </data>
   <data name="Name_MustNotBeEmpty" xml:space="preserve">
-    <value>The specified name mustn't be empty.</value>
+    <value>The specified name must not be empty.</value>
   </data>
   <data name="OperationRequestBuilder_QueryIsNull" xml:space="preserve">
     <value>You must specify a query before creating a query request.</value>
   </data>
   <data name="State_KeyMustNotBeNullOrEmpty" xml:space="preserve">
-    <value>The state key mustn't null or empty.</value>
+    <value>The state key must not be null or empty.</value>
   </data>
   <data name="Type_NameIsNotValid" xml:space="preserve">
     <value>'{0}' is not a valid GraphQL type name.</value>

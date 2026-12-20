@@ -60,7 +60,7 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided value for filter &apos;{0}&apos; of type {1} is invalid. Null values are not supported..
+        ///   Looks up a localized string similar to The provided value for filter &apos;{0}&apos; of type &apos;{1}&apos; is invalid. Null values are not supported..
         /// </summary>
         internal static string ErrorHelper_CreateNonNullError {
             get {
@@ -69,7 +69,7 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The {0} could not parse the value of the filter. The value was {1}. The expected type was {2}. This error occurred on {3}.{4}: {5}.
+        ///   Looks up a localized string similar to The &apos;{0}&apos; could not parse the value of the filter. The value was &apos;{1}&apos;. The expected type was &apos;{2}&apos;. This error occurred on &apos;{3}.{4}: {5}&apos;.
         /// </summary>
         internal static string Filtering_CouldNotParseValue {
             get {
@@ -78,7 +78,7 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to RavenQueryableCombinator {0} could not combine expression. {1} is an invalid combinator..
+        ///   Looks up a localized string similar to RavenQueryableCombinator &apos;{0}&apos; could not combine expression. &apos;{1}&apos; is an invalid combinator..
         /// </summary>
         internal static string Filtering_RavenQueryableCombinator_InvalidCombinator {
             get {
@@ -87,7 +87,7 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided source {0} is not supported for raven paging.
+        ///   Looks up a localized string similar to The provided source &apos;{0}&apos; is not supported for raven paging.
         /// </summary>
         internal static string Paging_SourceIsNotSupported {
             get {
@@ -96,7 +96,7 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Sorting needs an expression with exactly one parameter of type {0}! This error occurred on {1}.{2}: {3}.
+        ///   Looks up a localized string similar to Sorting needs an expression with exactly one parameter of type &apos;{0}&apos;! This error occurred on &apos;{1}.{2}: {3}&apos;.
         /// </summary>
         internal static string QueryableSorting_ExpressionParameterInvalid {
             get {
@@ -105,7 +105,7 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Sorting needs a member of type PropertyInfo or MethodInfo but received {0}! This error occurred on {1}.{2}: {3}.
+        ///   Looks up a localized string similar to Sorting needs a member of type PropertyInfo or MethodInfo but received &apos;{0}&apos;! This error occurred on &apos;{1}.{2}: {3}&apos;.
         /// </summary>
         internal static string QueryableSorting_MemberInvalid {
             get {
@@ -114,7 +114,7 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Sorting needs a member of type PropertyInfo or MethodInfo no member was found! This error occurred on {0}.{1}: {2}.
+        ///   Looks up a localized string similar to Sorting needs a member of type PropertyInfo or MethodInfo, but no member was found! This error occurred on &apos;{0}.{1}: {2}&apos;.
         /// </summary>
         internal static string QueryableSorting_NoMemberDeclared {
             get {
@@ -123,7 +123,7 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Sorting is in an invalid state. The parent was no sort field selector. This error occurred on {0}.{1}: {2}.
+        ///   Looks up a localized string similar to Sorting is in an invalid state. The parent was no sort field selector. This error occurred on &apos;{0}.{1}: {2}&apos;.
         /// </summary>
         internal static string Sorting_InvalidState_ParentIsNoFieldSelector {
             get {

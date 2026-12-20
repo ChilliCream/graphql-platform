@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "You must provide take to properly paginate the 'LettersCollectionSegment'.",
+      "message": "You must provide 'take' to properly paginate the 'LettersCollectionSegment'.",
       "path": [
         "letters"
       ],

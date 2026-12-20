@@ -34,7 +34,7 @@
 
 ---------------
 {
-  "message": "The following variables were not declared: foo.",
+  "message": "The following variables were not declared: \u0027foo\u0027.",
   "locations": [
     {
       "line": 1,

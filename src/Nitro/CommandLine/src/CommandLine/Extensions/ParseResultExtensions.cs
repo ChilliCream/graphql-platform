@@ -24,7 +24,9 @@ internal static class ParseResultExtensions
     {
         return sessionService.Session?.Workspace?.Id
             ?? parseResult.GetValue(Opt<OptionalWorkspaceIdOption>.Instance)
-            ?? throw new ExitException($"Could not determine workspace. Either login via 'nitro login' or specify the '{OptionalWorkspaceIdOption.OptionName}' option.");
+            ?? throw new ExitException(
+                "Could not determine workspace. Either log in via 'nitro login' or specify the "
+                + $"'{OptionalWorkspaceIdOption.OptionName}' option.");
     }
 
     public static T? GetRequiredValueIfNotInteractive<T>(

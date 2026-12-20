@@ -314,7 +314,7 @@ internal sealed class AgentDatabase
         if (version != 0 && !IsUpgradableVersion(version) && version != CurrentVersion)
         {
             throw new ExitException(
-                $"The database at this path has schema v{version}, which the unified agent "
+                $"The database at this path has schema 'v{version}', which the unified agent "
                 + "workspace does not support.");
         }
     }
@@ -332,7 +332,8 @@ internal sealed class AgentDatabase
         if (version != CurrentVersion)
         {
             throw new AgentWorkspaceSchemaMismatchException(
-                $"The agent workspace database has schema v{version}, expected v{CurrentVersion}. "
+                $"The agent workspace database has schema 'v{version}', "
+                + $"expected 'v{CurrentVersion}'. "
                 + "Run 'nitro agent init' to migrate it.");
         }
     }

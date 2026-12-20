@@ -68,7 +68,7 @@ public sealed class AnyTypeTests
 
         // assert
         Assert.Equal(
-            "Any cannot coerce the runtime value of type 'HotChocolate.Types.AnyTypeTests+FooCyclic' "
+            "'Any' cannot coerce the runtime value of type 'HotChocolate.Types.AnyTypeTests+FooCyclic' "
             + "into the result value format.",
             result.Errors?.Single()?.Message);
     }
@@ -129,7 +129,7 @@ public sealed class AnyTypeTests
 
         // assert
         Assert.Equal(
-            "Any cannot coerce the runtime value of type 'System.Collections.Generic.List`1"
+            "'Any' cannot coerce the runtime value of type 'System.Collections.Generic.List`1"
             + "[[HotChocolate.Types.AnyTypeTests+FooCyclic, HotChocolate.Types.Tests, Version=0.0.0.0, "
             + "Culture=neutral, PublicKeyToken=null]]' into the result value format.",
             result.Errors?.Single()?.Message);

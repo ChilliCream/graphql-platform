@@ -835,7 +835,8 @@ internal sealed class MailStore(
         if (notAddressed.Count > 0)
         {
             throw new ExitException(
-                $"'{actor}' is not a recipient of: {string.Join(", ", notAddressed)}.");
+                $"'{actor}' is not a recipient of: "
+                + $"{string.Join(", ", notAddressed.Select(id => $"'{id}'"))}.");
         }
     }
 

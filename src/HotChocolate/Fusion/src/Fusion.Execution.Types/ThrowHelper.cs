@@ -29,7 +29,9 @@ internal static class ThrowHelper
         DirectiveNode directive,
         string location,
         string argument)
-        => new($"The '{argument}' argument is required on @{directive.Name.Value} at '{location}'.");
+        => new(
+            $"The '{argument}' argument is required on '@{directive.Name.Value}' "
+            + $"at '{location}'.");
 
     public static DirectiveParserException ConnectorDirectiveMappingInvalid(
         DirectiveNode directive,
@@ -37,7 +39,8 @@ internal static class ThrowHelper
         string argument,
         Exception exception)
         => new(
-            $"Invalid '{argument}' mapping on @{directive.Name.Value} at '{location}': {exception.Message}",
+            $"Invalid '{argument}' mapping on '@{directive.Name.Value}' at '{location}': "
+            + exception.Message,
             exception);
 
     public static DirectiveParserException PolicyDirectiveArgumentNotSupported(string argumentName)

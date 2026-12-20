@@ -481,7 +481,7 @@ Introspection exposes this surface, mirroring how deprecated fields, enum values
 - **Cause:** The applied directive's definition does not include the `DIRECTIVE_DEFINITION` location.
 - **Solution:** Add `DIRECTIVE_DEFINITION` to that directive's locations (`on DIRECTIVE_DEFINITION` in SDL, or `descriptor.Location(DirectiveLocation.DirectiveDefinition)` in code-first).
 
-**Problem:** The directive extension `#!sdl extend directive @unknown` targets an undefined directive.
+**Problem:** The directive extension 'extend directive @unknown' targets an undefined directive.
 
 - **Cause:** `extend directive` references a directive that is not defined.
 - **Solution:** Define the directive before extending it.

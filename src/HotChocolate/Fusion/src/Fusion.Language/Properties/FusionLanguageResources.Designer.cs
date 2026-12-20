@@ -204,7 +204,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unexpected token: {0}..
+        ///   Looks up a localized string similar to Unexpected token: &apos;{0}&apos;..
         /// </summary>
         internal static string UnexpectedToken {
             get {

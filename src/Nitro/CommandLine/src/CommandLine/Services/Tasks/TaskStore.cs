@@ -2311,7 +2311,7 @@ internal sealed class TaskStore(
             if (cycle is { Count: > 0 })
             {
                 throw new ExitException(
-                    $"Adding this dependency would create a cycle: {FormatCycle(cycle)}.");
+                    $"Adding this dependency would create a cycle: '{FormatCycle(cycle)}'.");
             }
         }
 
@@ -2502,7 +2502,7 @@ internal sealed class TaskStore(
             if (cycle is { Count: > 0 })
             {
                 throw new ExitException(
-                    $"Setting this parent would create a cycle: {FormatCycle(cycle)}.");
+                    $"Setting this parent would create a cycle: '{FormatCycle(cycle)}'.");
             }
         }
 

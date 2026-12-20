@@ -65,7 +65,7 @@ public sealed class DateTimeTypeTests
 
         // assert
         Assert.Equal(
-            "DateTime cannot coerce the given literal of type 'StringValue' to a runtime value.",
+            "'DateTime' cannot coerce the given literal of type 'StringValue' to a runtime value.",
             Assert.Throws<LeafCoercionException>(Action).Message);
     }
 

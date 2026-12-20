@@ -136,7 +136,7 @@
     <value>The fieldset has an invalid format.</value>
   </data>
   <data name="ThrowHelper_Scalar_CannotParseValue" xml:space="preserve">
-    <value>{0} cannot parse the given value of type '{1}'</value>
+    <value>'{0}' cannot parse the given value of type '{1}'</value>
   </data>
   <data name="ThrowHelper_Key_FieldSet_CannotBeEmpty" xml:space="preserve">
     <value>The key attribute is used on '{0}' without specifying the field set.</value>

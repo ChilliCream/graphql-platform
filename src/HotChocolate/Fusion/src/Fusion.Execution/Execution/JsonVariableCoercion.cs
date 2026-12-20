@@ -615,7 +615,8 @@ internal ref struct JsonVariableCoercion
             }
 
             default:
-                throw new InvalidOperationException($"Unexpected JSON value kind: {element.ValueKind}");
+                throw new InvalidOperationException(
+                    $"Unexpected JSON value kind: '{element.ValueKind}'");
         }
     }
 

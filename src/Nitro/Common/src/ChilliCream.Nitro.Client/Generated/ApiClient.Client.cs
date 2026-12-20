@@ -180715,7 +180715,7 @@ namespace ChilliCream.Nitro.Client
                 "MIN_AGE" => ClientUnpublishProtectionRuleKind.MinAge,
                 "NEWEST_VERSIONS" => ClientUnpublishProtectionRuleKind.NewestVersions,
                 "RECENT_TRAFFIC" => ClientUnpublishProtectionRuleKind.RecentTraffic,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum ClientUnpublishProtectionRuleKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum ClientUnpublishProtectionRuleKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -180725,7 +180725,7 @@ namespace ChilliCream.Nitro.Client
                 ClientUnpublishProtectionRuleKind.MinAge => "MIN_AGE",
                 ClientUnpublishProtectionRuleKind.NewestVersions => "NEWEST_VERSIONS",
                 ClientUnpublishProtectionRuleKind.RecentTraffic => "RECENT_TRAFFIC",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ClientUnpublishProtectionRuleKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ClientUnpublishProtectionRuleKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -180761,7 +180761,7 @@ namespace ChilliCream.Nitro.Client
                 "READY" => ProcessingState.Ready,
                 "SUCCESS" => ProcessingState.Success,
                 "WAITING_FOR_APPROVAL" => ProcessingState.WaitingForApproval,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum ProcessingState")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum ProcessingState")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -180776,7 +180776,7 @@ namespace ChilliCream.Nitro.Client
                 ProcessingState.Ready => "READY",
                 ProcessingState.Success => "SUCCESS",
                 ProcessingState.WaitingForApproval => "WAITING_FOR_APPROVAL",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ProcessingState value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ProcessingState value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -180802,7 +180802,7 @@ namespace ChilliCream.Nitro.Client
                 "BREAKING" => SchemaChangeSeverity.Breaking,
                 "DANGEROUS" => SchemaChangeSeverity.Dangerous,
                 "SAFE" => SchemaChangeSeverity.Safe,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum SchemaChangeSeverity")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum SchemaChangeSeverity")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -180812,7 +180812,7 @@ namespace ChilliCream.Nitro.Client
                 SchemaChangeSeverity.Breaking => "BREAKING",
                 SchemaChangeSeverity.Dangerous => "DANGEROUS",
                 SchemaChangeSeverity.Safe => "SAFE",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum SchemaChangeSeverity value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum SchemaChangeSeverity value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -180937,7 +180937,7 @@ namespace ChilliCream.Nitro.Client
                 "SUBSCRIPTION" => DirectiveLocation.Subscription,
                 "UNION" => DirectiveLocation.Union,
                 "VARIABLE_DEFINITION" => DirectiveLocation.VariableDefinition,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum DirectiveLocation")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum DirectiveLocation")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -180964,7 +180964,7 @@ namespace ChilliCream.Nitro.Client
                 DirectiveLocation.Subscription => "SUBSCRIPTION",
                 DirectiveLocation.Union => "UNION",
                 DirectiveLocation.VariableDefinition => "VARIABLE_DEFINITION",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum DirectiveLocation value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum DirectiveLocation value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -180990,7 +180990,7 @@ namespace ChilliCream.Nitro.Client
                 "COLLECTION" => ApiKind.Collection,
                 "GATEWAY" => ApiKind.Gateway,
                 "SERVICE" => ApiKind.Service,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum ApiKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum ApiKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181000,7 +181000,7 @@ namespace ChilliCream.Nitro.Client
                 ApiKind.Collection => "COLLECTION",
                 ApiKind.Gateway => "GATEWAY",
                 ApiKind.Service => "SERVICE",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ApiKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ApiKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -181026,7 +181026,7 @@ namespace ChilliCream.Nitro.Client
                 "IGNORE" => CompositionDirectiveMergeBehavior.Ignore,
                 "INCLUDE" => CompositionDirectiveMergeBehavior.Include,
                 "INCLUDE_PRIVATE" => CompositionDirectiveMergeBehavior.IncludePrivate,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum CompositionDirectiveMergeBehavior")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum CompositionDirectiveMergeBehavior")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181036,7 +181036,7 @@ namespace ChilliCream.Nitro.Client
                 CompositionDirectiveMergeBehavior.Ignore => "IGNORE",
                 CompositionDirectiveMergeBehavior.Include => "INCLUDE",
                 CompositionDirectiveMergeBehavior.IncludePrivate => "INCLUDE_PRIVATE",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionDirectiveMergeBehavior value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionDirectiveMergeBehavior value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -181062,7 +181062,7 @@ namespace ChilliCream.Nitro.Client
                 "AUTO" => CompositionEnumValuesMergeBehavior.Auto,
                 "STRICT" => CompositionEnumValuesMergeBehavior.Strict,
                 "UNION" => CompositionEnumValuesMergeBehavior.Union,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum CompositionEnumValuesMergeBehavior")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum CompositionEnumValuesMergeBehavior")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181072,7 +181072,7 @@ namespace ChilliCream.Nitro.Client
                 CompositionEnumValuesMergeBehavior.Auto => "AUTO",
                 CompositionEnumValuesMergeBehavior.Strict => "STRICT",
                 CompositionEnumValuesMergeBehavior.Union => "UNION",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionEnumValuesMergeBehavior value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionEnumValuesMergeBehavior value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -181096,7 +181096,7 @@ namespace ChilliCream.Nitro.Client
             {
                 "GATEWAY" => CompositionNodeResolution.Gateway,
                 "SOURCE_SCHEMA" => CompositionNodeResolution.SourceSchema,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum CompositionNodeResolution")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum CompositionNodeResolution")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181105,7 +181105,7 @@ namespace ChilliCream.Nitro.Client
             {
                 CompositionNodeResolution.Gateway => "GATEWAY",
                 CompositionNodeResolution.SourceSchema => "SOURCE_SCHEMA",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionNodeResolution value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionNodeResolution value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -181129,7 +181129,7 @@ namespace ChilliCream.Nitro.Client
             {
                 "COMMON_RUNTIME_TYPES" => CompositionShareableFieldRuntimeTypeRouting.CommonRuntimeTypes,
                 "SOURCE_LOCAL" => CompositionShareableFieldRuntimeTypeRouting.SourceLocal,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum CompositionShareableFieldRuntimeTypeRouting")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum CompositionShareableFieldRuntimeTypeRouting")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181138,7 +181138,7 @@ namespace ChilliCream.Nitro.Client
             {
                 CompositionShareableFieldRuntimeTypeRouting.CommonRuntimeTypes => "COMMON_RUNTIME_TYPES",
                 CompositionShareableFieldRuntimeTypeRouting.SourceLocal => "SOURCE_LOCAL",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionShareableFieldRuntimeTypeRouting value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionShareableFieldRuntimeTypeRouting value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -181180,7 +181180,7 @@ namespace ChilliCream.Nitro.Client
                 "RESOURCE" => OpenTelemetryAttributeKind.Resource,
                 "SCOPE" => OpenTelemetryAttributeKind.Scope,
                 "SPAN" => OpenTelemetryAttributeKind.Span,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum OpenTelemetryAttributeKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum OpenTelemetryAttributeKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181196,7 +181196,7 @@ namespace ChilliCream.Nitro.Client
                 OpenTelemetryAttributeKind.Resource => "RESOURCE",
                 OpenTelemetryAttributeKind.Scope => "SCOPE",
                 OpenTelemetryAttributeKind.Span => "SPAN",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetryAttributeKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetryAttributeKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -181225,7 +181225,7 @@ namespace ChilliCream.Nitro.Client
                 "LOGS" => OpenTelemetrySignalKind.Logs,
                 "METRICS" => OpenTelemetrySignalKind.Metrics,
                 "TRACES" => OpenTelemetrySignalKind.Traces,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum OpenTelemetrySignalKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum OpenTelemetrySignalKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181235,7 +181235,7 @@ namespace ChilliCream.Nitro.Client
                 OpenTelemetrySignalKind.Logs => "LOGS",
                 OpenTelemetrySignalKind.Metrics => "METRICS",
                 OpenTelemetrySignalKind.Traces => "TRACES",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetrySignalKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetrySignalKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -181275,7 +181275,7 @@ namespace ChilliCream.Nitro.Client
                 "EMPTY" => OpenTelemetryLogBodyKind.Empty,
                 "STRUCTURED" => OpenTelemetryLogBodyKind.Structured,
                 "TEXT" => OpenTelemetryLogBodyKind.Text,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum OpenTelemetryLogBodyKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum OpenTelemetryLogBodyKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181285,7 +181285,7 @@ namespace ChilliCream.Nitro.Client
                 OpenTelemetryLogBodyKind.Empty => "EMPTY",
                 OpenTelemetryLogBodyKind.Structured => "STRUCTURED",
                 OpenTelemetryLogBodyKind.Text => "TEXT",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetryLogBodyKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetryLogBodyKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -181317,7 +181317,7 @@ namespace ChilliCream.Nitro.Client
                 "PRODUCER" => OpenTelemetrySpanKind.Producer,
                 "SERVER" => OpenTelemetrySpanKind.Server,
                 "UNSPECIFIED" => OpenTelemetrySpanKind.Unspecified,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum OpenTelemetrySpanKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum OpenTelemetrySpanKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -181330,7 +181330,7 @@ namespace ChilliCream.Nitro.Client
                 OpenTelemetrySpanKind.Producer => "PRODUCER",
                 OpenTelemetrySpanKind.Server => "SERVER",
                 OpenTelemetrySpanKind.Unspecified => "UNSPECIFIED",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetrySpanKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetrySpanKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 

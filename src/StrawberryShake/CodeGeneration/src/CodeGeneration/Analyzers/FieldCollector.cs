@@ -271,7 +271,7 @@ internal sealed class FieldCollector
 
         // TODO : resources
         throw new CodeGeneratorException(
-            $"Could not resolve fragment {fragmentName}.");
+            $"Could not resolve fragment '{fragmentName}'.");
     }
 
     private Fragment GetOrCreateInlineFragment(

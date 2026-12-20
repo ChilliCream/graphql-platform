@@ -20,7 +20,7 @@
 
 ---------------
 {
-  "message": "The following variables of fragment \u0027withVariable\u0027 were not used: bad.",
+  "message": "The following variables of fragment \u0027withVariable\u0027 were not used: \u0027bad\u0027.",
   "locations": [
     {
       "line": 7,

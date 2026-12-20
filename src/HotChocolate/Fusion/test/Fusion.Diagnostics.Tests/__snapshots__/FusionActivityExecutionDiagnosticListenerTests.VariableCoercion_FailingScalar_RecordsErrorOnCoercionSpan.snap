@@ -44,7 +44,7 @@
           "Tags": [
             {
               "Key": "graphql.error.message",
-              "Value": "Mood cannot coerce the given value JSON element of type 'String' to a runtime value."
+              "Value": "'Mood' cannot coerce the given value JSON element of type 'String' to a runtime value."
             },
             {
               "Key": "graphql.field.path",

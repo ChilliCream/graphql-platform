@@ -37,7 +37,7 @@ public sealed class TimeoutMiddlewareTests : FusionTestBase
             {
               "errors": [
                 {
-                  "message": "The request exceeded the configured timeout of '00:00:00.1000000'.",
+                  "message": "The request exceeded the configured timeout of 00:00:00.1000000.",
                   "extensions": {
                     "code": "HC0045"
                   }
@@ -163,7 +163,7 @@ public sealed class TimeoutMiddlewareTests : FusionTestBase
                 {
                   "errors": [
                     {
-                      "message": "The request exceeded the configured timeout of '00:00:01'.",
+                      "message": "The request exceeded the configured timeout of 00:00:01.",
                       "extensions": {
                         "code": "HC0045"
                       }

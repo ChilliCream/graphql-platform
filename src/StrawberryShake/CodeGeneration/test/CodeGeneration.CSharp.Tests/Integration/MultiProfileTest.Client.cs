@@ -1182,7 +1182,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.MultiProfile
                 "NEW_HOPE" => Episode.NewHope,
                 "EMPIRE" => Episode.Empire,
                 "JEDI" => Episode.Jedi,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum Episode")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum Episode")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -1192,7 +1192,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.MultiProfile
                 Episode.NewHope => "NEW_HOPE",
                 Episode.Empire => "EMPIRE",
                 Episode.Jedi => "JEDI",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum Episode value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum Episode value '{runtimeValue}' cannot be converted to string")};
         }
     }
 

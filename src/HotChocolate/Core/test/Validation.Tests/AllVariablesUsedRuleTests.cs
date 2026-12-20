@@ -24,7 +24,7 @@ public sealed class AllVariablesUsedRuleTests
             """,
             t => Assert.Equal(
                 "The following variables were not used: "
-                + "atOtherHomes.", t.Message));
+                + "'atOtherHomes'.", t.Message));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class AllVariablesUsedRuleTests
             """,
             t => Assert.Equal(
                 "The following variables were not used: "
-                + "atOtherHomes.", t.Message));
+                + "'atOtherHomes'.", t.Message));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class AllVariablesUsedRuleTests
             """,
             t => Assert.Equal(
                 "The following variables were not used: "
-                + "extra.", t.Message));
+                + "'extra'.", t.Message));
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class AllVariablesUsedRuleTests
             """,
             t => Assert.Equal(
                 "The following variables were not declared: "
-                + "atOtherHomes.", t.Message));
+                + "'atOtherHomes'.", t.Message));
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class AllVariablesUsedRuleTests
             """,
             t => Assert.Equal(
                 "The following variables were not declared: "
-                + "atOtherHomes.", t.Message));
+                + "'atOtherHomes'.", t.Message));
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class AllVariablesUsedRuleTests
             """,
             t => Assert.Equal(
                 "The following variables were not declared: "
-                + "atOtherHomes.", t.Message));
+                + "'atOtherHomes'.", t.Message));
     }
 
     [Fact]

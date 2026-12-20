@@ -60,7 +60,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The argument {0} must not be null or empty.
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; must not be null or empty.
         /// </summary>
         internal static string Argument_IsNullOrEmpty {
             get {
@@ -141,7 +141,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not map the file uploads to the variables. The data structures did not match. Could not find path {0} in the variables..
+        ///   Looks up a localized string similar to Could not map the file uploads to the variables. The data structures did not match. Could not find path &apos;{0}&apos; in the variables..
         /// </summary>
         internal static string HttpConnection_FileMapDoesNotMatch {
             get {
@@ -159,7 +159,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There was no executor configured for client {0}.
+        ///   Looks up a localized string similar to There was no executor configured for client &apos;{0}&apos;.
         /// </summary>
         internal static string InMemoryClient_ExecuteAsync_NoExecutorFound {
             get {
@@ -249,7 +249,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not start the operation {0}. The socket was closed.
+        ///   Looks up a localized string similar to Could not start the operation &apos;{0}&apos;. The socket was closed.
         /// </summary>
         internal static string Protocol_CannotStartOperationOnClosedSocket {
             get {
@@ -276,7 +276,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Message type {0} is not known.
+        ///   Looks up a localized string similar to Message type &apos;{0}&apos; is not known.
         /// </summary>
         internal static string Serialization_InvalidMessageType {
             get {
@@ -285,7 +285,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not parse the message. The token {0} was invalid.
+        ///   Looks up a localized string similar to Could not parse the message. The token &apos;{0}&apos; was invalid.
         /// </summary>
         internal static string Serialization_InvalidToken {
             get {
@@ -303,7 +303,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not parse the message. The field {0} is unknown.
+        ///   Looks up a localized string similar to Could not parse the message. The field &apos;{0}&apos; is unknown.
         /// </summary>
         internal static string Serialization_UnknownField {
             get {
@@ -312,7 +312,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation with id {0} was already registered on the operation manager.
+        ///   Looks up a localized string similar to Operation with id &apos;{0}&apos; was already registered on the operation manager.
         /// </summary>
         internal static string SessionManager_OperationWasAlreadyRegistered {
             get {
@@ -330,7 +330,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not get the protocol from socket {0}. The socket is in an invalid state.
+        ///   Looks up a localized string similar to Could not get the protocol from socket &apos;{0}&apos;. The socket is in an invalid state.
         /// </summary>
         internal static string SessionManager_SocketWasNotInitialized {
             get {
@@ -357,7 +357,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There was no protocol of type {0} registered..
+        ///   Looks up a localized string similar to There was no protocol of type &apos;{0}&apos; registered..
         /// </summary>
         internal static string SocketClient_ProtocolNotFound {
             get {
@@ -366,7 +366,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The configuration of socket client {0} is invalid. Uri was missing..
+        ///   Looks up a localized string similar to The configuration of socket client &apos;{0}&apos; is invalid. Uri was missing..
         /// </summary>
         internal static string SocketClient_URIWasNotSpecified {
             get {
@@ -393,7 +393,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The runtime value is expected to be {0} for {1}..
+        ///   Looks up a localized string similar to The runtime value is expected to be &apos;{0}&apos; for &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_InputFormatter_InvalidType {
             get {

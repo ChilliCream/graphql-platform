@@ -22,6 +22,6 @@
         <value>Adding an error type '{0}' to field '{1}' failed as query or mutation conventions were not enabled.</value>
     </data>
     <data name="ThrowHelper_ErrorObjectType_MessageWasNotDefinedOnError" xml:space="preserve">
-        <value>Error while building type {0}. The runtime type {1} does not define a property named 'Message'</value>
+        <value>Error while building type '{0}'. The runtime type '{1}' does not define a property named 'Message'</value>
     </data>
 </root>

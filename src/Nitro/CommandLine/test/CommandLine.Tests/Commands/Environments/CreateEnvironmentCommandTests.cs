@@ -83,7 +83,7 @@ public sealed class CreateEnvironmentCommandTests(NitroCommandFixture fixture)
         // assert
         result.AssertError(
             """
-            Could not determine workspace. Either login via 'nitro login' or specify the '--workspace-id' option.
+            Could not determine workspace. Either log in via 'nitro login' or specify the '--workspace-id' option.
             """);
     }
 

@@ -338,7 +338,7 @@ namespace Foo.Bar
                 "EDUCATION" => ExpenseCategory.Education,
                 "MISCELLANEOUS" => ExpenseCategory.Miscellaneous,
                 "PERSONAL_CARE" => ExpenseCategory.PersonalCare,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum ExpenseCategory")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum ExpenseCategory")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -361,7 +361,7 @@ namespace Foo.Bar
                 ExpenseCategory.Education => "EDUCATION",
                 ExpenseCategory.Miscellaneous => "MISCELLANEOUS",
                 ExpenseCategory.PersonalCare => "PERSONAL_CARE",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ExpenseCategory value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ExpenseCategory value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -391,7 +391,7 @@ namespace Foo.Bar
                 "DEBIT_CARD" => PaymentMethod.DebitCard,
                 "CREDIT_CARD" => PaymentMethod.CreditCard,
                 "PAY_PAL" => PaymentMethod.PayPal,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum PaymentMethod")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum PaymentMethod")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -403,7 +403,7 @@ namespace Foo.Bar
                 PaymentMethod.DebitCard => "DEBIT_CARD",
                 PaymentMethod.CreditCard => "CREDIT_CARD",
                 PaymentMethod.PayPal => "PAY_PAL",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum PaymentMethod value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum PaymentMethod value '{runtimeValue}' cannot be converted to string")};
         }
     }
 

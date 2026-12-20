@@ -19,9 +19,9 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="ErrorHelper_CreateNonNullError" xml:space="preserve">
-    <value>The provided value for filter '{0}' of type {1} is invalid. Null values are not supported.</value>
+    <value>The provided value for filter '{0}' of type '{1}' is invalid. Null values are not supported.</value>
   </data>
   <data name="CouldNotCreateFilterForOperation" xml:space="preserve">
-    <value>Could not create filter for operation {0} of type {1}</value>
+    <value>Could not create filter for operation '{0}' of type '{1}'</value>
   </data>
 </root>

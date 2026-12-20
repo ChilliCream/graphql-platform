@@ -133,7 +133,7 @@ internal static class ThrowHelper
             operationId));
 
     public static InvalidOperationException NodeFieldPlanStepExpected(int stepId)
-        => new($"Expected a node field plan step with ID {stepId}.");
+        => new($"Expected a node field plan step with ID '{stepId}'.");
 
     public static InvalidOperationException NodeLookupNotFound(string typeName)
         => new(string.Format(
@@ -171,7 +171,9 @@ internal static class ThrowHelper
         => new($"Expected client configuration of type '{expected.Name}' but received '{actual.Name}'.");
 
     public static InvalidOperationException ClientConfigurationNotFound(string schemaName, OperationType operationType)
-        => new($"No client configuration found for schema '{schemaName}' and operation type {operationType}.");
+        => new(
+            $"No client configuration found for schema '{schemaName}' "
+            + $"and operation type '{operationType}'.");
 
     public static InvalidOperationException CostOptionsAreReadOnly()
         => new("The cost options are read-only.");
@@ -192,7 +194,8 @@ internal static class ThrowHelper
         => new("The operation plan task completed without a result.");
 
     public static InvalidOperationException ApolloLookupOperationMissing(int stepId)
-        => new($"The original Apollo lookup operation for execution step {stepId} is missing.");
+        => new(
+            $"The original Apollo lookup operation for execution step '{stepId}' is missing.");
 
     public static InvalidOperationException ApolloEntityFetchProducedMultipleResults()
         => new("Apollo entity fetches must produce a single source schema result.");
@@ -201,10 +204,10 @@ internal static class ThrowHelper
         => new(FusionExecutionResources.LookupEntityQueryRewriter_RepresentationsVariableMissing);
 
     public static InvalidOperationException UnknownOperationDefinition(Type definitionType)
-        => new($"Unknown operation definition type: {definitionType.Name}");
+        => new($"Unknown operation definition type: '{definitionType.Name}'");
 
     public static NotSupportedException ValueCompletionTypeNotSupported(IType type)
-        => new($"The type {type} is not supported.");
+        => new($"The type '{type}' is not supported.");
 
     public static NotSupportedException ValueCompletionDepthNotAllowed(int depth)
         => new($"The depth {depth} is not allowed.");

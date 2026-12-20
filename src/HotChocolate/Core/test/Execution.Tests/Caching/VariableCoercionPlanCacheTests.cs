@@ -179,7 +179,7 @@ public sealed class VariableCoercionPlanCacheTests
             {
               "errors": [
                 {
-                  "message": "Int cannot coerce the given value JSON element of type 'String' to a runtime value.",
+                  "message": "'Int' cannot coerce the given value JSON element of type 'String' to a runtime value.",
                   "extensions": {
                     "inputPath": [
                       "value"

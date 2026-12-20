@@ -714,7 +714,7 @@ public ref struct Utf8GraphQLOperationParser
     {
         if (_reader.Kind != kind)
         {
-            throw Error($"Expected {kind}, found {_reader.Kind}.");
+            throw Error($"Expected '{kind}', found '{_reader.Kind}'.");
         }
 
         MoveNext();

@@ -67,7 +67,7 @@
     <value>Invalid number, unexpected digit after 0: '{0}'.</value>
   </data>
   <data name="UnexpectedToken" xml:space="preserve">
-    <value>Unexpected token: {0}.</value>
+    <value>Unexpected token: '{0}'.</value>
   </data>
   <data name="UnterminatedString" xml:space="preserve">
     <value>Unterminated string value.</value>

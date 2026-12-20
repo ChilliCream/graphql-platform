@@ -97,7 +97,7 @@ public sealed class ArchiveMailCommandTests(NitroCommandFixture fixture)
         // assert
         result.AssertError(
             """
-            'test-agent' is not a recipient of: m-missing.
+            'test-agent' is not a recipient of: 'm-missing'.
             """);
     }
 
@@ -116,7 +116,7 @@ public sealed class ArchiveMailCommandTests(NitroCommandFixture fixture)
         var result = await ExecuteCommandAsync("agent", "mail", "archive", "--message", mine.Id, "--message", foreign.Id);
 
         // assert
-        result.AssertError($"'test-agent' is not a recipient of: {foreign.Id}.");
+        result.AssertError($"'test-agent' is not a recipient of: '{foreign.Id}'.");
         var archivedAt = await QueryScalarAsync(
             "SELECT archived_at FROM message_recipients "
             + $"WHERE message_id = '{mine.Id}' AND recipient = 'test-agent'");

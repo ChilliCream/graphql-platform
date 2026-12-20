@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The default coordinate reference system '4326' was not found.\n      Register it on the schema with '.AddSpatialTypes(x => x.DefaultSRID(4326).AddAddCoordinateSystemFromString(4326, \"...\"))'",
+      "message": "The default coordinate reference system '4326' was not found.\n      Register it on the schema with '.AddSpatialTypes(x => x.DefaultSrid(4326).AddCoordinateSystemFromString(4326, \"...\"))'",
       "path": [
         "test"
       ],

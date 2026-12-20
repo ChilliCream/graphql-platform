@@ -341,7 +341,7 @@ public sealed class DocumentValidatorTests
             """,
             t => Assert.Equal(
                 "The following variables were not used: "
-                + "atOtherHomes.",
+                + "'atOtherHomes'.",
                 t.Message));
     }
 
@@ -387,25 +387,25 @@ public sealed class DocumentValidatorTests
                 "The type of variable 'cat' is not an input type.",
                 t.Message),
             t => Assert.Equal(
-                "The following variables were not used: cat.",
+                "The following variables were not used: 'cat'.",
                 t.Message),
             t => Assert.Equal(
                 "The type of variable 'dog' is not an input type.",
                 t.Message),
             t => Assert.Equal(
-                "The following variables were not used: dog.",
+                "The following variables were not used: 'dog'.",
                 t.Message),
             t => Assert.Equal(
                 "The type of variable 'pets' is not an input type.",
                 t.Message),
             t => Assert.Equal(
-                "The following variables were not used: pets.",
+                "The following variables were not used: 'pets'.",
                 t.Message),
             t => Assert.Equal(
                 "The type of variable 'catOrDog' is not an input type.",
                 t.Message),
             t => Assert.Equal(
-                "The following variables were not used: catOrDog.",
+                "The following variables were not used: 'catOrDog'.",
                 t.Message));
     }
 

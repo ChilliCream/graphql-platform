@@ -1,5 +1,5 @@
 {
-  "message": "Can not specify 'inheritMaxAge: true' for the @cacheControl directive on the type InterfaceType.",
+  "message": "Cannot specify 'inheritMaxAge: true' for the @cacheControl directive on the type 'InterfaceType'.",
   "type": "InterfaceType",
   "extensions": {}
 }

@@ -114,7 +114,7 @@ public sealed class FusionDownloadCommandTests(NitroCommandFixture fixture) : Fu
         // assert
         result.StdErr.MatchInlineSnapshot(
             """
-            Option '--version' received an invalid value: invalid
+            Option '--version' received an invalid value: 'invalid'
             """);
         Assert.Equal(1, result.ExitCode);
     }

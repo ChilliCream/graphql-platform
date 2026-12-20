@@ -78,7 +78,7 @@ public sealed class LocalDateTypeTests
 
         // assert
         Assert.Equal(
-            "LocalDate cannot coerce the given literal of type 'StringValue' to a runtime value.",
+            "'LocalDate' cannot coerce the given literal of type 'StringValue' to a runtime value.",
             Assert.Throws<LeafCoercionException>(Action).Message);
     }
 

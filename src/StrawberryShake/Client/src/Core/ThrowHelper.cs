@@ -63,29 +63,29 @@ internal static class ThrowHelper
 
     internal static GraphQLClientException UriFormatter_CouldNotParseUri(string value) =>
         new(new ClientError(
-            $"The URI serializer could not parse value {value}. Invalid format."));
+            $"The URI serializer could not parse value '{value}'. Invalid format."));
 
     internal static GraphQLClientException UrlFormatter_CouldNotParseUri(string value) =>
         new(new ClientError(
-            $"The URL serializer could not parse value {value}. Invalid format."));
+            $"The URL serializer could not parse value '{value}'. Invalid format."));
 
     internal static GraphQLClientException DurationSerializer_CouldNotParseValue(
         string value,
         DurationFormat format) =>
         new(new ClientError(
-            $"The Duration serializer could not parse value {value}. The provided value was "
-            + $"not in format {format.ToString()}"));
+            $"The Duration serializer could not parse value '{value}'. The provided value was "
+            + $"not in format '{format.ToString()}'"));
 
     internal static GraphQLClientException DurationSerializer_CouldNotFormatValue(
         TimeSpan value,
         DurationFormat format) =>
         new(new ClientError(
-            $"The Duration serializer could not serialize value {value}. The provided value "
-            + $"was not in format {format.ToString()}"));
+            $"The Duration serializer could not serialize value '{value}'. The provided value "
+            + $"was not in format '{format.ToString()}'"));
 
     internal static GraphQLClientException UuidSerializer_CouldNotParse(string guid) =>
         new(new ClientError(
-            $"The Guid serializer could not parse value {guid}. Invalid format."));
+            $"The Guid serializer could not parse value '{guid}'. Invalid format."));
 
     internal static NotSupportedException UploadScalar_OutputNotSupported() =>
         new("The upload scalar can only be used in upload");

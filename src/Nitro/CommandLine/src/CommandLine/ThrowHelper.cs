@@ -83,7 +83,8 @@ internal static class ThrowHelper
         IReadOnlyList<string> events)
         => Exit(
             $"'{conflictingSettingsPath}' already runs Nitro's '{conflictingCommand}' hooks under "
-            + $"{string.Join(", ", events)}. Next to the '{command}' hooks in '{settingsPath}' they would "
+            + $"{string.Join(", ", events.Select(e => $"'{e}'"))}. "
+            + $"Next to the '{command}' hooks in '{settingsPath}' they would "
             + $"handle every event twice. Remove the '{conflictingCommand}' entries from "
             + $"'{conflictingSettingsPath}', keeping any other hooks, then run the command again. "
             + "Nothing was written.");
@@ -116,8 +117,8 @@ internal static class ThrowHelper
 
     public static ExitException ArchiveFormatUnsupported(long formatVersion, int supportedVersion)
         => Exit(
-            $"The archive format version {formatVersion} is not supported. "
-            + $"This version of Nitro reads format version {supportedVersion}.");
+            $"The archive format version '{formatVersion}' is not supported. "
+            + $"This version of Nitro reads format version '{supportedVersion}'.");
 
     public static ExitException ArchiveEntryInvalid(string entryName)
         => Exit(
@@ -129,8 +130,10 @@ internal static class ThrowHelper
 
     public static ExitException ArchiveDatabaseNewer(string entryName, long version, int supportedVersion)
         => Exit(
-            $"The agent database '{entryName}' in the archive has schema version {version}, which is "
-            + $"newer than the version {supportedVersion} this version of Nitro supports. Update Nitro to restore it.");
+            $"The agent database '{entryName}' in the archive has schema version '{version}', "
+            + "which is "
+            + $"newer than the version '{supportedVersion}' this version of Nitro supports. "
+            + "Update Nitro to restore it.");
 
     public static ExitException ArchiveGitRootWithoutRepository(string archivePath)
         => Exit(
@@ -145,7 +148,8 @@ internal static class ThrowHelper
 
     public static ExitException ActiveAgentsBlockRestore(IEnumerable<string> agents)
         => Exit(
-            $"Agents are active in this workspace and hold its database open: {string.Join(", ", agents)}. "
+            "Agents are active in this workspace and hold its database open: "
+            + $"{string.Join(", ", agents.Select(a => $"'{a}'"))}. "
             + "Use --force to restore anyway.");
 
     public static ExitException MailWakeDaemonBlocksRestore(string workspaceDirectory, DateTimeOffset leaseExpiresAt)
@@ -156,6 +160,7 @@ internal static class ThrowHelper
 
     public static ExitException RestoreActivityUnknown(IEnumerable<string> databasePaths)
         => Exit(
-            $"Could not check whether agents are using the workspace database: {string.Join(", ", databasePaths)}. "
+            "Could not check whether agents are using the workspace database: "
+            + $"{string.Join(", ", databasePaths.Select(p => $"'{p}'"))}. "
             + "Use --force to restore anyway.");
 }

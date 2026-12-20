@@ -87,7 +87,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not load the type inspector while building type {0}.
+        ///   Looks up a localized string similar to Could not load the type inspector while building type &apos;{0}&apos;.
         /// </summary>
         internal static string ThrowHelper_ErrorObjectType_TypeInspectorCouldNotBeLoaded {
             get {
@@ -96,8 +96,8 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not find a unique type name for input type of the argument {0} on field {1}. The type name {2} collides with {3}.
-        ///Check the attribute &apos;[Input(TypeName= &quot;{2}&quot;)]&apos; or the method &apos;.Input(typeName: &quot;{2}&quot;)&apos; on type {4} for naming collisions..
+        ///   Looks up a localized string similar to Could not find a unique type name for input type of the argument &apos;{0}&apos; on field &apos;{1}&apos;. The type name &apos;{2}&apos; collides with &apos;{3}&apos;.
+        ///Check the attribute &apos;[Input(TypeName= &quot;{2}&quot;)]&apos; or the method &apos;.Input(typeName: &quot;{2}&quot;)&apos; on type &apos;{4}&apos; for naming collisions..
         /// </summary>
         internal static string ThrowHelper_InputMiddleware_ArgumentTypeNameMismatch {
             get {

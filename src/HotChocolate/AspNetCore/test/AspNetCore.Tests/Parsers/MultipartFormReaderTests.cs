@@ -459,7 +459,7 @@ public sealed class MultipartFormReaderTests
 
         // assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(Action);
-        Assert.Equal("Incorrect Content-Type: text/plain", exception.Message);
+        Assert.Equal("Incorrect Content-Type: 'text/plain'", exception.Message);
     }
 
     [Fact]
@@ -567,7 +567,7 @@ public sealed class MultipartFormReaderTests
 
         // assert
         var exception = await Assert.ThrowsAsync<InvalidDataException>(Action);
-        Assert.Equal("Form section has invalid Content-Disposition value: ", exception.Message);
+        Assert.Equal("Form section has invalid Content-Disposition value: ''", exception.Message);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ internal static class ThrowHelper
         => new SchemaException(
             SchemaErrorBuilder.New()
                 .SetMessage(
-                    "Cannot not infer the correct mapping for the JSON object type '{0}'.",
+                    "Cannot infer the correct mapping for the JSON object type '{0}'.",
                     typeName)
                 .Build());
 }

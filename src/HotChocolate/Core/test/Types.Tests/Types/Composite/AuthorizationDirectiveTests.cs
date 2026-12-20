@@ -266,7 +266,7 @@ public static class AuthorizationDirectiveTests
         // assert
         var exception = await Assert.ThrowsAsync<SchemaException>(Act);
         exception.Errors[0].Message.MatchInlineSnapshot(
-            "The @requiresScopes directive requires at least one value per group. (Parameter 'scopes')");
+            "The '@requiresScopes' directive requires at least one value per group. (Parameter 'scopes')");
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public static class AuthorizationDirectiveTests
         // assert
         var exception = await Assert.ThrowsAsync<SchemaException>(Act);
         exception.Errors[0].Message.MatchInlineSnapshot(
-            "The @policy directive does not allow null or empty values. (Parameter 'policies')");
+            "The '@policy' directive does not allow null or empty values. (Parameter 'policies')");
     }
 
     [Fact]

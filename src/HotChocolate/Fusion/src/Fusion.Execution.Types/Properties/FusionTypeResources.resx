@@ -22,6 +22,6 @@
     <value>A type with the name '{0}' does not exist.</value>
   </data>
   <data name="FusionTypeDefinitionCollection_TypeIsNotOfRequestedT" xml:space="preserve">
-    <value>The specified type '{0}' is not a {1}.</value>
+    <value>The specified type '{0}' is not a '{1}'.</value>
   </data>
 </root>

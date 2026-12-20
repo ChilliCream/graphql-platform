@@ -133,7 +133,7 @@ public sealed class SagaValidationTests
 
         // Assert
         Assert.Equal(
-            "The following states cannot reach a final state: __Initial, Started, Processing",
+            "The following states cannot reach a final state: '__Initial', 'Started', 'Processing'",
             exception.Message);
     }
 
@@ -164,7 +164,7 @@ public sealed class SagaValidationTests
             });
 
         // Assert
-        Assert.Equal("The following states cannot reach a final state: Cycle", exception.Message);
+        Assert.Equal("The following states cannot reach a final state: 'Cycle'", exception.Message);
     }
 
     [Fact]

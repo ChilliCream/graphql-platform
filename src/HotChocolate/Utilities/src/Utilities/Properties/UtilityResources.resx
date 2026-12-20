@@ -124,7 +124,7 @@
     <value>Middleware classes must have exactly one public constructor.</value>
   </data>
   <data name="ActivatorHelper_AbstractTypeError" xml:space="preserve">
-    <value>The type {0} is abstract and we cannot use it to compile a service factory from it.</value>
+    <value>The type '{0}' is abstract and we cannot use it to compile a service factory from it.</value>
   </data>
   <data name="MiddlewareActivator_ParameterNotSupported" xml:space="preserve">
     <value>The specified parameter '{0}' is not supported</value>
