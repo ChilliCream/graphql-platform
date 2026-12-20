@@ -237,6 +237,12 @@ namespace HotChocolate.Types.Spatial.Properties {
             }
         }
         
+        internal static string Transformation_UnknownCRS {
+            get {
+                return ResourceManager.GetString("Transformation_UnknownCRS", resourceCulture);
+            }
+        }
+        
         internal static string Transformation_DefaultCRSNotFound {
             get {
                 return ResourceManager.GetString("Transformation_DefaultCRSNotFound", resourceCulture);
