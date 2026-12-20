@@ -36,7 +36,7 @@
           "Tags": [
             {
               "Key": "graphql.error.message",
-              "Value": "The field `sayHello_` does not exist on the type `Query`."
+              "Value": "The field 'sayHello_' does not exist on the type 'Query'."
             },
             {
               "Key": "graphql.document.locations",

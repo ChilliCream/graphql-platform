@@ -65,7 +65,7 @@ public static class CursorKeySerializerRegistration
             }
         }
 
-        throw new NotSupportedException($"The key type `{keyType.FullName ?? keyType.Name}` is not supported.");
+        throw new NotSupportedException($"The key type '{keyType.FullName ?? keyType.Name}' is not supported.");
     }
 
     /// <summary>

@@ -473,7 +473,7 @@ public sealed class ConnectorSchemaSplitterTests
                                 Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
                                   Unable to satisfy the requirement 'b'.
                                     Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
-                                      Cycle detected in requirement: CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>.
+                                      Cycle detected in requirement: 'CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>'.
               Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to field 'CRM_USER_B_0:User.a<String>'.
                 Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
                   Unable to satisfy the requirement 'a'.
@@ -486,7 +486,7 @@ public sealed class ConnectorSchemaSplitterTests
                                 Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
                                   Unable to satisfy the requirement 'a'.
                                     Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
-                                      Cycle detected in requirement: CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>.
+                                      Cycle detected in requirement: 'CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>'.
             """,
             """
             UNSATISFIABLE_QUERY_PATH: Unable to access the field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
@@ -502,7 +502,7 @@ public sealed class ConnectorSchemaSplitterTests
                                 Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
                                   Unable to satisfy the requirement 'b'.
                                     Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
-                                      Cycle detected in requirement: CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>.
+                                      Cycle detected in requirement: 'CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>'.
               Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to field 'CRM_USER_B_0:User.b<String>'.
                 Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
                   Unable to satisfy the requirement 'a'.
@@ -515,7 +515,7 @@ public sealed class ConnectorSchemaSplitterTests
                                 Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
                                   Unable to satisfy the requirement 'a'.
                                     Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
-                                      Cycle detected in requirement: CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>.
+                                      Cycle detected in requirement: 'CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>'.
             """
         ]);
     }

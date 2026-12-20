@@ -342,7 +342,7 @@ internal static class FusionPublishHelpers
             {
                 case IProcessingTaskIsQueued:
                     throw Exit(
-                        "Your request is in the queued state. Try to run `fusion-configuration publish start` once the request is ready.");
+                        "Your request is in the queued state. Try to run 'fusion-configuration publish start' once the request is ready.");
 
                 case IFusionConfigurationPublishingFailed:
                     throw Exit("Your request has already failed.");
@@ -352,7 +352,7 @@ internal static class FusionPublishHelpers
 
                 case IProcessingTaskIsReady:
                     throw Exit(
-                        "Your request is ready for the composition. Run `fusion-configuration publish start`.");
+                        "Your request is ready for the composition. Run 'fusion-configuration publish start'.");
 
                 case IFusionConfigurationValidationFailed validationFailed:
                     var errorTree = new Tree("");

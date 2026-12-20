@@ -19,7 +19,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="ThrowHelper_MissingDirectiveIfArgument" xml:space="preserve">
-    <value>The {0}-directive is missing the if-argument.</value>
+    <value>The '{0}'-directive is missing the if-argument.</value>
   </data>
   <data name="AnyType_Description" xml:space="preserve">
     <value>The `Any` scalar type represents any valid GraphQL value.</value>
@@ -28,7 +28,7 @@
     <value>The argument type has to be an input-type.</value>
   </data>
   <data name="ArgumentValueBuilder_NonNull" xml:space="preserve">
-    <value>Argument `{0}` of non-null type `{1}` must not be null.</value>
+    <value>Argument '{0}' of non-null type '{1}' must not be null.</value>
   </data>
   <data name="Base64StringType_Description" xml:space="preserve">
     <value>The `Base64String` scalar type represents an array of bytes encoded as a Base64 string.</value>
@@ -67,13 +67,13 @@
     <value>Only type system objects are allowed as schema type.</value>
   </data>
   <data name="DirectiveCollection_DirectiveIsUnique" xml:space="preserve">
-    <value>The specified directive `@{0}` is unique and cannot be added twice.</value>
+    <value>The specified directive '@{0}' is unique and cannot be added twice.</value>
   </data>
   <data name="DirectiveCollection_LocationNotAllowed" xml:space="preserve">
-    <value>The specified directive `@{0}` is not allowed on the current location `{1}`.</value>
+    <value>The specified directive '@{0}' is not allowed on the current location '{1}'.</value>
   </data>
   <data name="DirectiveExtension_UnknownTarget" xml:space="preserve">
-    <value>The directive extension `extend directive @{0}` targets an undefined directive.</value>
+    <value>The directive extension 'extend directive @{0}' targets an undefined directive.</value>
   </data>
   <data name="DirectiveLocation_ArgumentDefinition" xml:space="preserve">
     <value>Location adjacent to an argument definition</value>
@@ -139,10 +139,10 @@
     <value>Only property expressions are allowed to describe a directive type argument.</value>
   </data>
   <data name="DirectiveType_NoLocations" xml:space="preserve">
-    <value>The `{0}` directive does not declare any location on which it is valid.</value>
+    <value>The '{0}' directive does not declare any location on which it is valid.</value>
   </data>
   <data name="DirectiveType_ReplaceWithUse" xml:space="preserve">
-    <value>Replace Middleware with `Use`.</value>
+    <value>Replace Middleware with 'Use'.</value>
   </data>
   <data name="DirectiveType_UnableToConvert" xml:space="preserve">
     <value>Unable to convert the argument value to the specified type.</value>
@@ -159,10 +159,10 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>The enum type extension can only be merged with an enum type.</value>
   </data>
   <data name="EnumTypeExtension_ValueTypeInvalid" xml:space="preserve">
-    <value>The enum value `{0}` of the enum type extension is not assignable with the target enum type.</value>
+    <value>The enum value '{0}' of the enum type extension is not assignable with the target enum type.</value>
   </data>
   <data name="EnumType_NoValues" xml:space="preserve">
-    <value>The enum type `{0}` has no values.</value>
+    <value>The enum type '{0}' has no values.</value>
   </data>
   <data name="EnumValue_Description" xml:space="preserve">
     <value>One possible value for a given Enum. Enum values are unique values, not a placeholder for a string or numeric value. However an Enum value is returned in a JSON response as a string.</value>
@@ -171,10 +171,10 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>The inner value of enum value cannot be null or empty.</value>
   </data>
   <data name="FieldInitHelper_InvalidDefaultValue" xml:space="preserve">
-    <value>Could not parse the native value of input field `{0}`.</value>
+    <value>Could not parse the native value of input field '{0}'.</value>
   </data>
   <data name="FieldInitHelper_NoFields" xml:space="preserve">
-    <value>{0} `{1}` has no fields declared.</value>
+    <value>{0} '{1}' has no fields declared.</value>
   </data>
   <data name="Field_Description" xml:space="preserve">
     <value>Object and Interface types are described by a list of Fields, each of which has a name, potentially a list of arguments, and a return type.</value>
@@ -195,10 +195,10 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>The input object type can only parse object value literals.</value>
   </data>
   <data name="InputObjectType_NoFields" xml:space="preserve">
-    <value>The input object `{0}` does not have any fields.</value>
+    <value>The input object '{0}' does not have any fields.</value>
   </data>
   <data name="InputTypeNonNullCheck_ValueIsNull" xml:space="preserve">
-    <value>The input value of type `{0}` must not be null.</value>
+    <value>The input value of type '{0}' must not be null.</value>
   </data>
   <data name="InputValue_DefaultValue" xml:space="preserve">
     <value>A GraphQL-formatted string representing the default value for this input value.</value>
@@ -207,19 +207,19 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>Arguments provided to Fields or Directives and the input fields of an InputObject are represented as Input Values which describe their type and optionally a default value.</value>
   </data>
   <data name="InterfaceImplRule_ArgumentsDoNotMatch" xml:space="preserve">
-    <value>The arguments of the interface field {0} from interface {1} and {2} do not match and are implemented by object type {3}.</value>
+    <value>The arguments of the interface field '{0}' from interface '{1}' and '{2}' do not match and are implemented by object type '{3}'.</value>
   </data>
   <data name="InterfaceImplRule_ArgumentsNotImpl" xml:space="preserve">
-    <value>Object type {0} does not implement all arguments of field {1} from interface {2}.</value>
+    <value>Object type '{0}' does not implement all arguments of field '{1}' from interface '{2}'.</value>
   </data>
   <data name="InterfaceImplRule_FieldNotImpl" xml:space="preserve">
-    <value>Object type {0} does not implement the field {1} from interface {2}.</value>
+    <value>Object type '{0}' does not implement the field '{1}' from interface '{2}'.</value>
   </data>
   <data name="InterfaceImplRule_FieldTypeInvalid" xml:space="preserve">
-    <value>The return type of the interface field {0} from interface {1} and {2} do not match and are implemented by object type {3}.</value>
+    <value>The return types of the interface field '{0}' from interface '{1}' and '{2}' do not match and are implemented by object type '{3}'.</value>
   </data>
   <data name="InterfaceImplRule_ReturnTypeInvalid" xml:space="preserve">
-    <value>The return type of the interface field {0} does not match the field declared by object type {1}.</value>
+    <value>The return type of the interface field '{0}' does not match the field declared by object type '{1}'.</value>
   </data>
   <data name="InterfaceTypeExtension_CannotMerge" xml:space="preserve">
     <value>The interface type extension can only be merged with an interface type.</value>
@@ -240,7 +240,7 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>The field-type must be an output-type.</value>
   </data>
   <data name="ObjectTypeDescriptor_Deprecated_NotEnabled" xml:space="preserve">
-    <value>The object type `{0}` cannot be deprecated because `SchemaOptions.EnableObjectDeprecation` is not enabled.</value>
+    <value>The object type '{0}' cannot be deprecated because 'SchemaOptions.EnableObjectDeprecation' is not enabled.</value>
   </data>
   <data name="ObjectTypeDescriptor_InterfaceBaseClass" xml:space="preserve">
     <value>The interface base class cannot be used as interface implementation declaration.</value>
@@ -252,7 +252,7 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>A field-expression must be a property-expression or a method-call-expression.</value>
   </data>
   <data name="ObjectTypeDescriptor_ResolveWith_NonAbstract" xml:space="preserve">
-    <value>The resolver type {0} cannot be used, a non-abstract type is required.</value>
+    <value>The resolver type '{0}' cannot be used, a non-abstract type is required.</value>
   </data>
   <data name="NodeDescriptor_MustBeMethod" xml:space="preserve">
     <value>A node-resolver-expression must be a method-call-expression.</value>
@@ -264,10 +264,10 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>Schema types cannot be used as resolver types.</value>
   </data>
   <data name="Reflection_MemberMust_BeMethodOrProperty" xml:space="preserve">
-    <value>The member expression must specify a property or method that is public and that belongs to the type {0}</value>
+    <value>The member expression must specify a property or method that is public and that belongs to the type '{0}'</value>
   </data>
   <data name="ResolverCompiler_UnknownParameterType" xml:space="preserve">
-    <value>A directive type mustn't be one of the base classes `DirectiveType` or `DirectiveType&lt;T&gt;` but must be a type inheriting from `DirectiveType` or `DirectiveType&lt;T&gt;`.</value>
+    <value>A directive type must not be one of the base classes 'DirectiveType' or 'DirectiveType&lt;T&gt;' but must be a type inheriting from 'DirectiveType' or 'DirectiveType&lt;T&gt;'.</value>
   </data>
   <data name="ResolverTypeBindingBuilder_FieldBuilderNotSupported" xml:space="preserve">
     <value>The specified IResolverFieldBindingBuilder-implementation is not supported.</value>
@@ -276,22 +276,22 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>The field binding builder is not completed and cannot be added.</value>
   </data>
   <data name="Scalar_Cannot_CoerceInputLiteral" xml:space="preserve">
-    <value>{0} cannot coerce the given literal of type `{1}` to a runtime value.</value>
+    <value>'{0}' cannot coerce the given literal of type '{1}' to a runtime value.</value>
   </data>
   <data name="Scalar_Cannot_CoerceInputValue" xml:space="preserve">
-    <value>{0} cannot coerce the given value JSON element of type `{1}` to a runtime value.</value>
+    <value>'{0}' cannot coerce the given value JSON element of type '{1}' to a runtime value.</value>
   </data>
   <data name="Scalar_Cannot_ConvertValueToLiteral" xml:space="preserve">
-    <value>{0} cannot convert the runtime value of type `{1}` to a GraphQL literal. </value>
+    <value>'{0}' cannot convert the runtime value of type '{1}' to a GraphQL literal. </value>
   </data>
   <data name="Scalar_Cannot_CoerceOutputValue" xml:space="preserve">
-    <value>{0} cannot coerce the runtime value of type `{1}` into the result value format.</value>
+    <value>'{0}' cannot coerce the runtime value of type '{1}' into the result value format.</value>
   </data>
   <data name="SchemaBuilderExtensions_DirectiveTypeIsBaseType" xml:space="preserve">
-    <value>A directive type mustn't be one of the base classes `DirectiveType` or `DirectiveType&lt;T&gt;` but must be a type inheriting from `DirectiveType` or `DirectiveType&lt;T&gt;`.</value>
+    <value>A directive type must not be one of the base classes 'DirectiveType' or 'DirectiveType&lt;T&gt;' but must be a type inheriting from 'DirectiveType' or 'DirectiveType&lt;T&gt;'.</value>
   </data>
   <data name="SchemaBuilderExtensions_MustBeDirectiveType" xml:space="preserve">
-    <value>A directive type must inherit from `DirectiveType` or `DirectiveType&lt;T&gt;`.</value>
+    <value>A directive type must inherit from 'DirectiveType' or 'DirectiveType&lt;T&gt;'.</value>
   </data>
   <data name="SchemaBuilder_Binding_CannotBeHandled" xml:space="preserve">
     <value>There is no handler registered that can handle the specified schema binding.</value>
@@ -312,7 +312,7 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>Non-generic schema types are not allowed.</value>
   </data>
   <data name="SchemaBuilder_SchemaTypeInvalid" xml:space="preserve">
-    <value>The given schema has to inherit from `Schema` in order to be initializable.</value>
+    <value>The given schema has to inherit from 'Schema' in order to be initializable.</value>
   </data>
   <data name="SchemaField_Description" xml:space="preserve">
     <value>Access the current type schema of this server.</value>
@@ -345,13 +345,13 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>The `String` scalar type represents textual data, represented as a sequence of Unicode code points.</value>
   </data>
   <data name="String_Argument_NullOrEmpty" xml:space="preserve">
-    <value>The `{0}` cannot be null or empty.</value>
+    <value>The '{0}' cannot be null or empty.</value>
   </data>
   <data name="TypeConfiguration_ConfigureIsNull" xml:space="preserve">
-    <value>The configuration delegate mustn't be null.</value>
+    <value>The configuration delegate must not be null.</value>
   </data>
   <data name="TypeConfiguration_DefinitionIsNull" xml:space="preserve">
-    <value>Definition mustn't be null.</value>
+    <value>Definition must not be null.</value>
   </data>
   <data name="TypeDependency_MustBeSchemaType" xml:space="preserve">
     <value>The specified type is not a schema type.</value>
@@ -360,19 +360,19 @@ In some cases, you need to provide options to alter GraphQL's execution behavior
     <value>The specified type is not a valid list type.</value>
   </data>
   <data name="TypeExtensions_TypeIsNotOfT" xml:space="preserve">
-    <value>The given type is not a {0}.</value>
+    <value>The given type is not a '{0}'.</value>
   </data>
   <data name="TypeField_Description" xml:space="preserve">
     <value>Request the type information of a single type.</value>
   </data>
   <data name="TypeInitializer_CannotResolveDependency" xml:space="preserve">
-    <value>Unable to resolve dependencies {1} for type `{0}`.</value>
+    <value>Unable to resolve dependencies {1} for type '{0}'.</value>
   </data>
   <data name="TypeInitializer_CompleteName_Duplicate" xml:space="preserve">
-    <value>The name `{0}` was already registered by another type.</value>
+    <value>The name '{0}' was already registered by another type.</value>
   </data>
   <data name="TypeInitializer_Merge_KindDoesNotMatch" xml:space="preserve">
-    <value>The kind of the extension does not match the kind of the type `{0}`.</value>
+    <value>The kind of the extension does not match the kind of the type '{0}'.</value>
   </data>
   <data name="TypeKind_Description" xml:space="preserve">
     <value>An enum describing what kind of type a given `__Type` is.</value>
@@ -419,25 +419,25 @@ Depending on the kind of a type, certain fields describe information about that 
     <value>The union type extension can only be merged with a union type.</value>
   </data>
   <data name="VariableValueBuilder_InputType" xml:space="preserve">
-    <value>Variable `{0}` of type `{1}` must be an input type.</value>
+    <value>Variable '{0}' of type '{1}' must be an input type.</value>
   </data>
   <data name="VariableValueBuilder_InvalidValue" xml:space="preserve">
-    <value>Variable `{0}` got invalid value.</value>
+    <value>Variable '{0}' got invalid value.</value>
   </data>
   <data name="VariableValueBuilder_NodeKind" xml:space="preserve">
     <value>The type node kind is not supported.</value>
   </data>
   <data name="VariableValueBuilder_NonNull" xml:space="preserve">
-    <value>Variable `{0}` of type `{1}` must not be null.</value>
+    <value>Variable '{0}' of type '{1}' must not be null.</value>
   </data>
   <data name="VariableValueBuilder_NonNull_In_Graph" xml:space="preserve">
-    <value>Detected non-null violation in variable `{0}`.</value>
+    <value>Detected non-null violation in variable '{0}'.</value>
   </data>
   <data name="VariableValueBuilder_VarNameEmpty" xml:space="preserve">
-    <value>Variable name mustn't be null or empty.</value>
+    <value>Variable name must not be null or empty.</value>
   </data>
   <data name="Argument_TypeIsNull" xml:space="preserve">
-    <value>The argument `{0}` has no type. Specify the type with `.Argument("{0}", a.Type&lt;MyType&gt;())` to fix this issue.</value>
+    <value>The argument '{0}' has no type. Specify the type with '.Argument("{0}", a.Type&lt;MyType&gt;())' to fix this issue.</value>
   </data>
   <data name="NonNullType_NotAnInputType" xml:space="preserve">
     <value>The specified type is not an input type.</value>
@@ -456,7 +456,7 @@ Depending on the kind of a type, certain fields describe information about that 
   </data>
   <data name="TypeSystemObjectBase_NameIsNull" xml:space="preserve">
     <value>The type name was not completed correctly and is still empty. Type names are not allowed to remain empty after name completion was executed.
-Type: `{0}`</value>
+Type: '{0}'</value>
   </data>
   <data name="TypeSystemObject_DescriptionImmutable" xml:space="preserve">
     <value>The description becomes immutable once it was assigned.</value>
@@ -477,10 +477,10 @@ Type: `{0}`</value>
     <value>schemaType must be a schema type.</value>
   </data>
   <data name="TypeRegistrar_TypesInconsistent" xml:space="preserve">
-    <value>Unable to infer or resolve a schema type from the type reference `{0}`.</value>
+    <value>Unable to infer or resolve a schema type from the type reference '{0}'.</value>
   </data>
   <data name="TypeConversion_ConvertNotSupported" xml:space="preserve">
-    <value>Unable to convert type from `{0}` to `{1}`</value>
+    <value>Unable to convert type from '{0}' to '{1}'</value>
   </data>
   <data name="SchemaBuilder_Interceptor_NotSupported" xml:space="preserve">
     <value>The specified interceptor type is not supported.</value>
@@ -498,13 +498,13 @@ Type: `{0}`</value>
     <value>The `Duration` scalar type represents a duration of time.</value>
   </data>
   <data name="DefaultDataLoaderRegistry_GetOrRegister" xml:space="preserve">
-    <value>The DataLoader `{0}` was not of the requested type `{1}`.</value>
+    <value>The DataLoader '{0}' was not of the requested type '{1}'.</value>
   </data>
   <data name="DataLoaderResolverContextExtensions_CreateDataLoader_AbstractType" xml:space="preserve">
-    <value>The DataLoader `{0}` needs to be register with the dependency injection provider.</value>
+    <value>The DataLoader '{0}' needs to be registered with the dependency injection provider.</value>
   </data>
   <data name="DataLoaderResolverContextExtensions_CreateDataLoader_UnableToCreate" xml:space="preserve">
-    <value>Unable to create DataLoader `{0}`.</value>
+    <value>Unable to create DataLoader '{0}'.</value>
   </data>
   <data name="NonNamedType_IsInstanceOfType_NotAnInputType" xml:space="preserve">
     <value>The specified type is not an input type.</value>
@@ -537,7 +537,7 @@ Type: `{0}`</value>
     <value>Streamed when true.</value>
   </data>
   <data name="SchemaBuilder_AddRootType_TypeAlreadyRegistered" xml:space="preserve">
-    <value>The root type `{0}` has already been registered.</value>
+    <value>The root type '{0}' has already been registered.</value>
   </data>
   <data name="NodeDescriptor_IdField_MustBePropertyOrMethod" xml:space="preserve">
     <value>The ID field must be a property or a method.</value>
@@ -573,7 +573,7 @@ Type: `{0}`</value>
     <value>Cycle in object graph detected.</value>
   </data>
   <data name="UuidType_FormatUnknown" xml:space="preserve">
-    <value>Unknown format. Guid supports the following format chars: {{ `N`, `D`, `B`, `P` }}.
+    <value>Unknown format. Guid supports the following format chars: {{ 'N', 'D', 'B', 'P' }}.
  https://docs.microsoft.com/en-us/dotnet/api/system.buffers.text.utf8parser.tryparse?view=netcore-3.1#System_Buffers_Text_Utf8Parser_TryParse_System_ReadOnlySpan_System_Byte__System_Guid__System_Int32__System_Char</value>
   </data>
   <data name="Directive_GetArgument_ArgumentNameIsInvalid" xml:space="preserve">
@@ -589,7 +589,7 @@ Type: `{0}`</value>
     <value>Unable to infer the element type from the current resolver. This often happens if the resolver is not an iterable type like IEnumerable, IQueryable, IList etc. Ensure that you either explicitly specify the element type or that the return type of your resolver is an iterable type.</value>
   </data>
   <data name="ErrorHelper_ObjectField_HasNoResolver" xml:space="preserve">
-    <value>The field `{0}.{1}` has no resolver.</value>
+    <value>The field '{0}.{1}' has no resolver.</value>
   </data>
   <data name="ExtendedTypeReferenceHandler_NonGenericExecutableNotAllowed" xml:space="preserve">
     <value>The non-generic IExecutable interface cannot be used as a type in the schema.</value>
@@ -601,19 +601,19 @@ Type: `{0}`</value>
     <value>`specifiedByURL` may return a String (in the form of a URL) for custom scalars, otherwise it will return `null`.</value>
   </data>
   <data name="SchemaBuilderExtensions_AddObjectType_TIsSchemaType" xml:space="preserve">
-    <value>The specified type `{0}` is a GraphQL schema type. AddObjectType&lt;T&gt; is a helper method to register a runtime type as GraphQL object type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
+    <value>The specified type '{0}' is a GraphQL schema type. AddObjectType&lt;T&gt; is a helper method to register a runtime type as GraphQL object type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
   </data>
   <data name="SchemaBuilderExtensions_AddUnionType_TIsSchemaType" xml:space="preserve">
-    <value>The specified type `{0}` is a GraphQL schema type. AddUnionType&lt;T&gt; is a helper method to register a runtime type as GraphQL union type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
+    <value>The specified type '{0}' is a GraphQL schema type. AddUnionType&lt;T&gt; is a helper method to register a runtime type as GraphQL union type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
   </data>
   <data name="SchemaBuilderExtensions_AddEnumType_TIsSchemaType" xml:space="preserve">
-    <value>The specified type `{0}` is a GraphQL schema type. AddEnumType&lt;T&gt; is a helper method to register a runtime type as GraphQL enum type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
+    <value>The specified type '{0}' is a GraphQL schema type. AddEnumType&lt;T&gt; is a helper method to register a runtime type as GraphQL enum type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
   </data>
   <data name="SchemaBuilderExtensions_AddInterfaceType_TIsSchemaType" xml:space="preserve">
-    <value>The specified type `{0}` is a GraphQL schema type. AddInterfaceType&lt;T&gt; is a helper method to register a runtime type as GraphQL interface type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
+    <value>The specified type '{0}' is a GraphQL schema type. AddInterfaceType&lt;T&gt; is a helper method to register a runtime type as GraphQL interface type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
   </data>
   <data name="SchemaBuilderExtensions_AddInputObjectType_TIsSchemaType" xml:space="preserve">
-    <value>The specified type `{0}` is a GraphQL schema type. AddInputObjectType&lt;T&gt; is a helper method to register a runtime type as GraphQL input object type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
+    <value>The specified type '{0}' is a GraphQL schema type. AddInputObjectType&lt;T&gt; is a helper method to register a runtime type as GraphQL input object type. Use AddType&lt;T&gt; to register GraphQL schema types.</value>
   </data>
   <data name="EventMessageParameterExpressionBuilder_MessageNotFound" xml:space="preserve">
     <value>The event message parameter can only be used in a subscription context.</value>
@@ -628,13 +628,13 @@ Type: `{0}`</value>
     <value>The schema builder context is invalid.</value>
   </data>
   <data name="ExpressionHelper_GetGlobalStateWithDefault_NoDefaults" xml:space="preserve">
-    <value>The specified key `{0}` does not exist on `context.ContextData`.</value>
+    <value>The specified key '{0}' does not exist on 'context.ContextData'.</value>
   </data>
   <data name="ExpressionHelper_ResolveScopedContextData_KeyDoesNotExist" xml:space="preserve">
     <value>The specified context key does not exist.</value>
   </data>
   <data name="ExpressionHelper_GetScopedStateWithDefault_NoDefaultValue" xml:space="preserve">
-    <value>The specified key `{0}` does not exist on `context.ScopedContextData`.</value>
+    <value>The specified key '{0}' does not exist on 'context.ScopedContextData'.</value>
   </data>
   <data name="ClaimsPrincipalParameterExpressionBuilder_NoClaimsFound" xml:space="preserve">
     <value>Could not resolve the claims principal.</value>
@@ -661,10 +661,10 @@ Type: `{0}`</value>
     <value>The list of node IDs.</value>
   </data>
   <data name="ErrorHelper_MiddlewareOrderInvalid" xml:space="preserve">
-    <value>The middleware pipeline order for the field `{0}` is invalid. Middleware order is important especially with data pipelines. The correct order of a data pipeline is as follows: UseDbContext -&gt; UsePaging -&gt; UseProjection -&gt; UseFiltering -&gt; UseSorting. You may omit any of these middleware or have other middleware in between but you need to abide by the overall order. Your order is: {1}.</value>
+    <value>The middleware pipeline order for the field '{0}' is invalid. Middleware order is important especially with data pipelines. The correct order of a data pipeline is as follows: UseDbContext -&gt; UsePaging -&gt; UseProjection -&gt; UseFiltering -&gt; UseSorting. You may omit any of these middleware or have other middleware in between but you need to abide by the overall order. Your order is: {1}.</value>
   </data>
   <data name="ErrorHelper_NoSchemaTypesAllowedAsRuntimeType" xml:space="preserve">
-    <value>The type {0} is invalid because the runtime type is a {1}. It is not supported to have type system members as runtime types.</value>
+    <value>The type '{0}' is invalid because the runtime type is a '{1}'. It is not supported to have type system members as runtime types.</value>
   </data>
   <data name="FieldInitHelper_CompleteFields_MaxFieldCountToSmall" xml:space="preserve">
     <value>The max expected field count cannot be smaller than 1.</value>
@@ -718,28 +718,28 @@ Type: `{0}`</value>
     <value>The `@oneOf` directive is used within the type system definition language to indicate that an Input Object is a OneOf Input Object.</value>
   </data>
   <data name="ThrowHelper_OneOfNoFieldSet" xml:space="preserve">
-    <value>The OneOf Input Objects `{0}` require that exactly one field must be supplied and that field must not be `null`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.</value>
+    <value>The OneOf Input Objects '{0}' require that exactly one field must be supplied and that field must not be 'null'. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.</value>
   </data>
   <data name="ThrowHelper_OneOfMoreThanOneFieldSet" xml:space="preserve">
-    <value>More than one field of the OneOf Input Object `{0}` is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.</value>
+    <value>More than one field of the OneOf Input Object '{0}' is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.</value>
   </data>
   <data name="ThrowHelper_OneOfFieldIsNull" xml:space="preserve">
-    <value>`null` was set to the field `{0}`of the OneOf Input Object `{1}`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.</value>
+    <value>'null' was set to the field '{0}' of the OneOf Input Object '{1}'. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.</value>
   </data>
   <data name="ReflectionUtils_ExtractMethod_MethodExpected" xml:space="preserve">
     <value>Member is not a method!</value>
   </data>
   <data name="ResolverContextExtensions_ScopedContextData_KeyNotFound" xml:space="preserve">
-    <value>The specified key `{0}` does not exist on `context.ScopedContextData`</value>
+    <value>The specified key '{0}' does not exist on 'context.ScopedContextData'</value>
   </data>
   <data name="ResolverContextExtensions_LocalContextData_KeyNotFound" xml:space="preserve">
-    <value>The specified key `{0}` does not exist on `context.LocalContextData`</value>
+    <value>The specified key '{0}' does not exist on 'context.LocalContextData'</value>
   </data>
   <data name="ResolverContextExtensions_ContextData_KeyNotFound" xml:space="preserve">
-    <value>The specified key `{0}` does not exist on `context.ContextData`</value>
+    <value>The specified key '{0}' does not exist on 'context.ContextData'</value>
   </data>
   <data name="SchemaTypes_GetType_DoesNotExist" xml:space="preserve">
-    <value>The specified type `{0}` does not exist or is not of the specified kind `{1}`.</value>
+    <value>The specified type '{0}' does not exist or is not of the specified kind '{1}'.</value>
   </data>
   <data name="SchemaTypes_DefinitionInvalid" xml:space="preserve">
     <value>The schema types definition is in an invalid state.</value>
@@ -757,7 +757,7 @@ Type: `{0}`</value>
     <value>Unable to find type(s) {0}</value>
   </data>
   <data name="ThrowHelper_RelayIdFieldHelpers_NoFieldType" xml:space="preserve">
-    <value>Unable to resolve type from field `{0}`.</value>
+    <value>Unable to resolve type from field '{0}'.</value>
   </data>
   <data name="ThrowHelper_NodeResolver_ObjNoDefinition" xml:space="preserve">
     <value>An object type at this point is guaranteed to have a type definition, but we found none.</value>
@@ -766,202 +766,205 @@ Type: `{0}`</value>
     <value>A field argument at this initialization state is guaranteed to have an argument type, but we found none.</value>
   </data>
   <data name="ThrowHelper_Schema_GetMember_TypeNotFound" xml:space="preserve">
-    <value>A type with the name `{0}` was not found.</value>
+    <value>A type with the name '{0}' was not found.</value>
   </data>
   <data name="ThrowHelper_Schema_GetMember_FieldNotFound" xml:space="preserve">
-    <value>Field `{0}` was not found on type `{1}`.</value>
+    <value>Field '{0}' was not found on type '{1}'.</value>
   </data>
   <data name="ThrowHelper_Schema_GetMember_FieldArgNotFound" xml:space="preserve">
-    <value>Argument `{0}` was not found on field `{1}.{2}`.</value>
+    <value>Argument '{0}' was not found on field '{1}.{2}'.</value>
   </data>
   <data name="ThrowHelper_Schema_GetMember_InvalidCoordinate" xml:space="preserve">
-    <value>The coordinate `{0}` is invalid for the type `{1}`.</value>
+    <value>The coordinate '{0}' is invalid for the type '{1}'.</value>
   </data>
   <data name="ThrowHelper_Schema_GetMember_InputFieldNotFound" xml:space="preserve">
-    <value>Input field `{0}` was not found on type `{1}`.</value>
+    <value>Input field '{0}' was not found on type '{1}'.</value>
   </data>
   <data name="ThrowHelper_Schema_GetMember_EnumValueNotFound" xml:space="preserve">
-    <value>Enum value `{0}` was not found on type `{1}`.</value>
+    <value>Enum value '{0}' was not found on type '{1}'.</value>
   </data>
   <data name="ThrowHelper_Schema_GetMember_DirectiveNotFound" xml:space="preserve">
-    <value>Directive `@{0}` not found.</value>
+    <value>Directive '@{0}' not found.</value>
   </data>
   <data name="ThrowHelper_Schema_GetMember_DirectiveArgumentNotFound" xml:space="preserve">
-    <value>Argument `{0}` was not found on directive `@{1}`.</value>
+    <value>Argument '{0}' was not found on directive '@{1}'.</value>
   </data>
   <data name="ThrowHelper_FormatResultLeaf_InvalidSyntaxKind" xml:space="preserve">
-    <value>The type `{0}` does mot expect `{1}`.</value>
+    <value>The type '{0}' does not expect '{1}'.</value>
   </data>
   <data name="ThrowHelper_FormatResultList_InvalidObjectKind" xml:space="preserve">
-    <value>The list result value of {0} must implement IList but is of the type {1}.</value>
+    <value>The list result value of '{0}' must implement IList but is of the type '{1}'.</value>
   </data>
   <data name="ThrowHelper_FormatResultObject_InvalidObjectKind" xml:space="preserve">
-    <value>The input object `{1}` must to be of type `{2}` or serialized as `IReadOnlyDictionary&lt;string. object?&gt;` but not as `{0}`.</value>
+    <value>The input object '{1}' must be of type '{2}' or serialized as 'IReadOnlyDictionary&lt;string, object?&gt;' but not as '{0}'.</value>
   </data>
   <data name="ThrowHelper_FormatValueList_InvalidObjectKind" xml:space="preserve">
-    <value>The list runtime value of {0} must implement IEnumerable or IList but is of the type {1}.</value>
+    <value>The list runtime value of '{0}' must implement IEnumerable or IList but is of the type '{1}'.</value>
   </data>
   <data name="ThrowHelper_ParseList_InvalidValueKind" xml:space="preserve">
     <value>The current JSON element is not a list.</value>
   </data>
   <data name="ThrowHelper_ParseNestedList_InvalidSyntaxKind" xml:space="preserve">
-    <value>The item syntax node for a nested list must be `ListValue` but the parser found `{0}`.</value>
+    <value>The item syntax node for a nested list must be 'ListValue' but the parser found '{0}'.</value>
   </data>
   <data name="ThrowHelper_ParseInputObject_InvalidValueKind" xml:space="preserve">
     <value>The current JSON element is not an object.</value>
   </data>
   <data name="ThrowHelper_ParseInputObject_InvalidSyntaxKind" xml:space="preserve">
-    <value>The syntax node `{0}` is incompatible with the type `{1}`.</value>
+    <value>The syntax node '{0}' is incompatible with the type '{1}'.</value>
   </data>
   <data name="ThrowHelper_NonNullInputViolation" xml:space="preserve">
     <value>Cannot accept null for non-nullable input.</value>
   </data>
   <data name="ThrowHelper_InvalidInputFieldNames" xml:space="preserve">
-    <value>The fields `{0}` do not exist on the type `{1}`.</value>
+    <value>The fields {0} do not exist on the type '{1}'.</value>
   </data>
   <data name="ThrowHelper_RequiredInputFieldIsMissing" xml:space="preserve">
-    <value>The required input field `{0}` is missing.</value>
+    <value>The required input field '{0}' is missing.</value>
   </data>
   <data name="ThrowHelper_DataLoader_InvalidType" xml:space="preserve">
-    <value>The provided type {0} is not a dataloader</value>
+    <value>The provided type '{0}' is not a dataloader</value>
   </data>
   <data name="ThrowHelper_Convention_ConventionCouldNotBeCreated" xml:space="preserve">
-    <value>Convention of type {0} in scope {1} could not be created</value>
+    <value>Convention of type '{0}' in scope '{1}' could not be created</value>
   </data>
   <data name="ThrowHelper_Convention_TwoConventionsRegisteredForScope" xml:space="preserve">
-    <value>There are two conventions registered for {0} in scope {1}. Only one convention is allowed. Use convention extensions if additional configuration is needed. Colliding conventions are {2} and {3}</value>
+    <value>There are two conventions registered for '{0}' in scope '{1}'. Only one convention is allowed. Use convention extensions if additional configuration is needed. Colliding conventions are '{2}' and '{3}'</value>
   </data>
   <data name="ThrowHelper_NodeAttribute_IdFieldNotFound" xml:space="preserve">
-    <value>The specified id field `{0}` does not exist on `{1}`.</value>
+    <value>The specified id field '{0}' does not exist on '{1}'.</value>
   </data>
   <data name="ThrowHelper_TypeCompletionContext_UnableToResolveType" xml:space="preserve">
-    <value>Unable to resolve type reference `{0}`.</value>
+    <value>Unable to resolve type reference '{0}'.</value>
   </data>
   <data name="ThrowHelper_TypeRegistrar_CreateInstanceFailed" xml:space="preserve">
-    <value>Unable to create instance of type `{0}`.</value>
+    <value>Unable to create instance of type '{0}'.</value>
   </data>
   <data name="ThrowHelper_Convention_UnableToCreateConvention" xml:space="preserve">
-    <value>Unable to create a convention instance from {0}.</value>
+    <value>Unable to create a convention instance from '{0}'.</value>
   </data>
   <data name="ThrowHelper_SubscribeAttribute_SubscribeResolverNotFound" xml:space="preserve">
-    <value>Unable to find the subscribe resolver `{2}` defined on {0}.{1}. The subscribe resolver bust be a method that is public, non-static and on the same type as the resolver. (SubscribeAttribute)</value>
+    <value>Unable to find the subscribe resolver '{2}' defined on '{0}.{1}'. The subscribe resolver must be a method that is public, non-static and on the same type as the resolver. (SubscribeAttribute)</value>
   </data>
   <data name="ThrowHelper_SubscribeAttribute_TopicTypeUnspecified" xml:space="preserve">
-    <value>You need to specify the topic type on {0}.{1}. (SubscribeAttribute)</value>
+    <value>You need to specify the topic type on '{0}.{1}'. (SubscribeAttribute)</value>
   </data>
   <data name="ThrowHelper_SubscribeAttribute_MessageTypeUnspecified" xml:space="preserve">
-    <value>You need to specify the message type on {0}.{1}. (SubscribeAttribute)</value>
+    <value>You need to specify the message type on '{0}.{1}'. (SubscribeAttribute)</value>
   </data>
   <data name="ThrowHelper_SubscribeResolver_TopicOfOtherField" xml:space="preserve">
-    <value>The topic resolved from the arguments of `{0}` is the topic of another subscription field.</value>
+    <value>The topic resolved from the arguments of '{0}' is the topic of another subscription field.</value>
   </data>
   <data name="ThrowHelper_EventMessage_NotFound" xml:space="preserve">
     <value>There is no event message on the context.</value>
   </data>
   <data name="ThrowHelper_EventMessage_InvalidCast" xml:space="preserve">
-    <value>The event message is of the type `{0}` and cannot be casted to `{1}.`</value>
+    <value>The event message is of the type '{0}' and cannot be cast to '{1}'.</value>
   </data>
   <data name="ErrorHelper_NeedsOneAtLeastField" xml:space="preserve">
-    <value>The {0} type `{1}` has to at least define one field in order to be valid.</value>
+    <value>The {0} type '{1}' has to at least define one field in order to be valid.</value>
   </data>
   <data name="ErrorHelper_TwoUnderscoresNotAllowedField" xml:space="preserve">
-    <value>Field names starting with `__` are reserved for the GraphQL specification.</value>
+    <value>Field names starting with '__' are reserved for the GraphQL specification.</value>
   </data>
   <data name="ErrorHelper_TwoUnderscoresNotAllowedOnArgument" xml:space="preserve">
-    <value>Argument names starting with `__` are reserved for the GraphQL specification.</value>
+    <value>Argument names starting with '__' are reserved for the GraphQL specification.</value>
   </data>
   <data name="ErrorHelper_TwoUnderscoresNotAllowedOnDirectiveName" xml:space="preserve">
-    <value>Names starting with `__` are reserved for the GraphQL specification.</value>
+    <value>Names starting with '__' are reserved for the GraphQL specification.</value>
   </data>
   <data name="ErrorHelper_NotTransitivelyImplemented" xml:space="preserve">
     <value>The {0} type must also declare all interfaces declared by implemented interfaces.</value>
   </data>
   <data name="ErrorHelper_InvalidFieldDeprecation" xml:space="preserve">
-    <value>Interface field {0}.{1} is not deprecated, so implementation field {2}.{3} must not be deprecated.</value>
+    <value>Interface field '{0}.{1}' is not deprecated, so implementation field '{2}.{3}' must not be deprecated.</value>
   </data>
   <data name="ErrorHelper_InvalidFieldType" xml:space="preserve">
-    <value>Field `{0}` must return a type which is equal to or a subtype of (covariant) the return type `{1}` of the interface field.</value>
+    <value>Field '{0}' must return a type which is equal to or a subtype of (covariant) the return type '{1}' of the interface field.</value>
   </data>
   <data name="ErrorHelper_FieldNotImplemented" xml:space="preserve">
-    <value>The field `{0}` must be implemented by {1} type `{2}`.</value>
+    <value>The field '{0}' must be implemented by {1} type '{2}'.</value>
   </data>
   <data name="ErrorHelper_InvalidArgumentType" xml:space="preserve">
-    <value>The named argument `{0}` on field `{1}` must accept the same type `{2}` (invariant) as that named argument on the interface `{3}`.</value>
+    <value>The named argument '{0}' on field '{1}' must accept the same type '{2}' (invariant) as that named argument on the interface '{3}'.</value>
   </data>
   <data name="ErrorHelper_AdditionalArgumentNotNullable" xml:space="preserve">
-    <value>The field `{0}` must only declare additional arguments to an implemented field that are nullable.</value>
+    <value>The field '{0}' must only declare additional arguments to an implemented field that are nullable.</value>
   </data>
   <data name="ErrorHelper_ArgumentNotImplemented" xml:space="preserve">
-    <value>The argument `{0}` of the implemented field `{1}` must be defined. The field `{2}` must include an argument of the same name for every argument defined on the implemented field of the interface type `{3}`.</value>
+    <value>The argument '{0}' of the implemented field '{1}' must be defined. The field '{2}' must include an argument of the same name for every argument defined on the implemented field of the interface type '{3}'.</value>
   </data>
   <data name="ErrorHelper_OneOfInputObjectMustHaveNullableFieldsWithoutDefaults" xml:space="preserve">
-    <value>OneOf Input Object `{0}` must only have nullable fields without default values. Edit your type and make the field{1} `{2}` nullable and remove any defaults.</value>
+    <value>OneOf Input Object '{0}' must only have nullable fields without default values. Edit your type and make the field{1} {2} nullable and remove any defaults.</value>
   </data>
   <data name="ErrorHelper_InputObjectMustNotHaveUnbreakableCycle" xml:space="preserve">
     <value>Input Object '{0}' cannot be provided a finite value because it references itself through fields: {1}.</value>
   </data>
   <data name="ErrorHelper_RequiredArgumentCannotBeDeprecated" xml:space="preserve">
-    <value>Required argument {0} cannot be deprecated.</value>
+    <value>Required argument '{0}' cannot be deprecated.</value>
   </data>
   <data name="ErrorHelper_RequiredFieldCannotBeDeprecated" xml:space="preserve">
-    <value>Required input field {0} cannot be deprecated.</value>
+    <value>Required input field '{0}' cannot be deprecated.</value>
   </data>
   <data name="ErrorHelper_InvalidObjectDeprecation" xml:space="preserve">
-    <value>The type of `{0}` is the deprecated type `{1}`. Either deprecate the field or change its return type.</value>
+    <value>The type of '{0}' is the deprecated type '{1}'. Either deprecate the field or change its return type.</value>
   </data>
   <data name="ErrorHelper_InterfaceHasNoImplementation" xml:space="preserve">
-    <value>There is no object type implementing interface `{0}`.</value>
+    <value>There is no object type implementing interface '{0}'.</value>
   </data>
   <data name="ErrorHelper_CompleteInterfacesHelper_UnableToResolveInterface" xml:space="preserve">
     <value>Unable to resolve the interface type. For more details look at the error object.</value>
   </data>
   <data name="ErrorHelper_DirectiveCollection_ArgumentDoesNotExist" xml:space="preserve">
-    <value>The argument `{0}` does not exist on the directive `{1}`.</value>
+    <value>The argument '{0}' does not exist on the directive '{1}'.</value>
   </data>
   <data name="ErrorHelper_DirectiveCollection_ArgumentNonNullViolation" xml:space="preserve">
-    <value>The argument `{0}` of directive `{1}` mustn't be null.</value>
+    <value>The argument '{0}' of directive '{1}' must not be null.</value>
   </data>
   <data name="ErrorHelper_ObjectType_UnableToInferOrResolveType" xml:space="preserve">
-    <value>Unable to infer or resolve the type of field {0}.{1}. Try to explicitly provide the type like the following: `descriptor.Field("field").Type&lt;List&lt;StringType&gt;&gt;()`.</value>
+    <value>Unable to infer or resolve the type of field '{0}.{1}'. Try to explicitly provide the type like the following: 'descriptor.Field("field").Type&lt;List&lt;StringType&gt;&gt;()'.</value>
   </data>
   <data name="ErrorHelper_Relay_NoNodeResolver" xml:space="preserve">
-    <value>There is no node resolver registered for type `{0}`.</value>
+    <value>There is no node resolver registered for type '{0}'.</value>
   </data>
   <data name="ErrorHelper_NodeResolver_MustHaveExactlyOneIdArg" xml:space="preserve">
-    <value>The node resolver `{0}` must specify exactly one argument.</value>
+    <value>The node resolver '{0}' must specify exactly one argument.</value>
   </data>
   <data name="ErrorHelper_NodeResolver_MustReturnObject" xml:space="preserve">
-    <value>The node resolver `{0}` must return an object type.</value>
+    <value>The node resolver '{0}' must return an object type.</value>
   </data>
   <data name="ErrorHelper_NodeResolver_NodeTypeHasNoId" xml:space="preserve">
-    <value>The type `{0}` implementing the node interface must expose an id field.</value>
+    <value>The type '{0}' implementing the node interface must expose an id field.</value>
   </data>
   <data name="ThrowHelper_InvalidInputFieldNames_Single" xml:space="preserve">
-    <value>The field `{0}` does not exist on the type `{1}`.</value>
+    <value>The field '{0}' does not exist on the type '{1}'.</value>
   </data>
   <data name="ThrowHelper_MutationDuplicateErrorName" xml:space="preserve">
-    <value>Mutation conventions infer the error name from the mutation. In this case the error union was inferred from the mutation `{0}` as `{1}`, but the type initialization encountered another object with the name `{1}`. Either rename the error object or specify a naming exception for this particular mutation. You can do that by using the `UseMutationConventionAttribute` for instance.</value>
+    <value>Mutation conventions infer the error name from the mutation. In this case the error union was inferred from the mutation '{0}' as '{1}', but the type initialization encountered another object with the name '{1}'. Either rename the error object or specify a naming exception for this particular mutation. You can do that by using the 'UseMutationConventionAttribute' for instance.</value>
   </data>
   <data name="ErrorHelper_NodeResolverMissing" xml:space="preserve">
-    <value>The type `{0}` implements the node interface but does not provide a node resolver for re-fetching.</value>
+    <value>The type '{0}' implements the node interface but does not provide a node resolver for re-fetching.</value>
   </data>
   <data name="ThrowHelper_Flags_Enum_Shape_Unknown" xml:space="preserve">
-    <value>The shape of the enum {0} is not known</value>
+    <value>The shape of the enum '{0}' is not known</value>
   </data>
   <data name="ThrowHelper_Flags_Parser_NoSelection" xml:space="preserve">
-    <value>Flags need to have at least one selection. Type: {0}</value>
+    <value>Flags need to have at least one selection. Type: '{0}'</value>
   </data>
   <data name="ThrowHelper_Flags_Parser_UnknownSelection" xml:space="preserve">
-    <value>The value {0} is not known for type {1}</value>
+    <value>The value '{0}' is not known for type '{1}'</value>
   </data>
   <data name="ThrowHelper_Flags_IllegalFlagEnumName" xml:space="preserve">
-    <value>One of the values of {0} does not have a valid name: {1}</value>
+    <value>One of the values of '{0}' does not have a valid name: '{1}'</value>
+  </data>
+  <data name="ThrowHelper_Flags_IllegalFlagEnumNameIsNull" xml:space="preserve">
+    <value>One of the values of '{0}' does not have a valid name: value is null</value>
   </data>
   <data name="Directive_GetArgumentValue_UnknownArgument" xml:space="preserve">
     <value>The directive '{0}' has no argument with the name '{1}'.</value>
   </data>
   <data name="ErrorHelper_DirectiveCollection_ArgumentValueTypeIsWrong" xml:space="preserve">
-    <value>The directive arguments have invalid values: '{0}' at {1}.</value>
+    <value>The directive arguments have invalid values at '{1}': {0}</value>
   </data>
   <data name="ErrorHelper_DirectiveDefinitionSelfApplication" xml:space="preserve">
     <value>The directive definition '@{0}' must not reference itself.</value>
@@ -976,10 +979,10 @@ Type: `{0}`</value>
     <value>The maximum number of nodes that can be fetched at once is {0}. This selection tried to fetch {1} nodes that exceeded the maximum allowed amount.</value>
   </data>
   <data name="ThrowHelper_InputTypeExpected_Message" xml:space="preserve">
-    <value>The specified type `{0}` is expected to be an input type.</value>
+    <value>The specified type '{0}' is expected to be an input type.</value>
   </data>
   <data name="ThrowHelper_OutputTypeExpected_Message" xml:space="preserve">
-    <value>The specified type `{0}` is expected to be an output type.</value>
+    <value>The specified type '{0}' is expected to be an output type.</value>
   </data>
   <data name="TagDirective_Name_NotValid" xml:space="preserve">
     <value>Tag names may only include alphanumeric characters (a-z, A-Z, 0-9), hyphens, and underscores.</value>
@@ -988,19 +991,19 @@ Type: `{0}`</value>
     <value>Tag is not supported on the specified descriptor.</value>
   </data>
   <data name="ErrorHelper_DuplicateFieldName_Message" xml:space="preserve">
-    <value>The following {0}{1} `{2}` {3} declared multiple times on `{4}`.</value>
+    <value>The following {0}{1} {2} {3} declared multiple times on '{4}'.</value>
   </data>
   <data name="ErrorHelper_DuplicateDataMiddlewareDetected_Message" xml:space="preserve">
-    <value>The field `{0}` declares the data middleware `{1}` more than once.</value>
+    <value>The field '{0}' declares the data middleware {1} more than once.</value>
   </data>
   <data name="SchemaException_UnexpectedError" xml:space="preserve">
     <value>Unexpected schema exception occurred.</value>
   </data>
   <data name="SchemaException_ErrorSummaryText" xml:space="preserve">
-    <value>For more details look at the `Errors` property.</value>
+    <value>For more details look at the 'Errors' property.</value>
   </data>
   <data name="ResolverContextExtensions_IsSelected_FieldNameEmpty" xml:space="preserve">
-    <value>The field name mustn't be null, empty or consist only of white spaces.</value>
+    <value>The field name must not be null, empty or consist only of white spaces.</value>
   </data>
   <data name="ObjectToDictionaryConverter_CycleInObjectGraph" xml:space="preserve">
     <value>Cycle in object graph detected.</value>
@@ -1015,16 +1018,16 @@ Type: `{0}`</value>
     <value>The `LocalTime` scalar type represents a time of day without date or time zone information.</value>
   </data>
   <data name="SchemaBuilder_BindRuntimeType_ObjectNotAllowed" xml:space="preserve">
-    <value>The type `System.Object` cannot be implicitly bound to a schema type.</value>
+    <value>The type 'System.Object' cannot be implicitly bound to a schema type.</value>
   </data>
   <data name="TypeExtensions_KindIsNotSupported" xml:space="preserve">
     <value>The specified type kind is not supported.</value>
   </data>
   <data name="ThrowHelper_InvalidTypeConversion" xml:space="preserve">
-    <value>The value provided for `{0}` is not in a valid format.</value>
+    <value>The value provided for '{0}' is not in a valid format.</value>
   </data>
   <data name="Scalar_FormatIsInvalid" xml:space="preserve">
-    <value>The runtime value `{0}` of the scalar `{1}` has an invalid format.</value>
+    <value>The runtime value '{0}' of the scalar '{1}' has an invalid format.</value>
   </data>
   <data name="ByteType_Description" xml:space="preserve">
     <value>The `Byte` scalar type represents a signed 8-bit integer.</value>
@@ -1051,7 +1054,7 @@ Type: `{0}`</value>
     <value>The `UUID` scalar type represents a Universally Unique Identifier (UUID) as defined by RFC 9562.</value>
   </data>
   <data name="RegexType_InvalidFormat" xml:space="preserve">
-    <value>{0}Type cannot parse the provided value. The value does not match the required regular expression pattern.</value>
+    <value>'{0}Type' cannot parse the provided value. The value does not match the required regular expression pattern.</value>
   </data>
   <data name="RequiresOptInDirectiveType_TypeDescription" xml:space="preserve">
     <value>Indicates that the given field, argument, input field, enum value, or directive definition requires giving explicit consent before being used.</value>
@@ -1105,7 +1108,7 @@ Type: `{0}`</value>
     <value>The batch resolver method '{0}.{1}' must return a list type (e.g. List&lt;T&gt;, IReadOnlyList&lt;T&gt;, ImmutableArray&lt;T&gt; or T[]). Batch resolvers return one result per parent object, so the return type must be a collection.</value>
   </data>
   <data name="ThrowHelper_KeyValuePairType_InvalidRuntimeType" xml:space="preserve">
-    <value>{0} requires a KeyValuePair&lt;TKey, TValue&gt; runtime type.</value>
+    <value>'{0}' requires a KeyValuePair&lt;TKey, TValue&gt; runtime type.</value>
   </data>
   <data name="ErrorHelper_ArgumentDefaultValueDuplicateField" xml:space="preserve">
     <value>The default value of argument '{0}' specifies the input field '{1}' more than once.</value>

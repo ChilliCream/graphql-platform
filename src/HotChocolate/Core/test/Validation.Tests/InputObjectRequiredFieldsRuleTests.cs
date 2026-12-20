@@ -44,7 +44,7 @@ public sealed class InputObjectRequiredFieldsRuleTests
             }
             """,
             t => Assert.Equal(
-                "`name` is a required field and cannot be null.",
+                "'name' is a required field and cannot be null.",
                 t.Message));
     }
 
@@ -59,7 +59,7 @@ public sealed class InputObjectRequiredFieldsRuleTests
             }
             """,
             t => Assert.Equal(
-                "`name` is a required field and cannot be null.",
+                "'name' is a required field and cannot be null.",
                 t.Message));
     }
 
@@ -74,7 +74,7 @@ public sealed class InputObjectRequiredFieldsRuleTests
             }
             """,
             t => Assert.Equal(
-                "`name` is a required field and cannot be null.",
+                "'name' is a required field and cannot be null.",
                 t.Message));
     }
 

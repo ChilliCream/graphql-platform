@@ -1712,7 +1712,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             store, schema, SelectionPath.Root.AppendField("entities"), [], requirements, "Entity", lookupField));
 
         // assert
-        exception.Message.MatchInlineSnapshot("""A type with the name `Q\u0075x` does not exist.""");
+        exception.Message.MatchInlineSnapshot("""A type with the name 'Q\u0075x' does not exist.""");
     }
 
     [Fact]
@@ -1798,7 +1798,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             store, schema, SelectionPath.Root.AppendField("entities"), [], requirements, "Entity", lookupField));
 
         // assert
-        exception.Message.MatchInlineSnapshot("A type with the name `Missing` does not exist.");
+        exception.Message.MatchInlineSnapshot("A type with the name 'Missing' does not exist.");
     }
 
     [Fact]

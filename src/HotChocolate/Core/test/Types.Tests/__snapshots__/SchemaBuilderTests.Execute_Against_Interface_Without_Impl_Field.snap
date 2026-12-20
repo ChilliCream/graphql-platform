@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Could not resolve the actual object type from `System.String` for the abstract type `foo`.",
+      "message": "Could not resolve the actual object type from 'System.String' for the abstract type 'foo'.",
       "path": [
         "foo"
       ]

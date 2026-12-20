@@ -25,7 +25,7 @@ internal static class ThrowHelper
         => new GraphQLException(
             ErrorBuilder.New()
                 .SetMessage(
-                    "You must provide take to properly paginate the `{0}`.",
+                    "You must provide 'take' to properly paginate the '{0}'.",
                     field.Type.NamedType().Name)
                 .SetCode(ErrorCodes.Paging.NoPagingBoundaries)
                 .SetPath(path)

@@ -152,7 +152,7 @@ public sealed class FileMapTrieTests
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
             "The variable paths must either all start with an operation index "
-            + "or all start with `variables`.",
+            + "or all start with 'variables'.",
             error.Message);
         Assert.Equal("HC0141", error.Code);
     }
