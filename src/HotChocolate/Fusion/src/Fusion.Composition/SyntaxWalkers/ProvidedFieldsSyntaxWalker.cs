@@ -56,11 +56,20 @@ internal sealed class ProvidedFieldsSyntaxWalker()
                 break;
 
             case FunctionCallNode call:
-                ApolloMappingConverter.ForEachOrderedMergeContribution(
+                ApolloMappingConverter.ForEachGeneratedContribution(
                     call,
                     (Walker: this, Context: context),
-                    static (key, value, state)
-                        => state.Walker.CollectField(key, value, state.Context));
+                    static (key, value, state) =>
+                    {
+                        if (key is not null)
+                        {
+                            state.Walker.CollectField(key, value, state.Context);
+                        }
+                        else if (value is not null)
+                        {
+                            state.Walker.Visit(value, state.Context);
+                        }
+                    });
                 break;
 
             case PathObjectValueSelectionNode pathObjectSelection:
