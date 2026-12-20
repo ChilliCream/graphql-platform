@@ -7,8 +7,8 @@ namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
 /// Resolves a Nitro API by its ID through the Nitro GraphQL API. The lookup exists only to turn
-/// a failed fusion configuration download into a message that says whether the API ID is wrong
-/// or whether the API has no fusion configuration for the requested stage, so it never runs on
+/// a failed Fusion configuration download into a message that says whether the API ID is wrong
+/// or whether the API has no Fusion configuration for the requested stage, so it never runs on
 /// the happy path and never fails the caller.
 /// </summary>
 internal sealed class NitroApiLookupClient

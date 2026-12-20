@@ -309,7 +309,7 @@ Now your gateway will send the telemetry data to Nitro. To connect your subgraph
 
 # Cache
 
-The `ChilliCream.Nitro` package provides caching for persisted operations and fusion
+The `ChilliCream.Nitro` package provides caching for persisted operations and Fusion
 configurations, improving your system's resilience and performance. By first accessing a local cache
 for configurations before querying the server, your infrastructure becomes more robust, minimizing
 dependency on real-time server communications. This approach not only speeds up access to necessary
@@ -332,7 +332,7 @@ services
     .AddGraphQL();
 ```
 
-For fusion services:
+For Fusion services:
 
 ```csharp
 services

@@ -3,7 +3,7 @@ using System.Net;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Describes why a fusion configuration download succeeded or failed. The distinction lets the
+/// Describes why a Fusion configuration download succeeded or failed. The distinction lets the
 /// caller word its message and pick its fallback without inspecting strings.
 /// </summary>
 internal enum NitroDownloadStatus
@@ -19,7 +19,7 @@ internal enum NitroDownloadStatus
     Unauthorized,
 
     /// <summary>
-    /// Nitro has no fusion configuration for the requested API and stage. Not retried.
+    /// Nitro has no Fusion configuration for the requested API and stage. Not retried.
     /// </summary>
     NotFound,
 
@@ -36,7 +36,7 @@ internal enum NitroDownloadStatus
 }
 
 /// <summary>
-/// The outcome of a fusion configuration download.
+/// The outcome of a Fusion configuration download.
 /// </summary>
 /// <param name="Status">
 /// Why the download succeeded or failed.

@@ -9,7 +9,7 @@ using IOPath = System.IO.Path;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Provides the fusion configuration that the gateways of a run compose against. Each gateway gets
+/// Provides the Fusion configuration that the gateways of a run compose against. Each gateway gets
 /// its own private copy of the configuration that Nitro serves for the configured stage, and that
 /// copy is the only base its compositions build on for the rest of the run.
 /// </summary>
@@ -30,13 +30,13 @@ internal sealed class NitroSeedCoordinator
     /// Initializes a new instance of <see cref="NitroSeedCoordinator"/>.
     /// </summary>
     /// <param name="stage">
-    /// The name of the stage whose fusion configuration the gateways compose against.
+    /// The name of the stage whose Fusion configuration the gateways compose against.
     /// </param>
     /// <param name="connectionResolver">
     /// The resolver for the connection to the Nitro API.
     /// </param>
     /// <param name="seedProvider">
-    /// The provider of the fusion configurations.
+    /// The provider of the Fusion configurations.
     /// </param>
     /// <param name="schemaValidator">
     /// The client that validates composed gateway schemas against Nitro.
@@ -82,7 +82,7 @@ internal sealed class NitroSeedCoordinator
     }
 
     /// <summary>
-    /// Gets the name of the stage whose fusion configuration the gateways compose against.
+    /// Gets the name of the stage whose Fusion configuration the gateways compose against.
     /// </summary>
     public string Stage { get; }
 
@@ -90,7 +90,7 @@ internal sealed class NitroSeedCoordinator
     /// Builds the Nitro access layer with its production configuration.
     /// </summary>
     /// <param name="stage">
-    /// The name of the stage whose fusion configuration the gateways compose against.
+    /// The name of the stage whose Fusion configuration the gateways compose against.
     /// </param>
     /// <param name="initialAutoUpdate">
     /// Whether newly observed configurations are applied automatically by default.
@@ -188,14 +188,14 @@ internal sealed class NitroSeedCoordinator
     }
 
     /// <summary>
-    /// Acquires the fusion configuration of a gateway and keeps it as the configuration of that
+    /// Acquires the Fusion configuration of a gateway and keeps it as the configuration of that
     /// gateway for the rest of the run.
     /// </summary>
     /// <param name="gatewayName">
     /// The name of the gateway resource.
     /// </param>
     /// <param name="apiId">
-    /// The ID of the Nitro API that carries the fusion configuration of the gateway.
+    /// The ID of the Nitro API that carries the Fusion configuration of the gateway.
     /// </param>
     /// <param name="logger">
     /// The logger of the gateway. It receives the resolved Nitro API URL, the credential source
@@ -241,7 +241,7 @@ internal sealed class NitroSeedCoordinator
             logger.LogWarning(
                 exception,
                 "The composition settings for the API {ApiId} and the stage {Stage} could not "
-                + "be fetched from Nitro. The settings in the cached fusion configuration will "
+                + "be fetched from Nitro. The settings in the cached Fusion configuration will "
                 + "be used.",
                 apiId,
                 Stage);
@@ -264,7 +264,7 @@ internal sealed class NitroSeedCoordinator
             isFresh = true;
 
             logger.LogInformation(
-                "The API {ApiId} has no fusion configuration for the stage {Stage} yet. "
+                "The API {ApiId} has no Fusion configuration for the stage {Stage} yet. "
                 + "Composing from Nitro's initial composition settings.",
                 apiId,
                 Stage);
@@ -313,13 +313,13 @@ internal sealed class NitroSeedCoordinator
     }
 
     /// <summary>
-    /// Gets the fusion configuration that was acquired for a gateway in this run.
+    /// Gets the Fusion configuration that was acquired for a gateway in this run.
     /// </summary>
     /// <param name="gatewayName">
     /// The name of the gateway resource.
     /// </param>
     /// <returns>
-    /// The fusion configuration, or <c>null</c> when none was acquired for the gateway, which is
+    /// The Fusion configuration, or <c>null</c> when none was acquired for the gateway, which is
     /// the case when the gateway failed to start.
     /// </returns>
     public NitroGatewaySeed? GetSeed(string gatewayName)

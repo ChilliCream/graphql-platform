@@ -3,12 +3,12 @@ using Microsoft.Extensions.Logging;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Provides the fusion configuration that a gateway composes against.
+/// Provides the Fusion configuration that a gateway composes against.
 /// </summary>
 /// <remarks>
-/// A fresh fusion configuration is downloaded and cached. When it cannot be fetched, for any
-/// reason including a missing or expired sign-in, a cached fusion configuration is used and the
-/// gateway is warned that the configuration is not fresh. Only when no cached fusion
+/// A fresh Fusion configuration is downloaded and cached. When it cannot be fetched, for any
+/// reason including a missing or expired sign-in, a cached Fusion configuration is used and the
+/// gateway is warned that the configuration is not fresh. Only when no cached Fusion
 /// configuration exists does a download failure become
 /// <see cref="NitroSeedOutcome.Unavailable"/>, which fails the gateway. A missing configuration
 /// becomes <see cref="NitroSeedOutcome.NotFound"/> so the caller can start with the stage's
@@ -24,10 +24,10 @@ internal sealed class NitroSeedProvider
     /// Initializes a new instance of <see cref="NitroSeedProvider"/>.
     /// </summary>
     /// <param name="downloader">
-    /// The downloader for fusion configurations.
+    /// The downloader for Fusion configurations.
     /// </param>
     /// <param name="cache">
-    /// The cache of the last known good fusion configurations.
+    /// The cache of the last known good Fusion configurations.
     /// </param>
     /// <param name="apiLookupClient">
     /// The client that resolves an API by its ID to word a failed download.
@@ -47,19 +47,19 @@ internal sealed class NitroSeedProvider
     }
 
     /// <summary>
-    /// Gets the fusion configuration of an API for a stage.
+    /// Gets the Fusion configuration of an API for a stage.
     /// </summary>
     /// <param name="connection">
     /// The connection to the Nitro API.
     /// </param>
     /// <param name="apiId">
-    /// The ID of the API that carries the fusion configuration.
+    /// The ID of the API that carries the Fusion configuration.
     /// </param>
     /// <param name="stage">
-    /// The name of the stage whose fusion configuration is used.
+    /// The name of the stage whose Fusion configuration is used.
     /// </param>
     /// <param name="logger">
-    /// The logger of the gateway that composes against the fusion configuration. It receives the
+    /// The logger of the gateway that composes against the Fusion configuration. It receives the
     /// warning when the configuration is not fresh.
     /// </param>
     /// <param name="cancellationToken">
@@ -119,7 +119,7 @@ internal sealed class NitroSeedProvider
                 if (promoted is not null)
                 {
                     logger.LogInformation(
-                        "Downloaded the fusion configuration for the API {ApiId} and the stage "
+                        "Downloaded the Fusion configuration for the API {ApiId} and the stage "
                         + "{Stage} from {ApiUrl}.",
                         apiId,
                         stage,
@@ -134,8 +134,8 @@ internal sealed class NitroSeedProvider
 
                 return FallBack(
                     cached,
-                    $"The fusion configuration that was downloaded for the API '{apiId}' and the "
-                    + $"stage '{stage}' from '{connection.ApiUrl}' is not a valid fusion archive.",
+                    $"The Fusion configuration that was downloaded for the API '{apiId}' and the "
+                    + $"stage '{stage}' from '{connection.ApiUrl}' is not a valid Fusion archive.",
                     logger);
             }
 
@@ -180,8 +180,8 @@ internal sealed class NitroSeedProvider
         }
 
         logger.LogWarning(
-            "A fresh fusion configuration could NOT be fetched from Nitro. {Reason} Falling back "
-            + "to the fusion configuration that was downloaded at {DownloadedAt}, which may be "
+            "A fresh Fusion configuration could NOT be fetched from Nitro. {Reason} Falling back "
+            + "to the Fusion configuration that was downloaded at {DownloadedAt}, which may be "
             + "out of date.",
             reason,
             cached.DownloadedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss") + "Z");
@@ -219,23 +219,23 @@ internal sealed class NitroSeedProvider
                 return lookup.Status switch
                 {
                     NitroApiLookupStatus.Found =>
-                        $"The API '{lookup.Name}' with the ID '{apiId}' has no fusion "
+                        $"The API '{lookup.Name}' with the ID '{apiId}' has no Fusion "
                         + $"configuration for the stage '{stage}' in Nitro.",
                     NitroApiLookupStatus.NotFound =>
                         $"Nitro at '{connection.ApiUrl}' knows no API with the ID '{apiId}'. "
                         + "Check the API ID that is passed to WithNitroApiId.",
                     _ =>
-                        $"Nitro at '{connection.ApiUrl}' returned no fusion configuration for the "
+                        $"Nitro at '{connection.ApiUrl}' returned no Fusion configuration for the "
                         + $"API ID '{apiId}' and the stage '{stage}'."
                 };
 
             case NitroDownloadStatus.TransientExhausted:
-                return $"The fusion configuration for the API '{apiId}' and the stage '{stage}' "
+                return $"The Fusion configuration for the API '{apiId}' and the stage '{stage}' "
                     + $"could not be downloaded from '{connection.ApiUrl}' after "
                     + $"{download.Attempts} attempts ({download.Message}).";
 
             default:
-                return $"The fusion configuration for the API '{apiId}' and the stage '{stage}' "
+                return $"The Fusion configuration for the API '{apiId}' and the stage '{stage}' "
                     + $"could not be downloaded from '{connection.ApiUrl}' ({download.Message}).";
         }
     }

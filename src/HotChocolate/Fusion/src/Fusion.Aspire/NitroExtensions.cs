@@ -13,13 +13,13 @@ public static class NitroExtensions
     /// <summary>
     /// Adds GraphQL schema composition orchestration to the distributed application. Every gateway
     /// composes the source schemas of the distributed application, and a gateway configured with
-    /// <see cref="WithNitroApiId{T}"/> composes them on top of the fusion configuration that Nitro
+    /// <see cref="WithNitroApiId{T}"/> composes them on top of the Fusion configuration that Nitro
     /// serves for <paramref name="stage"/>, so it also serves source schemas that run outside of
     /// the distributed application.
     /// </summary>
     /// <param name="builder">The distributed application builder.</param>
     /// <param name="stage">
-    /// The Nitro stage whose fusion configuration is used. The settings of the source schemas
+    /// The Nitro stage whose Fusion configuration is used. The settings of the source schemas
     /// carried by that configuration resolve against this stage environment. When it is
     /// <c>null</c>, the distributed application composes only its own source schemas and the
     /// remaining arguments must be omitted.
@@ -29,7 +29,7 @@ public static class NitroExtensions
     /// URL.
     /// </param>
     /// <param name="seedUpdates">
-    /// The settings for background stage-change subscriptions, current-version queries, fusion
+    /// The settings for background stage-change subscriptions, current-version queries, Fusion
     /// configuration downloads, and automatic adoption. When omitted, the previously configured
     /// settings stay in effect.
     /// </param>
@@ -43,10 +43,10 @@ public static class NitroExtensions
     /// </exception>
     /// <remarks>
     /// A source schema of the distributed application replaces the source schema of the same name
-    /// in the fusion configuration. The name of a source schema declared with
+    /// in the Fusion configuration. The name of a source schema declared with
     /// <see cref="GraphQLResourceBuilderExtensions.WithGraphQLHttpEndpoint{T}"/> is the
     /// <c>name</c> in its settings file. A source schema that ends up with another name is added
-    /// to the composition instead of replacing the one in the fusion configuration.
+    /// to the composition instead of replacing the one in the Fusion configuration.
     /// </remarks>
     [AspireExport]
     public static IDistributedApplicationBuilder AddNitroComposition(
@@ -143,7 +143,7 @@ public static class NitroExtensions
     }
 
     /// <summary>
-    /// Selects the Nitro API that carries the fusion configuration of a gateway. The API ID is the
+    /// Selects the Nitro API that carries the Fusion configuration of a gateway. The API ID is the
     /// ID that the Nitro dashboard and the Nitro CLI report for the API. Calling this method again
     /// replaces the previously configured API ID.
     /// </summary>

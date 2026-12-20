@@ -14,7 +14,7 @@ using IOPath = System.IO.Path;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Drives the start gate and the recomposition of a gateway that composes against a fusion
+/// Drives the start gate and the recomposition of a gateway that composes against a Fusion
 /// configuration of Nitro, with a source schema resource and a Nitro stand-in on loopback ports.
 /// </summary>
 /// <remarks>
@@ -431,10 +431,10 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
             """
             Source schemas: orders, products, reviews
             Warnings:
-            Attempt 1 of 1 to download the fusion configuration for the API QXBpCmdhdGV3YXk and the stage production from https://nitro.test/api/v1/apis/QXBpCmdhdGV3YXk/fusion/configurations/latest/download?stage=production&format=far&fusionVersion=2.0.0 failed. Nitro returned the status code 503.
-            A fresh fusion configuration could NOT be fetched from Nitro. The fusion configuration for the API 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.). Falling back to the fusion configuration that was downloaded at 2026-07-29 12:00:00Z, which may be out of date.
+            Attempt 1 of 1 to download the Fusion configuration for the API QXBpCmdhdGV3YXk and the stage production from https://nitro.test/api/v1/apis/QXBpCmdhdGV3YXk/fusion/configurations/latest/download?stage=production&format=far&fusionVersion=2.0.0 failed. Nitro returned the status code 503.
+            A fresh Fusion configuration could NOT be fetched from Nitro. The Fusion configuration for the API 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.). Falling back to the Fusion configuration that was downloaded at 2026-07-29 12:00:00Z, which may be out of date.
             The source schema 'orders' does not specify a 'devUrl' for its HTTP transport. The composed configuration uses its 'url', which might not be reachable from the local development environment.
-            gateway composed against a fusion configuration that could NOT be refreshed. The configuration of the Nitro API QXBpCmdhdGV3YXk for the stage production was downloaded at 2026-07-29 12:00:00Z and may be out of date, run 'nitro login' when the sign-in expired. Source schemas from Nitro: orders (https://orders.example.com/graphql), reviews (https://reviews.dev.example.com/graphql).
+            gateway composed against a Fusion configuration that could NOT be refreshed. The configuration of the Nitro API QXBpCmdhdGV3YXk for the stage production was downloaded at 2026-07-29 12:00:00Z and may be out of date, run 'nitro login' when the sign-in expired. Source schemas from Nitro: orders (https://orders.example.com/graphql), reviews (https://reviews.dev.example.com/graphql).
             """);
     }
 
@@ -469,7 +469,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
         Notifications: {string.Join(" | ", notifier.Messages)}
         """.MatchInlineSnapshot(
             """
-            Exception: The GraphQL schema composition for 'gateway' failed: The fusion configuration for the API 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.).
+            Exception: The GraphQL schema composition for 'gateway' failed: The Fusion configuration for the API 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.).
             StopApplication calls: 0
             Gate count: 1
             Archive written: False
@@ -513,7 +513,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
     public async Task RunGuardedRecompositionAsync_Should_DoNothing_When_TheGatewayHasNoConfigurationOfTheRun()
     {
         // arrange
-        // the start gate failed, so no fusion configuration was acquired for the gateway.
+        // the start gate failed, so no Fusion configuration was acquired for the gateway.
         var notifier = new RecordingCompositionNotifier();
         var harness = CompositionHarness.Create(
             CreateCoordinator(),
@@ -542,7 +542,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
             Archive written: False
             Notifications: gateway: Schema composition failed for 'gateway' against stage 'production'; check the logs for details.
             Information:
-            Skipping the schema recomposition for gateway because no fusion configuration was acquired for it in this run.
+            Skipping the schema recomposition for gateway because no Fusion configuration was acquired for it in this run.
             """);
     }
 
@@ -573,7 +573,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
             """
             Requests during the start gate: 0
             Source schemas: orders, products, reviews
-            Fallback warning: A fresh fusion configuration could NOT be fetched from Nitro. The Nitro session stored at '<temp>/session.json' expired at 2026-07-29 11:00:00Z. Run 'nitro login' to sign in again. Falling back to the fusion configuration that was downloaded at 2026-07-29 12:00:00Z, which may be out of date.
+            Fallback warning: A fresh Fusion configuration could NOT be fetched from Nitro. The Nitro session stored at '<temp>/session.json' expired at 2026-07-29 11:00:00Z. Run 'nitro login' to sign in again. Falling back to the Fusion configuration that was downloaded at 2026-07-29 12:00:00Z, which may be out of date.
             """);
     }
 
@@ -666,7 +666,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
         // assert
         DescribeEntries(harness, LogLevel.Warning).MatchInlineSnapshot(
             "Nitro is added for the stage production, but no composed schema selects a Nitro API. "
-            + "Call WithNitroApiId on the gateway that composes against the fusion configuration "
+            + "Call WithNitroApiId on the gateway that composes against the Fusion configuration "
             + "of Nitro.");
     }
 
@@ -1210,7 +1210,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Serves the fusion configuration of Nitro: an outdated products schema that the local one
+    /// Serves the Fusion configuration of Nitro: an outdated products schema that the local one
     /// replaces, a schema with a development URL and a schema without one.
     /// </summary>
     private async Task ServeSeedAsync()
@@ -1441,7 +1441,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
         => Assert.Single(
                 harness.Logger.Collector.GetSnapshot(),
                 entry => entry.Message.StartsWith(
-                    "A fresh fusion configuration could NOT be fetched",
+                    "A fresh Fusion configuration could NOT be fetched",
                     StringComparison.Ordinal))
             .Message;
 

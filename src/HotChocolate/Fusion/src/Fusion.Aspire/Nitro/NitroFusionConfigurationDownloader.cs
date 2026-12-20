@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Downloads the latest fusion archive of a Nitro API for a stage.
+/// Downloads the latest Fusion archive of a Nitro API for a stage.
 /// </summary>
 /// <remarks>
 /// Rejected credentials, unknown APIs and missing configurations are terminal and are never
@@ -43,20 +43,20 @@ internal sealed class NitroFusionConfigurationDownloader
     }
 
     /// <summary>
-    /// Downloads the latest fusion archive of an API for a stage into
+    /// Downloads the latest Fusion archive of an API for a stage into
     /// <paramref name="destination"/>.
     /// </summary>
     /// <param name="connection">
     /// The connection to the Nitro API.
     /// </param>
     /// <param name="apiId">
-    /// The ID of the API that carries the fusion configuration.
+    /// The ID of the API that carries the Fusion configuration.
     /// </param>
     /// <param name="stage">
-    /// The name of the stage whose fusion configuration is downloaded.
+    /// The name of the stage whose Fusion configuration is downloaded.
     /// </param>
     /// <param name="hasCachedSeed">
-    /// Whether a cached fusion configuration exists, which selects the retry budget.
+    /// Whether a cached Fusion configuration exists, which selects the retry budget.
     /// </param>
     /// <param name="destination">
     /// The stream that the archive is written to. It is truncated before every attempt, so it
@@ -107,7 +107,7 @@ internal sealed class NitroFusionConfigurationDownloader
             }
 
             logger.LogWarning(
-                "Attempt {Attempt} of {Attempts} to download the fusion configuration for the "
+                "Attempt {Attempt} of {Attempts} to download the Fusion configuration for the "
                 + "API {ApiId} and the stage {Stage} from {RequestUri} failed. {Message}",
                 attempt,
                 attempts,

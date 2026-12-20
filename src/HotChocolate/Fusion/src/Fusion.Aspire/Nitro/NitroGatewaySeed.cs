@@ -1,26 +1,26 @@
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// The fusion configuration that a gateway composes against for the lifetime of one run. It is a
+/// The Fusion configuration that a gateway composes against for the lifetime of one run. It is a
 /// private copy, so it stays stable while the cache it came from is replaced, and it is never
 /// written to.
 /// </summary>
 /// <param name="ApiId">
-/// The ID of the Nitro API the fusion configuration belongs to.
+/// The ID of the Nitro API the Fusion configuration belongs to.
 /// </param>
 /// <param name="Stage">
-/// The name of the stage the fusion configuration was fetched for. The settings of the source
+/// The name of the stage the Fusion configuration was fetched for. The settings of the source
 /// schemas it carries resolve against this environment.
 /// </param>
 /// <param name="FilePath">
-/// The full path of the private copy of the fusion archive.
+/// The full path of the private copy of the Fusion archive.
 /// </param>
 /// <param name="DownloadedAt">
-/// The point in time at which the fusion configuration was downloaded from Nitro, which tells the
+/// The point in time at which the Fusion configuration was downloaded from Nitro, which tells the
 /// developer how old it is.
 /// </param>
 /// <param name="IsFresh">
-/// Whether the fusion configuration was downloaded for this run instead of taken from the cache.
+/// Whether the Fusion configuration was downloaded for this run instead of taken from the cache.
 /// </param>
 /// <param name="SchemaHash">
 /// The SHA-256 hash of the gateway schema carried by the configuration.
@@ -34,13 +34,13 @@ internal sealed record NitroGatewaySeed(
     string SchemaHash);
 
 /// <summary>
-/// The outcome of acquiring the fusion configuration of a gateway.
+/// The outcome of acquiring the Fusion configuration of a gateway.
 /// </summary>
 /// <param name="Seed">
-/// The fusion configuration, or <c>null</c> when it could not be acquired.
+/// The Fusion configuration, or <c>null</c> when it could not be acquired.
 /// </param>
 /// <param name="FailureMessage">
-/// The message that the gateway fails with, or <c>null</c> when the fusion configuration was
+/// The message that the gateway fails with, or <c>null</c> when the Fusion configuration was
 /// acquired.
 /// </param>
 internal sealed record NitroSeedAcquisition(NitroGatewaySeed? Seed, string? FailureMessage)

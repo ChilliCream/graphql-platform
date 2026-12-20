@@ -3,7 +3,7 @@ namespace HotChocolate.Fusion.Aspire.Nitro;
 /// <summary>
 /// Builds the Nitro API URLs that the integration talks to. The normalization mirrors the Nitro
 /// CLI so a session file written by the CLI resolves to the same host, and the download URL
-/// mirrors the CLI's fusion configuration download request.
+/// mirrors the CLI's Fusion configuration download request.
 /// </summary>
 internal static class NitroApiUrl
 {
@@ -73,16 +73,16 @@ internal static class NitroApiUrl
     }
 
     /// <summary>
-    /// Creates the URL that downloads the latest fusion archive of an API for a stage.
+    /// Creates the URL that downloads the latest Fusion archive of an API for a stage.
     /// </summary>
     /// <param name="apiUrl">
     /// The normalized Nitro API base URL.
     /// </param>
     /// <param name="apiId">
-    /// The ID of the Nitro API that carries the fusion configuration.
+    /// The ID of the Nitro API that carries the Fusion configuration.
     /// </param>
     /// <param name="stage">
-    /// The name of the stage whose fusion configuration is downloaded.
+    /// The name of the stage whose Fusion configuration is downloaded.
     /// </param>
     /// <param name="fusionVersion">
     /// The gateway format version that the downloaded archive must support.
