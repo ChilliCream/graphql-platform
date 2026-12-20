@@ -845,7 +845,7 @@ public sealed class IntegrationTests(AuthorFixture authorFixture) : IClassFixtur
         var error = await Assert.ThrowsAsync<SchemaException>(Error);
         error.Errors[0].Message.MatchInlineSnapshot(
             """
-            The field `DuplicateAttribute.addBook` declares the data middleware `UseFiltering` more than once.
+            The field 'DuplicateAttribute.addBook' declares the data middleware 'UseFiltering' more than once.
             """);
     }
 

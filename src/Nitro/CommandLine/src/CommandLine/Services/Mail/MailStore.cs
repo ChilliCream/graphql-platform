@@ -31,7 +31,7 @@ internal sealed class MailStore(
     {
         var workspaceDirectory = FindWorkspaceDirectory()
             ?? throw new ExitException(
-                "No agent workspace found. Run `nitro agent init` first.");
+                "No agent workspace found. Run 'nitro agent init' first.");
 
         return await database.ConnectAsync(workspaceDirectory, cancellationToken);
     }
@@ -835,7 +835,8 @@ internal sealed class MailStore(
         if (notAddressed.Count > 0)
         {
             throw new ExitException(
-                $"'{actor}' is not a recipient of: {string.Join(", ", notAddressed)}.");
+                $"'{actor}' is not a recipient of: "
+                + $"{string.Join(", ", notAddressed.Select(id => $"'{id}'"))}.");
         }
     }
 

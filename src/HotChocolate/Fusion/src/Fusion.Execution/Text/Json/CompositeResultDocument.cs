@@ -151,7 +151,8 @@ public sealed partial class CompositeResultDocument : IDisposable
         if ((uint)arrayIndex >= (uint)row.NumberOfRows)
         {
             throw new IndexOutOfRangeException(
-                $"Array index {arrayIndex} is out of range for an array of length {row.NumberOfRows}.");
+                $"Array index '{arrayIndex}' is out of range for an array of length "
+                + $"{row.NumberOfRows}.");
         }
 
         // first element is at +1 after StartArray
@@ -966,7 +967,7 @@ public sealed partial class CompositeResultDocument : IDisposable
     {
         if (expected != actual)
         {
-            throw new ArgumentOutOfRangeException($"Expected {expected} but found {actual}.");
+            throw new ArgumentOutOfRangeException($"Expected '{expected}' but found '{actual}'.");
         }
     }
 

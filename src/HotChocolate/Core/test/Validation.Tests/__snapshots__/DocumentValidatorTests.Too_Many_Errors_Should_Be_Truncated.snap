@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "Fields \u0060a\u0060 and \u0060b\u0060 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
+  "message": "Fields \u0027a\u0027 and \u0027b\u0027 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
   "locations": [
     {
       "line": 2,
@@ -22,7 +22,7 @@
 
 ---------------
 {
-  "message": "Fields \u0060a\u0060 and \u0060b\u0060 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
+  "message": "Fields \u0027a\u0027 and \u0027b\u0027 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
   "locations": [
     {
       "line": 4,
@@ -44,7 +44,7 @@
 
 ---------------
 {
-  "message": "Fields \u0060a\u0060 and \u0060b\u0060 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
+  "message": "Fields \u0027a\u0027 and \u0027b\u0027 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
   "locations": [
     {
       "line": 6,
@@ -66,7 +66,7 @@
 
 ---------------
 {
-  "message": "Fields \u0060a\u0060 and \u0060b\u0060 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
+  "message": "Fields \u0027a\u0027 and \u0027b\u0027 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
   "locations": [
     {
       "line": 8,
@@ -88,7 +88,7 @@
 
 ---------------
 {
-  "message": "Fields \u0060a\u0060 and \u0060b\u0060 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
+  "message": "Fields \u0027a\u0027 and \u0027b\u0027 conflict because they have differing names. Use different aliases on the fields to fetch both if this was intentional.",
   "locations": [
     {
       "line": 10,

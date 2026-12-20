@@ -36,14 +36,29 @@ internal static class LogEntryHelper
         SchemaCoordinate coordinate,
         MutableSchemaDefinition schema)
     {
-        return LogEntryBuilder.New()
-            .SetMessage(
+        var builder = LogEntryBuilder.New();
+
+        if (value is null)
+        {
+            builder.SetMessage(
+                LogEntryHelper_PolicyDirectiveArgumentMissing,
+                directiveName,
+                argumentName,
+                coordinate,
+                schema.Name);
+        }
+        else
+        {
+            builder.SetMessage(
                 LogEntryHelper_PolicyDirectiveArgumentInvalid,
                 directiveName,
                 argumentName,
                 coordinate,
                 schema.Name,
-                value?.ToString() ?? "undefined")
+                value);
+        }
+
+        return builder
             .SetCode(LogEntryCodes.PolicyDirectiveArgumentInvalid)
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(coordinate)
@@ -81,7 +96,7 @@ internal static class LogEntryHelper
             .SetMessage(
                 LogEntryHelper_PolicyInherited,
                 coordinate,
-                string.Join("; ", paths),
+                string.Join("; ", paths.Select(static p => $"'{p}'")),
                 FormatSchemaNames(schemaNames))
             .SetCode(LogEntryCodes.PolicyInherited)
             .SetSeverity(LogSeverity.Warning)
@@ -121,7 +136,7 @@ internal static class LogEntryHelper
                 dependencyCoordinate,
                 viaCoordinate,
                 schema.Name,
-                string.Join(", ", uncoveredDirectiveNames.Select(static n => $"@{n}")))
+                string.Join(", ", uncoveredDirectiveNames.Select(static n => $"'@{n}'")))
             .SetCode(LogEntryCodes.PolicyTransitiveRequirementsMissing)
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(requiringCoordinate)
@@ -391,17 +406,34 @@ internal static class LogEntryHelper
         Directive directive,
         string functionName,
         string mapping,
+        string? headerName,
         string location,
         SchemaCoordinate? coordinate,
         MutableSchemaDefinition schema)
     {
-        return LogEntryBuilder.New()
-            .SetMessage(
+        var builder = LogEntryBuilder.New();
+
+        if (headerName is null)
+        {
+            builder.SetMessage(
                 LogEntryHelper_ConnectorFunctionNameReserved,
                 functionName,
                 mapping,
                 location,
-                schema.Name)
+                schema.Name);
+        }
+        else
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectorFunctionNameReservedInHeader,
+                functionName,
+                mapping,
+                headerName,
+                location,
+                schema.Name);
+        }
+
+        return builder
             .SetCode(LogEntryCodes.ConnectorFunctionNameReserved)
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(coordinate)
@@ -2417,7 +2449,7 @@ internal static class LogEntryHelper
             .SetMessage(
                 LogEntryHelper_RouterContextFieldMultipleBindings,
                 field.Coordinate,
-                string.Join(", ", directiveNames.Select(static n => $"@{n}")))
+                string.Join(", ", directiveNames.Select(static n => $"'@{n}'")))
             .SetCode(LogEntryCodes.RouterContextFieldMultipleBindings)
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)

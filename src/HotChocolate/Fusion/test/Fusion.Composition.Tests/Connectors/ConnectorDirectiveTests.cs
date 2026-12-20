@@ -501,7 +501,7 @@ public sealed class ConnectorDirectiveTests
         var entry = Assert.Single(compositionLog);
         Assert.Equal("CONNECTOR_DIRECTIVE_REDEFINED", entry.Code);
         Assert.Equal(
-            "Schema 'Rest' uses connectors and declares its own @map directive with a different signature. "
+            "Schema 'Rest' uses connectors and declares its own '@map' directive with a different signature. "
             + "Rename the directive or remove the declaration.",
             entry.Message);
     }
@@ -534,7 +534,7 @@ public sealed class ConnectorDirectiveTests
         var entry = Assert.Single(compositionLog);
         Assert.Equal("CONNECTOR_DIRECTIVE_REDEFINED", entry.Code);
         Assert.Equal(
-            "Schema 'Rest' uses connectors and declares its own @batch directive with a different signature. "
+            "Schema 'Rest' uses connectors and declares its own '@batch' directive with a different signature. "
             + "Rename the directive or remove the declaration.",
             entry.Message);
     }

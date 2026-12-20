@@ -1316,7 +1316,7 @@ public sealed class GraphQLHttpClientTests : ServerTestBase
 
         // assert
         Assert.Equal(
-            "The request body must be of type `OperationRequest` or `VariableBatchRequest` for "
+            "The request body must be of type 'OperationRequest' or 'VariableBatchRequest' for "
             + "HTTP QUERY requests.",
             exception.Message);
     }

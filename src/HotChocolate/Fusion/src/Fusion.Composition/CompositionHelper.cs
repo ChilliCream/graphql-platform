@@ -48,7 +48,9 @@ internal static class CompositionHelper
                 compositionLog.Write(
                     LogEntryBuilder.New()
                         .SetMessage(
-                            "'{0}' conflicts with the existing source schema name '{1}'. Either rename '{0}' to '{1}' if they're the same, or rename '{0}' to something else if they're different.",
+                            "'{0}' conflicts with the existing source schema name '{1}'. "
+                            + "Either rename '{0}' to '{1}' if they are the same, "
+                            + "or rename '{0}' to something else if they are different.",
                             newSourceSchemaName,
                             existingSchemaName)
                         .SetCode(LogEntryCodes.ConflictingSourceSchemaName)

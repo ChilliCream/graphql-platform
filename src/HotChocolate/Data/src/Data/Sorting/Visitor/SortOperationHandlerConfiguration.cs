@@ -25,7 +25,8 @@ public readonly struct SortOperationHandlerConfiguration
             if (_instance is not ISortOperationHandler<TContext> handler)
             {
                 throw new InvalidOperationException(
-                    $"Expected handler to be of type ISortOperationHandler<{typeof(TContext).Name}>");
+                    "Expected handler to be of type "
+                    + $"'ISortOperationHandler<{typeof(TContext).Name}>'");
             }
 
             return handler;
@@ -41,7 +42,8 @@ public readonly struct SortOperationHandlerConfiguration
         if (instance is not ISortOperationHandler<TContext> casted)
         {
             throw new InvalidOperationException(
-                $"Expected handler to be of type ISortOperationHandler<{typeof(TContext).Name}>");
+                "Expected handler to be of type "
+                + $"'ISortOperationHandler<{typeof(TContext).Name}>'");
         }
 
         return casted;
