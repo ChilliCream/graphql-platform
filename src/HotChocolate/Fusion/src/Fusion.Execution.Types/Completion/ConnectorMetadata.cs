@@ -16,7 +16,8 @@ internal sealed record ConnectorMetadata(
         ImmutableDictionary<string, SourceSchemaInfo> sourceSchemas)
     {
         var connectors = ImmutableDictionary.CreateBuilder<string, ConnectorDefinition>(StringComparer.Ordinal);
-        var attachments = ImmutableDictionary.CreateBuilder<string, SchemaCoordinate>(StringComparer.Ordinal);
+        var attachments =
+            ImmutableDictionary.CreateBuilder<string, SchemaCoordinate>(StringComparer.Ordinal);
         var httpSources = ImmutableDictionary.CreateBuilder<(string, string), HttpSourceDefinition>();
 
         foreach (var definition in document.Definitions)
