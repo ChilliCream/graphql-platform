@@ -78,7 +78,7 @@ public sealed class McpSetupTests
         // assert
         Assert.Equal(
             $"No IMcpStorage is registered for schema '{ISchemaDefinition.DefaultName}'. "
-            + "Call `AddMcpStorage(...)` when configuring the GraphQL server.",
+            + "Call 'AddMcpStorage(...)' when configuring the GraphQL server.",
             exception.Message);
     }
 }

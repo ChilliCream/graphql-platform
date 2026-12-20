@@ -297,8 +297,8 @@ public sealed class GraphQLOverHttpSpecTests(TestServerFactory serverFactory)
                 -------------------------->
 
                 """
-                + """{"errors":[{"message":"Expected a `Name`-token, but found a """
-                + """`Dollar`-token.","locations":[{"line":1,"column":8}],"extensions":"""
+                + """{"errors":[{"message":"Expected a 'Name'-token, but found a """
+                + """'Dollar'-token.","locations":[{"line":1,"column":8}],"extensions":"""
                 + """{"code":"HC0011"}}]}""");
     }
 
@@ -364,7 +364,7 @@ public sealed class GraphQLOverHttpSpecTests(TestServerFactory serverFactory)
                 -------------------------->
                 Status Code: BadRequest
                 -------------------------->
-                {"errors":[{"message":"Unable to parse the accept header value `unsupported`.","extensions":{"code":"HC0064","headerValue":"unsupported"}}]}
+                {"errors":[{"message":"Unable to parse the accept header value 'unsupported'.","extensions":{"code":"HC0064","headerValue":"unsupported"}}]}
                 """);
     }
 

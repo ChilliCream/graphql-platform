@@ -325,7 +325,7 @@ namespace Foo.Bar.State
             _entityStore = entityStore ?? throw new global::System.ArgumentNullException(nameof(entityStore));
             _idSerializer = idSerializer ?? throw new global::System.ArgumentNullException(nameof(idSerializer));
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _modelIdScalarParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.CodeGeneration.CSharp.ModelId>("ModelIdScalar") ?? throw new global::System.ArgumentException("No serializer for type `ModelIdScalar` found.");
+            _modelIdScalarParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.CodeGeneration.CSharp.ModelId>("ModelIdScalar") ?? throw new global::System.ArgumentException("No serializer for type 'ModelIdScalar' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::Foo.Bar.IGetIdResult> ResultDataFactory { get; }

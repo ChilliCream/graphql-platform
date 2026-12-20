@@ -1193,7 +1193,7 @@ public sealed class TaskStoreTests : IAsyncDisposable
 
         // assert
         Assert.Equal(
-            "Adding this dependency would create a cycle: acme-1 -> acme-2 -> acme-1.",
+            "Adding this dependency would create a cycle: 'acme-1 -> acme-2 -> acme-1'.",
             exception.Message);
         Assert.Empty(await _store.GetDependenciesAsync("acme-1", cancellationToken));
         Assert.Empty(await QueryEventTypesAsync(connection, "acme-1"));

@@ -123,7 +123,7 @@ namespace HotChocolate.Types.Analyzers.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The first parameter of a [DataLoader&lt;T&gt;] method must be {0}.
+        ///   Looks up a localized string similar to The first parameter of a [DataLoader&lt;T&gt;] method must be &apos;{0}&apos;.
         /// </summary>
         internal static string DataLoader_KeyParameterInvalid {
             get {

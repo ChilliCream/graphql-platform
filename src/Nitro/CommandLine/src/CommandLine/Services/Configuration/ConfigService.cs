@@ -53,7 +53,7 @@ internal sealed class ConfigurationService(IFileSystem fileSystem) : IConfigurat
         catch
         {
             await ResetAsync<T>(cancellationToken);
-            throw new ExitException($"Could not read configuration file {T.FileName}");
+            throw new ExitException($"Could not read configuration file '{T.FileName}'");
         }
     }
 
@@ -79,7 +79,7 @@ internal sealed class ConfigurationService(IFileSystem fileSystem) : IConfigurat
         catch
         {
             await ResetAsync<T>(cancellationToken);
-            throw new ExitException($"Could not write configuration file {T.FileName}");
+            throw new ExitException($"Could not write configuration file '{T.FileName}'");
         }
     }
 

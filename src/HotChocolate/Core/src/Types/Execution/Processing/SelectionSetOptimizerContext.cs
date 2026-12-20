@@ -154,7 +154,7 @@ public ref struct SelectionSetOptimizerContext
 
         if (!_selectionMap.TryGetValue(newSelection.ResponseName, out var currentSelection))
         {
-            throw new ArgumentException($"The `{newSelection.ResponseName}` does not exist.");
+            throw new ArgumentException($"The '{newSelection.ResponseName}' does not exist.");
         }
 
         _selectionMap[newSelection.ResponseName] = newSelection;
