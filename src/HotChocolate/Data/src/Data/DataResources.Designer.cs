@@ -471,9 +471,21 @@ namespace HotChocolate.Data {
             }
         }
         
+        internal static string FilterConvention_ProviderHasToBeInitializedByConvention_Default {
+            get {
+                return ResourceManager.GetString("FilterConvention_ProviderHasToBeInitializedByConvention_Default", resourceCulture);
+            }
+        }
+        
         internal static string SortConvention_ProviderHasToBeInitializedByConvention {
             get {
                 return ResourceManager.GetString("SortConvention_ProviderHasToBeInitializedByConvention", resourceCulture);
+            }
+        }
+        
+        internal static string SortConvention_ProviderHasToBeInitializedByConvention_Default {
+            get {
+                return ResourceManager.GetString("SortConvention_ProviderHasToBeInitializedByConvention_Default", resourceCulture);
             }
         }
         

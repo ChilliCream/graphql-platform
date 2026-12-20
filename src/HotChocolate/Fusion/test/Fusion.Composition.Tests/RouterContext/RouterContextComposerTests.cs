@@ -252,7 +252,7 @@ public sealed class RouterContextComposerTests
         log.Single().ToString().MatchInlineSnapshot(
             """
             {
-              "message": "The router context field 'ShopContext.tenant' has more than one binding directive (@fromEnvironmentVariable, @fromSettings). A field can have at most one binding directive.",
+              "message": "The router context field 'ShopContext.tenant' has more than one binding directive ('@fromEnvironmentVariable', '@fromSettings'). A field can have at most one binding directive.",
               "code": "ROUTER_CONTEXT_FIELD_MULTIPLE_BINDINGS",
               "severity": "Error",
               "coordinate": "ShopContext.tenant",
@@ -286,7 +286,7 @@ public sealed class RouterContextComposerTests
         // assert
         Assert.True(result.IsFailure);
         Assert.Equal(
-            $"The path '{path}' of the @{directive} directive on the router context field "
+            $"The path '{path}' of the '@{directive}' directive on the router context field "
             + "'ShopContext.tenant' is invalid. A path is '$' optionally followed by '.name' "
             + "segments, where a segment can be quoted with single or double quotes, and must "
             + "not contain functions, wildcards or indexes.",

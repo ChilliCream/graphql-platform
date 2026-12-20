@@ -262,7 +262,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
                 containsErrors));
 
         // assert
-        Assert.Contains("Expected StartArray but found StartObject.", exception.Message);
+        Assert.Contains("Expected 'StartArray' but found 'StartObject'.", exception.Message);
         Assert.Contains(results[0], store.MemoryOwners);
         Assert.Contains(results[1], store.MemoryOwners);
         Assert.Contains(results[2], store.MemoryOwners);

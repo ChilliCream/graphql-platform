@@ -58,7 +58,9 @@ public abstract partial class MessagingTransport
             {
                 var consumer = context.Consumers.FirstOrDefault(h => h.Identity == handlerType)
                     ?? throw new InvalidOperationException(
-                        $"Handler type {handlerType.FullName} not found. Call AddHandler<{handlerType.Name}>() before configuring the endpoint {Configuration.Name}.");
+                        $"Handler type '{handlerType.FullName}' not found. "
+                        + $"Call AddHandler<{handlerType.Name}>() before configuring the endpoint "
+                        + $"'{Configuration.Name}'.");
 
                 foreach (var route in context.Router.GetInboundByConsumer(consumer))
                 {

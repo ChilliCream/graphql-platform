@@ -208,8 +208,8 @@ public sealed class SortInputTypeTests : SortTestBase
         // assert
         var exception = Assert.Throws<SchemaException>(builder.Create);
         Assert.Contains(
-            "No sorting convention found for scope `Foo`. Register a convention with "
-            + "`AddConvention<ISortConvention, TYourConvention>(\"Foo\")` on the schema builder.",
+            "No sorting convention found for scope 'Foo'. Register a convention with "
+            + "'AddConvention<ISortConvention, TYourConvention>(\"Foo\")' on the schema builder.",
             exception.Message);
     }
 
@@ -229,7 +229,7 @@ public sealed class SortInputTypeTests : SortTestBase
         // assert
         var exception = Assert.Throws<SchemaException>(builder.Create);
         Assert.Contains(
-            "No default sorting convention found. Call `AddSorting()` on the schema builder.",
+            "No default sorting convention found. Call 'AddSorting()' on the schema builder.",
             exception.Message);
     }
 

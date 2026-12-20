@@ -273,7 +273,7 @@ public sealed class AzureServiceBusDestinationsTests
         var exception = Record.Exception(() => runtime.GetDispatchEndpoint(address));
 
         Assert.Equal(
-            "No transport can handle address: " + address,
+            "No transport can handle address: '" + address + "'",
             Assert.IsType<InvalidOperationException>(exception).Message);
     }
 

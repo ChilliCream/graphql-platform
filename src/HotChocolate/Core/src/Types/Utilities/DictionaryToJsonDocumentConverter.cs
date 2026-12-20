@@ -81,7 +81,8 @@ internal static class DictionaryToJsonDocumentConverter
             JsonValueKind.Null => null,
             JsonValueKind.Object => ToDictionary(element),
             JsonValueKind.Array => ToList(element),
-            _ => throw new ArgumentException($"Unsupported JsonValueKind: {element.ValueKind}")
+            _ => throw new ArgumentException(
+                $"Unsupported JsonValueKind: '{element.ValueKind}'")
         };
     }
 

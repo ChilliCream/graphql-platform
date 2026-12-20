@@ -134,7 +134,7 @@ public sealed class ClientDirectiveTests : FusionTestBase
             {
               "errors": [
                 {
-                  "message": "The specified directive `marker` is not supported by the current schema.",
+                  "message": "The specified directive 'marker' is not supported by the current schema.",
                   "locations": [
                     {
                       "line": 2,

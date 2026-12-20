@@ -302,7 +302,7 @@ public sealed class OperationCompilerTests
 
         // assert
         Assert.Equal(
-            "Field `bar` does not exist on type `Query`.",
+            "Field 'bar' does not exist on type 'Query'.",
             Assert.Throws<GraphQLException>(Action).Message);
     }
 

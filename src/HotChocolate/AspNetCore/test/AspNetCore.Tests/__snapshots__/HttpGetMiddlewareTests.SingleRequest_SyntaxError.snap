@@ -4,7 +4,7 @@
   "Data": null,
   "Errors": [
     {
-      "message": "Unexpected character `Ã` (195).",
+      "message": "Unexpected character 'Ã' (195).",
       "locations": [
         {
           "line": 1,

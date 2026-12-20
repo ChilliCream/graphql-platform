@@ -316,7 +316,7 @@ public sealed class MissingQueryTypeTests
         // assert
         Assert.Throws<SchemaException>(CreateSchema).Errors.MatchInlineSnapshot(
             """
-            Cannot register `RootQuery` as Query type as it is not an object type. `RootQuery` is of type `HotChocolate.Types.AnyType`.
+            Cannot register 'RootQuery' as Query type as it is not an object type. 'RootQuery' is of type 'HotChocolate.Types.AnyType'.
             """);
     }
 }
