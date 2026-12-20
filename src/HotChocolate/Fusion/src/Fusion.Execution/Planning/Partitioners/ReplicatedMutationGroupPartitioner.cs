@@ -6,8 +6,25 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Planning.Partitioners;
 
+/// <summary>
+/// Splits a mutation root field that is a replicated mutation group into one root selection per
+/// owning connector. A replicated mutation group is a mutation root field without arguments whose
+/// object type groups fields of several Map or HTTP connector source schemas generated from the
+/// same authored schema, each connector attached to exactly one field below the group.
+/// </summary>
 internal static class ReplicatedMutationGroupPartitioner
 {
+    /// <summary>
+    /// Tries to partition a mutation root selection by the connector that owns each selected field,
+    /// so that the serial executor runs every owner as its own mutation step.
+    /// </summary>
+    /// <returns>
+    /// <see langword="true"/> with one root selection per owner; <see langword="false"/> when the
+    /// selection is not a replicated mutation group, when a source of the root field is not a
+    /// direct Map or HTTP connector owner with a unique field attachment below the mutation type,
+    /// when the owners come from different authored schemas, when a selected field cannot be
+    /// assigned to one owner, or when the selection reaches fewer than two owners.
+    /// </returns>
     public static bool TryPartition(
         FusionSchemaDefinition schema,
         FusionObjectTypeDefinition mutationType,
