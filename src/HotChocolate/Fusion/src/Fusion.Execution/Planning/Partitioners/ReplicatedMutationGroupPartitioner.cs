@@ -309,9 +309,9 @@ internal static class ReplicatedMutationGroupPartitioner
 
     private static bool HasOnlyConditions(IReadOnlyList<DirectiveNode> directives)
     {
-        foreach (var directive in directives)
+        for (var i = 0; i < directives.Count; i++)
         {
-            if (directive.Name.Value
+            if (directives[i].Name.Value
                 is not (DirectiveNames.Skip.Name or DirectiveNames.Include.Name))
             {
                 return false;

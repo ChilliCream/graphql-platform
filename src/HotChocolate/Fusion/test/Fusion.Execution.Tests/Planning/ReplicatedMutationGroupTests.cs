@@ -297,6 +297,8 @@ public class ReplicatedMutationGroupTests : FusionTestBase
 
     [Theory]
     [InlineData("reset { ok }", 2)]
+    [InlineData("reset @include(if: $a) { ok }", 2)]
+    [InlineData("reset @skip(if: $b) { ok }", 2)]
     [InlineData("ping { ok }", 1)]
     public void TryPartition_Should_NotAllocate_When_MutationRootHasOnlyGraphQLSources(
         string field, int sourceCount)
