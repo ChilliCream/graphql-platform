@@ -1,10 +1,12 @@
 using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Definitions;
 using HotChocolate.Fusion.Logging.Contracts;
+using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using HotChocolate.Types.Mutable.Serialization;
 using HotChocolate.Utilities;
+using DirectiveLocation = HotChocolate.Types.DirectiveLocation;
 
 namespace HotChocolate.Fusion.ApolloConnect;
 
@@ -39,49 +41,103 @@ internal sealed partial class ConnectLink
                 && definition is MissingDirectiveDefinition;
     }
 
-    // Apollo drops @requires from a connector schema under any name the federation link imports
-    // it as. Binding the renamed and namespaced spellings keeps them from failing validation
-    // before the preprocessor removes them.
-    private static void BindUndeclaredRequires(MutableSchemaDefinition schema)
+    /// <summary>
+    /// Resolves the one name under which the first federation <c>@link</c> of the schema makes
+    /// <c>@requires</c> available, as Apollo's <c>directive_name_in_schema</c> does: the imported
+    /// name when the link imports it, otherwise the namespaced name. A schema without a
+    /// federation link uses the default name.
+    /// </summary>
+    /// <param name="schema">
+    /// The schema whose <c>@link</c> directives are read.
+    /// </param>
+    /// <returns>
+    /// The name of <c>@requires</c> in the schema, without <c>@</c>.
+    /// </returns>
+    public static string ResolveRequiresName(MutableSchemaDefinition schema)
     {
-        var vocabulary = FederationVocabulary.Resolve(
-            schema,
-            [FederationDirectiveNames.Requires],
-            []);
+        const string requires = "@" + FederationDirectiveNames.Requires;
 
-        foreach (var name in vocabulary.DirectiveNames)
+        foreach (var link in schema.Directives[FederationDirectiveNames.Link])
         {
-            if (!schema.DirectiveDefinitions.TryGetDirective(name, out var missing)
-                || missing is not MissingDirectiveDefinition)
+            if (!link.Arguments.TryGetValue("url", out var url)
+                || url is not StringValueNode { Value: var urlText }
+                || !urlText.Contains(
+                    FederationSchemaAnalyzer.FederationUrlPrefix,
+                    StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var stringType = schema.Types.TryGetType<MutableScalarTypeDefinition>(
-                SpecScalarNames.String.Name,
-                out var existing)
-                ? existing
-                : BuiltIns.String.Create();
-            var definition = new MutableDirectiveDefinition(name)
+            if (link.Arguments.TryGetValue("import", out var imports)
+                && imports is ListValueNode importList)
             {
-                Arguments =
+                foreach (var import in importList.Items)
                 {
-                    new MutableInputFieldDefinition(
-                        WellKnownArgumentNames.Fields,
-                        new NonNullType(stringType))
-                },
-                Locations = DirectiveLocation.FieldDefinition
-            };
+                    if (import is StringValueNode { Value: requires })
+                    {
+                        return FederationDirectiveNames.Requires;
+                    }
 
-            schema.DirectiveDefinitions.Remove(name);
-            schema.DirectiveDefinitions.Add(definition);
-
-            foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
-            {
-                foreach (var field in type.Fields)
-                {
-                    BindRequires(field.Directives, name, definition);
+                    if (import is ObjectValueNode importObject
+                        && GetImportField(importObject, "name") == requires)
+                    {
+                        return (GetImportField(importObject, "as") ?? requires).TrimStart('@');
+                    }
                 }
+            }
+
+            var ns = link.Arguments.TryGetValue("as", out var alias)
+                && alias is StringValueNode { Value.Length: > 0 } aliasText
+                    ? aliasText.Value
+                    : "federation";
+            return $"{ns}__{FederationDirectiveNames.Requires}";
+        }
+
+        return FederationDirectiveNames.Requires;
+    }
+
+    private static string? GetImportField(ObjectValueNode import, string name)
+        => import.Fields.FirstOrDefault(field => field.Name.Value == name)?.Value
+            is StringValueNode { Value: var value }
+                ? value
+                : null;
+
+    // Apollo drops @requires from a connector schema under the name the federation link gives
+    // it. Binding a renamed or namespaced spelling keeps it from failing validation before the
+    // preprocessor removes it.
+    private static void BindUndeclaredRequires(MutableSchemaDefinition schema)
+    {
+        var name = ResolveRequiresName(schema);
+        if (!schema.DirectiveDefinitions.TryGetDirective(name, out var missing)
+            || missing is not MissingDirectiveDefinition)
+        {
+            return;
+        }
+
+        var stringType = schema.Types.TryGetType<MutableScalarTypeDefinition>(
+            SpecScalarNames.String.Name,
+            out var existing)
+            ? existing
+            : BuiltIns.String.Create();
+        var definition = new MutableDirectiveDefinition(name)
+        {
+            Arguments =
+            {
+                new MutableInputFieldDefinition(
+                    WellKnownArgumentNames.Fields,
+                    new NonNullType(stringType))
+            },
+            Locations = DirectiveLocation.FieldDefinition
+        };
+
+        schema.DirectiveDefinitions.Remove(name);
+        schema.DirectiveDefinitions.Add(definition);
+
+        foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
+        {
+            foreach (var field in type.Fields)
+            {
+                BindRequires(field.Directives, name, definition);
             }
         }
     }
