@@ -29,7 +29,9 @@ internal static class ThrowHelper
         DirectiveNode directive,
         string location,
         string argument)
-        => new($"The `{argument}` argument is required on @{directive.Name.Value} at `{location}`.");
+        => new(
+            $"The '{argument}' argument is required on '@{directive.Name.Value}' "
+            + $"at '{location}'.");
 
     public static DirectiveParserException ConnectorDirectiveMappingInvalid(
         DirectiveNode directive,
@@ -37,12 +39,13 @@ internal static class ThrowHelper
         string argument,
         Exception exception)
         => new(
-            $"Invalid `{argument}` mapping on @{directive.Name.Value} at `{location}`: {exception.Message}",
+            $"Invalid '{argument}' mapping on '@{directive.Name.Value}' at '{location}': "
+            + exception.Message,
             exception);
 
     public static DirectiveParserException PolicyDirectiveArgumentNotSupported(string argumentName)
-        => new($"The argument `{argumentName}` is not supported on @fusion__policy.");
+        => new($"The argument '{argumentName}' is not supported on @fusion__policy.");
 
     public static DirectiveParserException PolicyDirectiveGroupsInvalid(string argumentName)
-        => new($"The `{argumentName}` argument of @fusion__policy must be a list of string lists.");
+        => new($"The '{argumentName}' argument of @fusion__policy must be a list of string lists.");
 }

@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "This GraphQL schema does not support `Mutation` operations."
+      "message": "This GraphQL schema does not support 'Mutation' operations."
     }
   ]
 }

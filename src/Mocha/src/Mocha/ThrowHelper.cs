@@ -31,7 +31,7 @@ internal static class ThrowHelper
             "Only one of 'before' or 'after' can be specified at the same time.");
 
     public static Exception MiddlewareKeyNotFound(string key)
-        => new InvalidOperationException($"Middleware with key {key} not found");
+        => new InvalidOperationException($"Middleware with key '{key}' not found");
 
     public static Exception MessageTypeNotRegistered(Type messageType)
         => new InvalidOperationException(
@@ -47,27 +47,23 @@ internal static class ThrowHelper
 
     public static Exception RouteEndpointNotConnected(InboundRoute route)
     {
-        var consumer = route.Consumer?.Identity.FullName
-            ?? route.Consumer?.Name
-            ?? "(unknown consumer)";
-        var message = route.MessageType?.RuntimeType.FullName
-            ?? route.MessageType?.Identity
-            ?? "(no message type)";
+        var consumerName = route.Consumer?.Identity.FullName ?? route.Consumer?.Name;
+        var consumer = consumerName is null ? "(unknown consumer)" : $"'{consumerName}'";
+        var message = QuoteMessageType(route.MessageType);
 
         return new InvalidOperationException(
-            $"Inbound route for consumer '{consumer}', message '{message}', and kind '{route.Kind}' "
+            $"Inbound route for consumer {consumer}, message {message}, and kind '{route.Kind}' "
             + "is not connected to a receive endpoint.");
     }
 
     public static Exception RouteEndpointNotConnected(OutboundRoute route)
     {
-        var message = route.MessageType?.RuntimeType.FullName
-            ?? route.MessageType?.Identity
-            ?? "(no message type)";
-        var destination = route.Destination?.ToString() ?? "(no destination)";
+        var message = QuoteMessageType(route.MessageType);
+        var destination = route.Destination is { } address ? $"'{address}'" : "(no destination)";
 
         return new InvalidOperationException(
-            $"Outbound route for message '{message}', kind '{route.Kind}', and destination '{destination}' "
+            $"Outbound route for message {message}, kind '{route.Kind}', "
+            + $"and destination {destination} "
             + "is not connected to a dispatch endpoint.");
     }
 
@@ -143,7 +139,7 @@ internal static class ThrowHelper
         => new InvalidOperationException("Endpoint already initialized");
 
     public static Exception NoTransportForAddress(string address)
-        => new InvalidOperationException($"No transport can handle address: {address}");
+        => new InvalidOperationException($"No transport can handle address: '{address}'");
 
     public static Exception NoTransportForMessageType(MessageType messageType)
         => new InvalidOperationException(
@@ -158,13 +154,14 @@ internal static class ThrowHelper
         => new InvalidOperationException("Endpoint must be registered before adding addresses");
 
     public static Exception TransportNotFoundForAddress(string address)
-        => new InvalidOperationException($"Transport not found for address {address}");
+        => new InvalidOperationException($"Transport not found for address '{address}'");
 
     public static Exception ReplyDispatchEndpointNotFound(string address)
-        => new InvalidOperationException($"Reply dispatch endpoint not found for address {address}");
+        => new InvalidOperationException(
+            $"Reply dispatch endpoint not found for address '{address}'");
 
     public static Exception NoReplyEndpointFound(string endpoint)
-        => new InvalidOperationException($"No reply endpoint was found for {endpoint}");
+        => new InvalidOperationException($"No reply endpoint was found for '{endpoint}'");
 
     public static Exception UnexpectedResponseType()
         => new InvalidOperationException("Unexpected response type.");
@@ -192,7 +189,8 @@ internal static class ThrowHelper
 
     public static Exception SerializerNotFound(string messageType, string contentType)
         => new InvalidOperationException(
-            $"No serializer was found for message type {messageType} and content type {contentType}");
+            $"No serializer was found for message type '{messageType}' "
+            + $"and content type '{contentType}'");
 
     public static Exception CouldNotDeserializeMessage()
         => new InvalidOperationException("Could not deserialize message");
@@ -211,7 +209,8 @@ internal static class ThrowHelper
 
     public static Exception DispatchSerializerNotFound(string contentType, string messageType)
         => new InvalidOperationException(
-            $"No serializer found for content type {contentType} and message type {messageType}");
+            $"No serializer found for content type '{contentType}' "
+            + $"and message type '{messageType}'");
 
     public static Exception EnvelopeNotSet()
         => new InvalidOperationException("Envelope is not set");
@@ -264,7 +263,7 @@ internal static class ThrowHelper
             "Messaging runtime is not initialized, you can only access the runtime after it has been built.");
 
     public static Exception FailedToCreateConsumer(Type consumerType)
-        => new InvalidOperationException($"Failed to create consumer for type {consumerType}");
+        => new InvalidOperationException($"Failed to create consumer for type '{consumerType}'");
 
     public static Exception InvalidHandlerType()
         => new InvalidOperationException(
@@ -308,4 +307,9 @@ internal static class ThrowHelper
             nameof(index),
             index,
             "The index is outside the range of values in the log scope.");
+
+    private static string QuoteMessageType(MessageType? messageType)
+        => (messageType?.RuntimeType.FullName ?? messageType?.Identity) is { } name
+            ? $"'{name}'"
+            : "(no message type)";
 }

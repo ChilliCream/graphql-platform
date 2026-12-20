@@ -273,7 +273,7 @@ public static class Base36
             >= '0' and <= '9' => c - '0',
             >= 'A' and <= 'Z' => c - 'A' + 10,
             >= 'a' and <= 'z' => c - 'a' + 10,
-            _ => throw new ArgumentException($"Invalid Base36 character: {c}")
+            _ => throw new ArgumentException($"Invalid Base36 character: '{c}'")
         };
     }
 }

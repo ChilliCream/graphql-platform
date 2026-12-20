@@ -40,7 +40,7 @@ public sealed class MappingSyntaxCompositionTests
     [InlineData(
         "identifier->first()",
         "MAPPING_CONSTRUCT_NOT_ALLOWED",
-        "'first()' is not allowed in @is (A, Query.personById(id:), 1:13): a lookup map cannot call functions.")]
+        "'first()' is not allowed in '@is' ('A', 'Query.personById(id:)', 1:13): a lookup map cannot call functions.")]
     public void Compose_Should_ReportExpectedDiagnostic_When_OrdinaryLookupMappingIsInvalid(
         string mapping,
         string code,
@@ -89,17 +89,17 @@ public sealed class MappingSyntaxCompositionTests
         var error = Assert.Single(log);
         Assert.Equal("MAPPING_INVALID_SYNTAX", error.Code);
         Assert.Equal(
-            "'mapping text' is not allowed in body (A, Query.value, 1:3): Unexpected character `'`.",
+            "'mapping text' is not allowed in 'body' ('A', 'Query.value', 1:3): Unexpected character '''.",
             error.Message);
     }
 
     [Theory]
     [InlineData(
         "require",
-        "'mapping text' is not allowed in @require (A, Query.product(id:), 1:1): Unexpected character `?`.")]
+        "'mapping text' is not allowed in '@require' ('A', 'Query.product(id:)', 1:1): Unexpected character '?'.")]
     [InlineData(
         "is",
-        "'mapping text' is not allowed in @is (A, Query.product(id:), 1:1): Unexpected character `?`.")]
+        "'mapping text' is not allowed in '@is' ('A', 'Query.product(id:)', 1:1): Unexpected character '?'.")]
     public void Compose_Should_ReportMappingInvalidSyntax_When_ConnectorMappingCannotBeParsed(
         string directive,
         string message)

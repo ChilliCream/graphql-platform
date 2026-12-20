@@ -36,7 +36,7 @@ public sealed class FragmentsMustBeUsedRuleTests
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "The specified fragment `nameFragment` "
+            "The specified fragment 'nameFragment' "
             + "is not used within the current document.",
             error.Message);
         context.Errors.MatchSnapshot();

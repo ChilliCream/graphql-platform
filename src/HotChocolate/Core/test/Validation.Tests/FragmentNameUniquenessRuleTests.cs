@@ -51,7 +51,7 @@ public sealed class FragmentNameUniquenessRuleTests()
             }
             """,
             t => Assert.Equal(
-                "There are multiple fragments with the name `fragmentOne`.",
+                "There are multiple fragments with the name 'fragmentOne'.",
                 t.Message));
     }
 
