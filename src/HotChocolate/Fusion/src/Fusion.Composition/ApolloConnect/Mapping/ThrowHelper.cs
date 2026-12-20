@@ -101,7 +101,8 @@ internal static class ThrowHelper
 
     public static ApolloMappingSyntaxException UnresolvedBatchGet(ApolloMappingLocation location)
         => new(
-            "An Apollo batch connector must use a literal property name or numeric index in 'get()'.",
+            "An Apollo batch connector must use a literal property name or numeric index "
+            + "in 'get()'.",
             location.Start,
             location.Line,
             location.Column);
