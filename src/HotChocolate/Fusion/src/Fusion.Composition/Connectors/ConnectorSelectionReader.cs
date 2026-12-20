@@ -266,7 +266,8 @@ internal static class ConnectorSelectionReader
 
                 break;
 
-            // Only reserved functions wrap an object that composition itself generated.
+            // Bare reserved calls such as fusion__apollo_project and group/ungroup wrap an
+            // object that composition itself generated; authored calls are read by the cases below.
             case { } when IsApolloCall(selectionMap)
                 && GetContributionSelection(selectionMap) is { } wrapped
                 && !ReferenceEquals(wrapped, selectionMap):
@@ -363,16 +364,8 @@ internal static class ConnectorSelectionReader
         };
 
     private static bool IsApolloCall(IValueSelectionNode selection)
-        => selection switch
-        {
-            FunctionCallNode call
-                => call.Name.Value.StartsWith("fusion__apollo_", StringComparison.Ordinal),
-            FunctionCallObjectValueSelectionNode { Receiver: var receiver }
-                => IsApolloCall(receiver),
-            FunctionCallListValueSelectionNode { Receiver: var receiver }
-                => IsApolloCall(receiver),
-            _ => false
-        };
+        => selection is FunctionCallNode call
+            && call.Name.Value.StartsWith("fusion__apollo_", StringComparison.Ordinal);
 
     private static IValueSelectionNode? GetContributionSelection(IFunctionArgumentNode value)
         => value switch
