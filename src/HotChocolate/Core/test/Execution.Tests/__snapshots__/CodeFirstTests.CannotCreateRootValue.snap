@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Unable to create the operation type `QueryPrivateConstructor` instance. Try adding the following service: `services.AddScoped<HotChocolate.Execution.CodeFirstTests+QueryPrivateConstructor>();`",
+      "message": "Unable to create the operation type 'QueryPrivateConstructor' instance. Try adding the following service: 'services.AddScoped<HotChocolate.Execution.CodeFirstTests+QueryPrivateConstructor>();'",
       "extensions": {
         "code": "HC0019",
         "operationType": "QueryPrivateConstructor",

@@ -1,5 +1,5 @@
 {
-  "message": "The variable \u0060stringListVar\u0060 is not compatible with the type of the current location.",
+  "message": "The variable \u0027stringListVar\u0027 is not compatible with the type of the current location.",
   "locations": [
     {
       "line": 4,

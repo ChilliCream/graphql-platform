@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using HotChocolate.Features;
 using HotChocolate.Fusion.ApolloConnect;
@@ -13,6 +14,7 @@ using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Fusion.Results;
 using HotChocolate.Fusion.SchemaVisitors;
+using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
 using HotChocolate.Serialization;
 using HotChocolate.Types;
@@ -142,14 +144,15 @@ internal static class ConnectorSchemaSplitter
             plan.KeepField(occurrence.Type, occurrence.Field);
 
             if (occurrence.Directive.Arguments.TryGetValue(ArgumentNames.Selection, out var selection)
-                && selection is StringValueNode { Value: { Length: > 0 } selectionText })
+                && selection is StringValueNode { Value: { Length: > 0 } selectionText }
+                && TryParse(selectionText, out var selectionMap))
             {
-                var selectionResult = ConnectorSelectionReader.ReadProvidedFields(
+                var providedFields = ProvidedFieldsSyntaxWalker.Instance.Collect(
                     schema,
-                    selectionText,
+                    selectionMap,
                     occurrence.Field.Type.AsTypeDefinition());
 
-                AddProvidedFields(selectionResult, plan, providedSelections);
+                AddProvidedFields(providedFields, plan, providedSelections);
             }
 
             string[] keyFieldNames = [];
@@ -828,14 +831,14 @@ internal static class ConnectorSchemaSplitter
     /// selection set on the type the connected field returns.
     /// </summary>
     private static void AddProvidedFields(
-        ConnectorSelectionResult selectionResult,
+        ImmutableArray<ConnectorProvidedField> fields,
         SplitPlan plan,
         ProvidedSelectionSet selectionSet)
     {
         var providedFields = new Dictionary<ConnectorProvidedField, ProvidedField>(
             ReferenceEqualityComparer.Instance);
 
-        foreach (var provided in selectionResult.Fields)
+        foreach (var provided in fields)
         {
             plan.KeepField(provided.DeclaringType, provided.Field);
 
@@ -872,7 +875,7 @@ internal static class ConnectorSchemaSplitter
                 || argument.Directives.FirstOrDefault(Require) is not { } require
                 || !require.Arguments.TryGetValue(ArgumentNames.Field, out var value)
                 || value is not StringValueNode { Value: { Length: > 0 } map }
-                || !ConnectorSelectionReader.TryParse(map, out var selectionMap, out _))
+                || !TryParse(map, out var selectionMap))
             {
                 continue;
             }
@@ -966,7 +969,7 @@ internal static class ConnectorSchemaSplitter
 
     private static string? GetPlainFieldName(string fieldSelectionMap)
     {
-        if (ConnectorSelectionReader.TryParse(fieldSelectionMap, out var selectionMap, out _)
+        if (TryParse(fieldSelectionMap, out var selectionMap)
             && selectionMap is PathNode
             {
                 ContextName: null,
@@ -978,6 +981,22 @@ internal static class ConnectorSchemaSplitter
         }
 
         return null;
+    }
+
+    private static bool TryParse(
+        string text,
+        [NotNullWhen(true)] out IValueSelectionNode? selectionMap)
+    {
+        try
+        {
+            selectionMap = FieldSelectionMapParser.Parse(text);
+            return true;
+        }
+        catch (FieldSelectionMapSyntaxException)
+        {
+            selectionMap = null;
+            return false;
+        }
     }
 
     private static bool IsKeyField(MutableComplexTypeDefinition type, string fieldName)

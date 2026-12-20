@@ -272,7 +272,7 @@ namespace Foo.Bar
             {
                 "ITEM1" => Amenity.Item1,
                 "ITEM2" => Amenity.Item2,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum Amenity")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum Amenity")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -281,7 +281,7 @@ namespace Foo.Bar
             {
                 Amenity.Item1 => "ITEM1",
                 Amenity.Item2 => "ITEM2",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum Amenity value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum Amenity value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -578,7 +578,7 @@ namespace Foo.Bar.State
             _entityStore = entityStore ?? throw new global::System.ArgumentNullException(nameof(entityStore));
             _idSerializer = idSerializer ?? throw new global::System.ArgumentNullException(nameof(idSerializer));
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _amenityParser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.Amenity>("Amenity") ?? throw new global::System.ArgumentException("No serializer for type `Amenity` found.");
+            _amenityParser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.Amenity>("Amenity") ?? throw new global::System.ArgumentException("No serializer for type 'Amenity' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::Foo.Bar.IGetAllResult> ResultDataFactory { get; }

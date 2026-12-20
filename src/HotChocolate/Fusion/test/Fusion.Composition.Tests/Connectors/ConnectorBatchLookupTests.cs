@@ -482,7 +482,7 @@ public sealed class ConnectorBatchLookupTests
         Assert.Equal(LogEntryCodes.BatchMaxSizeInvalid, entry.Code);
         Assert.Equal((LogSeverity.Error, "Query.usersById"), (entry.Severity, entry.Coordinate?.ToString()));
         Assert.Equal(
-            "The argument 'maxSize' on @batch at 'Query.usersById' in schema 'crm' has an invalid value.",
+            "The argument 'maxSize' on '@batch' at 'Query.usersById' in schema 'crm' has an invalid value.",
             entry.Message);
     }
 
@@ -550,7 +550,7 @@ public sealed class ConnectorBatchLookupTests
         Assert.Single(log).ToString().MatchInlineSnapshot(
             """
             {
-              "message": "The argument 'maxSize' on @batch at 'Query.usersById' in schema 'crm' has an invalid value.",
+              "message": "The argument 'maxSize' on '@batch' at 'Query.usersById' in schema 'crm' has an invalid value.",
               "code": "BATCH_MAX_SIZE_INVALID",
               "severity": "Error",
               "coordinate": "Query.usersById",
@@ -716,7 +716,7 @@ public sealed class ConnectorBatchLookupTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.BatchMaxSizeInvalid, entry.Code);
         Assert.Equal(
-            "The argument 'maxSize' on @batch at 'Query.usersById' in schema 'crm' has an invalid value.",
+            "The argument 'maxSize' on '@batch' at 'Query.usersById' in schema 'crm' has an invalid value.",
             entry.Message);
     }
 

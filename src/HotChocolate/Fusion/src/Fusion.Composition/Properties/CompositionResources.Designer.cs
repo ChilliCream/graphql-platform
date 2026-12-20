@@ -114,7 +114,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the @{0} directive must be a list of string lists..
+        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the &apos;@{0}&apos; directive must be a list of string lists..
         /// </summary>
         internal static string PolicyDirective_Argument_Invalid {
             get {
@@ -132,7 +132,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The argument &apos;{0}&apos; on @{1} at &apos;{2}&apos; in schema &apos;{3}&apos; has an invalid value.
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; on &apos;@{1}&apos; at &apos;{2}&apos; in schema &apos;{3}&apos; has an invalid value.
         /// </summary>
         internal static string ConnectApplications_InvalidArgument {
             get {
@@ -141,7 +141,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The argument &apos;http&apos; on @{0} at &apos;{1}&apos; in schema &apos;{2}&apos; must set exactly one of the fields GET, POST, PUT, PATCH and DELETE.
+        ///   Looks up a localized string similar to The argument &apos;http&apos; on &apos;@{0}&apos; at &apos;{1}&apos; in schema &apos;{2}&apos; must set exactly one of the fields &apos;GET&apos;, &apos;POST&apos;, &apos;PUT&apos;, &apos;PATCH&apos; and &apos;DELETE&apos;.
         /// </summary>
         internal static string ConnectApplications_InvalidHttpMethod {
             get {
@@ -150,7 +150,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The argument &apos;{0}&apos; on @{1} at &apos;{2}&apos; in schema &apos;{3}&apos; is not part of the connect specification.
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; on &apos;@{1}&apos; at &apos;{2}&apos; in schema &apos;{3}&apos; is not part of the connect specification.
         /// </summary>
         internal static string ConnectApplications_UnknownArgument {
             get {
@@ -1151,7 +1151,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the @{0} directive on &apos;{2}&apos; in schema &apos;{3}&apos; must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value {4}..
+        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the &apos;@{0}&apos; directive on &apos;{2}&apos; in schema &apos;{3}&apos; must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value &apos;{4}&apos;..
         /// </summary>
         internal static string LogEntryHelper_PolicyDirectiveArgumentInvalid {
             get {
@@ -1160,7 +1160,16 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The merged {0} requirement of &apos;{1}&apos; has {2} alternative groups, which exceeds the threshold of {3}..
+        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the &apos;@{0}&apos; directive on &apos;{2}&apos; in schema &apos;{3}&apos; must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing..
+        /// </summary>
+        internal static string LogEntryHelper_PolicyDirectiveArgumentMissing {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_PolicyDirectiveArgumentMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The merged &apos;{0}&apos; requirement of &apos;{1}&apos; has {2} alternative groups, which exceeds the threshold of {3}..
         /// </summary>
         internal static string LogEntryHelper_PolicyGroupCountExceeded {
             get {
@@ -1178,7 +1187,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The @interfaceObject type &apos;{0}&apos; in schema &apos;{1}&apos; cannot be annotated with @{2}. Annotate its fields instead..
+        ///   Looks up a localized string similar to The @interfaceObject type &apos;{0}&apos; in schema &apos;{1}&apos; cannot be annotated with &apos;@{2}&apos;. Annotate its fields instead..
         /// </summary>
         internal static string LogEntryHelper_PolicyOnInterfaceObject {
             get {
@@ -1259,7 +1268,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration..
+        ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses connectors and declares its own &apos;@{1}&apos; directive with a different signature. Rename the directive or remove the declaration..
         /// </summary>
         internal static string LogEntryHelper_ConnectorDirectiveRedefined {
             get {
@@ -1331,11 +1340,20 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The function &apos;{0}&apos; is reserved and cannot be called in {1} on &apos;{2}&apos; in schema &apos;{3}&apos;..
+        ///   Looks up a localized string similar to The function &apos;{0}&apos; is reserved and cannot be called in &apos;{1}&apos; on &apos;{2}&apos; in schema &apos;{3}&apos;..
         /// </summary>
         internal static string LogEntryHelper_ConnectorFunctionNameReserved {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ConnectorFunctionNameReserved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The function &apos;{0}&apos; is reserved and cannot be called in &apos;{1}&apos; for header &apos;{2}&apos; on &apos;{3}&apos; in schema &apos;{4}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorFunctionNameReservedInHeader {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorFunctionNameReservedInHeader", resourceCulture);
             }
         }
 
@@ -1376,7 +1394,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The @{0} directive on &apos;{1}&apos; in schema &apos;{2}&apos; is not on a field of an object type. Connector directives can only be applied to fields of object types..
+        ///   Looks up a localized string similar to The &apos;@{0}&apos; directive on &apos;{1}&apos; in schema &apos;{2}&apos; is not on a field of an object type. Connector directives can only be applied to fields of object types..
         /// </summary>
         internal static string LogEntryHelper_ConnectorDirectiveMisplaced {
             get {
@@ -1709,7 +1727,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; must be annotated with the &apos;@oneOf` directive, since the same type has been annotated with it in schema &apos;{2}&apos;..
+        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; must be annotated with the &apos;@oneOf&apos; directive, since the same type has been annotated with it in schema &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_InputWithMissingOneOf {
             get {
@@ -2483,7 +2501,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Cycle detected in requirement: {0} -&gt; {1}..
+        ///   Looks up a localized string similar to Cycle detected in requirement: &apos;{0} -&gt; {1}&apos;..
         /// </summary>
         internal static string RequirementsValidator_CycleDetected {
             get {
@@ -2654,7 +2672,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Cycle detected: {0} -&gt; {1}..
+        ///   Looks up a localized string similar to Cycle detected: &apos;{0} -&gt; {1}&apos;..
         /// </summary>
         internal static string SatisfiabilityValidator_CycleDetected {
             get {
@@ -2888,7 +2906,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The path &apos;{0}&apos; of the @{1} directive on the router context field &apos;{2}&apos; is invalid. A path is &apos;$&apos; optionally followed by &apos;.name&apos; segments, where a segment can be quoted with single or double quotes, and must not contain functions, wildcards or indexes..
+        ///   Looks up a localized string similar to The path &apos;{0}&apos; of the &apos;@{1}&apos; directive on the router context field &apos;{2}&apos; is invalid. A path is &apos;$&apos; optionally followed by &apos;.name&apos; segments, where a segment can be quoted with single or double quotes, and must not contain functions, wildcards or indexes..
         /// </summary>
         internal static string LogEntryHelper_RouterContextPathInvalid {
             get {
@@ -2897,7 +2915,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to &apos;{0}&apos; is not allowed in {1} ({2}, {3}, {4}:{5}): {6}..
+        ///   Looks up a localized string similar to &apos;{0}&apos; is not allowed in &apos;{1}&apos; (&apos;{2}&apos;, &apos;{3}&apos;, {4}:{5}): {6}..
         /// </summary>
         internal static string MappingPlaceValidator_InvalidConstruct {
             get {

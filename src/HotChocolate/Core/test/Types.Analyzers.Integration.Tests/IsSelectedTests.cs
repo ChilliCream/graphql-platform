@@ -29,13 +29,13 @@ public sealed class IsSelectedTests
         // assert
         exception.Errors.Single().Message.MatchInlineSnapshot(
             """
-            The specified pattern on field `Query.isSelectedPatternTest` is invalid:
-            `{
+            The specified pattern on field 'Query.isSelectedPatternTest' is invalid:
+            '{
               name
               description
-            }`
+            }'
 
-            The field `description` does not exist on type `IsSelectedNode`.
+            The field 'description' does not exist on type 'IsSelectedNode'.
             """);
     }
 

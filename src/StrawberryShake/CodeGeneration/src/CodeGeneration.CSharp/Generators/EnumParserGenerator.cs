@@ -59,7 +59,9 @@ public class EnumParserGenerator : CodeGenerator<EnumTypeDescriptor>
             .SetReturn()
             .SetExpression(serializedValue)
             .SetDefaultCase(ExceptionBuilder.Inline(TypeNames.GraphQLClientException)
-                .AddArgument($"$\"String value '{{serializedValue}}' can't be converted to enum {descriptor.Name}\""));
+                .AddArgument(
+                    "$\"String value '{serializedValue}' cannot be converted to enum "
+                    + $"{descriptor.Name}\""));
 
         foreach (var enumValue in descriptor.Values)
         {
@@ -80,7 +82,9 @@ public class EnumParserGenerator : CodeGenerator<EnumTypeDescriptor>
                 .SetReturn()
                 .SetExpression(runtimeValue)
                 .SetDefaultCase(ExceptionBuilder.Inline(TypeNames.GraphQLClientException)
-                    .AddArgument($"$\"Enum {descriptor.Name} value '{{runtimeValue}}' can't be converted to string\""));
+                    .AddArgument(
+                        $"$\"Enum {descriptor.Name} value '{{runtimeValue}}' "
+                        + "cannot be converted to string\""));
 
         foreach (var enumValue in descriptor.Values)
         {

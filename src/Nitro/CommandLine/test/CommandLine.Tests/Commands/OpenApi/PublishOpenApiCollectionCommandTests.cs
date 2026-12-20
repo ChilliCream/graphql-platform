@@ -94,7 +94,7 @@ public sealed class PublishOpenApiCollectionCommandTests(NitroCommandFixture fix
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -399,7 +399,7 @@ public sealed class PublishOpenApiCollectionCommandTests(NitroCommandFixture fix
             ├── ! Failed validation.
             │   └── OpenAPI collection 'petstore' (ID: collection-1)
             │       └── Endpoint 'GET /fail'
-            │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             ├── Your request has been approved.
             └── ✓ Published new version 'v1' of OpenAPI collection 'oa-1' to stage 'dev'.
@@ -439,7 +439,7 @@ public sealed class PublishOpenApiCollectionCommandTests(NitroCommandFixture fix
             ├── ! Failed validation.
             │   └── OpenAPI collection 'petstore' (ID: collection-1)
             │       └── Endpoint 'GET /fail'
-            │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             └── ✕ OpenAPI collection version was rejected.
             """);

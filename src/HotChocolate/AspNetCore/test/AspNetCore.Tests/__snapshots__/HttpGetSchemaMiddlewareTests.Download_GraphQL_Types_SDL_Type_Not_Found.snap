@@ -1,1 +1,1 @@
-{"errors":[{"message":"The type `Xyz` does not exist.","extensions":{"code":"HC0060","typeName":"Xyz"}}]}
+{"errors":[{"message":"The type 'Xyz' does not exist.","extensions":{"code":"HC0060","typeName":"Xyz"}}]}

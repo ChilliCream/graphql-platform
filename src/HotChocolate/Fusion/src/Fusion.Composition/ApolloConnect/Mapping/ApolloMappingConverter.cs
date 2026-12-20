@@ -283,6 +283,135 @@ internal sealed class ApolloMappingConverter(
         }
     }
 
+    /// <summary>
+    /// Passes what a call that this converter generated contributes to an object, in order, to
+    /// <paramref name="contribute"/>. An ordered object merge contributes each output key with
+    /// the selection that provides its value, and a spread contributes the keys of its hint
+    /// without a selection. A per-key merge contributes its operands, and a projection or grouping
+    /// the object it wraps, without a key: they are read on the same object. Any other call
+    /// contributes nothing.
+    /// </summary>
+    /// <param name="call">
+    /// The call to inspect. A projection is followed into its lambda body, and lists in that
+    /// body are followed into their elements.
+    /// </param>
+    /// <param name="state">
+    /// The state that is passed on to <paramref name="contribute"/>.
+    /// </param>
+    /// <param name="contribute">
+    /// Receives each contributed key, or <c>null</c> for a selection that is read on the same
+    /// object, the selection and the state.
+    /// </param>
+    public static void ForEachGeneratedContribution<TState>(
+        FunctionCallNode call,
+        TState state,
+        Action<string?, IValueSelectionNode?, TState> contribute)
+    {
+        if (FindOrderedMerge(call) is not { } merge)
+        {
+            if (call is
+                {
+                    Name.Value: Prefix + "merge",
+                    Receiver: LiteralValueSelectionNode { Value: BooleanValueNode }
+                })
+            {
+                foreach (var argument in call.Arguments)
+                {
+                    if (GetContributionSelection(argument) is { } operand)
+                    {
+                        contribute(null, operand, state);
+                    }
+                }
+            }
+            else if (GetContributionSelection(call) is { } wrapped
+                && !ReferenceEquals(wrapped, call))
+            {
+                contribute(null, wrapped, state);
+            }
+
+            return;
+        }
+
+        foreach (var argument in merge.Arguments)
+        {
+            if (argument is FunctionArgumentObjectNode { Fields: [var field] })
+            {
+                contribute(field.Name.Value, GetContributionSelection(field.Value), state);
+            }
+            else if (argument is FunctionArgumentListNode spread
+                && spread.Items is [IValueSelectionNode, LiteralValueSelectionNode hint]
+                && hint.Value is ListValueNode keys
+                && AreStrings(keys))
+            {
+                foreach (var key in keys.Items)
+                {
+                    contribute(((StringValueNode)key).Value, null, state);
+                }
+            }
+        }
+    }
+
+    private static bool AreStrings(ListValueNode keys)
+    {
+        foreach (var key in keys.Items)
+        {
+            if (key is not StringValueNode)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static FunctionCallNode? FindOrderedMerge(IValueSelectionNode selection)
+        => selection switch
+        {
+            FunctionCallNode merge when IsOrderedObjectMerge(merge) => merge,
+            FunctionCallNode
+            {
+                Name.Value: Prefix + "project", Arguments: [LambdaNode lambda]
+            } => FindOrderedMerge(lambda.Body),
+            FunctionCallListValueSelectionNode
+            {
+                Receiver: FunctionCallNode
+                {
+                    Name.Value: Prefix + "as_list", Arguments.IsEmpty: true
+                }
+            } list => FindOrderedMerge(list.ListValueSelection),
+            ListValueSelectionNode list => FindOrderedMerge(list.ElementSelection),
+            _ => null
+        };
+
+    private static IValueSelectionNode? GetContributionSelection(IFunctionArgumentNode value)
+        => value switch
+        {
+            FunctionCallNode
+            {
+                Name.Value: Prefix + "ungroup",
+                Arguments.IsEmpty: true,
+                Receiver: FunctionCallListValueSelectionNode
+                {
+                    Receiver: FunctionCallNode
+                    {
+                        Name.Value: Prefix + "group", Arguments.IsEmpty: true
+                    },
+                    ListValueSelection.ElementSelection: ObjectValueSelectionNode
+                    {
+                        Fields: [{ Name.Value: "value", ValueSelection: { } grouped }]
+                    }
+                }
+            } => GetContributionSelection(grouped),
+            FunctionCallNode
+            {
+                Name.Value: Prefix + "project", Arguments: [LambdaNode lambda]
+            } => GetContributionSelection(lambda.Body),
+            FunctionCallObjectValueSelectionNode obj => obj.ObjectValueSelection,
+            FunctionCallListValueSelectionNode list => list.ListValueSelection,
+            IValueSelectionNode selection => selection,
+            _ => null
+        };
+
     private static bool IsOrderedObjectMerge(IValueSelectionNode value)
         => value is FunctionCallNode
         {

@@ -248,7 +248,7 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
                 // Assert - parse the JSON error
                 using var doc = JsonDocument.Parse(rows[0]!);
                 Assert.Equal(
-                    "Cannot determine topic or queue name from destination address memory://localhost/q/missing",
+                    "Cannot determine topic or queue name from destination address 'memory://localhost/q/missing'",
                     doc.RootElement.GetProperty("message").GetString());
                 Assert.Equal(
                     "System.InvalidOperationException",
