@@ -114,7 +114,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the @{0} directive must be a list of string lists..
+        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the &apos;@{0}&apos; directive must be a list of string lists..
         /// </summary>
         internal static string PolicyDirective_Argument_Invalid {
             get {
@@ -899,7 +899,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the @{0} directive on &apos;{2}&apos; in schema &apos;{3}&apos; must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value {4}..
+        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the &apos;@{0}&apos; directive on &apos;{2}&apos; in schema &apos;{3}&apos; must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value &apos;{4}&apos;..
         /// </summary>
         internal static string LogEntryHelper_PolicyDirectiveArgumentInvalid {
             get {
@@ -908,7 +908,16 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The merged {0} requirement of &apos;{1}&apos; has {2} alternative groups, which exceeds the threshold of {3}..
+        ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the &apos;@{0}&apos; directive on &apos;{2}&apos; in schema &apos;{3}&apos; must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing..
+        /// </summary>
+        internal static string LogEntryHelper_PolicyDirectiveArgumentMissing {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_PolicyDirectiveArgumentMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The merged &apos;{0}&apos; requirement of &apos;{1}&apos; has {2} alternative groups, which exceeds the threshold of {3}..
         /// </summary>
         internal static string LogEntryHelper_PolicyGroupCountExceeded {
             get {
@@ -926,7 +935,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The @interfaceObject type &apos;{0}&apos; in schema &apos;{1}&apos; cannot be annotated with @{2}. Annotate its fields instead..
+        ///   Looks up a localized string similar to The @interfaceObject type &apos;{0}&apos; in schema &apos;{1}&apos; cannot be annotated with &apos;@{2}&apos;. Annotate its fields instead..
         /// </summary>
         internal static string LogEntryHelper_PolicyOnInterfaceObject {
             get {
@@ -1259,7 +1268,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; must be annotated with the &apos;@oneOf` directive, since the same type has been annotated with it in schema &apos;{2}&apos;..
+        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; must be annotated with the &apos;@oneOf&apos; directive, since the same type has been annotated with it in schema &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_InputWithMissingOneOf {
             get {
@@ -2033,7 +2042,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Cycle detected in requirement: {0} -&gt; {1}..
+        ///   Looks up a localized string similar to Cycle detected in requirement: &apos;{0} -&gt; {1}&apos;..
         /// </summary>
         internal static string RequirementsValidator_CycleDetected {
             get {
@@ -2204,7 +2213,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Cycle detected: {0} -&gt; {1}..
+        ///   Looks up a localized string similar to Cycle detected: &apos;{0} -&gt; {1}&apos;..
         /// </summary>
         internal static string SatisfiabilityValidator_CycleDetected {
             get {

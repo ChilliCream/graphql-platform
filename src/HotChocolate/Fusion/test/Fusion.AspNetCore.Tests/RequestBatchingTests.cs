@@ -105,7 +105,7 @@ public sealed class RequestBatchingTests : FusionTestBase
                   "requestIndex": 1,
                   "errors": [
                     {
-                      "message": "The field `unknownField` does not exist on the type `Query`.",
+                      "message": "The field 'unknownField' does not exist on the type 'Query'.",
                       "locations": [
                         {
                           "line": 1,

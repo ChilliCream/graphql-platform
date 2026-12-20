@@ -499,7 +499,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                     break;
 
                 default:
-                    throw new NotSupportedException($"Unsupported node type: {nodeType}");
+                    throw new NotSupportedException($"Unsupported node type: '{nodeType}'");
             }
         }
 
@@ -666,7 +666,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                     else
                     {
                         throw new InvalidOperationException(
-                            $"Dependency node with ID {dependencyId} not found for node {node.Id}.");
+                            $"Dependency node with ID '{dependencyId}' not found "
+                            + $"for node '{node.Id}'.");
                     }
                 }
             }
@@ -686,7 +687,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                         else
                         {
                             throw new InvalidOperationException(
-                                $"Branch node with ID {nodeId} not found for node {node.Id}.");
+                                $"Branch node with ID '{nodeId}' not found "
+                                + $"for node '{node.Id}'.");
                         }
                     }
                 }
@@ -700,7 +702,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                     else
                     {
                         throw new InvalidOperationException(
-                            $"Fallback node with ID {fallback} not found for node {node.Id}.");
+                            $"Fallback node with ID '{fallback}' not found "
+                            + $"for node '{node.Id}'.");
                     }
                 }
             }
@@ -1212,7 +1215,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
                     default:
                         throw new InvalidOperationException(
-                            $"Unsupported dependency element kind: {dependencyElement.ValueKind}.");
+                            "Unsupported dependency element kind: "
+                            + $"'{dependencyElement.ValueKind}'.");
                 }
             }
 

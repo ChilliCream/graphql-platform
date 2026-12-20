@@ -62,7 +62,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `Period`-token, but found a `EndOfFile`-token.",
+            "Expected a 'Period'-token, but found a 'EndOfFile'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -188,7 +188,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `Period`-token, but found a `EndOfFile`-token.",
+            "Expected a 'Period'-token, but found a 'EndOfFile'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -230,7 +230,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `RightSquareBracket`-token, but found a `Name`-token.",
+            "Expected a 'RightSquareBracket'-token, but found a 'Name'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -483,7 +483,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `Period`-token, but found a `LeftParenthesis`-token.",
+            "Expected a 'Period'-token, but found a 'LeftParenthesis'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1011,7 +1011,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Unexpected token: Dollar.",
+            "Unexpected token: 'Dollar'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1023,7 +1023,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Unexpected token: RightParenthesis.",
+            "Unexpected token: 'RightParenthesis'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1035,7 +1035,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Invalid character within string: `\u0000`.",
+            "Invalid character within string: '\u0000'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1047,7 +1047,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Invalid character within string: `\u0000`.",
+            "Invalid character within string: '\u0000'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1089,7 +1089,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `Name`-token, but found a `IntValue`-token.",
+            "Expected a 'Name'-token, but found a 'IntValue'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 

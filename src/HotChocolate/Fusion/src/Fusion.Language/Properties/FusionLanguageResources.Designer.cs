@@ -78,7 +78,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unexpected character `{0}` following a number..
+        ///   Looks up a localized string similar to Unexpected character &apos;{0}&apos; following a number..
         /// </summary>
         internal static string DisallowedNameCharacterAfterNumber {
             get {
@@ -87,7 +87,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid character escape sequence: `\{0}`..
+        ///   Looks up a localized string similar to Invalid character escape sequence: &apos;\{0}&apos;..
         /// </summary>
         internal static string InvalidCharacterEscapeSequence {
             get {
@@ -96,7 +96,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid character within string: `{0}`..
+        ///   Looks up a localized string similar to Invalid character within string: &apos;{0}&apos;..
         /// </summary>
         internal static string InvalidCharacterWithinString {
             get {
@@ -105,7 +105,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid number, expected a digit but got `{0}`..
+        ///   Looks up a localized string similar to Invalid number, expected a digit but got &apos;{0}&apos;..
         /// </summary>
         internal static string InvalidNumber {
             get {
@@ -114,7 +114,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Expected a `{0}`-token, but found a `{1}`-token..
+        ///   Looks up a localized string similar to Expected a &apos;{0}&apos;-token, but found a &apos;{1}&apos;-token..
         /// </summary>
         internal static string InvalidToken {
             get {
@@ -159,7 +159,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unexpected character `{0}`..
+        ///   Looks up a localized string similar to Unexpected character &apos;{0}&apos;..
         /// </summary>
         internal static string UnexpectedCharacter {
             get {
@@ -168,7 +168,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid number, unexpected digit after 0: `{0}`..
+        ///   Looks up a localized string similar to Invalid number, unexpected digit after 0: &apos;{0}&apos;..
         /// </summary>
         internal static string UnexpectedDigit {
             get {
@@ -177,7 +177,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unexpected token: {0}..
+        ///   Looks up a localized string similar to Unexpected token: &apos;{0}&apos;..
         /// </summary>
         internal static string UnexpectedToken {
             get {

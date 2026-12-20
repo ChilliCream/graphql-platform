@@ -37,7 +37,7 @@
     <value>The @authenticated directive requires the client to be authenticated.</value>
   </data>
   <data name="PolicyDirective_Argument_Invalid" xml:space="preserve">
-    <value>The '{1}' argument of the @{0} directive must be a list of string lists.</value>
+    <value>The '{1}' argument of the '@{0}' directive must be a list of string lists.</value>
   </data>
   <data name="PolicyInheritance_UnexpectedTypeKind" xml:space="preserve">
     <value>The type kind '{0}' does not carry policy directives.</value>
@@ -94,16 +94,19 @@
     <value>The member '{0}' is marked with @authenticated in the source schemas {1} but not in the source schemas {2}. The composed member requires authentication.</value>
   </data>
   <data name="LogEntryHelper_PolicyDirectiveArgumentInvalid" xml:space="preserve">
-    <value>The '{1}' argument of the @{0} directive on '{2}' in schema '{3}' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value {4}.</value>
+    <value>The '{1}' argument of the '@{0}' directive on '{2}' in schema '{3}' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '{4}'.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyDirectiveArgumentMissing" xml:space="preserve">
+    <value>The '{1}' argument of the '@{0}' directive on '{2}' in schema '{3}' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing.</value>
   </data>
   <data name="LogEntryHelper_PolicyGroupCountExceeded" xml:space="preserve">
-    <value>The merged {0} requirement of '{1}' has {2} alternative groups, which exceeds the threshold of {3}.</value>
+    <value>The merged '{0}' requirement of '{1}' has {2} alternative groups, which exceeds the threshold of {3}.</value>
   </data>
   <data name="LogEntryHelper_PolicyInherited" xml:space="preserve">
     <value>The member '{0}' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from {1} in the source schemas {2}.</value>
   </data>
   <data name="LogEntryHelper_PolicyOnInterfaceObject" xml:space="preserve">
-    <value>The @interfaceObject type '{0}' in schema '{1}' cannot be annotated with @{2}. Annotate its fields instead.</value>
+    <value>The @interfaceObject type '{0}' in schema '{1}' cannot be annotated with '@{2}'. Annotate its fields instead.</value>
   </data>
   <data name="LogEntryHelper_PolicyTransitiveRequirementsMissing" xml:space="preserve">
     <value>The field '{0}' depends on '{1}' through '{2}' in schema '{3}', but does not declare all policy requirements of '{1}'. Not covered: {4}.</value>
@@ -691,7 +694,7 @@
     <value>The required field '{0}' must not be served by the requiring source schema '{1}'.</value>
   </data>
   <data name="RequirementsValidator_CycleDetected" xml:space="preserve">
-    <value>Cycle detected in requirement: {0} -&gt; {1}.</value>
+    <value>Cycle detected in requirement: '{0} -&gt; {1}'.</value>
   </data>
   <data name="RequirementsValidator_FieldDoesNotExistOnType" xml:space="preserve">
     <value>The field '{0}' does not exist on the type '{1}'.</value>
@@ -748,7 +751,7 @@
     <value>The field '{0}' in schema '{1}' reads '{2}' from the context '{3}', which cannot be resolved from type '{4}'.</value>
   </data>
   <data name="SatisfiabilityValidator_CycleDetected" xml:space="preserve">
-    <value>Cycle detected: {0} -&gt; {1}.</value>
+    <value>Cycle detected: '{0} -&gt; {1}'.</value>
   </data>
   <data name="SatisfiabilityValidator_InterfaceObjectNoCoveringLookup" xml:space="preserve">
     <value>The query path '{0}' cannot be satisfied: values of '{1}' produced by source schema '{2}' are opaque, and no source schema provides a lookup for '{1}' that covers the possible type(s) {3} introduced by source schema(s) {4}.</value>
@@ -796,6 +799,6 @@
     <value>The specified type is not an abstract type.</value>
   </data>
   <data name="LogEntryHelper_InputWithMissingOneOf" xml:space="preserve">
-    <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf` directive, since the same type has been annotated with it in schema '{2}'.</value>
+    <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf' directive, since the same type has been annotated with it in schema '{2}'.</value>
   </data>
 </root>

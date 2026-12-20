@@ -21,8 +21,8 @@ internal static class ThrowHelper
         => new("The context has an invalid state.");
 
     public static DirectiveParserException PolicyDirectiveArgumentNotSupported(string argumentName)
-        => new($"The argument `{argumentName}` is not supported on @fusion__policy.");
+        => new($"The argument '{argumentName}' is not supported on @fusion__policy.");
 
     public static DirectiveParserException PolicyDirectiveGroupsInvalid(string argumentName)
-        => new($"The `{argumentName}` argument of @fusion__policy must be a list of string lists.");
+        => new($"The '{argumentName}' argument of @fusion__policy must be a list of string lists.");
 }

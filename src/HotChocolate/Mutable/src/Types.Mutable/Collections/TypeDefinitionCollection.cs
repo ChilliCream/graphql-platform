@@ -59,7 +59,7 @@ public sealed class TypeDefinitionCollection
         }
 
         throw new InvalidOperationException(
-            $"The type `{typeName}` is not a `{typeof(T).Name}`.");
+            $"The type '{typeName}' is not a '{typeof(T).Name}'.");
     }
 
     public bool TryGetType(string name, [NotNullWhen(true)] out ITypeDefinition? typeDefinition)
@@ -129,7 +129,7 @@ public sealed class TypeDefinitionCollection
             }
 
             throw new ArgumentException(
-                $"The type `{definition.Name}` is already defined.",
+                $"The type '{definition.Name}' is already defined.",
                 nameof(definition));
         }
 

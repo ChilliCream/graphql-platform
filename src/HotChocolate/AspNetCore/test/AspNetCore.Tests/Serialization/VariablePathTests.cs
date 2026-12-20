@@ -112,17 +112,17 @@ public sealed class VariablePathTests
     }
 
     [Theory]
-    [InlineData("", "Invalid variable path `` in `map`.", "HC0041")]
-    [InlineData("...", "Invalid variable path `...` in `map`.", "HC0041")]
-    [InlineData("variables", "Invalid variable path `variables` in `map`.", "HC0041")]
-    [InlineData("..wrong..", "Invalid variable path `..wrong..` in `map`.", "HC0041")]
-    [InlineData("0", "Invalid variable path `0` in `map`.", "HC0041")]
-    [InlineData("0.variables", "Invalid variable path `0.variables` in `map`.", "HC0041")]
-    [InlineData("wrong.file", "The variable path must start with `variables`.", "HC0042")]
-    [InlineData("Variables.file", "The variable path must start with `variables`.", "HC0042")]
-    [InlineData("0.wrong.file", "The variable path must start with `variables`.", "HC0042")]
-    [InlineData("0.1.variables.file", "The variable path must start with `variables`.", "HC0042")]
-    [InlineData("-1.variables.file", "The variable path must start with `variables`.", "HC0042")]
+    [InlineData("", "Invalid variable path '' in 'map'.", "HC0041")]
+    [InlineData("...", "Invalid variable path '...' in 'map'.", "HC0041")]
+    [InlineData("variables", "Invalid variable path 'variables' in 'map'.", "HC0041")]
+    [InlineData("..wrong..", "Invalid variable path '..wrong..' in 'map'.", "HC0041")]
+    [InlineData("0", "Invalid variable path '0' in 'map'.", "HC0041")]
+    [InlineData("0.variables", "Invalid variable path '0.variables' in 'map'.", "HC0041")]
+    [InlineData("wrong.file", "The variable path must start with 'variables'.", "HC0042")]
+    [InlineData("Variables.file", "The variable path must start with 'variables'.", "HC0042")]
+    [InlineData("0.wrong.file", "The variable path must start with 'variables'.", "HC0042")]
+    [InlineData("0.1.variables.file", "The variable path must start with 'variables'.", "HC0042")]
+    [InlineData("-1.variables.file", "The variable path must start with 'variables'.", "HC0042")]
     public void Parse_Should_PreserveValidationErrors_When_PathIsInvalid(
         string input,
         string message,

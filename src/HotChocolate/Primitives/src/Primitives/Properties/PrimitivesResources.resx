@@ -25,10 +25,10 @@
     <value>A directive cannot contain a member name.</value>
   </data>
   <data name="DirectiveTypeFactory_LocationNotSupported" xml:space="preserve">
-    <value>The specified location `{0}` is not supported.</value>
+    <value>The specified location '{0}' is not supported.</value>
   </data>
   <data name="NameUtils_EnsureGraphQLName_InvalidName" xml:space="preserve">
-    <value>`{0}` is not a valid GraphQL name.
+    <value>'{0}' is not a valid GraphQL name.
 https://spec.graphql.org/September2025/#sec-Names
 </value>
   </data>

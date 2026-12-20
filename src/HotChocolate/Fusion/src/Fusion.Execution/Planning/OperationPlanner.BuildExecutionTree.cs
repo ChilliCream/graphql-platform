@@ -854,7 +854,9 @@ public sealed partial class OperationPlanner
 
             throw new InvalidOperationException(
                 "The execution plan could not be built because the following plan steps have a "
-                + $"cyclic dependency and cannot be scheduled: {string.Join(", ", unschedulableStepIds)}.");
+                + "cyclic dependency and cannot be scheduled: "
+                + string.Join(", ", unschedulableStepIds.Select(static id => $"'{id}'"))
+                + ".");
         }
     }
 

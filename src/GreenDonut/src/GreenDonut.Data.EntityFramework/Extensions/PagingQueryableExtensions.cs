@@ -100,14 +100,14 @@ public static class PagingQueryableExtensions
         if (keys.Length == 0)
         {
             throw new ArgumentException(
-                "In order to use cursor pagination, you must specify at least one key using the `OrderBy` method.",
+                "In order to use cursor pagination, you must specify at least one key using the 'OrderBy' method.",
                 nameof(source));
         }
 
         if (arguments.Last is not null && arguments.First is not null)
         {
             throw new ArgumentException(
-                "You can specify either `first` or `last`, but not both as this can lead to unpredictable results.",
+                "You can specify either 'first' or 'last', but not both as this can lead to unpredictable results.",
                 nameof(arguments));
         }
 
@@ -160,7 +160,7 @@ public static class PagingQueryableExtensions
             if (usesRelativeCursors)
             {
                 throw new ArgumentException(
-                    "You cannot use `before` and `after` with relative cursors at the same time.",
+                    "You cannot use 'before' and 'after' with relative cursors at the same time.",
                     nameof(arguments));
             }
 
@@ -185,7 +185,7 @@ public static class PagingQueryableExtensions
                 || (arguments.First is not null && cursor.Offset < 0))
             {
                 throw new ArgumentException(
-                    "Positive offsets are not allowed with `last`, and negative offsets are not allowed with `first`.",
+                    "Positive offsets are not allowed with 'last', and negative offsets are not allowed with 'first'.",
                     nameof(arguments));
             }
         }
@@ -481,14 +481,14 @@ public static class PagingQueryableExtensions
         if (keys.Length == 0)
         {
             throw new ArgumentException(
-                "In order to use cursor pagination, you must specify at least one key using the `OrderBy` method.",
+                "In order to use cursor pagination, you must specify at least one key using the 'OrderBy' method.",
                 nameof(source));
         }
 
         if (arguments.Last is not null && arguments.First is not null)
         {
             throw new ArgumentException(
-                "You can specify either `first` or `last`, but not both as this can lead to unpredictable results.",
+                "You can specify either 'first' or 'last', but not both as this can lead to unpredictable results.",
                 nameof(arguments));
         }
 

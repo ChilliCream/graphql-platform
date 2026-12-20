@@ -467,7 +467,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got ` `.",
+            "Invalid number, expected a digit but got ' '.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -486,7 +486,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got `a`.",
+            "Invalid number, expected a digit but got 'a'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -504,7 +504,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, unexpected digit after 0: `1`.",
+            "Invalid number, unexpected digit after 0: '1'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -522,7 +522,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `f` following a number.",
+            "Unexpected character 'f' following a number.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -540,7 +540,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `.` following a number.",
+            "Unexpected character '.' following a number.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -560,7 +560,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got ` `.",
+            "Invalid number, expected a digit but got ' '.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -578,7 +578,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got `)`.",
+            "Invalid number, expected a digit but got ')'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -614,7 +614,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `*`.",
+            "Unexpected character '*'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 

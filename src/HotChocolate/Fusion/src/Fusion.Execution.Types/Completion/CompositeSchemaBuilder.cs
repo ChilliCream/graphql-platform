@@ -1332,7 +1332,7 @@ internal static class CompositeSchemaBuilder
         if (sourceSchemaDefinition is null)
         {
             throw new InvalidOperationException(
-                $"An executable schema must specify the `{FusionBuiltIns.Schema}` type.");
+                $"An executable schema must specify the '{FusionBuiltIns.Schema}' type.");
         }
 
         var sourceSchemaBuilder = ImmutableDictionary.CreateBuilder<string, SourceSchemaInfo>();

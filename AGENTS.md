@@ -154,6 +154,17 @@ Example: `src/HotChocolate/Fusion/src/Fusion.Execution/Execution/ThrowHelper.cs`
 Create GraphQL errors through the `ErrorHelper` class of the project you are editing instead of inlining `ErrorBuilder` calls. Each project keeps its own, which centralizes error messages.
 Example: `src/HotChocolate/AspNetCore/src/AspNetCore.Pipeline/Utilities/ErrorHelper.cs`
 
+#### Error messages
+
+Quote with single quotes in error messages, never with double quotes or backticks, including around code and commands: `Run 'nitro login' first.`
+
+- Quote a placeholder that holds a name or a value: `The field '{0}' does not exist on the type '{1}'.` Do not quote a count, limit, or size: `The document contains more than {0} fields.`
+- Do not quote a placeholder that holds a list or a whole sentence. Quote each item where the list is built: `string.Join(", ", names.Select(n => $"'{n}'"))`.
+- In the fixed text, quote an identifier that would otherwise read as an ordinary word, such as a key or option name: `Invalid 'extensions' value.`
+- Do not use contractions: write `must not` and `cannot`, not `mustn't` and `can't`.
+
+GraphQL descriptions and deprecation reasons are Markdown and keep their backticks.
+
 ### src/Fusion
 
 #### Execution nodes

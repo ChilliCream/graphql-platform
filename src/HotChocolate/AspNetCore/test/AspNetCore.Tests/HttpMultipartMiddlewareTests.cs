@@ -891,7 +891,7 @@ public sealed class HttpMultipartMiddlewareTests(TestServerFactory serverFactory
                   "message": "The multipart form could not be read.",
                   "extensions": {
                     "code": "HC0033",
-                    "underlyingError": "This form is being accessed with a failed antiforgery validation. Validate the `IAntiforgeryValidationFeature` on the request before reading from the form."
+                    "underlyingError": "This form is being accessed with a failed antiforgery validation. Validate the 'IAntiforgeryValidationFeature' on the request before reading from the form."
                   }
                 }
               ]
@@ -1192,7 +1192,7 @@ public sealed class HttpMultipartMiddlewareTests(TestServerFactory serverFactory
                 -------------------------->
                 Status Code: BadRequest
                 -------------------------->
-                {"errors":[{"message":"The variable paths must either all start with an operation index or all start with `variables`.","extensions":{"code":"HC0141"}}]}
+                {"errors":[{"message":"The variable paths must either all start with an operation index or all start with 'variables'.","extensions":{"code":"HC0141"}}]}
                 """);
     }
 
