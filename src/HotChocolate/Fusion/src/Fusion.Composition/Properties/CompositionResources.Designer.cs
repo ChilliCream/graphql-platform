@@ -1178,6 +1178,24 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The source &apos;{0}&apos; in schema &apos;{1}&apos; has the name of the source schema &apos;{2}&apos;. Source names and source schema names share one namespace in the source schema settings, so they must be unique..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSourceNamesSchema {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSourceNamesSchema", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The source &apos;{0}&apos; in schema &apos;{1}&apos; is also declared in schema &apos;{2}&apos;. Source names share one namespace in the source schema settings, so they must be unique..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSourceDeclaredInOtherSchema {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSourceDeclaredInOtherSchema", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The connector on &apos;{0}&apos; in schema &apos;{1}&apos; references the unknown source &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_ConnectorSourceUnknown {
