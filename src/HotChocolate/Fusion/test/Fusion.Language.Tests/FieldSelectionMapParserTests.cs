@@ -2249,13 +2249,19 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    [InlineData("a->f($args.x.{ a: b, .c })", "Expected a 'Name'-token, but found a 'Period'-token.")]
-    [InlineData("a->f($args.x.{ a: $args.y, <T>.b })", "Expected a 'Name'-token, but found a 'LeftAngleBracket'-token.")]
+    [InlineData(
+        "a->f($args.x.{ a: b, .c })",
+        "Expected a 'Name'-token, but found a 'Period'-token.")]
+    [InlineData(
+        "a->f($args.x.{ a: $args.y, <T>.b })",
+        "Expected a 'Name'-token, but found a 'LeftAngleBracket'-token.")]
     [InlineData("a->f([1,, 2])", "Unexpected token: 'Comma'.")]
     [InlineData("a->f({ a: 1,, b: 2 })", "Expected a 'Name'-token, but found a 'Comma'-token.")]
     [InlineData("a->f([x => x.b, .c])", "Unexpected token: 'Period'.")]
     [InlineData("a->f([x => x., c])", "Expected a 'Name'-token, but found a 'Comma'-token.")]
-    [InlineData("a->f({ a: x => x.b, ->g() })", "Expected a 'Name'-token, but found a 'Arrow'-token.")]
+    [InlineData(
+        "a->f({ a: x => x.b, ->g() })",
+        "Expected a 'Name'-token, but found a 'Arrow'-token.")]
     public void Parse_Should_ThrowSyntaxException_When_CommaPrecedesContinuationInNestedArgument(
         string sourceText,
         string expectedMessage)
@@ -2478,17 +2484,23 @@ public sealed class FieldSelectionMapParserTests
     [Theory]
     [InlineData("{ 'sold-to' }", "Expected a 'Colon'-token, but found a 'RightBrace'-token.")]
     [InlineData("{ 'a', b }", "Expected a 'Colon'-token, but found a 'Name'-token.")]
-    [InlineData("{ 'a'(x: 1): b }", "Expected a 'Colon'-token, but found a 'LeftParenthesis'-token.")]
+    [InlineData(
+        "{ 'a'(x: 1): b }",
+        "Expected a 'Colon'-token, but found a 'LeftParenthesis'-token.")]
     [InlineData("''", "A quoted key cannot be empty.")]
     [InlineData("a.\"\"", "A quoted key cannot be empty.")]
     [InlineData("{ '': a }", "A quoted key cannot be empty.")]
     [InlineData("'a'(x: 1)", "Expected a 'EndOfFile'-token, but found a 'LeftParenthesis'-token.")]
-    [InlineData("a.'b'(x: 1)", "Expected a 'EndOfFile'-token, but found a 'LeftParenthesis'-token.")]
+    [InlineData(
+        "a.'b'(x: 1)",
+        "Expected a 'EndOfFile'-token, but found a 'LeftParenthesis'-token.")]
     [InlineData("'a'<T>.b", "Expected a 'EndOfFile'-token, but found a 'LeftAngleBracket'-token.")]
     [InlineData("$'a'.b", "Expected a 'Name'-token, but found a 'StringValue'-token.")]
     [InlineData("<'T'>.a", "Expected a 'Name'-token, but found a 'StringValue'-token.")]
     [InlineData("a->'b'()", "Expected a 'Name'-token, but found a 'StringValue'-token.")]
-    [InlineData("a.\"\"\"b\"\"\"", "Expected a 'Name'-token, but found a 'BlockStringValue'-token.")]
+    [InlineData(
+        "a.\"\"\"b\"\"\"",
+        "Expected a 'Name'-token, but found a 'BlockStringValue'-token.")]
     [InlineData("'a'.", "Expected a 'Name'-token, but found a 'EndOfFile'-token.")]
     [InlineData("a.'b", "Unterminated string value.")]
     [InlineData("a.'b\\q'", "Invalid character escape sequence: '\\q'.")]
