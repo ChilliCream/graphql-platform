@@ -30,7 +30,7 @@ export const WithPlayLabel: Story = {
 };
 
 /**
- * An invalid id renders the broken-media fallback instead of a player.
+ * An invalid ID renders the broken-media fallback instead of a player.
  */
 export const Broken: Story = {
   args: {

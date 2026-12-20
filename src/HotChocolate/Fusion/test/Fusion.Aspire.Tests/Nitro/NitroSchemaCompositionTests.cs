@@ -648,8 +648,8 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
         // assert
         DescribeEntries(harness, LogLevel.Warning).MatchInlineSnapshot(
             """
-            The resource products selects the Nitro api QXBpCnByb2R1Y3Rz, but no Nitro stage is configured. Call AddNitroComposition(stage: ...) on the distributed application builder so the api id takes effect.
-            The resource gateway selects the Nitro api QXBpCmdhdGV3YXk, but no Nitro stage is configured. Call AddNitroComposition(stage: ...) on the distributed application builder so the api id takes effect.
+            The resource products selects the Nitro api QXBpCnByb2R1Y3Rz, but no Nitro stage is configured. Call AddNitroComposition(stage: ...) on the distributed application builder so the api ID takes effect.
+            The resource gateway selects the Nitro api QXBpCmdhdGV3YXk, but no Nitro stage is configured. Call AddNitroComposition(stage: ...) on the distributed application builder so the api ID takes effect.
             """);
     }
 

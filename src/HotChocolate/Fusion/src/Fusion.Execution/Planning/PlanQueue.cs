@@ -869,7 +869,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 continue;
             }
 
-            // If we have multiple id lookups in a single schema,
+            // If we have multiple ID lookups in a single schema,
             // we try to choose one that returns the desired type directly
             // and not an abstract type.
             var byIdLookup = SelectNodeBranchLookup(schema, type, schemaName);
@@ -907,8 +907,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         }
 
         // It could be that we didn't find a suitable source schema for the requested selections
-        // that also has a by id resolver.
-        // In this case we enqueue the best matching by id lookup of any source schema.
+        // that also has a by ID resolver.
+        // In this case we enqueue the best matching by ID lookup of any source schema.
         if (!hasEnqueuedLookup)
         {
             Lookup? byIdLookup;

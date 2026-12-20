@@ -108,7 +108,7 @@ public sealed class NitroApiLookupClientTests : IAsyncLifetime
         // assert
         Assert.Equal(NitroApiLookupStatus.Failed, result.Status);
         Assert.Equal(
-            "The Nitro api lookup for the api id api-1 returned errors: "
+            "The Nitro api lookup for the api ID api-1 returned errors: "
             + """[{"message":"The current user is not authorized."}]""",
             Assert.Single(logger.Collector.GetSnapshot()).Message);
     }

@@ -30,7 +30,7 @@ internal sealed class NitroSeedProvider
     /// The cache of the last known good fusion configurations.
     /// </param>
     /// <param name="apiLookupClient">
-    /// The client that resolves an api by its id to word a failed download.
+    /// The client that resolves an api by its ID to word a failed download.
     /// </param>
     public NitroSeedProvider(
         NitroFusionConfigurationDownloader downloader,
@@ -53,7 +53,7 @@ internal sealed class NitroSeedProvider
     /// The connection to the Nitro API.
     /// </param>
     /// <param name="apiId">
-    /// The id of the api that carries the fusion configuration.
+    /// The ID of the api that carries the fusion configuration.
     /// </param>
     /// <param name="stage">
     /// The name of the stage whose fusion configuration is used.
@@ -219,14 +219,14 @@ internal sealed class NitroSeedProvider
                 return lookup.Status switch
                 {
                     NitroApiLookupStatus.Found =>
-                        $"The api '{lookup.Name}' with the id '{apiId}' has no fusion "
+                        $"The api '{lookup.Name}' with the ID '{apiId}' has no fusion "
                         + $"configuration for the stage '{stage}' in Nitro.",
                     NitroApiLookupStatus.NotFound =>
-                        $"Nitro at '{connection.ApiUrl}' knows no api with the id '{apiId}'. "
-                        + "Check the api id that is passed to WithNitroApiId.",
+                        $"Nitro at '{connection.ApiUrl}' knows no api with the ID '{apiId}'. "
+                        + "Check the api ID that is passed to WithNitroApiId.",
                     _ =>
                         $"Nitro at '{connection.ApiUrl}' returned no fusion configuration for the "
-                        + $"api id '{apiId}' and the stage '{stage}'."
+                        + $"api ID '{apiId}' and the stage '{stage}'."
                 };
 
             case NitroDownloadStatus.TransientExhausted:

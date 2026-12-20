@@ -42,7 +42,7 @@ internal static class NitroOperationDocuments
 #endif
 
     /// <summary>
-    /// The operation name of the document that resolves the name of an api by its id.
+    /// The operation name of the document that resolves the name of an api by its ID.
     /// </summary>
     public const string ResolveApiNameOperationName = "ResolveNitroApiName";
     public const string ValidateSchemaOperationName = "ValidateNitroSchema";
@@ -53,7 +53,7 @@ internal static class NitroOperationDocuments
 
 #if NITRO_PERSISTED_OPERATIONS
     /// <summary>
-    /// Gets the persisted operation id of the document that resolves the name of an api by its id.
+    /// Gets the persisted operation ID of the document that resolves the name of an api by its ID.
     /// </summary>
     public static string GetResolveApiNameOperationId()
         => s_resolveApiNameHash ??= ReadDocument(ResolveApiNameHashFile).Trim();
@@ -75,7 +75,7 @@ internal static class NitroOperationDocuments
             ReadDocument(GetCompositionSettingsHashFile).Trim();
 #else
     /// <summary>
-    /// Gets the document that resolves the name of an api by its id.
+    /// Gets the document that resolves the name of an api by its ID.
     /// </summary>
     public static string GetResolveApiNameDocument()
         => s_resolveApiName ??= ReadDocument(ResolveApiNameFile);

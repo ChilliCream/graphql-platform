@@ -79,7 +79,7 @@ internal static class NitroApiUrl
     /// The normalized Nitro API base URL.
     /// </param>
     /// <param name="apiId">
-    /// The id of the Nitro api that carries the fusion configuration.
+    /// The ID of the Nitro api that carries the fusion configuration.
     /// </param>
     /// <param name="stage">
     /// The name of the stage whose fusion configuration is downloaded.

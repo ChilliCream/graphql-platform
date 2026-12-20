@@ -59,7 +59,7 @@ public sealed class NodeIdSerializerTests
 
         // assert
         var error = Assert.Single(exception.Errors);
-        Assert.Equal("Unable to decode the id string.", error.Message);
+        Assert.Equal("Unable to decode the ID string.", error.Message);
     }
 
     [Fact]

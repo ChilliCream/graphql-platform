@@ -14,7 +14,7 @@ public static class CommandLineApplicationExtensions
 
         var clientId = app.Option(
             "--clientId",
-            "The client id.",
+            "The client ID.",
             CommandOptionType.SingleValue,
             c => c.ShortName = null);
 

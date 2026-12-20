@@ -369,7 +369,7 @@ Type: '{0}'</value>
     <value>Unable to encode data.</value>
   </data>
   <data name="IdSerializer_UnableToDecode" xml:space="preserve">
-    <value>Unable to decode the id string.</value>
+    <value>Unable to decode the ID string.</value>
   </data>
   <data name="SchemaBuilder_Convention_NotSupported" xml:space="preserve">
     <value>The specified convention type is not supported.</value>
@@ -664,7 +664,7 @@ Type: '{0}'</value>
     <value>There are two conventions registered for '{0}' in scope '{1}'. Only one convention is allowed. Use convention extensions if additional configuration is needed. Colliding conventions are '{2}' and '{3}'</value>
   </data>
   <data name="ThrowHelper_NodeAttribute_IdFieldNotFound" xml:space="preserve">
-    <value>The specified id field '{0}' does not exist on '{1}'.</value>
+    <value>The specified ID field '{0}' does not exist on '{1}'.</value>
   </data>
   <data name="ThrowHelper_TypeCompletionContext_UnableToResolveType" xml:space="preserve">
     <value>Unable to resolve type reference '{0}'.</value>
@@ -760,7 +760,7 @@ Type: '{0}'</value>
     <value>The node resolver '{0}' must return an object type.</value>
   </data>
   <data name="ErrorHelper_NodeResolver_NodeTypeHasNoId" xml:space="preserve">
-    <value>The type '{0}' implementing the node interface must expose an id field.</value>
+    <value>The type '{0}' implementing the node interface must expose an 'id' field.</value>
   </data>
   <data name="ThrowHelper_InvalidInputFieldNames_Single" xml:space="preserve">
     <value>The field '{0}' does not exist on the type '{1}'.</value>

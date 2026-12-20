@@ -7,7 +7,7 @@ namespace ChilliCream.Nitro.CommandLine.Services.Workspace;
 internal interface IAgentDeliveryLedger
 {
     /// <summary>
-    /// Returns input message ids with reservations across any channel for
+    /// Returns input message IDs with reservations across any channel for
     /// <paramref name="agent"/>, preserving input order. Empty input returns an empty result.
     /// </summary>
     Task<IReadOnlyList<string>> FindDeliveredAsync(

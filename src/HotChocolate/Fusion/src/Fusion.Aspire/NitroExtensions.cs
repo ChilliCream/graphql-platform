@@ -143,21 +143,21 @@ public static class NitroExtensions
     }
 
     /// <summary>
-    /// Selects the Nitro api that carries the fusion configuration of a gateway. The api id is the
-    /// id that the Nitro dashboard and the Nitro CLI report for the api. Calling this method again
-    /// replaces the previously configured api id.
+    /// Selects the Nitro api that carries the fusion configuration of a gateway. The api ID is the
+    /// ID that the Nitro dashboard and the Nitro CLI report for the api. Calling this method again
+    /// replaces the previously configured api ID.
     /// </summary>
     /// <param name="builder">
     /// The resource builder of a gateway.
     /// </param>
     /// <param name="apiId">
-    /// The id of the Nitro api.
+    /// The ID of the Nitro api.
     /// </param>
     /// <returns>
     /// The resource builder for chaining.
     /// </returns>
     /// <remarks>
-    /// The api id only takes effect on a resource whose schema is composed and only when the
+    /// The api ID only takes effect on a resource whose schema is composed and only when the
     /// distributed application composes against a Nitro stage.
     /// </remarks>
     [AspireExport]

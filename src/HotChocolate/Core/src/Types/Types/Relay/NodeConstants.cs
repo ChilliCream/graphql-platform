@@ -16,12 +16,12 @@ internal static class NodeConstants
     public const string Nodes = "nodes";
 
     /// <summary>
-    /// The node field's id argument name
+    /// The node field's <c>id</c> argument name
     /// </summary>
     public const string Id = "id";
 
     /// <summary>
-    /// The node fields` id argument name
+    /// The nodes field's <c>ids</c> argument name
     /// </summary>
     public const string Ids = "ids";
 }

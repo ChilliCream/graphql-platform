@@ -44,7 +44,7 @@ internal sealed class CostAnalyzerMiddleware(
             return;
         }
 
-        // Cost analysis runs before the operation cache, so the operation id may not be set yet.
+        // Cost analysis runs before the operation cache, so the operation ID may not be set yet.
         var operationId = context.GetOperationId();
 
         ImmutableArray<CostMetrics> costMetrics;

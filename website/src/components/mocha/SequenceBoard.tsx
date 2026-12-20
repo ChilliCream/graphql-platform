@@ -47,7 +47,7 @@ interface LifeRow {
 export type SeqRow = MessageRow | NoteRow | LifeRow;
 
 interface SequenceBoardProps {
-  /** Prefix for the SVG ids, unique on the page. */
+  /** Prefix for the SVG IDs, unique on the page. */
   readonly id: string;
   readonly participants: readonly string[];
   /** The rows that have happened, oldest first; the last one is current. */

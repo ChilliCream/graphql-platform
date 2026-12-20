@@ -104,7 +104,7 @@ internal sealed class AgentDatabase
 
         await connection.ExecuteAsync(TakeoverLedgerSchema.Create, transaction: transaction);
 
-        // Imports legacy markdown entries whose ids are absent from the database.
+        // Imports legacy markdown entries whose IDs are absent from the database.
         await MemoryMarkdownImport.ImportAsync(
             connection, transaction, workspaceDirectory, cancellationToken);
 

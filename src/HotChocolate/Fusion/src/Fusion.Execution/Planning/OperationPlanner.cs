@@ -229,8 +229,8 @@ public sealed partial class OperationPlanner
             // Interface fields whose ownership diverges across concrete types (for example after an
             // @override) are expanded into per-concrete inline fragments up front. This runs before
             // the defer split so deferred selections carry the expansion too, and before selection
-            // set indexing so the synthesized fragments receive stable ids like any query-authored
-            // fragment (the lookup requirement inlining later resolves ids against this operation).
+            // set indexing so the synthesized fragments receive stable IDs like any query-authored
+            // fragment (the lookup requirement inlining later resolves IDs against this operation).
             // The __typename injection for abstract selections runs after planning and naturally
             // covers the expanded fragments. The schema-level guard skips the walk entirely for the
             // common case where no interface field diverges.
@@ -836,7 +836,7 @@ public sealed partial class OperationPlanner
 
     /// <summary>
     /// Orders two complete plans of equal cost: fewer operation steps that survive the plan step
-    /// transforms first, then fewer operation steps, then step ids and schema names.
+    /// transforms first, then fewer operation steps, then step IDs and schema names.
     /// </summary>
     internal static int ComparePlansForTieBreak(
         PlanNode left,
@@ -1667,7 +1667,7 @@ public sealed partial class OperationPlanner
             return false;
         }
 
-        // A node field branch is entered with the client's id argument, so no parent selection
+        // A node field branch is entered with the client's `id` argument, so no parent selection
         // can be fetched again to provide the key.
         foreach (var planStep in steps)
         {
@@ -4099,7 +4099,7 @@ public sealed partial class OperationPlanner
         {
             throw new InvalidOperationException(
                 $"Selections '{selectionsToInline}' could not be inlined into selection set of type "
-                + $"'{selectionSetType.Name}', as no selection set with the id "
+                + $"'{selectionSetType.Name}', as no selection set with the ID "
                 + $"'{targetSelectionSetId}' was found.");
         }
 

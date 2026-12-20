@@ -50,7 +50,7 @@ internal sealed class NitroFusionConfigurationDownloader
     /// The connection to the Nitro API.
     /// </param>
     /// <param name="apiId">
-    /// The id of the api that carries the fusion configuration.
+    /// The ID of the api that carries the fusion configuration.
     /// </param>
     /// <param name="stage">
     /// The name of the stage whose fusion configuration is downloaded.

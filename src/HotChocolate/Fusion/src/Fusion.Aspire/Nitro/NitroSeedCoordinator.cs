@@ -195,7 +195,7 @@ internal sealed class NitroSeedCoordinator
     /// The name of the gateway resource.
     /// </param>
     /// <param name="apiId">
-    /// The id of the Nitro api that carries the fusion configuration of the gateway.
+    /// The ID of the Nitro api that carries the fusion configuration of the gateway.
     /// </param>
     /// <param name="logger">
     /// The logger of the gateway. It receives the resolved Nitro API URL, the credential source

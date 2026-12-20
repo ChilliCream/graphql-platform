@@ -5,8 +5,8 @@ using ChilliCream.Nitro.CommandLine.Tui.Widgets;
 namespace ChilliCream.Nitro.CommandLine.Tui.Board;
 
 /// <summary>
-/// Renders a board column's task table: a status glyph cell, type name, priority, id, and
-/// title columns. Narrow widths drop priority first, then type; id and title are never
+/// Renders a board column's task table: a status glyph cell, type name, priority, ID, and
+/// title columns. Narrow widths drop priority first, then type; ID and title are never
 /// dropped, with title taking whatever width remains and truncating with an ellipsis. Built
 /// on the shared <see cref="TableLayout"/> and <see cref="TableRenderer"/> table widget,
 /// reusing <see cref="TaskGlyphs"/> and <see cref="TaskBadge.PriorityStyle"/> for the cell
@@ -43,8 +43,8 @@ internal static class BoardTaskRow
     /// </summary>
     private static readonly string s_blankGlyph = new(' ', GlyphCellWidth);
 
-    // Priority drops first, then type; id has no drop priority so it is never dropped. Title
-    // is appended separately at render time, taking whatever width remains after id, type,
+    // Priority drops first, then type; ID has no drop priority so it is never dropped. Title
+    // is appended separately at render time, taking whatever width remains after ID, type,
     // and priority.
     private static readonly IReadOnlyList<TableColumnSpec> s_columns =
     [
@@ -54,7 +54,7 @@ internal static class BoardTaskRow
     ];
 
     /// <summary>
-    /// The column widths a set of rows agree on: type, priority, and id, each no narrower
+    /// The column widths a set of rows agree on: type, priority, and ID, each no narrower
     /// than its minimum width or its header title.
     /// </summary>
     public readonly record struct Widths(int Type, int Priority, int Id);
@@ -79,7 +79,7 @@ internal static class BoardTaskRow
     /// <summary>
     /// Builds the markup line for one task row. Columns are padded to <paramref name="widths"/>.
     /// When the full set of columns does not fit within <paramref name="maxWidth"/> display
-    /// columns, priority is dropped first, then type; id always remains, and title fills
+    /// columns, priority is dropped first, then type; ID always remains, and title fills
     /// whatever space is left, truncated with an ellipsis. A <paramref name="maxWidth"/> of 0
     /// or less produces an empty line.
     /// </summary>
@@ -181,8 +181,8 @@ internal static class BoardTaskRow
     }
 
     /// <summary>
-    /// Plans type, priority, and id against <paramref name="budget"/>, then appends a title
-    /// column sized to whatever width remains after the visible columns and their gutters. Id
+    /// Plans type, priority, and ID against <paramref name="budget"/>, then appends a title
+    /// column sized to whatever width remains after the visible columns and their gutters. ID
     /// is never dropped, so a gutter always separates it from the appended title column; that
     /// gutter is reserved up front so the drop decision leaves room for it.
     /// </summary>

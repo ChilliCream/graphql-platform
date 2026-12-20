@@ -3,8 +3,8 @@ using System.Security.Cryptography;
 namespace ChilliCream.Nitro.CommandLine.Services.Memory;
 
 /// <summary>
-/// Generates lowercase, 26-character memory ids from a millisecond timestamp and
-/// random data, or from a hash. Timestamp-based ids sort by their encoded timestamp.
+/// Generates lowercase, 26-character memory IDs from a millisecond timestamp and
+/// random data, or from a hash. Timestamp-based IDs sort by their encoded timestamp.
 /// </summary>
 internal static class MemoryId
 {
@@ -33,20 +33,20 @@ internal static class MemoryId
     }
 
     /// <summary>
-    /// Encodes the first 16 bytes of the hash as a lowercase memory id.
-    /// Identical bytes produce identical ids; fewer than 16 bytes are invalid.
+    /// Encodes the first 16 bytes of the hash as a lowercase memory ID.
+    /// Identical bytes produce identical IDs; fewer than 16 bytes are invalid.
     /// </summary>
     public static string FromHash(ReadOnlySpan<byte> hash) => Encode(hash[..16]);
 
     /// <summary>
-    /// Returns a syntactically valid memory id unchanged, or throws <see cref="ExitException"/>.
+    /// Returns a syntactically valid memory ID unchanged, or throws <see cref="ExitException"/>.
     /// </summary>
     public static string Require(string value)
-        => IsValid(value) ? value : throw new ExitException($"Invalid memory id '{value}'.");
+        => IsValid(value) ? value : throw new ExitException($"Invalid memory ID '{value}'.");
 
     /// <summary>
     /// True for exactly <see cref="Length"/> lowercase Crockford base32 characters.
-    /// Does not check whether the id exists.
+    /// Does not check whether the ID exists.
     /// </summary>
     public static bool IsValid(string value)
     {

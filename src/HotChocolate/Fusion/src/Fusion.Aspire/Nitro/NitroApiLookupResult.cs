@@ -1,7 +1,7 @@
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Describes the outcome of resolving a Nitro api by its id.
+/// Describes the outcome of resolving a Nitro api by its ID.
 /// </summary>
 internal enum NitroApiLookupStatus
 {
@@ -11,7 +11,7 @@ internal enum NitroApiLookupStatus
     Found,
 
     /// <summary>
-    /// Nitro knows no api with the requested id.
+    /// Nitro knows no api with the requested ID.
     /// </summary>
     NotFound,
 
@@ -22,7 +22,7 @@ internal enum NitroApiLookupStatus
 }
 
 /// <summary>
-/// The outcome of resolving a Nitro api by its id.
+/// The outcome of resolving a Nitro api by its ID.
 /// </summary>
 /// <param name="Status">
 /// Whether the api exists.

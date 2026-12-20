@@ -9,7 +9,7 @@ import {
 import { YouTubePlayButton } from "./YouTubePlayButton";
 
 type VideoFacadeProps = {
-  /** 11-character YouTube video id. */
+  /** 11-character YouTube video ID. */
   videoId: string;
   /** Visually hidden label for the play button. */
   playlabel?: string;

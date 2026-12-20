@@ -71,10 +71,10 @@ public sealed class OperationRequestBuilder : IFeatureProvider
     }
 
     /// <summary>
-    /// Sets the GraphQL operation document id.
+    /// Sets the GraphQL operation document ID.
     /// </summary>
     /// <param name="documentId">
-    /// The GraphQL operation document id.
+    /// The GraphQL operation document ID.
     /// </param>
     /// <returns>
     /// Returns this instance of <see cref="OperationRequestBuilder" /> for configuration chaining.

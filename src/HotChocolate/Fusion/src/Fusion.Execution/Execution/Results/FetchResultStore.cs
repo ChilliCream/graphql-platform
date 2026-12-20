@@ -1091,7 +1091,7 @@ AddErrors_Next:
 
     /// <summary>
     /// Resolves the row offsets of the collected leaf values in the selection set with the given
-    /// id, once per selection set and merge call. An offset of <c>-1</c> marks a leaf the selection
+    /// ID, once per selection set and merge call. An offset of <c>-1</c> marks a leaf the selection
     /// set does not select.
     /// </summary>
     /// <returns>

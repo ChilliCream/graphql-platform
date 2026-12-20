@@ -274,7 +274,7 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         // assert
         Assert.Equal(NitroSeedOutcome.NotFound, result.Outcome);
         Normalize(result.Message!).MatchInlineSnapshot(
-            "The api 'Demo Api' with the id 'QXBpCmc1YzhkY2Uz' has no fusion configuration for "
+            "The api 'Demo Api' with the ID 'QXBpCmc1YzhkY2Uz' has no fusion configuration for "
             + "the stage 'dev' in Nitro.");
     }
 
@@ -296,8 +296,8 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
 
         // assert
         Normalize(result.Message!).MatchInlineSnapshot(
-            "Nitro at 'https://nitro.test/' knows no api with the id 'QXBpCmc1YzhkY2Uz'. Check "
-            + "the api id that is passed to WithNitroApiId.");
+            "Nitro at 'https://nitro.test/' knows no api with the ID 'QXBpCmc1YzhkY2Uz'. Check "
+            + "the api ID that is passed to WithNitroApiId.");
     }
 
     [Fact]
@@ -322,10 +322,10 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         Assert.Contains(
             logger.Collector.GetSnapshot(),
             entry => entry.Message
-                == "The Nitro api lookup for the api id QXBpCmc1YzhkY2Uz failed with the status "
+                == "The Nitro api lookup for the api ID QXBpCmc1YzhkY2Uz failed with the status "
                 + "code 500.");
         Normalize(result.Message!).MatchInlineSnapshot(
-            "Nitro at 'https://nitro.test/' returned no fusion configuration for the api id "
+            "Nitro at 'https://nitro.test/' returned no fusion configuration for the api ID "
             + "'QXBpCmc1YzhkY2Uz' and the stage 'dev'.");
     }
 

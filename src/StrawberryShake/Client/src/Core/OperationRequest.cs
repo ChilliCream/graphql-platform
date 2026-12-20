@@ -36,7 +36,7 @@ public sealed class OperationRequest : IEquatable<OperationRequest>
     /// <summary>
     /// Creates a new instance of <see cref="OperationRequest"/>.
     /// </summary>
-    /// <param name="id">The optional request id.</param>
+    /// <param name="id">The optional request ID.</param>
     /// <param name="name">The operation name.</param>
     /// <param name="document">The GraphQL query document containing this operation.</param>
     /// <param name="variables">The request variable values.</param>
@@ -61,7 +61,7 @@ public sealed class OperationRequest : IEquatable<OperationRequest>
     /// <summary>
     /// Deconstructs <see cref="OperationRequest"/>.
     /// </summary>
-    /// <param name="id">The optional request id.</param>
+    /// <param name="id">The optional request ID.</param>
     /// <param name="name">The operation name.</param>
     /// <param name="document">The GraphQL query document containing this operation.</param>
     /// <param name="variables">The request variable values.</param>
@@ -90,7 +90,7 @@ public sealed class OperationRequest : IEquatable<OperationRequest>
     }
 
     /// <summary>
-    /// Gets the optional request id.
+    /// Gets the optional request ID.
     /// </summary>
     public string? Id { get; }
 

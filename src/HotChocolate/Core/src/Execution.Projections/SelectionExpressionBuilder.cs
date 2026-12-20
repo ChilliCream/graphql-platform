@@ -562,7 +562,7 @@ internal sealed class SelectionExpressionBuilder
     {
         // if we could not collect anything it means that either all fields
         // are skipped or that __typename is the only field that is selected.
-        // in this case we will try to select the id field or if that does
+        // in this case we will try to select the `id` field or if that does
         // not exist we will look for a leaf field that we can select.
         if (selectionType.Fields.TryGetField("id", out var idField)
             && idField.Member is PropertyInfo idProperty)
@@ -571,7 +571,7 @@ internal sealed class SelectionExpressionBuilder
         }
         else
         {
-            // if id does not exist we will try to select any leaf field from the type.
+            // if `id` does not exist we will try to select any leaf field from the type.
             var anyProperty = selectionType.Fields.FirstOrDefault(t => t.Type.IsLeafType() && t.Member is PropertyInfo);
 
             if (anyProperty?.Member is PropertyInfo anyPropertyInfo)

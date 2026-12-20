@@ -18,7 +18,7 @@ internal sealed class NitroSeedKey
     /// The normalized Nitro API base URL.
     /// </param>
     /// <param name="apiId">
-    /// The id of the api that carries the fusion configuration.
+    /// The ID of the api that carries the fusion configuration.
     /// </param>
     /// <param name="stage">
     /// The name of the stage the fusion configuration was downloaded for.
@@ -41,7 +41,7 @@ internal sealed class NitroSeedKey
     public Uri ApiUrl { get; }
 
     /// <summary>
-    /// Gets the id of the api that carries the fusion configuration.
+    /// Gets the ID of the api that carries the fusion configuration.
     /// </summary>
     public string ApiId { get; }
 

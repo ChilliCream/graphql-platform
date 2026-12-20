@@ -53,7 +53,7 @@ internal static class IncrementalRfc1ResultFormatAdapter
                 if (!pending.TryGetValue(item.Id, out var pendingResult))
                 {
                     throw new InvalidOperationException(
-                        $"Received incremental result for unannounced id '{item.Id}'.");
+                        $"Received incremental result for unannounced ID '{item.Id}'.");
                 }
 
                 if (item is IncrementalObjectResult objectResult)
@@ -138,7 +138,7 @@ internal static class IncrementalRfc1ResultFormatAdapter
                     if (!pending.TryGetValue(completed.Id, out var pendingResult))
                     {
                         throw new InvalidOperationException(
-                            $"Received completed result for unannounced id '{completed.Id}'.");
+                            $"Received completed result for unannounced ID '{completed.Id}'.");
                     }
 
                     (entries ??= []).Add(

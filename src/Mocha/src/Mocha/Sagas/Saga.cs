@@ -698,7 +698,7 @@ internal static partial class Logs
     [LoggerMessage(LogLevel.Information, "Created saga state {SagaName} {SagaId}")]
     public static partial void CreatedSagaState(this ILogger logger, string sagaName, Guid sagaId);
 
-    [LoggerMessage(LogLevel.Information, "Loaded saga state for correlation id {SagaName} {CorrelationId}")]
+    [LoggerMessage(LogLevel.Information, "Loaded saga state for correlation ID {SagaName} {CorrelationId}")]
     public static partial void LoadedSagaStateForCorrelationId(
         this ILogger logger,
         string sagaName,
@@ -735,7 +735,7 @@ internal static partial class Logs
 
     [LoggerMessage(
         LogLevel.Warning,
-        "No instance of saga {SagaName} exists for correlation id {CorrelationId}. The event {Event} faults.")]
+        "No instance of saga {SagaName} exists for correlation ID {CorrelationId}. The event {Event} faults.")]
     public static partial void SagaInstanceNotFound(
         this ILogger logger,
         string sagaName,
@@ -744,7 +744,7 @@ internal static partial class Logs
 
     [LoggerMessage(
         LogLevel.Information,
-        "No instance of saga {SagaName} exists for correlation id {CorrelationId}. The event {Event} is ignored.")]
+        "No instance of saga {SagaName} exists for correlation ID {CorrelationId}. The event {Event} is ignored.")]
     public static partial void IgnoredEventForMissingInstance(
         this ILogger logger,
         string sagaName,
@@ -753,7 +753,7 @@ internal static partial class Logs
 
     [LoggerMessage(
         LogLevel.Debug,
-        "No instance of saga {SagaName} exists for correlation id {CorrelationId}. "
+        "No instance of saga {SagaName} exists for correlation ID {CorrelationId}. "
             + "The event {Event} is ignored because its saga-id header can belong to another saga.")]
     public static partial void IgnoredHeaderCorrelatedEventForMissingInstance(
         this ILogger logger,
@@ -763,7 +763,7 @@ internal static partial class Logs
 
     [LoggerMessage(
         LogLevel.Debug,
-        "No instance of saga {SagaName} exists for correlation id {CorrelationId}. "
+        "No instance of saga {SagaName} exists for correlation ID {CorrelationId}. "
             + "The timeout is ignored because the saga already completed.")]
     public static partial void IgnoredTimeoutForMissingInstance(
         this ILogger logger,

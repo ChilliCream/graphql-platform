@@ -176,7 +176,7 @@ internal class SchemaComposition(
     }
 
     /// <summary>
-    /// Reports the configurations that cannot take effect: an api id without Nitro, and Nitro
+    /// Reports the configurations that cannot take effect: an api ID without Nitro, and Nitro
     /// without a gateway that selects a fusion configuration.
     /// </summary>
     internal void ReportNitroConfigurationDiagnostics(
@@ -197,7 +197,7 @@ internal class SchemaComposition(
                 CreateGatewayLogger(resource).LogWarning(
                     "The resource {ResourceName} selects the Nitro api {ApiId}, but no Nitro "
                     + "stage is configured. Call AddNitroComposition(stage: ...) on the "
-                    + "distributed application builder so the api id takes effect.",
+                    + "distributed application builder so the api ID takes effect.",
                     resource.Name,
                     apiId);
             }

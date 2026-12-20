@@ -70,7 +70,7 @@
     <value>Could not get the protocol from socket '{0}'. The socket is in an invalid state</value>
   </data>
   <data name="SessionManager_OperationWasAlreadyRegistered" xml:space="preserve">
-    <value>Operation with id '{0}' was already registered on the operation manager</value>
+    <value>Operation with ID '{0}' was already registered on the operation manager</value>
   </data>
   <data name="SocketClientPool_ClientNotFromPool" xml:space="preserve">
     <value>The specified client does not belong to this pool.</value>
@@ -106,7 +106,7 @@
     <value>Error parsing a server error.</value>
   </data>
   <data name="EntityStore_InvalidEntityId" xml:space="preserve">
-    <value>Invalid entity id.</value>
+    <value>Invalid entity ID.</value>
   </data>
   <data name="StoreAccessor_GetOperationRequestFactory_InvalidResultType" xml:space="preserve">
     <value>The specified result type is invalid.</value>
