@@ -19,7 +19,7 @@ internal enum NitroDownloadStatus
     Unauthorized,
 
     /// <summary>
-    /// Nitro has no fusion configuration for the requested api and stage. Not retried.
+    /// Nitro has no fusion configuration for the requested API and stage. Not retried.
     /// </summary>
     NotFound,
 

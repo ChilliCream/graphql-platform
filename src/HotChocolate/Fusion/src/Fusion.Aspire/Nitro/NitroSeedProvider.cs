@@ -30,7 +30,7 @@ internal sealed class NitroSeedProvider
     /// The cache of the last known good fusion configurations.
     /// </param>
     /// <param name="apiLookupClient">
-    /// The client that resolves an api by its ID to word a failed download.
+    /// The client that resolves an API by its ID to word a failed download.
     /// </param>
     public NitroSeedProvider(
         NitroFusionConfigurationDownloader downloader,
@@ -47,13 +47,13 @@ internal sealed class NitroSeedProvider
     }
 
     /// <summary>
-    /// Gets the fusion configuration of an api for a stage.
+    /// Gets the fusion configuration of an API for a stage.
     /// </summary>
     /// <param name="connection">
     /// The connection to the Nitro API.
     /// </param>
     /// <param name="apiId">
-    /// The ID of the api that carries the fusion configuration.
+    /// The ID of the API that carries the fusion configuration.
     /// </param>
     /// <param name="stage">
     /// The name of the stage whose fusion configuration is used.
@@ -119,7 +119,7 @@ internal sealed class NitroSeedProvider
                 if (promoted is not null)
                 {
                     logger.LogInformation(
-                        "Downloaded the fusion configuration for the api {ApiId} and the stage "
+                        "Downloaded the fusion configuration for the API {ApiId} and the stage "
                         + "{Stage} from {ApiUrl}.",
                         apiId,
                         stage,
@@ -134,7 +134,7 @@ internal sealed class NitroSeedProvider
 
                 return FallBack(
                     cached,
-                    $"The fusion configuration that was downloaded for the api '{apiId}' and the "
+                    $"The fusion configuration that was downloaded for the API '{apiId}' and the "
                     + $"stage '{stage}' from '{connection.ApiUrl}' is not a valid fusion archive.",
                     logger);
             }
@@ -219,23 +219,23 @@ internal sealed class NitroSeedProvider
                 return lookup.Status switch
                 {
                     NitroApiLookupStatus.Found =>
-                        $"The api '{lookup.Name}' with the ID '{apiId}' has no fusion "
+                        $"The API '{lookup.Name}' with the ID '{apiId}' has no fusion "
                         + $"configuration for the stage '{stage}' in Nitro.",
                     NitroApiLookupStatus.NotFound =>
-                        $"Nitro at '{connection.ApiUrl}' knows no api with the ID '{apiId}'. "
-                        + "Check the api ID that is passed to WithNitroApiId.",
+                        $"Nitro at '{connection.ApiUrl}' knows no API with the ID '{apiId}'. "
+                        + "Check the API ID that is passed to WithNitroApiId.",
                     _ =>
                         $"Nitro at '{connection.ApiUrl}' returned no fusion configuration for the "
-                        + $"api ID '{apiId}' and the stage '{stage}'."
+                        + $"API ID '{apiId}' and the stage '{stage}'."
                 };
 
             case NitroDownloadStatus.TransientExhausted:
-                return $"The fusion configuration for the api '{apiId}' and the stage '{stage}' "
+                return $"The fusion configuration for the API '{apiId}' and the stage '{stage}' "
                     + $"could not be downloaded from '{connection.ApiUrl}' after "
                     + $"{download.Attempts} attempts ({download.Message}).";
 
             default:
-                return $"The fusion configuration for the api '{apiId}' and the stage '{stage}' "
+                return $"The fusion configuration for the API '{apiId}' and the stage '{stage}' "
                     + $"could not be downloaded from '{connection.ApiUrl}' ({download.Message}).";
         }
     }

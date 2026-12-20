@@ -33,7 +33,7 @@ Kick off with GraphQL by understanding its fundamental concepts such as operatio
 
 **Module 2: Building a Database Driven Application**
 
-Explore how to build GraphQL apis using Entity Framework Core, with features like paging, filtering, sorting, and projections. The session will also cover some advanced concepts like field middlewares.
+Explore how to build GraphQL APIs using Entity Framework Core, with features like paging, filtering, sorting, and projections. The session will also cover some advanced concepts like field middlewares.
 
 **Module 3: Building APIs with Simple Layering**
 

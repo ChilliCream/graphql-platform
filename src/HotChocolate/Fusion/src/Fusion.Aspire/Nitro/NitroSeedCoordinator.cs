@@ -195,7 +195,7 @@ internal sealed class NitroSeedCoordinator
     /// The name of the gateway resource.
     /// </param>
     /// <param name="apiId">
-    /// The ID of the Nitro api that carries the fusion configuration of the gateway.
+    /// The ID of the Nitro API that carries the fusion configuration of the gateway.
     /// </param>
     /// <param name="logger">
     /// The logger of the gateway. It receives the resolved Nitro API URL, the credential source
@@ -240,7 +240,7 @@ internal sealed class NitroSeedCoordinator
             stageSettings = null;
             logger.LogWarning(
                 exception,
-                "The composition settings for the api {ApiId} and the stage {Stage} could not "
+                "The composition settings for the API {ApiId} and the stage {Stage} could not "
                 + "be fetched from Nitro. The settings in the cached fusion configuration will "
                 + "be used.",
                 apiId,
@@ -264,7 +264,7 @@ internal sealed class NitroSeedCoordinator
             isFresh = true;
 
             logger.LogInformation(
-                "The api {ApiId} has no fusion configuration for the stage {Stage} yet. "
+                "The API {ApiId} has no fusion configuration for the stage {Stage} yet. "
                 + "Composing from Nitro's initial composition settings.",
                 apiId,
                 Stage);

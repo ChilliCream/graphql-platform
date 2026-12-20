@@ -431,10 +431,10 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
             """
             Source schemas: orders, products, reviews
             Warnings:
-            Attempt 1 of 1 to download the fusion configuration for the api QXBpCmdhdGV3YXk and the stage production from https://nitro.test/api/v1/apis/QXBpCmdhdGV3YXk/fusion/configurations/latest/download?stage=production&format=far&fusionVersion=2.0.0 failed. Nitro returned the status code 503.
-            A fresh fusion configuration could NOT be fetched from Nitro. The fusion configuration for the api 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.). Falling back to the fusion configuration that was downloaded at 2026-07-29 12:00:00Z, which may be out of date.
+            Attempt 1 of 1 to download the fusion configuration for the API QXBpCmdhdGV3YXk and the stage production from https://nitro.test/api/v1/apis/QXBpCmdhdGV3YXk/fusion/configurations/latest/download?stage=production&format=far&fusionVersion=2.0.0 failed. Nitro returned the status code 503.
+            A fresh fusion configuration could NOT be fetched from Nitro. The fusion configuration for the API 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.). Falling back to the fusion configuration that was downloaded at 2026-07-29 12:00:00Z, which may be out of date.
             The source schema 'orders' does not specify a 'devUrl' for its HTTP transport. The composed configuration uses its 'url', which might not be reachable from the local development environment.
-            gateway composed against a fusion configuration that could NOT be refreshed. The configuration of the Nitro api QXBpCmdhdGV3YXk for the stage production was downloaded at 2026-07-29 12:00:00Z and may be out of date, run 'nitro login' when the sign-in expired. Source schemas from Nitro: orders (https://orders.example.com/graphql), reviews (https://reviews.dev.example.com/graphql).
+            gateway composed against a fusion configuration that could NOT be refreshed. The configuration of the Nitro API QXBpCmdhdGV3YXk for the stage production was downloaded at 2026-07-29 12:00:00Z and may be out of date, run 'nitro login' when the sign-in expired. Source schemas from Nitro: orders (https://orders.example.com/graphql), reviews (https://reviews.dev.example.com/graphql).
             """);
     }
 
@@ -469,7 +469,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
         Notifications: {string.Join(" | ", notifier.Messages)}
         """.MatchInlineSnapshot(
             """
-            Exception: The GraphQL schema composition for 'gateway' failed: The fusion configuration for the api 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.).
+            Exception: The GraphQL schema composition for 'gateway' failed: The fusion configuration for the API 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.).
             StopApplication calls: 0
             Gate count: 1
             Archive written: False
@@ -648,8 +648,8 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
         // assert
         DescribeEntries(harness, LogLevel.Warning).MatchInlineSnapshot(
             """
-            The resource products selects the Nitro api QXBpCnByb2R1Y3Rz, but no Nitro stage is configured. Call AddNitroComposition(stage: ...) on the distributed application builder so the api ID takes effect.
-            The resource gateway selects the Nitro api QXBpCmdhdGV3YXk, but no Nitro stage is configured. Call AddNitroComposition(stage: ...) on the distributed application builder so the api ID takes effect.
+            The resource products selects the Nitro API QXBpCnByb2R1Y3Rz, but no Nitro stage is configured. Call AddNitroComposition(stage: ...) on the distributed application builder so the API ID takes effect.
+            The resource gateway selects the Nitro API QXBpCmdhdGV3YXk, but no Nitro stage is configured. Call AddNitroComposition(stage: ...) on the distributed application builder so the API ID takes effect.
             """);
     }
 
@@ -665,7 +665,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
 
         // assert
         DescribeEntries(harness, LogLevel.Warning).MatchInlineSnapshot(
-            "Nitro is added for the stage production, but no composed schema selects a Nitro api. "
+            "Nitro is added for the stage production, but no composed schema selects a Nitro API. "
             + "Call WithNitroApiId on the gateway that composes against the fusion configuration "
             + "of Nitro.");
     }

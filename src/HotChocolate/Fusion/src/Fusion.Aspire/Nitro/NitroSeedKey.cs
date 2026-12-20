@@ -4,8 +4,8 @@ using System.Text;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Identifies a cached fusion configuration. A fusion configuration is identified by the Nitro
-/// API it was downloaded from, the api it belongs to, and the stage it was downloaded for.
+/// Identifies a cached fusion configuration. A fusion configuration is identified by the URL of the
+/// Nitro API it was downloaded from, the API it belongs to, and the stage it was downloaded for.
 /// </summary>
 internal sealed class NitroSeedKey
 {
@@ -18,7 +18,7 @@ internal sealed class NitroSeedKey
     /// The normalized Nitro API base URL.
     /// </param>
     /// <param name="apiId">
-    /// The ID of the api that carries the fusion configuration.
+    /// The ID of the API that carries the fusion configuration.
     /// </param>
     /// <param name="stage">
     /// The name of the stage the fusion configuration was downloaded for.
@@ -41,7 +41,7 @@ internal sealed class NitroSeedKey
     public Uri ApiUrl { get; }
 
     /// <summary>
-    /// Gets the ID of the api that carries the fusion configuration.
+    /// Gets the ID of the API that carries the fusion configuration.
     /// </summary>
     public string ApiId { get; }
 

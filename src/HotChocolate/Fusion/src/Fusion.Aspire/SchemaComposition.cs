@@ -176,7 +176,7 @@ internal class SchemaComposition(
     }
 
     /// <summary>
-    /// Reports the configurations that cannot take effect: an api ID without Nitro, and Nitro
+    /// Reports the configurations that cannot take effect: an API ID without Nitro, and Nitro
     /// without a gateway that selects a fusion configuration.
     /// </summary>
     internal void ReportNitroConfigurationDiagnostics(
@@ -195,9 +195,9 @@ internal class SchemaComposition(
                 }
 
                 CreateGatewayLogger(resource).LogWarning(
-                    "The resource {ResourceName} selects the Nitro api {ApiId}, but no Nitro "
+                    "The resource {ResourceName} selects the Nitro API {ApiId}, but no Nitro "
                     + "stage is configured. Call AddNitroComposition(stage: ...) on the "
-                    + "distributed application builder so the api ID takes effect.",
+                    + "distributed application builder so the API ID takes effect.",
                     resource.Name,
                     apiId);
             }
@@ -211,7 +211,7 @@ internal class SchemaComposition(
         }
 
         logger.LogWarning(
-            "Nitro is added for the stage {Stage}, but no composed schema selects a Nitro api. "
+            "Nitro is added for the stage {Stage}, but no composed schema selects a Nitro API. "
             + "Call WithNitroApiId on the gateway that composes against the fusion configuration "
             + "of Nitro.",
             coordinator.Stage);
@@ -308,7 +308,7 @@ internal class SchemaComposition(
 
     /// <summary>
     /// Waits until the source schema resources of the gateway are ready and, for a gateway that
-    /// selects a Nitro api, acquires the fusion configuration it composes against. The wait and
+    /// selects a Nitro API, acquires the fusion configuration it composes against. The wait and
     /// the download run at the same time, so their delays do not add up.
     /// </summary>
     /// <returns>
@@ -395,13 +395,13 @@ internal class SchemaComposition(
         {
             logger.LogDebug(
                 exception,
-                "The fusion configuration of the Nitro api {ApiId} could not be acquired for "
+                "The fusion configuration of the Nitro API {ApiId} could not be acquired for "
                 + "{ResourceName}.",
                 apiId,
                 compositionResource.Name);
 
             return NitroSeedAcquisition.Failed(
-                $"The fusion configuration of the Nitro api '{apiId}' for the stage "
+                $"The fusion configuration of the Nitro API '{apiId}' for the stage "
                 + $"'{coordinator.Stage}' could not be acquired: {exception.Message}");
         }
     }
@@ -1734,7 +1734,7 @@ internal class SchemaComposition(
         if (seed.IsFresh)
         {
             compositionLogger.LogInformation(
-                "{ResourceName} composed against the fusion configuration of the Nitro api "
+                "{ResourceName} composed against the fusion configuration of the Nitro API "
                 + "{ApiId} for the stage {Stage} that was downloaded at {DownloadedAt}. Source "
                 + "schemas from Nitro: {ExternalSourceSchemas}.",
                 gatewayName,
@@ -1747,7 +1747,7 @@ internal class SchemaComposition(
 
         compositionLogger.LogWarning(
             "{ResourceName} composed against a fusion configuration that could NOT be refreshed. "
-            + "The configuration of the Nitro api {ApiId} for the stage {Stage} was downloaded at "
+            + "The configuration of the Nitro API {ApiId} for the stage {Stage} was downloaded at "
             + "{DownloadedAt} and may be out of date, run 'nitro login' when the sign-in expired. "
             + "Source schemas from Nitro: {ExternalSourceSchemas}.",
             gatewayName,

@@ -7,7 +7,7 @@ using IOPath = System.IO.Path;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// The last known good fusion configuration per Nitro API, api and stage. The cache lets a
+/// The last known good fusion configuration per Nitro API URL, API, and stage. The cache lets a
 /// gateway start while Nitro cannot be reached.
 /// </summary>
 /// <remarks>
@@ -93,7 +93,7 @@ internal sealed class NitroSeedCache
             || !string.Equals(metadata.ApiId, key.ApiId, StringComparison.Ordinal)
             || !string.Equals(metadata.Stage, key.Stage, StringComparison.Ordinal))
         {
-            Discard(key, logger, "its metadata describes another api url, api or stage");
+            Discard(key, logger, "its metadata describes another API url, API or stage");
             return null;
         }
 
@@ -180,7 +180,7 @@ internal sealed class NitroSeedCache
         if (!await IsFusionArchiveAsync(tempFilePath, cancellationToken).ConfigureAwait(false))
         {
             logger.LogWarning(
-                "The fusion configuration that was downloaded for the api {ApiId} and the stage "
+                "The fusion configuration that was downloaded for the API {ApiId} and the stage "
                 + "{Stage} from {ApiUrl} is not a valid fusion archive and was discarded.",
                 key.ApiId,
                 key.Stage,
@@ -198,7 +198,7 @@ internal sealed class NitroSeedCache
         if (contentMarker is null)
         {
             logger.LogWarning(
-                "The fusion configuration that was downloaded for the api {ApiId} and the stage "
+                "The fusion configuration that was downloaded for the API {ApiId} and the stage "
                 + "{Stage} from {ApiUrl} could not be read and was discarded.",
                 key.ApiId,
                 key.Stage,
@@ -260,7 +260,7 @@ internal sealed class NitroSeedCache
     private void Discard(NitroSeedKey key, ILogger logger, string reason)
     {
         logger.LogWarning(
-            "The cached fusion configuration for the api {ApiId} and the stage {Stage} at "
+            "The cached fusion configuration for the API {ApiId} and the stage {Stage} at "
             + "{FilePath} was discarded because {Reason}.",
             key.ApiId,
             key.Stage,

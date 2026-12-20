@@ -65,7 +65,7 @@ internal sealed class NitroCompositionSettingsClient(GraphQLHttpClient client)
         if (node.ValueKind is JsonValueKind.Null)
         {
             throw new InvalidOperationException(
-                $"Nitro knows no api with the ID '{apiId}'. Check the api ID that is passed to "
+                $"Nitro knows no API with the ID '{apiId}'. Check the API ID that is passed to "
                 + "WithNitroApiId.");
         }
 
@@ -74,7 +74,7 @@ internal sealed class NitroCompositionSettingsClient(GraphQLHttpClient client)
             || stageElement.ValueKind is JsonValueKind.Null)
         {
             throw new InvalidOperationException(
-                $"The api with the ID '{apiId}' has no stage named '{stage}' in Nitro.");
+                $"The API with the ID '{apiId}' has no stage named '{stage}' in Nitro.");
         }
 
         if (stageElement.ValueKind is not JsonValueKind.Object

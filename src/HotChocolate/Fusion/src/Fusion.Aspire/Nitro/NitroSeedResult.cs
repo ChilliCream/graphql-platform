@@ -16,7 +16,7 @@ internal enum NitroSeedOutcome
     ServedFromCache,
 
     /// <summary>
-    /// Nitro has no fusion configuration for the requested api and stage yet.
+    /// Nitro has no fusion configuration for the requested API and stage yet.
     /// </summary>
     NotFound,
 

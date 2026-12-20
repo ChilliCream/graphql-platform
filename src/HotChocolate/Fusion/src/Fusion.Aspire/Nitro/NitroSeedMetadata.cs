@@ -12,7 +12,7 @@ internal sealed class NitroSeedMetadata
     public string ApiUrl { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets the ID of the api that carries the fusion configuration.
+    /// Gets the ID of the API that carries the fusion configuration.
     /// </summary>
     public string ApiId { get; init; } = string.Empty;
 

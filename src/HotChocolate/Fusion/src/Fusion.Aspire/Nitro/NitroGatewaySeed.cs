@@ -6,7 +6,7 @@ namespace HotChocolate.Fusion.Aspire.Nitro;
 /// written to.
 /// </summary>
 /// <param name="ApiId">
-/// The ID of the Nitro api the fusion configuration belongs to.
+/// The ID of the Nitro API the fusion configuration belongs to.
 /// </param>
 /// <param name="Stage">
 /// The name of the stage the fusion configuration was fetched for. The settings of the source
