@@ -55,10 +55,10 @@ internal sealed class ProvidedFieldsSyntaxWalker()
 
     protected override ISyntaxVisitorAction Enter(FunctionCallNode node, Context context)
     {
-        foreach (var (key, value) in ApolloMappingConverter.GetOrderedMergeContributions(node))
-        {
-            CollectField(key, value, context);
-        }
+        ApolloMappingConverter.ForEachOrderedMergeContribution(
+            node,
+            (Walker: this, Context: context),
+            static (key, value, state) => state.Walker.CollectField(key, value, state.Context));
 
         return Skip;
     }

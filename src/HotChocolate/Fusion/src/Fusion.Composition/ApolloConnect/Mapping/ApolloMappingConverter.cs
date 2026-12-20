@@ -364,31 +364,35 @@ internal sealed class ApolloMappingConverter(
     }
 
     /// <summary>
-    /// Gets the output keys that a call generated for an ordered object merge contributes, in
-    /// order, each with the selection that provides its value. A spread contributes the keys of
-    /// its hint without a selection.
+    /// Passes each output key that a call generated for an ordered object merge contributes, in
+    /// order, to <paramref name="contribute"/>, with the selection that provides its value. A
+    /// spread contributes the keys of its hint without a selection. Any other call contributes
+    /// nothing.
     /// </summary>
     /// <param name="call">
     /// The call to inspect, which may wrap the merge in a projection or a list.
     /// </param>
-    /// <returns>
-    /// The contributed keys, or an empty array when the call is not a generated ordered merge.
-    /// </returns>
-    public static ImmutableArray<(string Key, IValueSelectionNode? Value)>
-        GetOrderedMergeContributions(FunctionCallNode call)
+    /// <param name="state">
+    /// The state that is passed on to <paramref name="contribute"/>.
+    /// </param>
+    /// <param name="contribute">
+    /// Receives each contributed key, the selection of its value and the state.
+    /// </param>
+    public static void ForEachOrderedMergeContribution<TState>(
+        FunctionCallNode call,
+        TState state,
+        Action<string, IValueSelectionNode?, TState> contribute)
     {
         if (FindOrderedMerge(call) is not { } merge)
         {
-            return [];
+            return;
         }
-
-        var contributions = ImmutableArray.CreateBuilder<(string, IValueSelectionNode?)>();
 
         foreach (var argument in merge.Arguments)
         {
             if (argument is FunctionArgumentObjectNode { Fields: [var field] })
             {
-                contributions.Add((field.Name.Value, GetContributionSelection(field.Value)));
+                contribute(field.Name.Value, GetContributionSelection(field.Value), state);
             }
             else if (argument is FunctionArgumentListNode spread
                 && spread.Items is [IValueSelectionNode, LiteralValueSelectionNode hint]
@@ -397,12 +401,10 @@ internal sealed class ApolloMappingConverter(
             {
                 foreach (var key in keys.Items)
                 {
-                    contributions.Add((((StringValueNode)key).Value, null));
+                    contribute(((StringValueNode)key).Value, null, state);
                 }
             }
         }
-
-        return contributions.ToImmutable();
     }
 
     private static bool AreStrings(ListValueNode keys)
