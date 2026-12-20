@@ -1,7 +1,11 @@
+using System.Collections.Immutable;
+using HotChocolate.Fusion.Comparers;
 using HotChocolate.Fusion.Logging;
+using HotChocolate.Fusion.Mapping;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Language;
+using HotChocolate.Types.Mutable;
 using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Fusion.ApolloConnect;
@@ -582,6 +586,145 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal(
             "The baseURL of source 'api' can only use $config and $env. (line 1, column 21)",
             error.Message);
+    }
+
+    [Theory]
+    [InlineData(
+        "/user",
+        "id 'user-id': $.id",
+        "The Apollo mapping quoted output key ''user-id': $.id' is not supported yet."
+        + " (line 1, column 4)")]
+    [InlineData(
+        "/user",
+        "id ...$.a { '': $.b }",
+        "The Apollo mapping quoted output key ''': $.b' is not supported yet. (line 1, column 13)")]
+    [InlineData(
+        "/user",
+        "id: $.id->as(1)",
+        "The Apollo mapping as binding '->as(1)' is not supported yet. (line 1, column 9)")]
+    [InlineData(
+        "/{$.id->as(1)}",
+        "id",
+        "The Apollo mapping as binding '->as(1)' is not supported yet. (line 1, column 26)")]
+    public void Translate_Should_ReportInvalidMapping_When_ConverterDoesNotSupportConstruct(
+        string path,
+        string selection,
+        string message)
+    {
+        // arrange
+        var schema = $$"""
+            type Query {
+              user: User @connect(http: { GET: "https://example.com{{path}}" }, selection: "{{selection}}")
+            }
+            type User { id: ID }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
+        Assert.Equal("Query.user", error.Coordinate.ToString());
+        Assert.EndsWith(message, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectInternalFunction_When_OnlyAnotherDirectiveWasTranslated()
+    {
+        // arrange
+        const string route = """route: "https://example.com/{$(\"\")->fusion__apollo_template()}" """;
+        var log = new CompositionLog();
+        var schema = new SourceSchemaParser(
+            new SourceSchemaText(
+                "users",
+                $$"""
+                type Query {
+                  generated: String @http({{route}} selection: "value")
+                  authored: String @http({{route}} selection: "value")
+                }
+                """),
+            log).Parse().Value;
+        var translated = new TranslatedConnectDirectives();
+        translated.Add(schema.QueryType!.Fields["generated"].Directives["http"].Single(), null);
+        schema.Features.Set(translated);
+        var routerContext = new RouterContextComposer([schema], null, log).Compose().Value;
+
+        // act
+        SourceMappingValidation.Validate(schema, routerContext, connector: true, log);
+
+        // assert
+        Assert.Equal(
+            "'fusion__apollo_template()' is not allowed in route (users, Query.authored, 1:29): "
+            + "internal functions cannot be used in authored mappings.",
+            Assert.Single(log).Message);
+    }
+
+    [Fact]
+    public void Translate_Should_EmitHttpSource_When_OneSchemaExtensionLinksAndDeclaresSource()
+    {
+        // arrange
+        const string schema = """
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.10", import: ["@key"])
+              @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect", "@source"])
+              @source(name: "api", http: { baseURL: "https://example.com" })
+            type Query {
+              value: String @connect(source: "api", http: { GET: "/value" }, selection: "$")
+            }
+            """;
+
+        // act
+        var sources = PreprocessHttpSources(schema);
+
+        // assert
+        Assert.Equal(["@httpSource(name: \"api\", baseUrl: \"https://example.com\")"], sources);
+    }
+
+    [Fact]
+    public void Translate_Should_EmitHttpSource_When_SchemaHasNoRootType()
+    {
+        // arrange
+        const string schema = """
+            extend schema @source(name: "api", http: { baseURL: "https://example.com" })
+            type User
+              @key(fields: "id")
+              @connect(source: "api", http: { GET: "/users/{$this.id}" }, selection: "id name") {
+              id: ID!
+              name: String
+            }
+            """;
+
+        // act
+        var sources = PreprocessHttpSources(Links + schema);
+
+        // assert
+        Assert.Equal(["@httpSource(name: \"api\", baseUrl: \"https://example.com\")"], sources);
+    }
+
+    [Fact]
+    public void Translate_Should_NameEachHttpSourceAfterItsApolloSource_When_SourcesAreTranslated()
+    {
+        // arrange
+        const string schema = """
+            extend schema @source(name: "products", http: { baseURL: "https://example.com" })
+            extend schema @source(name: "reviews", http: { baseURL: "https://example.org" })
+            type Query {
+              product: String @connect(source: "products", http: { GET: "/p" }, selection: "$")
+              review: String @connect(source: "reviews", http: { GET: "/r" }, selection: "$")
+            }
+            """;
+
+        // act
+        var sources = PreprocessHttpSources(Links + schema);
+
+        // assert
+        Assert.Equal(
+            [
+                "@httpSource(name: \"products\", baseUrl: \"https://example.com\")",
+                "@httpSource(name: \"reviews\", baseUrl: \"https://example.org\")"
+            ],
+            sources);
     }
 
     [Theory]
@@ -1407,6 +1550,45 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     [Fact]
+    public void Translate_Should_RejectDefaultRequires_When_FederationLinkRenamesIt()
+    {
+        // arrange
+        const string schema = """
+            extend schema @link(
+              url: "https://specs.apollo.dev/federation/v2.10"
+              import: ["@key", "@external", { name: "@requires", as: "@needs" }]
+            )
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+            type Query {
+              product(id: ID!): Product @connect(
+                http: { GET: "https://example.com/products/{$args.id}" }
+                selection: "id"
+                entity: true
+              )
+            }
+            type Product @key(fields: "id") {
+              id: ID!
+              weight: Int @external
+              shipping: Int @requires(fields: "weight") @connect(
+                http: { GET: "https://example.com/shipping/{$this.id}/{$this.weight}" }
+                selection: "$"
+              )
+            }
+            """;
+
+        // act
+        var errors = ComposeErrors(schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("HCV0026", error.Code);
+        Assert.Equal(
+            "The directive '@requires' on 'Product.shipping' is not defined in the schema."
+            + " (Schema: 'users_Product_shipping_0')",
+            error.Message);
+    }
+
+    [Fact]
     public void Translate_Should_DropRequires_When_ParentConnectorProvidesRequiringField()
     {
         // arrange
@@ -1547,6 +1729,19 @@ public sealed class ConnectSchemaTranslatorTests
             log).Compose();
         Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
         return result.Value.ToString();
+    }
+
+    private static string[] PreprocessHttpSources(string sdl)
+    {
+        var log = new CompositionLog();
+        var schema = new SourceSchemaParser(new SourceSchemaText("users", sdl), log).Parse().Value;
+        var schemas = ImmutableSortedSet.Create(
+            new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
+        var result = new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
+        Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
+        return schema.Directives[WellKnownDirectiveNames.HttpSource]
+            .Select(directive => directive.ToString())
+            .ToArray();
     }
 
     private static LogEntry[] ComposeErrors(string schema)
