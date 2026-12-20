@@ -776,6 +776,95 @@ public sealed class ConnectSchemaTranslatorTests
             result.Value.ToString());
     }
 
+    [Theory]
+    [InlineData(
+        "fusion__tenant",
+        "input ShopContext @routerContext { "
+        + "fusion__tenant: String @fromEnvironmentVariable(name: \"T\") }")]
+    [InlineData(
+        "auth.fusion__x",
+        "input ShopContext @routerContext { auth: Auth } "
+        + "input Auth { fusion__x: String @fromEnvironmentVariable(name: \"T\") }")]
+    public void Compose_Should_KeepAuthoredContextRead_When_FusionNamedFieldSitsNextToApolloSchema(
+        string path,
+        string declaration)
+    {
+        // arrange
+        const string apollo = """
+            type Query {
+              user: User @connect(
+                http: {
+                  GET: "https://example.com/u"
+                  headers: [{ name: "a", value: "{$context.x}" }, { name: "e", value: "{$env.T}" }]
+                }
+                selection: "id"
+              )
+            }
+            type User { id: ID }
+            """;
+        var native = $$"""
+            type Query {
+              other: String @http(
+                route: "https://example.com/{$context.{{path}}}"
+                selection: "value"
+              )
+            }
+            {{declaration}}
+            """;
+        var log = new CompositionLog();
+
+        // act
+        var result = new SchemaComposer(
+            [new SourceSchemaText("users", Links + apollo), new SourceSchemaText("native", native)],
+            new SchemaComposerOptions { Merger = { AddFusionDefinitions = false } },
+            log).Compose();
+
+        // assert
+        Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
+        Assert.Equal(
+            $$"""
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: NATIVE_QUERY_OTHER_0)
+              @fusion__type(schema: USERS_QUERY_USER_0) {
+              other: String
+                @fusion__field(schema: NATIVE_QUERY_OTHER_0)
+                @fusion__http(
+                  schema: NATIVE_QUERY_OTHER_0
+                  method: "GET"
+                  route: "https://example.com/{$context.{{path}}}"
+                  selection: "value"
+                )
+              user: User
+                @fusion__field(schema: USERS_QUERY_USER_0)
+                @fusion__http(
+                  schema: USERS_QUERY_USER_0
+                  method: "GET"
+                  route: "https://example.com/u{$(\"\")->fusion__apollo_template()}"
+                  headers: [
+                    {
+                      name: "a"
+                      value: "{$context.fusion__context->fusion__apollo_prop(\"x\")->fusion__apollo_template()}"
+                    }
+                    {
+                      name: "e"
+                      value: "{$context.fusion__env_T->fusion__apollo_template()}"
+                    }
+                  ]
+                  selection: "{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\"id\") }"
+                )
+            }
+
+            type User @fusion__type(schema: USERS_QUERY_USER_0) {
+              id: ID @fusion__field(schema: USERS_QUERY_USER_0)
+            }
+            """,
+            result.Value.ToString());
+    }
+
     [Fact]
     public void Translate_Should_EmitHttpSource_When_OneSchemaExtensionLinksAndDeclaresSource()
     {
