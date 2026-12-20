@@ -19,7 +19,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="ArgumentOperandMustStartWithParameter" xml:space="preserve">
-    <value>An operand of a function call argument must start with a lambda parameter or `$`.</value>
+    <value>An operand of a function call argument must start with a lambda parameter or '$'.</value>
   </data>
   <data name="ArgumentsNotAllowedOnObjectFieldWithValue" xml:space="preserve">
     <value>Arguments are not allowed on an object field that selects an explicit value.</value>

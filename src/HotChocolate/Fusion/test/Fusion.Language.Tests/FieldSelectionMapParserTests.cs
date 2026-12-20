@@ -2335,10 +2335,18 @@ public sealed class FieldSelectionMapParserTests
 
     [Theory]
     [InlineData("a->f($args.x ?? 1)", "Unexpected token: 'IntValue'.")]
-    [InlineData("a->f($args.x ?? y)", "An operand of a function call argument must start with a lambda parameter or `$`.")]
-    [InlineData("a->f($args.x | y)", "An operand of a function call argument must start with a lambda parameter or `$`.")]
-    [InlineData("a->f($args.x ?? { b })", "An operand of a function call argument must start with a lambda parameter or `$`.")]
-    [InlineData("a->f(x => x.b ?? c)", "An operand of a function call argument must start with a lambda parameter or `$`.")]
+    [InlineData(
+        "a->f($args.x ?? y)",
+        "An operand of a function call argument must start with a lambda parameter or '$'.")]
+    [InlineData(
+        "a->f($args.x | y)",
+        "An operand of a function call argument must start with a lambda parameter or '$'.")]
+    [InlineData(
+        "a->f($args.x ?? { b })",
+        "An operand of a function call argument must start with a lambda parameter or '$'.")]
+    [InlineData(
+        "a->f(x => x.b ?? c)",
+        "An operand of a function call argument must start with a lambda parameter or '$'.")]
     [InlineData("a->f(x => x.b ?? [c])", "Unexpected token: 'LeftSquareBracket'.")]
     [InlineData("a->f($args.x ?? \"y\")", "Unexpected token: 'StringValue'.")]
     [InlineData("a->f($args.x ?? $args.y ?? 2)", "Unexpected token: 'IntValue'.")]

@@ -60,7 +60,7 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to An operand of a function call argument must start with a lambda parameter or `$`..
+        ///   Looks up a localized string similar to An operand of a function call argument must start with a lambda parameter or &apos;$&apos;..
         /// </summary>
         internal static string ArgumentOperandMustStartWithParameter {
             get {
