@@ -144,7 +144,10 @@ internal sealed class ApolloMappingConverter(
             item => GetOutputKey(item) is { } key && !IsGraphQLName(key));
         if (quoted is not null)
         {
-            throw NotSupported(quoted.Location, "quoted output key");
+            throw ThrowHelper.ConstructNotSupported(
+                quoted.Location,
+                "quoted output key",
+                GetOutputKey(quoted)!);
         }
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])

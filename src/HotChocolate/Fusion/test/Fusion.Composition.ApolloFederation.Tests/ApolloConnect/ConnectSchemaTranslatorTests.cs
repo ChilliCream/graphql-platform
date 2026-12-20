@@ -592,12 +592,11 @@ public sealed class ConnectSchemaTranslatorTests
     [InlineData(
         "/user",
         "id 'user-id': $.id",
-        "The Apollo mapping quoted output key ''user-id': $.id' is not supported yet."
-        + " (line 1, column 4)")]
+        "The Apollo mapping quoted output key 'user-id' is not supported yet. (line 1, column 4)")]
     [InlineData(
         "/user",
         "id ...$.a { '': $.b }",
-        "The Apollo mapping quoted output key ''': $.b' is not supported yet. (line 1, column 13)")]
+        "The Apollo mapping quoted output key '' is not supported yet. (line 1, column 13)")]
     [InlineData(
         "/user",
         "id: $.id->as(1)",
