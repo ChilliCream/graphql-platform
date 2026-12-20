@@ -7,6 +7,7 @@ namespace HotChocolate.Fusion.Types.Completion;
 
 internal sealed record ConnectorMetadata(
     ImmutableDictionary<string, ConnectorDefinition> Connectors,
+    ImmutableDictionary<string, SchemaCoordinate> Attachments,
     ImmutableDictionary<(string Origin, string Name), HttpSourceDefinition> HttpSources,
     RouterContextDefinition? RouterContext)
 {
@@ -15,6 +16,7 @@ internal sealed record ConnectorMetadata(
         ImmutableDictionary<string, SourceSchemaInfo> sourceSchemas)
     {
         var connectors = ImmutableDictionary.CreateBuilder<string, ConnectorDefinition>(StringComparer.Ordinal);
+        var attachments = ImmutableDictionary.CreateBuilder<string, SchemaCoordinate>(StringComparer.Ordinal);
         var httpSources = ImmutableDictionary.CreateBuilder<(string, string), HttpSourceDefinition>();
 
         foreach (var definition in document.Definitions)
@@ -39,7 +41,11 @@ internal sealed record ConnectorMetadata(
             }
         }
 
-        return new ConnectorMetadata(connectors.ToImmutable(), httpSources.ToImmutable(), ReadRouterContext(document));
+        return new ConnectorMetadata(
+            connectors.ToImmutable(),
+            attachments.ToImmutable(),
+            httpSources.ToImmutable(),
+            ReadRouterContext(document));
 
         void ReadHttpSources(IReadOnlyList<DirectiveNode> directives)
         {
@@ -98,14 +104,14 @@ internal sealed record ConnectorMetadata(
         {
             var name = connector.SourceSchema.Name;
 
-            if (!connectors.TryGetValue(name, out var existing))
+            if (connectors.TryAdd(name, connector))
             {
-                connector.SetAttachment(attachment);
-                connectors.Add(name, connector);
+                attachments.Add(name, attachment);
             }
-            else if (!existing.HasAmbiguousAttachment)
+            else
             {
-                existing.SetAttachment(null);
+                // A source declared more than once has no unique attachment.
+                attachments.Remove(name);
             }
         }
     }

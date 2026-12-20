@@ -31,11 +31,11 @@ public sealed class ConnectorAttachmentTests
             (GetConnector(moved, CreateSource).SourceSchema, GetConnector(moved, LabelSource).SourceSchema));
         Assert.Equal(
             (new SchemaCoordinate("UserMutation", "create"), new SchemaCoordinate("UserMutation", "label")),
-            (GetConnector(children, CreateSource).Attachment, GetConnector(children, LabelSource).Attachment));
+            (GetAttachment(children, CreateSource), GetAttachment(children, LabelSource)));
         Assert.Equal(
             (moveHttp ? new SchemaCoordinate("Mutation", "user") : new SchemaCoordinate("UserMutation", "create"),
                 moveMap ? new SchemaCoordinate("Mutation", "user") : new SchemaCoordinate("UserMutation", "label")),
-            (GetConnector(moved, CreateSource).Attachment, GetConnector(moved, LabelSource).Attachment));
+            (GetAttachment(moved, CreateSource), GetAttachment(moved, LabelSource)));
     }
 
     [Theory]
@@ -55,10 +55,10 @@ public sealed class ConnectorAttachmentTests
             """, StringComparison.Ordinal);
 
         // act
-        var connector = GetConnector(Compile(schemaText), "crm_lookup");
+        var attachment = GetAttachment(Compile(schemaText), "crm_lookup");
 
         // assert
-        Assert.Equal(new SchemaCoordinate("Result"), connector.Attachment);
+        Assert.Equal(new SchemaCoordinate("Result"), attachment);
     }
 
     [Theory]
@@ -78,13 +78,14 @@ public sealed class ConnectorAttachmentTests
             """;
 
         // act
-        var connector = GetConnector(Compile(schemaText), "crm_map");
+        var schema = Compile(schemaText);
+        var connector = GetConnector(schema, "crm_map");
+        var found = schema.TryGetConnectorAttachment("crm_map", out _);
 
         // assert
         var map = Assert.IsType<MapConnectorDefinition>(connector);
         Assert.Equal("first", map.Selection.Text);
-        Assert.True(map.HasAmbiguousAttachment);
-        Assert.Null(map.Attachment);
+        Assert.False(found);
     }
 
     [Fact]
@@ -161,5 +162,15 @@ public sealed class ConnectorAttachmentTests
     {
         schema.TryGetConnector(source, out var connector);
         return connector!;
+    }
+
+    private static SchemaCoordinate? GetAttachment(FusionSchemaDefinition schema, string source)
+    {
+        if (schema.TryGetConnectorAttachment(source, out var attachment))
+        {
+            return attachment;
+        }
+
+        return null;
     }
 }

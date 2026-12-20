@@ -183,6 +183,15 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
                 && _connectorMetadata.Connectors.TryGetValue(sourceSchema.Name, out connector));
 
     /// <summary>
+    /// Finds the type or field that uniquely declares the connector of a generated source schema,
+    /// by generated source schema name or enum key.
+    /// </summary>
+    internal bool TryGetConnectorAttachment(string sourceSchemaName, out SchemaCoordinate attachment)
+        => _connectorMetadata.Attachments.TryGetValue(sourceSchemaName, out attachment)
+            || (_sourceSchemaLookup.TryGetValue(sourceSchemaName, out var sourceSchema)
+                && _connectorMetadata.Attachments.TryGetValue(sourceSchema.Name, out attachment));
+
+    /// <summary>
     /// Gets a named HTTP source within an authored schema, or <see langword="null"/> if absent.
     /// </summary>
     public HttpSourceDefinition? GetHttpSource(string origin, string name)

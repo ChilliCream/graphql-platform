@@ -43,7 +43,9 @@ internal static class ReplicatedMutationGroupPartitioner
             return false;
         }
 
-        var owners = new Dictionary<string, ConnectorDefinition>(StringComparer.Ordinal);
+        var owners =
+            new Dictionary<string, (ConnectorDefinition Connector, SchemaCoordinate Attachment)>(
+                StringComparer.Ordinal);
         var attachments = new HashSet<SchemaCoordinate>();
         string? origin = null;
         foreach (var source in rootField.Sources)
@@ -55,7 +57,8 @@ internal static class ReplicatedMutationGroupPartitioner
                 || (origin is not null && origin != sourceOrigin)
                 || connector.SourceSchema.ConnectorKind
                     is not (ConnectorKindNames.Map or ConnectorKindNames.Http)
-                || connector.Attachment is not { MemberName: not null } attachment
+                || !schema.TryGetConnectorAttachment(source.SchemaName, out var attachment)
+                || attachment.MemberName is null
                 || attachment.Name == mutationType.Name
                 || !attachments.Add(attachment)
                 || !ReachesAttachment(groupType, source.SchemaName, attachment, []))
@@ -64,7 +67,7 @@ internal static class ReplicatedMutationGroupPartitioner
             }
 
             origin = sourceOrigin;
-            owners.Add(source.SchemaName, connector);
+            owners.Add(source.SchemaName, (connector, attachment));
         }
 
         if (!TryProject(children, groupType, rootField, out var projected) || projected.Count < 2)
@@ -116,8 +119,8 @@ internal static class ReplicatedMutationGroupPartitioner
                         if (definition.Sources.Count == 1
                             && definition.Sources.Members[0] is var source
                             && IsDirectOwner(source)
-                            && owners.TryGetValue(source.SchemaName, out var connector)
-                            && connector.Attachment
+                            && owners.TryGetValue(source.SchemaName, out var ownership)
+                            && ownership.Attachment
                                 == new SchemaCoordinate(type.Name, definition.Name)
                             && wrapper.Sources.ContainsSchema(source.SchemaName))
                         {
@@ -161,7 +164,7 @@ internal static class ReplicatedMutationGroupPartitioner
                     typenameOwner = owner;
                 }
 
-                if (owners[owner] is MapConnectorDefinition)
+                if (owners[owner].Connector is MapConnectorDefinition)
                 {
                     typenameOwner = owner;
                     break;
@@ -190,8 +193,8 @@ internal static class ReplicatedMutationGroupPartitioner
             {
                 if (!IsDirectOwner(source)
                     || !parent.Sources.ContainsSchema(source.SchemaName)
-                    || !owners.TryGetValue(source.SchemaName, out var connector)
-                    || connector.Attachment
+                    || !owners.TryGetValue(source.SchemaName, out var ownership)
+                    || ownership.Attachment
                         == new SchemaCoordinate(field.DeclaringType.Name, field.Name))
                 {
                     return false;
