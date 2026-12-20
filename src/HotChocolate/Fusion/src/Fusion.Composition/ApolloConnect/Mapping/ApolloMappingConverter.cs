@@ -1,8 +1,5 @@
 using System.Collections.Immutable;
-using System.Text;
 using HotChocolate.Fusion.Language;
-using HotChocolate.Fusion.Logging;
-using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.ApolloConnect.Mapping;
@@ -12,16 +9,14 @@ namespace HotChocolate.Fusion.ApolloConnect.Mapping;
 /// </summary>
 internal sealed class ApolloMappingConverter(
     string source,
-    ConnectVersion version,
-    IReadOnlyDictionary<string, IValueSelectionNode> bindings,
-    ICompositionLog log)
+    IReadOnlyDictionary<string, IValueSelectionNode> bindings)
 {
     private const string Prefix = "fusion__apollo_";
     private const string SpreadGuard = "spread_guard";
 
     // The public methods of the Apollo mapping language: the 41 names of
     // apollographql/router v2.19.2 (d6c2dd756e), ArrowMethod::is_public in
-    // apollo-federation/src/connectors/json_selection/methods.rs:280-330. The tag gates no method
+    // apollo-federation/src/connectors/json_selection/methods.rs:280-328. The tag gates no method
     // by connect version, so one set serves v0.1 to v0.4.
     private static readonly HashSet<string> s_methods =
     [
@@ -45,26 +40,23 @@ internal sealed class ApolloMappingConverter(
         ApolloMappingDocumentNode apolloAst,
         IReadOnlyDictionary<string, IValueSelectionNode> bindings,
         string source,
-        IType? targetType,
-        ICompositionLog log)
-        => ConvertCore(apolloAst, bindings, source, targetType, log, template: false);
+        IType? targetType)
+        => ConvertCore(apolloAst, bindings, source, targetType, template: false);
 
     public static string ConvertTemplateExpression(
         ApolloMappingDocumentNode apolloAst,
         IReadOnlyDictionary<string, IValueSelectionNode> bindings,
-        string source,
-        ICompositionLog log)
-        => ConvertCore(apolloAst, bindings, source, null, log, template: true);
+        string source)
+        => ConvertCore(apolloAst, bindings, source, null, template: true);
 
     private static string ConvertCore(
         ApolloMappingDocumentNode apolloAst,
         IReadOnlyDictionary<string, IValueSelectionNode> bindings,
         string source,
         IType? targetType,
-        ICompositionLog log,
         bool template)
     {
-        var converter = new ApolloMappingConverter(source, apolloAst.Version, bindings, log);
+        var converter = new ApolloMappingConverter(source, bindings);
         var scope = new Scope(null, ImmutableDictionary.Create<string, PathNode>());
         IValueSelectionNode result;
 
@@ -141,17 +133,18 @@ internal sealed class ApolloMappingConverter(
                     .ToImmutableArray());
 
             default:
-                return Encode(expression.Location, "expression");
+                throw NotSupported(expression.Location, "expression");
         }
     }
 
     private IValueSelectionNode ConvertObject(ApolloSelectionListNode selection, IType? type, Scope scope)
     {
         // Only the object assembled by this call can be ordered, not objects nested in its values.
-        if (TryConvertQuotedOutputKey(selection, out var encoded))
+        var quoted = selection.Items.FirstOrDefault(
+            item => GetOutputKey(item) is { } key && !IsGraphQLName(key));
+        if (quoted is not null)
         {
-            _lastObjectIsOrdered = false;
-            return encoded;
+            throw NotSupported(quoted.Location, "quoted output key");
         }
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
@@ -214,7 +207,7 @@ internal sealed class ApolloMappingConverter(
                 ApolloAliasedGroupNode group => Project(Root(), group.Selection, fieldType, scope),
                 ApolloAliasedValueNode aliased => ConvertExpression(aliased.Value, fieldType, scope),
                 ApolloPathSelectionNode field => ConvertPath(field.Path, fieldType, scope),
-                _ => Encode(member.Location, "object member")
+                _ => throw NotSupported(member.Location, "object member")
             };
             entries.Add((name, fieldValue, null));
             AddContribution(name, i, fieldValue);
@@ -480,7 +473,7 @@ internal sealed class ApolloMappingConverter(
                 scope,
                 allowRootList && headIsResult),
             IApolloExpressionNode literal => ConvertExpression(literal, null, scope),
-            _ => Encode(path.Location, "path head")
+            _ => throw NotSupported(path.Head.Location, "path head")
         };
 
         if (path.Head is ApolloVariableNode { Name: not null }
@@ -610,7 +603,7 @@ internal sealed class ApolloMappingConverter(
                 Selection: null
             })
         {
-            return Encode(path.Location, "invalid as binding");
+            throw NotSupported(method.Location, "as binding");
         }
 
         var local = NewParameter();
@@ -700,37 +693,13 @@ internal sealed class ApolloMappingConverter(
             [Lambda(NewParameter(), body)]);
     }
 
-    private bool TryConvertQuotedOutputKey(ApolloSelectionListNode selection, out IValueSelectionNode encoded)
-    {
-        if (selection.Items.Any(item => GetOutputKey(item) is { } name && !IsGraphQLName(name)))
-        {
-            encoded = Encode(selection.Location, "quoted output key");
-            return true;
-        }
-
-        encoded = null!;
-        return false;
-    }
-
-    private IValueSelectionNode Encode(ApolloMappingLocation location, string construct)
-    {
-        log.Write(new LogEntry
-        {
-            Code = "APOLLO_MAPPING_ENCODED",
-            Severity = LogSeverity.Warning,
-            Message = $"Apollo mapping uses an encoded fallback for {construct}."
-        });
-
-        var encoded = System.Convert.ToBase64String(Encoding.UTF8.GetBytes(source[location.Start..location.End]));
-        var versionText = version switch
-        {
-            ConnectVersion.V02 => "v0.2",
-            ConnectVersion.V03 => "v0.3",
-            _ => "v0.4"
-        };
-        return Call(new LiteralValueSelectionNode(new StringValueNode(encoded)), "encoded",
-            [new StringValueNode(versionText)]);
-    }
+    private ApolloMappingSyntaxException NotSupported(
+        ApolloMappingLocation location,
+        string construct)
+        => ThrowHelper.ConstructNotSupported(
+            location,
+            construct,
+            source[location.Start..location.End]);
 
     private static bool TryConvertLiteral(IApolloExpressionNode expression, out IValueNode value)
     {

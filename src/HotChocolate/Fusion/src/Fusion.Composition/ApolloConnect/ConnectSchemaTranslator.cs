@@ -18,7 +18,7 @@ internal sealed class ConnectSchemaTranslator(
     ConnectVersion version,
     ICompositionLog log)
 {
-    private readonly ConnectDirectiveTranslator _directives = new(schema, version, log);
+    private readonly ConnectDirectiveTranslator _directives = new(schema, version);
     private readonly ConnectRouterContext _context = new(schema);
     private readonly TranslatedConnectDirectives _translated = new();
     private readonly HashSet<string> _ids = [with(StringComparer.Ordinal)];

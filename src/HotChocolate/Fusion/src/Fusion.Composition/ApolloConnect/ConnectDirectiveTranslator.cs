@@ -1,5 +1,4 @@
 using HotChocolate.Fusion.ApolloConnect.Mapping;
-using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
@@ -14,8 +13,7 @@ namespace HotChocolate.Fusion.ApolloConnect;
 /// </summary>
 internal sealed class ConnectDirectiveTranslator(
     MutableSchemaDefinition schema,
-    ConnectVersion version,
-    ICompositionLog log)
+    ConnectVersion version)
 {
     public Directive TranslateSource(
         SourceApplication source,
@@ -34,7 +32,7 @@ internal sealed class ConnectDirectiveTranslator(
                 arguments.Add(new ArgumentAssignment(
                     ArgumentNames.BaseUrl,
                     ApolloTemplateConverter.ConvertBaseUrl(
-                        baseUrl, version, bindings, log, source.Name, schema.Name)));
+                        baseUrl, version, bindings, source.Name, schema.Name)));
             }
 
             AddHeaders(arguments, http.Headers, bindings);
@@ -53,8 +51,7 @@ internal sealed class ConnectDirectiveTranslator(
         IOutputType type,
         IReadOnlyDictionary<string, IValueSelectionNode> bindings)
     {
-        var map = ApolloMappingConverter.Convert(
-            selection, bindings, selectionText, type, log);
+        var map = ApolloMappingConverter.Convert(selection, bindings, selectionText, type);
         List<ArgumentAssignment> arguments = [new(ArgumentNames.Selection, map)];
         if (connector.Http is not { } http)
         {
@@ -71,7 +68,7 @@ internal sealed class ConnectDirectiveTranslator(
             new EnumValueNode(http.Method.ToString().ToUpperInvariant())));
         arguments.Add(new ArgumentAssignment(
             ArgumentNames.Route,
-            ApolloTemplateConverter.ConvertRoute(http.Url, version, bindings, log)));
+            ApolloTemplateConverter.ConvertRoute(http.Url, version, bindings)));
         AddMapping(arguments, ArgumentNames.Body, http.Body, bindings, null);
         AddMapping(arguments, ArgumentNames.PathSegments, http.Path, bindings, null);
         AddMapping(arguments, ArgumentNames.QueryParams, http.QueryParams, bindings, null);
@@ -108,7 +105,7 @@ internal sealed class ConnectDirectiveTranslator(
             {
                 fields.Add(new ObjectFieldNode(
                     ArgumentNames.Value,
-                    ApolloTemplateConverter.ConvertValue(value, version, bindings, log)));
+                    ApolloTemplateConverter.ConvertValue(value, version, bindings)));
             }
 
             entries.Add(new ObjectValueNode(fields));
@@ -163,5 +160,5 @@ internal sealed class ConnectDirectiveTranslator(
         IReadOnlyDictionary<string, IValueSelectionNode> bindings,
         IType? type)
         => ApolloMappingConverter.Convert(
-            ApolloMappingParser.Parse(text, version), bindings, text, type, log);
+            ApolloMappingParser.Parse(text, version), bindings, text, type);
 }
