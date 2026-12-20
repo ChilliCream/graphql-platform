@@ -2,6 +2,7 @@ using System.Text;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
+using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 
@@ -292,6 +293,64 @@ public class ReplicatedMutationGroupTests : FusionTestBase
 
         // assert
         Assert.Equal("No possible plan was found.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("reset { ok }", 2)]
+    [InlineData("ping { ok }", 1)]
+    public void TryPartition_Should_NotAllocate_When_MutationRootHasOnlyGraphQLSources(
+        string field, int sourceCount)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              ready: Boolean
+            }
+            type Mutation {
+              reset: Status @shareable
+              ping: Status
+            }
+            type Status {
+              ok: Boolean @shareable
+            }
+            """,
+            """
+            type Query {
+              alive: Boolean
+            }
+            type Mutation {
+              reset: Status @shareable
+            }
+            type Status {
+              ok: Boolean @shareable
+            }
+            """);
+        var mutationType = schema.MutationType!;
+        var selection = Utf8GraphQLParser.Syntax.ParseField(field);
+        var index = new SelectionSetIndexBuilder(
+            [],
+            [],
+            [],
+            [],
+            0);
+
+        for (var i = 0; i < 100; i++)
+        {
+            ReplicatedMutationGroupPartitioner.TryPartition(
+                schema, mutationType, selection, index, out _);
+        }
+
+        // act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var partitioned = ReplicatedMutationGroupPartitioner.TryPartition(
+            schema, mutationType, selection, index, out _);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // assert
+        Assert.Equal(sourceCount, mutationType.Fields[selection.Name.Value].Sources.Count);
+        Assert.False(partitioned);
+        Assert.Equal(0, allocated);
     }
 
     private static IEnumerable<string> DescribeRoots(OperationPlan plan)

@@ -60,31 +60,9 @@ internal static class ReplicatedMutationGroupPartitioner
             return false;
         }
 
-        var owners =
-            new Dictionary<string, (ConnectorDefinition Connector, SchemaCoordinate Attachment)>(
-                StringComparer.Ordinal);
-        var attachments = new HashSet<SchemaCoordinate>();
-        string? origin = null;
-        foreach (var source in rootField.Sources)
+        if (!TryGetOwners(schema, mutationType, groupType, rootField, out var owners))
         {
-            if (!IsDirectOwner(source)
-                || !schema.TryGetConnector(source.SchemaName, out var connector)
-                || connector.SourceSchema.Name != source.SchemaName
-                || connector.SourceSchema.Origin is not { Length: > 0 } sourceOrigin
-                || (origin is not null && origin != sourceOrigin)
-                || connector.SourceSchema.ConnectorKind
-                    is not (ConnectorKindNames.Map or ConnectorKindNames.Http)
-                || !schema.TryGetConnectorAttachment(source.SchemaName, out var attachment)
-                || attachment.MemberName is null
-                || attachment.Name == mutationType.Name
-                || !attachments.Add(attachment)
-                || !ReachesAttachment(groupType, source.SchemaName, attachment, []))
-            {
-                return false;
-            }
-
-            origin = sourceOrigin;
-            owners.Add(source.SchemaName, (connector, attachment));
+            return false;
         }
 
         if (!TryProject(children, groupType, rootField, out var projected) || projected.Count < 2)
@@ -227,6 +205,46 @@ internal static class ReplicatedMutationGroupPartitioner
             index.Register(original, branch);
             return branch;
         }
+    }
+
+    private static bool TryGetOwners(
+        FusionSchemaDefinition schema,
+        FusionObjectTypeDefinition mutationType,
+        FusionObjectTypeDefinition groupType,
+        FusionOutputFieldDefinition rootField,
+        [NotNullWhen(true)] out Dictionary<
+            string,
+            (ConnectorDefinition Connector, SchemaCoordinate Attachment)>? owners)
+    {
+        // The collections are created only once the first source passed the owner checks, so a
+        // plain GraphQL mutation root declines without allocating.
+        HashSet<SchemaCoordinate>? attachments = null;
+        string? origin = null;
+        owners = null;
+        foreach (var source in rootField.Sources.Members)
+        {
+            if (!IsDirectOwner(source)
+                || !schema.TryGetConnector(source.SchemaName, out var connector)
+                || connector.SourceSchema.Name != source.SchemaName
+                || connector.SourceSchema.Origin is not { Length: > 0 } sourceOrigin
+                || (origin is not null && origin != sourceOrigin)
+                || connector.SourceSchema.ConnectorKind
+                    is not (ConnectorKindNames.Map or ConnectorKindNames.Http)
+                || !schema.TryGetConnectorAttachment(source.SchemaName, out var attachment)
+                || attachment.MemberName is null
+                || attachment.Name == mutationType.Name
+                || !(attachments ??= []).Add(attachment)
+                || !ReachesAttachment(groupType, source.SchemaName, attachment, []))
+            {
+                return false;
+            }
+
+            origin = sourceOrigin;
+            owners ??= [with(StringComparer.Ordinal)];
+            owners.Add(source.SchemaName, (connector, attachment));
+        }
+
+        return owners is not null;
     }
 
     private static bool ReachesAttachment(
