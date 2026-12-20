@@ -45,7 +45,7 @@ public static class Errors
         new(
             id: ErrorCodes.Analyzers.TooManyNodeResolverArguments,
             title: "Too Many Arguments",
-            messageFormat: "A node resolver can only have a single field argument called `id`",
+            messageFormat: "A node resolver can only have a single field argument called 'id'",
             category: "TypeSystem",
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -54,7 +54,7 @@ public static class Errors
         new(
             id: ErrorCodes.Analyzers.InvalidNodeResolverArgumentName,
             title: "Invalid Argument Name",
-            messageFormat: "A node resolver can only have a single field argument called `id`",
+            messageFormat: "A node resolver can only have a single field argument called 'id'",
             category: "TypeSystem",
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -153,7 +153,8 @@ public static class Errors
         new(
             id: ErrorCodes.Analyzers.QueryContextConnectionMismatch,
             title: "QueryContext Generic Type Mismatch",
-            messageFormat: "The QueryContext<{0}> parameter must match the connection node type {1}",
+            messageFormat:
+                "The QueryContext<{0}> parameter must match the connection node type '{1}'",
             category: "TypeSystem",
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -198,7 +199,7 @@ public static class Errors
         new(
             id: ErrorCodes.Analyzers.WrongAuthorizeAttribute,
             title: "Microsoft Authorization Attribute Not Allowed",
-            messageFormat: "Use HotChocolate.Authorization.{0} instead",
+            messageFormat: "Use 'HotChocolate.Authorization.{0}' instead",
             category: "TypeSystem",
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -216,7 +217,7 @@ public static class Errors
         new(
             id: ErrorCodes.Analyzers.ConnectionNameDuplicate,
             title: "Invalid Connection/Edge Name",
-            messageFormat: "The type `{0}` cannot be mapped to the GraphQL type name `{1}` as `{2}` is already mapped to it",
+            messageFormat: "The type '{0}' cannot be mapped to the GraphQL type name '{1}' as '{2}' is already mapped to it",
             category: "TypeSystem",
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -225,7 +226,7 @@ public static class Errors
         new(
             id: ErrorCodes.Analyzers.ConnectionNameFormatIsInvalid,
             title: "Invalid Connection/Edge Name Format",
-            messageFormat: "A connection/edge name must be in the format `{0}Edge` or `{0}Connection`",
+            messageFormat: "A connection/edge name must be in the format '{0}Edge' or '{0}Connection'",
             category: "TypeSystem",
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);

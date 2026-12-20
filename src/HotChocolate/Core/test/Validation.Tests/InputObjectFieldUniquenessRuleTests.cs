@@ -32,7 +32,7 @@ public sealed class InputObjectFieldUniquenessRuleTests : DocumentValidatorVisit
             }
             """,
             error =>
-                Assert.Equal("There can be only one input field named `name`.", error.Message));
+                Assert.Equal("There can be only one input field named 'name'.", error.Message));
     }
 
     [Fact]

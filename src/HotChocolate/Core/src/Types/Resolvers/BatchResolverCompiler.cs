@@ -200,7 +200,8 @@ internal static class BatchResolverCompiler
         var elementType = GetListElementType(paramType)
             ?? throw new InvalidOperationException(
                 $"Batch resolver parameter '{parameter.Name}' must be a list type "
-                + $"(List<T>, IReadOnlyList<T>, T[], or ImmutableArray<T>). Got: {paramType}.");
+                + "(List<T>, IReadOnlyList<T>, T[], or ImmutableArray<T>). "
+                + $"Got: '{paramType}'.");
 
         var listType = typeof(List<>).MakeGenericType(elementType);
         var listCtor = listType.GetConstructor([typeof(int)])!;
@@ -298,7 +299,7 @@ internal static class BatchResolverCompiler
         else
         {
             throw new InvalidOperationException(
-                $"Batch resolver must return a list type. Got: {result.GetType()}.");
+                $"Batch resolver must return a list type. Got: '{result.GetType()}'.");
         }
     }
 

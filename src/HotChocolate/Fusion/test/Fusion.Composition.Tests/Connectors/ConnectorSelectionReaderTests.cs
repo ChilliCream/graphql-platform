@@ -20,7 +20,7 @@ public sealed class ConnectorSelectionReaderTests
         // assert
         Assert.False(result.IsParsed);
         Assert.Empty(result.Fields);
-        Assert.Equal("Expected a `Name`-token, but found a `EndOfFile`-token.", result.Error.Message);
+        Assert.Equal("Expected a 'Name'-token, but found a 'EndOfFile'-token.", result.Error.Message);
         Assert.Equal(9, result.Error.Position);
     }
 

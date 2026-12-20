@@ -1,9 +1,11 @@
+using System.Collections.Immutable;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Language;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.Properties.CompositionResources;
+using MappingArgumentNode = HotChocolate.Fusion.Language.ArgumentNode;
 using MappingLocation = HotChocolate.Fusion.Language.Location;
 
 namespace HotChocolate.Fusion.Mapping;
@@ -22,8 +24,11 @@ internal sealed class MappingPlaceValidator(
         "first", "last", "slice", "size", "entries", "get", "jsonStringify", "jsonParse",
         "joinNotNull", "filter", "find", "match", "eq", "ne", "gt", "gte", "lt", "lte", "in",
         "contains", "or", "and", "not", "add", "sub", "mul", "div", "mod", "parseInt",
-        "toString", "split", "trim", "trimStart", "trimEnd", "keysToCamelCase", "keysToCamelCaseDeep"
+        "toString", "split", "trim", "trimStart", "trimEnd", "keysToCamelCase",
+        "keysToCamelCaseDeep"
     ];
+
+    private bool _valid;
 
     public bool UsesExtendedSyntax { get; private set; }
 
@@ -61,9 +66,10 @@ internal sealed class MappingPlaceValidator(
         return _valid;
     }
 
-    private bool _valid;
-
-    private string? Visit(IFieldSelectionMapSyntaxNode node, string text, string? contextType = null)
+    private string? Visit(
+        IFieldSelectionMapSyntaxNode node,
+        string text,
+        string? contextType = null)
     {
         string? resultType = null;
 
@@ -84,25 +90,40 @@ internal sealed class MappingPlaceValidator(
                 break;
 
             case PathObjectValueSelectionNode projection:
-                Visit(projection.ObjectValueSelection, text, Visit(projection.Path, text, contextType));
+                Visit(
+                    projection.ObjectValueSelection,
+                    text,
+                    Visit(projection.Path, text, contextType));
                 return null;
 
             case PathListValueSelectionNode projection:
-                Visit(projection.ListValueSelection, text, Visit(projection.Path, text, contextType));
+                Visit(
+                    projection.ListValueSelection,
+                    text,
+                    Visit(projection.Path, text, contextType));
                 return null;
 
             case FunctionCallObjectValueSelectionNode projection:
-                Visit(projection.ObjectValueSelection, text, Visit(projection.Receiver, text, contextType));
+                Visit(
+                    projection.ObjectValueSelection,
+                    text,
+                    Visit(projection.Receiver, text, contextType));
                 return null;
 
             case FunctionCallListValueSelectionNode projection:
-                Visit(projection.ListValueSelection, text, Visit(projection.Receiver, text, contextType));
+                Visit(
+                    projection.ListValueSelection,
+                    text,
+                    Visit(projection.Receiver, text, contextType));
                 return null;
 
             case PathSegmentNode segment when place is MappingPlace.Is:
                 if (segment.TypeName is { } typeName)
                 {
-                    Report($"<{typeName.Value}>", "a type condition must start a map", typeName.Location);
+                    Report(
+                        $"<{typeName.Value}>",
+                        "a type condition must start a map",
+                        typeName.Location);
                 }
 
                 ValidateArguments(segment.Arguments);
@@ -200,11 +221,14 @@ internal sealed class MappingPlaceValidator(
         }
     }
 
-    private void ValidateArguments(System.Collections.Immutable.ImmutableArray<Language.ArgumentNode> arguments)
+    private void ValidateArguments(ImmutableArray<MappingArgumentNode> arguments)
     {
         if (arguments is [{ } first, ..])
         {
-            Report("field arguments", "a lookup map cannot pass arguments to a field", first.Location);
+            Report(
+                "field arguments",
+                "a lookup map cannot pass arguments to a field",
+                first.Location);
         }
     }
 
@@ -230,7 +254,10 @@ internal sealed class MappingPlaceValidator(
             case "args":
                 if (place is MappingPlace.Require)
                 {
-                    Report("$args", "a requirement cannot read the field's own arguments", path.Location);
+                    Report(
+                        "$args",
+                        "a requirement cannot read the field's own arguments",
+                        path.Location);
                 }
 
                 break;
@@ -249,11 +276,17 @@ internal sealed class MappingPlaceValidator(
                     var field = path.PathSegment;
                     if (field.FieldName.Value is not ("status" or "headers"))
                     {
-                        Report(field.FieldName.Value, "$response only exposes status and headers", field.Location);
+                        Report(
+                            field.FieldName.Value,
+                            "$response only exposes 'status' and 'headers'",
+                            field.Location);
                     }
                     else if (field is { FieldName.Value: "status", PathSegment: { } next })
                     {
-                        Report(next.FieldName.Value, "$response.status has no subfields", next.Location);
+                        Report(
+                            next.FieldName.Value,
+                            "$response.status has no subfields",
+                            next.Location);
                     }
                 }
 
@@ -262,7 +295,10 @@ internal sealed class MappingPlaceValidator(
             default:
                 if (place is MappingPlace.Request or MappingPlace.Response)
                 {
-                    Report($"${name}", "connector mappings cannot read a parent context", path.Location);
+                    Report(
+                        $"${name}",
+                        "connector mappings cannot read a parent context",
+                        path.Location);
                 }
 
                 break;
@@ -277,7 +313,10 @@ internal sealed class MappingPlaceValidator(
             current is not null && currentType is not null;
             current = current.PathSegment)
         {
-            currentType = ValidateContextField(currentType, current.FieldName.Value, current.Location);
+            currentType = ValidateContextField(
+                currentType,
+                current.FieldName.Value,
+                current.Location);
         }
 
         return currentType;
@@ -318,7 +357,10 @@ internal sealed class MappingPlaceValidator(
                 line,
                 column,
                 reason.TrimEnd('.'))
-            .SetCode(syntax ? "MAPPING_INVALID_SYNTAX" : "MAPPING_CONSTRUCT_NOT_ALLOWED")
+            .SetCode(
+                syntax
+                    ? LogEntryCodes.MappingInvalidSyntax
+                    : LogEntryCodes.MappingConstructNotAllowed)
             .SetSeverity(LogSeverity.Error)
             .SetSchema(schema)
             .SetCoordinate(coordinate)

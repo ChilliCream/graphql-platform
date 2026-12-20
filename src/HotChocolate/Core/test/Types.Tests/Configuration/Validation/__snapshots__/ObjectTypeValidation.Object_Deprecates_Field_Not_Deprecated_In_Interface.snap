@@ -1,5 +1,5 @@
 {
-  "message": "Interface field Node.id is not deprecated, so implementation field Foo.id must not be deprecated.",
+  "message": "Interface field 'Node.id' is not deprecated, so implementation field 'Foo.id' must not be deprecated.",
   "type": "Foo",
   "extensions": {
     "field": "id",

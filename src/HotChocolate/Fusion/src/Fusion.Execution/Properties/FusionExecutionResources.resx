@@ -40,7 +40,7 @@
     <value>Buffer size {0} does not match expected chunk size {1}</value>
   </data>
   <data name="OperationPlannerGuardrailException_GuardrailExceeded" xml:space="preserve">
-    <value>Planner guardrail exceeded for operation '{0}': {1} (Limit={2}, Observed={3}).</value>
+    <value>Planner guardrail exceeded for operation '{0}': '{1}' (Limit={2}, Observed={3}).</value>
   </data>
   <data name="DeferredMutationLookupRequiredException_NoLookupAvailable" xml:space="preserve">
     <value>The @defer fragment at path '{0}' cannot be planned: its anchor type '{1}' has no lookup in the composite schema, so the deferred fields could only be sourced by re-running the mutation root field a second time, which would duplicate its side effects.</value>
@@ -199,16 +199,16 @@
     <value>The schema does not define the Boolean type that the policy variables require.</value>
   </data>
   <data name="VariableValueCollection_VariableAlreadyExists" xml:space="preserve">
-    <value>The variable {0} already exists in the variable value collection.</value>
+    <value>The variable '{0}' already exists in the variable value collection.</value>
   </data>
   <data name="DeliveryGroup_InvalidIfVariable" xml:space="preserve">
-    <value>The variable {0} has an invalid value.</value>
+    <value>The variable '{0}' has an invalid value.</value>
   </data>
   <data name="PolicyPlan_SelectionNotInPlan" xml:space="preserve">
     <value>The policy plan refers to a selection that belongs neither to the operation of the plan nor to one of its incremental plans.</value>
   </data>
   <data name="PolicyPlan_IncrementalPlanNotFound" xml:space="preserve">
-    <value>The policy plan refers to the incremental plan {0}, which the operation plan does not contain.</value>
+    <value>The policy plan refers to the incremental plan '{0}', which the operation plan does not contain.</value>
   </data>
   <data name="PolicyPlan_SelectionNotFound" xml:space="preserve">
     <value>The policy plan refers to the selection '{0}', which the operation does not contain.</value>
@@ -233,5 +233,11 @@
   </data>
   <data name="LookupEntityQueryRewriter_RepresentationsVariableMissing" xml:space="preserve">
     <value>The Apollo entities operation does not read its representations from a variable.</value>
+  </data>
+  <data name="GatewayConfigurationValidator_ConnectorRequiresNitroRouter" xml:space="preserve">
+    <value>The source schema '{0}' uses HTTP connectors, which require Nitro Router. This gateway cannot execute the configuration.</value>
+  </data>
+  <data name="GatewayConfigurationValidator_RequirementRequiresNitroRouter" xml:space="preserve">
+    <value>The requirement on '{0}.{1}' in source schema '{2}' uses mapping functions or the router context, which require Nitro Router. This gateway cannot execute the configuration.</value>
   </data>
 </root>

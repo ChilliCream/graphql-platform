@@ -174,7 +174,7 @@ internal static class Messages
         "Your request has been approved.";
 
     public const string SelfHostLatestVersionReminder =
-        "If you are targeting a self-hosted instance, make sure it's running the latest version.";
+        "If you are targeting a self-hosted instance, make sure it is running the latest version.";
 
     public static string QueuedAtPosition(int position)
         => $"Your request is queued at position {position}.";

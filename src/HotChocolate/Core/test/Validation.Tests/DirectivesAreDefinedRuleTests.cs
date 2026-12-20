@@ -35,7 +35,7 @@ public sealed class DirectivesAreDefinedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The specified directive `foo` "
+                "The specified directive 'foo' "
                 + "is not supported by the current schema.",
                 t.Message));
     }
