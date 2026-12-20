@@ -276,10 +276,12 @@ internal sealed class ApolloMappingConverter(
     }
 
     /// <summary>
-    /// Passes each output key that a call generated for an ordered object merge contributes, in
-    /// order, to <paramref name="contribute"/>, with the selection that provides its value. A
-    /// spread contributes the keys of its hint without a selection. Any other call contributes
-    /// nothing.
+    /// Passes what a call that this converter generated contributes to an object, in order, to
+    /// <paramref name="contribute"/>. An ordered object merge contributes each output key with
+    /// the selection that provides its value, and a spread contributes the keys of its hint
+    /// without a selection. A per-key merge contributes its operands, and a projection or grouping
+    /// the object it wraps, without a key: they are read on the same object. Any other call
+    /// contributes nothing.
     /// </summary>
     /// <param name="call">
     /// The call to inspect. A projection is followed into its lambda body, and lists in that
@@ -289,15 +291,36 @@ internal sealed class ApolloMappingConverter(
     /// The state that is passed on to <paramref name="contribute"/>.
     /// </param>
     /// <param name="contribute">
-    /// Receives each contributed key, the selection of its value and the state.
+    /// Receives each contributed key, or <c>null</c> for a selection that is read on the same
+    /// object, the selection and the state.
     /// </param>
-    public static void ForEachOrderedMergeContribution<TState>(
+    public static void ForEachGeneratedContribution<TState>(
         FunctionCallNode call,
         TState state,
-        Action<string, IValueSelectionNode?, TState> contribute)
+        Action<string?, IValueSelectionNode?, TState> contribute)
     {
         if (FindOrderedMerge(call) is not { } merge)
         {
+            if (call is
+                {
+                    Name.Value: Prefix + "merge",
+                    Receiver: LiteralValueSelectionNode { Value: BooleanValueNode }
+                })
+            {
+                foreach (var argument in call.Arguments)
+                {
+                    if (GetContributionSelection(argument) is { } operand)
+                    {
+                        contribute(null, operand, state);
+                    }
+                }
+            }
+            else if (GetContributionSelection(call) is { } wrapped
+                && !ReferenceEquals(wrapped, call))
+            {
+                contribute(null, wrapped, state);
+            }
+
             return;
         }
 
@@ -371,6 +394,10 @@ internal sealed class ApolloMappingConverter(
                     }
                 }
             } => GetContributionSelection(grouped),
+            FunctionCallNode
+            {
+                Name.Value: Prefix + "project", Arguments: [LambdaNode lambda]
+            } => GetContributionSelection(lambda.Body),
             FunctionCallObjectValueSelectionNode obj => obj.ObjectValueSelection,
             FunctionCallListValueSelectionNode list => list.ListValueSelection,
             IValueSelectionNode selection => selection,
