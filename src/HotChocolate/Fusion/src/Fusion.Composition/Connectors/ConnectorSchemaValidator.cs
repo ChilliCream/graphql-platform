@@ -709,8 +709,7 @@ internal static class ConnectorSchemaValidator
                                 fieldSelection.Name,
                                 fieldSelection.Arguments,
                                 null,
-                                null,
-                                fieldSelection.IsNameQuoted),
+                                null),
                             type,
                             read);
                     }

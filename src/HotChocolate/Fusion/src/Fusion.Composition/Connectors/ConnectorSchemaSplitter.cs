@@ -1502,8 +1502,7 @@ internal static class ConnectorSchemaSplitter
                                     fieldSelection.Name,
                                     fieldSelection.Arguments,
                                     null,
-                                    null,
-                                    fieldSelection.IsNameQuoted),
+                                    null),
                                 type,
                                 isParent);
                         }
