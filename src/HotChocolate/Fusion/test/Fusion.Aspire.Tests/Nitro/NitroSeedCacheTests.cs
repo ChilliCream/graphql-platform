@@ -265,7 +265,7 @@ public sealed class NitroSeedCacheTests : IDisposable
         // assert
         Assert.Null(entry);
         Assert.EndsWith(
-            "was discarded because its metadata describes another API url, API or stage.",
+            "was discarded because its metadata describes another API URL, API or stage.",
             Assert.Single(logger.Collector.GetSnapshot()).Message);
     }
 

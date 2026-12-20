@@ -211,7 +211,7 @@ dotnet nitro fusion-configuration publish start --api-key <<your-fusion-api-key>
 
 ### 4. Configure the subgraph
 
-As most likely, your connection information is different from environment to environment, you need to configure the url of your subgraph. You can do this by calling:
+As most likely, your connection information is different from environment to environment, you need to configure the URL of your subgraph. You can do this by calling:
 
 ```shell
 dotnet fusion subgraph config set http \

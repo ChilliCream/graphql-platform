@@ -52,7 +52,7 @@
     <value>The argument '{0}' must not be null or empty</value>
   </data>
   <data name="SocketClient_URIWasNotSpecified" xml:space="preserve">
-    <value>The configuration of socket client '{0}' is invalid. Uri was missing.</value>
+    <value>The configuration of socket client '{0}' is invalid. URI was missing.</value>
   </data>
   <data name="SocketClient_ProtocolNotFound" xml:space="preserve">
     <value>There was no protocol of type '{0}' registered.</value>

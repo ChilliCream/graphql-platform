@@ -529,7 +529,7 @@ internal static class FusionGatewayBuilder
     // Recursively merges the 'source' JSON object into 'target'. Nested objects are
     // merged key-by-key; every other value (including arrays) replaces the target
     // value, so a test overrides only the keys it declares and leaves the generated
-    // url in place.
+    // URL in place.
     private static void DeepMerge(JsonObject target, JsonObject source)
     {
         foreach (var (key, value) in source)

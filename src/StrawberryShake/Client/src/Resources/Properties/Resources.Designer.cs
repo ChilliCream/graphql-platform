@@ -339,7 +339,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The configuration of socket client &apos;{0}&apos; is invalid. Uri was missing..
+        ///   Looks up a localized string similar to The configuration of socket client &apos;{0}&apos; is invalid. URI was missing..
         /// </summary>
         internal static string SocketClient_URIWasNotSpecified {
             get {

@@ -202,7 +202,7 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
 
             span = span[..written];
 
-            // make urls safe base64
+            // make URLs safe base64
             if (urlSafeBase64)
             {
                 for (var i = 0; i < span.Length; i++)

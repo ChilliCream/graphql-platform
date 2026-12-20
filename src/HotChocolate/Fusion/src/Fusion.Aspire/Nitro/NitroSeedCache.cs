@@ -93,7 +93,7 @@ internal sealed class NitroSeedCache
             || !string.Equals(metadata.ApiId, key.ApiId, StringComparison.Ordinal)
             || !string.Equals(metadata.Stage, key.Stage, StringComparison.Ordinal))
         {
-            Discard(key, logger, "its metadata describes another API url, API or stage");
+            Discard(key, logger, "its metadata describes another API URL, API or stage");
             return null;
         }
 
