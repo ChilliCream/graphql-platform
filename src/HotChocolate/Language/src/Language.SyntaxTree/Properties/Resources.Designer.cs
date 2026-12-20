@@ -69,12 +69,6 @@ namespace HotChocolate.Language.Properties {
             }
         }
         
-        internal static string EnumValueNode_ValueIsEmpty {
-            get {
-                return ResourceManager.GetString("EnumValueNode_ValueIsEmpty", resourceCulture);
-            }
-        }
-        
         internal static string FloatValueNode_ValueEmpty {
             get {
                 return ResourceManager.GetString("FloatValueNode_ValueEmpty", resourceCulture);

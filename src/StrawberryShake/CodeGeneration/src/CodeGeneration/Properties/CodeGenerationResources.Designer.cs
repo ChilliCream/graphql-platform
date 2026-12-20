@@ -45,30 +45,6 @@ namespace StrawberryShake.CodeGeneration.Properties {
             }
         }
         
-        internal static string ThrowHelper_Generator_NoGraphQLFilesFound {
-            get {
-                return ResourceManager.GetString("ThrowHelper_Generator_NoGraphQLFilesFound", resourceCulture);
-            }
-        }
-        
-        internal static string ThrowHelper_Generator_NoExecutableDocumentsFound {
-            get {
-                return ResourceManager.GetString("ThrowHelper_Generator_NoExecutableDocumentsFound", resourceCulture);
-            }
-        }
-        
-        internal static string ThrowHelper_Generator_NoTypeDocumentsFound {
-            get {
-                return ResourceManager.GetString("ThrowHelper_Generator_NoTypeDocumentsFound", resourceCulture);
-            }
-        }
-        
-        internal static string ThrowHelper_Generator_SyntaxError {
-            get {
-                return ResourceManager.GetString("ThrowHelper_Generator_SyntaxError", resourceCulture);
-            }
-        }
-        
         internal static string OperationServiceDescriptor_Description {
             get {
                 return ResourceManager.GetString("OperationServiceDescriptor_Description", resourceCulture);
