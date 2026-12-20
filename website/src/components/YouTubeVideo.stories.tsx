@@ -25,7 +25,7 @@ export const Default: Story = {
 export const WithPlayLabel: Story = {
   args: {
     videoId: "qrh97hToWpM",
-    playlabel: "Play introduction video",
+    playLabel: "Play introduction video",
   },
 };
 

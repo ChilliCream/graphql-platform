@@ -11,7 +11,7 @@ type YouTubeVideoProps = {
   /** 11-character YouTube video ID. */
   videoId: string;
   /** Visually hidden label for the play button. */
-  playlabel?: string;
+  playLabel?: string;
   /**
    * Loads the player without a click once the visitor has given marketing
    * consent. For pages whose main content is the video.
@@ -32,7 +32,7 @@ type YouTubeVideoProps = {
  */
 export function YouTubeVideo({
   videoId,
-  playlabel,
+  playLabel,
   autoload = false,
   sizes = POSTER_SIZES,
   className = "my-6 rounded-md",
@@ -43,7 +43,7 @@ export function YouTubeVideo({
 
   return (
     <div className={`ring-cc-card-border overflow-hidden ring-1 ${className}`}>
-      <VideoFacade videoId={videoId} playlabel={playlabel} autoload={autoload}>
+      <VideoFacade videoId={videoId} playLabel={playLabel} autoload={autoload}>
         <YouTubePoster
           videoId={videoId}
           sizes={sizes}

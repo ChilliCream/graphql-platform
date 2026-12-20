@@ -12,7 +12,7 @@ type VideoFacadeProps = {
   /** 11-character YouTube video ID. */
   videoId: string;
   /** Visually hidden label for the play button. */
-  playlabel?: string;
+  playLabel?: string;
   /**
    * Loads the player without a click, and without autoplay, once the visitor
    * has given Cookiebot marketing consent.
@@ -32,7 +32,7 @@ type PlayerState = "poster" | "consent" | "loaded" | "playing";
  */
 export function VideoFacade({
   videoId,
-  playlabel = "Play video",
+  playLabel = "Play video",
   autoload = false,
   children,
 }: VideoFacadeProps) {
@@ -85,7 +85,7 @@ export function VideoFacade({
         <iframe
           ref={frameRef}
           src={embedUrl}
-          title={playlabel}
+          title={playLabel}
           allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
           loading="lazy"
@@ -101,7 +101,7 @@ export function VideoFacade({
         {children}
         <div
           role="group"
-          aria-label={playlabel}
+          aria-label={playLabel}
           className="bg-cc-black/85 text-cc-white absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center"
         >
           <p className="m-0 max-w-md text-xs leading-relaxed sm:text-sm">
@@ -146,7 +146,7 @@ export function VideoFacade({
         sendVideoStart(videoId);
         setPlayer("playing");
       }}
-      aria-label={playlabel}
+      aria-label={playLabel}
       className="group bg-cc-black relative block aspect-video w-full cursor-pointer overflow-hidden border-0 p-0"
     >
       {children}

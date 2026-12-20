@@ -185,17 +185,18 @@ export function projectStreak(
  * the full ring, its tube angle `phi` winding `windCount` times as `theta`
  * sweeps 0..2*PI, so it reads as a helix threaded through the streak band
  * rather than a flat sine drawn in 2D. `twistPhase` advances over time for
- * the twisting motion. Runs at the torus' own major radius (`ampl = 1`) with
- * a tube amplitude under the streak band's own tube radius so it threads
- * through the band rather than swinging outside it as an unrelated loop.
+ * the twisting motion. Runs at the torus' own major radius
+ * (`amplitude = 1`) with a tube amplitude under the streak band's own tube
+ * radius so it threads through the band rather than swinging outside it as an
+ * unrelated loop.
  */
 export function projectHelix(
   torus: TorusParams,
   camera: Camera,
   twistPhase: number,
   windCount = 3,
-  ampl = 1,
-  tubeAmpl = 0.5,
+  amplitude = 1,
+  tubeAmplitude = 0.5,
   samples = 128,
 ): ShadedPoint[] {
   const pts: ShadedPoint[] = [];
@@ -203,8 +204,8 @@ export function projectHelix(
     const theta = (i / samples) * Math.PI * 2;
     const phi = twistPhase + theta * windCount;
     const world = torusPoint(
-      torus.R * ampl,
-      torus.a * tubeAmpl,
+      torus.R * amplitude,
+      torus.a * tubeAmplitude,
       theta,
       phi,
       torus.y,
