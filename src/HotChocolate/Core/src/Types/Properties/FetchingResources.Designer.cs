@@ -45,39 +45,9 @@ namespace HotChocolate.Properties {
             }
         }
         
-        internal static string DataLoaderRegistry_KeyNullOrEmpty {
-            get {
-                return ResourceManager.GetString("DataLoaderRegistry_KeyNullOrEmpty", resourceCulture);
-            }
-        }
-        
         internal static string DefaultDataLoaderRegistry_GetOrRegister {
             get {
                 return ResourceManager.GetString("DefaultDataLoaderRegistry_GetOrRegister", resourceCulture);
-            }
-        }
-        
-        internal static string DataLoaderResolverContextExtensions_CreateDataLoader_AbstractType {
-            get {
-                return ResourceManager.GetString("DataLoaderResolverContextExtensions_CreateDataLoader_AbstractType", resourceCulture);
-            }
-        }
-        
-        internal static string DataLoaderResolverContextExtensions_CreateDataLoader_UnableToCreate {
-            get {
-                return ResourceManager.GetString("DataLoaderResolverContextExtensions_CreateDataLoader_UnableToCreate", resourceCulture);
-            }
-        }
-        
-        internal static string DataLoaderResolverContextExtensions_RegistryIsNull {
-            get {
-                return ResourceManager.GetString("DataLoaderResolverContextExtensions_RegistryIsNull", resourceCulture);
-            }
-        }
-        
-        internal static string DataLoaderResolverContextExtensions_UnableToRegister {
-            get {
-                return ResourceManager.GetString("DataLoaderResolverContextExtensions_UnableToRegister", resourceCulture);
             }
         }
         

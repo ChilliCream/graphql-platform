@@ -135,9 +135,6 @@
   <data name="Reader_UnexpectedDigitAfterDot" xml:space="preserve">
     <value>Invalid number, expected digit before '.'.</value>
   </data>
-  <data name="Reader_UnexpectedPunctuatorToken" xml:space="preserve">
-    <value>Unexpected punctuator token '{0}'.</value>
-  </data>
   <data name="SourceText_Empty" xml:space="preserve">
     <value>The source text must not be null or empty.</value>
   </data>
@@ -170,9 +167,6 @@
   </data>
   <data name="UnexpectedToken" xml:space="preserve">
     <value>Unexpected token: '{0}'.</value>
-  </data>
-  <data name="Utf8GraphQLReader_ReadPunctuatorToken_InvalidState" xml:space="preserve">
-    <value>Code is not a punctuator.</value>
   </data>
   <data name="ThrowHelper_UnexpectedProperty" xml:space="preserve">
     <value>Unexpected request property name '{0}' found.</value>

@@ -60,15 +60,6 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not find the InputAttribute.
-        /// </summary>
-        internal static string InputParameterExpressionBuilder_Build_NoAttribute {
-            get {
-                return ResourceManager.GetString("InputParameterExpressionBuilder_Build_NoAttribute", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Cannot Resolve PayLoad Type.
         /// </summary>
         internal static string ThrowHelper_CannotResolvePayloadType {
@@ -83,25 +74,6 @@ namespace HotChocolate.Types.Properties {
         internal static string ThrowHelper_DirectiveArgument_Unexpected_Value {
             get {
                 return ResourceManager.GetString("ThrowHelper_DirectiveArgument_Unexpected_Value", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Could not load the type inspector while building type &apos;{0}&apos;.
-        /// </summary>
-        internal static string ThrowHelper_ErrorObjectType_TypeInspectorCouldNotBeLoaded {
-            get {
-                return ResourceManager.GetString("ThrowHelper_ErrorObjectType_TypeInspectorCouldNotBeLoaded", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Could not find a unique type name for input type of the argument &apos;{0}&apos; on field &apos;{1}&apos;. The type name &apos;{2}&apos; collides with &apos;{3}&apos;.
-        ///Check the attribute &apos;[Input(TypeName= &quot;{2}&quot;)]&apos; or the method &apos;.Input(typeName: &quot;{2}&quot;)&apos; on type &apos;{4}&apos; for naming collisions..
-        /// </summary>
-        internal static string ThrowHelper_InputMiddleware_ArgumentTypeNameMismatch {
-            get {
-                return ResourceManager.GetString("ThrowHelper_InputMiddleware_ArgumentTypeNameMismatch", resourceCulture);
             }
         }
         
