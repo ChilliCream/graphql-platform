@@ -473,7 +473,7 @@ public sealed class ConnectorSchemaSplitterTests
                                 Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
                                   Unable to satisfy the requirement 'b'.
                                     Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
-                                      Cycle detected in requirement: CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>.
+                                      Cycle detected in requirement: 'CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>'.
               Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to field 'CRM_USER_B_0:User.a<String>'.
                 Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
                   Unable to satisfy the requirement 'a'.
@@ -486,7 +486,7 @@ public sealed class ConnectorSchemaSplitterTests
                                 Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
                                   Unable to satisfy the requirement 'a'.
                                     Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
-                                      Cycle detected in requirement: CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>.
+                                      Cycle detected in requirement: 'CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>'.
             """,
             """
             UNSATISFIABLE_QUERY_PATH: Unable to access the field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
@@ -502,7 +502,7 @@ public sealed class ConnectorSchemaSplitterTests
                                 Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
                                   Unable to satisfy the requirement 'b'.
                                     Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
-                                      Cycle detected in requirement: CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>.
+                                      Cycle detected in requirement: 'CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>'.
               Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to field 'CRM_USER_B_0:User.b<String>'.
                 Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
                   Unable to satisfy the requirement 'a'.
@@ -515,7 +515,7 @@ public sealed class ConnectorSchemaSplitterTests
                                 Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
                                   Unable to satisfy the requirement 'a'.
                                     Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
-                                      Cycle detected in requirement: CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>.
+                                      Cycle detected in requirement: 'CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>'.
             """
         ]);
     }
@@ -1399,6 +1399,208 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Compose_Should_ReportOnlyParserError_When_SelectionCannotBeParsed()
+    {
+        // arrange
+        var source = CreateSelectionSchema("self", "User", "{ id name");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([source]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            "'mapping text' is not allowed in 'selection' ('crm', 'User.self', 1:10): "
+            + "Expected a 'Name'-token, but found a 'EndOfFile'-token.",
+            Assert.Single(log).Message);
+    }
+
+    [Fact]
+    public void Split_Should_ProvideNoField_When_SelectionCannotBeParsed()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateSelectionSchema("self", "User", "{ id name"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "crm_User_self_0")).MatchInlineSnapshot(
+            """"
+            # crm_User_self_0
+
+            type Query {
+              fusion__lookup_userByKey(key: ID! @is(field: "key")): User @internal @lookup
+            }
+
+            type User @key(fields: "key") {
+              key: ID! @shareable
+              self: User
+                @http(
+                  route: "https://crm.example.com/users/{$args.key}"
+                  selection: """
+                  { id name
+                  """
+                )
+            }
+            """");
+    }
+
+    [Fact]
+    public void Split_Should_ProvideFieldsUnderTheirParents_When_SelectionIsNested()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            CreateSelectionSchema("self", "User", "items[{ id address: { city } }]"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "crm_User_self_0")).MatchInlineSnapshot(
+            """"
+            # crm_User_self_0
+
+            type Address {
+              city: String
+            }
+
+            type Query {
+              fusion__lookup_userByKey(key: ID! @is(field: "key")): User @internal @lookup
+            }
+
+            type User @key(fields: "key") {
+              key: ID! @shareable
+              id: ID! @external
+              address: Address @external
+              self: User
+                @http(
+                  route: "https://crm.example.com/users/{$args.key}"
+                  selection: """
+                  items[{ id address: { city } }]
+                  """
+                )
+                @provides(fields: "id address { city }")
+            }
+            """");
+    }
+
+    [Fact]
+    public void Split_Should_ProvideFieldsOfPossibleTypes_When_ConnectorReturnsAbstractType()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateSelectionSchema("node", "Node", "{ id }"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "crm_User_node_0")).MatchInlineSnapshot(
+            """"
+            # crm_User_node_0
+
+            interface Node {
+              id: ID!
+            }
+
+            type Query {
+              fusion__lookup_userByKey(key: ID! @is(field: "key")): User @internal @lookup
+            }
+
+            type User implements Node @key(fields: "key") {
+              key: ID! @shareable
+              id: ID! @external
+              node: Node
+                @http(
+                  route: "https://crm.example.com/users/{$args.key}"
+                  selection: """
+                  { id }
+                  """
+                )
+                @provides(fields: "... on User { id }")
+            }
+            """");
+    }
+
+    [Theory]
+    [InlineData(
+        """$({})->fusion__apollo_merge({ id: $(1) }, { address: $({})->fusion__apollo_merge({ city: $("N") }) }, { id: $(2) })""",
+        "key,id,address,self",
+        "id address { city }")]
+    [InlineData(
+        """[$({})->fusion__apollo_merge({ name: $("N") }, [$args.spread, $(["id"])])]""",
+        "key,id,name,self",
+        "name id")]
+    [InlineData("""$({})->merge({ id: $(1) })""", "key,self", null)]
+    [InlineData("""$(true)->fusion__apollo_merge({ id: $(1) })""", "key,self", null)]
+    public void Split_Should_ProvideOnlyKeysOfOrderedApolloObjectMerge(
+        string selection,
+        string expectedFields,
+        string? expectedProvides)
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateSelectionSchema("self", "User", selection));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var user = Assert.IsType<MutableObjectTypeDefinition>(
+            result.Value.Single(s => s.Name == "crm_User_self_0").Types["User"]);
+        Assert.Equal(
+            expectedFields,
+            string.Join(',', user.Fields.AsEnumerable().Select(f => f.Name)));
+        Assert.Equal(expectedProvides, GetProvides(user.Fields["self"]));
+    }
+
+    [Fact]
+    public void Split_Should_ProvideMergeKeysUnderTheirParent_When_OrderedMergeIsProjected()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            CreateSelectionSchema(
+                "self",
+                "User",
+                "{ address: $args.value->fusion__apollo_project("
+                + "x => $({})->fusion__apollo_merge({ city: $(1) })) }"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "crm_User_self_0")).MatchInlineSnapshot(
+            """"
+            # crm_User_self_0
+
+            type Address {
+              city: String
+            }
+
+            type Query {
+              fusion__lookup_userByKey(key: ID! @is(field: "key")): User @internal @lookup
+            }
+
+            type User @key(fields: "key") {
+              key: ID! @shareable
+              address: Address @external
+              self: User
+                @http(
+                  route: "https://crm.example.com/users/{$args.key}"
+                  selection: """
+                  { address: $args.value->fusion__apollo_project(x => $({})->fusion__apollo_merge({ city: $(1) })) }
+                  """
+                )
+                @provides(fields: "address { city }")
+            }
+            """");
+    }
+
+    [Fact]
     public void Split_Should_Fail_When_GeneratedSchemaNameIsTaken()
     {
         // arrange
@@ -1699,6 +1901,46 @@ public sealed class ConnectorSchemaSplitterTests
                 nickname: String
             }
             """);
+
+    private static SourceSchemaText CreateSelectionSchema(
+        string fieldName,
+        string returnType,
+        string selection)
+        => new(
+            "crm",
+            $$""""
+            type Query {
+                userById(key: ID!): User
+                    @lookup
+                    @http(route: "https://crm.example.com/users/{$args.key}", selection: "{ key }")
+            }
+
+            interface Node {
+                id: ID!
+            }
+
+            type User implements Node {
+                key: ID!
+                id: ID!
+                name: String
+                address: Address
+                {{fieldName}}(key: ID! @require(field: "key")): {{returnType}}
+                    @http(
+                        route: "https://crm.example.com/users/{$args.key}"
+                        selection: """{{selection}}"""
+                    )
+            }
+
+            type Address {
+                city: String
+            }
+            """");
+
+    private static string? GetProvides(MutableOutputFieldDefinition field)
+        => field.Directives.FirstOrDefault("provides")?.Arguments["fields"]
+            is HotChocolate.Language.StringValueNode fields
+                ? fields.Value
+                : null;
 
     private static ImmutableSortedSet<MutableSchemaDefinition> ParseAndPreprocess(
         SourceSchemaText sourceSchemaText)

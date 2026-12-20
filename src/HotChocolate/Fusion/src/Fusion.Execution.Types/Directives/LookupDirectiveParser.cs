@@ -58,32 +58,32 @@ internal static class LookupDirectiveParser
 
                 default:
                     throw new DirectiveParserException(
-                        $"The argument `{argument.Name.Value}` is not supported on @lookup.");
+                        $"The argument '{argument.Name.Value}' is not supported on @lookup.");
             }
         }
 
         if (string.IsNullOrEmpty(schemaKey))
         {
             throw new DirectiveParserException(
-                "The `schema` argument is required on the @lookup directive.");
+                "The 'schema' argument is required on the @lookup directive.");
         }
 
         if (key is null)
         {
             throw new DirectiveParserException(
-                "The `key` argument is required on the @lookup directive.");
+                "The 'key' argument is required on the @lookup directive.");
         }
 
         if (field is null)
         {
             throw new DirectiveParserException(
-                "The `field` argument is required on the @lookup directive.");
+                "The 'field' argument is required on the @lookup directive.");
         }
 
         if (map is null)
         {
             throw new DirectiveParserException(
-                "The `map` argument is required on the @lookup directive.");
+                "The 'map' argument is required on the @lookup directive.");
         }
 
         return new LookupDirective(new SchemaKey(schemaKey), key, field, map.Value, path ?? [], @internal ?? false);

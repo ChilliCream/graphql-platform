@@ -1,5 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
+using HotChocolate.Fusion.Rewriters;
+using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
@@ -216,7 +219,8 @@ internal static class ConnectorSchemaValidator
             ValidateMapping(
                 template,
                 true,
-                $"@{directive.Name} headers.value for header '{headerName}'",
+                $"@{directive.Name} headers.value",
+                headerName,
                 location,
                 coordinate,
                 directive,
@@ -265,14 +269,22 @@ internal static class ConnectorSchemaValidator
 
         void Validate(StringValueNode? value, string argumentName, bool isTemplate = false)
             => ValidateMapping(
-                value?.Value, isTemplate, $"@{directive.Name} {argumentName}",
-                location, coordinate, directive, schema, write);
+                value?.Value,
+                isTemplate,
+                $"@{directive.Name} {argumentName}",
+                headerName: null,
+                location,
+                coordinate,
+                directive,
+                schema,
+                write);
     }
 
     private static void ValidateMapping(
         string? text,
         bool isTemplate,
         string mapping,
+        string? headerName,
         string location,
         SchemaCoordinate? coordinate,
         Directive directive,
@@ -297,23 +309,37 @@ internal static class ConnectorSchemaValidator
                 return;
             }
 
-            foreach (var expression in template.Parts
-                .OfType<MappingSyntax.TemplateExpressionNode>())
+            foreach (var expression in template.Parts.OfType<MappingSyntax.TemplateExpressionNode>())
             {
                 ValidateFunctionNames(
-                    expression.Value, mapping, location, coordinate, directive, schema, write);
+                    expression.Value,
+                    mapping,
+                    headerName,
+                    location,
+                    coordinate,
+                    directive,
+                    schema,
+                    write);
             }
         }
-        else if (ConnectorSelectionReader.TryParse(text, out var selection, out _))
+        else if (TryParse(text, out var selection))
         {
             ValidateFunctionNames(
-                selection, mapping, location, coordinate, directive, schema, write);
+                selection,
+                mapping,
+                headerName,
+                location,
+                coordinate,
+                directive,
+                schema,
+                write);
         }
     }
 
     private static void ValidateFunctionNames(
         MappingSyntax.IFieldSelectionMapSyntaxNode node,
         string mapping,
+        string? headerName,
         string location,
         SchemaCoordinate? coordinate,
         Directive directive,
@@ -329,7 +355,13 @@ internal static class ConnectorSchemaValidator
                 && call.Name.Value.StartsWith(ReservedFunctionPrefix, StringComparison.Ordinal))
             {
                 write(LogEntryHelper.ConnectorFunctionNameReserved(
-                    directive, call.Name.Value, mapping, location, coordinate, schema));
+                    directive,
+                    call.Name.Value,
+                    mapping,
+                    headerName,
+                    location,
+                    coordinate,
+                    schema));
             }
 
             foreach (var child in current.GetNodes())
@@ -351,16 +383,22 @@ internal static class ConnectorSchemaValidator
             return true;
         }
 
-        if (!ConnectorSelectionReader.TryParse(text, out var selection, out _))
+        if (!TryParse(text, out var selection))
         {
             return false;
         }
 
         ValidateFunctionNames(
-            selection, $"@{directive.Name} selection", field.Coordinate.ToString(),
-            field.Coordinate, directive, schema, write);
+            selection,
+            $"@{directive.Name} selection",
+            headerName: null,
+            field.Coordinate.ToString(),
+            field.Coordinate,
+            directive,
+            schema,
+            write);
 
-        var fields = ConnectorSelectionReader.ReadProvidedFields(
+        var fields = ProvidedFieldsSyntaxWalker.Instance.Collect(
             schema, selection, field.Type.AsTypeDefinition());
 
         foreach (var providedField in fields.Select(f => f.Field).Distinct())
@@ -517,17 +555,18 @@ internal static class ConnectorSchemaValidator
                     if (argument.Directives.FirstOrDefault(Require) is { } require
                         && GetString(require, ArgumentNames.Field) is { } requireMap)
                     {
-                        if (ConnectorSelectionReader.TryParse(requireMap, out var requireSelection, out _))
+                        if (TryParse(requireMap, out var requireSelection))
                         {
                             ValidateFunctionNames(
                                 requireSelection,
                                 "@require field",
+                                headerName: null,
                                 argument.Coordinate.ToString(),
                                 argument.Coordinate,
                                 require,
                                 schema,
                                 write);
-                            ConnectorSelectionReader.CollectRequirementFields(
+                            CollectRequirementFields(
                                 schema,
                                 requireSelection,
                                 type,
@@ -542,12 +581,18 @@ internal static class ConnectorSchemaValidator
                     if (argument.Directives.FirstOrDefault(Is) is { } isDirective
                         && GetString(isDirective, ArgumentNames.Field) is { } isMap)
                     {
-                        if (ConnectorSelectionReader.TryParse(isMap, out var isSelection, out _))
+                        if (TryParse(isMap, out var isSelection))
                         {
                             ValidateFunctionNames(
-                                isSelection, "@is field", argument.Coordinate.ToString(),
-                                argument.Coordinate, isDirective, schema, write);
-                            ConnectorSelectionReader.CollectReadFields(
+                                isSelection,
+                                "@is field",
+                                headerName: null,
+                                argument.Coordinate.ToString(),
+                                argument.Coordinate,
+                                isDirective,
+                                schema,
+                                write);
+                            CollectReadFields(
                                 schema,
                                 isSelection,
                                 field.Type.AsTypeDefinition(),
@@ -563,6 +608,182 @@ internal static class ConnectorSchemaValidator
         }
 
         return allMapsParsed;
+    }
+
+    /// <summary>
+    /// Collects the fields that a <c>@require</c> map reads, at any depth, starting at the
+    /// parent type. The map is read as the selection set that it requires.
+    /// </summary>
+    private static void CollectRequirementFields(
+        MutableSchemaDefinition schema,
+        MappingSyntax.IValueSelectionNode requirement,
+        ITypeDefinition type,
+        HashSet<MutableOutputFieldDefinition> read)
+    {
+        CollectSelectionSet(ValueSelectionToSelectionSetRewriter.Rewrite([requirement]), type);
+
+        void CollectSelectionSet(SelectionSetNode selectionSet, ITypeDefinition currentType)
+        {
+            foreach (var selection in selectionSet.Selections)
+            {
+                switch (selection)
+                {
+                    case FieldNode fieldNode
+                        when currentType is MutableComplexTypeDefinition complexType
+                        && complexType.Fields.TryGetField(fieldNode.Name.Value, out var field):
+                        read.Add(field);
+
+                        if (fieldNode.SelectionSet is { } nested)
+                        {
+                            CollectSelectionSet(nested, field.Type.AsTypeDefinition());
+                        }
+
+                        break;
+
+                    case InlineFragmentNode { TypeCondition: null } fragment:
+                        CollectSelectionSet(fragment.SelectionSet, currentType);
+                        break;
+
+                    case InlineFragmentNode { TypeCondition: { } condition } fragment
+                        when schema.Types.TryGetType(condition.Name.Value, out var castType):
+                        CollectSelectionSet(fragment.SelectionSet, castType);
+                        break;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Collects the fields that an <c>@is</c> map reads, at any depth, starting at the given
+    /// type. Reads of the router context are ignored.
+    /// </summary>
+    private static void CollectReadFields(
+        MutableSchemaDefinition schema,
+        MappingSyntax.IValueSelectionNode selectionMap,
+        ITypeDefinition type,
+        HashSet<MutableOutputFieldDefinition> read)
+    {
+        switch (selectionMap)
+        {
+            case MappingSyntax.PathNode path:
+                CollectPath(schema, path, type, read);
+                break;
+
+            case MappingSyntax.PathObjectValueSelectionNode pathObjectSelection:
+                if (CollectPath(schema, pathObjectSelection.Path, type, read) is { } objectType)
+                {
+                    CollectReadFields(
+                        schema,
+                        pathObjectSelection.ObjectValueSelection,
+                        objectType,
+                        read);
+                }
+
+                break;
+
+            case MappingSyntax.PathListValueSelectionNode pathListSelection:
+                if (CollectPath(schema, pathListSelection.Path, type, read) is { } elementType)
+                {
+                    CollectReadFields(
+                        schema,
+                        pathListSelection.ListValueSelection,
+                        elementType,
+                        read);
+                }
+
+                break;
+
+            case MappingSyntax.ObjectValueSelectionNode objectSelection:
+                foreach (var fieldSelection in objectSelection.Fields)
+                {
+                    if (fieldSelection.ValueSelection is { } valueSelection)
+                    {
+                        CollectReadFields(schema, valueSelection, type, read);
+                    }
+                    else
+                    {
+                        CollectSegment(
+                            schema,
+                            new MappingSyntax.PathSegmentNode(
+                                null,
+                                fieldSelection.Name,
+                                fieldSelection.Arguments,
+                                null,
+                                null),
+                            type,
+                            read);
+                    }
+                }
+
+                break;
+
+            case MappingSyntax.ListValueSelectionNode listSelection:
+                CollectReadFields(schema, listSelection.ElementSelection, type, read);
+                break;
+
+            case MappingSyntax.ChoiceValueSelectionNode choiceSelection:
+                foreach (var branch in choiceSelection.Branches)
+                {
+                    CollectReadFields(schema, branch, type, read);
+                }
+
+                break;
+        }
+    }
+
+    private static ITypeDefinition? CollectPath(
+        MutableSchemaDefinition schema,
+        MappingSyntax.PathNode path,
+        ITypeDefinition type,
+        HashSet<MutableOutputFieldDefinition> read)
+    {
+        if (path.ContextName is not null)
+        {
+            return null;
+        }
+
+        if (path.TypeName is { } typeName)
+        {
+            if (!schema.Types.TryGetType(typeName.Value, out var castType))
+            {
+                return null;
+            }
+
+            type = castType;
+        }
+
+        return CollectSegment(schema, path.PathSegment, type, read);
+    }
+
+    private static ITypeDefinition? CollectSegment(
+        MutableSchemaDefinition schema,
+        MappingSyntax.PathSegmentNode segment,
+        ITypeDefinition type,
+        HashSet<MutableOutputFieldDefinition> read)
+    {
+        if (type is not MutableComplexTypeDefinition complexType
+            || !complexType.Fields.TryGetField(segment.FieldName.Value, out var field))
+        {
+            return null;
+        }
+
+        read.Add(field);
+
+        var fieldType = field.Type.AsTypeDefinition();
+
+        if (segment.TypeName is { } typeName)
+        {
+            if (!schema.Types.TryGetType(typeName.Value, out var castType))
+            {
+                return null;
+            }
+
+            fieldType = castType;
+        }
+
+        return segment.PathSegment is { } next
+            ? CollectSegment(schema, next, fieldType, read)
+            : fieldType;
     }
 
     private static void ValidateOverrides(
@@ -585,6 +806,22 @@ internal static class ConnectorSchemaValidator
                     }
                 }
             }
+        }
+    }
+
+    private static bool TryParse(
+        string text,
+        [NotNullWhen(true)] out MappingSyntax.IValueSelectionNode? selection)
+    {
+        try
+        {
+            selection = MappingSyntax.FieldSelectionMapParser.Parse(text);
+            return true;
+        }
+        catch (MappingSyntax.FieldSelectionMapSyntaxException)
+        {
+            selection = null;
+            return false;
         }
     }
 

@@ -104,7 +104,7 @@ internal sealed class OpenApiManager : IDisposable
             setup.StorageFactory
             ?? throw new InvalidOperationException(
                 $"No {nameof(IOpenApiDefinitionStorage)} is registered for schema '{name}'. "
-                    + "Call `AddOpenApiDefinitionStorage(...)` when configuring the GraphQL server.");
+                    + "Call 'AddOpenApiDefinitionStorage(...)' when configuring the GraphQL server.");
 
         var storage = storageFactory(_applicationServices);
         var endpointDataSource = _applicationServices.GetRequiredService<IDynamicEndpointDataSource>();

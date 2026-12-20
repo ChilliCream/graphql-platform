@@ -504,7 +504,7 @@ public sealed class ConnectApplicationsTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.ConnectUnknownArgument, entry.Code);
         Assert.Equal(
-            "The argument 'cache' on @connect at 'Query.ping' in schema 'default' "
+            "The argument 'cache' on '@connect' at 'Query.ping' in schema 'default' "
             + "is not part of the connect specification.",
             entry.Message);
     }
@@ -535,7 +535,7 @@ public sealed class ConnectApplicationsTests
         Assert.Empty(applications.Sources);
         var entry = Assert.Single(log);
         Assert.Equal(
-            "The argument 'http.timeout' on @source at 'default' in schema 'default' "
+            "The argument 'http.timeout' on '@source' at 'default' in schema 'default' "
             + "is not part of the connect specification.",
             entry.Message);
     }
@@ -565,7 +565,7 @@ public sealed class ConnectApplicationsTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.ConnectInvalidArgument, entry.Code);
         Assert.Equal(
-            "The argument 'http' on @connect at 'Query.ping' in schema 'default' "
+            "The argument 'http' on '@connect' at 'Query.ping' in schema 'default' "
             + "has an invalid value.",
             entry.Message);
     }
@@ -623,8 +623,8 @@ public sealed class ConnectApplicationsTests
         Assert.Empty(applications.Connectors);
         var entry = Assert.Single(log);
         Assert.Equal(
-            "The argument 'http' on @connect at 'Query.ping' in schema 'default' must set "
-            + "exactly one of the fields GET, POST, PUT, PATCH and DELETE.",
+            "The argument 'http' on '@connect' at 'Query.ping' in schema 'default' must set "
+            + "exactly one of the fields 'GET', 'POST', 'PUT', 'PATCH' and 'DELETE'.",
             entry.Message);
     }
 }

@@ -769,7 +769,7 @@ public sealed class ContextCompositionTests
         FormatLog(log).MatchInlineSnapshot(
             """
                 UNSATISFIABLE_QUERY_PATH: Unable to access the field 'Order.greeting' on path 'A:Query.organization<Organization> -> A:Organization.orders<Order>'.
-                  The field 'Order.greeting' in schema 'A' needs a value for the argument 'locale', but no alternative of '$account<User>.locale' applies to the context values on this path (account: Organization).
+                  The field 'Order.greeting' in schema 'A' needs a value for the argument 'locale', but no alternative of '$account<User>.locale' applies to the context values on this path ('account: Organization').
             """);
     }
 

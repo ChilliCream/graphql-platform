@@ -11,7 +11,7 @@ internal sealed class ActingActorResolver(IAgentStore agents) : IActingActorReso
         if (string.IsNullOrWhiteSpace(optionValue))
         {
             throw new ExitException(
-                "No actor given. Pass '--actor <actor>', and run `nitro agent login` to "
+                "No actor given. Pass '--actor <actor>', and run 'nitro agent login' to "
                 + "allocate one if this session has none.");
         }
 
@@ -22,8 +22,8 @@ internal sealed class ActingActorResolver(IAgentStore agents) : IActingActorReso
         if (existing is null)
         {
             throw new ExitException(
-                $"Unknown actor '{actor}'. Run `nitro agent login` to allocate one, "
-                + "or `nitro agent list` to see the actors this workspace knows.");
+                $"Unknown actor '{actor}'. Run 'nitro agent login' to allocate one, "
+                + "or 'nitro agent list' to see the actors this workspace knows.");
         }
 
         if (existing.IsDeleted)
