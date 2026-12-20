@@ -267,7 +267,8 @@ internal static class ConnectorSelectionReader
                 break;
 
             // Bare reserved calls such as fusion__apollo_project and group/ungroup wrap an
-            // object that composition itself generated; authored calls are read by the cases below.
+            // object that composition itself generated; authored projections are read by the
+            // cases below.
             case { } when IsApolloCall(selectionMap)
                 && GetContributionSelection(selectionMap) is { } wrapped
                 && !ReferenceEquals(wrapped, selectionMap):
