@@ -8,8 +8,8 @@ public static class LinkDescriptorExtensions
     /// <summary>
     /// <para>
     /// Applies @link directive definitions to link the document to external schemas.
-    /// External schemas are identified by their url, which optionally ends with a name and version with
-    /// the following format: <c>{NAME}/v{MAJOR}.{MINOR}</c>
+    /// External schemas are identified by their URL, which optionally ends with a name and version
+    /// with the following format: <c>{NAME}/v{MAJOR}.{MINOR}</c>
     /// </para>
     /// <para>
     /// By default, external types should be namespaced (prefixed with namespace__, e.g. key directive
@@ -38,7 +38,7 @@ public static class LinkDescriptorExtensions
     /// The GraphQL request executor builder.
     /// </param>
     /// <param name="url">
-    /// Url of specification to be imported
+    /// URL of specification to be imported
     /// </param>
     /// <param name="imports">
     /// Optional list of imported elements.
@@ -65,8 +65,8 @@ public static class LinkDescriptorExtensions
     /// <summary>
     /// <para>
     /// Applies @link directive definitions to link the document to external schemas.
-    /// External schemas are identified by their url, which optionally ends with a name and version with
-    /// the following format: <c>{NAME}/v{MAJOR}.{MINOR}</c>
+    /// External schemas are identified by their URL, which optionally ends with a name and version
+    /// with the following format: <c>{NAME}/v{MAJOR}.{MINOR}</c>
     /// </para>
     /// <para>
     /// By default, external types should be namespaced (prefixed with namespace__, e.g. key directive
@@ -95,7 +95,7 @@ public static class LinkDescriptorExtensions
     /// The GraphQL request executor builder.
     /// </param>
     /// <param name="url">
-    /// Url of specification to be imported
+    /// URL of specification to be imported
     /// </param>
     /// <param name="imports">
     /// Optional list of imported elements.

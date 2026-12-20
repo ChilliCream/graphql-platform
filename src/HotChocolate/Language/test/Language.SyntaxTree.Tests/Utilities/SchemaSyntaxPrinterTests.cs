@@ -603,7 +603,7 @@ public sealed class SchemaSyntaxPrinterTests
     }
 
     [Fact]
-    public void Serialize_InputObjectTypeDefWithDescriptionNoIndentt_OutHasIndentation()
+    public void Serialize_InputObjectTypeDefWithDescriptionNoIndent_OutHasIndentation()
     {
         // arrange
         const string schema = "\"abc\" input A { \"abc\" b: String }";
