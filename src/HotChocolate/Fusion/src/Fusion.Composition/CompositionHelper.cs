@@ -6,6 +6,7 @@ using HotChocolate.Buffers;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
+using HotChocolate.Fusion.Mapping;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Packaging;
 using HotChocolate.Fusion.Results;
@@ -209,9 +210,12 @@ internal static class CompositionHelper
             }
         }
 
+        var gatewayFormatVersion = result.Value.Features.Get<RequiresNitroRouter>() is not null
+            ? WellKnownVersions.ConnectorGatewayFormatVersion
+            : WellKnownVersions.LatestGatewayFormatVersion;
         var metadata = new ArchiveMetadata
         {
-            SupportedGatewayFormats = [WellKnownVersions.LatestGatewayFormatVersion],
+            SupportedGatewayFormats = [gatewayFormatVersion],
             SourceSchemas = [.. allSourceSchemas.Keys]
         };
 
@@ -239,7 +243,7 @@ internal static class CompositionHelper
             .SetGatewayConfigurationAsync(
                 result.Value + Environment.NewLine,
                 gatewaySettings,
-                WellKnownVersions.LatestGatewayFormatVersion,
+                gatewayFormatVersion,
                 cancellationToken)
             .ConfigureAwait(false);
 

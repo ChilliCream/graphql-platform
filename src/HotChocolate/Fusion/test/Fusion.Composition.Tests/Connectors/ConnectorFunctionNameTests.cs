@@ -186,7 +186,7 @@ public sealed class ConnectorFunctionNameTests
     [InlineData("values->first()")]
     [InlineData("value")]
     [InlineData("fusion__x")]
-    [InlineData("$('->fusion__x()')")]
+    [InlineData("$(\\\"->fusion__x()\\\")")]
     public void Compose_Should_Succeed_When_MappingsDoNotCallReservedFunctions(string mapping)
     {
         // arrange

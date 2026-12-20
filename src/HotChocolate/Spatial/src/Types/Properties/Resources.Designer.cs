@@ -57,18 +57,6 @@ namespace HotChocolate.Types.Spatial.Properties {
             }
         }
         
-        internal static string InvalidInputObjectStructure_IsOfWrongGeometryType {
-            get {
-                return ResourceManager.GetString("InvalidInputObjectStructure_IsOfWrongGeometryType", resourceCulture);
-            }
-        }
-        
-        internal static string InvalidInputObjectStructure_CoordinatesOfWrongFormat {
-            get {
-                return ResourceManager.GetString("InvalidInputObjectStructure_CoordinatesOfWrongFormat", resourceCulture);
-            }
-        }
-        
         internal static string PositionScalar_InvalidPositionObject {
             get {
                 return ResourceManager.GetString("PositionScalar_InvalidPositionObject", resourceCulture);
@@ -264,18 +252,6 @@ namespace HotChocolate.Types.Spatial.Properties {
         internal static string Transformation_CoordinateMNotSupported {
             get {
                 return ResourceManager.GetString("Transformation_CoordinateMNotSupported", resourceCulture);
-            }
-        }
-        
-        internal static string GeoJsonGeometrySerializer_GetFieldData_NotSupported {
-            get {
-                return ResourceManager.GetString("GeoJsonGeometrySerializer_GetFieldData_NotSupported", resourceCulture);
-            }
-        }
-        
-        internal static string GeoJsonGeometrySerializer_CreateInstance_NotSupported {
-            get {
-                return ResourceManager.GetString("GeoJsonGeometrySerializer_CreateInstance_NotSupported", resourceCulture);
             }
         }
         

@@ -1,8 +1,13 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Rewriters;
+using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
+using ListValueNode = HotChocolate.Fusion.Language.ListValueNode;
+using ObjectValueNode = HotChocolate.Fusion.Language.ObjectValueNode;
+using StringValueNode = HotChocolate.Fusion.Language.StringValueNode;
 
 namespace HotChocolate.Fusion.Connectors;
 
@@ -167,6 +172,45 @@ internal static class ConnectorSelectionReader
         }
     }
 
+    public static void CollectRequirementFields(
+        MutableSchemaDefinition schema,
+        IValueSelectionNode requirement,
+        ITypeDefinition type,
+        HashSet<MutableOutputFieldDefinition> read)
+    {
+        CollectSelectionSet(ValueSelectionToSelectionSetRewriter.Rewrite([requirement]), type);
+
+        void CollectSelectionSet(SelectionSetNode selectionSet, ITypeDefinition currentType)
+        {
+            foreach (var selection in selectionSet.Selections)
+            {
+                switch (selection)
+                {
+                    case FieldNode fieldNode
+                        when currentType is MutableComplexTypeDefinition complexType
+                        && complexType.Fields.TryGetField(fieldNode.Name.Value, out var field):
+                        read.Add(field);
+
+                        if (fieldNode.SelectionSet is { } nested)
+                        {
+                            CollectSelectionSet(nested, field.Type.AsTypeDefinition());
+                        }
+
+                        break;
+
+                    case InlineFragmentNode { TypeCondition: null } fragment:
+                        CollectSelectionSet(fragment.SelectionSet, currentType);
+                        break;
+
+                    case InlineFragmentNode { TypeCondition: { } condition } fragment
+                        when schema.Types.TryGetType(condition.Name.Value, out var castType):
+                        CollectSelectionSet(fragment.SelectionSet, castType);
+                        break;
+                }
+            }
+        }
+    }
+
     private static void CollectProvidedFields(
         MutableSchemaDefinition schema,
         IValueSelectionNode selectionMap,
@@ -224,6 +268,27 @@ internal static class ConnectorSelectionReader
                     CollectProvidedFields(schema, branch, type, parent, provided);
                 }
 
+                break;
+
+            case CoalesceValueSelectionNode coalesce:
+                foreach (var branch in coalesce.Branches)
+                {
+                    CollectProvidedFields(schema, branch, type, parent, provided);
+                }
+
+                break;
+
+            case FunctionCallObjectValueSelectionNode callObject:
+                CollectProvidedFields(
+                    schema,
+                    callObject.ObjectValueSelection,
+                    type,
+                    parent,
+                    provided);
+                break;
+
+            case FunctionCallListValueSelectionNode callList:
+                CollectProvidedFields(schema, callList.ListValueSelection, type, parent, provided);
                 break;
         }
 
