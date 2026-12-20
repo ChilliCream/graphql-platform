@@ -54,7 +54,7 @@ public sealed class OperationCompiler
     internal int MaxAllowedDeferConditions => _maxAllowedDeferConditions;
 
     /// <summary>
-    /// Gets the largest id a selection set or a selection of an operation can have.
+    /// Gets the largest ID a selection set or a selection of an operation can have.
     /// </summary>
     internal int MaxElementId { get; init; } = CompositeResultDocument.DbRow.OperationReferenceIdMask;
 
@@ -465,10 +465,10 @@ public sealed class OperationCompiler
     }
 
     /// <summary>
-    /// Gets the next operation unique id for a selection set or a selection.
+    /// Gets the next operation unique ID for a selection set or a selection.
     /// </summary>
     /// <exception cref="GraphQLException">
-    /// The operation needs more ids than a result document can reference.
+    /// The operation needs more IDs than a result document can reference.
     /// </exception>
     private int NewElementId(ref int lastId)
     {

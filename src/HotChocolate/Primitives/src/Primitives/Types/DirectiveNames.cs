@@ -203,7 +203,7 @@ public static class DirectiveNames
         public static class Arguments
         {
             /// <summary>
-            /// The name of the @specifiedBy url argument.
+            /// The name of the @specifiedBy <c>url</c> argument.
             /// </summary>
             public const string Url = "url";
         }

@@ -147,7 +147,7 @@ public sealed class TuiShellTabsTests
         var lines = RenderToText(shell, 100).TrimEnd().Split('\n');
 
         // assert
-        lines[^1].TrimEnd().MatchInlineSnapshot("hjkl move  enter open  r refresh  y copy id  z zoom  o cols  esc back  q quit  [ ] shift+letter tab");
+        lines[^1].TrimEnd().MatchInlineSnapshot("hjkl move  enter open  r refresh  y copy ID  z zoom  o cols  esc back  q quit  [ ] shift+letter tab");
     }
 
     [Fact]

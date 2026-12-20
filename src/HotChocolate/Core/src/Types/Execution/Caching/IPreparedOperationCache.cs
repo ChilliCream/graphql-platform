@@ -23,11 +23,11 @@ public interface IPreparedOperationCache
     /// Try to get a compiled operation by it <paramref name="operationId" />.
     /// </summary>
     /// <param name="operationId">
-    /// The internal operation id.
+    /// The internal operation ID.
     /// </param>
     /// <param name="operation">
-    /// The operation that is associated with the id or null if no operation was found
-    /// that matches the specified id.
+    /// The operation that is associated with the ID or null if no operation was found
+    /// that matches the specified ID.
     /// </param>
     /// <returns>
     /// <c>true</c> if an operation was found that matches the specified
@@ -39,7 +39,7 @@ public interface IPreparedOperationCache
     /// Tries to add a new compiled operation to the cache.
     /// </summary>
     /// <param name="operationId">
-    /// The internal operation id.
+    /// The internal operation ID.
     /// </param>
     /// <param name="operation">
     /// The operation that shall be cached.

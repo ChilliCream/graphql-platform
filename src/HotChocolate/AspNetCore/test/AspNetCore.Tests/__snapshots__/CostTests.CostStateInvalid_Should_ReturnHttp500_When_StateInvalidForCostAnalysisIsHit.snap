@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The query request contains no document or no document id.",
+      "message": "The query request contains no document or no document ID.",
       "extensions": {
         "code": "HC0048"
       }

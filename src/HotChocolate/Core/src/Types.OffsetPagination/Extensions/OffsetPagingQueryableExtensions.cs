@@ -11,7 +11,7 @@ public static class OffsetPagingQueryableExtensions
     /// Applies the offset pagination algorithm to the <paramref name="query"/>.
     /// </summary>
     /// <param name="query">
-    /// The query on which the the offset pagination algorithm shall be applied to.
+    /// The query on which the offset pagination algorithm shall be applied to.
     /// </param>
     /// <param name="skip">
     /// Bypasses a _n_ elements from the list..
@@ -43,7 +43,7 @@ public static class OffsetPagingQueryableExtensions
     /// Applies the offset pagination algorithm to the <paramref name="query"/>.
     /// </summary>
     /// <param name="query">
-    /// The query on which the the offset pagination algorithm shall be applied to.
+    /// The query on which the offset pagination algorithm shall be applied to.
     /// </param>
     /// <param name="arguments">
     /// The offset paging arguments.
@@ -72,7 +72,7 @@ public static class OffsetPagingQueryableExtensions
     /// Applies the offset pagination algorithm to the <paramref name="query"/>.
     /// </summary>
     /// <param name="query">
-    /// The query on which the the offset pagination algorithm shall be applied to.
+    /// The query on which the offset pagination algorithm shall be applied to.
     /// </param>
     /// <param name="context">
     /// The field resolver context.
