@@ -951,9 +951,9 @@ public sealed class FieldSelectionMapReaderTests
     }
 
     [Theory]
-    [InlineData("'\\q'", "Invalid character escape sequence: `\\q`.")]
-    [InlineData("\"\\'\"", "Invalid character escape sequence: `\\'`.")]
-    [InlineData("'a\u0001'", "Invalid character within string: `\u0001`.")]
+    [InlineData("'\\q'", "Invalid character escape sequence: '\\q'.")]
+    [InlineData("\"\\'\"", "Invalid character escape sequence: '\\''.")]
+    [InlineData("'a\u0001'", "Invalid character within string: '\u0001'.")]
     public void Read_Should_ThrowSyntaxException_When_StringEscapeOrCharacterIsInvalid(
         string sourceText,
         string expectedMessage)

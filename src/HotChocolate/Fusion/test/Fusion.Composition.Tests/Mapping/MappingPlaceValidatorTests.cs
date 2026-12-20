@@ -144,10 +144,12 @@ public sealed class MappingPlaceValidatorTests
     [Theory]
     [InlineData(
         "{ 'b': id }",
-        "'b' is not allowed in @is (A, Query.field, 1:3): a lookup map cannot use quoted keys.")]
+        "'b' is not allowed in '@is' ('A', 'Query.field', 1:3): "
+        + "a lookup map cannot use quoted keys.")]
     [InlineData(
         "'postal-code'",
-        "'postal-code' is not allowed in @is (A, Query.field, 1:1): a lookup map cannot use quoted keys.")]
+        "'postal-code' is not allowed in '@is' ('A', 'Query.field', 1:1): "
+        + "a lookup map cannot use quoted keys.")]
     public void Validate_Should_RejectQuotedKey_When_PlaceIsLookup(string text, string message)
     {
         // arrange
@@ -165,10 +167,11 @@ public sealed class MappingPlaceValidatorTests
     [Theory]
     [InlineData(
         "{ 'b': id }",
-        "'b' is not allowed in @require (A, Query.field, 1:3): a requirement cannot use quoted keys.")]
+        "'b' is not allowed in '@require' ('A', 'Query.field', 1:3): "
+        + "a requirement cannot use quoted keys.")]
     [InlineData(
         "address.'postal-code'",
-        "'postal-code' is not allowed in @require (A, Query.field, 1:9): "
+        "'postal-code' is not allowed in '@require' ('A', 'Query.field', 1:9): "
         + "a requirement cannot use quoted keys.")]
     public void Validate_Should_RejectQuotedKey_When_PlaceIsRequirement(string text, string message)
     {
@@ -189,7 +192,8 @@ public sealed class MappingPlaceValidatorTests
     [InlineData("{ order: { 'sold-to': $args.soldTo } }", null)]
     [InlineData(
         "{ soldTo: $args.'sold-to' }",
-        "'sold-to' is not allowed in body (A, Query.field, 1:17): a request mapping can quote only output keys.")]
+        "'sold-to' is not allowed in 'body' ('A', 'Query.field', 1:17): "
+        + "a request mapping can quote only output keys.")]
     public void Validate_Should_AllowOnlyQuotedOutputKeys_When_PlaceIsRequest(string text, string? message)
     {
         // arrange
