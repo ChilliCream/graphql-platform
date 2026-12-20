@@ -75,9 +75,6 @@
   <data name="SocketClientPool_ClientNotFromPool" xml:space="preserve">
     <value>The specified client does not belong to this pool.</value>
   </data>
-  <data name="ErrorOperationMessage_UnexpectedServerError" xml:space="preserve">
-    <value>There was an unexpected error on the server</value>
-  </data>
   <data name="ErrorOperationMessage_ConnectionInitializationError" xml:space="preserve">
     <value>Connection initialization failed. Could not connect to server</value>
   </data>
@@ -86,9 +83,6 @@
   </data>
   <data name="ThrowHelper_InputFormatter_InvalidType" xml:space="preserve">
     <value>The runtime value is expected to be '{0}' for '{1}'.</value>
-  </data>
-  <data name="CSharpGenerator_Generate_ClientNameCannotBeNull" xml:space="preserve">
-    <value>'{0}' cannot be null or empty.</value>
   </data>
   <data name="CSharpGenerator_Generate_ArgumentCannotBeNull" xml:space="preserve">
     <value>'{0}' cannot be null or empty.</value>
@@ -116,9 +110,6 @@
   </data>
   <data name="StoreAccessor_GetOperationRequestFactory_InvalidResultType" xml:space="preserve">
     <value>The specified result type is invalid.</value>
-  </data>
-  <data name="JsonResultPatcher_PatchResponse_NoValidInitialResponse" xml:space="preserve">
-    <value>There was not a valid initial result that can be patched.</value>
   </data>
   <data name="JsonResultPatcher_NoValidInitialResponse" xml:space="preserve">
     <value>There was not a valid initial result that can be patched.</value>

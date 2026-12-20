@@ -57,12 +57,6 @@ namespace HotChocolate.Subscriptions.Properties {
             }
         }
 
-        internal static string MessageEnumerable_UnsubscribedNotAllowed {
-            get {
-                return ResourceManager.GetString("MessageEnumerable_UnsubscribedNotAllowed", resourceCulture);
-            }
-        }
-
         internal static string MessageEnvelope_DefaultMessage_NeedsBody {
             get {
                 return ResourceManager.GetString("MessageEnvelope_DefaultMessage_NeedsBody", resourceCulture);

@@ -60,15 +60,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cycle in object graph detected..
-        /// </summary>
-        internal static string AnyType_CycleInObjectGraph {
-            get {
-                return ResourceManager.GetString("AnyType_CycleInObjectGraph", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The `Any` scalar type represents any valid GraphQL value..
         /// </summary>
         internal static string AnyType_Description {
@@ -105,15 +96,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Argument &apos;{0}&apos; of non-null type &apos;{1}&apos; must not be null..
-        /// </summary>
-        internal static string ArgumentValueBuilder_NonNull {
-            get {
-                return ResourceManager.GetString("ArgumentValueBuilder_NonNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The `Base64String` scalar type represents an array of bytes encoded as a Base64 string..
         /// </summary>
         internal static string Base64StringType_Description {
@@ -146,15 +128,6 @@ namespace HotChocolate.Properties {
         internal static string BatchResolver_ReturnTypeMustBeList {
             get {
                 return ResourceManager.GetString("BatchResolver_ReturnTypeMustBeList", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The specified binding cannot be handled..
-        /// </summary>
-        internal static string BindingCompiler_AddBinding_BindingCannotBeHandled {
-            get {
-                return ResourceManager.GetString("BindingCompiler_AddBinding_BindingCannotBeHandled", resourceCulture);
             }
         }
         
@@ -213,24 +186,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified IComplexTypeFieldBindingBuilder-implementation is not supported..
-        /// </summary>
-        internal static string ComplexTypeBindingBuilder_FieldBuilderNotSupported {
-            get {
-                return ResourceManager.GetString("ComplexTypeBindingBuilder_FieldBuilderNotSupported", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The field binding builder is not completed and cannot be added..
-        /// </summary>
-        internal static string ComplexTypeBindingBuilder_FieldNotComplete {
-            get {
-                return ResourceManager.GetString("ComplexTypeBindingBuilder_FieldNotComplete", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to A connection to a list of items..
         /// </summary>
         internal static string ConnectionType_Description {
@@ -272,51 +227,6 @@ namespace HotChocolate.Properties {
         internal static string ConnectionType_TotalCount_Description {
             get {
                 return ResourceManager.GetString("ConnectionType_TotalCount_Description", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The DataLoader key cannot be null or empty..
-        /// </summary>
-        internal static string DataLoaderRegistry_KeyNullOrEmpty {
-            get {
-                return ResourceManager.GetString("DataLoaderRegistry_KeyNullOrEmpty", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The DataLoader &apos;{0}&apos; needs to be registered with the dependency injection provider..
-        /// </summary>
-        internal static string DataLoaderResolverContextExtensions_CreateDataLoader_AbstractType {
-            get {
-                return ResourceManager.GetString("DataLoaderResolverContextExtensions_CreateDataLoader_AbstractType", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Unable to create DataLoader &apos;{0}&apos;..
-        /// </summary>
-        internal static string DataLoaderResolverContextExtensions_CreateDataLoader_UnableToCreate {
-            get {
-                return ResourceManager.GetString("DataLoaderResolverContextExtensions_CreateDataLoader_UnableToCreate", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to No DataLoader registry was registered with your dependency injection..
-        /// </summary>
-        internal static string DataLoaderResolverContextExtensions_RegistryIsNull {
-            get {
-                return ResourceManager.GetString("DataLoaderResolverContextExtensions_RegistryIsNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Unable to register a DataLoader with your DataLoader registry..
-        /// </summary>
-        internal static string DataLoaderResolverContextExtensions_UnableToRegister {
-            get {
-                return ResourceManager.GetString("DataLoaderResolverContextExtensions_UnableToRegister", resourceCulture);
             }
         }
         
@@ -366,24 +276,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The DataLoader &apos;{0}&apos; was not of the requested type &apos;{1}&apos;..
-        /// </summary>
-        internal static string DefaultDataLoaderRegistry_GetOrRegister {
-            get {
-                return ResourceManager.GetString("DefaultDataLoaderRegistry_GetOrRegister", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The fieldName cannot be null or empty..
-        /// </summary>
-        internal static string DefaultNamingConventions_FormatFieldName_EmptyOrNull {
-            get {
-                return ResourceManager.GetString("DefaultNamingConventions_FormatFieldName_EmptyOrNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Only methods are allowed..
         /// </summary>
         internal static string DefaultResolverCompilerService_CompileSubscribe_OnlyMethodsAllowed {
@@ -398,15 +290,6 @@ namespace HotChocolate.Properties {
         internal static string DefaultResolverCompilerService_CreateResolver_ArgumentValidationError {
             get {
                 return ResourceManager.GetString("DefaultResolverCompilerService_CreateResolver_ArgumentValidationError", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The specified member has to be a method or a property..
-        /// </summary>
-        internal static string DefaultTypeInspector_MemberInvalid {
-            get {
-                return ResourceManager.GetString("DefaultTypeInspector_MemberInvalid", resourceCulture);
             }
         }
         
@@ -472,15 +355,6 @@ namespace HotChocolate.Properties {
         internal static string Directive_Description {
             get {
                 return ResourceManager.GetString("Directive_Description", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The argument name is invalid..
-        /// </summary>
-        internal static string Directive_GetArgument_ArgumentNameIsInvalid {
-            get {
-                return ResourceManager.GetString("Directive_GetArgument_ArgumentNameIsInvalid", resourceCulture);
             }
         }
         
@@ -737,24 +611,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Replace Middleware with &apos;Use&apos;..
-        /// </summary>
-        internal static string DirectiveType_ReplaceWithUse {
-            get {
-                return ResourceManager.GetString("DirectiveType_ReplaceWithUse", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Unable to convert the argument value to the specified type..
-        /// </summary>
-        internal static string DirectiveType_UnableToConvert {
-            get {
-                return ResourceManager.GetString("DirectiveType_UnableToConvert", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Only property expressions are allowed to describe a directive type argument..
         /// </summary>
         internal static string DirectiveTypeDescriptor_OnlyProperties {
@@ -967,24 +823,6 @@ namespace HotChocolate.Properties {
         internal static string ErrorHelper_CompleteInterfacesHelper_UnableToResolveInterface {
             get {
                 return ResourceManager.GetString("ErrorHelper_CompleteInterfacesHelper_UnableToResolveInterface", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The argument &apos;{0}&apos; does not exist on the directive &apos;{1}&apos;..
-        /// </summary>
-        internal static string ErrorHelper_DirectiveCollection_ArgumentDoesNotExist {
-            get {
-                return ResourceManager.GetString("ErrorHelper_DirectiveCollection_ArgumentDoesNotExist", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The argument &apos;{0}&apos; of directive &apos;{1}&apos; must not be null..
-        /// </summary>
-        internal static string ErrorHelper_DirectiveCollection_ArgumentNonNullViolation {
-            get {
-                return ResourceManager.GetString("ErrorHelper_DirectiveCollection_ArgumentNonNullViolation", resourceCulture);
             }
         }
         
@@ -1412,15 +1250,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified context key does not exist..
-        /// </summary>
-        internal static string ExpressionHelper_ResolveScopedContextData_KeyDoesNotExist {
-            get {
-                return ResourceManager.GetString("ExpressionHelper_ResolveScopedContextData_KeyDoesNotExist", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The non-generic IExecutable interface cannot be used as a type in the schema..
         /// </summary>
         internal static string ExtendedTypeReferenceHandler_NonGenericExecutableNotAllowed {
@@ -1435,15 +1264,6 @@ namespace HotChocolate.Properties {
         internal static string Field_Description {
             get {
                 return ResourceManager.GetString("Field_Description", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The max expected field count cannot be smaller than 1..
-        /// </summary>
-        internal static string FieldInitHelper_CompleteFields_MaxFieldCountToSmall {
-            get {
-                return ResourceManager.GetString("FieldInitHelper_CompleteFields_MaxFieldCountToSmall", resourceCulture);
             }
         }
         
@@ -1520,33 +1340,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to set the input field value..
-        /// </summary>
-        internal static string InputField_CannotSetValue {
-            get {
-                return ResourceManager.GetString("InputField_CannotSetValue", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The input object type can only parse object value literals..
-        /// </summary>
-        internal static string InputObjectType_CannotParseLiteral {
-            get {
-                return ResourceManager.GetString("InputObjectType_CannotParseLiteral", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The input object &apos;{0}&apos; does not have any fields..
-        /// </summary>
-        internal static string InputObjectType_NoFields {
-            get {
-                return ResourceManager.GetString("InputObjectType_NoFields", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Only properties are allowed for input types..
         /// </summary>
         internal static string InputObjectTypeDescriptor_OnlyProperties {
@@ -1565,15 +1358,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The input value of type &apos;{0}&apos; must not be null..
-        /// </summary>
-        internal static string InputTypeNonNullCheck_ValueIsNull {
-            get {
-                return ResourceManager.GetString("InputTypeNonNullCheck_ValueIsNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to A GraphQL-formatted string representing the default value for this input value..
         /// </summary>
         internal static string InputValue_DefaultValue {
@@ -1588,51 +1372,6 @@ namespace HotChocolate.Properties {
         internal static string InputValue_Description {
             get {
                 return ResourceManager.GetString("InputValue_Description", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The arguments of the interface field &apos;{0}&apos; from interface &apos;{1}&apos; and &apos;{2}&apos; do not match and are implemented by object type &apos;{3}&apos;..
-        /// </summary>
-        internal static string InterfaceImplRule_ArgumentsDoNotMatch {
-            get {
-                return ResourceManager.GetString("InterfaceImplRule_ArgumentsDoNotMatch", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Object type &apos;{0}&apos; does not implement all arguments of field &apos;{1}&apos; from interface &apos;{2}&apos;..
-        /// </summary>
-        internal static string InterfaceImplRule_ArgumentsNotImpl {
-            get {
-                return ResourceManager.GetString("InterfaceImplRule_ArgumentsNotImpl", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Object type &apos;{0}&apos; does not implement the field &apos;{1}&apos; from interface &apos;{2}&apos;..
-        /// </summary>
-        internal static string InterfaceImplRule_FieldNotImpl {
-            get {
-                return ResourceManager.GetString("InterfaceImplRule_FieldNotImpl", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The return types of the interface field &apos;{0}&apos; from interface &apos;{1}&apos; and &apos;{2}&apos; do not match and are implemented by object type &apos;{3}&apos;..
-        /// </summary>
-        internal static string InterfaceImplRule_FieldTypeInvalid {
-            get {
-                return ResourceManager.GetString("InterfaceImplRule_FieldTypeInvalid", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The return type of the interface field &apos;{0}&apos; does not match the field declared by object type &apos;{1}&apos;..
-        /// </summary>
-        internal static string InterfaceImplRule_ReturnTypeInvalid {
-            get {
-                return ResourceManager.GetString("InterfaceImplRule_ReturnTypeInvalid", resourceCulture);
             }
         }
         
@@ -1709,24 +1448,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The multiplier path scalar represents a valid GraphQL multiplier path string..
-        /// </summary>
-        internal static string Name_Cannot_BeEmpty {
-            get {
-                return ResourceManager.GetString("Name_Cannot_BeEmpty", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The name scalar represents a valid GraphQL name as specified in the spec and can be used to refer to fields or types..
-        /// </summary>
-        internal static string NameType_Description {
-            get {
-                return ResourceManager.GetString("NameType_Description", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The ID field must be a property or a method..
         /// </summary>
         internal static string NodeDescriptor_IdField_MustBePropertyOrMethod {
@@ -1759,42 +1480,6 @@ namespace HotChocolate.Properties {
         internal static string NodeType_TypeDescription {
             get {
                 return ResourceManager.GetString("NodeType_TypeDescription", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The specified type is not an input type..
-        /// </summary>
-        internal static string NonNamedType_IsInstanceOfType_NotAnInputType {
-            get {
-                return ResourceManager.GetString("NonNamedType_IsInstanceOfType_NotAnInputType", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The specified type is not an input type..
-        /// </summary>
-        internal static string NonNullType_NotAnInputType {
-            get {
-                return ResourceManager.GetString("NonNullType_NotAnInputType", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The inner type of non-null type must be a nullable type..
-        /// </summary>
-        internal static string NonNullType_TypeIsNunNullType {
-            get {
-                return ResourceManager.GetString("NonNullType_TypeIsNunNullType", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to A non null type cannot parse null value literals..
-        /// </summary>
-        internal static string NonNullType_ValueIsNull {
-            get {
-                return ResourceManager.GetString("NonNullType_ValueIsNull", resourceCulture);
             }
         }
         
@@ -1840,15 +1525,6 @@ namespace HotChocolate.Properties {
         internal static string ObjectTypeDescriptor_MustBePropertyOrMethod {
             get {
                 return ResourceManager.GetString("ObjectTypeDescriptor_MustBePropertyOrMethod", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Schema types cannot be used as resolver types..
-        /// </summary>
-        internal static string ObjectTypeDescriptor_Resolver_SchemaType {
-            get {
-                return ResourceManager.GetString("ObjectTypeDescriptor_Resolver_SchemaType", resourceCulture);
             }
         }
         
@@ -1970,24 +1646,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The completion context can only be set once..
-        /// </summary>
-        internal static string RegisteredType_CompletionContext_Already_Set {
-            get {
-                return ResourceManager.GetString("RegisteredType_CompletionContext_Already_Set", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The completion context has not been initialized..
-        /// </summary>
-        internal static string RegisteredType_CompletionContext_Not_Initialized {
-            get {
-                return ResourceManager.GetString("RegisteredType_CompletionContext_Not_Initialized", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Fetches an object given its ID..
         /// </summary>
         internal static string Relay_NodeField_Description {
@@ -2060,29 +1718,11 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A directive type must not be one of the base classes &apos;DirectiveType&apos; or &apos;DirectiveType&lt;T&gt;&apos; but must be a type inheriting from &apos;DirectiveType&apos; or &apos;DirectiveType&lt;T&gt;&apos;..
-        /// </summary>
-        internal static string ResolverCompiler_UnknownParameterType {
-            get {
-                return ResourceManager.GetString("ResolverCompiler_UnknownParameterType", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The specified key &apos;{0}&apos; does not exist on &apos;context.ContextData&apos;.
         /// </summary>
         internal static string ResolverContextExtensions_ContextData_KeyNotFound {
             get {
                 return ResourceManager.GetString("ResolverContextExtensions_ContextData_KeyNotFound", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The field name must not be null, empty or consist only of white spaces..
-        /// </summary>
-        internal static string ResolverContextExtensions_IsSelected_FieldNameEmpty {
-            get {
-                return ResourceManager.GetString("ResolverContextExtensions_IsSelected_FieldNameEmpty", resourceCulture);
             }
         }
         
@@ -2101,24 +1741,6 @@ namespace HotChocolate.Properties {
         internal static string ResolverContextExtensions_ScopedContextData_KeyNotFound {
             get {
                 return ResourceManager.GetString("ResolverContextExtensions_ScopedContextData_KeyNotFound", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The specified IResolverFieldBindingBuilder-implementation is not supported..
-        /// </summary>
-        internal static string ResolverTypeBindingBuilder_FieldBuilderNotSupported {
-            get {
-                return ResourceManager.GetString("ResolverTypeBindingBuilder_FieldBuilderNotSupported", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The field binding builder is not completed and cannot be added..
-        /// </summary>
-        internal static string ResolverTypeBindingBuilder_FieldNotComplete {
-            get {
-                return ResourceManager.GetString("ResolverTypeBindingBuilder_FieldNotComplete", resourceCulture);
             }
         }
         
@@ -2227,24 +1849,6 @@ namespace HotChocolate.Properties {
         internal static string SchemaBuilder_AddRootType_TypeAlreadyRegistered {
             get {
                 return ResourceManager.GetString("SchemaBuilder_AddRootType_TypeAlreadyRegistered", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to There is no handler registered that can handle the specified schema binding..
-        /// </summary>
-        internal static string SchemaBuilder_Binding_CannotBeHandled {
-            get {
-                return ResourceManager.GetString("SchemaBuilder_Binding_CannotBeHandled", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The schema binding is not valid..
-        /// </summary>
-        internal static string SchemaBuilder_Binding_Invalid {
-            get {
-                return ResourceManager.GetString("SchemaBuilder_Binding_Invalid", resourceCulture);
             }
         }
         
@@ -2375,15 +1979,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The schema builder context is invalid..
-        /// </summary>
-        internal static string SchemaBuilderExtensions_AddResolverConfig_ContextInvalid {
-            get {
-                return ResourceManager.GetString("SchemaBuilderExtensions_AddResolverConfig_ContextInvalid", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The resolver type needs to be a class or interface.
         /// </summary>
         internal static string SchemaBuilderExtensions_AddRootResolver_NeedsToBeClassOrInterface {
@@ -2452,33 +2047,6 @@ namespace HotChocolate.Properties {
         internal static string SchemaSyntaxVisitor_UnknownOperationType {
             get {
                 return ResourceManager.GetString("SchemaSyntaxVisitor_UnknownOperationType", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The schema types definition is in an invalid state..
-        /// </summary>
-        internal static string SchemaTypes_DefinitionInvalid {
-            get {
-                return ResourceManager.GetString("SchemaTypes_DefinitionInvalid", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The specified type &apos;{0}&apos; does not exist or is not of the specified kind &apos;{1}&apos;..
-        /// </summary>
-        internal static string SchemaTypes_GetType_DoesNotExist {
-            get {
-                return ResourceManager.GetString("SchemaTypes_GetType_DoesNotExist", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The middleware order is invalid since the service scope is missing..
-        /// </summary>
-        internal static string ServiceHelper_UseResolverServiceInternal_Order {
-            get {
-                return ResourceManager.GetString("ServiceHelper_UseResolverServiceInternal_Order", resourceCulture);
             }
         }
         
@@ -2560,15 +2128,6 @@ namespace HotChocolate.Properties {
         internal static string StreamDirectiveType_Label_Description {
             get {
                 return ResourceManager.GetString("StreamDirectiveType_Label_Description", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The &apos;{0}&apos; cannot be null or empty..
-        /// </summary>
-        internal static string String_Argument_NullOrEmpty {
-            get {
-                return ResourceManager.GetString("String_Argument_NullOrEmpty", resourceCulture);
             }
         }
         
@@ -3079,24 +2638,6 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The configuration delegate must not be null..
-        /// </summary>
-        internal static string TypeConfiguration_ConfigureIsNull {
-            get {
-                return ResourceManager.GetString("TypeConfiguration_ConfigureIsNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Definition must not be null..
-        /// </summary>
-        internal static string TypeConfiguration_DefinitionIsNull {
-            get {
-                return ResourceManager.GetString("TypeConfiguration_DefinitionIsNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Unable to convert type from &apos;{0}&apos; to &apos;{1}&apos;.
         /// </summary>
         internal static string TypeConversion_ConvertNotSupported {
@@ -3129,24 +2670,6 @@ namespace HotChocolate.Properties {
         internal static string TypeExtensions_KindIsNotSupported {
             get {
                 return ResourceManager.GetString("TypeExtensions_KindIsNotSupported", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The specified type is not a valid list type..
-        /// </summary>
-        internal static string TypeExtensions_NoListType {
-            get {
-                return ResourceManager.GetString("TypeExtensions_NoListType", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The given type is not a &apos;{0}&apos;..
-        /// </summary>
-        internal static string TypeExtensions_TypeIsNotOfT {
-            get {
-                return ResourceManager.GetString("TypeExtensions_TypeIsNotOfT", resourceCulture);
             }
         }
         
@@ -3455,60 +2978,6 @@ namespace HotChocolate.Properties {
         internal static string UuidType_FormatUnknown {
             get {
                 return ResourceManager.GetString("UuidType_FormatUnknown", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Variable &apos;{0}&apos; of type &apos;{1}&apos; must be an input type..
-        /// </summary>
-        internal static string VariableValueBuilder_InputType {
-            get {
-                return ResourceManager.GetString("VariableValueBuilder_InputType", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Variable &apos;{0}&apos; got invalid value..
-        /// </summary>
-        internal static string VariableValueBuilder_InvalidValue {
-            get {
-                return ResourceManager.GetString("VariableValueBuilder_InvalidValue", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The type node kind is not supported..
-        /// </summary>
-        internal static string VariableValueBuilder_NodeKind {
-            get {
-                return ResourceManager.GetString("VariableValueBuilder_NodeKind", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Variable &apos;{0}&apos; of type &apos;{1}&apos; must not be null..
-        /// </summary>
-        internal static string VariableValueBuilder_NonNull {
-            get {
-                return ResourceManager.GetString("VariableValueBuilder_NonNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Detected non-null violation in variable &apos;{0}&apos;..
-        /// </summary>
-        internal static string VariableValueBuilder_NonNull_In_Graph {
-            get {
-                return ResourceManager.GetString("VariableValueBuilder_NonNull_In_Graph", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Variable name must not be null or empty..
-        /// </summary>
-        internal static string VariableValueBuilder_VarNameEmpty {
-            get {
-                return ResourceManager.GetString("VariableValueBuilder_VarNameEmpty", resourceCulture);
             }
         }
         
