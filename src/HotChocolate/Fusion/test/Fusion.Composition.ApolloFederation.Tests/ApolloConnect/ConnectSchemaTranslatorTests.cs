@@ -1591,16 +1591,26 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal(ComposeMixed(schema, ""), output);
     }
 
-    [Fact]
-    public void Translate_Should_RejectDefaultRequires_When_FederationLinkRenamesIt()
+    [Theory]
+    [InlineData("{ name: \"@requires\", as: \"@needs\" }", "", "needs")]
+    [InlineData("\"@provides\"", "", "federation__requires")]
+    [InlineData(
+        "{ name: \"@requires\", as: \"@needs\" }",
+        "directive @requires(fields: String!) on FIELD_DEFINITION",
+        "needs")]
+    public void Translate_Should_RejectDefaultRequires_When_FederationLinkGivesItAnotherName(
+        string requiresImport,
+        string declaration,
+        string requiresName)
     {
         // arrange
-        const string schema = """
+        var schema = $$"""
             extend schema @link(
               url: "https://specs.apollo.dev/federation/v2.10"
-              import: ["@key", "@external", { name: "@requires", as: "@needs" }]
+              import: ["@key", "@external", {{requiresImport}}]
             )
             extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+            {{declaration}}
             type Query {
               product(id: ID!): Product @connect(
                 http: { GET: "https://example.com/products/{$args.id}" }
@@ -1623,10 +1633,10 @@ public sealed class ConnectSchemaTranslatorTests
 
         // assert
         var error = Assert.Single(errors);
-        Assert.Equal("HCV0026", error.Code);
+        Assert.Equal("CONNECT_INVALID_CONNECTOR", error.Code);
         Assert.Equal(
-            "The directive '@requires' on 'Product.shipping' is not defined in the schema."
-            + " (Schema: 'users_Product_shipping_0')",
+            "The directive '@requires' on 'Product.shipping' is not the federation @requires,"
+            + $" which the federation link of schema 'users' names '@{requiresName}'.",
             error.Message);
     }
 

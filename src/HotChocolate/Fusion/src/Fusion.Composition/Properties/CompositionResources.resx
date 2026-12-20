@@ -90,6 +90,9 @@
   <data name="ConnectSchemaTranslator_InvalidTypeLevelConnector" xml:space="preserve">
     <value>An Apollo connector on an object type requires http and cannot specify entity: false.</value>
   </data>
+  <data name="ConnectSchemaTranslator_RequiresNotFederationRequires" xml:space="preserve">
+    <value>The directive '@requires' on '{0}' is not the federation @requires, which the federation link of schema '{1}' names '@{2}'.</value>
+  </data>
   <data name="RouterContextComposer_TranslatedFieldCollision" xml:space="preserve">
     <value>The generated router context field '{0}' in schema '{1}' conflicts with another field from '{2}'.</value>
   </data>

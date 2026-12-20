@@ -276,6 +276,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The directive &apos;@requires&apos; on &apos;{0}&apos; is not the federation @requires, which the federation link of schema &apos;{1}&apos; names &apos;@{2}&apos;..
+        /// </summary>
+        internal static string ConnectSchemaTranslator_RequiresNotFederationRequires {
+            get {
+                return ResourceManager.GetString("ConnectSchemaTranslator_RequiresNotFederationRequires", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The generated router context field &apos;{0}&apos; in schema &apos;{1}&apos; conflicts with another field from &apos;{2}&apos;.
         /// </summary>
         internal static string RouterContextComposer_TranslatedFieldCollision {

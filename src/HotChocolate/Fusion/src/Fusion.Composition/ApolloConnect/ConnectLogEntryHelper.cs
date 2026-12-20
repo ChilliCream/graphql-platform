@@ -202,6 +202,19 @@ internal static class ConnectLogEntryHelper
             coordinate,
             schema);
 
+    public static LogEntry RequiresNotFederationRequires(
+        string requiresName,
+        SchemaCoordinate coordinate,
+        MutableSchemaDefinition schema)
+        => Create(
+            LogEntryCodes.ConnectInvalidConnector,
+            ConnectSchemaTranslator_RequiresNotFederationRequires,
+            coordinate,
+            schema,
+            coordinate,
+            schema.Name,
+            requiresName);
+
     public static LogEntry RouterContextCollision(
         string fieldName,
         string existingOwner,

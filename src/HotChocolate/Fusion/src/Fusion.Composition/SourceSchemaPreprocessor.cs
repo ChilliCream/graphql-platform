@@ -138,14 +138,13 @@ internal sealed partial class SourceSchemaPreprocessor(
 
     private void PreprocessConnectSchema(ConnectLink link)
     {
+        // The federation link is removed below, so the name of @requires is resolved first.
+        var requires = ConnectLink.ResolveRequiresName(schema);
         var translator = new ConnectSchemaTranslator(schema, link.Version, _log);
-        if (!translator.ValidateAuthoredSchema())
+        if (!translator.ValidateAuthoredSchema(requires))
         {
             return;
         }
-
-        // The federation link is removed below, so the name of @requires is resolved first.
-        var requires = ConnectLink.ResolveRequiresName(schema);
 
         SourceExternalFieldMetadata.Capture(schema);
         TransformAuthDirectivesToFusion.Apply(schema);

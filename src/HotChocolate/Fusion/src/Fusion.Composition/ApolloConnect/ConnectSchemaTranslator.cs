@@ -1,5 +1,6 @@
 using System.Globalization;
 using HotChocolate.Fusion.ApolloConnect.Mapping;
+using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -24,7 +25,7 @@ internal sealed class ConnectSchemaTranslator(
     private readonly HashSet<string> _ids = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, int> _lookupIndexes = [with(StringComparer.Ordinal)];
 
-    public bool ValidateAuthoredSchema()
+    public bool ValidateAuthoredSchema(string requiresName)
     {
         foreach (var link in schema.Directives["link"])
         {
@@ -45,6 +46,18 @@ internal sealed class ConnectSchemaTranslator(
                 {
                     log.Write(
                         ConnectLogEntryHelper.AuthoredBatchNotSupported(field.Coordinate, schema));
+                    return false;
+                }
+
+                // Apollo only drops @requires under the name the federation link gives it.
+                if (requiresName != FederationDirectiveNames.Requires
+                    && field.Directives.ContainsName(FederationDirectiveNames.Requires))
+                {
+                    log.Write(
+                        ConnectLogEntryHelper.RequiresNotFederationRequires(
+                            requiresName,
+                            field.Coordinate,
+                            schema));
                     return false;
                 }
             }
