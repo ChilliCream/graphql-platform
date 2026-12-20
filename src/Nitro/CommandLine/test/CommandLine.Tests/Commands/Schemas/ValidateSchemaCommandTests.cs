@@ -64,7 +64,7 @@ public sealed class ValidateSchemaCommandTests(NitroCommandFixture fixture) : Sc
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -352,16 +352,16 @@ public sealed class ValidateSchemaCommandTests(NitroCommandFixture fixture) : Sc
                 │   ├── ✓ Type system member NewType was added.
                 │   └── ✕ Type system member OldType was removed.
                 ├── Invalid GraphQL schema
-                │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+                │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
                 ├── Client 'TestClient' (ID: client-1)
                 │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
                 │       └── foo (10:10)
                 ├── OpenAPI collection 'petstore' (ID: collection-1)
                 │   └── Endpoint 'GET /fail'
-                │       └── The field `person` does not exist on the type `Query`. (1:14)
+                │       └── The field 'person' does not exist on the type 'Query'. (1:14)
                 ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
                 │   └── Tool 'Fail'
-                │       └── The field `person` does not exist on the type `Query`. (1:14)
+                │       └── The field 'person' does not exist on the type 'Query'. (1:14)
                 └── An unexpected error occurred.
             """);
         Assert.Equal(1, result.ExitCode);

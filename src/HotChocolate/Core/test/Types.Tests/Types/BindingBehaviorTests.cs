@@ -71,9 +71,9 @@ public sealed class BindingBehaviorTests
 
         error.Message.MatchInlineSnapshot(
             """
-            For more details look at the `Errors` property.
+            For more details look at the 'Errors' property.
 
-            1. The enum type `BookCategory2` has no values. (HotChocolate.Types.EnumType<HotChocolate.Types.BindingBehaviorTests.BookCategory2>)
+            1. The enum type 'BookCategory2' has no values. (HotChocolate.Types.EnumType<HotChocolate.Types.BindingBehaviorTests.BookCategory2>)
 
             """);
     }

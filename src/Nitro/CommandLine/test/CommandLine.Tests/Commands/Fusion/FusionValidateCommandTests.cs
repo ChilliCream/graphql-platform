@@ -65,7 +65,7 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -396,16 +396,16 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
                 │   ├── ✓ Type system member NewType was added.
                 │   └── ✕ Type system member OldType was removed.
                 ├── Invalid GraphQL schema
-                │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+                │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
                 ├── Client 'TestClient' (ID: client-1)
                 │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
                 │       └── foo (10:10)
                 ├── OpenAPI collection 'petstore' (ID: collection-1)
                 │   └── Endpoint 'GET /fail'
-                │       └── The field `person` does not exist on the type `Query`. (1:14)
+                │       └── The field 'person' does not exist on the type 'Query'. (1:14)
                 ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
                 │   └── Tool 'Fail'
-                │       └── The field `person` does not exist on the type `Query`. (1:14)
+                │       └── The field 'person' does not exist on the type 'Query'. (1:14)
                 ├── An unexpected error occurred.
                 ├── The validation timed out.
                 └── The request did not become ready in time.
@@ -926,16 +926,16 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
                 │   ├── ✓ Type system member NewType was added.
                 │   └── ✕ Type system member OldType was removed.
                 ├── Invalid GraphQL schema
-                │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+                │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
                 ├── Client 'TestClient' (ID: client-1)
                 │   └── Operation '6D12E4A815C50C504695E548EAF680BC8F337AC87E763E5689C685522A01BC59' (Deployed tags: 1.0.0)
                 │       └── foo (10:10)
                 ├── OpenAPI collection 'petstore' (ID: collection-1)
                 │   └── Endpoint 'GET /fail'
-                │       └── The field `person` does not exist on the type `Query`. (1:14)
+                │       └── The field 'person' does not exist on the type 'Query'. (1:14)
                 ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
                 │   └── Tool 'Fail'
-                │       └── The field `person` does not exist on the type `Query`. (1:14)
+                │       └── The field 'person' does not exist on the type 'Query'. (1:14)
                 ├── An unexpected error occurred.
                 ├── The validation timed out.
                 └── The request did not become ready in time.
@@ -1122,7 +1122,7 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
             ├── Downloading existing configuration from 'dev'
             │   └── ✓ Downloaded existing configuration from 'dev'.
             ├── Composing new configuration
-            │   ├── ! Failed to download the composition settings from stage 'dev': If you are targeting a self-hosted instance, make sure it's running the latest version.
+            │   ├── ! Failed to download the composition settings from stage 'dev': If you are targeting a self-hosted instance, make sure it is running the latest version.
             │   └── ✓ Composed new configuration.
             ├── Validation request created. (ID: request-id)
             └── ✓ Fusion configuration passed validation.

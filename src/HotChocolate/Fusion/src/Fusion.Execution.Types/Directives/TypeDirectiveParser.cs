@@ -23,14 +23,14 @@ internal static class TypeDirectiveParser
 
                 default:
                     throw new DirectiveParserException(
-                        $"The argument `{argument.Name.Value}` is not supported on @type.");
+                        $"The argument '{argument.Name.Value}' is not supported on @type.");
             }
         }
 
         if (string.IsNullOrEmpty(schemaKey))
         {
             throw new DirectiveParserException(
-                "The `schema` argument is required on the @type directive.");
+                "The 'schema' argument is required on the @type directive.");
         }
 
         return new TypeDirective(new SchemaKey(schemaKey));

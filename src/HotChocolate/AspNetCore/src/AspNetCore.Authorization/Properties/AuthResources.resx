@@ -124,6 +124,6 @@
     <value>The current user is not authorized to access this resource.</value>
   </data>
   <data name="AuthorizeMiddleware_PolicyNotFound" xml:space="preserve">
-    <value>The `{0}` authorization policy does not exist.</value>
+    <value>The '{0}' authorization policy does not exist.</value>
   </data>
 </root>

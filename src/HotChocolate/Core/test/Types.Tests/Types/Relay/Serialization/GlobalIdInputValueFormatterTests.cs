@@ -28,9 +28,9 @@ public sealed class GlobalIdInputValueFormatterTests
         // assert
         var error = Assert.Single(result.ExpectOperationResult().Errors);
         Assert.Equal(
-            "The node id type name `"
+            "The node id type name '"
                 + new string('A', 128)
-                + "...` does not match the expected type name `Book`.",
+                + "...' does not match the expected type name 'Book'.",
             error.Message);
         Assert.Equal(new string('A', 128) + "...", error.Extensions?["typeName"]);
         Assert.Equal("Book", error.Extensions?["expectedTypeName"]);

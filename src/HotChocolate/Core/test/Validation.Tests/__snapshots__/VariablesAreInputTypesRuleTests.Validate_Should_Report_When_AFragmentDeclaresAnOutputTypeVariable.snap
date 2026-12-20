@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "The type of variable \u0060bad\u0060 is not an input type.",
+  "message": "The type of variable \u0027bad\u0027 is not an input type.",
   "locations": [
     {
       "line": 7,
@@ -20,7 +20,7 @@
 
 ---------------
 {
-  "message": "The following variables of fragment \u0060withVariable\u0060 were not used: bad.",
+  "message": "The following variables of fragment \u0027withVariable\u0027 were not used: \u0027bad\u0027.",
   "locations": [
     {
       "line": 7,
