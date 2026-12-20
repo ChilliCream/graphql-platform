@@ -226,7 +226,9 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
         {
             Assert.Equal(1, result.ExitCode);
             var settingsFile = Path.Combine(schemaDirectory, "context-settings.json");
-            Assert.Equal($"Schema settings file '{settingsFile}' does not exist.", result.StdErr.Trim());
+            Assert.Equal(
+                $"Schema settings file '{settingsFile}' does not exist.",
+                result.StdErr.Trim());
         }
     }
 
