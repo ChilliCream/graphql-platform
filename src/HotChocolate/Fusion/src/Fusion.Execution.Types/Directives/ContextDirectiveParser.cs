@@ -29,13 +29,13 @@ internal static class ContextDirectiveParser
             if (schemaValue is not EnumValueNode { Value: { Length: > 0 } schemaName })
             {
                 throw new InvalidOperationException(
-                    $"The directive `@fusion__context` has an invalid value for `schema`.\r\n{directive}");
+                    $"The directive '@fusion__context' has an invalid value for 'schema'.\r\n{directive}");
             }
 
             if (nameValue is not StringValueNode { Value: { Length: > 0 } contextName })
             {
                 throw new InvalidOperationException(
-                    $"The directive `@fusion__context` has an invalid value for `name`.\r\n{directive}");
+                    $"The directive '@fusion__context' has an invalid value for 'name'.\r\n{directive}");
             }
 
             temp ??= [];

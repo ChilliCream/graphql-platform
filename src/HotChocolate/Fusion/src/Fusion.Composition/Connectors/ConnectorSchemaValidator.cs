@@ -219,7 +219,8 @@ internal static class ConnectorSchemaValidator
             ValidateMapping(
                 template,
                 true,
-                $"@{directive.Name} headers.value for header '{headerName}'",
+                $"@{directive.Name} headers.value",
+                headerName,
                 location,
                 coordinate,
                 directive,
@@ -268,14 +269,22 @@ internal static class ConnectorSchemaValidator
 
         void Validate(StringValueNode? value, string argumentName, bool isTemplate = false)
             => ValidateMapping(
-                value?.Value, isTemplate, $"@{directive.Name} {argumentName}",
-                location, coordinate, directive, schema, write);
+                value?.Value,
+                isTemplate,
+                $"@{directive.Name} {argumentName}",
+                headerName: null,
+                location,
+                coordinate,
+                directive,
+                schema,
+                write);
     }
 
     private static void ValidateMapping(
         string? text,
         bool isTemplate,
         string mapping,
+        string? headerName,
         string location,
         SchemaCoordinate? coordinate,
         Directive directive,
@@ -300,23 +309,37 @@ internal static class ConnectorSchemaValidator
                 return;
             }
 
-            foreach (var expression in template.Parts
-                .OfType<MappingSyntax.TemplateExpressionNode>())
+            foreach (var expression in template.Parts.OfType<MappingSyntax.TemplateExpressionNode>())
             {
                 ValidateFunctionNames(
-                    expression.Value, mapping, location, coordinate, directive, schema, write);
+                    expression.Value,
+                    mapping,
+                    headerName,
+                    location,
+                    coordinate,
+                    directive,
+                    schema,
+                    write);
             }
         }
         else if (TryParse(text, out var selection))
         {
             ValidateFunctionNames(
-                selection, mapping, location, coordinate, directive, schema, write);
+                selection,
+                mapping,
+                headerName,
+                location,
+                coordinate,
+                directive,
+                schema,
+                write);
         }
     }
 
     private static void ValidateFunctionNames(
         MappingSyntax.IFieldSelectionMapSyntaxNode node,
         string mapping,
+        string? headerName,
         string location,
         SchemaCoordinate? coordinate,
         Directive directive,
@@ -332,7 +355,13 @@ internal static class ConnectorSchemaValidator
                 && call.Name.Value.StartsWith(ReservedFunctionPrefix, StringComparison.Ordinal))
             {
                 write(LogEntryHelper.ConnectorFunctionNameReserved(
-                    directive, call.Name.Value, mapping, location, coordinate, schema));
+                    directive,
+                    call.Name.Value,
+                    mapping,
+                    headerName,
+                    location,
+                    coordinate,
+                    schema));
             }
 
             foreach (var child in current.GetNodes())
@@ -360,8 +389,14 @@ internal static class ConnectorSchemaValidator
         }
 
         ValidateFunctionNames(
-            selection, $"@{directive.Name} selection", field.Coordinate.ToString(),
-            field.Coordinate, directive, schema, write);
+            selection,
+            $"@{directive.Name} selection",
+            headerName: null,
+            field.Coordinate.ToString(),
+            field.Coordinate,
+            directive,
+            schema,
+            write);
 
         var fields = ProvidedFieldsSyntaxWalker.Instance.Collect(
             schema, selection, field.Type.AsTypeDefinition());
@@ -525,6 +560,7 @@ internal static class ConnectorSchemaValidator
                             ValidateFunctionNames(
                                 requireSelection,
                                 "@require field",
+                                headerName: null,
                                 argument.Coordinate.ToString(),
                                 argument.Coordinate,
                                 require,
@@ -548,8 +584,14 @@ internal static class ConnectorSchemaValidator
                         if (TryParse(isMap, out var isSelection))
                         {
                             ValidateFunctionNames(
-                                isSelection, "@is field", argument.Coordinate.ToString(),
-                                argument.Coordinate, isDirective, schema, write);
+                                isSelection,
+                                "@is field",
+                                headerName: null,
+                                argument.Coordinate.ToString(),
+                                argument.Coordinate,
+                                isDirective,
+                                schema,
+                                write);
                             CollectReadFields(
                                 schema,
                                 isSelection,

@@ -52,7 +52,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value 1.",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '1'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -84,7 +84,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [].",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[]'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -94,7 +94,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [].",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[]'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Foo",
@@ -126,7 +126,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[\"read\"], []].",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[\"read\"], []]'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -136,7 +136,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[]].",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[]]'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Foo",
@@ -168,7 +168,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[\"read\", \" \"]].",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[\"read\", \" \"]]'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -178,7 +178,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value \"\".",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '\"\"'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Foo",
@@ -212,7 +212,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value undefined.",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query",
@@ -222,7 +222,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value null.",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value 'null'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Foo",
@@ -232,7 +232,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Bar' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[1]].",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Bar' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[1]]'.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Bar",
@@ -272,7 +272,7 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
         [
             """
             {
-                "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value undefined.",
+                "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing.",
                 "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                 "severity": "Error",
                 "coordinate": "Query.field",

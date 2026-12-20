@@ -75,7 +75,7 @@ public sealed class RequestExecutorBuilderExtensionsSchemaOptionsTests
             {
               "errors": [
                 {
-                  "message": "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+                  "message": "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
                   "locations": [
                     {
                       "line": 1,
@@ -115,7 +115,7 @@ public sealed class RequestExecutorBuilderExtensionsSchemaOptionsTests
             {
               "errors": [
                 {
-                  "message": "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+                  "message": "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
                   "locations": [
                     {
                       "line": 1,
@@ -155,7 +155,7 @@ public sealed class RequestExecutorBuilderExtensionsSchemaOptionsTests
             {
               "errors": [
                 {
-                  "message": "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+                  "message": "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
                   "locations": [
                     {
                       "line": 1,
@@ -195,7 +195,7 @@ public sealed class RequestExecutorBuilderExtensionsSchemaOptionsTests
             {
               "errors": [
                 {
-                  "message": "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+                  "message": "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
                   "locations": [
                     {
                       "line": 1,

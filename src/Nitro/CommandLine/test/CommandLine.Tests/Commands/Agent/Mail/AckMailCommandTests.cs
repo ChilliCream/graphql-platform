@@ -39,7 +39,7 @@ public sealed class AckMailCommandTests(NitroCommandFixture fixture)
         // assert
         result.AssertError(
             """
-            No agent workspace found. Run `nitro agent init` first.
+            No agent workspace found. Run 'nitro agent init' first.
             """);
     }
 
@@ -97,7 +97,7 @@ public sealed class AckMailCommandTests(NitroCommandFixture fixture)
         // assert
         result.AssertError(
             """
-            'test-agent' is not a recipient of: m-missing.
+            'test-agent' is not a recipient of: 'm-missing'.
             """);
     }
 
@@ -116,7 +116,7 @@ public sealed class AckMailCommandTests(NitroCommandFixture fixture)
         var result = await ExecuteCommandAsync("agent", "mail", "ack", "--message", mine.Id, "--message", foreign.Id);
 
         // assert
-        result.AssertError($"'test-agent' is not a recipient of: {foreign.Id}.");
+        result.AssertError($"'test-agent' is not a recipient of: '{foreign.Id}'.");
         var readAt = await QueryScalarAsync(
             "SELECT read_at FROM message_recipients "
             + $"WHERE message_id = '{mine.Id}' AND recipient = 'test-agent'");

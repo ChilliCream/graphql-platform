@@ -352,7 +352,7 @@ public sealed class SchemaFirstTests
         var exception = Assert.Throws<SchemaException>(Action);
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
-            "The kind of the extension does not match the kind of the type `DateTime`.",
+            "The kind of the extension does not match the kind of the type 'DateTime'.",
             error.Message);
     }
 
@@ -383,7 +383,7 @@ public sealed class SchemaFirstTests
         // assert
         var exception = await Assert.ThrowsAsync<SchemaException>(Action);
         var error = Assert.Single(exception.Errors);
-        Assert.Equal("The name `Duration` was already registered by another type.", error.Message);
+        Assert.Equal("The name 'Duration' was already registered by another type.", error.Message);
         Assert.Equal("HC0065", error.Code);
     }
 
