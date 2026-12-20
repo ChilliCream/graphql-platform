@@ -293,7 +293,7 @@ internal static class ReplicatedMutationGroupPartitioner
     {
         foreach (var directive in directives)
         {
-            if (directive.Name.Value is not ("skip" or "include"))
+            if (directive.Name.Value is not (DirectiveNames.Skip.Name or DirectiveNames.Include.Name))
             {
                 return false;
             }
