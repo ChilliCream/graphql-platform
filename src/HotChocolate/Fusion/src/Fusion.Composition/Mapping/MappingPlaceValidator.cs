@@ -313,7 +313,7 @@ internal sealed class MappingPlaceValidator(
                     {
                         Report(
                             field.FieldName.Value,
-                            "$response only exposes status and headers",
+                            "$response only exposes 'status' and 'headers'",
                             field.Location);
                     }
                     else if (field is { FieldName.Value: "status", PathSegment: { } next })

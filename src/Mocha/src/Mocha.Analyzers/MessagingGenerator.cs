@@ -616,7 +616,12 @@ public sealed class MessagingGenerator : IIncrementalGenerator
             if (kvp.Value.Count > 1)
             {
                 // MO0011: Duplicate request handler
-                var handlerNames = string.Join(", ", kvp.Value.Select(h => h.HandlerTypeName).OrderBy(n => n));
+                var handlerNames = string.Join(
+                    ", ",
+                    kvp.Value
+                        .Select(h => h.HandlerTypeName)
+                        .OrderBy(n => n)
+                        .Select(n => $"'{n}'"));
                 var firstHandler = kvp.Value[0];
                 var diagnosticLocation = ReconstructLocation(firstHandler.Location);
 

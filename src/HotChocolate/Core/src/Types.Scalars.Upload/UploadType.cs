@@ -29,7 +29,7 @@ public sealed class UploadType : ScalarType<IFile>
         if (valueLiteral is not UploadValueNode uploadValue)
         {
             throw new LeafCoercionException(
-                $"Cannot coerce the literal of type `{valueLiteral.Kind}` to a file.",
+                $"Cannot coerce the literal of type '{valueLiteral.Kind}' to a file.",
                 this);
         }
 
@@ -57,7 +57,7 @@ public sealed class UploadType : ScalarType<IFile>
         if (inputValue.ValueKind is not JsonValueKind.String)
         {
             throw new LeafCoercionException(
-                $"Cannot coerce the json value of kind `{inputValue.ValueKind}` to a file.",
+                $"Cannot coerce the json value of kind '{inputValue.ValueKind}' to a file.",
                 this);
         }
 
@@ -68,7 +68,7 @@ public sealed class UploadType : ScalarType<IFile>
         {
             throw new LeafCoercionException(
                 string.Format(
-                    "The specified file `{0}` could not be found.",
+                    "The specified file '{0}' could not be found.",
                     fileName),
                 this);
         }

@@ -85,7 +85,7 @@ public sealed class JsonOperationPlanSerializationTests : FusionTestBase
 
         // assert
         var unsupportedNode = Assert.IsType<NotSupportedException>(exception);
-        Assert.Equal("Unsupported node type: Unsupported", unsupportedNode.Message);
+        Assert.Equal("Unsupported node type: 'Unsupported'", unsupportedNode.Message);
     }
 
     private const string PolicyDirectives =

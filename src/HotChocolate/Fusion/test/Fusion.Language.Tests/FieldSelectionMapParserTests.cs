@@ -62,7 +62,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `Period`-token, but found a `EndOfFile`-token.",
+            "Expected a 'Period'-token, but found a 'EndOfFile'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -188,7 +188,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `Period`-token, but found a `EndOfFile`-token.",
+            "Expected a 'Period'-token, but found a 'EndOfFile'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -291,7 +291,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `RightSquareBracket`-token, but found a `Name`-token.",
+            "Expected a 'RightSquareBracket'-token, but found a 'Name'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -544,7 +544,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `Period`-token, but found a `LeftParenthesis`-token.",
+            "Expected a 'Period'-token, but found a 'LeftParenthesis'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1072,7 +1072,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Unexpected token: Dollar.",
+            "Unexpected token: 'Dollar'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1084,7 +1084,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Unexpected token: RightParenthesis.",
+            "Unexpected token: 'RightParenthesis'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1096,7 +1096,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Invalid character within string: `\u0000`.",
+            "Invalid character within string: '\u0000'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1108,7 +1108,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Invalid character within string: `\u0000`.",
+            "Invalid character within string: '\u0000'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1150,7 +1150,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Expected a `Name`-token, but found a `IntValue`-token.",
+            "Expected a 'Name'-token, but found a 'IntValue'-token.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -1204,32 +1204,32 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    [InlineData("ids->first", "Expected a `LeftParenthesis`-token, but found a `EndOfFile`-token.")]
-    [InlineData("ids->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
-    [InlineData("ids->()", "Expected a `Name`-token, but found a `LeftParenthesis`-token.")]
-    [InlineData("ids->1()", "Expected a `Name`-token, but found a `IntValue`-token.")]
-    [InlineData("ids->first(", "Unexpected token: EndOfFile.")]
+    [InlineData("ids->first", "Expected a 'LeftParenthesis'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("ids->", "Expected a 'Name'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("ids->()", "Expected a 'Name'-token, but found a 'LeftParenthesis'-token.")]
+    [InlineData("ids->1()", "Expected a 'Name'-token, but found a 'IntValue'-token.")]
+    [InlineData("ids->first(", "Unexpected token: 'EndOfFile'.")]
     [InlineData("ids->first(a: 1)", "Expected ',' between function arguments.")]
     [InlineData("ids->first(a.b)", "Expected ',' between function arguments.")]
     [InlineData("ids->first(1 2)", "Expected ',' between function arguments.")]
-    [InlineData("ids->first(1", "Expected a `RightParenthesis`-token, but found a `EndOfFile`-token.")]
-    [InlineData("ids->first(1,", "Unexpected token: EndOfFile.")]
-    [InlineData("ids->first().", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
-    [InlineData("ids->first()->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
-    [InlineData("ids- >first()", "Invalid number, expected a digit but got ` `.")]
-    [InlineData("->first()", "Unexpected token: Arrow.")]
-    [InlineData("{ ids->first() }", "Expected a `Name`-token, but found a `Arrow`-token.")]
-    [InlineData("a->f($args.x, (a: 1))", "Unexpected token: LeftParenthesis.")]
-    [InlineData("a->f($args.x, <T>.y)", "Unexpected token: LeftAngleBracket.")]
-    [InlineData("a->f($args, .x)", "Expected a `Period`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($args.x<T>, .y)", "Expected a `Period`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($args.x., y)", "Expected a `Name`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($args.x->, g())", "Expected a `Name`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($args.x->g, ())", "Expected a `LeftParenthesis`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($, (1))", "Expected a `Name`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($, args.x)", "Expected a `Name`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($args.x<, T>.y)", "Expected a `Name`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($args.x<T,>.y)", "Expected a `RightAngleBracket`-token, but found a `Comma`-token.")]
+    [InlineData("ids->first(1", "Expected a 'RightParenthesis'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("ids->first(1,", "Unexpected token: 'EndOfFile'.")]
+    [InlineData("ids->first().", "Expected a 'Name'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("ids->first()->", "Expected a 'Name'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("ids- >first()", "Invalid number, expected a digit but got ' '.")]
+    [InlineData("->first()", "Unexpected token: 'Arrow'.")]
+    [InlineData("{ ids->first() }", "Expected a 'Name'-token, but found a 'Arrow'-token.")]
+    [InlineData("a->f($args.x, (a: 1))", "Unexpected token: 'LeftParenthesis'.")]
+    [InlineData("a->f($args.x, <T>.y)", "Unexpected token: 'LeftAngleBracket'.")]
+    [InlineData("a->f($args, .x)", "Expected a 'Period'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($args.x<T>, .y)", "Expected a 'Period'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($args.x., y)", "Expected a 'Name'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($args.x->, g())", "Expected a 'Name'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($args.x->g, ())", "Expected a 'LeftParenthesis'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($, (1))", "Expected a 'Name'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($, args.x)", "Expected a 'Name'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($args.x<, T>.y)", "Expected a 'Name'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($args.x<T,>.y)", "Expected a 'RightAngleBracket'-token, but found a 'Comma'-token.")]
     public void Parse_FunctionCall_Invalid(string sourceText, string expectedMessage)
     {
         // arrange & act
@@ -1358,15 +1358,15 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    [InlineData("$()", "Unexpected token: RightParenthesis.")]
-    [InlineData("$(1, 2)", "Expected a `RightParenthesis`-token, but found a `IntValue`-token.")]
-    [InlineData("$(", "Unexpected token: EndOfFile.")]
-    [InlineData("$(\"x\"", "Expected a `RightParenthesis`-token, but found a `EndOfFile`-token.")]
-    [InlineData("$(a.b)", "Expected a `RightParenthesis`-token, but found a `Period`-token.")]
-    [InlineData("$(a->f())", "Expected a `RightParenthesis`-token, but found a `Arrow`-token.")]
-    [InlineData("$($(1))", "Unexpected token: Dollar.")]
-    [InlineData("$", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
-    [InlineData("$(\"x\")->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
+    [InlineData("$()", "Unexpected token: 'RightParenthesis'.")]
+    [InlineData("$(1, 2)", "Expected a 'RightParenthesis'-token, but found a 'IntValue'-token.")]
+    [InlineData("$(", "Unexpected token: 'EndOfFile'.")]
+    [InlineData("$(\"x\"", "Expected a 'RightParenthesis'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("$(a.b)", "Expected a 'RightParenthesis'-token, but found a 'Period'-token.")]
+    [InlineData("$(a->f())", "Expected a 'RightParenthesis'-token, but found a 'Arrow'-token.")]
+    [InlineData("$($(1))", "Unexpected token: 'Dollar'.")]
+    [InlineData("$", "Expected a 'Name'-token, but found a 'EndOfFile'-token.")]
+    [InlineData("$(\"x\")->", "Expected a 'Name'-token, but found a 'EndOfFile'-token.")]
     public void Parse_FixedValue_Invalid(string sourceText, string expectedMessage)
     {
         // arrange & act
@@ -1493,27 +1493,27 @@ public sealed class FieldSelectionMapParserTests
         "The lambda parameter 'x' is already defined by an enclosing lambda.")]
     [InlineData(
         "a->f(x => y.b)",
-        "A lambda body must start with a lambda parameter or `$`.")]
+        "A lambda body must start with a lambda parameter or '$'.")]
     [InlineData(
         "a->f(x => { b })",
-        "A lambda body must start with a lambda parameter or `$`.")]
+        "A lambda body must start with a lambda parameter or '$'.")]
     [InlineData(
         "a->f(x => <T>.b)",
-        "A lambda body must start with a lambda parameter or `$`.")]
-    [InlineData("a->f(x =>)", "Unexpected token: RightParenthesis.")]
-    [InlineData("a->f(x =>", "Unexpected token: EndOfFile.")]
-    [InlineData("a->f(x => 1)", "Unexpected token: IntValue.")]
-    [InlineData("a->f((x) => x)", "Unexpected token: LeftParenthesis.")]
-    [InlineData("a->f(=> x)", "Unexpected token: FatArrow.")]
-    [InlineData("a->f(x, => x)", "Unexpected token: FatArrow.")]
-    [InlineData("a->f([x, => x])", "Unexpected token: FatArrow.")]
-    [InlineData("a->f(x =>, x)", "Unexpected token: Comma.")]
-    [InlineData("a->f(x => $args, .y)", "Expected a `Period`-token, but found a `Comma`-token.")]
-    [InlineData("a->f(x = x)", "Unexpected character `=`.")]
+        "A lambda body must start with a lambda parameter or '$'.")]
+    [InlineData("a->f(x =>)", "Unexpected token: 'RightParenthesis'.")]
+    [InlineData("a->f(x =>", "Unexpected token: 'EndOfFile'.")]
+    [InlineData("a->f(x => 1)", "Unexpected token: 'IntValue'.")]
+    [InlineData("a->f((x) => x)", "Unexpected token: 'LeftParenthesis'.")]
+    [InlineData("a->f(=> x)", "Unexpected token: 'FatArrow'.")]
+    [InlineData("a->f(x, => x)", "Unexpected token: 'FatArrow'.")]
+    [InlineData("a->f([x, => x])", "Unexpected token: 'FatArrow'.")]
+    [InlineData("a->f(x =>, x)", "Unexpected token: 'Comma'.")]
+    [InlineData("a->f(x => $args, .y)", "Expected a 'Period'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f(x = x)", "Unexpected character '='.")]
     [InlineData("a->f(x => x.b)->g(x.c)", "Expected ',' between function arguments.")]
     [InlineData("a->f(x => x.b x => x.c)", "Expected ',' between function arguments.")]
-    [InlineData("x => x", "Expected a `EndOfFile`-token, but found a `FatArrow`-token.")]
-    [InlineData("{ k: x => x }", "Expected a `Name`-token, but found a `FatArrow`-token.")]
+    [InlineData("x => x", "Expected a 'EndOfFile'-token, but found a 'FatArrow'-token.")]
+    [InlineData("{ k: x => x }", "Expected a 'Name'-token, but found a 'FatArrow'-token.")]
     public void Parse_Lambda_Invalid(string sourceText, string expectedMessage)
     {
         // arrange & act
@@ -1821,14 +1821,14 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    [InlineData("a->f(x, (a: 1))", "Unexpected token: LeftParenthesis.")]
-    [InlineData("a->f(x => x.b, (a: 1))", "Unexpected token: LeftParenthesis.")]
-    [InlineData("a->f(x => x.b, <T>.c)", "Unexpected token: LeftAngleBracket.")]
-    [InlineData("a->f($args.x., {a})", "Expected a `Name`-token, but found a `Comma`-token.")]
-    [InlineData("a->f($args.x, .{ b })", "Unexpected token: Period.")]
-    [InlineData("a->f($args.x, ->g())", "Unexpected token: Arrow.")]
-    [InlineData("a->f($args.x->g(), .b)", "Unexpected token: Period.")]
-    [InlineData("a->f($(1), .b)", "Unexpected token: Period.")]
+    [InlineData("a->f(x, (a: 1))", "Unexpected token: 'LeftParenthesis'.")]
+    [InlineData("a->f(x => x.b, (a: 1))", "Unexpected token: 'LeftParenthesis'.")]
+    [InlineData("a->f(x => x.b, <T>.c)", "Unexpected token: 'LeftAngleBracket'.")]
+    [InlineData("a->f($args.x., {a})", "Expected a 'Name'-token, but found a 'Comma'-token.")]
+    [InlineData("a->f($args.x, .{ b })", "Unexpected token: 'Period'.")]
+    [InlineData("a->f($args.x, ->g())", "Unexpected token: 'Arrow'.")]
+    [InlineData("a->f($args.x->g(), .b)", "Unexpected token: 'Period'.")]
+    [InlineData("a->f($(1), .b)", "Unexpected token: 'Period'.")]
     public void Parse_Should_ThrowSyntaxException_When_CommaPrecedesArgumentContinuation(
         string sourceText,
         string expectedMessage)
@@ -1854,7 +1854,7 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(
-            "Unexpected token: Comma.",
+            "Unexpected token: 'Comma'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -2030,18 +2030,18 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    [InlineData("a ??", "Unexpected token: EndOfFile.")]
-    [InlineData("?? a", "Unexpected token: QuestionQuestion.")]
-    [InlineData("a ?? ?? b", "Unexpected token: QuestionQuestion.")]
-    [InlineData("a ?? | b", "Unexpected token: Pipe.")]
-    [InlineData("a | ?? b", "Unexpected token: QuestionQuestion.")]
-    [InlineData("{ a: b ?? }", "Unexpected token: RightBrace.")]
-    [InlineData("a[b ??]", "Unexpected token: RightSquareBracket.")]
-    [InlineData("a->f() ??", "Unexpected token: EndOfFile.")]
-    [InlineData("a ?", "Unexpected character `?`.")]
-    [InlineData("a ? ? b", "Unexpected character `?`.")]
-    [InlineData("a ??? b", "Unexpected character `?`.")]
-    [InlineData("a ?! b", "Unexpected character `?`.")]
+    [InlineData("a ??", "Unexpected token: 'EndOfFile'.")]
+    [InlineData("?? a", "Unexpected token: 'QuestionQuestion'.")]
+    [InlineData("a ?? ?? b", "Unexpected token: 'QuestionQuestion'.")]
+    [InlineData("a ?? | b", "Unexpected token: 'Pipe'.")]
+    [InlineData("a | ?? b", "Unexpected token: 'QuestionQuestion'.")]
+    [InlineData("{ a: b ?? }", "Unexpected token: 'RightBrace'.")]
+    [InlineData("a[b ??]", "Unexpected token: 'RightSquareBracket'.")]
+    [InlineData("a->f() ??", "Unexpected token: 'EndOfFile'.")]
+    [InlineData("a ?", "Unexpected character '?'.")]
+    [InlineData("a ? ? b", "Unexpected character '?'.")]
+    [InlineData("a ??? b", "Unexpected character '?'.")]
+    [InlineData("a ?! b", "Unexpected character '?'.")]
     public void Parse_Coalesce_Invalid(string sourceText, string expectedMessage)
     {
         // arrange & act

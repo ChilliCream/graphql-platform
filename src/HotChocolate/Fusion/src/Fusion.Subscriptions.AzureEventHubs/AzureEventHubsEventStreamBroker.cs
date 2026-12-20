@@ -1002,7 +1002,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
 
         if (remaining.Count > 0)
         {
-            var names = string.Join(", ", remaining);
+            var names = string.Join(", ", remaining.Select(static h => $"'{h}'"));
             throw new EventStreamSeedingException(
                 "The Azure Event Hubs subscription could not establish partition ids for the following "
                 + $"hubs within the seeding deadline: {names}.");
@@ -1072,7 +1072,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
 
         if (remaining.Count > 0)
         {
-            var names = string.Join(", ", remaining.Select(p => $"{p.Hub}[{p.PartitionId}]"));
+            var names = string.Join(", ", remaining.Select(p => $"'{p.Hub}[{p.PartitionId}]'"));
             throw new EventStreamSeedingException(
                 "The Azure Event Hubs subscription could not establish start positions for the following "
                 + $"partitions within the seeding deadline: {names}.");
@@ -1117,7 +1117,8 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
 
         throw new EventStreamSeedingException(
             "The Azure Event Hubs subscription could not establish start positions for the following "
-            + $"partitions within the seeding deadline: {partition.Hub}[{partition.PartitionId}].");
+            + "partitions within the seeding deadline: "
+            + $"'{partition.Hub}[{partition.PartitionId}]'.");
     }
 
     private static async Task<string[]> QueryPartitionIdsAsync(

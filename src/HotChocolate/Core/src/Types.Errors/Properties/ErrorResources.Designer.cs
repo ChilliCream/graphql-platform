@@ -60,7 +60,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Adding an error type `{0}` to field `{1}` failed as query or mutation conventions were not enabled..
+        ///   Looks up a localized string similar to Adding an error type &apos;{0}&apos; to field &apos;{1}&apos; failed as query or mutation conventions were not enabled..
         /// </summary>
         internal static string ErrorConventionDisabled_Message {
             get {
@@ -69,7 +69,7 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Error while building type {0}. The runtime type {1} does not define a property named `Message`.
+        ///   Looks up a localized string similar to Error while building type &apos;{0}&apos;. The runtime type &apos;{1}&apos; does not define a property named &apos;Message&apos;.
         /// </summary>
         internal static string ThrowHelper_ErrorObjectType_MessageWasNotDefinedOnError {
             get {

@@ -205,7 +205,7 @@ public sealed class ConnectorRefusalTests : FusionTestBase
             () => manager.GetExecutorAsync(cancellationToken: TestContext.Current.CancellationToken).AsTask());
 
         // assert
-        Assert.Equal("An executable schema must specify the `fusion__Schema` type.", error.Message);
+        Assert.Equal("An executable schema must specify the 'fusion__Schema' type.", error.Message);
     }
 
     private static ServiceProvider CreateServicesWithRequirement(string map)

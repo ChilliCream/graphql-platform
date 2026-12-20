@@ -125,7 +125,7 @@ internal sealed class InitAgentCommand : Command
                 throw new ExitException(
                     migrateAvailable
                         ? $"Already initialized at '{displayPath}'. Use --force to reinitialize, or "
-                            + "`nitro agent init --migrate` to move the workspace into "
+                            + "'nitro agent init --migrate' to move the workspace into "
                             + $"'{AgentWorkspace.GitDisplayPath}'."
                         : $"Already initialized at '{displayPath}'. Use --force to reinitialize.");
             }
@@ -287,7 +287,7 @@ internal sealed class InitAgentCommand : Command
         CancellationToken cancellationToken)
     {
         var existing = AgentWorkspace.FindLocation(fileSystem, currentDirectory)
-            ?? throw new ExitException("No agent workspace found. Run `nitro agent init` first.");
+            ?? throw new ExitException("No agent workspace found. Run 'nitro agent init' first.");
 
         var gitWorkspace = AgentWorkspace.FindGitWorkspace(fileSystem, currentDirectory)
             ?? throw new ExitException(
@@ -499,7 +499,7 @@ internal sealed class InitAgentCommand : Command
     {
         console.WriteLine();
         console.WriteLine(
-            "Run `nitro agent init --migrate` to move this workspace into "
+            "Run 'nitro agent init --migrate' to move this workspace into "
             + $"'{AgentWorkspace.GitDisplayPath}'.");
     }
 
