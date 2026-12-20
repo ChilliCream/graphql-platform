@@ -131,7 +131,7 @@ public sealed class Session : ISession
     /// <summary>
     /// Receive a message from the socket
     /// </summary>
-    /// <param name="operationId">Id of the operation</param>
+    /// <param name="operationId">ID of the operation</param>
     /// <param name="message">The payload of the message</param>
     /// <param name="cancellationToken">
     /// The cancellation token to cancel

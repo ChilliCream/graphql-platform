@@ -11,7 +11,7 @@
 -- Crockford base32 characters: 0-9 and a-z minus i, l, o, u), the same
 -- check MemoryStore runs via MemoryId.Require before a popover load can
 -- render a row; a human-readable id like 'mem-curated-1' fails that check
--- and surfaces as an "Invalid memory id" ExitException.
+-- and surfaces as an "Invalid memory ID" ExitException.
 --
 -- All timestamps use the exact text format MemoryStore/Microsoft.Data.
 -- Sqlite writes for a DateTimeOffset ("yyyy-MM-dd HH:mm:ss.fffffff+00:00"),

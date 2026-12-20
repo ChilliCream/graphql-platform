@@ -728,7 +728,7 @@ public sealed class AspireCompositionHelperTests
     public async Task TryComposeAsync_Should_KeepTheEnvironmentsOfASourceSchema_When_ItIsStored()
     {
         // arrange
-        // a fusion configuration carries the source schema settings as they are written, so the
+        // a Fusion configuration carries the source schema settings as they are written, so the
         // environments of a source schema survive and can be resolved again for another
         // environment when the archive is composed onto.
         var archivePath = System.IO.Path.Combine(

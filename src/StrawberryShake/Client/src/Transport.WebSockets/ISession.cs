@@ -29,7 +29,7 @@ public interface ISession : IAsyncDisposable
     /// <summary>
     /// Starts a new operation over the socket
     /// </summary>
-    /// <param name="operationId">The id of the operation to stop</param>
+    /// <param name="operationId">The ID of the operation to stop</param>
     /// <param name="cancellationToken">The cancellation token to cancel the operation</param>
     Task StopOperationAsync(
         string operationId,
