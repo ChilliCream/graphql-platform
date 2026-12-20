@@ -14,6 +14,7 @@ interface PreviewWindow {
   };
 }
 
+// spell-checker:ignore fusioncta graphqlfederation
 const EMBEDDED_STORY_ID =
   "pages-platform-graphqlfederation-fusioncta--embedded";
 

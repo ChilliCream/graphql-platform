@@ -11,7 +11,7 @@ using static HotChocolate.Fusion.Types.ThrowHelper;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Represents a GraphQL enum type definition in a fusion schema.
+/// Represents a GraphQL enum type definition in a Fusion schema.
 /// </summary>
 public sealed class FusionEnumTypeDefinition : IEnumTypeDefinition, IFusionTypeDefinition
 {

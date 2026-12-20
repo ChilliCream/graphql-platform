@@ -594,7 +594,7 @@ const seriesRuntimes = (series: HistoryChartSeries) => [
   ]),
 ];
 
-/** Returns the edges of the column part that each point of `series` answers to, keyed by series id and date index. An edge lies halfway to the nearest point above or below in the same column, and is absent at the top or the bottom of the column. Positions are plot percentages. */
+/** Returns the edges of the column part that each point of `series` answers to, keyed by series ID and date index. An edge lies halfway to the nearest point above or below in the same column, and is absent at the top or the bottom of the column. Positions are plot percentages. */
 function columnBands(
   series: readonly HistoryChartSeries[],
   y: (point: HistoryChartPoint) => number,

@@ -256,7 +256,7 @@ internal sealed class OptimizedNodeIdSerializer : INodeIdSerializer
 
         if (_spanSerializerMap.TryGetValue(typeName, out var serializer))
         {
-            // we resolve the runtime type for every id as there can be cases
+            // we resolve the runtime type for every ID as there can be cases
             // where we have multiple runtime types per type.
             typeNameString = serializer.TypeName;
             var runtimeType = getType(typeNameString) ?? s_objectType;
