@@ -1519,6 +1519,42 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_ProvideElementFields_When_SelectionIsRootList()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            CreateSelectionSchema("friends", "[User!]!", "[{ id name }]"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "crm_User_friends_0")).MatchInlineSnapshot(
+            """"
+            # crm_User_friends_0
+
+            type Query {
+              fusion__lookup_userByKey(key: ID! @is(field: "key")): User @internal @lookup
+            }
+
+            type User @key(fields: "key") {
+              key: ID! @shareable
+              id: ID! @external
+              name: String @external
+              friends: [User!]!
+                @http(
+                  route: "https://crm.example.com/users/{$args.key}"
+                  selection: """
+                  [{ id name }]
+                  """
+                )
+                @provides(fields: "id name")
+            }
+            """");
+    }
+
+    [Fact]
     public void Split_Should_ProvideFieldsOfPossibleTypes_When_ConnectorReturnsAbstractType()
     {
         // arrange
