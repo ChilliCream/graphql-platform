@@ -189,9 +189,6 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
     public async Task Compose_Should_ExcludeRouterContext_When_PathDiffersInCase(string directoryOption)
     {
         // arrange
-        Assert.SkipUnless(
-            OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(),
-            "This test exercises case-insensitive path comparison on macOS and Windows.");
         var archiveFileName = CreateTempFile();
         var schemaDirectory = Path.Combine(s_resourcesDir, "valid-example-1");
         var contextFile = Path.Combine(schemaDirectory, "context.graphqls");
@@ -217,11 +214,20 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
             "--archive", archiveFileName);
 
         // assert
-        Assert.Equal(0, result.ExitCode);
-        using var archive = FusionArchive.Open(archiveFileName);
-        var cancellationToken = TestContext.Current.CancellationToken;
-        var sourceSchemas = await archive.GetSourceSchemaNamesAsync(cancellationToken);
-        Assert.Equal(["Schema1"], sourceSchemas);
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
+        {
+            Assert.Equal(0, result.ExitCode);
+            using var archive = FusionArchive.Open(archiveFileName);
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var sourceSchemas = await archive.GetSourceSchemaNamesAsync(cancellationToken);
+            Assert.Equal(["Schema1"], sourceSchemas);
+        }
+        else
+        {
+            Assert.Equal(1, result.ExitCode);
+            var settingsFile = Path.Combine(schemaDirectory, "context-settings.json");
+            Assert.Equal($"Schema settings file '{settingsFile}' does not exist.", result.StdErr.Trim());
+        }
     }
 
     [Fact]
