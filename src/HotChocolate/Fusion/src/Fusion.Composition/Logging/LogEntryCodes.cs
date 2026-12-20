@@ -116,6 +116,8 @@ public static class LogEntryCodes
     public const string LookupMustHaveArguments = "LOOKUP_MUST_HAVE_ARGUMENTS";
     public const string LookupReturnsList = "LOOKUP_RETURNS_LIST";
     public const string LookupReturnsNonNullableType = "LOOKUP_RETURNS_NON_NULLABLE_TYPE";
+    public const string MappingConstructNotAllowed = "MAPPING_CONSTRUCT_NOT_ALLOWED";
+    public const string MappingInvalidSyntax = "MAPPING_INVALID_SYNTAX";
     public const string MultipleCursorArguments = "MULTIPLE_CURSOR_ARGUMENTS";
     public const string MultipleCursorFields = "MULTIPLE_CURSOR_FIELDS";
     public const string MultipleEventStreamSources = "MULTIPLE_EVENT_STREAM_SOURCES";
