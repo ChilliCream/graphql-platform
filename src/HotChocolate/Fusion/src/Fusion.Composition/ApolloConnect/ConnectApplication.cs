@@ -32,6 +32,9 @@ namespace HotChocolate.Fusion.ApolloConnect;
 /// <param name="IsSuccess">
 /// The mapping of the <c>isSuccess</c> argument.
 /// </param>
+/// <param name="EntitySpecified">
+/// Whether the application explicitly sets <c>entity</c>.
+/// </param>
 internal sealed record ConnectApplication(
     SchemaCoordinate Coordinate,
     string? Source,
@@ -41,4 +44,5 @@ internal sealed record ConnectApplication(
     ConnectErrors? Errors,
     string? Selection,
     bool Entity,
-    string? IsSuccess);
+    string? IsSuccess,
+    bool EntitySpecified);

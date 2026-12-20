@@ -120,17 +120,15 @@ public sealed class ApolloMappingConverterTests
     public void Convert_Should_ProduceParsableNativeText(string source, string snapshot, string version = "V04")
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, Enum.Parse<ConnectVersion>(version));
 
         // act
         var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, null, log);
+            source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Fact]
@@ -138,18 +136,16 @@ public sealed class ApolloMappingConverterTests
     {
         // arrange
         const string source = "{ sample: null ?? null }";
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(
             """{ sample: $(true)->fusion__apollo_coalesce($(null), $(null)) }""");
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -227,17 +223,15 @@ public sealed class ApolloMappingConverterTests
         string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Fact]
@@ -245,12 +239,11 @@ public sealed class ApolloMappingConverterTests
     {
         // arrange
         const string source = "{ ...$.d->echo({ sky: $.x?, land: 1, sky: 2 }) { 'q k': 1 } }";
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
@@ -278,17 +271,15 @@ public sealed class ApolloMappingConverterTests
     public void Convert_Should_FoldSpread_When_SpreadSuppliesRuntimeKeys(string source, string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -312,17 +303,15 @@ public sealed class ApolloMappingConverterTests
     public void Convert_Should_FoldSpread_When_NestedSpreadSuppliesRuntimeKeys(string source, string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -346,17 +335,15 @@ public sealed class ApolloMappingConverterTests
     public void Convert_Should_ListStaticKeys_When_SpreadIsOptionalGroup(string source, string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -380,17 +367,15 @@ public sealed class ApolloMappingConverterTests
     public void Convert_Should_ListMatchKeys_When_OptionalStepFollowsMatch(string source, string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -410,17 +395,15 @@ public sealed class ApolloMappingConverterTests
     public void Convert_Should_KeepPerKeySpelling_When_ArgumentObjectIsNotTheSpreadResult(string source, string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -476,7 +459,7 @@ public sealed class ApolloMappingConverterTests
 
         // act
         var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, GetUserType(schema), log);
+            source, GetUserType(schema));
 
         // assert
         AssertRoundTrip(native);
@@ -496,11 +479,10 @@ public sealed class ApolloMappingConverterTests
             ["$args.order.\"sku-code\""] = FieldSelectionMapParser.Parse("$context.sku"),
             ["$request.headers.\"x-id\""] = FieldSelectionMapParser.Parse("$context.requestId")
         };
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
-        var native = ApolloMappingConverter.Convert(document, bindings, source, null, log);
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null);
 
         // assert
         AssertRoundTrip(native);
@@ -508,7 +490,6 @@ public sealed class ApolloMappingConverterTests
             """
             $(true)->fusion__apollo_coalesce($context.sku->fusion__apollo_prop("code"), $context.args->fusion__apollo_prop("backup"), $context.requestId)
             """);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -527,16 +508,14 @@ public sealed class ApolloMappingConverterTests
         {
             ["$args.label"] = FieldSelectionMapParser.Parse("label.value")
         };
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
-        var native = ApolloMappingConverter.Convert(document, bindings, source, null, log);
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -581,42 +560,84 @@ public sealed class ApolloMappingConverterTests
         {
             ["$args.items"] = FieldSelectionMapParser.Parse(binding)
         };
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
-        var native = ApolloMappingConverter.Convert(document, bindings, source, null, log);
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
-    [InlineData("id: 1, nested: $({ \"\": 1 })", "empty output key",
-        """{ id: $(1), nested: $("eyAiIjogMSB9")->fusion__apollo_encoded("v0.4") }""")]
-    [InlineData("$.item->as(1)", "invalid as binding", """$("JC5pdGVtLT5hcygxKQ==")->fusion__apollo_encoded("v0.4")""")]
-    public void Convert_Should_LogWarning_When_ConstructUsesEncodedFallback(
+    [InlineData(
+        "id: 1, nested: $({ \"\": 1 })",
+        "The Apollo mapping empty output key is not supported yet.",
+        1, 20)]
+    [InlineData(
+        "id: 1 '': $.x",
+        "The Apollo mapping empty output key is not supported yet.",
+        1, 7)]
+    [InlineData(
+        "$.item->as(1)",
+        "The Apollo mapping as binding is not supported yet.",
+        1, 7)]
+    public void Convert_Should_RejectConstruct_When_ConverterDoesNotSupportIt(
         string source,
-        string construct,
-        string snapshot)
+        string message,
+        int line,
+        int column)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
-        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, null, log);
+        var error = Assert.Throws<ApolloMappingSyntaxException>(
+            () => ApolloMappingConverter.Convert(
+                document, new Dictionary<string, IValueSelectionNode>(), source, null));
 
         // assert
-        AssertRoundTrip(native);
-        native.MatchInlineSnapshot(snapshot);
-        var entry = Assert.Single(log);
-        Assert.Equal(LogSeverity.Warning, entry.Severity);
-        Assert.Equal("APOLLO_MAPPING_ENCODED", entry.Code);
-        Assert.Equal($"Apollo mapping uses an encoded fallback for {construct}.", entry.Message);
+        Assert.Equal(message, error.Message);
+        Assert.Equal((line, column), (error.Line, error.Column));
+    }
+
+    [Theory]
+    [InlineData("expression")]
+    [InlineData("object member")]
+    [InlineData("path head")]
+    public void Convert_Should_RejectConstruct_When_NodeKindIsUnknown(string construct)
+    {
+        // arrange
+        const string source = "$.a unknown";
+        var whole = new ApolloMappingLocation(0, source.Length, 1, 1);
+        var unknown = new ApolloMappingLocation(4, source.Length, 1, 5);
+        var document = construct switch
+        {
+            "expression" => new ApolloMappingDocumentNode(
+                whole, ConnectVersion.V04, new UnknownExpression(unknown), null),
+            "object member" => new ApolloMappingDocumentNode(
+                whole,
+                ConnectVersion.V04,
+                null,
+                new ApolloSelectionListNode(whole, [new UnknownSelection(unknown)])),
+            _ => new ApolloMappingDocumentNode(
+                whole,
+                ConnectVersion.V04,
+                new ApolloPathNode(whole, new UnknownPathHead(unknown), [], null),
+                null)
+        };
+
+        // act
+        var error = Assert.Throws<ApolloMappingSyntaxException>(
+            () => ApolloMappingConverter.Convert(
+                document, new Dictionary<string, IValueSelectionNode>(), source, null));
+
+        // assert
+        Assert.Equal(
+            $"The Apollo mapping {construct} 'unknown' is not supported yet.",
+            error.Message);
+        Assert.Equal((1, 5), (error.Line, error.Column));
     }
 
     [Theory]
@@ -634,16 +655,14 @@ public sealed class ApolloMappingConverterTests
         {
             ["$args.soldTo"] = FieldSelectionMapParser.Parse("soldTo")
         };
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
-        var native = ApolloMappingConverter.Convert(document, bindings, source, null, log);
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Fact]
@@ -651,12 +670,11 @@ public sealed class ApolloMappingConverterTests
     {
         // arrange
         const string source = "\"sold-to\": 1";
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         var selection = Assert.IsType<ObjectValueSelectionNode>(
@@ -678,17 +696,15 @@ public sealed class ApolloMappingConverterTests
         string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -704,7 +720,7 @@ public sealed class ApolloMappingConverterTests
         var type = GetUserType(ParseSchema(returnType, "{ id }", log));
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, type, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, type);
         var schema = ParseSchema(returnType, native, log);
         var schemas = ImmutableSortedSet.Create(
             new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
@@ -735,7 +751,7 @@ public sealed class ApolloMappingConverterTests
         var type = GetUserType(ParseSchema(returnType, "{ id }", log));
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
         var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, type, log);
+            source, type);
         var schema = ParseSchema(returnType, native, log);
         var schemas = ImmutableSortedSet.Create(new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
         new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
@@ -774,7 +790,7 @@ public sealed class ApolloMappingConverterTests
 
         // act
         var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, type, log);
+            source, type);
         var schema = ParseSchema(returnType, native, log);
         var schemas = ImmutableSortedSet.Create(new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
         new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
@@ -809,7 +825,7 @@ public sealed class ApolloMappingConverterTests
         var type = GetUserType(ParseSchema(returnType, "{ id }", log));
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, type, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, type);
         var schema = ParseSchema(returnType, native, log);
         var schemas = ImmutableSortedSet.Create(
             new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
@@ -840,17 +856,15 @@ public sealed class ApolloMappingConverterTests
         }
 
         source = "id ...$.fallback " + source;
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, null, log);
+            source, null);
 
         // assert
         AssertRoundTrip(native);
         Assert.InRange(native.Length, 1, 500 * (depth + 1));
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -865,17 +879,15 @@ public sealed class ApolloMappingConverterTests
     public void Convert_Should_KeepOpaqueContribution_When_GroupedSpreadIsOpaque(string source, string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, null, log);
+            source, null);
 
         // assert
         AssertRoundTrip(native);
         Assert.Equal(snapshot, native);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -914,17 +926,15 @@ public sealed class ApolloMappingConverterTests
     public void Convert_Should_DeriveUnionOfKeys_When_SpreadContainsMatch(string source, string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
-            source, null, log);
+            source, null);
 
         // assert
         AssertRoundTrip(native);
         Assert.Equal(snapshot, native);
-        Assert.True(log.IsEmpty);
     }
 
     [Theory]
@@ -1008,17 +1018,15 @@ public sealed class ApolloMappingConverterTests
         string snapshot)
     {
         // arrange
-        var log = new CompositionLog();
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
         var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
 
         // assert
         AssertRoundTrip(native);
         Assert.Equal(snapshot, native);
-        Assert.True(log.IsEmpty);
     }
 
     [Fact]
@@ -1054,4 +1062,10 @@ public sealed class ApolloMappingConverterTests
                 }
                 """),
             log).Parse().Value;
+
+    private sealed record UnknownExpression(ApolloMappingLocation Location) : IApolloExpressionNode;
+
+    private sealed record UnknownSelection(ApolloMappingLocation Location) : IApolloSelectionNode;
+
+    private sealed record UnknownPathHead(ApolloMappingLocation Location) : IApolloPathHeadNode;
 }

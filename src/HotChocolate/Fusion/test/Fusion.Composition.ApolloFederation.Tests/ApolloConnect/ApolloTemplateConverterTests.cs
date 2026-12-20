@@ -1,6 +1,5 @@
 using HotChocolate.Fusion.ApolloConnect.Mapping;
 using HotChocolate.Fusion.Language;
-using HotChocolate.Fusion.Logging;
 
 namespace HotChocolate.Fusion.ApolloConnect;
 
@@ -20,7 +19,7 @@ public sealed class ApolloTemplateConverterTests
     {
         // act
         var result = ApolloTemplateConverter.ConvertRoute(
-            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog());
+            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>());
 
         // assert
         MappingTemplateParser.Parse(result);
@@ -40,7 +39,7 @@ public sealed class ApolloTemplateConverterTests
     {
         // act
         var result = ApolloTemplateConverter.ConvertRoute(
-            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog());
+            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>());
         var parsed = MappingTemplateParser.Parse(result);
 
         // assert
@@ -56,7 +55,7 @@ public sealed class ApolloTemplateConverterTests
     {
         // act and assert
         Assert.Throws<ApolloMappingSyntaxException>(() => ApolloTemplateConverter.ConvertRoute(
-            "/path{", ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog()));
+            "/path{", ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>()));
     }
 
     [Fact]
@@ -65,7 +64,7 @@ public sealed class ApolloTemplateConverterTests
         // act
         var result = ApolloTemplateConverter.ConvertBaseUrl(
             "https://example.test", ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(),
-            new CompositionLog(), "api", "products");
+            "api", "products");
 
         // assert
         Assert.Equal("https://example.test", result);
@@ -81,7 +80,7 @@ public sealed class ApolloTemplateConverterTests
     {
         // act
         var result = ApolloTemplateConverter.ConvertValue(
-            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog());
+            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>());
 
         // assert
         MappingTemplateParser.Parse(result);
@@ -94,7 +93,7 @@ public sealed class ApolloTemplateConverterTests
         // act
         var result = ApolloTemplateConverter.ConvertBaseUrl(
             "https://example.test/{$config.region}/{$env.stage}",
-            ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog(), "api", "products");
+            ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), "api", "products");
 
         // assert
         MappingTemplateParser.Parse(result);
@@ -114,7 +113,7 @@ public sealed class ApolloTemplateConverterTests
         // act
         var error = Assert.Throws<InvalidOperationException>(() => ApolloTemplateConverter.ConvertBaseUrl(
             text, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(),
-            new CompositionLog(), "api", "products"));
+            "api", "products"));
 
         // assert
         Assert.Equal("The baseURL of source 'api' in schema 'products' can only use $config and $env.", error.Message);
@@ -138,7 +137,7 @@ public sealed class ApolloTemplateConverterTests
         };
 
         // act
-        var result = ApolloTemplateConverter.ConvertRoute(source, ConnectVersion.V04, bindings, new CompositionLog());
+        var result = ApolloTemplateConverter.ConvertRoute(source, ConnectVersion.V04, bindings);
 
         // assert
         MappingTemplateParser.Parse(result);
@@ -160,7 +159,7 @@ public sealed class ApolloTemplateConverterTests
 
         // act
         var result = ApolloTemplateConverter.ConvertRoute(
-            "/items/{$args.items}", ConnectVersion.V04, bindings, new CompositionLog());
+            "/items/{$args.items}", ConnectVersion.V04, bindings);
 
         // assert
         MappingTemplateParser.Parse(result);
@@ -177,7 +176,7 @@ public sealed class ApolloTemplateConverterTests
         // act
         var result = ApolloTemplateConverter.ConvertBaseUrl(
             source,
-            ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog(), "api", "products");
+            ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), "api", "products");
 
         // assert
         MappingTemplateParser.Parse(result);
@@ -195,7 +194,7 @@ public sealed class ApolloTemplateConverterTests
 
         // act
         var result = ApolloTemplateConverter.ConvertRoute(
-            "/orders/{$args.id}", ConnectVersion.V04, bindings, new CompositionLog());
+            "/orders/{$args.id}", ConnectVersion.V04, bindings);
 
         // assert
         MappingTemplateParser.Parse(result);

@@ -92,6 +92,56 @@ internal static class ThrowHelper
         string message)
         => Create(reader, position, message);
 
+    public static ApolloMappingSyntaxException InvalidArgumentKey(ApolloKeyNode key)
+        => new(
+            $"The Apollo connector argument key '{key.Name}' is not a GraphQL name.",
+            key.Location.Start,
+            key.Location.Line,
+            key.Location.Column);
+
+    public static ApolloMappingSyntaxException UnresolvedBatchGet(ApolloMappingLocation location)
+        => new(
+            "An Apollo batch connector must use a literal property name or numeric index "
+            + "in 'get()'.",
+            location.Start,
+            location.Line,
+            location.Column);
+
+    public static ApolloMappingSyntaxException BaseUrlDisallowedVariable(
+        ApolloMappingReader reader,
+        int position,
+        string sourceName)
+        => Create(
+            reader,
+            position,
+            $"The baseURL of source '{sourceName}' can only use $config and $env.");
+
+    public static ApolloMappingSyntaxException UnknownMethod(ApolloMethodStepNode method)
+        => new(
+            $"The method '->{method.Name}' is not defined in the Apollo mapping language.",
+            method.Location.Start,
+            method.Location.Line,
+            method.Location.Column);
+
+    public static ApolloMappingSyntaxException ConstructNotSupported(
+        ApolloMappingLocation location,
+        string construct)
+        => new(
+            $"The Apollo mapping {construct} is not supported yet.",
+            location.Start,
+            location.Line,
+            location.Column);
+
+    public static ApolloMappingSyntaxException ConstructNotSupported(
+        ApolloMappingLocation location,
+        string construct,
+        string text)
+        => new(
+            $"The Apollo mapping {construct} '{text}' is not supported yet.",
+            location.Start,
+            location.Line,
+            location.Column);
+
     private static ApolloMappingSyntaxException Create(
         ApolloMappingReader reader,
         int position,

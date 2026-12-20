@@ -1,3 +1,4 @@
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.Definitions;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
@@ -17,6 +18,8 @@ internal static class SourceMappingValidation
         bool connector,
         ICompositionLog log)
     {
+        var translated = schema.Features.Get<TranslatedConnectDirectives>();
+
         if (connector)
         {
             foreach (var directive in schema.Directives[HttpSource])
@@ -174,7 +177,8 @@ internal static class SourceMappingValidation
                             directive.Name,
                             argumentName: argumentName,
                             ofDirective: true),
-                        log.Write);
+                        log.Write,
+                        translated?.Contains(directive) == true);
                     validator.Validate(text.Value, template);
                 }
             }

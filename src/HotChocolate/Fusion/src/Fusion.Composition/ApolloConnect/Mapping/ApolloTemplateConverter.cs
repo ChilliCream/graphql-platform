@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
 using HotChocolate.Fusion.Language;
-using HotChocolate.Fusion.Logging.Contracts;
 
 namespace HotChocolate.Fusion.ApolloConnect.Mapping;
 
@@ -13,31 +12,27 @@ internal static class ApolloTemplateConverter
     public static string ConvertRoute(
         string text,
         ConnectVersion version,
-        IReadOnlyDictionary<string, IValueSelectionNode> bindings,
-        ICompositionLog log)
-        => Convert(text, version, bindings, log, route: true, sourceName: null, schemaName: null);
+        IReadOnlyDictionary<string, IValueSelectionNode> bindings)
+        => Convert(text, version, bindings, route: true, sourceName: null, schemaName: null);
 
     public static string ConvertValue(
         string text,
         ConnectVersion version,
-        IReadOnlyDictionary<string, IValueSelectionNode> bindings,
-        ICompositionLog log)
-        => Convert(text, version, bindings, log, route: false, sourceName: null, schemaName: null);
+        IReadOnlyDictionary<string, IValueSelectionNode> bindings)
+        => Convert(text, version, bindings, route: false, sourceName: null, schemaName: null);
 
     public static string ConvertBaseUrl(
         string text,
         ConnectVersion version,
         IReadOnlyDictionary<string, IValueSelectionNode> bindings,
-        ICompositionLog log,
         string sourceName,
         string schemaName)
-        => Convert(text, version, bindings, log, route: false, sourceName, schemaName);
+        => Convert(text, version, bindings, route: false, sourceName, schemaName);
 
     private static string Convert(
         string text,
         ConnectVersion version,
         IReadOnlyDictionary<string, IValueSelectionNode> bindings,
-        ICompositionLog log,
         bool route,
         string? sourceName,
         string? schemaName)
@@ -52,7 +47,7 @@ internal static class ApolloTemplateConverter
             }
             else if (part is ApolloTemplateExpression expression)
             {
-                if (sourceName is not null && HasDisallowedVariable(expression.Mapping, []))
+                if (sourceName is not null && HasDisallowedVariable(expression.Mapping))
                 {
                     throw HotChocolate.Fusion.ThrowHelper.ApolloBaseUrlDisallowedVariable(
                         sourceName,
@@ -60,8 +55,20 @@ internal static class ApolloTemplateConverter
                 }
 
                 result.Append('{');
-                result.Append(ApolloMappingConverter.ConvertTemplateExpression(
-                    expression.Mapping, bindings, expression.Text, log));
+                try
+                {
+                    result.Append(ApolloMappingConverter.ConvertTemplateExpression(
+                        expression.Mapping, bindings, expression.Text));
+                }
+                catch (ApolloMappingSyntaxException ex)
+                {
+                    // The expression starts after its opening brace.
+                    throw ThrowHelper.InvalidTemplateExpression(
+                        new ApolloMappingReader(text),
+                        expression.Start + 1 + ex.Position,
+                        ex.Message);
+                }
+
                 result.Append('}');
             }
         }
@@ -73,6 +80,9 @@ internal static class ApolloTemplateConverter
 
         return result.ToString();
     }
+
+    public static bool HasDisallowedVariable(ApolloMappingDocumentNode mapping)
+        => HasDisallowedVariable(mapping, []);
 
     private static bool HasDisallowedVariable(object? node, ImmutableHashSet<string> locals)
         => node switch
