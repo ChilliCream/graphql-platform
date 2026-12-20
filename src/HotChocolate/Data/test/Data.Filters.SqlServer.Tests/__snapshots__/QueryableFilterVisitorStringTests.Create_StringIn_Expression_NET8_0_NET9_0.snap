@@ -31,7 +31,7 @@ testbtestAndNull
 {
   "errors": [
     {
-      "message": "The provided value for filter `in` of type StringOperationFilterInput is invalid. Null values are not supported.",
+      "message": "The provided value for filter 'in' of type 'StringOperationFilterInput' is invalid. Null values are not supported.",
       "path": [
         "root"
       ],

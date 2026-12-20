@@ -256,7 +256,8 @@ public sealed class RabbitMQMessagingTopology(
         }
         else
         {
-            throw new InvalidOperationException($"Unknown destination kind: {configuration.DestinationKind}");
+            throw new InvalidOperationException(
+                $"Unknown destination kind: '{configuration.DestinationKind}'");
         }
 
         binding.SetSource(source);

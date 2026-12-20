@@ -108,7 +108,7 @@ public sealed class QueryableFilterVisitorMethodTests : FilterVisitorTestBase
                 context.ReportError(
                     ErrorBuilder.New()
                         .SetMessage(
-                            "The provided value for filter `{0}` of type {1} is invalid. "
+                            "The provided value for filter '{0}' of type {1} is invalid. "
                             + "Null values are not supported.",
                             context.Operations.Peek().Name,
                             field.Type.Print())
@@ -161,7 +161,7 @@ public sealed class QueryableFilterVisitorMethodTests : FilterVisitorTestBase
                 context.ReportError(
                     ErrorBuilder.New()
                         .SetMessage(
-                            "The provided value for filter `{0}` of type {1} is invalid. "
+                            "The provided value for filter '{0}' of type {1} is invalid. "
                             + "Null values are not supported.",
                             context.Operations.Peek().Name,
                             field.Type.Print())

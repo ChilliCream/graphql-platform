@@ -77,7 +77,9 @@ internal sealed class FusionSettingsSetCommand : Command
                 {
                     throw new ExitException(
                         $"Expected one of the following values for setting '{settingName}': "
-                        + $"{string.Join(", ", DirectiveMergeBehaviorParser.Values)}");
+                        + string.Join(
+                            ", ",
+                            DirectiveMergeBehaviorParser.Values.Select(v => $"'{v}'")));
                 }
 
                 compositionSettings.Merger.CacheControlMergeBehavior = cacheControlMergeBehavior;
@@ -109,7 +111,9 @@ internal sealed class FusionSettingsSetCommand : Command
                 {
                     throw new ExitException(
                         $"Expected one of the following values for setting '{settingName}': "
-                        + $"{string.Join(", ", EnumValuesMergeBehaviorParser.Values)}");
+                        + string.Join(
+                            ", ",
+                            EnumValuesMergeBehaviorParser.Values.Select(v => $"'{v}'")));
                 }
 
                 compositionSettings.Merger.EnumValuesMergeBehavior = enumValuesMergeBehavior;
@@ -150,7 +154,7 @@ internal sealed class FusionSettingsSetCommand : Command
                     "source-schema" => NodeResolution.SourceSchema,
                     _ => throw new ExitException(
                         $"Expected one of the following values for setting '{settingName}': "
-                        + "gateway, source-schema")
+                        + "'gateway', 'source-schema'")
                 };
                 break;
 
@@ -163,7 +167,7 @@ internal sealed class FusionSettingsSetCommand : Command
                             ShareableFieldRuntimeTypeRouting.CommonRuntimeTypes,
                         _ => throw new ExitException(
                             $"Expected one of the following values for setting '{settingName}': "
-                            + "source-local, common-runtime-types")
+                            + "'source-local', 'common-runtime-types'")
                     };
                 break;
 
@@ -174,7 +178,9 @@ internal sealed class FusionSettingsSetCommand : Command
                 {
                     throw new ExitException(
                         $"Expected one of the following values for setting '{settingName}': "
-                        + $"{string.Join(", ", DirectiveMergeBehaviorParser.Values)}");
+                        + string.Join(
+                            ", ",
+                            DirectiveMergeBehaviorParser.Values.Select(v => $"'{v}'")));
                 }
 
                 compositionSettings.Merger.TagMergeBehavior = tagMergeBehavior;

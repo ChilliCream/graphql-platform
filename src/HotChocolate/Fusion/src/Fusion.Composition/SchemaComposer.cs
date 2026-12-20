@@ -146,7 +146,10 @@ internal sealed class SchemaComposer
         foreach (var schema in schemas)
         {
             SourceMappingValidation.Validate(
-                schema, routerContextResult.Value, ConnectorSchemaDetector.IsConnectorSchema(schema), _log);
+                schema,
+                routerContextResult.Value,
+                ConnectorSchemaDetector.IsConnectorSchema(schema),
+                _log);
         }
 
         if (_log.HasErrors)
@@ -295,6 +298,13 @@ internal sealed class SchemaComposer
         if (satisfiabilityResult.IsFailure)
         {
             return satisfiabilityResult;
+        }
+
+        if (schemas.Any(static schema =>
+            schema.Features.Get<ApolloFederation.ConnectorKindMetadata>()?.Kind is "Http" or "Map"
+                || schema.Features.Get<RequiresNitroRouter>() is not null))
+        {
+            mergedSchema.Features.Set(RequiresNitroRouter.Instance);
         }
 
         return mergedSchema;

@@ -104,7 +104,7 @@ public partial class Schema
         if (type is null)
         {
             throw new InvalidOperationException(
-                $"The specified operation type `{operation}` is not supported.");
+                $"The specified operation type '{operation}' is not supported.");
         }
 
         return type;

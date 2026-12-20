@@ -6,6 +6,7 @@ using HotChocolate.Buffers;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
+using HotChocolate.Fusion.Mapping;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Packaging;
 using HotChocolate.Fusion.Results;
@@ -48,7 +49,9 @@ internal static class CompositionHelper
                 compositionLog.Write(
                     LogEntryBuilder.New()
                         .SetMessage(
-                            "'{0}' conflicts with the existing source schema name '{1}'. Either rename '{0}' to '{1}' if they're the same, or rename '{0}' to something else if they're different.",
+                            "'{0}' conflicts with the existing source schema name '{1}'. "
+                            + "Either rename '{0}' to '{1}' if they are the same, "
+                            + "or rename '{0}' to something else if they are different.",
                             newSourceSchemaName,
                             existingSchemaName)
                         .SetCode(LogEntryCodes.ConflictingSourceSchemaName)
@@ -207,9 +210,12 @@ internal static class CompositionHelper
             }
         }
 
+        var gatewayFormatVersion = result.Value.Features.Get<RequiresNitroRouter>() is not null
+            ? WellKnownVersions.ConnectorGatewayFormatVersion
+            : WellKnownVersions.LatestGatewayFormatVersion;
         var metadata = new ArchiveMetadata
         {
-            SupportedGatewayFormats = [WellKnownVersions.LatestGatewayFormatVersion],
+            SupportedGatewayFormats = [gatewayFormatVersion],
             SourceSchemas = [.. allSourceSchemas.Keys]
         };
 
@@ -237,7 +243,7 @@ internal static class CompositionHelper
             .SetGatewayConfigurationAsync(
                 result.Value + Environment.NewLine,
                 gatewaySettings,
-                WellKnownVersions.LatestGatewayFormatVersion,
+                gatewayFormatVersion,
                 cancellationToken)
             .ConfigureAwait(false);
 

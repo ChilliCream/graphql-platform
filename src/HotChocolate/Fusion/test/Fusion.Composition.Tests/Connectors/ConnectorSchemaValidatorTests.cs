@@ -583,7 +583,7 @@ public sealed class ConnectorSchemaValidatorTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.ConnectorDirectiveMisplaced, entry.Code);
         Assert.Equal(
-            "The @map directive on 'Node.id' in schema 'crm' is not on a field of an object type. "
+            "The '@map' directive on 'Node.id' in schema 'crm' is not on a field of an object type. "
             + "Connector directives can only be applied to fields of object types.",
             entry.Message);
     }
