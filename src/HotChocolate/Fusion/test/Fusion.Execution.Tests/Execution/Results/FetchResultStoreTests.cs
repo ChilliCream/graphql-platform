@@ -115,6 +115,60 @@ public sealed class FetchResultStoreTests : FusionTestBase
         Assert.Equal("x.a", error.Path?.Print());
     }
 
+    [Theory]
+    [InlineData("""{"data":{"byId":null}}""")]
+    [InlineData("""{"data":{"byId":null},"errors":[{"message":"boom","path":["byId"]}]}""")]
+    [InlineData("""{"data":{"byId":null},"errors":[{"message":"boom","path":["byId","value"]}]}""")]
+    public void AddPartialResult_Should_KeepAliasPending_When_LookupOnlySelectsItOnAnotherType(
+        string payload)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { content: Content }
+            interface Content { id: ID! }
+            type Article implements Content { id: ID! label: String! }
+            type Video implements Content { id: ID! duration: String! }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(
+            schema,
+            """
+            {
+              content {
+                id
+                ... on Article { value: label }
+                ... on Video { value: duration }
+              }
+            }
+            """,
+            resultArena,
+            out var rootSelections);
+        var root = CreateSourceSchemaResult(
+            sourceArena,
+            CompactPath.Root,
+            """{"data":{"content":{"__typename":"Article","id":"1"}}}""");
+        store.AddPartialResult(SelectionPath.Root, root, rootSelections, containsErrors: false);
+        var content = store.Result.Data.GetProperty("content");
+        var lookup = CreateSourceSchemaResult(sourceArena, content.CompactPath, payload);
+        var lookupSelections = ResultSelectionSet.Create(
+            Utf8GraphQLParser.Syntax.ParseSelectionSet("{ ... on Video { value: duration } }"),
+            schema);
+
+        // act
+        store.AddPartialResult(
+            SelectionPath.Root.AppendField("byId"),
+            lookup,
+            lookupSelections,
+            lookup.HasErrors);
+
+        // assert
+        Assert.Null(store.Errors);
+        Assert.Equal(JsonValueKind.Undefined, content.GetProperty("value").ValueKind);
+    }
+
     [Fact]
     public void GetResultPaths_Should_ThrowInvalidOperationException_When_TargetTraversesScalar()
     {

@@ -1,5 +1,8 @@
 using System.Text.Json;
 using HotChocolate.Execution;
+#if !NITRO
+using HotChocolate.Fusion.Configuration;
+#endif
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
@@ -392,4 +395,22 @@ internal static class ThrowHelper
         => new(string.Format(
             FusionExecutionResources.EventStreamExecutionNode_InvalidTopicValue,
             argumentName));
+
+#if !NITRO
+    public static UnsupportedGatewayConfigurationException ConnectorRequiresNitroRouter(
+        string origin)
+        => new(string.Format(
+            FusionExecutionResources.GatewayConfigurationValidator_ConnectorRequiresNitroRouter,
+            origin));
+
+    public static UnsupportedGatewayConfigurationException RequirementRequiresNitroRouter(
+        string typeName,
+        string fieldName,
+        string schemaName)
+        => new(string.Format(
+            FusionExecutionResources.GatewayConfigurationValidator_RequirementRequiresNitroRouter,
+            typeName,
+            fieldName,
+            schemaName));
+#endif
 }

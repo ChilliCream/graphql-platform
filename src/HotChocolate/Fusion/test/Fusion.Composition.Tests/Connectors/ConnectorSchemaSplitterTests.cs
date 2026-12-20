@@ -1344,6 +1344,61 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_KeepProvidedFields_When_SelectionUsesExtendedSyntax()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(new SourceSchemaText("crm", """
+            type Query {
+                user: User @http(
+                    route: "https://crm.example.com/user"
+                    selection: "users->first().{ id name } ?? $({ id: 0 }).{ id name }"
+                )
+            }
+
+            type User {
+                id: ID!
+                name: String
+                unselected: String
+            }
+            """));
+        var log = new CompositionLog();
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, log);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+        var user = Assert.IsType<MutableObjectTypeDefinition>(Assert.Single(result.Value).Types["User"]);
+        Assert.Equal(["id", "name"], user.Fields.AsEnumerable().Select(field => field.Name));
+    }
+
+    [Fact]
+    public void Compose_Should_ReportMappingSyntax_When_SelectionCannotBeParsed()
+    {
+        // arrange
+        var source = new SourceSchemaText("crm", """
+            type Query {
+                user: User @http(route: "https://crm.example.com/user", selection: "{ id")
+            }
+
+            type User {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([source]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log);
+        Assert.Equal("MAPPING_INVALID_SYNTAX", error.Code);
+        Assert.Equal("Query.user", error.Coordinate.ToString());
+        Assert.Equal("crm", error.Schema?.Name);
+    }
+
+    [Fact]
     public void Split_Should_Fail_When_GeneratedSchemaNameIsTaken()
     {
         // arrange
