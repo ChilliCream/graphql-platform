@@ -1605,10 +1605,15 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     [Theory]
-    [InlineData("{ name: \"@requires\", as: \"@needs\" }", "needs")]
-    [InlineData("\"@provides\"", "federation__requires")]
+    [InlineData("{ name: \"@requires\", as: \"@needs\" }", "", "needs")]
+    [InlineData("\"@provides\"", "", "federation__requires")]
+    [InlineData(
+        "{ name: \"@requires\", as: \"@needs\" }",
+        "directive @requires(fields: String!) on FIELD_DEFINITION",
+        "needs")]
     public void Translate_Should_RejectDefaultRequires_When_FederationLinkGivesItAnotherName(
         string requiresImport,
+        string declaration,
         string requiresName)
     {
         // arrange
@@ -1618,6 +1623,7 @@ public sealed class ConnectSchemaTranslatorTests
               import: ["@key", "@external", {{requiresImport}}]
             )
             extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+            {{declaration}}
             type Query {
               product(id: ID!): Product @connect(
                 http: { GET: "https://example.com/products/{$args.id}" }
@@ -1645,49 +1651,6 @@ public sealed class ConnectSchemaTranslatorTests
             "The directive '@requires' on 'Product.shipping' is not the federation @requires,"
             + $" which the federation link of schema 'users' names '@{requiresName}'.",
             error.Message);
-    }
-
-    [Fact]
-    public void Translate_Should_KeepCustomRequires_When_AuthorDeclaresItNextToRenamedImport()
-    {
-        // arrange
-        const string requiresImport = "{ name: \"@requires\", as: \"@needs\" }";
-        const string schema = """
-            directive @requires(fields: String!) on FIELD_DEFINITION
-            type Query {
-              product(id: ID!): Product @connect(
-                http: { GET: "https://example.com/products/{$args.id}" }
-                selection: "id name"
-                entity: true
-              )
-            }
-            type Product @key(fields: "id") {
-              id: ID!
-              name: String @shareable REQUIRES
-            }
-            """;
-        const string links = $$"""
-            extend schema @link(
-              url: "https://specs.apollo.dev/federation/v2.10"
-              import: ["@key", "@shareable", {{requiresImport}}]
-            )
-            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
-
-            """;
-
-        const string requires = "@requires(fields: \"id\")";
-
-        // act
-        var preprocessed = Preprocess(links + schema.Replace("REQUIRES", requires));
-        var output = ComposeMixed(schema, requires, requiresImport);
-
-        // assert
-        var product = (MutableObjectTypeDefinition)preprocessed.Types["Product"];
-        Assert.True(preprocessed.DirectiveDefinitions.ContainsName("requires"));
-        Assert.Equal(
-            requires,
-            Assert.Single(product.Fields["name"].Directives["requires"]).ToString());
-        Assert.Equal(ComposeMixed(schema, "", requiresImport), output);
     }
 
     [Fact]
@@ -1834,11 +1797,6 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     private static string[] PreprocessHttpSources(string sdl)
-        => Preprocess(sdl).Directives[WellKnownDirectiveNames.HttpSource]
-            .Select(directive => directive.ToString())
-            .ToArray();
-
-    private static MutableSchemaDefinition Preprocess(string sdl)
     {
         var log = new CompositionLog();
         var schema = new SourceSchemaParser(new SourceSchemaText("users", sdl), log).Parse().Value;
@@ -1846,7 +1804,9 @@ public sealed class ConnectSchemaTranslatorTests
             new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
         var result = new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
         Assert.True(result.IsSuccess, string.Join('\n', log.Select(e => e.Message)));
-        return schema;
+        return schema.Directives[WellKnownDirectiveNames.HttpSource]
+            .Select(directive => directive.ToString())
+            .ToArray();
     }
 
     private static LogEntry[] ComposeErrors(string schema)

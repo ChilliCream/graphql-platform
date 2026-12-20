@@ -12,10 +12,7 @@ namespace HotChocolate.Fusion.ApolloConnect;
 
 internal sealed partial class ConnectLink
 {
-    public static void BindUndeclaredDirectives(
-        MutableSchemaDefinition schema,
-        SourceSchemaText sourceSchemaText,
-        ICompositionLog log)
+    public static void BindUndeclaredDirectives(MutableSchemaDefinition schema, ICompositionLog log)
     {
         if (!TryRead(schema, log, out var link) || !link.IsApplied(schema))
         {
@@ -37,7 +34,6 @@ internal sealed partial class ConnectLink
         var boundTypes = new HashSet<string>(StringComparer.Ordinal);
         link.BindDefinitions(schema, definitions, boundTypes, connectNames, sourceNames);
         new ConnectDirectiveBindingVisitor(schema, boundTypes).VisitSchema(schema, definitions);
-        BindCustomRequires(schema, sourceSchemaText);
         BindUndeclaredRequires(schema);
 
         bool IsMissing(string name)
@@ -100,75 +96,11 @@ internal sealed partial class ConnectLink
         return FederationDirectiveNames.Requires;
     }
 
-    /// <summary>
-    /// Finds the <c>@requires</c> an author declares as a custom directive next to a federation
-    /// <c>@link</c> that gives the federation <c>@requires</c> another name.
-    /// </summary>
-    /// <param name="schema">
-    /// The schema whose directive definitions are read.
-    /// </param>
-    /// <param name="requiresName">
-    /// The name of the federation <c>@requires</c> in the schema, without <c>@</c>.
-    /// </param>
-    /// <returns>
-    /// The declared definition, or <c>null</c> when the schema declares no custom <c>@requires</c>.
-    /// </returns>
-    public static MutableDirectiveDefinition? FindCustomRequires(
-        MutableSchemaDefinition schema,
-        string requiresName)
-        => requiresName != FederationDirectiveNames.Requires
-            && schema.DirectiveDefinitions.TryGetDirective(
-                FederationDirectiveNames.Requires,
-                out var definition)
-            && definition is not (MissingDirectiveDefinition or RequiresMutableDirectiveDefinition)
-                ? definition
-                : null;
-
     private static string? GetImportField(ObjectValueNode import, string name)
         => import.Fields.FirstOrDefault(field => field.Name.Value == name)?.Value
             is StringValueNode { Value: var value }
                 ? value
                 : null;
-
-    // Apollo treats a @requires the author declares next to a federation link that renames the
-    // federation one as a custom directive. The parser skips the declaration and keeps its
-    // federation definition, so the applications are bound to a definition of their own.
-    private static void BindCustomRequires(
-        MutableSchemaDefinition schema,
-        SourceSchemaText sourceSchemaText)
-    {
-        const string name = FederationDirectiveNames.Requires;
-        if (ResolveRequiresName(schema) == name
-            || !schema.DirectiveDefinitions.TryGetDirective(name, out var federation)
-            || federation is not RequiresMutableDirectiveDefinition
-            || !(DeclaresRequires(sourceSchemaText.SourceText)
-                || (sourceSchemaText.ExtensionsSourceText is { } extensions
-                    && DeclaresRequires(extensions))))
-        {
-            return;
-        }
-
-        var definition = new MutableDirectiveDefinition(name) { Locations = federation.Locations };
-        foreach (var argument in federation.Arguments)
-        {
-            definition.Arguments.Add(new MutableInputFieldDefinition(argument.Name, argument.Type));
-        }
-
-        schema.DirectiveDefinitions.Remove(name);
-        schema.DirectiveDefinitions.Add(definition);
-
-        foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
-        {
-            foreach (var field in type.Fields)
-            {
-                BindRequires(field.Directives, name, definition);
-            }
-        }
-
-        static bool DeclaresRequires(string sourceText)
-            => Utf8GraphQLParser.Parse(sourceText).Definitions.Any(
-                static d => d is DirectiveDefinitionNode { Name.Value: name });
-    }
 
     // Apollo drops @requires from a connector schema under the name the federation link gives
     // it. Binding a renamed or namespaced spelling keeps it from failing validation before the

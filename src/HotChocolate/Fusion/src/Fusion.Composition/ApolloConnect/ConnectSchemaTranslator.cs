@@ -25,7 +25,7 @@ internal sealed class ConnectSchemaTranslator(
     private readonly HashSet<string> _ids = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, int> _lookupIndexes = [with(StringComparer.Ordinal)];
 
-    public bool ValidateAuthoredSchema(string requiresName, bool declaresCustomRequires)
+    public bool ValidateAuthoredSchema(string requiresName)
     {
         foreach (var link in schema.Directives["link"])
         {
@@ -38,11 +38,6 @@ internal sealed class ConnectSchemaTranslator(
             }
         }
 
-        // Apollo only drops @requires under the name the federation link gives it. Another
-        // @requires is an unknown directive unless the author declares it as a custom one.
-        var strayRequires = requiresName != FederationDirectiveNames.Requires
-            && !declaresCustomRequires;
-
         foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
         {
             foreach (var field in type.Fields)
@@ -54,7 +49,8 @@ internal sealed class ConnectSchemaTranslator(
                     return false;
                 }
 
-                if (strayRequires
+                // Apollo only drops @requires under the name the federation link gives it.
+                if (requiresName != FederationDirectiveNames.Requires
                     && field.Directives.ContainsName(FederationDirectiveNames.Requires))
                 {
                     log.Write(
