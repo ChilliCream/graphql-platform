@@ -114,7 +114,7 @@ internal static class ThrowHelper
         => Create(
             reader,
             position,
-            $"The 'baseURL' of source '{sourceName}' can only use $config and $env.");
+            $"The baseURL of source '{sourceName}' can only use $config and $env.");
 
     public static ApolloMappingSyntaxException UnknownMethod(ApolloMethodStepNode method)
         => new(

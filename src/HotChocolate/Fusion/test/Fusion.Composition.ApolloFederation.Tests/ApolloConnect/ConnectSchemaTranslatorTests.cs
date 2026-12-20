@@ -584,7 +584,7 @@ public sealed class ConnectSchemaTranslatorTests
         var error = Assert.Single(errors);
         Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
         Assert.Equal(
-            "The 'baseURL' of source 'api' can only use $config and $env. (line 1, column 21)",
+            "The baseURL of source 'api' can only use $config and $env. (line 1, column 21)",
             error.Message);
     }
 
