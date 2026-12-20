@@ -160,7 +160,7 @@ public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvide
                     using var archive = FusionArchive.Open(_fileName);
                     using var config = await archive
                         .TryGetGatewayConfigurationAsync(
-                            WellKnownVersions.LatestGatewayFormatVersion,
+                            WellKnownVersions.ConnectorGatewayFormatVersion,
                             ct)
                         .ConfigureAwait(false);
 
