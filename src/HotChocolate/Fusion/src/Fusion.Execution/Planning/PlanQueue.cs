@@ -713,7 +713,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             return enqueued;
         }
 
-        // Phase 2: if we do not find a single schema that can can resolve all concrete types we
+        // Phase 2: if we do not find a single schema that can resolve all concrete types we
         // try to distribute each concrete type to the best available schema.
         var crossBacklog = backlog;
         string? topSchema = null;

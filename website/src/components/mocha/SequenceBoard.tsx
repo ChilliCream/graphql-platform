@@ -78,7 +78,7 @@ const LOST_AT = 0.62;
 
 /**
  * A sequence diagram that grows one row per step: participants across the
- * top, lifelines down, and the newest message travelling as a dot. A crashed
+ * top, lifelines down, and the newest message traveling as a dot. A crashed
  * participant's lifeline turns into a dotted red line until it restarts.
  */
 export function SequenceBoard({

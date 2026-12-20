@@ -3545,7 +3545,7 @@ AddErrors_Next:
         var length = _variableWriter.Position - startPosition;
         var hash = _variableWriter.GetHashCode(startPosition, length);
 
-        // we we already track the sae variables we will track them as additional paths
+        // we already track the same variables we will track them as additional paths
         // on the existing index.
         //
         // this allows us to fetch once and then insert the data at different locations.

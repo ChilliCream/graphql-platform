@@ -196,7 +196,7 @@ public sealed partial class OperationPlanner
         ArgumentException.ThrowIfNullOrEmpty(shortHash);
         ArgumentNullException.ThrowIfNull(operationDefinition);
 
-        // We make sire that the cancellation token is observed right at the beginning of the method,
+        // We make sure that the cancellation token is observed right at the beginning of the method,
         // so that if the caller passed in an already canceled token we don't do any unnecessary work.
         cancellationToken.ThrowIfCancellationRequested();
 
