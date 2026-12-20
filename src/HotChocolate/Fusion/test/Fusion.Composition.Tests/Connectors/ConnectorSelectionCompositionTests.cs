@@ -23,8 +23,8 @@ public sealed class ConnectorSelectionCompositionTests
         Assert.Equal(LogEntryCodes.MappingInvalidSyntax, entry.Code);
         Assert.Equal("Query.userById", entry.Coordinate?.ToString());
         Assert.Equal(
-            "'mapping text' is not allowed in selection (crm, Query.userById, 1:10): "
-            + "Expected a `Name`-token, but found a `EndOfFile`-token.",
+            "'mapping text' is not allowed in 'selection' ('crm', 'Query.userById', 1:10): "
+            + "Expected a 'Name'-token, but found a 'EndOfFile'-token.",
             entry.Message);
     }
 
