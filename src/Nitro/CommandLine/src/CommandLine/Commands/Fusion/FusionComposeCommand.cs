@@ -330,7 +330,7 @@ internal sealed class FusionComposeCommand : Command
             }
             else
             {
-                console.Error.WriteErrorLine($"❌ The path `{sourceSchemaPath}` does not exist.");
+                console.Error.WriteErrorLine($"❌ The path '{sourceSchemaPath}' does not exist.");
                 return 1;
             }
         }

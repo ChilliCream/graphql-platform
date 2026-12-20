@@ -163,7 +163,7 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
             if (!SpecScalarNames.IsSpecScalar(typeName))
             {
                 throw new InvalidOperationException(
-                    $"The specified type `{typeName}` does not exist.");
+                    $"The specified type '{typeName}' does not exist.");
             }
 
             type = CreateSpecScalar(typeName);

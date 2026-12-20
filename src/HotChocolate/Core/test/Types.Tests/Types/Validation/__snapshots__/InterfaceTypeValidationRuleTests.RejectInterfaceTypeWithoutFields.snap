@@ -1,5 +1,5 @@
 {
-  "message": "Interface `Foo` has no fields declared.",
+  "message": "Interface 'Foo' has no fields declared.",
   "code": "TS_MISSING_TYPE",
   "type": "Foo",
   "extensions": {}

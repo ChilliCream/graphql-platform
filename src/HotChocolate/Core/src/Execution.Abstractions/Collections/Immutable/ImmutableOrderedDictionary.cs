@@ -313,7 +313,7 @@ public sealed class ImmutableOrderedDictionary<TKey, TValue> : IImmutableDiction
             if (map.ContainsKey(pair.Key))
             {
                 throw new ArgumentException(
-                    $"An item with the same key has already been added: {pair.Key}",
+                    $"An item with the same key has already been added: '{pair.Key}'",
                     nameof(pairs));
             }
             keys = keys.Add(pair.Key);

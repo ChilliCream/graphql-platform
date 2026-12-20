@@ -72,6 +72,6 @@ internal sealed class CountTaskCommand : Command
         "assignee" => TaskCountDimension.Assignee,
         "label" => TaskCountDimension.Label,
         _ => throw new ExitException(
-            $"Invalid --by value '{by}'. Use status, type, priority, assignee, or label.")
+            $"Invalid --by value '{by}'. Use 'status', 'type', 'priority', 'assignee', or 'label'.")
     };
 }
