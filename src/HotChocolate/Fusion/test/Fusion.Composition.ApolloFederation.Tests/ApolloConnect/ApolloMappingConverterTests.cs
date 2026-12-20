@@ -92,7 +92,7 @@ public sealed class ApolloMappingConverterTests
         """)]
     [InlineData("...$.id",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("id")).{  }
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $([])])
         """)]
     [InlineData("id ...$.details id: 2",
         """
@@ -187,36 +187,35 @@ public sealed class ApolloMappingConverterTests
         """)]
     [InlineData("{ ...$.d { ...$.e }, sky: 1, land: 2 }",
         """
-        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("e")).{  } }]->fusion__apollo_ungroup()), $([])], { sky: $(1) }, { land: $(2) })
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_project(x => $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("e"), $([])])), $([])], { sky: $(1) }, { land: $(2) })
         """)]
     // With a missing, a spread holding sky inserts it after land.
     [InlineData("{ sky: $.a?, land: 1, ...$.d }",
         """
         $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])])
         """)]
-    // The spread cannot move a key past another one, so the per-key spelling stays.
+    // A spread with runtime keys takes the ordered fold even when it cannot move a key.
     [InlineData("{ sky: 1, ...$.d, land: 2 }",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")).{ sky: $(true)->fusion__apollo_merge($(1), $(true)->fusion__apollo_spread_key(0, "sky")), land: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "land"), $(2)) }
+        $({})->fusion__apollo_merge({ sky: $(1) }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])], { land: $(2) })
         """)]
     [InlineData("{ sky: 1, land: 2, ...$.d }",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")).{ sky: $(true)->fusion__apollo_merge($(1), $(true)->fusion__apollo_spread_key(0, "sky")), land: $(true)->fusion__apollo_merge($(2), $(true)->fusion__apollo_spread_key(0, "land")) }
+        $({})->fusion__apollo_merge({ sky: $(1) }, { land: $(2) }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])])
         """)]
     [InlineData("{ ...$.d, sky: 1 }",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")).{ sky: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "sky"), $(1)) }
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])], { sky: $(1) })
         """)]
     // The spread's own ordered selection keeps the enclosing object ordered behind a binding.
     [InlineData("{ ...$.d->as($v) { sky: $.a?, land: 1, sky: 2 } }",
         """
         $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_as(x => x->fusion__apollo_project(x1 => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))), $(["sky", "land"])])
         """)]
-    // An ordered object in a method argument does not order the enclosing object around an
-    // anonymous path selection.
+    // The anonymous path selection has runtime keys, so it takes the ordered fold.
     [InlineData("{ ...$.d->echo({ sky: $.x?, land: 1, sky: 2 }) { $.x } }",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_echo(x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))->fusion__apollo_project(x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("x"))).{  }
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_echo(x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))->fusion__apollo_project(x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("x")), $([])])
         """)]
     // An ordered object behind a grouped anonymous path orders the enclosing object.
     [InlineData("{ ...$.d { $({ sky: $.a?, land: 1, sky: 2 }) }, id: 1 }",
@@ -263,6 +262,168 @@ public sealed class ApolloMappingConverterTests
     }
 
     [Theory]
+    // The spread of a path adds every key of its object, not only the keys the mapping names.
+    [InlineData("{ sky: 1, ...$.d }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(1) }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])])
+        """)]
+    [InlineData("{ ...$.d }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])])
+        """)]
+    [InlineData("{ sky: $.a, ...$.d }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a") }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])])
+        """)]
+    public void Convert_Should_FoldSpread_When_SpreadSuppliesRuntimeKeys(string source, string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    // A spread inside a spread selection supplies keys that only the runtime object knows.
+    [InlineData("{ ...$.d { ...$.e }, sky: 1 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_project(x => $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("e"), $([])])), $([])], { sky: $(1) })
+        """)]
+    [InlineData("{ ...$.d { sky: 1, ...$.e } }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_project(x => $({})->fusion__apollo_merge({ sky: $(1) }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("e"), $([])])), $(["sky"])])
+        """)]
+    [InlineData("{ ...$.d { id ...$.e { ...$.f } } }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_project(x1 => $({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("e")->fusion__apollo_project(x => $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("f"), $([])])), $([])])), $(["id"])])
+        """)]
+    [InlineData("{ sky: 1, ...$.d { ...$($({ ...$.e })) } }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(1) }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_project(x => $({})->fusion__apollo_merge([$({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("e"), $([])]), $([])])), $([])])
+        """)]
+    public void Convert_Should_FoldSpread_When_NestedSpreadSuppliesRuntimeKeys(string source, string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    // An optional step maps null to a missing value, so the grouped object still lists its keys.
+    [InlineData("{ ...$({ sky: 1, land: 2 })? }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { sky: $(1), land: $(2) } }]->fusion__apollo_ungroup()->fusion__optional()).{ sky: $(true)->fusion__apollo_spread_key(0, "sky"), land: $(true)->fusion__apollo_spread_key(0, "land") }
+        """)]
+    [InlineData("{ ...$($({ sky: 1 })?)? id }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { sky: $(1) } }]->fusion__apollo_ungroup()->fusion__optional()->fusion__optional()).{ sky: $(true)->fusion__apollo_spread_key(0, "sky"), id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }
+        """)]
+    [InlineData("{ ...$({ sky: 1, ...$.d })? }",
+        """
+        $({})->fusion__apollo_merge([$({})->fusion__apollo_merge({ sky: $(1) }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])])->fusion__optional(), $(["sky"])])
+        """)]
+    [InlineData("{ ...$($.d)? sky: 1 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__optional(), $([])], { sky: $(1) })
+        """)]
+    public void Convert_Should_ListStaticKeys_When_SpreadIsOptionalGroup(string source, string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    // A match that is followed by an optional step still lists the keys of its arm results.
+    [InlineData("{ ...$->match(['a', { id: 1 }], ['b', { name: 2 }])? }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { name: $(2) } }]->fusion__apollo_ungroup()])->fusion__optional()).{ id: $(true)->fusion__apollo_spread_key(0, "id"), name: $(true)->fusion__apollo_spread_key(0, "name") }
+        """)]
+    [InlineData("{ ...$->match(['a', { id: 1 }], ['b', $.unknown])? }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")])->fusion__optional(), $(["id"])])
+        """)]
+    [InlineData("{ ...$->match(['a', { id: 1 }])? }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()])->fusion__optional()).{ id: $(true)->fusion__apollo_spread_key(0, "id") }
+        """)]
+    [InlineData("{ ...$($->match(['a', { id: 1 }])?) sky: 1 }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()])->fusion__optional()).{ id: $(true)->fusion__apollo_spread_key(0, "id"), sky: $(1) }
+        """)]
+    public void Convert_Should_ListMatchKeys_When_OptionalStepFollowsMatch(string source, string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    // An ordered object in an argument does not make the spread result ordered.
+    [InlineData("{ ...$->match([$->echo({ sky: $.x?, land: 1, sky: 2 }), { a: 1 }]), id: 1 }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match([x => $(true)->fusion__apollo_root()->fusion__apollo_echo(x1 => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) })), x2 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { a: $(1) } }]->fusion__apollo_ungroup()])).{ a: $(true)->fusion__apollo_spread_key(0, "a"), id: $(1) }
+        """)]
+    [InlineData("{ ...$->match(['a', { a: 1 }])->echo({ sky: $.x?, land: 1, sky: 2 }) { b } }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { a: $(1) } }]->fusion__apollo_ungroup()])->fusion__apollo_echo(x1 => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))->fusion__apollo_project(x2 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { b: $(true)->fusion__apollo_root()->fusion__apollo_prop("b") } }]->fusion__apollo_ungroup())).{ b: $(true)->fusion__apollo_spread_key(0, "b") }
+        """)]
+    [InlineData("{ ...$.d->as($v, { sky: $.x?, land: 1, sky: 2 }) { id }, id: 1 }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_as(x1 => x1->fusion__apollo_as(x2 => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }), x => x1->fusion__apollo_project(x3 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") } }]->fusion__apollo_ungroup()), x4 => $(true)->fusion__apollo_variable("$v")))).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "id"), $(1)) }
+        """)]
+    public void Convert_Should_KeepPerKeySpelling_When_ArgumentObjectIsNotTheSpreadResult(string source, string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
     [InlineData("User", "$.user { id: $.'user-id' }",
         """
         $(true)->fusion__apollo_root()->fusion__apollo_prop("user")->fusion__apollo_as_object().{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("user-id") }
@@ -281,11 +442,11 @@ public sealed class ApolloMappingConverterTests
         """)]
     [InlineData("User", "id ...$.details",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")) }
+        $({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $([])])
         """)]
     [InlineData("[User!]!", "id ...$.details",
         """
-        [$(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")) }]
+        [$({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $([])])]
         """)]
     [InlineData("User", "id $.info { unrelated }",
         """
@@ -297,7 +458,7 @@ public sealed class ApolloMappingConverterTests
         """)]
     [InlineData("User", "bestFriend: $.user { id ...$.details }",
         """
-        { bestFriend: $(true)->fusion__apollo_root()->fusion__apollo_prop("user")->fusion__apollo_as_object()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")) } }
+        { bestFriend: $(true)->fusion__apollo_root()->fusion__apollo_prop("user")->fusion__apollo_as_object()->fusion__apollo_project(x => $({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $([])])) }
         """)]
     [InlineData("User", "bestFriend: { id }",
         """
@@ -590,11 +751,11 @@ public sealed class ApolloMappingConverterTests
     [Theory]
     [InlineData("id ...$($({ $.unknown }))",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")) }
+        $({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("unknown"), $([])])
         """)]
     [InlineData("...$($({ $.unknown })) id",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "id"), $(true)->fusion__apollo_root()->fusion__apollo_prop("id")) }
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("unknown"), $([])], { id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") })
         """)]
     public void Convert_Should_KeepOpaqueContribution_When_GroupedSpreadIsOpaque(string source, string snapshot)
     {
