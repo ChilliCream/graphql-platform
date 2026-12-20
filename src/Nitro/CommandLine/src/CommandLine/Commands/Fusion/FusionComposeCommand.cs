@@ -198,7 +198,7 @@ internal sealed class FusionComposeCommand : Command
 
             if (!fileSystem.FileExists(routerContextFile))
             {
-                throw new ExitException($"Router context file '{routerContextFile}' does not exist.");
+                throw new ExitException(Messages.RouterContextFileDoesNotExist(routerContextFile));
             }
 
             routerContextSourceText = await fileSystem.ReadAllTextAsync(routerContextFile, cancellationToken);
@@ -211,7 +211,7 @@ internal sealed class FusionComposeCommand : Command
             sourceSchemaFiles.AddRange(
                 fileSystem.GetFiles(workingDirectory, "*.graphql*", SearchOption.AllDirectories)
                     .Where(f => FusionCompositionHelpers.IsSchemaFile(Path.GetFileName(f))
-                        && !IsRouterContextFile(f, routerContextFile)));
+                        && !FusionCompositionHelpers.IsRouterContextFile(f, routerContextFile)));
         }
         else
         {
@@ -576,15 +576,12 @@ internal sealed class FusionComposeCommand : Command
 
         try
         {
-            IReadOnlyList<string> compositionFiles = routerContextFile is null
-                ? sourceSchemaFiles
-                : sourceSchemaFiles.Select(ResolveSourceSchemaFile).ToArray();
-
             var sourceSchemas = await FusionCompositionHelpers.ReadSourceSchemasAsync(
                 fileSystem,
                 workingDirectory,
-                compositionFiles,
-                cancellationToken);
+                sourceSchemaFiles,
+                cancellationToken,
+                routerContextFile);
             ownedSettings.AddRange(sourceSchemas.Values.Select(value => value.Settings));
 
             if (watchedSourceSchemaNames is { Count: > 0 })
@@ -716,34 +713,7 @@ internal sealed class FusionComposeCommand : Command
                 settings.Dispose();
             }
         }
-
-        string ResolveSourceSchemaFile(string input)
-        {
-            var path = Path.Combine(workingDirectory, input);
-            if (!fileSystem.DirectoryExists(path))
-            {
-                return input;
-            }
-
-            var schemaFile = fileSystem.GetFiles(path, "*.graphql*", SearchOption.AllDirectories)
-                .FirstOrDefault(f => FusionCompositionHelpers.IsSchemaFile(Path.GetFileName(f))
-                    && !FusionCompositionHelpers.IsExtensionsFile(Path.GetFileName(f))
-                    && !IsRouterContextFile(f, routerContextFile));
-
-            return schemaFile is null
-                ? throw new ExitException(Messages.SchemaFileDoesNotExist(path))
-                : Path.GetFullPath(schemaFile);
-        }
     }
-
-    private static bool IsRouterContextFile(string path, string? routerContextFile)
-        => routerContextFile is not null
-            && string.Equals(
-                Path.GetFullPath(path),
-                routerContextFile,
-                OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
-                    ? StringComparison.OrdinalIgnoreCase
-                    : StringComparison.Ordinal);
 
     /// <summary>
     /// Opens the archive for update, or creates it when it does not exist. An attempt
