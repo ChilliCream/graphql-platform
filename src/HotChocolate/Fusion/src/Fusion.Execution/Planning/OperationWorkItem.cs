@@ -26,6 +26,12 @@ internal sealed record OperationWorkItem(
     /// </summary>
     public PlanNode? LookupOrderSplit { get; init; }
 
+    /// <summary>
+    /// The only source schema this root selection set may be planned against,
+    /// or null when the planner ranks the candidates.
+    /// </summary>
+    public string? TargetSchema { get; init; }
+
     public override int EstimatedDepth
         => Kind is OperationWorkItemKind.Root
             ? 1

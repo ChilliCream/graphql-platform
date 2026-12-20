@@ -116,12 +116,16 @@ public sealed partial class OperationPlanner
                 // The serial executor drains consecutive partitions before the next mutation root.
                 for (var j = partitions.Count - 1; j >= 0; j--)
                 {
-                    var (owner, selection) = partitions[j];
+                    var (sourceSchemaName, selection) = partitions[j];
                     var branch = new SelectionSetNode([selection]);
                     indexBuilder.Register(selectionSetId, branch);
-                    firstSelectionSet = new OwnedMutationSelectionSet(
-                        selectionSetId, branch, mutationType, owner);
-                    backlog = backlog.Push(OperationWorkItem.CreateRoot(firstSelectionSet));
+                    firstSelectionSet = new SelectionSet(
+                        selectionSetId, branch, mutationType, SelectionPath.Root);
+                    backlog = backlog.Push(
+                        new OperationWorkItem(OperationWorkItemKind.Root, firstSelectionSet)
+                        {
+                            TargetSchema = sourceSchemaName
+                        });
                 }
 
                 continue;

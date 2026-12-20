@@ -320,6 +320,12 @@ public sealed partial class OperationPlanner
                     expandedNodes = eventStreamPlan.ExpandedNodes;
                     stepCount = eventStreamPlan.StepCount;
                 }
+                else if (mainOperationDefinition.Operation == OperationType.Mutation)
+                {
+                    // Each mutation root is a root work item that may fix its source schema.
+                    possiblePlans.EnqueueRootPlanNodes(
+                        node, (OperationWorkItem)node.Backlog.Peek());
+                }
                 else
                 {
                     // Enqueue a seed plan per candidate schema, each represents a possible plan branch.

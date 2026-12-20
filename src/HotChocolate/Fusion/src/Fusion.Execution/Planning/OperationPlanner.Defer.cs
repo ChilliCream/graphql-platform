@@ -298,8 +298,7 @@ public sealed partial class OperationPlanner
                 // operation root to source a lookup key, so the incremental plan is seeded as
                 // a normal mutation root fetch instead. The resulting key-only producer step is
                 // later dropped and routed to the parent scope so the mutation runs exactly once.
-                SelectionSet mutationSelectionSet;
-                (node, mutationSelectionSet) = CreateMutationPlanBase(
+                (node, _) = CreateMutationPlanBase(
                     deferredOperation,
                     "defer",
                     index,
@@ -311,15 +310,7 @@ public sealed partial class OperationPlanner
                     return new DeferIncrementalPlanResult([], null);
                 }
 
-                foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(mutationSelectionSet))
-                {
-                    possiblePlans.Enqueue(
-                        node with
-                        {
-                            SchemaName = schemaName,
-                            ResolutionCost = resolutionCost
-                        });
-                }
+                possiblePlans.EnqueueRootPlanNodes(node, (OperationWorkItem)node.Backlog.Peek());
             }
             else
             {

@@ -45,6 +45,19 @@ public class ReplicatedMutationGroupTests : FusionTestBase
             """crm_UserMutation_create_0: mutation { account: user { create(id: "1") { id } } }"""]);
     }
 
+    [Fact]
+    public void Plan_Should_NotExploreTheOtherConnector_When_MutationGroupIsPartitioned()
+    {
+        // arrange
+        var schema = FusionSchemaDefinition.Create(ComposeGroupSchema(GroupSourceSchema));
+
+        // act
+        var plan = PlanOperation(schema, MixedOperation);
+
+        // assert
+        Assert.Equal((1, 1), (plan.SearchSpace, plan.ExpandedNodes));
+    }
+
     [Theory]
     [InlineData("""mutation { account: user { caption: label(value: "included") } }""", "crm_UserMutation_label_0")]
     [InlineData("""mutation { account: user { create(id: "1") { id } } }""", "crm_UserMutation_create_0")]

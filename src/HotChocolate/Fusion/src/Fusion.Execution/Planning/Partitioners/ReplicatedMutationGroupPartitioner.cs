@@ -30,7 +30,8 @@ internal static class ReplicatedMutationGroupPartitioner
         FusionObjectTypeDefinition mutationType,
         ISelectionNode selection,
         SelectionSetIndexBuilder index,
-        [NotNullWhen(true)] out List<(string Owner, ISelectionNode Selection)>? partitions)
+        [NotNullWhen(true)]
+        out List<(string SourceSchemaName, ISelectionNode Selection)>? partitions)
     {
         partitions = null;
         if (selection is InlineFragmentNode { SelectionSet.Selections: [var inner] } fragment
