@@ -167,7 +167,11 @@ internal sealed class RouterContextComposer
             Fields = definition.Root.Fields.AddRange(additions.Values)
         };
         return new RouterContextDefinition(
-            definition.Types.SetItem(0, root), scalarNames, isUsed: true);
+            definition.Types.SetItem(0, root), scalarNames, isUsed: true)
+        {
+            GeneratedFields = additions.Values.ToHashSet<RouterContextField>(
+                ReferenceEqualityComparer.Instance)
+        };
 
         static bool SameBinding(RouterContextField left, RouterContextField right)
             => left.Type.NamedType().Name.Value == right.Type.NamedType().Name.Value
