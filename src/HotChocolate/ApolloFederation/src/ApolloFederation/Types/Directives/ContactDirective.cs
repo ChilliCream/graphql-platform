@@ -62,7 +62,7 @@ public sealed class ContactDirective
     public string Name { get; }
 
     /// <summary>
-    /// Gets the url where the subgraph's owner can be reached.
+    /// Gets the URL where the subgraph's owner can be reached.
     /// </summary>
     public string? Url { get; }
 

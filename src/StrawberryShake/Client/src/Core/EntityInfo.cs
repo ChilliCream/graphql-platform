@@ -1,7 +1,7 @@
 namespace StrawberryShake;
 
 /// <summary>
-/// The entity info allows access to the entity and the id of the entity.
+/// The entity info allows access to the entity and the ID of the entity.
 /// </summary>
 public readonly struct EntityInfo
 {
@@ -12,7 +12,7 @@ public readonly struct EntityInfo
     /// The Entity object.
     /// </param>
     /// <param name="entity">
-    /// The entity id.
+    /// The entity ID.
     /// </param>
     public EntityInfo(EntityId id, object entity)
     {
@@ -21,7 +21,7 @@ public readonly struct EntityInfo
     }
 
     /// <summary>
-    /// Gets the entity id.
+    /// Gets the entity ID.
     /// </summary>
     public EntityId Id { get; }
 

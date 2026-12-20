@@ -32,7 +32,7 @@ internal sealed class KafkaEventStreamBrokerProvider : IEventStreamBrokerProvide
         if (string.IsNullOrWhiteSpace(options.GroupIdPrefix))
         {
             throw new InvalidOperationException(
-                "Kafka event stream broker options require a group id prefix.");
+                "Kafka event stream broker options require a group ID prefix.");
         }
 
         if (options.ConsumerQueuedMinMessages <= 0)

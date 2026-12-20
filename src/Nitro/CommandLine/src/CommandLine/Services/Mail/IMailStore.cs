@@ -69,7 +69,7 @@ internal interface IMailStore
         => Task.FromException<MailTransferResult>(new NotSupportedException());
 
     /// <summary>
-    /// Returns the message and its recipients, or null when the id does not exist.
+    /// Returns the message and its recipients, or null when the ID does not exist.
     /// </summary>
     Task<MailMessage?> GetMessageAsync(
         string id,
@@ -85,7 +85,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Returns every message in a thread, with recipients embedded, ordered
-    /// by created_at then id, oldest first.
+    /// by <c>created_at</c> then <c>id</c>, oldest first.
     /// </summary>
     Task<IReadOnlyList<MailMessage>> GetThreadMessagesAsync(
         string threadId,
@@ -94,7 +94,7 @@ internal interface IMailStore
     /// <summary>
     /// Returns the messages addressed to <see cref="MailInboxFilter.Actor"/>
     /// matching the given filter, with recipients embedded, ordered by
-    /// created_at then id, newest first.
+    /// <c>created_at</c> then <c>id</c>, newest first.
     /// </summary>
     Task<IReadOnlyList<MailMessage>> QueryInboxAsync(
         MailInboxFilter filter,
@@ -102,7 +102,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Returns matching workspace messages with their recipients, ordered by creation
-    /// time and id, newest first. No acting-actor scope is applied.
+    /// time and ID, newest first. No acting-actor scope is applied.
     /// </summary>
     Task<IReadOnlyList<MailMessage>> QueryWorkspaceMessagesAsync(
         MailWorkspaceFilter filter,
@@ -110,7 +110,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Marks every supplied message read for the actor atomically.
-    /// Throws <see cref="ExitException"/> without changing any message if an id is missing
+    /// Throws <see cref="ExitException"/> without changing any message if an ID is missing
     /// or is not addressed to the actor.
     /// </summary>
     Task MarkReadAsync(
@@ -120,7 +120,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Marks every supplied message unread for the actor atomically.
-    /// Throws <see cref="ExitException"/> without changing any message if an id is missing
+    /// Throws <see cref="ExitException"/> without changing any message if an ID is missing
     /// or is not addressed to the actor.
     /// </summary>
     Task MarkUnreadAsync(
@@ -130,7 +130,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Marks every supplied message archived for the actor atomically.
-    /// Throws <see cref="ExitException"/> without changing any message if an id is missing
+    /// Throws <see cref="ExitException"/> without changing any message if an ID is missing
     /// or is not addressed to the actor.
     /// </summary>
     Task ArchiveAsync(
@@ -140,7 +140,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Returns threads in which the actor sent or received mail, including archived mail,
-    /// ordered by last-message time and thread id, newest first.
+    /// ordered by last-message time and thread ID, newest first.
     /// Unread and archived counts are scoped to the actor.
     /// </summary>
     Task<IReadOnlyList<MailThreadSummary>> QueryThreadsAsync(
@@ -149,7 +149,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Returns threads with mail addressed to the actor, ordered by last-message time
-    /// and thread id, newest first, with actor-scoped counts.
+    /// and thread ID, newest first, with actor-scoped counts.
     /// When <paramref name="includeArchived"/> is false, a thread must contain
     /// at least one unarchived message addressed to the actor.
     /// </summary>
@@ -160,14 +160,14 @@ internal interface IMailStore
 
     /// <summary>
     /// Returns threads containing mail sent by the actor, ordered by last-message time
-    /// and thread id, newest first. Unread and archived counts are scoped to the actor.
+    /// and thread ID, newest first. Unread and archived counts are scoped to the actor.
     /// </summary>
     Task<IReadOnlyList<MailThreadSummary>> QuerySentThreadsAsync(
         string actor,
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns workspace threads ordered by last-message time and thread id, newest first,
+    /// Returns workspace threads ordered by last-message time and thread ID, newest first,
     /// with null unread and archived counts. A nonempty <paramref name="agent"/> restricts
     /// results to that actor's sent or received threads.
     /// </summary>
@@ -177,7 +177,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Returns one row per thread where the agent sent a message or was a to or cc recipient
-    /// of one, ranked by the agent's own newest such message in the thread then thread id
+    /// of one, ranked by the agent's own newest such message in the thread then thread ID
     /// descending, and capped by a non-null <paramref name="limit"/>. Unread and archived
     /// counts are scoped to the agent.
     /// </summary>
@@ -190,7 +190,7 @@ internal interface IMailStore
     /// <summary>
     /// Returns the actor's sent or received messages whose subject, body, or sender
     /// contains the text, matching ASCII case-insensitively.
-    /// Results include recipients and are ordered by creation time and id, newest first.
+    /// Results include recipients and are ordered by creation time and ID, newest first.
     /// </summary>
     Task<IReadOnlyList<MailMessage>> SearchAsync(
         string actor,
@@ -207,7 +207,7 @@ internal interface IMailStore
 
     /// <summary>
     /// Returns the sender's messages with their recipients, ordered by creation time
-    /// and id, newest first. A null <paramref name="limit"/> leaves results uncapped;
+    /// and ID, newest first. A null <paramref name="limit"/> leaves results uncapped;
     /// read and archived state belong only to message recipients.
     /// </summary>
     Task<IReadOnlyList<MailMessage>> QuerySentAsync(

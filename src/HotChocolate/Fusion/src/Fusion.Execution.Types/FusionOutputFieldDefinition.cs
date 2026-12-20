@@ -12,7 +12,7 @@ using static HotChocolate.Serialization.SchemaDebugFormatter;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Represents a GraphQL output field definition in a fusion schema.
+/// Represents a GraphQL output field definition in a Fusion schema.
 /// </summary>
 public sealed class FusionOutputFieldDefinition : IOutputFieldDefinition, IInaccessibleProvider
 {

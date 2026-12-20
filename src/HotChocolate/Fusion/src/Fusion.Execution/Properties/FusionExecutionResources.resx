@@ -67,7 +67,7 @@
     <value>The representation result at '{0}' contains {1} entries, but {2} were expected.</value>
   </data>
   <data name="OperationPlan_NodeNotFound" xml:space="preserve">
-    <value>No execution node with id '{0}' exists in this plan.</value>
+    <value>No execution node with ID '{0}' exists in this plan.</value>
   </data>
   <data name="OperationPlan_IncrementalPlanParentNotFound" xml:space="preserve">
     <value>Could not resolve parent execution node for incremental plan at path '{0}'.</value>
