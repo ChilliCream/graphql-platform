@@ -87,7 +87,7 @@ internal sealed class EditStagesCommand : Command
             return await client.UpdateStagesAsync(console, resultHolder, apiId, input, cancellationToken);
         }
 
-        return await EditStagesInteractivlyAsync(
+        return await EditStagesInteractivelyAsync(
             console,
             client,
             resultHolder,
@@ -96,7 +96,7 @@ internal sealed class EditStagesCommand : Command
         );
     }
 
-    private static async Task<int> EditStagesInteractivlyAsync(
+    private static async Task<int> EditStagesInteractivelyAsync(
         INitroConsole console,
         IStagesClient client,
         IResultHolder resultHolder,

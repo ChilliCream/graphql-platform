@@ -57,12 +57,6 @@ namespace HotChocolate {
             }
         }
         
-        internal static string QueryResult_DataAndResultAreNull {
-            get {
-                return ResourceManager.GetString("QueryResult_DataAndResultAreNull", resourceCulture);
-            }
-        }
-        
         internal static string OperationResultBatch_ResponseStreamOrOperationResult {
             get {
                 return ResourceManager.GetString("OperationResultBatch_ResponseStreamOrOperationResult", resourceCulture);

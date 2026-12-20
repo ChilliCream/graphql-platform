@@ -162,7 +162,7 @@ public class SpanTypeLookupBenchmark
     }
 
     /// <summary>
-    /// Composes a minimal fusion schema whose SearchResult interface has six implementers,
+    /// Composes a minimal Fusion schema whose SearchResult interface has six implementers,
     /// which exceeds FusionInterfaceTypeDefinition.MaxTypeNameLookupTypes (4). The lookup under
     /// test targets the object type collection directly, so the interface's own lookup table
     /// size only needs to satisfy the ">4 implementers" schema-shape requirement.

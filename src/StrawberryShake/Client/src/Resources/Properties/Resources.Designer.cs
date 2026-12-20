@@ -96,16 +96,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &apos;{0}&apos; cannot be null or empty..
-        /// </summary>
-        internal static string CSharpGenerator_Generate_ClientNameCannotBeNull {
-            get {
-                return ResourceManager.GetString("CSharpGenerator_Generate_ClientNameCannotBeNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Invalid entity id..
+        ///   Looks up a localized string similar to Invalid entity ID..
         /// </summary>
         internal static string EntityStore_InvalidEntityId {
             get {
@@ -128,15 +119,6 @@ namespace StrawberryShake.Properties {
         internal static string ErrorOperationMessage_ResponseParsingError {
             get {
                 return ResourceManager.GetString("ErrorOperationMessage_ResponseParsingError", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to There was an unexpected error on the server.
-        /// </summary>
-        internal static string ErrorOperationMessage_UnexpectedServerError {
-            get {
-                return ResourceManager.GetString("ErrorOperationMessage_UnexpectedServerError", resourceCulture);
             }
         }
         
@@ -200,15 +182,6 @@ namespace StrawberryShake.Properties {
         internal static string JsonResultPatcher_NoValidInitialResponse {
             get {
                 return ResourceManager.GetString("JsonResultPatcher_NoValidInitialResponse", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to There was not a valid initial result that can be patched..
-        /// </summary>
-        internal static string JsonResultPatcher_PatchResponse_NoValidInitialResponse {
-            get {
-                return ResourceManager.GetString("JsonResultPatcher_PatchResponse_NoValidInitialResponse", resourceCulture);
             }
         }
         
@@ -312,7 +285,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation with id &apos;{0}&apos; was already registered on the operation manager.
+        ///   Looks up a localized string similar to Operation with ID &apos;{0}&apos; was already registered on the operation manager.
         /// </summary>
         internal static string SessionManager_OperationWasAlreadyRegistered {
             get {
@@ -366,7 +339,7 @@ namespace StrawberryShake.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The configuration of socket client &apos;{0}&apos; is invalid. Uri was missing..
+        ///   Looks up a localized string similar to The configuration of socket client &apos;{0}&apos; is invalid. URI was missing..
         /// </summary>
         internal static string SocketClient_URIWasNotSpecified {
             get {

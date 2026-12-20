@@ -50,7 +50,7 @@ internal static class OpenTelemetry
         return headers;
     }
 
-    // TODO this needs to be adjusted - this is still leagcy
+    // TODO this needs to be adjusted - this is still legacy
     public static class Meters
     {
         private static readonly Histogram<double> s_operationDuration =

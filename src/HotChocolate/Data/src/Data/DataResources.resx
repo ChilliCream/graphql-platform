@@ -25,9 +25,6 @@
       PublicKeyToken=b77a5c561934e089
     </value>
   </resheader>
-  <data name="FilterField_FilterField_TypeUnknown" xml:space="preserve">
-    <value>Unable to resolve the field runtime type for '{0}.{1}'.</value>
-  </data>
   <data name="FilterConventionDescriptor_MustInheritFromFilterInputType" xml:space="preserve">
     <value>The filter type must inherit from 'FilterInputType'.</value>
   </data>
@@ -40,20 +37,11 @@
   <data name="FilterProvider_NoConfigurationSpecified" xml:space="preserve">
     <value>No configuration was specified.</value>
   </data>
-  <data name="FilterConvention_UnknownType" xml:space="preserve">
-    <value>The type '{0}' is unknown</value>
-  </data>
-  <data name="FilterInputTypeDescriptor_Operation_OnlyMethods" xml:space="preserve">
-    <value>Only method are allowed for filter operations.</value>
-  </data>
   <data name="FilterInputTypeDescriptor_Field_OnlyProperties" xml:space="preserve">
     <value>Only properties are supported as fields.</value>
   </data>
   <data name="FilterObjectFieldDescriptorExtensions_UseFiltering_CannotHandleType" xml:space="preserve">
     <value>Cannot handle the specified filter type.</value>
-  </data>
-  <data name="SortField_SortField_TypeUnknown" xml:space="preserve">
-    <value>Unable to resolve the field runtime type for '{0}.{1}'.</value>
   </data>
   <data name="Sorting_TypeOfInvalidFormat" xml:space="preserve">
     <value>Unable to resolve sorting type. '{0}' is of invalid format.</value>
@@ -69,9 +57,6 @@
   </data>
   <data name="SortProvider_NoConfigurationSpecified" xml:space="preserve">
     <value>No configuration was specified.</value>
-  </data>
-  <data name="SortConvention_UnknownType" xml:space="preserve">
-    <value>The type '{0}' is unknown</value>
   </data>
   <data name="SortInputTypeDescriptor_Field_OnlyProperties" xml:space="preserve">
     <value>Only properties are supported as fields.</value>
@@ -177,9 +162,6 @@
   </data>
   <data name="SortProvider_UnableToCreateOperationHandler" xml:space="preserve">
     <value>Unable to create operation handler for sort provider '{0}'.</value>
-  </data>
-  <data name="SortEnumValue_ValueIsNull" xml:space="preserve">
-    <value>The inner value of enum value cannot be null or empty</value>
   </data>
   <data name="SortVisitor_InvalidField" xml:space="preserve">
     <value>Sorting visitor encountered invalid field</value>
@@ -312,9 +294,6 @@
   </data>
   <data name="SelectionContext_NoTypeForAbstractFieldProvided" xml:space="preserve">
     <value>The type '{0}' is an abstract type. You need to provide a type for a selection of an interface or union. Possible types are: {1}</value>
-  </data>
-  <data name="NameHelpers_UppercaseFirstLetter" xml:space="preserve">
-    <value>Provided string was empty.</value>
   </data>
   <data name="ProjectionObjectFieldDescriptorExtensions_UnwrapMutationPayloadSelect_Failed" xml:space="preserve">
     <value>There is no selection that matches the specified field.</value>

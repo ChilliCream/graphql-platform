@@ -614,10 +614,10 @@ public sealed partial class OperationCompiler
     }
 
     /// <summary>
-    /// Gets the next operation unique id for a selection set or a selection.
+    /// Gets the next operation unique ID for a selection set or a selection.
     /// </summary>
     /// <exception cref="GraphQLException">
-    /// The operation needs more ids than a result document can reference.
+    /// The operation needs more IDs than a result document can reference.
     /// </exception>
     internal static int NewElementId(ref int lastId)
     {

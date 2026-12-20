@@ -7,7 +7,7 @@ using System.Text;
 namespace HotChocolate.Types.Relay;
 
 /// <summary>
-/// A base class for composite node id serializers.
+/// A base class for composite node ID serializers.
 /// </summary>
 /// <typeparam name="T">
 /// The type of the value that is being serialized.
