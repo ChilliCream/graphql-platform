@@ -364,7 +364,7 @@ public sealed class ServiceTypeTests
             {
               "errors": [
                 {
-                  "message": "The field `_Service.sdl` can only be resolved once per request.",
+                  "message": "The field '_Service.sdl' can only be resolved once per request.",
                   "path": [
                     "_service",
                     "second"
@@ -404,7 +404,7 @@ public sealed class ServiceTypeTests
         var operationResult = result.ExpectOperationResult();
         var error = Assert.Single(operationResult.Errors);
         Assert.Equal(
-            "The field `_Service.sdl` can only be resolved once per request.",
+            "The field '_Service.sdl' can only be resolved once per request.",
             error.Message);
         Assert.True(operationResult.Data?.IsValueNull);
     }

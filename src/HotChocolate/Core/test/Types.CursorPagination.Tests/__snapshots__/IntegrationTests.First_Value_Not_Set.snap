@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "You must provide a `first` value to properly paginate the `LettersConnection`.",
+      "message": "You must provide a 'first' value to properly paginate the 'LettersConnection'.",
       "path": [
         "letters"
       ],

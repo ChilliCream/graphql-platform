@@ -27,13 +27,13 @@ internal static class UnionMemberDirectiveParser
                 if (schemaValue is not EnumValueNode { Value: { Length: > 0 } schemaName })
                 {
                     throw new InvalidOperationException(
-                        $"The directive `@fusion__implements` has an invalid value for `schema`.\r\n{directive}");
+                        $"The directive '@fusion__implements' has an invalid value for 'schema'.\r\n{directive}");
                 }
 
                 if (memberValue is not StringValueNode { Value.Length: > 0 } memberName)
                 {
                     throw new InvalidOperationException(
-                        $"The directive `@fusion__implements` has an invalid value for `interface`.\r\n{directive}");
+                        $"The directive '@fusion__implements' has an invalid value for 'interface'.\r\n{directive}");
                 }
 
                 if (!temp.TryGetValue(memberName.Value, out var schemaUnionLookup))
