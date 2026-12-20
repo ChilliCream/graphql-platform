@@ -11,7 +11,7 @@ public enum RequestStrategy
     Default,
 
     /// <summary>
-    /// An ID is send representing the operation that is stored on the server.
+    /// An ID is sent that represents the operation stored on the server.
     /// </summary>
     PersistedOperation
 }

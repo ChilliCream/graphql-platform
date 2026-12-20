@@ -35,8 +35,8 @@ Log retention in Nitro is configured as follows:
 
 All the logging is done on a per API basis.
 An API represents one of your deployments.
-To monitor you services you need to create an API in Nitro.
-The API needs to be from type "API Service" or "API Gateway".
+To monitor your services you need to create an API in Nitro.
+The API needs to be of type "API Service" or "API Gateway".
 
 To install the Nitro services, run the following commands in your project's root directory:
 

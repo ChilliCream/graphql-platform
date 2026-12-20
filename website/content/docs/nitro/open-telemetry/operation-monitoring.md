@@ -14,8 +14,8 @@ It helps you to understand which resolver is impacting your system the most, whi
 
 ## Connect your service to the telemetry system
 
-All the reporting is done on a per API basis. An API represents one of your deployments. To monitor you services you need to create an API in Nitro.
-The API needs to be from type "API Service" or "API Gateway".
+All the reporting is done on a per API basis. An API represents one of your deployments. To monitor your services you need to create an API in Nitro.
+The API needs to be of type "API Service" or "API Gateway".
 
 > [!NOTE]
 > You can use Nitro to monitor any .NET service, not just GraphQL APIs. This includes REST APIs, gRPC services, and background jobs. Checkout the [Service Monitoring](./service-monitoring.md) section for more details.

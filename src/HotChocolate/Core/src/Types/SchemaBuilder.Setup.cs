@@ -583,7 +583,8 @@ public partial class SchemaBuilder
         services.TryAddSingleton(static sp => sp.GetRequiredService<LazySchema>().Schema);
         services.TryAddSingleton<ISchemaDefinition>(sp => sp.GetRequiredService<LazySchema>().Schema);
 
-        // If there was now node ID serializer registered, we will register the default one as a fallback.
+        // If there was no node ID serializer registered, we will register the default one as a
+        // fallback.
         services.TryAddSingleton<INodeIdSerializer>(static sp =>
         {
             var appServices = sp.GetService<IRootServiceProviderAccessor>()?.ServiceProvider;
