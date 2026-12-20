@@ -147,7 +147,7 @@ internal sealed class ClaudeHookHandler(
     public async Task<ClaudeHookOutcome> HandleAgentNamingAsync(
         ClaudeHookPayload payload, bool skipSessionFileLookup, CancellationToken cancellationToken)
     {
-        // A subagent's naming event carries its parent's session id, so only the main kind may
+        // A subagent's naming event carries its parent's session ID, so only the main kind may
         // register a session.
         if (payload.AgentKind != "main")
         {
@@ -295,7 +295,7 @@ internal sealed class ClaudeHookHandler(
 
     /// <summary>
     /// Resolves the session's workspace and, when available, its peer name and harness
-    /// version, or null when the session id or cwd is missing, no workspace is found, or
+    /// version, or null when the session ID or cwd is missing, no workspace is found, or
     /// the payload and process workspaces differ. The session-file lookup is skipped when
     /// <paramref name="skipSessionFileLookup"/> is true.
     /// </summary>

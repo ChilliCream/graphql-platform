@@ -28,7 +28,7 @@
     <value>The maximum allowed response size was exceeded.</value>
   </data>
   <data name="ErrorHelper_StateInvalidForCostAnalysis" xml:space="preserve">
-    <value>The query request contains no document or no document id.</value>
+    <value>The query request contains no document or no document ID.</value>
   </data>
   <data name="ErrorHelper_StateInvalidForCostAnalysisMissingVariableValues" xml:space="preserve">
     <value>The cost analysis requires at least one coerced variable value set.</value>

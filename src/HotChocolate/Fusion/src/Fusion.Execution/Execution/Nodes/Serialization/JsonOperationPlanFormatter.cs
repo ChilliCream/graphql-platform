@@ -733,7 +733,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WriteEndObject();
     }
 
-    // Optional dependencies are written with the required ones, ordered by id, because the
+    // Optional dependencies are written with the required ones, ordered by ID, because the
     // parser infers which of them are optional.
     private static void WriteDependencyIds(
         JsonWriter jsonWriter,

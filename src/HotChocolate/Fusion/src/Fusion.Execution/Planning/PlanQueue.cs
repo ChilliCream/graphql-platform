@@ -396,7 +396,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             return enqueued;
         }
 
-        // Phase 2: if we do not find a single schema that can can resolve all concrete types we
+        // Phase 2: if we do not find a single schema that can resolve all concrete types we
         // try to distribute each concrete type to the best available schema.
         var crossBacklog = backlog;
         string? topSchema = null;
@@ -552,7 +552,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 continue;
             }
 
-            // If we have multiple id lookups in a single schema,
+            // If we have multiple ID lookups in a single schema,
             // we try to choose one that returns the desired type directly
             // and not an abstract type.
             var byIdLookup = SelectNodeBranchLookup(schema, type, schemaName);
@@ -590,8 +590,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         }
 
         // It could be that we didn't find a suitable source schema for the requested selections
-        // that also has a by id resolver.
-        // In this case we enqueue the best matching by id lookup of any source schema.
+        // that also has a by ID resolver.
+        // In this case we enqueue the best matching by ID lookup of any source schema.
         if (!hasEnqueuedLookup)
         {
             Lookup? byIdLookup;

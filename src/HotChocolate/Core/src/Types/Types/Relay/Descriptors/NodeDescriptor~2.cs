@@ -15,7 +15,7 @@ namespace HotChocolate.Types.Relay.Descriptors;
 /// The node runtime type.
 /// </typeparam>
 /// <typeparam name="TId">
-/// The node id runtime type.
+/// The node ID runtime type.
 /// </typeparam>
 public class NodeDescriptor<TNode, TId> : INodeDescriptor<TNode, TId>
 {

@@ -84,7 +84,7 @@ public class ResultSelectionSetLookupBenchmark : FusionBenchmarkBase
         """;
 
     // 3 direct fields plus 2 inline fragments with type conditions resolved
-    // against the composed fusion schema.
+    // against the composed Fusion schema.
     private const string FragmentSource =
         """
         {

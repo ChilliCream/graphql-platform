@@ -137,7 +137,7 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Assigns the stable id and the parent node id of every incremental plan after the
+    /// Assigns the stable ID and the parent node ID of every incremental plan after the
     /// root plan has been created. Nested incremental plans are associated with the plan
     /// that owns their parent delivery group.
     /// </summary>
@@ -151,9 +151,9 @@ public sealed partial class OperationPlanner
             return;
         }
 
-        // Plan-time id: the parent id is known here because the root plan
+        // Plan-time ID: the parent ID is known here because the root plan
         // was just created, and OperationPlan.Create's content hash
-        // does not include incremental plan ids.
+        // does not include incremental plan IDs.
         for (var i = 0; i < incrementalPlans.Length; i++)
         {
             var incrementalPlan = incrementalPlans[i];
@@ -170,7 +170,7 @@ public sealed partial class OperationPlanner
             else if (path.IsRoot && owningNodes.IsDefaultOrEmpty)
             {
                 // The owning plan has no execution node, so the plan is anchored
-                // directly at the operation root and no node id applies.
+                // directly at the operation root and no node ID applies.
                 incrementalPlan.ParentNodeId = IncrementalPlan.NoParentNodeId;
             }
             else
@@ -1459,7 +1459,7 @@ public sealed partial class OperationPlanner
 
     /// <summary>
     /// Merges a group of structurally identical operations into its primary node
-    /// and returns the id of the node that represents the group.
+    /// and returns the ID of the node that represents the group.
     /// </summary>
     private static int MergeGroup(
         ExecutionPlanBuildContext ctx,
@@ -2664,7 +2664,7 @@ public sealed partial class OperationPlanner
             apolloDefinitions);
 
     /// <summary>
-    /// Maps the id of every operation definition in an Apollo batch to its batch and index.
+    /// Maps the ID of every operation definition in an Apollo batch to its batch and index.
     /// </summary>
     internal static Dictionary<int, (ApolloOperationBatchExecutionNode Batch, int Index)> IndexApolloDefinitions(
         IEnumerable<IOperationPlanNode> nodes)

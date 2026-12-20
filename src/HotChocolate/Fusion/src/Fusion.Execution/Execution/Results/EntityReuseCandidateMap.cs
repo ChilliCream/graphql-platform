@@ -26,7 +26,7 @@ internal sealed class EntityReuseCandidateMap
     /// Gets the reuse candidates of a lookup, or <c>null</c> if the lookup always fetches.
     /// </summary>
     /// <param name="lookupId">
-    /// The id of an <see cref="OperationExecutionNode"/>, of an <see cref="ApolloOperationExecutionNode"/>,
+    /// The ID of an <see cref="OperationExecutionNode"/>, of an <see cref="ApolloOperationExecutionNode"/>,
     /// or of an <see cref="OperationDefinition"/> in a batch.
     /// </param>
     public EntityReuseCandidateList? GetCandidates(int lookupId)

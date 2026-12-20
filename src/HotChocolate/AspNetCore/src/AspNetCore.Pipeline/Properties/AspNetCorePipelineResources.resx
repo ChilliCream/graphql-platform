@@ -22,7 +22,7 @@
     <value>The GraphQL request is empty.</value>
   </data>
   <data name="ThrowHelper_DefaultHttpRequestParser_QueryAndIdMissing" xml:space="preserve">
-    <value>Either the parameter query or the parameter id has to be set.</value>
+    <value>Either the parameter 'query' or the parameter 'id' has to be set.</value>
   </data>
   <data name="ThrowHelper_DefaultHttpRequestParser_MaxRequestSizeExceeded" xml:space="preserve">
     <value>Request size exceeds maximum allowed size.</value>
@@ -127,7 +127,7 @@
     <value>Invalid subscribe message structure.</value>
   </data>
   <data name="Apollo_OnReceive_SubscriptionIdNotUnique" xml:space="preserve">
-    <value>The subscription id is not unique.</value>
+    <value>The subscription ID is not unique.</value>
   </data>
   <data name="Apollo_OnReceive_InvalidMessageType" xml:space="preserve">
     <value>Invalid message type.</value>
