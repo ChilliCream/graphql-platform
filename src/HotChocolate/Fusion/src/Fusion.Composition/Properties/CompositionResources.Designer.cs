@@ -2780,7 +2780,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to &apos;{0}&apos; is not allowed in {1} ({2}, {3}, {4}:{5}): {6}..
+        ///   Looks up a localized string similar to &apos;{0}&apos; is not allowed in &apos;{1}&apos; (&apos;{2}&apos;, &apos;{3}&apos;, {4}:{5}): {6}..
         /// </summary>
         internal static string MappingPlaceValidator_InvalidConstruct {
             get {
