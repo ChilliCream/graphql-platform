@@ -1,5 +1,6 @@
 using HotChocolate.Fusion.ApolloConnect.Mapping;
 using HotChocolate.Fusion.Logging;
+using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.Properties.CompositionResources;
 
@@ -16,6 +17,20 @@ internal static class ConnectLogEntryHelper
             .SetSchema(schema)
             .Build();
     }
+
+    public static LogEntry InvalidTypeKind(
+        ITypeDefinition type,
+        TypeKind expectedKind,
+        MutableSchemaDefinition schema)
+        => Create(
+            LogEntryCodes.ConnectInvalidConnector,
+            ConnectLink_InvalidTypeKind,
+            type.Coordinate,
+            schema,
+            type.Name,
+            schema.Name,
+            expectedKind,
+            type.Kind);
 
     public static LogEntry UnknownArgument(
         string name,

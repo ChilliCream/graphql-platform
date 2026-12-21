@@ -19,16 +19,16 @@ internal sealed partial class ConnectLink
     private const string ConnectDirectiveName = "connect";
     private const string SourceDirectiveName = "source";
 
-    private static readonly string[] s_typeNames =
+    private static readonly (string Name, TypeKind Kind)[] s_typeKinds =
     [
-        "ConnectHTTP",
-        "SourceHTTP",
-        "HTTPHeaderMapping",
-        "ConnectBatch",
-        "ConnectorErrors",
-        "JSONSelection",
-        "URLTemplate",
-        "URLPathTemplate"
+        ("ConnectHTTP", TypeKind.InputObject),
+        ("SourceHTTP", TypeKind.InputObject),
+        ("HTTPHeaderMapping", TypeKind.InputObject),
+        ("ConnectBatch", TypeKind.InputObject),
+        ("ConnectorErrors", TypeKind.InputObject),
+        ("JSONSelection", TypeKind.Scalar),
+        ("URLTemplate", TypeKind.Scalar),
+        ("URLPathTemplate", TypeKind.Scalar)
     ];
 
     private readonly HashSet<string> _connectNames = [with(StringComparer.Ordinal)];
@@ -43,7 +43,7 @@ internal sealed partial class ConnectLink
         _connectNames.Add(@namespace);
         _sourceNames.Add($"{@namespace}__{SourceDirectiveName}");
 
-        foreach (var name in s_typeNames)
+        foreach (var (name, _) in s_typeKinds)
         {
             _typeNames.Add(name);
             _typeNames.Add($"{@namespace}__{name}");
@@ -346,7 +346,7 @@ internal sealed partial class ConnectLink
             return;
         }
 
-        if (Array.IndexOf(s_typeNames, name) >= 0)
+        if (Array.Exists(s_typeKinds, typeKind => typeKind.Name == name))
         {
             _typeNames.Add(alias ?? name);
             _linkedTypeNames[name] = alias ?? name;

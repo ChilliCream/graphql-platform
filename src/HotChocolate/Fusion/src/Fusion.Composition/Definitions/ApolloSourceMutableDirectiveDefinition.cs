@@ -9,8 +9,6 @@ namespace HotChocolate.Fusion.Definitions;
 /// </summary>
 internal sealed class ApolloSourceMutableDirectiveDefinition : MutableDirectiveDefinition
 {
-    private const string Http = "http";
-
     public ApolloSourceMutableDirectiveDefinition(
         string name,
         IInputType stringType,
@@ -23,11 +21,17 @@ internal sealed class ApolloSourceMutableDirectiveDefinition : MutableDirectiveD
             new MutableInputFieldDefinition(
                 WellKnownArgumentNames.Name,
                 new NonNullType(stringType)));
-        Arguments.Add(new MutableInputFieldDefinition(Http, new NonNullType(httpType)));
+        Arguments.Add(
+            new MutableInputFieldDefinition(ArgumentNames.Http, new NonNullType(httpType)));
         Arguments.Add(new MutableInputFieldDefinition(WellKnownArgumentNames.Errors, errorsType));
         Arguments.Add(
             new MutableInputFieldDefinition(WellKnownArgumentNames.IsSuccess, selectionType));
         IsRepeatable = true;
         Locations = DirectiveLocation.Schema;
+    }
+
+    private static class ArgumentNames
+    {
+        public const string Http = "http";
     }
 }
