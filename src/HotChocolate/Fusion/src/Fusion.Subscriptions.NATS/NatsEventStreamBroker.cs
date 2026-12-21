@@ -85,9 +85,9 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
     private async ValueTask<IEventStreamSubscription> StartAsync(
         string[] topics,
         ulong? startSequence,
-        CancellationToken cancellationToken)
+        CancellationToken startToken)
     {
-        var session = CreateSession(cancellationToken);
+        var session = CreateSession();
         NatsSubscription subscription = options.JetStream is { } jetStreamOptions
             ? new JetStreamSubscription(this, session, jetStreamOptions, topics, startSequence)
             : new CoreSubscription(
@@ -98,7 +98,7 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
 
         try
         {
-            await subscription.StartAsync().ConfigureAwait(false);
+            await subscription.StartAsync(startToken).ConfigureAwait(false);
 
             return subscription;
         }
@@ -117,9 +117,9 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
         }
     }
 
-    private SubscriptionSession CreateSession(CancellationToken cancellationToken)
+    private SubscriptionSession CreateSession()
     {
-        var session = new SubscriptionSession(cancellationToken);
+        var session = new SubscriptionSession();
 
         lock (_sessions)
         {
@@ -381,9 +381,11 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
 
         protected TimeSpan? RequestTimeout => broker.RequestTimeout;
 
-        public async Task StartAsync()
+        public async Task StartAsync(CancellationToken startToken)
         {
-            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                startToken,
+                session.Token);
 
             if (broker.StartTimeout is { } startTimeout)
             {
@@ -395,7 +397,9 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
                 await EstablishAsync(startCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
-                when (startCts.IsCancellationRequested && !session.Token.IsCancellationRequested)
+                when (startCts.IsCancellationRequested
+                    && !startToken.IsCancellationRequested
+                    && !session.Token.IsCancellationRequested)
             {
                 throw new TimeoutException(
                     "The NATS subscription could not be established in time.");
@@ -595,10 +599,9 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
         protected override ValueTask ReleaseAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed class SubscriptionSession(CancellationToken cancellationToken) : IDisposable
+    private sealed class SubscriptionSession : IDisposable
     {
-        private readonly CancellationTokenSource _cts =
-            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        private readonly CancellationTokenSource _cts = new();
 
         public CancellationToken Token => _cts.Token;
 

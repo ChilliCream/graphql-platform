@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using StackExchange.Redis;
 
@@ -9,7 +10,7 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
     : IEventStreamBroker
 {
     private readonly SemaphoreSlim _connectLock = new(1, 1);
-    private readonly List<SubscriptionSession> _sessions = [];
+    private readonly List<RedisSubscription> _subscriptions = [];
     private IConnectionMultiplexer? _multiplexer;
     private bool _ownsMultiplexer;
     private bool _disposed;
@@ -45,9 +46,9 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
             return;
         }
 
-        SubscriptionSession[] sessions;
+        RedisSubscription[] subscriptions;
 
-        lock (_sessions)
+        lock (_subscriptions)
         {
             if (_disposed)
             {
@@ -55,31 +56,49 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
             }
 
             _disposed = true;
-            sessions = [.. _sessions];
-            _sessions.Clear();
+            subscriptions = [.. _subscriptions];
+            _subscriptions.Clear();
         }
 
-        for (var i = 0; i < sessions.Length; i++)
+        for (var i = 0; i < subscriptions.Length; i++)
         {
-            sessions[i].Cancel();
+            subscriptions[i].Cancel();
         }
 
-        for (var i = 0; i < sessions.Length; i++)
+        ExceptionDispatchInfo? failure = null;
+
+        for (var i = 0; i < subscriptions.Length; i++)
         {
-            await sessions[i].WaitForPumpsAsync().ConfigureAwait(false);
+            try
+            {
+                await subscriptions[i].DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(ex);
+            }
         }
 
         if (_ownsMultiplexer && _multiplexer is not null)
         {
-            if (_multiplexer is IAsyncDisposable asyncDisposable)
+            try
             {
-                await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+                if (_multiplexer is IAsyncDisposable asyncDisposable)
+                {
+                    await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+                }
+                else if (_multiplexer is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
             }
-            else if (_multiplexer is IDisposable disposable)
+            catch (Exception ex)
             {
-                disposable.Dispose();
+                failure ??= ExceptionDispatchInfo.Capture(ex);
             }
         }
+
+        failure?.Throw();
     }
 
     private async ValueTask<IEventStreamSubscription> StartAsync(
@@ -89,12 +108,17 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
         var subscription = new RedisSubscription(
             this,
             options.CreateMessageChannel(),
-            CreateSession(cancellationToken),
+            new SubscriptionSession(),
             topics.Length);
 
         try
         {
-            var multiplexer = await GetMultiplexerAsync(subscription.Token)
+            AddSubscription(subscription);
+
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                subscription.Token);
+            var multiplexer = await GetMultiplexerAsync(startCts.Token)
                 .ConfigureAwait(false);
 
             if (!multiplexer.IsConnected)
@@ -109,7 +133,8 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
                     multiplexer.GetSubscriber(),
                     topics,
                     TimeSpan.FromMilliseconds(multiplexer.TimeoutMilliseconds),
-                    options.OnReceiverReady)
+                    options.OnReceiverReady,
+                    startCts.Token)
                 .ConfigureAwait(false);
 
             return subscription;
@@ -129,24 +154,20 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
         }
     }
 
-    private SubscriptionSession CreateSession(CancellationToken cancellationToken)
+    private void AddSubscription(RedisSubscription subscription)
     {
-        var session = new SubscriptionSession(cancellationToken);
-
-        lock (_sessions)
+        lock (_subscriptions)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            _sessions.Add(session);
+            _subscriptions.Add(subscription);
         }
-
-        return session;
     }
 
-    private void RemoveSession(SubscriptionSession session)
+    private void RemoveSubscription(RedisSubscription subscription)
     {
-        lock (_sessions)
+        lock (_subscriptions)
         {
-            _sessions.Remove(session);
+            _subscriptions.Remove(subscription);
         }
     }
 
@@ -373,27 +394,30 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
         int topicCount) : IEventStreamSubscription
     {
         private readonly ChannelMessageQueue?[] _queues = new ChannelMessageQueue?[topicCount];
-        private readonly Task?[] _pumpTasks = CreatePumpTasks(session, topicCount);
+        private readonly Task?[] _pumpTasks = new Task?[topicCount];
         private int _disposed;
 
         public CancellationToken Token => session.Token;
+
+        public void Cancel() => session.Cancel();
 
         public async Task SubscribeAsync(
             ISubscriber subscriber,
             string[] topics,
             TimeSpan timeout,
-            Action? onReceiverReady)
+            Action? onReceiverReady,
+            CancellationToken startToken)
         {
             for (var i = 0; i < topics.Length; i++)
             {
-                session.Token.ThrowIfCancellationRequested();
+                startToken.ThrowIfCancellationRequested();
 
                 var subscribe = subscriber.SubscribeAsync(CreateRedisChannel(topics[i]));
 
                 try
                 {
                     _queues[i] = await subscribe
-                        .WaitAsync(timeout, session.Token)
+                        .WaitAsync(timeout, startToken)
                         .ConfigureAwait(false);
                 }
                 catch
@@ -438,7 +462,7 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
             }
             finally
             {
-                broker.RemoveSession(session);
+                broker.RemoveSubscription(this);
                 channel.Writer.TryComplete();
                 DisposeQueuedMessages(channel);
                 session.Dispose();
@@ -472,31 +496,13 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
                 TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
         }
-
-        private static Task?[] CreatePumpTasks(SubscriptionSession session, int topicCount)
-        {
-            var pumpTasks = new Task?[topicCount];
-            session.SetPumpTasks(pumpTasks);
-            return pumpTasks;
-        }
     }
 
     private sealed class SubscriptionSession : IDisposable
     {
-        private readonly CancellationTokenSource _cts;
-        private Task?[] _pumpTasks = [];
-
-        public SubscriptionSession(CancellationToken cancellationToken)
-        {
-            _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        }
+        private readonly CancellationTokenSource _cts = new();
 
         public CancellationToken Token => _cts.Token;
-
-        public void SetPumpTasks(Task?[] pumpTasks)
-        {
-            _pumpTasks = pumpTasks;
-        }
 
         public void Cancel()
         {
@@ -505,9 +511,6 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
                 _cts.Cancel();
             }
         }
-
-        public Task WaitForPumpsAsync()
-            => RedisEventStreamBroker.WaitForPumpsAsync(_pumpTasks);
 
         public void Dispose()
         {

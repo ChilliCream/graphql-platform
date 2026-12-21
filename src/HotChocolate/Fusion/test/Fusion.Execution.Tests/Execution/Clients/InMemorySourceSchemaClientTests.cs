@@ -80,6 +80,42 @@ public sealed class InMemorySourceSchemaClientTests : SourceSchemaClientTestBase
     }
 
     [Fact]
+    public async Task ReadEventsAsync_Should_StreamEvents_When_StartTokenIsCancelledAfterStart()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var source = await CreateSourceSchemaAsync();
+        var context = fixture.CreateContext();
+        var request = CreateRequest(
+            fixture,
+            "subscription { onCreated { id } }",
+            OperationType.Subscription);
+        using var startCts = new CancellationTokenSource();
+        await using var subscription = await source.Client.StartSubscriptionAsync(
+            context,
+            request,
+            startCts.Token);
+        await startCts.CancelAsync();
+
+        // act
+        var events = new List<string>();
+
+        await foreach (var result in subscription.ReadEventsAsync(
+            TestContext.Current.CancellationToken))
+        {
+            events.Add(result.Data.GetRawText());
+            result.Dispose();
+        }
+
+        // assert
+        events.MatchInlineSnapshots(
+        [
+            """{"onCreated":{"id":1}}""",
+            """{"onCreated":{"id":2}}"""
+        ]);
+    }
+
+    [Fact]
     public async Task StartSubscriptionAsync_Should_Throw_When_ExecutorReturnsSingleResultWithData()
     {
         // arrange

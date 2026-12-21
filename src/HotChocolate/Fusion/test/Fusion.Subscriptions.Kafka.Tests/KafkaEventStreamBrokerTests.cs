@@ -774,7 +774,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
             });
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
 
         // act
         var start = broker
@@ -805,7 +805,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
             });
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
 
         // act
         var start = broker
@@ -840,7 +840,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
             });
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         await using var subscription = await broker.StartSubscriptionAsync(
             EmptySubscriptionFieldContext.Instance,
             [topic],
@@ -873,7 +873,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var services = CreateServices(assignments, AutoOffsetReset.Earliest);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         await ProduceAsync(topic, """{"id":1}"""u8.ToArray(), cts.Token);
 
         // act
@@ -905,7 +905,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var services = CreateServices(assignments);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
 
         // act
         await using var subscription = await broker.StartSubscriptionAsync(
@@ -934,7 +934,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var services = CreateServices(assignments);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
@@ -958,7 +958,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var services = CreateUnreachableServices();
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource();
 
         // act
@@ -988,7 +988,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var services = CreateServices(assignments);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         var subscription = await broker.StartSubscriptionAsync(
             EmptySubscriptionFieldContext.Instance,
             [topic],
@@ -1017,7 +1017,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var services = CreateServices(assignments);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        var broker = factory.Create(null);
+        var broker = factory.Create(broker: null);
         var subscription = await broker.StartSubscriptionAsync(
             EmptySubscriptionFieldContext.Instance,
             [topic],
@@ -1033,6 +1033,40 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
             .GetAsyncEnumerator(cts.Token);
         await Assert.ThrowsAsync<ObjectDisposedException>(
             () => enumerator.MoveNextAsync().AsTask());
+    }
+
+    [Fact]
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessage_When_StartTokenIsCancelledAfterStart()
+    {
+        // arrange
+        var topic = CreateTopic();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var startCts = new CancellationTokenSource();
+        await _fixture.CreateTopicAsync(topic, cts.Token);
+        var assignments = Channel.CreateUnbounded<IReadOnlyList<TopicPartition>>();
+        var services = CreateServices(assignments);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(broker: null);
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            startCts.Token);
+        await startCts.CancelAsync();
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+        var next = enumerator.MoveNextAsync().AsTask();
+        await WaitForAssignmentsAsync(assignments.Reader, count: 1, cts.Token);
+
+        // act
+        await ProduceAsync(topic, """{"id":1}"""u8.ToArray(), cts.Token);
+
+        // assert
+        Assert.True(await next);
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
     }
 
     private ServiceCollection CreateServices(

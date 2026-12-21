@@ -29,7 +29,7 @@ public async ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
 }
 ```
 
-The returned subscription owns what the start opened until it is disposed, and `ReadEventsAsync` yields the events of the subscription.
+The returned subscription owns what the start opened until it is disposed, and `ReadEventsAsync` yields the events of the subscription. The `cancellationToken` cancels the start and has no effect once the subscription is started.
 
 `HttpSourceSchemaClient` and `InMemorySourceSchemaClient` have no `SubscribeAsync` member either. Code that called it calls `StartSubscriptionAsync` and reads the events with `ReadEventsAsync`.
 
@@ -50,7 +50,7 @@ public async ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
 }
 ```
 
-A start that fails releases what it created before it throws. A started subscription owns its resources until it is disposed, and `ReadEventsAsync` yields the messages of the subscription. The caller owns each yielded `EventMessage` and disposes it after consuming it.
+A start that fails releases what it created before it throws. The `cancellationToken` cancels the start and has no effect once the subscription is started. A started subscription owns its resources until it is disposed, and `ReadEventsAsync` yields the messages of the subscription. The caller owns each yielded `EventMessage` and disposes it after consuming it.
 
 The built-in brokers have no `SubscribeAsync` member either. Code that called it on a broker created through `IEventStreamBrokerFactory` calls `StartSubscriptionAsync` and reads the messages with `ReadEventsAsync`.
 

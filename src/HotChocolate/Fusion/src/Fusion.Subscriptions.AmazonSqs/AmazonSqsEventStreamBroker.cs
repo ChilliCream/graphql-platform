@@ -103,17 +103,17 @@ internal sealed class AmazonSqsEventStreamBroker(
 
     private async ValueTask<IEventStreamSubscription> StartAsync(
         string[] topics,
-        CancellationToken cancellationToken)
+        CancellationToken startToken)
     {
         var subscription = new SqsSubscription(
             this,
-            CreateSession(cancellationToken),
+            CreateSession(),
             topics,
             options.CreateMessageChannel);
 
         try
         {
-            await subscription.StartAsync().ConfigureAwait(false);
+            await subscription.StartAsync(startToken).ConfigureAwait(false);
 
             return subscription;
         }
@@ -181,9 +181,9 @@ internal sealed class AmazonSqsEventStreamBroker(
         }
     }
 
-    private SubscriptionSession CreateSession(CancellationToken cancellationToken)
+    private SubscriptionSession CreateSession()
     {
-        var session = new SubscriptionSession(cancellationToken);
+        var session = new SubscriptionSession();
 
         lock (_sessions)
         {
@@ -965,12 +965,16 @@ internal sealed class AmazonSqsEventStreamBroker(
         private Channel<EventMessage>? _channel;
         private int _disposed;
 
-        public async Task StartAsync()
+        public async Task StartAsync(CancellationToken startToken)
         {
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                startToken,
+                session.Token);
+
             for (var i = 0; i < topics.Length; i++)
             {
                 _queueUrls[i] = await broker
-                    .CreateQueueAsync(topics[i], session, session.Token)
+                    .CreateQueueAsync(topics[i], session, startCts.Token)
                     .ConfigureAwait(false);
             }
 
@@ -1052,10 +1056,9 @@ internal sealed class AmazonSqsEventStreamBroker(
         }
     }
 
-    private sealed class SubscriptionSession(CancellationToken cancellationToken) : IDisposable
+    private sealed class SubscriptionSession : IDisposable
     {
-        private readonly CancellationTokenSource _cts =
-            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        private readonly CancellationTokenSource _cts = new();
 
         private readonly Dictionary<string, string?> _queues = [];
         private readonly List<SessionSubscription> _subscriptions = [];

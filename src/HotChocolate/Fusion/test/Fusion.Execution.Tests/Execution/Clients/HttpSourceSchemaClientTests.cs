@@ -93,6 +93,49 @@ public sealed class HttpSourceSchemaClientTests : SourceSchemaClientTestBase
     }
 
     [Fact]
+    public async Task ReadEventsAsync_Should_StreamEvents_When_StartTokenIsCancelledAfterStart()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        var content = new EventStreamContent();
+        await using var client = CreateClient(
+            new ResponseHandler(CreateResponse(HttpStatusCode.OK, content)));
+        var context = fixture.CreateContext();
+        var request = CreateSubscriptionRequest(fixture.RootNode);
+        using var startCts = new CancellationTokenSource();
+        await using var subscription = await client.StartSubscriptionAsync(
+            context,
+            request,
+            startCts.Token);
+        await startCts.CancelAsync();
+        await content.CompleteAsync(
+            """
+            event: next
+            data: {"data":{"field":"a"}}
+
+            event: complete
+
+
+            """);
+
+        // act
+        var events = new List<string>();
+
+        await foreach (var result in subscription.ReadEventsAsync(
+            TestContext.Current.CancellationToken))
+        {
+            events.Add(result.Data.GetRawText());
+            result.Dispose();
+        }
+
+        // assert
+        events.MatchInlineSnapshots(
+        [
+            """{"field":"a"}"""
+        ]);
+    }
+
+    [Fact]
     public async Task StartSubscriptionAsync_Should_ThrowGraphQLException_When_ResponseIsGraphQLErrorResult()
     {
         // arrange

@@ -51,7 +51,8 @@ public class HttpSourceSchemaClientConfiguration : ISourceSchemaClientConfigurat
     /// </param>
     /// <param name="subscriptionAcceptHeaderValues">
     /// The <c>Accept</c> header values sent in case of a subscription. The header always ends with
-    /// <c>application/graphql-response+json</c>, unless the values name it.
+    /// <c>application/graphql-response+json</c> at the lowest quality of the values, unless the
+    /// values name it.
     /// </param>
     /// <param name="onBeforeSend">
     /// The action to call before the request is sent.
@@ -313,7 +314,28 @@ public class HttpSourceSchemaClientConfiguration : ISourceSchemaClientConfigurat
                 }
             }
 
-            return FormatAcceptHeader(values.Add(GraphQLResponse));
+            var lowestQuality = 1.0;
+
+            foreach (var value in values)
+            {
+                if (value.Quality is { } quality && quality < lowestQuality)
+                {
+                    lowestQuality = quality;
+                }
+            }
+
+            if (lowestQuality >= 1.0)
+            {
+                return FormatAcceptHeader(values.Add(GraphQLResponse));
+            }
+
+            var lowestQualityResponse = new MediaTypeWithQualityHeaderValue(ContentType.GraphQL)
+            {
+                CharSet = "utf-8",
+                Quality = lowestQuality
+            };
+
+            return FormatAcceptHeader(values.Add(lowestQualityResponse));
         }
     }
 }

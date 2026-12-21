@@ -976,7 +976,21 @@ internal static partial class OperationPlanExecutor
 
             if (subscription is not null)
             {
-                stream.RegisterForCleanup(subscription);
+                var startedSubscription = subscription;
+                var diagnosticEvents = context.DiagnosticEvents;
+
+                stream.RegisterForCleanup(
+                    async () =>
+                    {
+                        try
+                        {
+                            await startedSubscription.DisposeAsync().ConfigureAwait(false);
+                        }
+                        catch (Exception ex)
+                        {
+                            diagnosticEvents.RequestError(requestContext, ex);
+                        }
+                    });
             }
 
             stream.RegisterForCleanup(context);
@@ -991,7 +1005,14 @@ internal static partial class OperationPlanExecutor
             {
                 if (subscription is not null)
                 {
-                    await subscription.DisposeAsync().ConfigureAwait(false);
+                    try
+                    {
+                        await subscription.DisposeAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        context?.DiagnosticEvents.RequestError(requestContext, ex);
+                    }
                 }
 
                 executionCts.Dispose();

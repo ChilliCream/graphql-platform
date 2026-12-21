@@ -80,6 +80,46 @@ public sealed class HttpSourceSchemaClientConfigurationTests
             configuration.SubscriptionAcceptHeaderValue);
     }
 
+    [Fact]
+    public void SubscriptionAcceptHeaderValue_Should_UseLowestConfiguredQuality_When_ValuesCarryQuality()
+    {
+        // act
+        var configuration = new HttpSourceSchemaClientConfiguration(
+            "A",
+            s_baseAddress,
+            subscriptionAcceptHeaderValues:
+            [
+                new MediaTypeWithQualityHeaderValue("application/jsonl") { Quality = 0.9 },
+                new MediaTypeWithQualityHeaderValue("text/event-stream") { Quality = 0.5 }
+            ]);
+
+        // assert
+        Assert.Equal(
+            "application/jsonl; q=0.9, text/event-stream; q=0.5, "
+            + "application/graphql-response+json; charset=utf-8; q=0.5",
+            configuration.SubscriptionAcceptHeaderValue);
+    }
+
+    [Fact]
+    public void SubscriptionAcceptHeaderValue_Should_UseLowestConfiguredQuality_When_OnlySomeValuesCarryQuality()
+    {
+        // act
+        var configuration = new HttpSourceSchemaClientConfiguration(
+            "A",
+            s_baseAddress,
+            subscriptionAcceptHeaderValues:
+            [
+                new MediaTypeWithQualityHeaderValue("application/jsonl"),
+                new MediaTypeWithQualityHeaderValue("text/event-stream") { Quality = 0.7 }
+            ]);
+
+        // assert
+        Assert.Equal(
+            "application/jsonl, text/event-stream; q=0.7, "
+            + "application/graphql-response+json; charset=utf-8; q=0.7",
+            configuration.SubscriptionAcceptHeaderValue);
+    }
+
     [Theory]
     [InlineData(0L)]
     [InlineData(-10_000_000L)]

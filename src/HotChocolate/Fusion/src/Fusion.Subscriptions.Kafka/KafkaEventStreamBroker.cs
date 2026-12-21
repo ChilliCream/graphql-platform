@@ -90,20 +90,19 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         string[] topics,
         KafkaResumeState? resumeState,
         bool requiresCursor,
-        CancellationToken cancellationToken)
+        CancellationToken startToken)
     {
         var subscription = new KafkaSubscription(
             this,
             options,
             topics,
             resumeState,
-            requiresCursor,
-            cancellationToken);
+            requiresCursor);
 
         try
         {
             AddSubscription(subscription);
-            await subscription.StartAsync().ConfigureAwait(false);
+            await subscription.StartAsync(startToken).ConfigureAwait(false);
 
             return subscription;
         }
@@ -715,16 +714,14 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         KafkaEventStreamOptions options,
         string[] topics,
         KafkaResumeState? resumeState,
-        bool requiresCursor,
-        CancellationToken startToken) : IEventStreamSubscription
+        bool requiresCursor) : IEventStreamSubscription
     {
 #if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
 #else
         private readonly object _sync = new();
 #endif
-        private readonly CancellationTokenSource _cts =
-            CancellationTokenSource.CreateLinkedTokenSource(startToken);
+        private readonly CancellationTokenSource _cts = new();
 
         private Channel<EventMessage>? _channel;
         private IConsumer<Ignore, byte[]>? _consumer;
@@ -735,9 +732,12 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         private Task? _pumpTask;
         private bool _disposed;
 
-        public async Task StartAsync()
+        public async Task StartAsync(CancellationToken startToken)
         {
-            var cancellationToken = _cts.Token;
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                startToken,
+                _cts.Token);
+            var cancellationToken = startCts.Token;
             cancellationToken.ThrowIfCancellationRequested();
 
             var channel = options.CreateMessageChannel();

@@ -8,7 +8,8 @@ namespace HotChocolate.Fusion.Execution.Clients;
 
 /// <summary>
 /// A subscription that <see cref="InMemorySourceSchemaClient"/> has established. It owns the
-/// response stream and the request buffer until it is disposed.
+/// response stream, the request buffer, and the cancellation source that the response stream
+/// runs under until it is disposed.
 /// </summary>
 internal sealed class InMemorySourceSchemaSubscription : ISourceSchemaSubscription
 {
@@ -16,6 +17,7 @@ internal sealed class InMemorySourceSchemaSubscription : ISourceSchemaSubscripti
     private readonly IResponseStream _stream;
     private readonly ChunkedArrayWriter? _buffer;
     private readonly JsonResultFormatter _formatter;
+    private readonly CancellationTokenSource _lifetime;
     private int _disposed;
 
     /// <summary>
@@ -25,16 +27,22 @@ internal sealed class InMemorySourceSchemaSubscription : ISourceSchemaSubscripti
     /// <param name="stream">The response stream, which the subscription takes over.</param>
     /// <param name="buffer">The request buffer, which the subscription takes over.</param>
     /// <param name="formatter">The formatter that serializes the events.</param>
+    /// <param name="lifetime">
+    /// The cancellation source that the response stream runs under, which the subscription takes
+    /// over and cancels when it is disposed.
+    /// </param>
     public InMemorySourceSchemaSubscription(
         OperationPlanContext context,
         IResponseStream stream,
         ChunkedArrayWriter? buffer,
-        JsonResultFormatter formatter)
+        JsonResultFormatter formatter,
+        CancellationTokenSource lifetime)
     {
         _context = context;
         _stream = stream;
         _buffer = buffer;
         _formatter = formatter;
+        _lifetime = lifetime;
     }
 
     /// <inheritdoc />
@@ -67,11 +75,19 @@ internal sealed class InMemorySourceSchemaSubscription : ISourceSchemaSubscripti
         {
             try
             {
-                await _stream.DisposeAsync().ConfigureAwait(false);
+                try
+                {
+                    await _lifetime.CancelAsync().ConfigureAwait(false);
+                }
+                finally
+                {
+                    await _stream.DisposeAsync().ConfigureAwait(false);
+                }
             }
             finally
             {
                 _buffer?.Dispose();
+                _lifetime.Dispose();
             }
         }
     }

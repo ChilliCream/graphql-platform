@@ -39,9 +39,8 @@ public sealed class AzureEventHubsEventStreamBrokerTests
         await _fixture.PublishAsync(_fixture.SingleHub, """{"id":1}""", cts.Token);
 
         // assert
-        Assert.True(await enumerator.MoveNextAsync());
-        using var message = enumerator.Current;
-        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
+        using var message = await ReadUntilAsync(enumerator, """{"id":1}""");
+        Assert.NotNull(message);
         Assert.False(message.Cursor.IsEmpty);
         Assert.True(IsWellFormedBase64(message.Cursor));
     }
@@ -758,6 +757,47 @@ public sealed class AzureEventHubsEventStreamBrokerTests
             () => enumerator.MoveNextAsync().AsTask());
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public async Task ReadEventsAsync_Should_DeliverPublishedEvent_When_StartTokenIsCancelledAfterStart(
+        bool requiresCursor,
+        int hubCount)
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var startCts = new CancellationTokenSource();
+        string[] hubs = hubCount == 1
+            ? [_fixture.SingleHub]
+            : [_fixture.SingleHub, _fixture.FanOutHub];
+        var services = CreateServices(startFromEarliest: true);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+        await using var subscription = await broker.StartSubscriptionAsync(
+            GetContext(requiresCursor),
+            hubs,
+            cursor: null,
+            startCts.Token);
+        await startCts.CancelAsync();
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        var body = $$"""{"id":"{{Guid.NewGuid():N}}"}""";
+
+        // act
+        await _fixture.PublishAsync(_fixture.SingleHub, body, cts.Token);
+
+        // assert
+        using var message = await ReadUntilAsync(enumerator, body)
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.NotNull(message);
+        Assert.Equal(body, Encoding.UTF8.GetString(message.Body));
+    }
+
     private ServiceCollection CreateServices(bool startFromEarliest)
         => CreateServices(startFromEarliest, configure: null);
 
@@ -812,6 +852,25 @@ public sealed class AzureEventHubsEventStreamBrokerTests
         }
 
         return [.. bodies];
+    }
+
+    private static async Task<EventMessage?> ReadUntilAsync(
+        IAsyncEnumerator<EventMessage> enumerator,
+        string body)
+    {
+        while (await enumerator.MoveNextAsync())
+        {
+            var message = enumerator.Current;
+
+            if (Encoding.UTF8.GetString(message.Body) == body)
+            {
+                return message;
+            }
+
+            message.Dispose();
+        }
+
+        return null;
     }
 
     private static bool IsWellFormedBase64(ReadOnlySpan<byte> cursor)

@@ -98,9 +98,9 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
         string[] topics,
         AzureEventHubsResumeState? resumeState,
         bool requiresCursor,
-        CancellationToken cancellationToken)
+        CancellationToken startToken)
     {
-        var session = new SubscriptionSession(cancellationToken);
+        var session = new SubscriptionSession();
         EventHubsSubscription subscription = !requiresCursor && resumeState is null
             ? new PassthroughSubscription(this, options, session, topics)
             : new TrackedSubscription(this, options, session, topics, resumeState, requiresCursor);
@@ -108,7 +108,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
         try
         {
             AddSubscription(subscription);
-            await subscription.StartAsync().ConfigureAwait(false);
+            await subscription.StartAsync(startToken).ConfigureAwait(false);
 
             return subscription;
         }
@@ -1273,10 +1273,14 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
 
         protected CancellationToken Token => session.Token;
 
-        public async Task StartAsync()
+        public async Task StartAsync(CancellationToken startToken)
         {
-            Token.ThrowIfCancellationRequested();
-            await EstablishAsync().ConfigureAwait(false);
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                startToken,
+                Token);
+
+            startCts.Token.ThrowIfCancellationRequested();
+            await EstablishAsync(startCts.Token).ConfigureAwait(false);
         }
 
         public abstract IAsyncEnumerable<EventMessage> ReadEventsAsync(
@@ -1317,7 +1321,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
             }
         }
 
-        protected abstract Task EstablishAsync();
+        protected abstract Task EstablishAsync(CancellationToken startToken);
 
         protected abstract void ReleaseChannels();
 
@@ -1477,7 +1481,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
             }
         }
 
-        protected override async Task EstablishAsync()
+        protected override async Task EstablishAsync(CancellationToken startToken)
         {
             if (hubs.Length > 1)
             {
@@ -1491,17 +1495,17 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
 
                 try
                 {
-                    // An unreachable or missing hub fails here instead of on the first read.
+                    // An unreachable or missing hub fails the start.
                     await QueryPartitionIdsAsync(
                         new EventHubsPartitionSource(
                             new Dictionary<string, EventHubConsumerClient> { [hubs[i]] = client }),
                         hubs[i],
                         options.SeedingQueryTimeout,
                         budgetLeft: TimeSpan.MaxValue,
-                        Token)
+                        startToken)
                         .ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (!Token.IsCancellationRequested)
+                catch (OperationCanceledException) when (!startToken.IsCancellationRequested)
                 {
                     throw new TimeoutException(
                         "The Azure Event Hubs subscription could not list the partitions of hub "
@@ -1567,7 +1571,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
             }
         }
 
-        protected override async Task EstablishAsync()
+        protected override async Task EstablishAsync(CancellationToken startToken)
         {
             _outputChannel = options.CreateMessageChannel();
             _internalChannel = Channel.CreateBounded<AggregatorItem>(
@@ -1593,7 +1597,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
                     options.SeedingQueryTimeout,
                     options.SeedingDeadline,
                     hubs,
-                    Token)
+                    startToken)
                     .ConfigureAwait(false)
                 : await ResolveResumeAsync(
                     _partitionSource,
@@ -1602,7 +1606,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
                     options.SeedingQueryTimeout,
                     options.SeedingDeadline,
                     hubs,
-                    Token)
+                    startToken)
                     .ConfigureAwait(false);
 
             _seeded = new SeededState(cursorMap, startPositions, perHubKnownIds);
@@ -1676,15 +1680,10 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
     private sealed class SubscriptionSession : IDisposable
     {
         private readonly object _sync = new();
-        private readonly CancellationTokenSource _cts;
+        private readonly CancellationTokenSource _cts = new();
         private readonly List<Task> _pumpTasks = [];
         private Task? _aggregatorTask;
         private Task? _discoveryTask;
-
-        public SubscriptionSession(CancellationToken cancellationToken)
-        {
-            _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        }
 
         public CancellationToken Token => _cts.Token;
 

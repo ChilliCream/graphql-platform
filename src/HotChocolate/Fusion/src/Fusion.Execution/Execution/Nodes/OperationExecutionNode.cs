@@ -306,6 +306,9 @@ public sealed class OperationExecutionNode : ExecutionNode
 
         var subscriptionId = SubscriptionId.Next();
         var clientScope = context.RequestContext.CreateClientScope();
+        var subscriptionScope = context.DiagnosticEvents.ExecuteSubscription(
+            context.RequestContext,
+            subscriptionId);
         ISourceSchemaSubscription started;
 
         try
@@ -326,6 +329,8 @@ public sealed class OperationExecutionNode : ExecutionNode
                 context.DiagnosticEvents.RequestError(context.RequestContext, disposalException);
             }
 
+            subscriptionScope.Dispose();
+
             // A cancelled request ends the start as cancelled, whatever the start threw.
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -339,7 +344,7 @@ public sealed class OperationExecutionNode : ExecutionNode
             return SubscriptionResult.Failed(subscriptionId, [error]);
         }
 
-        var subscription = new ScopedSubscription(started, clientScope);
+        var subscription = new ScopedSubscription(started, clientScope, subscriptionScope);
         var stream = new SubscriptionEnumerable(
             context,
             this,
@@ -352,12 +357,13 @@ public sealed class OperationExecutionNode : ExecutionNode
     }
 
     /// <summary>
-    /// A started subscription together with the client scope it was started from. Disposing it
-    /// releases both, once.
+    /// A started subscription together with the client scope it was started from and the
+    /// diagnostic scope of the subscription. Disposing it releases all three, once.
     /// </summary>
     private sealed class ScopedSubscription(
         ISourceSchemaSubscription subscription,
-        ISourceSchemaClientScope clientScope)
+        ISourceSchemaClientScope clientScope,
+        IDisposable subscriptionScope)
         : ISourceSchemaSubscription
     {
         private int _disposed;
@@ -379,7 +385,14 @@ public sealed class OperationExecutionNode : ExecutionNode
             }
             finally
             {
-                await clientScope.DisposeAsync().ConfigureAwait(false);
+                try
+                {
+                    await clientScope.DisposeAsync().ConfigureAwait(false);
+                }
+                finally
+                {
+                    subscriptionScope.Dispose();
+                }
             }
         }
     }
@@ -431,7 +444,6 @@ public sealed class OperationExecutionNode : ExecutionNode
         private readonly IAsyncEnumerator<SourceSchemaResult> _eventEnumerator;
         private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
         private readonly CancellationToken _cancellationToken;
-        private readonly IDisposable _subscriptionScope;
         private readonly SourceSchemaResult[] _resultBuffer = new SourceSchemaResult[1];
         private readonly SubscriptionArenaSource _eventArenaSource = new();
         private bool _completed;
@@ -453,7 +465,6 @@ public sealed class OperationExecutionNode : ExecutionNode
             _subscription = subscription;
             _diagnosticEvents = diagnosticEvents;
             _cancellationToken = cancellationToken;
-            _subscriptionScope = diagnosticEvents.ExecuteSubscription(context.RequestContext, _subscriptionId);
             _eventEnumerator = subscription
                 .ReadEventsAsync(cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
@@ -627,7 +638,6 @@ public sealed class OperationExecutionNode : ExecutionNode
 
             _disposed = true;
             await _eventEnumerator.DisposeAsync().ConfigureAwait(false);
-            _subscriptionScope.Dispose();
             await _subscription.DisposeAsync().ConfigureAwait(false);
         }
     }

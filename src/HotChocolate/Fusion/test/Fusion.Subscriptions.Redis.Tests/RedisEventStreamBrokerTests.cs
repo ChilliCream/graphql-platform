@@ -251,6 +251,36 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
     }
 
     [Fact]
+    public async Task DisposeAsync_Should_ReleaseServerSubscription_When_BrokerIsDisposedWithUnreadSubscription()
+    {
+        // arrange
+        fixture.SkipWhenUnavailable();
+        var channel = fixture.NextChannel();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        await using var multiplexer = await ConnectionMultiplexer
+            .ConnectAsync(fixture.ConnectionString);
+        var services = new ServiceCollection();
+        services.AddRedisEventStreamBroker(
+            "redis",
+            o => o.ConnectionMultiplexer = multiplexer);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        var broker = factory.Create("redis");
+        _ = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [channel],
+            cursor: null,
+            cts.Token);
+        Assert.Equal(1, await fixture.GetSubscriberCountAsync(channel));
+
+        // act
+        await broker.DisposeAsync();
+
+        // assert
+        Assert.Equal(0, await fixture.GetSubscriberCountAsync(channel));
+    }
+
+    [Fact]
     public async Task StartSubscriptionAsync_Should_DeliverPublishedMessage_When_Started()
     {
         // arrange
@@ -282,6 +312,41 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
         using var message = enumerator.Current;
         Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
         Assert.Equal(0, message.Cursor.Length);
+    }
+
+    [Fact]
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessage_When_StartTokenIsCancelledAfterStart()
+    {
+        // arrange
+        fixture.SkipWhenUnavailable();
+        var channel = fixture.NextChannel();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var startCts = new CancellationTokenSource();
+        var services = CreateServices();
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("redis");
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [channel],
+            cursor: null,
+            startCts.Token);
+        await startCts.CancelAsync();
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        // act
+        await fixture.PublishAsync(channel, """{"id":1}""", cts.Token);
+
+        // assert
+        var hasMessage = await enumerator
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.True(hasMessage);
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
     }
 
     private ServiceCollection CreateServices()

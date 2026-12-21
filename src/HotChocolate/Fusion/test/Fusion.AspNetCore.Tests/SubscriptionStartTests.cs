@@ -167,7 +167,7 @@ public sealed class SubscriptionStartTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Subscribe_Should_ReturnRequestError_When_StartIsCancelledOrTimesOut()
+    public async Task Subscribe_Should_ReturnRequestError_When_StartTimesOut()
     {
         // arrange
         var pending = new PendingSubscribe();
@@ -178,7 +178,8 @@ public sealed class SubscriptionStartTests : FusionTestBase
         using var gateway = await CreateCompositeSchemaAsync(
             [("A", server)],
             configureGatewayBuilder: builder =>
-                builder.ModifyRequestOptions(o => o.ExecutionTimeout = TimeSpan.FromSeconds(2)),
+                builder.ModifyRequestOptions(
+                    o => o.ExecutionTimeout = TimeSpan.FromMilliseconds(250)),
             includeOperationPlan: false);
         using var client = gateway.CreateClient();
 
@@ -207,7 +208,7 @@ public sealed class SubscriptionStartTests : FusionTestBase
                 {
                   "errors": [
                     {
-                      "message": "The request exceeded the configured timeout of 00:00:02.",
+                      "message": "The request exceeded the configured timeout of 00:00:00.2500000.",
                       "extensions": {
                         "code": "HC0045"
                       }

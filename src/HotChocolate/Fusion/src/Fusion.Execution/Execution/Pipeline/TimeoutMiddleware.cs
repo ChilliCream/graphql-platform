@@ -79,6 +79,7 @@ internal sealed class TimeoutMiddleware
 
             if (IsTimedOut(timeout, requestAborted, schemaAborted))
             {
+                await DisposeResultAsync(context.Result).ConfigureAwait(false);
                 context.Result = ErrorHelper.RequestTimeout(_timeout);
             }
         }
@@ -125,6 +126,23 @@ internal sealed class TimeoutMiddleware
                     timeout.Dispose();
                 }
             }
+        }
+    }
+
+    private static async ValueTask DisposeResultAsync(IExecutionResult? result)
+    {
+        if (result is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await result.DisposeAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            // A failure to dispose the replaced result does not replace the timeout error.
         }
     }
 

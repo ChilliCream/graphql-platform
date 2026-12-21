@@ -719,6 +719,50 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
         Assert.Empty(await fixture.ListSubscriptionArnsAsync(topicArn, cts.Token));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessage_When_StartTokenIsCancelledAfterStart(
+        int topicCount)
+    {
+        // arrange
+        var topics = Enumerable.Range(0, topicCount).Select(_ => CreateTopic()).ToArray();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var startCts = new CancellationTokenSource();
+        var topicArns = new Dictionary<string, string>();
+
+        foreach (var topic in topics)
+        {
+            topicArns[topic] = await fixture.CreateTopicAsync(topic, cts.Token);
+        }
+
+        var services = CreateServices(Channel.CreateUnbounded<string>(), topicArns);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("sqs");
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            topics,
+            cursor: null,
+            startCts.Token);
+        await startCts.CancelAsync();
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        // act
+        await fixture.PublishToTopicAsync(topicArns[topics[0]], """{"id":1}""", cts.Token);
+
+        // assert
+        var hasMessage = await enumerator
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.True(hasMessage);
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
+    }
+
     private ServiceCollection CreateServices(
         Channel<string> queueUrls,
         IReadOnlyDictionary<string, string>? topicArns = null,

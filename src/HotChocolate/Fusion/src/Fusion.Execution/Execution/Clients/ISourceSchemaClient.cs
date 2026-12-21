@@ -52,7 +52,9 @@ public interface ISourceSchemaClient : IAsyncDisposable
     /// </summary>
     /// <param name="context">The current operation plan execution context.</param>
     /// <param name="request">The subscription request to execute.</param>
-    /// <param name="cancellationToken">A token to cancel the subscription.</param>
+    /// <param name="cancellationToken">
+    /// A token that cancels the start. It has no effect once the subscription is started.
+    /// </param>
     /// <returns>The established subscription.</returns>
     ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
         OperationPlanContext context,

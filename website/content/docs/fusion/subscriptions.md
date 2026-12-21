@@ -846,7 +846,7 @@ The errors of a failed start have no `path` and no `locations`. A subgraph's err
 
 A subgraph can also send its rejection as an event of its stream instead of as a GraphQL response. The gateway then forwards the errors of that event as the last result of the client's stream, without `data` and without an error of its own, and ends the stream. Over WebSockets that result is an `error` message.
 
-A failure after the subscription has started ends the stream with a final result that carries the error.
+A failure of the subgraph's or the broker's stream after the start ends the stream with a final result that carries the error.
 
 # Directive reference
 

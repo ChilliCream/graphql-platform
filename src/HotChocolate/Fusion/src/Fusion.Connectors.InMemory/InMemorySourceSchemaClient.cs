@@ -343,16 +343,29 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
             throw;
         }
 
+        CancellationTokenSource? subscriptionLifetime = new();
         IExecutionResult? result;
 
         try
         {
-            result = await _executor
-                .ExecuteAsync(operationRequest, cancellationToken)
-                .ConfigureAwait(false);
+            var startRegistration = cancellationToken.UnsafeRegister(
+                static state => Unsafe.As<CancellationTokenSource>(state)!.Cancel(),
+                subscriptionLifetime);
+
+            try
+            {
+                result = await _executor
+                    .ExecuteAsync(operationRequest, subscriptionLifetime.Token)
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                await startRegistration.DisposeAsync().ConfigureAwait(false);
+            }
         }
         catch
         {
+            subscriptionLifetime.Dispose();
             operationRequest.Dispose();
             buffer?.Dispose();
             throw;
@@ -360,6 +373,9 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
 
         try
         {
+            // The start token was cancelled before the start returned.
+            subscriptionLifetime.Token.ThrowIfCancellationRequested();
+
             context.TrackTransport(request.Node, s_uri, "application/json");
 
             if (result is IResponseStream stream)
@@ -368,11 +384,13 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                     context,
                     stream,
                     buffer,
-                    _formatter);
+                    _formatter,
+                    subscriptionLifetime);
 
-                // The subscription owns the result and the buffer from here on.
+                // The subscription owns the result, the buffer, and its lifetime from here on.
                 result = null;
                 buffer = null;
+                subscriptionLifetime = null;
                 return subscription;
             }
 
@@ -392,9 +410,14 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                     await result.DisposeAsync().ConfigureAwait(false);
                 }
             }
+            catch
+            {
+                // Teardown failures do not replace the start failure.
+            }
             finally
             {
                 buffer?.Dispose();
+                subscriptionLifetime?.Dispose();
             }
         }
     }

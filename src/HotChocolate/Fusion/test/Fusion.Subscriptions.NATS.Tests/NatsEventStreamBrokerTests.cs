@@ -498,7 +498,7 @@ public sealed class NatsEventStreamBrokerTests
         });
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
         // act
@@ -525,7 +525,7 @@ public sealed class NatsEventStreamBrokerTests
             o.Url = _natsResource.NatsConnectionString);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await using var subscription = await broker.StartSubscriptionAsync(
             EmptySubscriptionFieldContext.Instance,
@@ -562,7 +562,7 @@ public sealed class NatsEventStreamBrokerTests
         services.AddNatsEventStreamBroker(configure: o => o.Url = CreateUnreachableUrl());
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
         // act
@@ -595,7 +595,7 @@ public sealed class NatsEventStreamBrokerTests
         });
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
         // act
@@ -629,7 +629,7 @@ public sealed class NatsEventStreamBrokerTests
         });
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await using var subscription = await broker.StartSubscriptionAsync(
             EmptySubscriptionFieldContext.Instance,
@@ -667,7 +667,7 @@ public sealed class NatsEventStreamBrokerTests
             o.Url = _natsResource.NatsConnectionString);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
         // act
@@ -693,7 +693,7 @@ public sealed class NatsEventStreamBrokerTests
             o.Url = _natsResource.NatsConnectionString);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
@@ -723,7 +723,7 @@ public sealed class NatsEventStreamBrokerTests
             o.Url = _natsResource.NatsConnectionString);
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create(null);
+        await using var broker = factory.Create(broker: null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var subscription = await broker.StartSubscriptionAsync(
             EmptySubscriptionFieldContext.Instance,
@@ -740,6 +740,89 @@ public sealed class NatsEventStreamBrokerTests
             .GetAsyncEnumerator(cts.Token);
         await Assert.ThrowsAsync<ObjectDisposedException>(
             () => enumerator.MoveNextAsync().AsTask());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessage_When_StartTokenIsCancelledAfterStart(
+        int subjectCount)
+    {
+        // arrange
+        var subjects = Enumerable.Range(0, subjectCount).Select(_ => CreateSubject()).ToArray();
+        var services = new ServiceCollection();
+        services.AddNatsEventStreamBroker(configure: o =>
+            o.Url = _natsResource.NatsConnectionString);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(broker: null);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var startCts = new CancellationTokenSource();
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            subjects,
+            cursor: null,
+            startCts.Token);
+        await startCts.CancelAsync();
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        // act
+        await using var pubConn = new NatsConnection(
+            new NatsOpts { Url = _natsResource.NatsConnectionString });
+        await pubConn.PublishAsync(
+            subjects[0],
+            """{"id":1}"""u8.ToArray(),
+            cancellationToken: cts.Token);
+
+        // assert
+        Assert.True(await enumerator.MoveNextAsync());
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
+    }
+
+    [Fact]
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessage_When_StartTokenIsCancelledAfterJetStreamStart()
+    {
+        // arrange
+        var subject = CreateSubject();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var startCts = new CancellationTokenSource();
+        await using var stream = await _natsResource.CreateStreamAsync([subject], cts.Token);
+        var services = new ServiceCollection();
+        services.AddNatsEventStreamBroker(configure: o =>
+        {
+            o.Url = _natsResource.NatsConnectionString;
+            o.JetStream = new NatsJetStreamOptions
+            {
+                Stream = stream.Name
+            };
+        });
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(broker: null);
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [subject],
+            cursor: null,
+            startCts.Token);
+        await startCts.CancelAsync();
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        // act
+        await PublishJetStreamAsync(
+            _natsResource.NatsConnectionString,
+            subject,
+            """{"id":1}"""u8.ToArray(),
+            cts.Token);
+
+        // assert
+        Assert.True(await enumerator.MoveNextAsync());
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
     }
 
     private static async Task PublishJetStreamAsync(

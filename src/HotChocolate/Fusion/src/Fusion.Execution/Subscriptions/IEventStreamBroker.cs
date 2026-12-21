@@ -20,7 +20,7 @@ public interface IEventStreamBroker : IAsyncDisposable
     /// from the stream's default position.
     /// </param>
     /// <param name="cancellationToken">
-    /// The cancellation token.
+    /// A token that cancels the start. It has no effect once the subscription is started.
     /// </param>
     /// <returns>The established subscription.</returns>
     /// <remarks>
