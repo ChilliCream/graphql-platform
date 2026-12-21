@@ -10,8 +10,6 @@ namespace HotChocolate.Fusion.Definitions;
 internal sealed class ApolloSourceHttpMutableInputObjectTypeDefinition
     : MutableInputObjectTypeDefinition
 {
-    private const string BaseUrl = "baseURL";
-
     public ApolloSourceHttpMutableInputObjectTypeDefinition(
         string name,
         IInputType stringType,
@@ -19,7 +17,8 @@ internal sealed class ApolloSourceHttpMutableInputObjectTypeDefinition
         IInputType selectionType)
         : base(name)
     {
-        Fields.Add(new MutableInputFieldDefinition(BaseUrl, new NonNullType(stringType)));
+        Fields.Add(
+            new MutableInputFieldDefinition(FieldNames.BaseUrl, new NonNullType(stringType)));
         Fields.Add(
             new MutableInputFieldDefinition(
                 WellKnownArgumentNames.Headers,
@@ -27,5 +26,10 @@ internal sealed class ApolloSourceHttpMutableInputObjectTypeDefinition
         Fields.Add(new MutableInputFieldDefinition(WellKnownArgumentNames.Path, selectionType));
         Fields.Add(
             new MutableInputFieldDefinition(WellKnownArgumentNames.QueryParams, selectionType));
+    }
+
+    private static class FieldNames
+    {
+        public const string BaseUrl = "baseURL";
     }
 }
