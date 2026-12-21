@@ -52,7 +52,7 @@
     <value>The argument '{0}' on '@{1}' at '{2}' in schema '{3}' is not part of the connect specification.</value>
   </data>
   <data name="ConnectLink_InvalidTypeKind" xml:space="preserve">
-    <value>The connect specification type '{0}' in schema '{1}' must be of kind '{2}', but the schema declares it as kind '{3}'.</value>
+    <value>The type '{0}' that the connect specification uses in schema '{1}' must be of kind '{2}', but the schema declares it as kind '{3}'.</value>
   </data>
   <data name="ConnectLink_VersionNotSupported" xml:space="preserve">
     <value>The connect specification version '{0}' in schema '{1}' is not supported. Supported versions are v0.1 to v0.4.</value>

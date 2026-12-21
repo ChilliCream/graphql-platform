@@ -159,7 +159,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The connect specification type &apos;{0}&apos; in schema &apos;{1}&apos; must be of kind &apos;{2}&apos;, but the schema declares it as kind &apos;{3}&apos;.
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; that the connect specification uses in schema &apos;{1}&apos; must be of kind &apos;{2}&apos;, but the schema declares it as kind &apos;{3}&apos;.
         /// </summary>
         internal static string ConnectLink_InvalidTypeKind {
             get {

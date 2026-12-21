@@ -189,8 +189,8 @@ public sealed class ConnectLinkTests
         Assert.Equal((LogSeverity.Error, typeName), (entry.Severity, entry.Coordinate?.ToString()));
         Assert.Same(schema, entry.Schema);
         Assert.Equal(
-            $"The connect specification type '{typeName}' in schema 'users' must be of kind "
-            + $"'{expectedKind}', but the schema declares it as kind '{actualKind}'.",
+            $"The type '{typeName}' that the connect specification uses in schema 'users' must "
+            + $"be of kind '{expectedKind}', but the schema declares it as kind '{actualKind}'.",
             entry.Message);
     }
 
@@ -228,8 +228,8 @@ public sealed class ConnectLinkTests
         Assert.Equal((LogSeverity.Error, typeName), (entry.Severity, entry.Coordinate?.ToString()));
         Assert.Same(schema, entry.Schema);
         Assert.Equal(
-            $"The connect specification type '{typeName}' in schema 'users' must be of kind "
-            + $"'Scalar', but the schema declares it as kind '{actualKind}'.",
+            $"The type '{typeName}' that the connect specification uses in schema 'users' must "
+            + $"be of kind 'Scalar', but the schema declares it as kind '{actualKind}'.",
             entry.Message);
     }
 
@@ -263,8 +263,8 @@ public sealed class ConnectLinkTests
         Assert.Equal((LogSeverity.Error, "Batch"), (entry.Severity, entry.Coordinate?.ToString()));
         Assert.Same(schema, entry.Schema);
         Assert.Equal(
-            "The connect specification type 'Batch' in schema 'users' must be of kind "
-            + "'InputObject', but the schema declares it as kind 'Object'.",
+            "The type 'Batch' that the connect specification uses in schema 'users' must "
+            + "be of kind 'InputObject', but the schema declares it as kind 'Object'.",
             entry.Message);
     }
 
