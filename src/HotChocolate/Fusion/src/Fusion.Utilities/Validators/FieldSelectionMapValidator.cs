@@ -3,7 +3,7 @@ using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Language.Utilities;
 using HotChocolate.Types;
-using static HotChocolate.Fusion.FusionUtilitiesResources;
+using static HotChocolate.Fusion.Properties.FusionUtilitiesResources;
 using static HotChocolate.Fusion.WellKnownDirectiveNames;
 
 namespace HotChocolate.Fusion.Validators;
