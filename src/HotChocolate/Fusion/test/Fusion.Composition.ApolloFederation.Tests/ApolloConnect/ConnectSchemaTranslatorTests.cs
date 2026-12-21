@@ -1238,8 +1238,8 @@ public sealed class ConnectSchemaTranslatorTests
         var error = Assert.Single(errors);
         Assert.Equal("CONNECT_INVALID_CONNECTOR", error.Code);
         Assert.Equal(
-            $"The connect specification type '{typeName}' in schema 'users' must be of kind "
-            + $"'{expectedKind}', but the schema declares it as kind '{actualKind}'.",
+            $"The type '{typeName}' that the connect specification uses in schema 'users' must "
+            + $"be of kind '{expectedKind}', but the schema declares it as kind '{actualKind}'.",
             error.Message);
     }
 
