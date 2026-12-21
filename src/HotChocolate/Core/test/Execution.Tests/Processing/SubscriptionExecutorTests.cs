@@ -7,6 +7,90 @@ namespace HotChocolate.Execution.Processing;
 public class SubscriptionExecutorTests
 {
     [Fact]
+    public async Task ExecuteAsync_Should_ApplyErrorFilter_When_SubscribeResolverThrowsGraphQLException()
+    {
+        // arrange
+        var filterCalls = 0;
+        var executor = await new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType(d => d.Field("foo").Resolve("bar"))
+            .AddSubscriptionType(
+                d => d.Field("onMessage")
+                    .Type<StringType>()
+                    .Resolve(ctx => ctx.GetEventMessage<string>())
+                    .Subscribe(
+                        IEnumerable<string> (IResolverContext _)
+                            => throw new GraphQLException("The subscription was rejected.")))
+            .AddErrorFilter(
+                error =>
+                {
+                    filterCalls++;
+                    return error.WithCode("FILTERED");
+                })
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            "subscription { onMessage }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.ExpectOperationResult().MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The subscription was rejected.",
+                  "extensions": {
+                    "code": "FILTERED"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.Equal(1, filterCalls);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_ReturnEachError_When_SubscribeResolverThrowsAggregateError()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType(d => d.Field("foo").Resolve("bar"))
+            .AddSubscriptionType(
+                d => d.Field("onMessage")
+                    .Type<StringType>()
+                    .Resolve(ctx => ctx.GetEventMessage<string>())
+                    .Subscribe(
+                        IEnumerable<string> (IResolverContext _) => throw new GraphQLException(
+                            new AggregateError(
+                                ErrorBuilder.New().SetMessage("The first error.").Build(),
+                                ErrorBuilder.New().SetMessage("The second error.").Build()))))
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            "subscription { onMessage }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.ExpectOperationResult().MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The first error."
+                },
+                {
+                  "message": "The second error."
+                }
+              ]
+            }
+            """);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_Should_ReturnErrorWithoutPath_When_SubscribeResolverReportsError()
     {
         // arrange
