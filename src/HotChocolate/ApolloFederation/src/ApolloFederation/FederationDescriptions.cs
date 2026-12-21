@@ -1,6 +1,6 @@
-namespace HotChocolate.ApolloFederation.Properties;
+namespace HotChocolate.ApolloFederation;
 
-internal sealed partial class FederationResources
+internal static class FederationDescriptions
 {
     public const string ProvidesDirective_Description =
         "Used to annotate the expected returned fieldset from a field on a base type "
