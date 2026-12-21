@@ -168,6 +168,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The generated router context field &apos;{0}&apos; in schema &apos;{1}&apos; conflicts with another field from &apos;{2}&apos;.
+        /// </summary>
+        internal static string ConnectLogEntryHelper_RouterContextCollision {
+            get {
+                return ResourceManager.GetString("ConnectLogEntryHelper_RouterContextCollision", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to An Apollo connector schema cannot author @batch on a field.
         /// </summary>
         internal static string ConnectSchemaTranslator_AuthoredBatchNotSupported {
@@ -281,15 +290,6 @@ namespace HotChocolate.Fusion.Properties {
         internal static string ConnectSchemaTranslator_RequiresNotFederationRequires {
             get {
                 return ResourceManager.GetString("ConnectSchemaTranslator_RequiresNotFederationRequires", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The generated router context field &apos;{0}&apos; in schema &apos;{1}&apos; conflicts with another field from &apos;{2}&apos;.
-        /// </summary>
-        internal static string RouterContextComposer_TranslatedFieldCollision {
-            get {
-                return ResourceManager.GetString("RouterContextComposer_TranslatedFieldCollision", resourceCulture);
             }
         }
 

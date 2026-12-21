@@ -54,6 +54,9 @@
   <data name="ConnectLink_VersionNotSupported" xml:space="preserve">
     <value>The connect specification version '{0}' in schema '{1}' is not supported. Supported versions are v0.1 to v0.4.</value>
   </data>
+  <data name="ConnectLogEntryHelper_RouterContextCollision" xml:space="preserve">
+    <value>The generated router context field '{0}' in schema '{1}' conflicts with another field from '{2}'.</value>
+  </data>
   <data name="ConnectSchemaTranslator_AuthoredBatchNotSupported" xml:space="preserve">
     <value>An Apollo connector schema cannot author @batch on a field.</value>
   </data>
@@ -92,9 +95,6 @@
   </data>
   <data name="ConnectSchemaTranslator_RequiresNotFederationRequires" xml:space="preserve">
     <value>The directive '@requires' on '{0}' is not the federation @requires, which the federation link of schema '{1}' names '@{2}'.</value>
-  </data>
-  <data name="RouterContextComposer_TranslatedFieldCollision" xml:space="preserve">
-    <value>The generated router context field '{0}' in schema '{1}' conflicts with another field from '{2}'.</value>
   </data>
   <data name="ConnectSchemaTranslator_SelectionRequired" xml:space="preserve">
     <value>An Apollo connector must specify a selection.</value>
