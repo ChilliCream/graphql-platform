@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// definition from one schema to another, and is incompatible with an already-external field
 /// definition.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-Override-Collision">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-Override-Collision">
 /// Specification
 /// </seealso>
 internal sealed class ExternalOverrideCollisionRule : IEventHandler<OutputFieldEvent>

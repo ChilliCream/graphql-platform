@@ -53,7 +53,7 @@ public interface ISortInputTypeDescriptor<T> : ISortInputTypeDescriptor
     ISortInputTypeDescriptor<T> BindFieldsExplicitly();
 
     /// <summary>
-    /// The sort type will will add
+    /// The sort type will add
     /// sorting fields for all compatible fields.
     /// </summary>
     ISortInputTypeDescriptor<T> BindFieldsImplicitly();

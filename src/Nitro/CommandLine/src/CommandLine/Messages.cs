@@ -24,6 +24,9 @@ internal static class Messages
 
     public static string SchemaFileDoesNotExist(string path) => $"Schema file '{path}' does not exist.";
 
+    public static string RouterContextFileDoesNotExist(string path)
+        => $"Router context file '{path}' does not exist.";
+
     public static string SchemaSettingsFileDoesNotExist(string path) => $"Schema settings file '{path}' does not exist.";
 
     public static string SourceSchemaSettingsNameInvalid(string path)

@@ -5,7 +5,7 @@ using HotChocolate.Language;
 namespace HotChocolate.Execution.Caching;
 
 /// <summary>
-/// Caches normalized operation documents keyed by the operation id so that the
+/// Caches normalized operation documents keyed by the operation ID so that the
 /// <see cref="Pipeline.OperationDocumentNormalizer"/> does not have to re-inline
 /// fragments for an operation that has already been normalized.
 /// </summary>

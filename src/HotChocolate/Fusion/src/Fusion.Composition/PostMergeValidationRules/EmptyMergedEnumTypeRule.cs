@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// <c>@inaccessible</c> are not included in the merged enum type. An enum type with no values is
 /// considered empty and invalid.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Empty-Merged-Enum-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Empty-Merged-Enum-Type">
 /// Specification
 /// </seealso>
 internal sealed class EmptyMergedEnumTypeRule : IEventHandler<EnumTypeEvent>

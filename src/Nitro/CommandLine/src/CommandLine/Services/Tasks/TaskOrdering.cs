@@ -6,18 +6,18 @@ namespace ChilliCream.Nitro.CommandLine.Services.Tasks;
 internal enum TaskOrdering
 {
     /// <summary>
-    /// Priority ascending, then created_at ascending, then id ascending. The
+    /// Priority ascending, then <c>created_at</c> ascending, then <c>id</c> ascending. The
     /// default for list and search.
     /// </summary>
     PriorityCreatedId,
 
     /// <summary>
-    /// updated_at ascending, then id ascending. Used by stale.
+    /// <c>updated_at</c> ascending, then <c>id</c> ascending. Used by stale.
     /// </summary>
     UpdatedAtAscending,
 
     /// <summary>
-    /// Priority 0 or 1 first, then created_at ascending, then id ascending.
+    /// Priority 0 or 1 first, then <c>created_at</c> ascending, then <c>id</c> ascending.
     /// Used by ready.
     /// </summary>
     ReadyPick

@@ -92,6 +92,37 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_ProvideFields_When_ListFieldUsesRootList()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    users: [User!]! @http(route: "https://crm.example.com/users", selection: "[{ id name }]")
+                }
+
+                type User {
+                    id: ID!
+                    name: String
+                    email: String
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var schema = Assert.Single(result.Value);
+        Assert.Equal("[User!]!", schema.QueryType!.Fields["users"].Type.ToString());
+        var user = Assert.IsType<MutableObjectTypeDefinition>(schema.Types["User"]);
+        Assert.Equal(["id", "name"], user.Fields.AsEnumerable().Select(f => f.Name));
+    }
+
+    [Fact]
     public void Split_Should_RecordKindAndOrigin_When_FieldHasRepeatedConnectors()
     {
         // arrange
@@ -1315,6 +1346,288 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_KeepObjectExtensions_When_TypesAreOnlyExtended()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                extend type Query {
+                    productById(id: ID!): Product
+                        @lookup
+                        @http(route: "/products/{$args.id}", selection: "{ id weight }")
+                }
+
+                extend type Product {
+                    id: ID!
+                    weight: Int
+                    tags: [String]
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Query_productById_0
+
+            type Product @key(fields: "id") {
+              id: ID!
+              weight: Int
+            }
+
+            type Query {
+              productById(id: ID!): Product
+                @lookup
+                @http(route: "/products/{$args.id}", selection: "{ id weight }")
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Split_Should_KeepInterfaceAndUnionExtensions_When_TypesAreOnlyExtended()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    node(id: ID!): Node
+                        @http(route: "/nodes/{$args.id}", selection: "{ id }")
+                    search: [SearchResult]
+                        @http(route: "/search", selection: "[{ id }]")
+                }
+
+                extend interface Node {
+                    id: ID!
+                }
+
+                type Product implements Node {
+                    id: ID!
+                }
+
+                extend union SearchResult = Product
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Query_node_0
+
+            interface Node {
+              id: ID!
+            }
+
+            type Product implements Node {
+              id: ID! @shareable
+            }
+
+            type Query {
+              node(id: ID!): Node @http(route: "/nodes/{$args.id}", selection: "{ id }")
+            }
+            """,
+            """
+            # crm_Query_search_0
+
+            type Product {
+              id: ID! @shareable
+            }
+
+            type Query {
+              search: [SearchResult] @http(route: "/search", selection: "[{ id }]")
+            }
+
+            union SearchResult = Product
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Split_Should_KeepEnumInputAndScalarExtensions_When_TypesAreOnlyExtended()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    products(filter: ProductFilter, sort: Sort): [Product]
+                        @http(route: "/products", selection: "[{ id sku }]")
+                }
+
+                type Product {
+                    id: ID!
+                    sku: Sku
+                }
+
+                extend input ProductFilter {
+                    name: String
+                }
+
+                extend enum Sort {
+                    NAME
+                }
+
+                extend scalar Sku @specifiedBy(url: "https://example.com/sku")
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Query_products_0
+
+            type Product {
+              id: ID!
+              sku: Sku
+            }
+
+            input ProductFilter {
+              name: String
+            }
+
+            type Query {
+              products(filter: ProductFilter, sort: Sort): [Product]
+                @http(route: "/products", selection: "[{ id sku }]")
+            }
+
+            scalar Sku @specifiedBy(url: "https://example.com/sku")
+
+            enum Sort {
+              NAME
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_ExposeExtendedType_When_ConnectorSchemaExtendsType()
+    {
+        // arrange
+        var source = new SourceSchemaText(
+            "users",
+            // lang=graphql
+            """
+            type Query {
+                product(id: ID!): Product
+                    @http(route: "https://example.com/p/{$args.id}", selection: "{ id weight }")
+            }
+
+            extend type Product {
+                id: ID!
+                weight: Int
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([source]);
+
+        // assert
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, log.Select(e => e.Message)));
+        var field = result.Value.QueryType!.Fields["product"];
+        Assert.Equal("Product", Assert.IsType<MutableObjectTypeDefinition>(field.Type).Name);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("schema { query: Query }")]
+    public void Split_Should_KeepSchemaDirectives_When_SchemaIsExtended(string schemaDefinition)
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                $$"""
+                {{schemaDefinition}}
+
+                extend schema @httpSource(name: "crm", baseUrl: "https://crm.example.com")
+
+                type Query {
+                    productById(id: ID!): Product
+                        @lookup
+                        @http(source: "crm", route: "/products/{$args.id}", selection: "{ id }")
+                }
+
+                type Product {
+                    id: ID!
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var generated = Assert.Single(result.Value);
+        Assert.Equal("crm_Query_productById_0", generated.Name);
+        Assert.True(generated.Directives.ContainsName("httpSource"));
+    }
+
+    [Fact]
+    public void Split_Should_KeepSchemaDirectives_When_SchemaHasNoRootType()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateSchemaWithoutRootType());
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var generated = Assert.Single(result.Value);
+        Assert.Equal("crm_User_orders_0", generated.Name);
+        Assert.True(generated.Directives.ContainsName("httpSource"));
+    }
+
+    [Fact]
+    public void Compose_Should_DeclareHttpSource_When_SchemaHasNoRootType()
+    {
+        // arrange
+        var users = new SourceSchemaText(
+            "users",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(
+            [CreateSchemaWithoutRootType(), users]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Directives.ContainsName("fusion__http_source"));
+    }
+
+    [Fact]
     public void Split_Should_SkipConnector_When_SelectionProvidesNoField()
     {
         // arrange
@@ -1485,6 +1798,62 @@ public sealed class ConnectorSchemaSplitterTests
                 @provides(fields: "id address { city }")
             }
             """");
+    }
+
+    [Fact]
+    public void Split_Should_ProvideElementFields_When_SelectionIsRootList()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            CreateSelectionSchema("friends", "[User!]!", "[{ id name }]"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "crm_User_friends_0")).MatchInlineSnapshot(
+            """"
+            # crm_User_friends_0
+
+            type Query {
+              fusion__lookup_userByKey(key: ID! @is(field: "key")): User @internal @lookup
+            }
+
+            type User @key(fields: "key") {
+              key: ID! @shareable
+              id: ID! @external
+              name: String @external
+              friends: [User!]!
+                @http(
+                  route: "https://crm.example.com/users/{$args.key}"
+                  selection: """
+                  [{ id name }]
+                  """
+                )
+                @provides(fields: "id name")
+            }
+            """");
+    }
+
+    [Fact]
+    public void Split_Should_KeepProvidedFields_When_SelectionReadsQuotedKeys()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            CreateSelectionSchema(
+                "self",
+                "User",
+                "{ id: 'user-id' address: 'home-address'.{ city: 'city-name' } }"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var user = Assert.IsType<MutableObjectTypeDefinition>(
+            result.Value.Single(s => s.Name == "crm_User_self_0").Types["User"]);
+        Assert.Equal("id address { city }", GetProvides(user.Fields["self"]));
     }
 
     [Fact]
@@ -1918,6 +2287,28 @@ public sealed class ConnectorSchemaSplitterTests
             + "must specify a string value for the 'field' argument.",
             error.Message);
     }
+
+    private static SourceSchemaText CreateSchemaWithoutRootType()
+        => new(
+            "crm",
+            // lang=graphql
+            """
+            extend schema @httpSource(name: "crm", baseUrl: "https://crm.example.com")
+
+            type User @key(fields: "id") {
+                id: ID!
+                orders(userId: ID! @require(field: "id")): [Order]
+                    @http(
+                        source: "crm"
+                        route: "/users/{$args.userId}/orders"
+                        selection: "items[{ id }]"
+                    )
+            }
+
+            type Order {
+                id: ID!
+            }
+            """);
 
     private static SourceSchemaText CreateLookupSchema(
         string internalDirective = "",

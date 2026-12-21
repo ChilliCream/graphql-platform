@@ -18,12 +18,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="NatsPubSubExtensions_AddNatsSubscriptions_PrefixInvalid" xml:space="preserve">
-    <value>Prefix can only contain letters and numbers.</value>
-  </data>
-  <data name="NatsPubSub_NatsPubSub_PrefixCannotBeNull" xml:space="preserve">
-    <value>Value cannot be null or whitespace.</value>
-  </data>
   <data name="Session_Dispose_UnsubscribedFromNats" xml:space="preserve">
     <value>Unsubscribed from NATS.</value>
   </data>

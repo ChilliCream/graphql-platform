@@ -9,7 +9,7 @@ namespace HotChocolate.Fusion.Configuration;
 public static class FusionSetupUtilities
 {
     /// <summary>
-    /// Gets the max supported fusion version.
+    /// Gets the max supported Fusion version.
     /// </summary>
     public static Version Version { get; } = new(2, 0, 0, 0);
 

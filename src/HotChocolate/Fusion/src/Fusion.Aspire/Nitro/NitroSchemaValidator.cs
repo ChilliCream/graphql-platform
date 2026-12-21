@@ -58,7 +58,7 @@ internal sealed class NitroSchemaValidator(
             if (string.IsNullOrWhiteSpace(requestId))
             {
                 return Unavailable(
-                    "Nitro returned no validation request id.",
+                    "Nitro returned no validation request ID.",
                     schemaHash);
             }
 
