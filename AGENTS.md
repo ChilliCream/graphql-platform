@@ -165,6 +165,14 @@ Example: `src/HotChocolate/Fusion/src/Fusion.Execution/Execution/ThrowHelper.cs`
 Create GraphQL errors through the `ErrorHelper` class of the project you are editing instead of inlining `ErrorBuilder` calls. Each project keeps its own, which centralizes error messages.
 Example: `src/HotChocolate/AspNetCore/src/AspNetCore.Pipeline/Utilities/ErrorHelper.cs`
 
+#### Resource strings
+
+Put the text of every message in a `.resx` file of the project you are editing, and read it through the resource class generated for that file. A project without a `.resx` file adds one for its first message. This covers exception messages, GraphQL error messages, and validation and diagnostic messages, such as composition log entries, in every product project. Test code is exempt.
+
+- Pass data, such as names, paths, and counts, through numbered placeholders (`{0}`). Do not assemble a message from sentence fragments in code: give each wording its own resource string.
+- Attribute arguments, such as `[GraphQLDescription]`, must be compile-time constants and stay in code.
+- The rule covers messages you add or reword.
+
 #### Error messages
 
 Quote with single quotes in error messages, never with double quotes or backticks, including around code and commands: `Run 'nitro login' first.`
