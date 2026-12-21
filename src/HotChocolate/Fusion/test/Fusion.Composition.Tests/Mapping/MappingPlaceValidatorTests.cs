@@ -142,6 +142,119 @@ public sealed class MappingPlaceValidatorTests
     }
 
     [Theory]
+    [InlineData(
+        "{ 'b': id }",
+        "'b' is not allowed in '@is' ('A', 'Query.field', 1:3): "
+        + "a lookup map cannot use quoted keys.")]
+    [InlineData(
+        "'postal-code'",
+        "'postal-code' is not allowed in '@is' ('A', 'Query.field', 1:1): "
+        + "a lookup map cannot use quoted keys.")]
+    public void Validate_Should_RejectQuotedKey_When_PlaceIsLookup(string text, string message)
+    {
+        // arrange
+        var validator = CreateValidator(MappingPlace.Is, "@is", out var log);
+
+        // act
+        var valid = validator.Validate(text, template: false);
+
+        // assert
+        Assert.False(valid);
+        Assert.True(validator.UsesExtendedSyntax);
+        Assert.Equal([message], log.Select(e => e.Message));
+    }
+
+    [Theory]
+    [InlineData(
+        "{ 'b': id }",
+        "'b' is not allowed in '@require' ('A', 'Query.field', 1:3): "
+        + "a requirement cannot use quoted keys.")]
+    [InlineData(
+        "address.'postal-code'",
+        "'postal-code' is not allowed in '@require' ('A', 'Query.field', 1:9): "
+        + "a requirement cannot use quoted keys.")]
+    public void Validate_Should_RejectQuotedKey_When_PlaceIsRequirement(string text, string message)
+    {
+        // arrange
+        var validator = CreateValidator(MappingPlace.Require, "@require", out var log);
+
+        // act
+        var valid = validator.Validate(text, template: false);
+
+        // assert
+        Assert.False(valid);
+        Assert.True(validator.UsesExtendedSyntax);
+        Assert.Equal([message], log.Select(e => e.Message));
+    }
+
+    [Theory]
+    [InlineData("{ 'sold-to': $args.soldTo }", null)]
+    [InlineData("{ order: { 'sold-to': $args.soldTo } }", null)]
+    [InlineData(
+        "{ soldTo: $args.'sold-to' }",
+        "'sold-to' is not allowed in 'body' ('A', 'Query.field', 1:17): "
+        + "a request mapping can quote only output keys.")]
+    public void Validate_Should_AllowOnlyQuotedOutputKeys_When_PlaceIsRequest(string text, string? message)
+    {
+        // arrange
+        var validator = CreateValidator(MappingPlace.Request, "body", out var log);
+
+        // act
+        var valid = validator.Validate(text, template: false);
+
+        // assert
+        Assert.Equal(message is null, valid);
+        Assert.Equal(message is null ? [] : [message], log.Select(e => e.Message));
+    }
+
+    [Theory]
+    [InlineData("{ soldTo: 'sold-to' }")]
+    [InlineData("{ 'sold-to': soldTo }")]
+    [InlineData("address.'postal-code'")]
+    [InlineData("'@odata.count'")]
+    [InlineData("$response.headers.'x-request-id'->first()")]
+    public void Validate_Should_AllowQuotedKeys_When_PlaceIsResponse(string text)
+    {
+        // arrange
+        var validator = CreateValidator(MappingPlace.Response, "selection", out var log);
+
+        // act
+        var valid = validator.Validate(text, template: false);
+
+        // assert
+        Assert.True(valid);
+        Assert.Empty(log);
+    }
+
+    [Theory]
+    [InlineData("@is", "{ 'id': id }")]
+    [InlineData("@is", "'id'")]
+    [InlineData("@require", "{ 'id': id }")]
+    [InlineData("@require", "'id'")]
+    public void Compose_Should_RejectQuotedKey_When_GraphQLSchemaUsesItInLookupOrRequirement(
+        string directive,
+        string mapping)
+    {
+        // arrange
+        var schema = new SourceSchemaText("A", $$"""
+            type Query {
+                product(id: ID! {{directive}}(field: "{{mapping}}")): Product @lookup
+            }
+
+            type Product {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal("MAPPING_CONSTRUCT_NOT_ALLOWED", Assert.Single(log).Code);
+    }
+
+    [Theory]
     [InlineData("id\n?? fallback\n?? other", 2, 1, 3, 1)]
     [InlineData("{ id: $(\"??\") ?? fallback }\r\n?? other", 1, 15, 2, 1)]
     public void Validate_Should_ReportEachCoalescingOperator_AtItsPosition(

@@ -18,6 +18,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="ArgumentOperandMustStartWithParameter" xml:space="preserve">
+    <value>An operand of a function call argument must start with a lambda parameter or '$'.</value>
+  </data>
   <data name="ArgumentsNotAllowedOnObjectFieldWithValue" xml:space="preserve">
     <value>Arguments are not allowed on an object field that selects an explicit value.</value>
   </data>
@@ -56,6 +59,9 @@
   </data>
   <data name="MaxAllowedTokensExceeded" xml:space="preserve">
     <value>Source text contains more than {0} tokens. Parsing aborted.</value>
+  </data>
+  <data name="QuotedKeyCannotBeEmpty" xml:space="preserve">
+    <value>A quoted key cannot be empty.</value>
   </data>
   <data name="SourceTextCannotBeEmpty" xml:space="preserve">
     <value>The source text cannot be empty.</value>
