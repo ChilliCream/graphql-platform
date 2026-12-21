@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// invisible to the gateway, defeating its purpose as the primary entry point for queries and
 /// lookups.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Query-Root-Type-Inaccessible">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Query-Root-Type-Inaccessible">
 /// Specification
 /// </seealso>
 internal sealed class QueryRootTypeInaccessibleRule : IEventHandler<SchemaEvent>

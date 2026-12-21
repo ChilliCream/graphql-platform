@@ -18,7 +18,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// object type in another schema omits that field, an error is raised.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Interface-Field-No-Implementation">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Interface-Field-No-Implementation">
 /// Specification
 /// </seealso>
 internal sealed class InterfaceFieldNoImplementationRule : IEventHandler<ObjectTypeEvent>

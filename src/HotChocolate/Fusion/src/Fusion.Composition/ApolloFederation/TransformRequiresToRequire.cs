@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion.ApolloFederation;
 
 /// <summary>
 /// Transforms <c>@requires</c> directives into <c>@require</c> field arguments
-/// per the Composite Schema specification.
+/// per the GraphQL Federation specification.
 /// </summary>
 /// <remarks>
 /// <para>

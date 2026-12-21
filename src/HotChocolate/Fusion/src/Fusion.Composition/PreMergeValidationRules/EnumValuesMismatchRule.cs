@@ -31,7 +31,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// Apollo Federation connector source schema is part of the composition, otherwise Strict.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Enum-Values-Mismatch">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Enum-Values-Mismatch">
 /// Specification
 /// </seealso>
 internal sealed class EnumValuesMismatchRule(EnumValuesMergeBehavior enumValuesMergeBehavior)
