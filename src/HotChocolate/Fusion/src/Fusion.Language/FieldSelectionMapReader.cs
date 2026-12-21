@@ -218,8 +218,15 @@ internal ref struct FieldSelectionMapReader
             }
             else
             {
-                ReadStringValueToken();
+                ReadStringValueToken(CharConstants.Quote);
             }
+
+            return true;
+        }
+
+        if (code.IsSingleQuote())
+        {
+            ReadStringValueToken(CharConstants.SingleQuote);
 
             return true;
         }
@@ -316,6 +323,11 @@ internal ref struct FieldSelectionMapReader
                 return TokenKind.BlockStringValue;
             }
 
+            return TokenKind.StringValue;
+        }
+
+        if (code.IsSingleQuote())
+        {
             return TokenKind.StringValue;
         }
 
@@ -560,9 +572,9 @@ internal ref struct FieldSelectionMapReader
     }
 
     /// <summary>
-    /// Reads string value tokens.
+    /// Reads string value tokens delimited by <paramref name="quote"/>.
     /// </summary>
-    private void ReadStringValueToken()
+    private void ReadStringValueToken(char quote)
     {
         var start = Position;
 
@@ -570,19 +582,21 @@ internal ref struct FieldSelectionMapReader
         {
             var code = _sourceText[Position];
 
+            if (code == quote)
+            {
+                TokenKind = TokenKind.StringValue;
+                Start = start;
+                End = Position + 1;
+                Value = _sourceText[(start + 1)..Position];
+                Position = End;
+                return;
+            }
+
             switch (code)
             {
                 case CharConstants.LineFeed:
                 case CharConstants.Return:
                     throw new FieldSelectionMapSyntaxException(this, UnterminatedString);
-
-                case CharConstants.Quote:
-                    TokenKind = TokenKind.StringValue;
-                    Start = start;
-                    End = Position + 1;
-                    Value = _sourceText[(start + 1)..Position];
-                    Position = End;
-                    return;
 
                 case CharConstants.Backslash:
                     if (Position + 1 >= _length)
@@ -593,7 +607,8 @@ internal ref struct FieldSelectionMapReader
 
                     code = _sourceText[++Position];
 
-                    if (!code.IsValidEscapeCharacter())
+                    if (!code.IsValidEscapeCharacter()
+                        && !(quote == CharConstants.SingleQuote && code.IsSingleQuote()))
                     {
                         throw new FieldSelectionMapSyntaxException(
                             this,

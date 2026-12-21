@@ -60,6 +60,15 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to An operand of a function call argument must start with a lambda parameter or &apos;$&apos;..
+        /// </summary>
+        internal static string ArgumentOperandMustStartWithParameter {
+            get {
+                return ResourceManager.GetString("ArgumentOperandMustStartWithParameter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Arguments are not allowed on an object field that selects an explicit value..
         /// </summary>
         internal static string ArgumentsNotAllowedOnObjectFieldWithValue {
@@ -173,6 +182,15 @@ namespace HotChocolate.Fusion.Language.Properties {
         internal static string MaxAllowedTokensExceeded {
             get {
                 return ResourceManager.GetString("MaxAllowedTokensExceeded", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A quoted key cannot be empty..
+        /// </summary>
+        internal static string QuotedKeyCannotBeEmpty {
+            get {
+                return ResourceManager.GetString("QuotedKeyCannotBeEmpty", resourceCulture);
             }
         }
         

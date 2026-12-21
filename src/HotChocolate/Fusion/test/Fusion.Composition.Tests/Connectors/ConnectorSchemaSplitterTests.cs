@@ -1770,6 +1770,26 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_KeepProvidedFields_When_SelectionReadsQuotedKeys()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            CreateSelectionSchema(
+                "self",
+                "User",
+                "{ id: 'user-id' address: 'home-address'.{ city: 'city-name' } }"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var user = Assert.IsType<MutableObjectTypeDefinition>(
+            result.Value.Single(s => s.Name == "crm_User_self_0").Types["User"]);
+        Assert.Equal("id address { city }", GetProvides(user.Fields["self"]));
+    }
+
+    [Fact]
     public void Split_Should_ProvideFieldsOfPossibleTypes_When_ConnectorReturnsAbstractType()
     {
         // arrange
