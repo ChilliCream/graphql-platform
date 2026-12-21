@@ -141,9 +141,8 @@ internal sealed class ConnectApplicationReader
                 batch,
                 errors,
                 selection,
-                entity.GetValueOrDefault(),
-                isSuccess,
-                entity.HasValue)
+                entity,
+                isSuccess)
             : null;
     }
 

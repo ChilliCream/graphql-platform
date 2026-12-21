@@ -152,7 +152,7 @@ internal sealed class ConnectSchemaTranslator(
 
         var typeLevel = connector.Coordinate.MemberName is null;
         if (typeLevel
-            && ((connector.EntitySpecified && !connector.Entity) || connector.Http is null))
+            && (connector.Entity == false || connector.Http is null))
         {
             log.Write(
                 ConnectLogEntryHelper.InvalidTypeLevelConnector(connector.Coordinate, schema));
@@ -180,7 +180,7 @@ internal sealed class ConnectSchemaTranslator(
             return;
         }
 
-        if (!typeLevel && connector.Entity && ReferenceEquals(parent, schema.QueryType))
+        if (!typeLevel && connector.Entity == true && ReferenceEquals(parent, schema.QueryType))
         {
             AddEntityLookup(field, selection);
         }
