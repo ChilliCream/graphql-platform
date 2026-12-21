@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Connectors;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Extensions;
 using HotChocolate.Fusion.Language;
@@ -8,6 +9,7 @@ using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Results;
+using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
 using HotChocolate.Logging;
 using HotChocolate.Types;
@@ -40,6 +42,11 @@ internal sealed partial class SourceSchemaPreprocessor(
 
         SourceExternalFieldMetadata.CaptureMarker(schema);
 
+        if (ConnectorSchemaDetector.IsConnectorSchema(schema))
+        {
+            StampHttpConnectorKind.Apply(schema);
+        }
+
         var isFederationSchema = isApolloFederationV1
             || (FederationSchemaTransformer.IsFederationSchema(schema)
                 && FederationSchemaAnalyzer.Validate(schema, _log));
@@ -48,13 +55,14 @@ internal sealed partial class SourceSchemaPreprocessor(
         {
             SourceExternalFieldMetadata.Capture(schema);
             TransformAuthDirectivesToFusion.Apply(schema);
-            RemoveFederationInfrastructure.Apply(schema);
+            var contextVocabulary = TransformFromContextToRequire.ResolveVocabulary(schema);
+            RemoveFederationInfrastructure.Apply(schema, contextVocabulary);
             GenerateLookupFields.Apply(schema);
             RewriteKeyDirectives.Apply(schema);
             MarkKeyFieldsShareable.Apply(schema, schemas);
             SynthesizeImplementDirectives.Apply(schema, schemas);
             TransformRequiresToRequire.Apply(schema);
-            TransformFromContextToRequire.Apply(schema);
+            TransformFromContextToRequire.Apply(schema, contextVocabulary);
             GenerateNodeLookup.Apply(schema);
             StampConnectorKind.Apply(schema);
         }
@@ -567,7 +575,16 @@ internal sealed partial class SourceSchemaPreprocessor(
 
             try
             {
-                foreach (var valueSelectionGroup in lookupFieldDefinition.GetValueSelectionGroups())
+                var valueSelectionGroups = lookupFieldDefinition.GetValueSelectionGroups();
+
+                if (valueSelectionGroups.Any(group =>
+                    group.Exists(selection => !FieldSelectionMapBaseSyntaxValidator.Instance.IsBaseSyntax(selection))))
+                {
+                    // Validated later.
+                    continue;
+                }
+
+                foreach (var valueSelectionGroup in valueSelectionGroups)
                 {
                     var keyFields = lookupFieldDefinition.GetKeyFields(valueSelectionGroup, schema);
 

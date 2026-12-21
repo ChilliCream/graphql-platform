@@ -25,14 +25,11 @@
       PublicKeyToken=b77a5c561934e089
     </value>
   </resheader>
-  <data name="FilterField_FilterField_TypeUnknown" xml:space="preserve">
-    <value>Unable to resolve the field runtime type for `{0}.{1}`.</value>
-  </data>
   <data name="FilterConventionDescriptor_MustInheritFromFilterInputType" xml:space="preserve">
-    <value>The filter type must inherit from `FilterInputType`.</value>
+    <value>The filter type must inherit from 'FilterInputType'.</value>
   </data>
   <data name="FilterConventionDescriptor_MustImplementIFilterProvider" xml:space="preserve">
-    <value>A filter provider has to implement `IFilterProvider`.</value>
+    <value>A filter provider has to implement 'IFilterProvider'.</value>
   </data>
   <data name="FilterConvention_NoConfigurationSpecified" xml:space="preserve">
     <value>No configuration was specified.</value>
@@ -40,38 +37,26 @@
   <data name="FilterProvider_NoConfigurationSpecified" xml:space="preserve">
     <value>No configuration was specified.</value>
   </data>
-  <data name="FilterConvention_UnknownType" xml:space="preserve">
-    <value>The type {0} is unknown</value>
-  </data>
-  <data name="FilterInputTypeDescriptor_Operation_OnlyMethods" xml:space="preserve">
-    <value>Only method are allowed for filter operations.</value>
-  </data>
   <data name="FilterInputTypeDescriptor_Field_OnlyProperties" xml:space="preserve">
     <value>Only properties are supported as fields.</value>
   </data>
   <data name="FilterObjectFieldDescriptorExtensions_UseFiltering_CannotHandleType" xml:space="preserve">
     <value>Cannot handle the specified filter type.</value>
   </data>
-  <data name="SortField_SortField_TypeUnknown" xml:space="preserve">
-    <value>Unable to resolve the field runtime type for `{0}.{1}`.</value>
-  </data>
   <data name="Sorting_TypeOfInvalidFormat" xml:space="preserve">
-    <value>Unable to resolve sorting type. {0} is of invalid format.</value>
+    <value>Unable to resolve sorting type. '{0}' is of invalid format.</value>
   </data>
   <data name="SortConventionDescriptor_MustInheritFromSortInputOrEnumType" xml:space="preserve">
-    <value>The sorting type must inherit from `SortInputType` or `SortEnumType`.</value>
+    <value>The sorting type must inherit from 'SortInputType' or 'SortEnumType'.</value>
   </data>
   <data name="SortConventionDescriptor_MustImplementISortProvider" xml:space="preserve">
-    <value>A sorting provider has to implement `ISortProvider`.</value>
+    <value>A sorting provider has to implement 'ISortProvider'.</value>
   </data>
   <data name="SortConvention_NoConfigurationSpecified" xml:space="preserve">
     <value>No configuration was specified.</value>
   </data>
   <data name="SortProvider_NoConfigurationSpecified" xml:space="preserve">
     <value>No configuration was specified.</value>
-  </data>
-  <data name="SortConvention_UnknownType" xml:space="preserve">
-    <value>The type {0} is unknown</value>
   </data>
   <data name="SortInputTypeDescriptor_Field_OnlyProperties" xml:space="preserve">
     <value>Only properties are supported as fields.</value>
@@ -83,7 +68,7 @@
     <value>Lists are not supported by sorting!</value>
   </data>
   <data name="SortingEnumType_Cannot_ParseLiteral" xml:space="preserve">
-    <value>{0} cannot parse the given literal of type `{1}`.</value>
+    <value>'{0}' cannot parse the given literal of type '{1}'.</value>
   </data>
   <data name="SortInvocation_Cannot_SortOnFields" xml:space="preserve">
     <value>Sorting on fields with no operation is not supported</value>
@@ -95,91 +80,88 @@
     <value>Filtering could not convert value into desired format.</value>
   </data>
   <data name="FilterObjectFieldDescriptorExtensions_CannotInfer" xml:space="preserve">
-    <value>The filter type cannot be inferred from `System.Object`.</value>
+    <value>The filter type cannot be inferred from 'System.Object'.</value>
   </data>
   <data name="FilterDescriptorContextExtensions_NoConvention" xml:space="preserve">
-    <value>No filter convention found for scope `{0}`. Register a convention with `AddConvention&lt;IFilterConvention, TYourConvention&gt;("{0}")` on the schema builder.</value>
+    <value>No filter convention found for scope '{0}'. Register a convention with 'AddConvention&lt;IFilterConvention, TYourConvention&gt;("{0}")' on the schema builder.</value>
   </data>
   <data name="FilterDescriptorContextExtensions_NoConvention_Default" xml:space="preserve">
-    <value>No default filter convention found. Call `AddFiltering()` on the schema builder.</value>
+    <value>No default filter convention found. Call 'AddFiltering()' on the schema builder.</value>
   </data>
   <data name="SortProvider_NoFieldHandlersConfigured" xml:space="preserve">
-    <value>The sort provider `{0}` does not specify and field handler.</value>
+    <value>The sort provider '{0}' does not specify a field handler.</value>
   </data>
   <data name="SortProvider_NoOperationHandlersConfigured" xml:space="preserve">
-    <value>The sort provider `{0}` does not specify and operation handler.</value>
+    <value>The sort provider '{0}' does not specify an operation handler.</value>
   </data>
   <data name="SortDescriptorContextExtensions_NoConvention" xml:space="preserve">
-    <value>No sorting convention found for scope `{0}`. Register a convention with `AddConvention&lt;ISortConvention, TYourConvention&gt;("{0}")` on the schema builder.</value>
+    <value>No sorting convention found for scope '{0}'. Register a convention with 'AddConvention&lt;ISortConvention, TYourConvention&gt;("{0}")' on the schema builder.</value>
   </data>
   <data name="SortDescriptorContextExtensions_NoConvention_Default" xml:space="preserve">
-    <value>No default sorting convention found. Call `AddSorting()` on the schema builder.</value>
+    <value>No default sorting convention found. Call 'AddSorting()' on the schema builder.</value>
   </data>
   <data name="SortInterceptor_NoFieldHandlerFoundForField" xml:space="preserve">
-    <value>For the field {0} of type {1} was no field handler found.</value>
+    <value>For the field '{0}' of type '{1}' was no field handler found.</value>
   </data>
   <data name="SortInterceptor_NoOperationHandlerFoundForValue" xml:space="preserve">
-    <value>For the value {0} of type {1} was no operation handler found.</value>
+    <value>For the value '{0}' of type '{1}' was no operation handler found.</value>
   </data>
   <data name="SortConvention_NoProviderFound" xml:space="preserve">
-    <value>There is no provider defined for the sorting convention `{0}`.</value>
+    <value>There is no provider defined for the sorting convention '{0}'.</value>
   </data>
   <data name="SortConvention_TypeOfMemberIsUnknown" xml:space="preserve">
-    <value>The type of the member {0} of the declaring type {1} is unknown</value>
+    <value>The type of the member '{0}' of the declaring type '{1}' is unknown</value>
   </data>
   <data name="Sorting_SortingWasNotFound" xml:space="preserve">
     <value>Sorting was not found. Register sorting with [UseSorting] or descriptor.UseSorting().</value>
   </data>
   <data name="Sorting_TypeMismatch" xml:space="preserve">
-    <value>Sorting is expected to be of type {0}, but was of type {1}</value>
+    <value>Sorting is expected to be of type '{0}', but was of type '{1}'</value>
   </data>
   <data name="FilterConvention_NoProviderFound" xml:space="preserve">
-    <value>There is no provider defined for the filter convention `{0}`.</value>
+    <value>There is no provider defined for the filter convention '{0}'.</value>
   </data>
   <data name="FilterConvention_TypeOfMemberIsUnknown" xml:space="preserve">
-    <value>The type of the member {0} of the declaring type {1} is unknown</value>
+    <value>The type of the member '{0}' of the declaring type '{1}' is unknown</value>
   </data>
   <data name="FilterConvention_TypeIsUnknown" xml:space="preserve">
-    <value>The type {0} is unknown. No `FilterType` could be created</value>
+    <value>The type '{0}' is unknown. No 'FilterType' could be created</value>
   </data>
   <data name="SortConvention_OperationNameNotFound" xml:space="preserve">
-    <value>Operation with identifier {0} has no name defined. Add a name to the sort convention</value>
+    <value>Operation with identifier '{0}' has no name defined. Add a name to the sort convention</value>
   </data>
   <data name="SortObjectFieldDescriptorExtensions_CannotInfer" xml:space="preserve">
-    <value>The sort type cannot be inferred from `System.Object`.</value>
+    <value>The sort type cannot be inferred from 'System.Object'.</value>
   </data>
   <data name="FilterConvention_OperationNameNotFound" xml:space="preserve">
-    <value>Operation with identifier {0} has no name defined. Add a name to the filter convention</value>
+    <value>Operation with identifier '{0}' has no name defined. Add a name to the filter convention</value>
   </data>
   <data name="FilterProvider_NoHandlersConfigured" xml:space="preserve">
-    <value>The filter provider `{0}` does not specify and field handler.</value>
+    <value>The filter provider '{0}' does not specify a field handler.</value>
   </data>
   <data name="Filtering_FilteringWasNotFound" xml:space="preserve">
     <value>Filtering was not found. Register filtering with [UseFiltering] or descriptor.UseFiltering().</value>
   </data>
   <data name="Filtering_TypeMismatch" xml:space="preserve">
-    <value>Filtering is expected to be of type {0}, but was of type {1}</value>
+    <value>Filtering is expected to be of type '{0}', but was of type '{1}'</value>
   </data>
   <data name="FilterInterceptor_NoHandlerFoundForField" xml:space="preserve">
-    <value>For the field {0} of type {1} was no handler found.</value>
+    <value>For the field '{0}' of type '{1}' was no handler found.</value>
   </data>
   <data name="FilterInterceptor_OperationHasNoTypeSpecified" xml:space="preserve">
-    <value>For the operation {0} of type {1} was no type specified found.</value>
+    <value>For the operation '{0}' of type '{1}' was no type specified.</value>
   </data>
   <data name="ErrorHelper_CreateNonNullError" xml:space="preserve">
-    <value>The provided value for filter `{0}` of type {1} is invalid. Null values are not supported.</value>
+    <value>The provided value for filter '{0}' of type '{1}' is invalid. Null values are not supported.</value>
   </data>
   <data name="FilterProvider_UnableToCreateFieldHandler" xml:space="preserve">
-    <value>Unable to create field handler for filter provider `{0}`.</value>
+    <value>Unable to create field handler for filter provider '{0}'.</value>
   </data>
   <data name="SortProvider_UnableToCreateFieldHandler" xml:space="preserve">
-    <value>Unable to create field handler for sort provider `{0}`.</value>
+    <value>Unable to create field handler for sort provider '{0}'.</value>
   </data>
   <data name="SortProvider_UnableToCreateOperationHandler" xml:space="preserve">
-    <value>Unable to create operation handler for sort provider `{0}`.</value>
-  </data>
-  <data name="SortEnumValue_ValueIsNull" xml:space="preserve">
-    <value>The inner value of enum value cannot be null or empty</value>
+    <value>Unable to create operation handler for sort provider '{0}'.</value>
   </data>
   <data name="SortVisitor_InvalidField" xml:space="preserve">
     <value>Sorting visitor encountered invalid field</value>
@@ -197,19 +179,19 @@
     <value>No configuration was specified.</value>
   </data>
   <data name="ProjectionProvider_UnableToCreateFieldHandler" xml:space="preserve">
-    <value>Unable to create field handler for projection provider `{0}`.</value>
+    <value>Unable to create field handler for projection provider '{0}'.</value>
   </data>
   <data name="ProjectionProvider_NoHandlersConfigured" xml:space="preserve">
-    <value>The projection convention `{0}` does not specify and field handler.</value>
+    <value>The projection convention '{0}' does not specify a field handler.</value>
   </data>
   <data name="ProjectionConvention_NoConfigurationSpecified" xml:space="preserve">
     <value>No configuration was specified.</value>
   </data>
   <data name="ProjectionConvention_NoProviderFound" xml:space="preserve">
-    <value>There is no provider defined for the projection convention `{0}`.</value>
+    <value>There is no provider defined for the projection convention '{0}'.</value>
   </data>
   <data name="ProjectionConventionDescriptor_MustImplementIProjectionProvider" xml:space="preserve">
-    <value>A projection provider has to implement `IProjectionProvider`.</value>
+    <value>A projection provider has to implement 'IProjectionProvider'.</value>
   </data>
   <data name="ProjectionProvider_CreateMoreThanOneError" xml:space="preserve">
     <value>Sequence contains more than one element.</value>
@@ -227,49 +209,55 @@
     <value>The Query.node field is in an invalid state. The context data was empty, but it is expected to contain at least one element</value>
   </data>
   <data name="ProjectionVisitor_NodeFieldWasNotFound" xml:space="preserve">
-    <value>Type {0} does not contain a valid node field. Only `items` and `nodes` are supported</value>
+    <value>Type '{0}' does not contain a valid node field. Only 'items' and 'nodes' are supported</value>
   </data>
   <data name="Projection_ProjectionWasNotFound" xml:space="preserve">
     <value>Projection was not found. Register projection with [UseProjection] or descriptor.UseProjection().</value>
   </data>
   <data name="Projection_TypeMismatch" xml:space="preserve">
-    <value>Projection is expected to be of type {0}, but was of type {1}</value>
+    <value>Projection is expected to be of type '{0}', but was of type '{1}'</value>
   </data>
   <data name="FilterConvention_ProviderHasToBeInitializedByConvention" xml:space="preserve">
-    <value>The filter provider {0} {1}was not initialized by a convention. It is only valid to register a provider over a FilterConvention</value>
+    <value>The filter provider '{0}' in scope '{1}' was not initialized by a convention. It is only valid to register a provider over a FilterConvention</value>
+  </data>
+  <data name="FilterConvention_ProviderHasToBeInitializedByConvention_Default" xml:space="preserve">
+    <value>The filter provider '{0}' was not initialized by a convention. It is only valid to register a provider over a FilterConvention</value>
   </data>
   <data name="SortConvention_ProviderHasToBeInitializedByConvention" xml:space="preserve">
-    <value>The sort provider {0} {1}was not initialized by a convention. It is only valid to register a provider over a SortConvention</value>
+    <value>The sort provider '{0}' in scope '{1}' was not initialized by a convention. It is only valid to register a provider over a SortConvention</value>
+  </data>
+  <data name="SortConvention_ProviderHasToBeInitializedByConvention_Default" xml:space="preserve">
+    <value>The sort provider '{0}' was not initialized by a convention. It is only valid to register a provider over a SortConvention</value>
   </data>
   <data name="UseProjection_CannotHandleType" xml:space="preserve">
     <value>Cannot handle the specified type.</value>
   </data>
   <data name="PagingProjectionOptimizer_NotAPagingField" xml:space="preserve">
-    <value>The paging projection optimizer was applied to a field that is not of IPageType. The problem encounter on {0}.{1} : {2}</value>
+    <value>The paging projection optimizer was applied to a field that is not of IPageType. The problem was encountered on '{0}.{1} : {2}'</value>
   </data>
   <data name="Filtering_CouldNotParseValue" xml:space="preserve">
-    <value>The {0} could not parse the value of the filter. The value was {1}. The expected type was {2}. This error occurred on {3}.{4}: {5}</value>
+    <value>The '{0}' could not parse the value of the filter. The value was '{1}'. The expected type was '{2}'. This error occurred on '{3}.{4}: {5}'</value>
   </data>
   <data name="QueryableFiltering_MemberInvalid" xml:space="preserve">
-    <value>Filtering needs a member of type PropertyInfo or MethodInfo but received {0}! This error occurred on {1}.{2}: {3}</value>
+    <value>Filtering needs a member of type PropertyInfo or MethodInfo but received '{0}'! This error occurred on '{1}.{2}: {3}'</value>
   </data>
   <data name="QueryableFiltering_ExpressionParameterInvalid" xml:space="preserve">
-    <value>Filtering needs an expression with exactly one parameter of type {0}! This error occurred on {1}.{2}: {3}</value>
+    <value>Filtering needs an expression with exactly one parameter of type '{0}'! This error occurred on '{1}.{2}: {3}'</value>
   </data>
   <data name="QueryableFilterProvider_ExpressionParameterInvalid" xml:space="preserve">
-    <value>Filtering needs an expression with exactly one parameter of type {0}! Check the expression on field {1}.</value>
+    <value>Filtering needs an expression with exactly one parameter of type '{0}'! Check the expression on field '{1}'.</value>
   </data>
   <data name="QueryableFiltering_NoMemberDeclared" xml:space="preserve">
-    <value>Filtering needs a member of type PropertyInfo or MethodInfo no member was found! This error occurred on {0}.{1}: {2}</value>
+    <value>Filtering needs a member of type PropertyInfo or MethodInfo, but no member was found! This error occurred on '{0}.{1}: {2}'</value>
   </data>
   <data name="Filtering_QueryableCombinator_QueueEmpty" xml:space="preserve">
-    <value>QueryableCombinator {0} could not combine expressions. There were no expressions to combine.</value>
+    <value>QueryableCombinator '{0}' could not combine expressions. There were no expressions to combine.</value>
   </data>
   <data name="Filtering_QueryableCombinator_InvalidCombinator" xml:space="preserve">
-    <value>QueryableCombinator {0} could not combine expression. {1} is an invalid combinator</value>
+    <value>QueryableCombinator '{0}' could not combine expression. '{1}' is an invalid combinator</value>
   </data>
   <data name="ProjectionVisitor_MemberInvalid" xml:space="preserve">
-    <value>Projections needs a member of type PropertyInfo or MethodInfo but received {0}!</value>
+    <value>Projections need a member of type PropertyInfo or MethodInfo but received '{0}'!</value>
   </data>
   <data name="ProjectionVisitor_NoMemberFound" xml:space="preserve">
     <value>Filtering needs a member of type PropertyInfo or MethodInfo no member was found!</value>
@@ -278,37 +266,34 @@
     <value>The visitor is in an invalid state. No parent scope could be found</value>
   </data>
   <data name="ProjectionVisitor_NoConstructorFoundForSet" xml:space="preserve">
-    <value>The expression {0} could not be projected. No constructor was found for `Set` type {1}.</value>
+    <value>The expression '{0}' could not be projected. No constructor was found for 'Set' type '{1}'.</value>
   </data>
   <data name="Sorting_InvalidState_ParentIsNoFieldSelector" xml:space="preserve">
-    <value>Sorting is in an invalid state. The parent was no sort field selector. This error occurred on {0}.{1}: {2}</value>
+    <value>Sorting is in an invalid state. The parent was no sort field selector. This error occurred on '{0}.{1}: {2}'</value>
   </data>
   <data name="QueryableSorting_MemberInvalid" xml:space="preserve">
-    <value>Sorting needs a member of type PropertyInfo or MethodInfo but received {0}! This error occurred on {1}.{2}: {3}</value>
+    <value>Sorting needs a member of type PropertyInfo or MethodInfo but received '{0}'! This error occurred on '{1}.{2}: {3}'</value>
   </data>
   <data name="QueryableSorting_ExpressionParameterInvalid" xml:space="preserve">
-    <value>Sorting needs an expression with exactly one parameter of type {0}! This error occurred on {1}.{2}: {3}</value>
+    <value>Sorting needs an expression with exactly one parameter of type '{0}'! This error occurred on '{1}.{2}: {3}'</value>
   </data>
   <data name="QueryableSortProvider_ExpressionParameterInvalid" xml:space="preserve">
-    <value>Sorting needs an expression with exactly one parameter of type {0}! Check the expression on field {1}.</value>
+    <value>Sorting needs an expression with exactly one parameter of type '{0}'! Check the expression on field '{1}'.</value>
   </data>
   <data name="QueryableSorting_NoMemberDeclared" xml:space="preserve">
-    <value>Sorting needs a member of type PropertyInfo or MethodInfo no member was found! This error occurred on {0}.{1}: {2}</value>
+    <value>Sorting needs a member of type PropertyInfo or MethodInfo, but no member was found! This error occurred on '{0}.{1}: {2}'</value>
   </data>
   <data name="SortField_ArgumentInvalid_NoHandlerWasFound" xml:space="preserve">
     <value>Sort field could not be created. No handler was found!.</value>
   </data>
   <data name="ProjectionVisitor_CouldNotUnwrapType" xml:space="preserve">
-    <value>Could not unwrap runtime type of type {0}.</value>
+    <value>Could not unwrap runtime type of type '{0}'.</value>
   </data>
   <data name="GlobalIdInputValueFormatter_SpecifiedValueIsNotAValidId" xml:space="preserve">
     <value>The specified value is not a valid ID value.</value>
   </data>
   <data name="SelectionContext_NoTypeForAbstractFieldProvided" xml:space="preserve">
-    <value>The type {0} is an abstract type. You need to provide a type for a selection of an interface or union. Possible types are: {1}</value>
-  </data>
-  <data name="NameHelpers_UppercaseFirstLetter" xml:space="preserve">
-    <value>Provided string was empty.</value>
+    <value>The type '{0}' is an abstract type. You need to provide a type for a selection of an interface or union. Possible types are: {1}</value>
   </data>
   <data name="ProjectionObjectFieldDescriptorExtensions_UnwrapMutationPayloadSelect_Failed" xml:space="preserve">
     <value>There is no selection that matches the specified field.</value>

@@ -13,13 +13,16 @@ MD033:
     - a
     - AgentPrompt
     - br
+    - BuildCacheVisual
     - Code
     - CodeComparison
     - CSharp
     - em
     - ExampleTabs
     - FeatureStatus
+    - FusionMemoryPressureChart
     - FusionSubscriptionsDiagram
+    - FusionThroughputChart
     - img
     - Implementation
     - InputChoiceTabs

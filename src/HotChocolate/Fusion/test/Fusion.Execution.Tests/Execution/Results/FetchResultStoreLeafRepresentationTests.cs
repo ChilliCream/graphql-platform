@@ -455,7 +455,8 @@ public sealed class FetchResultStoreLeafRepresentationTests : FusionTestBase
                 requestVariables ?? [],
                 requirements,
                 RepresentationShapeBuilder.Build(lookupField, requirements, s_schema, "Foo"),
-                entityTypeName);
+                entityTypeName,
+                "representations");
         }
 
         /// <summary>

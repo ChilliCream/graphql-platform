@@ -14,13 +14,12 @@ namespace HotChocolate.ApolloFederation.Types;
 ///   description: String
 /// ) on SCHEMA
 /// </code>
-///
+/// <para>
 /// Contact schema directive can be used to provide team contact information to your subgraph
 /// schema. This information is automatically parsed and displayed by Apollo Studio.
 /// See <see href="https://www.apollographql.com/docs/graphos/graphs/federated-graphs/#contact-info-for-subgraphs">
 /// Subgraph Contact Information</see> for additional details.
-///
-///
+/// </para>
 /// <example>
 /// <code>
 /// schema
@@ -63,7 +62,7 @@ public sealed class ContactDirective
     public string Name { get; }
 
     /// <summary>
-    /// Gets the url where the subgraph's owner can be reached.
+    /// Gets the URL where the subgraph's owner can be reached.
     /// </summary>
     public string? Url { get; }
 

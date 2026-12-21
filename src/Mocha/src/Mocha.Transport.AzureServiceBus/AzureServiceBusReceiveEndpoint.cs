@@ -119,7 +119,7 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
                 _processor = MessageProcessor.ForProcessor(CreateProcessor(transport));
             }
 
-            await _processor.StartProcessingAsync(cancellationToken);
+            await _processor.StartProcessingAsync(cancellationToken).ConfigureAwait(false);
 
             if (Queue.AutoDeleteOnIdle is { } autoDeleteOnIdle)
             {
@@ -129,8 +129,8 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
         }
         catch
         {
-            await _heartbeat.DisposeAsyncSafe();
-            await _processor.DisposeAsyncSafe();
+            await _heartbeat.DisposeAsyncSafe().ConfigureAwait(false);
+            await _processor.DisposeAsyncSafe().ConfigureAwait(false);
 
             _heartbeat = null;
             _processor = null;
@@ -157,9 +157,12 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
         var processor = asbTransport.ClientManager.CreateProcessor(Queue.Name, options);
         processor.ProcessMessageAsync += async args =>
             await ExecuteAsync(
-                static (ctx, state) => ctx.Features.GetOrSet<AzureServiceBusReceiveFeature>().SetNonSession(state),
-                args,
-                args.CancellationToken);
+                    static (ctx, state) => ctx.Features
+                        .GetOrSet<AzureServiceBusReceiveFeature>()
+                        .SetNonSession(state),
+                    args,
+                    args.CancellationToken)
+                .ConfigureAwait(false);
         processor.ProcessErrorAsync += OnProcessorError;
         return processor;
     }
@@ -191,9 +194,12 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
         var sessionProcessor = asbTransport.ClientManager.CreateSessionProcessor(Queue.Name, options);
         sessionProcessor.ProcessMessageAsync += async args =>
             await ExecuteAsync(
-                static (ctx, state) => ctx.Features.GetOrSet<AzureServiceBusReceiveFeature>().SetSession(state),
-                args,
-                args.CancellationToken);
+                    static (ctx, state) => ctx.Features
+                        .GetOrSet<AzureServiceBusReceiveFeature>()
+                        .SetSession(state),
+                    args,
+                    args.CancellationToken)
+                .ConfigureAwait(false);
         sessionProcessor.ProcessErrorAsync += OnProcessorError;
         return sessionProcessor;
     }
@@ -243,7 +249,7 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
         {
             if (_processor is not null)
             {
-                await _processor.StopProcessingAsync(cancellationToken);
+                await _processor.StopProcessingAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -256,7 +262,7 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
             {
                 try
                 {
-                    await _heartbeat.DisposeAsync();
+                    await _heartbeat.DisposeAsync().ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -270,7 +276,7 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
             {
                 try
                 {
-                    await _processor.DisposeAsync();
+                    await _processor.DisposeAsync().ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -282,7 +288,7 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
 
             if (Configuration.IsTemporary)
             {
-                await CleanupTemporaryResourcesAsync();
+                await CleanupTemporaryResourcesAsync().ConfigureAwait(false);
             }
         }
     }
@@ -297,7 +303,7 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
 
         try
         {
-            await CleanupTemporaryResourcesAsync(timeout.Token);
+            await CleanupTemporaryResourcesAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
         {
@@ -329,7 +335,9 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
 
             try
             {
-                await subscription.DeprovisionAsync(transport.ClientManager, cancellationToken);
+                await subscription
+                    .DeprovisionAsync(transport.ClientManager, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -345,7 +353,9 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
 
         try
         {
-            await Queue.DeprovisionAsync(transport.ClientManager, cancellationToken);
+            await Queue
+                .DeprovisionAsync(transport.ClientManager, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

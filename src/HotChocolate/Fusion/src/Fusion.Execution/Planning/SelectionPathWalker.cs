@@ -122,7 +122,8 @@ internal static class SelectionPathWalker
                     break;
 
                 default:
-                    throw new NotImplementedException($"Segment kind {segment.Kind} is not supported.");
+                    throw new NotImplementedException(
+                        $"Segment kind '{segment.Kind}' is not supported.");
             }
         }
 
@@ -157,7 +158,7 @@ internal static class SelectionPathWalker
             return true;
         }
 
-        // account for cloned selection-set ids in either direction
+        // account for cloned selection-set IDs in either direction
         if (index.TryGetOriginalIdFromCloned(terminalSelectionSetId, out var originalTerminal)
             && childId == originalTerminal)
         {
@@ -209,9 +210,10 @@ internal static class SelectionPathWalker
 
     internal interface ISelectionPathSegment;
 
-    internal record FieldSelectionSegment(FieldNode Node, FusionOutputFieldDefinition Field) : ISelectionPathSegment;
+    internal sealed record FieldSelectionSegment(FieldNode Node, FusionOutputFieldDefinition Field)
+        : ISelectionPathSegment;
 
-    internal record InlineFragmentSegment(
+    internal sealed record InlineFragmentSegment(
         InlineFragmentNode Node,
         IOutputTypeDefinition? TypeCondition) : ISelectionPathSegment;
 }

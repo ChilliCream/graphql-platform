@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public partial class InterfaceTypeTests : TypeTestBase
+public sealed partial class InterfaceTypeTests : TypeTestBase
 {
     [Fact]
     public void InterfaceType_DynamicName()
@@ -106,8 +106,8 @@ public partial class InterfaceTypeTests : TypeTestBase
                 Assert.Equal("qux", t.Name);
                 Assert.IsType<IntType>(
                     Assert.IsType<NonNullType>(t.Type).NullableType);
-                Assert.Collection(t.Arguments,
-                    a => Assert.Equal("a", a.Name));
+                var argument = Assert.Single(t.Arguments);
+                Assert.Equal("a", argument.Name);
             });
     }
 
@@ -122,7 +122,8 @@ public partial class InterfaceTypeTests : TypeTestBase
 
         // assert
         var type = schema.Types.GetType<ObjectType>("FooImpl");
-        Assert.Collection(type.Implements, t => Assert.Equal("IFoo", t.Name));
+        var implementedInterface = Assert.Single(type.Implements);
+        Assert.Equal("IFoo", implementedInterface.Name);
     }
 
     [Fact]
@@ -147,8 +148,8 @@ public partial class InterfaceTypeTests : TypeTestBase
                 Assert.Equal("qux", t.Name);
                 Assert.IsType<IntType>(
                     Assert.IsType<NonNullType>(t.Type).NullableType);
-                Assert.Collection(t.Arguments,
-                    a => Assert.Equal("a", a.Name));
+                var argument = Assert.Single(t.Arguments);
+                Assert.Equal("a", argument.Name);
             });
     }
 
@@ -184,8 +185,8 @@ public partial class InterfaceTypeTests : TypeTestBase
                 Assert.Equal("qux", t.Name);
                 Assert.IsType<IntType>(
                     Assert.IsType<NonNullType>(t.Type).NullableType);
-                Assert.Collection(t.Arguments,
-                    a => Assert.Equal("a", a.Name));
+                var argument = Assert.Single(t.Arguments);
+                Assert.Equal("a", argument.Name);
             });
     }
 
@@ -201,14 +202,10 @@ public partial class InterfaceTypeTests : TypeTestBase
             b => b.ModifyOptions(o => o.StrictValidation = false));
 
         // assert
-        Assert.Collection(
-            fooType.Fields.Where(t => !t.IsIntrospectionField),
-            t =>
-            {
-                Assert.Equal("bar", t.Name);
-                Assert.IsType<BooleanType>(
-                    Assert.IsType<NonNullType>(t.Type).NullableType);
-            });
+        var field = Assert.Single(fooType.Fields, candidate => !candidate.IsIntrospectionField);
+        Assert.Equal("bar", field.Name);
+        Assert.IsType<BooleanType>(
+            Assert.IsType<NonNullType>(field.Type).NullableType);
     }
 
     [Fact]
@@ -691,7 +688,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                     bar(a: String @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Foo", "bar", x => 1)
+            .AddResolver("Foo", "bar", _ => 1)
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // assert
@@ -717,7 +714,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                     bar(a: String! @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Foo", "bar", x => 1)
+            .AddResolver("Foo", "bar", _ => 1)
             .BuildRequestExecutorAsync();
 
         // assert
@@ -736,7 +733,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                 .Field("foo")
                 .Type<InterfaceType<IFooNaming>>()
                 .Resolve(() => null!))
-            .AddResolver("Foo", "bar", x => 1)
+            .AddResolver("Foo", "bar", _ => 1)
             .ModifyOptions(o => o.StrictValidation = false)
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)
             .MatchSnapshotAsync();
@@ -752,7 +749,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                 .Field("foo")
                 .Type<InterfaceType<IFooNaming>>()
                 .Resolve(() => null!))
-            .AddResolver("Foo", "bar", x => 1)
+            .AddResolver("Foo", "bar", _ => 1)
             .ModifyOptions(o => o.StrictValidation = false)
             .ModifyOptions(o => o.StripLeadingIFromInterface = true)
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)

@@ -126,9 +126,6 @@
   <data name="PolicyType_Description" xml:space="preserve">
     <value>Scalar representing an authorization policy.</value>
   </data>
-  <data name="TagDirective_Description" xml:space="preserve">
-    <value>Allows users to annotate fields and types with additional metadata information.</value>
-  </data>
   <data name="EntityType_Description" xml:space="preserve">
     <value>Union of all types that key directive applied. This information is needed by the Apollo federation gateway.</value>
   </data>
@@ -136,10 +133,10 @@
     <value>The fieldset has an invalid format.</value>
   </data>
   <data name="ThrowHelper_Scalar_CannotParseValue" xml:space="preserve">
-    <value>{0} cannot parse the given value of type `{1}`</value>
+    <value>'{0}' cannot parse the given value of type '{1}'</value>
   </data>
   <data name="ThrowHelper_Key_FieldSet_CannotBeEmpty" xml:space="preserve">
-    <value>The key attribute is used on `{0}` without specifying the field set.</value>
+    <value>The key attribute is used on '{0}' without specifying the field set.</value>
   </data>
   <data name="ThrowHelper_Provides_FieldSet_CannotBeEmpty" xml:space="preserve">
     <value>FieldSet is null or empty on type</value>
@@ -148,28 +145,16 @@
     <value>FieldSet is null or empty on type</value>
   </data>
   <data name="ThrowHelper_ComposeDirective_Name_CannotBeEmpty" xml:space="preserve">
-    <value>The compose directive attribute is used on `{0}` without specifying the name.</value>
+    <value>The compose directive attribute is used on '{0}' without specifying the name.</value>
   </data>
   <data name="ThrowHelper_Link_Url_CannotBeEmpty" xml:space="preserve">
-    <value>The link attribute is used on `{0}` without specifying the url.</value>
+    <value>The link attribute is used on '{0}' without specifying the URL.</value>
   </data>
   <data name="ThrowHelper_Contact_Name_CannotBeEmpty" xml:space="preserve">
-    <value>The contact attribute is used on `{0}` without specifying the name.</value>
+    <value>The contact attribute is used on '{0}' without specifying the name.</value>
   </data>
   <data name="ThrowHelper_FederationVersion_Unknown" xml:space="preserve">
-    <value>Specified federation version `{0}` is not supported.</value>
-  </data>
-  <data name="FieldDescriptorExtensions_Key_FieldSet_CannotBeNullOrEmpty" xml:space="preserve">
-    <value>Value cannot be null or empty.</value>
-  </data>
-  <data name="FieldDescriptorExtensions_Requires_FieldSet_CannotBeNullOrEmpty" xml:space="preserve">
-    <value>Value cannot be null or empty.</value>
-  </data>
-  <data name="FieldDescriptorExtensions_Provides_FieldSet_CannotBeNullOrEmpty" xml:space="preserve">
-    <value>Value cannot be null or empty.</value>
-  </data>
-  <data name="FieldDescriptorExtensions_Override_From_CannotBeNullOrEmpty" xml:space="preserve">
-    <value>Value cannot be null or empty.</value>
+    <value>Specified federation version '{0}' is not supported.</value>
   </data>
   <data name="ThrowHelper_EntityResolver_NoEntityResolverFound" xml:space="preserve">
     <value>The apollo gateway tries to resolve an entity for which no EntityResolver method was found.</value>
@@ -183,19 +168,10 @@
   <data name="ThrowHelper_Any_HasInvalidFormat" xml:space="preserve">
     <value>The given any representation has an invalid format.</value>
   </data>
-  <data name="ExpressionHelper_GetScopedStateWithDefault_NoDefaultValue" xml:space="preserve">
-    <value>The specified key `{0}` does not exist on `context.ScopedContextData`.</value>
-  </data>
   <data name="Any_Description" xml:space="preserve">
     <value>The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema.</value>
   </data>
-  <data name="ResolveReference_MustBeMethod" xml:space="preserve">
-    <value>The expression must refer to a method representing the reference resolver.</value>
-  </data>
-  <data name="PolicyCollectionType_ParseValue_ExpectedStringArray" xml:space="preserve">
-    <value>Expected a string[][]</value>
-  </data>
   <data name="ThrowHelper_Service_SdlResolvedMoreThanOnce" xml:space="preserve">
-    <value>The field `_Service.sdl` can only be resolved once per request.</value>
+    <value>The field '_Service.sdl' can only be resolved once per request.</value>
   </data>
 </root>

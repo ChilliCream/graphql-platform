@@ -599,7 +599,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
         return new Conflict(
             string.Format(
-                "Fields `{0}` conflict because they return conflicting types `{1}` and `{2}`. "
+                "Fields '{0}' conflict because they return conflicting types '{1}' and '{2}'. "
                 + "Use different aliases on the fields to fetch both if this was intentional.",
                 responseName,
                 typeNameA,
@@ -616,7 +616,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         return new Conflict(
             string.Format(
-                "Fields `{0}` conflict because they have differing arguments. "
+                "Fields '{0}' conflict because they have differing arguments. "
                 + "Use different aliases on the fields to fetch both if this was intentional. ",
                 responseName),
             GetFieldNodes(fields, context),
@@ -632,7 +632,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         return new Conflict(
             string.Format(
-                "Fields `{0}` and `{1}` conflict because they have differing names. "
+                "Fields '{0}' and '{1}' conflict because they have differing names. "
                 + "Use different aliases on the fields to fetch both if this was intentional.",
                 fieldName1,
                 fieldName2),
@@ -756,7 +756,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         return new Conflict(
             string.Format(
-                "Fields `{0}` conflict because they have differing stream directives. ",
+                "Fields '{0}' conflict because they have differing stream directives. ",
                 fieldName),
             GetFieldNodes(fields, context),
             path);
@@ -906,13 +906,13 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
         public IType TypenameFieldType { get; }
 
         public HashSet<HashSet<FieldAndType>> SameResponseShapeChecked { get; } =
-            new HashSet<HashSet<FieldAndType>>(HashSetComparer<FieldAndType>.Instance);
+            [with(HashSetComparer<FieldAndType>.Instance)];
 
         public HashSet<HashSet<FieldAndType>> SameForCommonParentsChecked { get; } =
-            new HashSet<HashSet<FieldAndType>>(HashSetComparer<FieldAndType>.Instance);
+            [with(HashSetComparer<FieldAndType>.Instance)];
 
         public HashSet<HashSet<FieldNode>> ConflictsReported { get; } =
-            new HashSet<HashSet<FieldNode>>(HashSetComparer<FieldNode>.Instance);
+            [with(HashSetComparer<FieldNode>.Instance)];
 
         public DocumentValidatorContext.FragmentContext Fragments => _context.Fragments;
 
@@ -927,7 +927,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                 return dict;
             }
 
-            return new(StringComparer.Ordinal);
+            return [with(StringComparer.Ordinal)];
         }
 
         public void ReturnFieldMap(Dictionary<string, HashSet<FieldAndType>> dict)
@@ -948,7 +948,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                 return set;
             }
 
-            return new(StringComparer.Ordinal);
+            return [with(StringComparer.Ordinal)];
         }
 
         public void ReturnStringSet(HashSet<string> set)

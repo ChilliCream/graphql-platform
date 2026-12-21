@@ -6,7 +6,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorDistanceTests
+public sealed class QueryableFilterVisitorDistanceTests
     : SchemaCache
 {
     private static readonly Polygon s_truePolygon = new(
@@ -51,42 +51,46 @@ public class QueryableFilterVisitorDistanceTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
-                            root(where: {
-                                bar: {
-                                    distance: {
-                                        geometry: {
-                                            type: Point,
-                                            coordinates: [1, 1]
-                                        },
-                                        gt: 1
-                                    }
+                    """
+                    {
+                        root(where: {
+                            bar: {
+                                distance: {
+                                    geometry: {
+                                        type: Point,
+                                        coordinates: [1, 1]
+                                    },
+                                    gt: 1
                                 }
-                            }){
-                                id
                             }
-                        }")
+                        }){
+                            id
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
-                            root(where: {
-                                bar: {
-                                    distance: {
-                                        geometry: {
-                                            type: Point,
-                                            coordinates: [-1, -1]
-                                        },
-                                        gt: 1
-                                    }
+                    """
+                    {
+                        root(where: {
+                            bar: {
+                                distance: {
+                                    geometry: {
+                                        type: Point,
+                                        coordinates: [-1, -1]
+                                    },
+                                    gt: 1
                                 }
-                            }){
-                                id
                             }
-                        }")
+                        }){
+                            id
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

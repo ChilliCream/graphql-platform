@@ -405,7 +405,8 @@ public sealed partial class OperationCompiler
                     if (!first.Node.Name.Value.Equals(next.Node.Name.Value, StringComparison.Ordinal))
                     {
                         throw new InvalidOperationException(
-                            $"The syntax nodes for the response name {responseName} are not all the same.");
+                            "The syntax nodes for the response name "
+                            + $"'{responseName}' are not all the same.");
                     }
 
                     if (next.PathConditionFlags.Word0 == 0 && IsOverflowEmpty(next.PathConditionFlags.Overflow))
@@ -613,10 +614,10 @@ public sealed partial class OperationCompiler
     }
 
     /// <summary>
-    /// Gets the next operation unique id for a selection set or a selection.
+    /// Gets the next operation unique ID for a selection set or a selection.
     /// </summary>
     /// <exception cref="GraphQLException">
-    /// The operation needs more ids than a result document can reference.
+    /// The operation needs more IDs than a result document can reference.
     /// </exception>
     internal static int NewElementId(ref int lastId)
     {
@@ -835,7 +836,7 @@ public sealed partial class OperationCompiler
         return null;
     }
 
-    private class IncludeConditionVisitor : SyntaxWalker<IncludeConditionCollection>
+    private sealed class IncludeConditionVisitor : SyntaxWalker<IncludeConditionCollection>
     {
         public static readonly IncludeConditionVisitor Instance = new();
 
@@ -864,7 +865,7 @@ public sealed partial class OperationCompiler
         }
     }
 
-    private class DeferConditionVisitor : SyntaxWalker<DeferConditionCollection>
+    private sealed class DeferConditionVisitor : SyntaxWalker<DeferConditionCollection>
     {
         public static readonly DeferConditionVisitor Instance = new();
 
@@ -881,7 +882,7 @@ public sealed partial class OperationCompiler
         }
     }
 
-    private class CompilationContext
+    private sealed class CompilationContext
     {
         private object[] _elementsById;
 

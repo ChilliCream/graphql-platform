@@ -8,7 +8,6 @@ using ChilliCream.Nitro.CommandLine.Commands.Launch;
 using ChilliCream.Nitro.CommandLine.Commands.Login;
 using ChilliCream.Nitro.CommandLine.Commands.Logout;
 using ChilliCream.Nitro.CommandLine.Commands.Mcp;
-using ChilliCream.Nitro.CommandLine.Commands.Mocks;
 using ChilliCream.Nitro.CommandLine.Commands.OpenApi;
 using ChilliCream.Nitro.CommandLine.Commands.PersonalAccessTokens;
 using ChilliCream.Nitro.CommandLine.Commands.Schemas;
@@ -47,7 +46,6 @@ internal sealed class NitroRootCommand : RootCommand
         Subcommands.Add(new LoginCommand());
         Subcommands.Add(new LogoutCommand());
         Subcommands.Add(new McpCommand());
-        Subcommands.Add(new MockCommand());
         Subcommands.Add(new OpenApiCommand());
         Subcommands.Add(new PersonalAccessTokenCommand());
         Subcommands.Add(new SchemaCommand());

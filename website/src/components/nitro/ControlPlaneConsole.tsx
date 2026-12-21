@@ -40,8 +40,8 @@ function KpiTile({
   const [display, setDisplay] = useState(reduceMotion ? target : 0);
 
   useEffect(() => {
-    const unsub = value.on("change", (v) => setDisplay(v));
-    return unsub;
+    const unsubscribe = value.on("change", (v) => setDisplay(v));
+    return unsubscribe;
   }, [value]);
 
   useEffect(() => {

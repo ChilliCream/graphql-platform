@@ -362,7 +362,7 @@ public ref struct JsonValueParser
             }
 
             default:
-                throw new JsonException($"Unsupported token type: {reader.TokenType}");
+                throw new JsonException($"Unsupported token type: '{reader.TokenType}'");
         }
     }
 

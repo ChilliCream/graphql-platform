@@ -7,7 +7,7 @@ using Moq;
 
 namespace HotChocolate.AspNetCore.Subscriptions.Protocols.Apollo;
 
-public class ApolloSubscriptionProtocolHandlerTests
+public sealed class ApolloSubscriptionProtocolHandlerTests
 {
     [Fact]
     public async Task OnReceiveAsync_Should_DisposeRequest_When_StartIdIsNotUnique()
@@ -46,7 +46,7 @@ public class ApolloSubscriptionProtocolHandlerTests
         // assert
         connection.Verify(
             t => t.CloseAsync(
-                "The subscription id is not unique.",
+                "The subscription ID is not unique.",
                 ConnectionCloseReason.InternalServerError,
                 It.IsAny<CancellationToken>()));
         Assert.Throws<ObjectDisposedException>(() => enqueued!.Variables!.RootElement.ValueKind);

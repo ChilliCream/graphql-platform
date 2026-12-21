@@ -141,6 +141,16 @@ internal static partial class TestHelper
             references: s_references,
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
+    public static string GetGeneratedSource([StringSyntax("csharp")] string sourceText, string hintName)
+    {
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new GraphQLServerGenerator());
+        driver = driver.RunGenerators(CreateCompilation(sourceText));
+
+        return driver.GetRunResult().Results.Single().GeneratedSources
+            .Single(t => t.HintName == hintName)
+            .SourceText.ToString();
+    }
+
     public static Snapshot GetGeneratedSourceSnapshot([StringSyntax("csharp")] string sourceText)
         => GetGeneratedSourceSnapshot([sourceText]);
 

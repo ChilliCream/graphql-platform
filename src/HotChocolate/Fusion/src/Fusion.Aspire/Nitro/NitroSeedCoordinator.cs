@@ -9,7 +9,7 @@ using IOPath = System.IO.Path;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Provides the fusion configuration that the gateways of a run compose against. Each gateway gets
+/// Provides the Fusion configuration that the gateways of a run compose against. Each gateway gets
 /// its own private copy of the configuration that Nitro serves for the configured stage, and that
 /// copy is the only base its compositions build on for the rest of the run.
 /// </summary>
@@ -30,13 +30,13 @@ internal sealed class NitroSeedCoordinator
     /// Initializes a new instance of <see cref="NitroSeedCoordinator"/>.
     /// </summary>
     /// <param name="stage">
-    /// The name of the stage whose fusion configuration the gateways compose against.
+    /// The name of the stage whose Fusion configuration the gateways compose against.
     /// </param>
     /// <param name="connectionResolver">
     /// The resolver for the connection to the Nitro API.
     /// </param>
     /// <param name="seedProvider">
-    /// The provider of the fusion configurations.
+    /// The provider of the Fusion configurations.
     /// </param>
     /// <param name="schemaValidator">
     /// The client that validates composed gateway schemas against Nitro.
@@ -82,7 +82,7 @@ internal sealed class NitroSeedCoordinator
     }
 
     /// <summary>
-    /// Gets the name of the stage whose fusion configuration the gateways compose against.
+    /// Gets the name of the stage whose Fusion configuration the gateways compose against.
     /// </summary>
     public string Stage { get; }
 
@@ -90,7 +90,7 @@ internal sealed class NitroSeedCoordinator
     /// Builds the Nitro access layer with its production configuration.
     /// </summary>
     /// <param name="stage">
-    /// The name of the stage whose fusion configuration the gateways compose against.
+    /// The name of the stage whose Fusion configuration the gateways compose against.
     /// </param>
     /// <param name="initialAutoUpdate">
     /// Whether newly observed configurations are applied automatically by default.
@@ -153,14 +153,12 @@ internal sealed class NitroSeedCoordinator
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        var connection = await _connectionResolver.ResolveAsync(logger, cancellationToken);
-        return await _schemaValidator.ValidateAsync(
-            connection,
-            apiId,
-            Stage,
-            schema,
-            schemaHash,
-            cancellationToken);
+        var connection = await _connectionResolver
+            .ResolveAsync(logger, cancellationToken)
+            .ConfigureAwait(false);
+        return await _schemaValidator
+            .ValidateAsync(connection, apiId, Stage, schema, schemaHash, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<NitroStageSubscription> SubscribeToStageAsync(
@@ -168,12 +166,12 @@ internal sealed class NitroSeedCoordinator
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        var connection = await _connectionResolver.ResolveAsync(logger, cancellationToken);
-        return await _stageUpdateClient.SubscribeAsync(
-            connection,
-            apiId,
-            Stage,
-            cancellationToken);
+        var connection = await _connectionResolver
+            .ResolveAsync(logger, cancellationToken)
+            .ConfigureAwait(false);
+        return await _stageUpdateClient
+            .SubscribeAsync(connection, apiId, Stage, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<NitroStageSnapshot?> GetLatestStageSnapshotAsync(
@@ -181,23 +179,23 @@ internal sealed class NitroSeedCoordinator
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        var connection = await _connectionResolver.ResolveAsync(logger, cancellationToken);
-        return await _stageUpdateClient.GetLatestSnapshotAsync(
-            connection,
-            apiId,
-            Stage,
-            cancellationToken);
+        var connection = await _connectionResolver
+            .ResolveAsync(logger, cancellationToken)
+            .ConfigureAwait(false);
+        return await _stageUpdateClient
+            .GetLatestSnapshotAsync(connection, apiId, Stage, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Acquires the fusion configuration of a gateway and keeps it as the configuration of that
+    /// Acquires the Fusion configuration of a gateway and keeps it as the configuration of that
     /// gateway for the rest of the run.
     /// </summary>
     /// <param name="gatewayName">
     /// The name of the gateway resource.
     /// </param>
     /// <param name="apiId">
-    /// The id of the Nitro api that carries the fusion configuration of the gateway.
+    /// The ID of the Nitro API that carries the Fusion configuration of the gateway.
     /// </param>
     /// <param name="logger">
     /// The logger of the gateway. It receives the resolved Nitro API URL, the credential source
@@ -216,7 +214,9 @@ internal sealed class NitroSeedCoordinator
         ArgumentException.ThrowIfNullOrWhiteSpace(apiId);
         ArgumentNullException.ThrowIfNull(logger);
 
-        var connection = await _connectionResolver.ResolveAsync(logger, cancellationToken);
+        var connection = await _connectionResolver
+            .ResolveAsync(logger, cancellationToken)
+            .ConfigureAwait(false);
         var settingsTask = connection.Credential.Kind is NitroCredentialKind.None
             ? Task.FromResult<CompositionSettings?>(null)
             : _compositionSettingsClient.GetAsync(
@@ -224,17 +224,14 @@ internal sealed class NitroSeedCoordinator
                 apiId,
                 Stage,
                 cancellationToken);
-        var result = await _seedProvider.GetSeedAsync(
-            connection,
-            apiId,
-            Stage,
-            logger,
-            cancellationToken);
+        var result = await _seedProvider
+            .GetSeedAsync(connection, apiId, Stage, logger, cancellationToken)
+            .ConfigureAwait(false);
 
         CompositionSettings? stageSettings;
         try
         {
-            stageSettings = await settingsTask;
+            stageSettings = await settingsTask.ConfigureAwait(false);
         }
         catch (Exception exception) when (
             exception is not OperationCanceledException
@@ -243,8 +240,8 @@ internal sealed class NitroSeedCoordinator
             stageSettings = null;
             logger.LogWarning(
                 exception,
-                "The composition settings for the api {ApiId} and the stage {Stage} could not "
-                + "be fetched from Nitro. The settings in the cached fusion configuration will "
+                "The composition settings for the API {ApiId} and the stage {Stage} could not "
+                + "be fetched from Nitro. The settings in the cached Fusion configuration will "
                 + "be used.",
                 apiId,
                 Stage);
@@ -261,15 +258,13 @@ internal sealed class NitroSeedCoordinator
 
         if (result.Outcome is NitroSeedOutcome.NotFound)
         {
-            filePath = await CreateInitialSeedAsync(
-                gatewayName,
-                stageSettings,
-                cancellationToken);
+            filePath = await CreateInitialSeedAsync(gatewayName, stageSettings, cancellationToken)
+                .ConfigureAwait(false);
             downloadedAt = DateTimeOffset.UtcNow;
             isFresh = true;
 
             logger.LogInformation(
-                "The api {ApiId} has no fusion configuration for the stage {Stage} yet. "
+                "The API {ApiId} has no Fusion configuration for the stage {Stage} yet. "
                 + "Composing from Nitro's initial composition settings.",
                 apiId,
                 Stage);
@@ -277,7 +272,8 @@ internal sealed class NitroSeedCoordinator
         else
         {
             filePath = CopyToRunDirectory(gatewayName, result.FilePath!);
-            await ApplyCompositionSettingsAsync(filePath, stageSettings, cancellationToken);
+            await ApplyCompositionSettingsAsync(filePath, stageSettings, cancellationToken)
+                .ConfigureAwait(false);
             downloadedAt = result.DownloadedAt!.Value;
             isFresh = result.Outcome is NitroSeedOutcome.Downloaded;
         }
@@ -288,7 +284,7 @@ internal sealed class NitroSeedCoordinator
             filePath,
             downloadedAt,
             isFresh,
-            await ComputeSchemaHashAsync(filePath, cancellationToken));
+            await ComputeSchemaHashAsync(filePath, cancellationToken).ConfigureAwait(false));
 
         NitroGatewaySeed? replacedSeed = null;
         NitroSeedCandidate? discardedStaged = null;
@@ -317,13 +313,13 @@ internal sealed class NitroSeedCoordinator
     }
 
     /// <summary>
-    /// Gets the fusion configuration that was acquired for a gateway in this run.
+    /// Gets the Fusion configuration that was acquired for a gateway in this run.
     /// </summary>
     /// <param name="gatewayName">
     /// The name of the gateway resource.
     /// </param>
     /// <returns>
-    /// The fusion configuration, or <c>null</c> when none was acquired for the gateway, which is
+    /// The Fusion configuration, or <c>null</c> when none was acquired for the gateway, which is
     /// the case when the gateway failed to start.
     /// </returns>
     public NitroGatewaySeed? GetSeed(string gatewayName)
@@ -361,25 +357,24 @@ internal sealed class NitroSeedCoordinator
         ArgumentException.ThrowIfNullOrWhiteSpace(versionIdentity);
         ArgumentNullException.ThrowIfNull(logger);
 
-        var connection = await _connectionResolver.ResolveAsync(logger, cancellationToken);
+        var connection = await _connectionResolver
+            .ResolveAsync(logger, cancellationToken)
+            .ConfigureAwait(false);
         var providerLogger = suppressProviderLogs ? NullLogger.Instance : logger;
         var settingsTask = _compositionSettingsClient.GetAsync(
             connection,
             apiId,
             Stage,
             cancellationToken);
-        var result = await _seedProvider.GetSeedAsync(
-            connection,
-            apiId,
-            Stage,
-            providerLogger,
-            cancellationToken);
+        var result = await _seedProvider
+            .GetSeedAsync(connection, apiId, Stage, providerLogger, cancellationToken)
+            .ConfigureAwait(false);
 
         if (result.Outcome is not NitroSeedOutcome.Downloaded)
         {
             try
             {
-                await settingsTask;
+                await settingsTask.ConfigureAwait(false);
             }
             catch (Exception exception) when (
                 exception is not OperationCanceledException
@@ -392,16 +387,17 @@ internal sealed class NitroSeedCoordinator
                 result.Message ?? "Nitro did not return a fresh Fusion configuration.");
         }
 
-        var stageSettings = await settingsTask;
+        var stageSettings = await settingsTask.ConfigureAwait(false);
         var filePath = CopyToRunDirectory(gatewayName, result.FilePath!);
-        await ApplyCompositionSettingsAsync(filePath, stageSettings, cancellationToken);
+        await ApplyCompositionSettingsAsync(filePath, stageSettings, cancellationToken)
+            .ConfigureAwait(false);
         var seed = new NitroGatewaySeed(
             apiId,
             Stage,
             filePath,
             result.DownloadedAt!.Value,
             IsFresh: true,
-            await ComputeSchemaHashAsync(filePath, cancellationToken));
+            await ComputeSchemaHashAsync(filePath, cancellationToken).ConfigureAwait(false));
 
         return NitroSeedRefreshResult.Downloaded(
             new NitroSeedCandidate(seed, versionIdentity));
@@ -653,29 +649,34 @@ internal sealed class NitroSeedCoordinator
         var filePath = CreateRunSeedPath(gatewayName);
 
         using var archive = FusionArchive.Create(filePath);
-        await archive.SetArchiveMetadataAsync(
-            new ArchiveMetadata
-            {
-                SupportedGatewayFormats = [WellKnownVersions.LatestGatewayFormatVersion],
-                SourceSchemas = []
-            },
-            cancellationToken);
+        await archive
+            .SetArchiveMetadataAsync(
+                new ArchiveMetadata
+                {
+                    SupportedGatewayFormats = [WellKnownVersions.LatestGatewayFormatVersion],
+                    SourceSchemas = []
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
         await SetCompositionSettingsAsync(
-            archive,
-            settings ?? new CompositionSettings(),
-            cancellationToken);
+                archive,
+                settings ?? new CompositionSettings(),
+                cancellationToken)
+            .ConfigureAwait(false);
         using var gatewaySettings = JsonDocument.Parse(
             """
             {
               "sourceSchemas": {}
             }
             """);
-        await archive.SetGatewayConfigurationAsync(
-            "type Query { _empty: String }" + Environment.NewLine,
-            gatewaySettings,
-            WellKnownVersions.LatestGatewayFormatVersion,
-            cancellationToken);
-        await archive.CommitAsync(cancellationToken);
+        await archive
+            .SetGatewayConfigurationAsync(
+                "type Query { _empty: String }" + Environment.NewLine,
+                gatewaySettings,
+                WellKnownVersions.LatestGatewayFormatVersion,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await archive.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return filePath;
     }
@@ -691,16 +692,16 @@ internal sealed class NitroSeedCoordinator
         }
 
         using var archive = FusionArchive.Open(filePath, FusionArchiveMode.Update);
-        using var settingsDocument = await archive.GetCompositionSettingsAsync(cancellationToken);
+        using var settingsDocument = await archive
+            .GetCompositionSettingsAsync(cancellationToken)
+            .ConfigureAwait(false);
         var existing = settingsDocument?.Deserialize(
             SettingsJsonSerializerContext.Default.CompositionSettings)
             ?? new CompositionSettings();
 
-        await SetCompositionSettingsAsync(
-            archive,
-            settings.MergeInto(existing),
-            cancellationToken);
-        await archive.CommitAsync(cancellationToken);
+        await SetCompositionSettingsAsync(archive, settings.MergeInto(existing), cancellationToken)
+            .ConfigureAwait(false);
+        await archive.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task SetCompositionSettingsAsync(
@@ -711,7 +712,9 @@ internal sealed class NitroSeedCoordinator
         using var settingsDocument = JsonSerializer.SerializeToDocument(
             settings,
             SettingsJsonSerializerContext.Default.CompositionSettings);
-        await archive.SetCompositionSettingsAsync(settingsDocument, cancellationToken);
+        await archive
+            .SetCompositionSettingsAsync(settingsDocument, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private string CreateRunSeedPath(string gatewayName)
@@ -730,14 +733,21 @@ internal sealed class NitroSeedCoordinator
         try
         {
             using var archive = FusionArchive.Open(archivePath);
-            using var configuration = await archive.TryGetGatewayConfigurationAsync(
-                WellKnownVersions.LatestGatewayFormatVersion,
-                cancellationToken);
+            using var configuration = await archive
+                .TryGetGatewayConfigurationAsync(
+                    WellKnownVersions.LatestGatewayFormatVersion,
+                    cancellationToken)
+                .ConfigureAwait(false);
 
             if (configuration is not null)
             {
-                await using var schema = await configuration.OpenReadSchemaAsync(cancellationToken);
-                return Convert.ToHexString(await SHA256.HashDataAsync(schema, cancellationToken));
+                var schema = await configuration
+                    .OpenReadSchemaAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                await using var schemaDisposal = schema.ConfigureAwait(false);
+                return Convert.ToHexString(await SHA256
+                    .HashDataAsync(schema, cancellationToken)
+                    .ConfigureAwait(false));
             }
         }
         catch (Exception exception) when (
@@ -747,8 +757,11 @@ internal sealed class NitroSeedCoordinator
             // Hashing the complete immutable archive still gives the refresh path a stable guard.
         }
 
-        await using var archiveStream = File.OpenRead(archivePath);
-        return Convert.ToHexString(await SHA256.HashDataAsync(archiveStream, cancellationToken));
+        var archiveStream = File.OpenRead(archivePath);
+        await using var archiveStreamDisposal = archiveStream.ConfigureAwait(false);
+        return Convert.ToHexString(await SHA256
+            .HashDataAsync(archiveStream, cancellationToken)
+            .ConfigureAwait(false));
     }
 
     private static void TryDelete(string filePath)

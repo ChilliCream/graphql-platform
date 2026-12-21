@@ -17,7 +17,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class HttpPostMiddlewareTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     private const string CreateReviewMutation =
         "mutation { createReview(episode: NEW_HOPE, review: { stars: 5 }) { stars } }";
@@ -142,12 +143,14 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        hero {
-                            name
+                    Query =
+                        """
+                        {
+                            hero {
+                                name
+                            }
                         }
-                    }"
+                        """
                 });
 
         // assert
@@ -198,12 +201,14 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        HERO: hero {
-                            name
+                    Query =
+                        """
+                        {
+                            HERO: hero {
+                                name
+                            }
                         }
-                    }"
+                        """
                 });
 
         // assert
@@ -221,12 +226,14 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    query ($episode: Episode!) {
-                        hero(episode: $episode) {
-                            name
+                    Query =
+                        """
+                        query ($episode: Episode!) {
+                            hero(episode: $episode) {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?> { { "episode", "NEW_HOPE" } }
                 });
 
@@ -246,12 +253,14 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostHttpAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    query ($episode: Episode!) {
-                        hero(episode: $episode) {
-                            name
+                    Query =
+                        """
+                        query ($episode: Episode!) {
+                            hero(episode: $episode) {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?> { { "episode", "NEW_HOPE" } }
                 });
 
@@ -270,7 +279,7 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             """);
     }
 
-    private class CustomFormatter : DefaultHttpResponseFormatter
+    private sealed class CustomFormatter : DefaultHttpResponseFormatter
     {
         protected override void OnWriteResponseHeaders(
             OperationResult result,
@@ -292,12 +301,14 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    query h($id: String!) {
-                        human(id: $id) {
-                            name
+                    Query =
+                        """
+                        query h($id: String!) {
+                            human(id: $id) {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?> { { "id", "1000" } }
                 });
 
@@ -389,15 +400,17 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    mutation CreateReviewForEpisode(
-                        $ep: Episode!
-                        $review: ReviewInput!) {
-                        createReview(episode: $ep, review: $review) {
-                            stars
-                            commentary
+                    Query =
+                        """
+                        mutation CreateReviewForEpisode(
+                            $ep: Episode!
+                            $review: ReviewInput!) {
+                            createReview(episode: $ep, review: $review) {
+                                stars
+                                commentary
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "ep", "EMPIRE" },
@@ -426,15 +439,17 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    mutation CreateReviewForEpisode(
-                        $ep: Episode!
-                        $review: ReviewInput!) {
-                        createReview(episode: $ep, review: $review) {
-                            stars
-                            commentary
+                    Query =
+                        """
+                        mutation CreateReviewForEpisode(
+                            $ep: Episode!
+                            $review: ReviewInput!) {
+                            createReview(episode: $ep, review: $review) {
+                                stars
+                                commentary
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         {
@@ -462,19 +477,21 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    mutation CreateReviewForEpisode(
-                        $ep: Episode!
-                        $stars: Int!
-                        $commentary: String!) {
-                        createReview(episode: $ep, review: {
-                            stars: $stars
-                            commentary: $commentary
-                        } ) {
-                            stars
-                            commentary
+                    Query =
+                        """
+                        mutation CreateReviewForEpisode(
+                            $ep: Episode!
+                            $stars: Int!
+                            $commentary: String!) {
+                            createReview(episode: $ep, review: {
+                                stars: $stars
+                                commentary: $commentary
+                            } ) {
+                                stars
+                                commentary
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "ep", "EMPIRE" },
@@ -498,20 +515,22 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    mutation CreateReviewForEpisode(
-                        $ep: Episode!
-                        $stars: Int!
-                        $commentary: String!
-                        $foo: Float) {
-                        createReview(episode: $ep, review: {
-                            stars: $stars
-                            commentary: $commentary
-                        } ) {
-                            stars
-                            commentary
+                    Query =
+                        """
+                        mutation CreateReviewForEpisode(
+                            $ep: Episode!
+                            $stars: Int!
+                            $commentary: String!
+                            $foo: Float) {
+                            createReview(episode: $ep, review: {
+                                stars: $stars
+                                commentary: $commentary
+                            } ) {
+                                stars
+                                commentary
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "ep", "EMPIRE" },
@@ -538,18 +557,20 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    query a {
-                        a: hero {
-                            name
+                    Query =
+                        """
+                        query a {
+                            a: hero {
+                                name
+                            }
                         }
-                    }
 
-                    query b {
-                        b: hero {
-                            name
+                        query b {
+                            b: hero {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     OperationName = operationName
                 });
 
@@ -568,12 +589,14 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        hero(episode: $episode) {
-                            name
+                    Query =
+                        """
+                        {
+                            hero(episode: $episode) {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?> { { "episode", "NEW_HOPE" } }
                 });
 
@@ -592,12 +615,14 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        ähero {
-                            name
+                    Query =
+                        """
+                        {
+                            ähero {
+                                name
+                            }
                         }
-                    }"
+                        """
                 });
 
         // assert
@@ -615,10 +640,12 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                            query ($d: Float) {
-                                 double_arg(d: $d)
-                            }",
+                    Query =
+                        """
+                        query ($d: Float) {
+                             double_arg(d: $d)
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", 1.539 } }
                 },
                 "/arguments");
@@ -638,10 +665,12 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                            query ($d: Float) {
-                                 double_arg(d: $d)
-                            }",
+                    Query =
+                        """
+                        query ($d: Float) {
+                             double_arg(d: $d)
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", double.MaxValue } }
                 },
                 "/arguments");
@@ -661,10 +690,12 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
+                    Query =
+                        """
                         query ($d: Float) {
                              double_arg(d: $d)
-                        }",
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", double.MinValue } }
                 },
                 "/arguments");
@@ -684,10 +715,12 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                            query ($d: Decimal) {
-                                 decimal_arg(d: $d)
-                            }",
+                    Query =
+                        """
+                        query ($d: Decimal) {
+                             decimal_arg(d: $d)
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", decimal.MaxValue } }
                 },
                 "/arguments");
@@ -707,10 +740,12 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                            query ($d: Decimal) {
-                                 decimal_arg(d: $d)
-                            }",
+                    Query =
+                        """
+                        query ($d: Decimal) {
+                             decimal_arg(d: $d)
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", decimal.MinValue } }
                 },
                 "/arguments");
@@ -805,12 +840,14 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
             await server.PostAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        hero {
-                            name
+                    Query =
+                        """
+                        {
+                            hero {
+                                name
+                            }
                         }
-                    }"
+                        """
                 });
 
         // assert
@@ -1080,7 +1117,7 @@ public class HttpPostMiddlewareTests(TestServerFactory serverFactory) : ServerTe
                   "requestIndex": 1,
                   "errors": [
                     {
-                      "message": "The field `unknownField` does not exist on the type `Query`.",
+                      "message": "The field 'unknownField' does not exist on the type 'Query'.",
                       "locations": [
                         {
                           "line": 1,

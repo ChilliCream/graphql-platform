@@ -24,6 +24,9 @@ internal static class Messages
 
     public static string SchemaFileDoesNotExist(string path) => $"Schema file '{path}' does not exist.";
 
+    public static string RouterContextFileDoesNotExist(string path)
+        => $"Router context file '{path}' does not exist.";
+
     public static string SchemaSettingsFileDoesNotExist(string path) => $"Schema settings file '{path}' does not exist.";
 
     public static string SourceSchemaSettingsNameInvalid(string path)
@@ -83,8 +86,6 @@ internal static class Messages
         => $"Legacy archive source schema '{sourceSchemaName}' contains schema extensions which are not supported in .far archives.";
 
     public static string OperationsFileDoesNotExist(string path) => $"Operations file '{path}' does not exist.";
-
-    public static string ExtensionFileDoesNotExist(string path) => $"Extension file '{path}' does not exist.";
 
     public const string UnknownServerResponse =
         "Unknown server response. Consider updating the CLI.";
@@ -176,7 +177,7 @@ internal static class Messages
         "Your request has been approved.";
 
     public const string SelfHostLatestVersionReminder =
-        "If you are targeting a self-hosted instance, make sure it's running the latest version.";
+        "If you are targeting a self-hosted instance, make sure it is running the latest version.";
 
     public static string QueuedAtPosition(int position)
         => $"Your request is queued at position {position}.";

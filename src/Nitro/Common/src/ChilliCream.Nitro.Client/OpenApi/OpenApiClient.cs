@@ -19,7 +19,9 @@ internal sealed class OpenApiClient(IApiClient apiClient) : IOpenApiClient
             Name = name
         };
 
-        var result = await apiClient.CreateOpenApiCollectionCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.CreateOpenApiCollectionCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         return data.CreateOpenApiCollection;
@@ -34,7 +36,9 @@ internal sealed class OpenApiClient(IApiClient apiClient) : IOpenApiClient
             OpenApiCollectionId = openApiCollectionId
         };
 
-        var result = await apiClient.DeleteOpenApiCollectionByIdCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.DeleteOpenApiCollectionByIdCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).DeleteOpenApiCollectionById;
     }
@@ -45,11 +49,9 @@ internal sealed class OpenApiClient(IApiClient apiClient) : IOpenApiClient
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListOpenApiCollectionCommandQuery.ExecuteAsync(
-            apiId,
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.ListOpenApiCollectionCommandQuery
+            .ExecuteAsync(apiId, after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = (data.Node as IListOpenApiCollectionCommandQuery_Node_Api)?.OpenApiCollections;
@@ -81,7 +83,9 @@ internal sealed class OpenApiClient(IApiClient apiClient) : IOpenApiClient
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.UploadOpenApiCollectionCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.UploadOpenApiCollectionCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).UploadOpenApiCollection;
     }
@@ -101,7 +105,9 @@ internal sealed class OpenApiClient(IApiClient apiClient) : IOpenApiClient
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.ValidateOpenApiCollectionCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.ValidateOpenApiCollectionCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).ValidateOpenApiCollection;
     }
@@ -111,20 +117,27 @@ internal sealed class OpenApiClient(IApiClient apiClient) : IOpenApiClient
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.ValidateOpenApiCollectionCommandSubscription
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var update in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(update);
+            var subscription = apiClient.ValidateOpenApiCollectionCommandSubscription
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
 
-            yield return data.OnOpenApiCollectionVersionValidationUpdate;
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var update in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(update);
+
+                yield return data.OnOpenApiCollectionVersionValidationUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -151,7 +164,9 @@ internal sealed class OpenApiClient(IApiClient apiClient) : IOpenApiClient
             input = input with { Force = true };
         }
 
-        var result = await apiClient.PublishOpenApiCollectionCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.PublishOpenApiCollectionCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).PublishOpenApiCollection;
     }
@@ -161,20 +176,27 @@ internal sealed class OpenApiClient(IApiClient apiClient) : IOpenApiClient
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.PublishOpenApiCollectionCommandSubscription
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var update in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(update);
+            var subscription = apiClient.PublishOpenApiCollectionCommandSubscription
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
 
-            yield return data.OnOpenApiCollectionVersionPublishingUpdate;
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var update in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(update);
+
+                yield return data.OnOpenApiCollectionVersionPublishingUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

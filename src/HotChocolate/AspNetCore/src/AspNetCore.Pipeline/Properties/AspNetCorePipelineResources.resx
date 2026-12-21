@@ -22,16 +22,13 @@
     <value>The GraphQL request is empty.</value>
   </data>
   <data name="ThrowHelper_DefaultHttpRequestParser_QueryAndIdMissing" xml:space="preserve">
-    <value>Either the parameter query or the parameter id has to be set.</value>
+    <value>Either the parameter 'query' or the parameter 'id' has to be set.</value>
   </data>
   <data name="ThrowHelper_DefaultHttpRequestParser_MaxRequestSizeExceeded" xml:space="preserve">
     <value>Request size exceeds maximum allowed size.</value>
   </data>
   <data name="ThrowHelper_RequestBodyTooLarge" xml:space="preserve">
     <value>The request body exceeds the maximum size the server accepts.</value>
-  </data>
-  <data name="ThrowHelper_DataStartMessageHandler_RequestTypeNotSupported" xml:space="preserve">
-    <value>The response type is not supported.</value>
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_Invalid_Form" xml:space="preserve">
     <value>The multipart form could not be read.</value>
@@ -41,9 +38,6 @@
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_Fields_Misordered" xml:space="preserve">
     <value>Misordered multipart fields; 'map' should follow 'operations'.</value>
-  </data>
-  <data name="HttpMultipartMiddleware_InsertFilesIntoRequest_VariablesImmutable" xml:space="preserve">
-    <value>The variables are expected to mutable at this point.</value>
   </data>
   <data name="VariablePath_Parse_FirstSegmentMustBeKey" xml:space="preserve">
     <value>The first path segment must be a key.</value>
@@ -61,34 +55,34 @@
     <value>The variable structure is invalid.</value>
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_InvalidPath" xml:space="preserve">
-    <value>Invalid variable path `{0}` in `map`.</value>
+    <value>Invalid variable path '{0}' in 'map'.</value>
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_PathMustStartWithVariable" xml:space="preserve">
-    <value>The variable path must start with `variables`.</value>
+    <value>The variable path must start with 'variables'.</value>
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_InvalidMapJson" xml:space="preserve">
-    <value>Invalid JSON in the `map` multipart field; Expected type of Dictionary&lt;string, string[]&gt;.</value>
+    <value>Invalid JSON in the 'map' multipart field; Expected type of Dictionary&lt;string, string[]&gt;.</value>
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_MapNotSpecified" xml:space="preserve">
-    <value>No `map` specified.</value>
+    <value>No 'map' specified.</value>
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_MixedOperationIndexPaths" xml:space="preserve">
-    <value>The variable paths must either all start with an operation index or all start with `variables`.</value>
+    <value>The variable paths must either all start with an operation index or all start with 'variables'.</value>
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_MissingOperationIndex" xml:space="preserve">
     <value>The variable path must start with an operation index in a batched request.</value>
   </data>
   <data name="ThrowHelper_MultipartFormReader_AntiforgeryValidationFailed" xml:space="preserve">
-    <value>This form is being accessed with a failed antiforgery validation. Validate the `IAntiforgeryValidationFeature` on the request before reading from the form.</value>
+    <value>This form is being accessed with a failed antiforgery validation. Validate the 'IAntiforgeryValidationFeature' on the request before reading from the form.</value>
   </data>
   <data name="ThrowHelper_MultipartFormReader_BoundaryLengthLimitExceeded" xml:space="preserve">
     <value>Multipart boundary length limit {0} exceeded.</value>
   </data>
   <data name="ThrowHelper_MultipartFormReader_IncorrectContentType" xml:space="preserve">
-    <value>Incorrect Content-Type: {0}</value>
+    <value>Incorrect Content-Type: '{0}'</value>
   </data>
   <data name="ThrowHelper_MultipartFormReader_InvalidContentDisposition" xml:space="preserve">
-    <value>Form section has invalid Content-Disposition value: {0}</value>
+    <value>Form section has invalid Content-Disposition value: '{0}'</value>
   </data>
   <data name="ThrowHelper_MultipartFormReader_MissingBoundary" xml:space="preserve">
     <value>Missing content-type boundary.</value>
@@ -101,6 +95,12 @@
   </data>
   <data name="ThrowHelper_MultipartFormReader_ValueCountLimitExceeded" xml:space="preserve">
     <value>Form value count limit {0} exceeded.</value>
+  </data>
+  <data name="ThrowHelper_FileMapReader_FileKeyLengthExceeded" xml:space="preserve">
+    <value>A file key in the 'map' field is longer than {0:N0} bytes.</value>
+  </data>
+  <data name="ThrowHelper_FileMapReader_PathLimitExceeded" xml:space="preserve">
+    <value>The 'map' field has more than {0:N0} variable paths.</value>
   </data>
   <data name="ErrorHelper_InvalidRequest" xml:space="preserve">
     <value>Invalid GraphQL Request.</value>
@@ -116,9 +116,6 @@
   </data>
   <data name="WebSocketConnection_MessageTooBig" xml:space="preserve">
     <value>The WebSocket message exceeds the maximum allowed message size.</value>
-  </data>
-  <data name="DataStartMessageHandler_Not_A_SubscriptionResult" xml:space="preserve">
-    <value>The specified result object is not a valid subscription result.</value>
   </data>
   <data name="TerminateConnectionMessageHandler_Message" xml:space="preserve">
     <value>Connection terminated by user.</value>
@@ -136,25 +133,22 @@
     <value>Invalid subscribe message structure.</value>
   </data>
   <data name="Apollo_OnReceive_SubscriptionIdNotUnique" xml:space="preserve">
-    <value>The subscription id is not unique.</value>
+    <value>The subscription ID is not unique.</value>
   </data>
   <data name="Apollo_OnReceive_InvalidMessageType" xml:space="preserve">
     <value>Invalid message type.</value>
   </data>
-  <data name="ConnectionStatus_Reject_Message_cannot_be_null_or_empty_" xml:space="preserve">
-    <value>Message cannot be null or empty.</value>
-  </data>
   <data name="ErrorHelper_NoSupportedAcceptMediaType" xml:space="preserve">
-    <value>None of the `Accept` header values is supported.</value>
+    <value>None of the 'Accept' header values is supported.</value>
   </data>
   <data name="ThrowHelper_Formatter_ResultKindNotSupported" xml:space="preserve">
     <value>The execution result kind is not supported.</value>
   </data>
   <data name="ThrowHelper_Formatter_ResponseContentTypeNotSupported" xml:space="preserve">
-    <value>The specified response content-type `{0}` is not supported.</value>
+    <value>The specified response content-type '{0}' is not supported.</value>
   </data>
   <data name="ThrowHelper_Formatter_TransportVersionNotSupported" xml:space="preserve">
-    <value>The specified HTTP transport version `{0}` is not supported.</value>
+    <value>The specified HTTP transport version '{0}' is not supported.</value>
   </data>
   <data name="ThrowHelper_ResponseBodyBuffer_AdvanceNegative" xml:space="preserve">
     <value>The number of bytes to advance must not be negative.</value>
@@ -166,10 +160,10 @@
     <value>Writing is not allowed after the writer was completed.</value>
   </data>
   <data name="ErrorHelper_InvalidAcceptMediaType" xml:space="preserve">
-    <value>Unable to parse the accept header value `{0}`.</value>
+    <value>Unable to parse the accept header value '{0}'.</value>
   </data>
   <data name="ErrorHelper_TypeNotFound" xml:space="preserve">
-    <value>The type `{0}` does not exist.</value>
+    <value>The type '{0}' does not exist.</value>
   </data>
   <data name="ErrorHelper_InvalidTypeName" xml:space="preserve">
     <value>The type name is invalid.</value>

@@ -19,6 +19,8 @@ internal ref struct FieldSelectionMapReader
     private int _nextLineStart;
     private int _tokenCount;
 
+    internal bool ReachedEndDuringToken { get; private set; }
+
     public FieldSelectionMapReader(
         ReadOnlySpan<char> sourceText,
         int maxAllowedTokens = int.MaxValue)
@@ -31,6 +33,20 @@ internal ref struct FieldSelectionMapReader
         _sourceText = sourceText;
         _length = sourceText.Length;
         _maxAllowedTokens = maxAllowedTokens;
+    }
+
+    internal FieldSelectionMapReader(
+        ReadOnlySpan<char> sourceText,
+        int maxAllowedTokens,
+        int position,
+        int line,
+        int lineStart)
+        : this(sourceText, maxAllowedTokens)
+    {
+        Position = position;
+        Line = line;
+        LineStart = lineStart;
+        Column = position - lineStart + 1;
     }
 
     /// <summary>
@@ -74,7 +90,7 @@ internal ref struct FieldSelectionMapReader
     public ReadOnlySpan<char> Value { get; private set; }
 
     /// <summary>
-    /// Reads the next syntax token.
+    /// Reads the next syntax token, skipping commas.
     /// </summary>
     /// <returns>
     /// Returns a boolean indicating if the read was successful.
@@ -82,9 +98,24 @@ internal ref struct FieldSelectionMapReader
     /// <exception cref="FieldSelectionMapSyntaxException">
     /// The source text contains an invalid syntax token.
     /// </exception>
-    public bool Read()
+    public bool Read() => Read(skipCommas: true);
+
+    /// <summary>
+    /// Reads the next syntax token.
+    /// </summary>
+    /// <param name="skipCommas">
+    /// <c>true</c> to skip commas; <c>false</c> to read a comma as a
+    /// <see cref="FieldSelectionMapTokenKind.Comma"/> token.
+    /// </param>
+    /// <returns>
+    /// Returns a boolean indicating if the read was successful.
+    /// </returns>
+    /// <exception cref="FieldSelectionMapSyntaxException">
+    /// The source text contains an invalid syntax token.
+    /// </exception>
+    public bool Read(bool skipCommas)
     {
-        SkipWhiteSpace();
+        SkipWhiteSpace(skipCommas);
         UpdateColumn();
 
         if (IsEndOfSourceText())
@@ -97,6 +128,16 @@ internal ref struct FieldSelectionMapReader
             return false;
         }
 
+        var code = _sourceText[Position];
+
+        // A comma is a token, but it does not count toward the token limit.
+        if (code is CharConstants.Comma)
+        {
+            ReadPunctuatorToken(code);
+
+            return true;
+        }
+
         _tokenCount++;
 
         if (_tokenCount > _maxAllowedTokens)
@@ -105,8 +146,6 @@ internal ref struct FieldSelectionMapReader
                 this,
                 string.Format(MaxAllowedTokensExceeded, _maxAllowedTokens));
         }
-
-        var code = _sourceText[Position];
 
         if (code.IsPunctuator())
         {
@@ -118,6 +157,45 @@ internal ref struct FieldSelectionMapReader
         if (code.IsLetterOrUnderscore())
         {
             ReadNameToken();
+
+            return true;
+        }
+
+        if (code is CharConstants.QuestionMark
+            && Position + 1 < _length
+            && _sourceText[Position + 1] is CharConstants.QuestionMark)
+        {
+            Start = Position;
+            Position += 2;
+            End = Position;
+            Value = null;
+            TokenKind = TokenKind.QuestionQuestion;
+
+            return true;
+        }
+
+        if (code is CharConstants.Minus
+            && Position + 1 < _length
+            && _sourceText[Position + 1] is CharConstants.RightAngleBracket)
+        {
+            Start = Position;
+            Position += 2;
+            End = Position;
+            Value = null;
+            TokenKind = TokenKind.Arrow;
+
+            return true;
+        }
+
+        if (code is CharConstants.EqualsSign
+            && Position + 1 < _length
+            && _sourceText[Position + 1] is CharConstants.RightAngleBracket)
+        {
+            Start = Position;
+            Position += 2;
+            End = Position;
+            Value = null;
+            TokenKind = TokenKind.FatArrow;
 
             return true;
         }
@@ -149,7 +227,19 @@ internal ref struct FieldSelectionMapReader
         throw new FieldSelectionMapSyntaxException(this, UnexpectedCharacter, code);
     }
 
-    public readonly TokenKind GetNextTokenKind()
+    /// <summary>
+    /// Peeks the kind of the next syntax token without consuming it, skipping commas.
+    /// </summary>
+    public readonly TokenKind GetNextTokenKind() => GetNextTokenKind(skipCommas: true);
+
+    /// <summary>
+    /// Peeks the kind of the next syntax token without consuming it.
+    /// </summary>
+    /// <param name="skipCommas">
+    /// <c>true</c> to peek past comma tokens; <c>false</c> to report a comma as a
+    /// <see cref="FieldSelectionMapTokenKind.Comma"/> token.
+    /// </param>
+    public readonly TokenKind GetNextTokenKind(bool skipCommas)
     {
         if (Position >= _length)
         {
@@ -160,12 +250,12 @@ internal ref struct FieldSelectionMapReader
 
         // Skip insignificant characters.
         while (position < _length
-            && _sourceText[position]
+            && (_sourceText[position]
                 is CharConstants.Space
                 or CharConstants.LineFeed
                 or CharConstants.Return
                 or CharConstants.HorizontalTab
-                or CharConstants.Comma)
+                || (skipCommas && _sourceText[position] is CharConstants.Comma)))
         {
             position++;
         }
@@ -178,7 +268,7 @@ internal ref struct FieldSelectionMapReader
 
         var code = _sourceText[position];
 
-        if (code.IsPunctuator())
+        if (code is CharConstants.Comma || code.IsPunctuator())
         {
             return GetPunctuatorTokenKind(code);
         }
@@ -186,6 +276,27 @@ internal ref struct FieldSelectionMapReader
         if (code.IsLetterOrUnderscore())
         {
             return TokenKind.Name;
+        }
+
+        if (code is CharConstants.QuestionMark
+            && position + 1 < _length
+            && _sourceText[position + 1] is CharConstants.QuestionMark)
+        {
+            return TokenKind.QuestionQuestion;
+        }
+
+        if (code is CharConstants.Minus
+            && position + 1 < _length
+            && _sourceText[position + 1] is CharConstants.RightAngleBracket)
+        {
+            return TokenKind.Arrow;
+        }
+
+        if (code is CharConstants.EqualsSign
+            && position + 1 < _length
+            && _sourceText[position + 1] is CharConstants.RightAngleBracket)
+        {
+            return TokenKind.FatArrow;
         }
 
         if (code.IsDigitOrMinus())
@@ -224,7 +335,7 @@ internal ref struct FieldSelectionMapReader
         return false;
     }
 
-    private void SkipWhiteSpace()
+    private void SkipWhiteSpace(bool skipCommas)
     {
         if (_nextNewLines > 0)
         {
@@ -251,9 +362,12 @@ internal ref struct FieldSelectionMapReader
                     NewLine();
                     break;
 
-                case CharConstants.Comma:
                 case CharConstants.HorizontalTab:
                 case CharConstants.Space:
+                    ++Position;
+                    break;
+
+                case CharConstants.Comma when skipCommas:
                     ++Position;
                     break;
 
@@ -311,6 +425,7 @@ internal ref struct FieldSelectionMapReader
         return code switch
         {
             CharConstants.Colon => TokenKind.Colon,
+            CharConstants.Comma => TokenKind.Comma,
             CharConstants.Dollar => TokenKind.Dollar,
             CharConstants.LeftAngleBracket => TokenKind.LeftAngleBracket,
             CharConstants.LeftBrace => TokenKind.LeftBrace,
@@ -409,6 +524,7 @@ internal ref struct FieldSelectionMapReader
     {
         if (Position + 1 >= _length)
         {
+            ReachedEndDuringToken = true;
             throw new FieldSelectionMapSyntaxException(this, InvalidNumber, CharConstants.Space);
         }
 
@@ -471,6 +587,7 @@ internal ref struct FieldSelectionMapReader
                 case CharConstants.Backslash:
                     if (Position + 1 >= _length)
                     {
+                        ReachedEndDuringToken = true;
                         throw new FieldSelectionMapSyntaxException(this, UnterminatedString);
                     }
 
@@ -501,6 +618,7 @@ internal ref struct FieldSelectionMapReader
             }
         }
 
+        ReachedEndDuringToken = true;
         throw new FieldSelectionMapSyntaxException(this, UnterminatedString);
     }
 
@@ -581,6 +699,7 @@ internal ref struct FieldSelectionMapReader
             }
         }
 
+        ReachedEndDuringToken = true;
         throw new FieldSelectionMapSyntaxException(this, UnterminatedString);
     }
 

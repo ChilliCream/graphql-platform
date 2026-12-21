@@ -5,7 +5,7 @@ run-name: Release v${{ github.ref_name }}
 on:
   push:
     tags:
-      - "16.*"
+      - "17.*"
 
 permissions:
   contents: read
@@ -22,10 +22,9 @@ jobs:
       contents: read
     outputs:
       git_tag: ${{ steps.ctx.outputs.git_tag }}
-      major: ${{ steps.ctx.outputs.major }}
       is_stable: ${{ steps.ctx.outputs.is_stable }}
-      is_active_major: ${{ steps.ctx.outputs.is_active_major }}
-      is_highest_stable_major: ${{ steps.ctx.outputs.is_highest_stable_major }}
+      is_latest: ${{ steps.ctx.outputs.is_latest }}
+      npm_tag: ${{ steps.ctx.outputs.npm_tag }}
     steps:
       - name: 🧮 Compute
         id: ctx
@@ -35,40 +34,80 @@ jobs:
         run: |
           set -euo pipefail
           GIT_TAG="${GITHUB_REF#refs/tags/}"
-          MAJOR="${GIT_TAG%%.*}"
+
+          number='(0|[1-9][0-9]*)'
+          identifier='(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)'
+          if [[ ! "$GIT_TAG" =~ ^$number\.$number\.$number(-$identifier(\.$identifier)*)?$ ]]; then
+            echo "::error::$GIT_TAG is not a valid version. Expected X.Y.Z or X.Y.Z-<suffix>."
+            exit 1
+          fi
 
           if [[ "$GIT_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             IS_STABLE=true
+            NPM_TAG=latest
+            KIND_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+$'
+          elif [[ "$GIT_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\. ]]; then
+            IS_STABLE=false
+            NPM_TAG=rc
+            KIND_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+(\.[0-9]+)*$'
           else
             IS_STABLE=false
+            NPM_TAG=preview
+            KIND_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+-p\.[0-9]+(\.[0-9]+)*$'
           fi
+          export KIND_PATTERN
 
-          # Highest stable major already published as a non-prerelease, non-draft GitHub Release.
-          HIGHEST=$(gh release list --repo "$GITHUB_REPOSITORY" \
-            --exclude-drafts --exclude-pre-releases \
-            --limit 100 \
-            --json tagName \
-            --jq '[.[] | .tagName | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) | split(".")[0] | tonumber] | max // 0')
-
-          if [[ "$MAJOR" -ge "$HIGHEST" ]]; then
-            IS_ACTIVE_MAJOR=true
+          # The release with the highest tag of its kind gets the npm dist-tag of its kind, and
+          # a stable one is also the latest release on GitHub. Any other release gets the dist-tag
+          # suffixed with its X.Y.
+          IS_LATEST=false
+          HIGHEST_TAG=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/" \
+            --jq '.[].ref | ltrimstr("refs/tags/") | select(test(env.KIND_PATTERN))' \
+            | sort --version-sort | tail -n 1)
+          if [[ "$HIGHEST_TAG" == "$GIT_TAG" ]]; then
+            IS_LATEST="$IS_STABLE"
           else
-            IS_ACTIVE_MAJOR=false
-          fi
-
-          if [[ "$IS_STABLE" == "true" && "$IS_ACTIVE_MAJOR" == "true" ]]; then
-            IS_HIGHEST_STABLE_MAJOR=true
-          else
-            IS_HIGHEST_STABLE_MAJOR=false
+            IFS=. read -r major minor _ <<< "$GIT_TAG"
+            NPM_TAG="$NPM_TAG-$major.$minor"
           fi
 
           {
             echo "git_tag=$GIT_TAG"
-            echo "major=$MAJOR"
             echo "is_stable=$IS_STABLE"
-            echo "is_active_major=$IS_ACTIVE_MAJOR"
-            echo "is_highest_stable_major=$IS_HIGHEST_STABLE_MAJOR"
+            echo "is_latest=$IS_LATEST"
+            echo "npm_tag=$NPM_TAG"
           } | tee -a "$GITHUB_OUTPUT"
+
+      - name: 🛣️ Require release branch
+        if: steps.ctx.outputs.is_stable == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_TAG: ${{ steps.ctx.outputs.git_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IFS=. read -r major minor _ <<< "$GIT_TAG"
+          branch="release/v$major.$minor"
+
+          branch_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$branch" \
+            --jq ".[] | select(.ref == \"refs/heads/$branch\") | .ref")
+
+          if [[ -z "$branch_ref" ]]; then
+            echo "::error::Stable releases come from a release branch, and $branch does not exist." \
+              "Create it, with ./prepare-release.sh for a new minor or major version," \
+              "then re-run this workflow."
+            exit 1
+          fi
+
+          # "identical" and "behind" mean that the branch contains the tagged commit.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$branch...$GITHUB_SHA" --jq .status)
+
+          if [[ "$status" != "identical" && "$status" != "behind" ]]; then
+            echo "::error::Stable releases come from a release branch, and $GIT_TAG is not on $branch." \
+              "If its commit belongs there, push it to $branch and re-run this workflow." \
+              "Otherwise, delete the tag, and tag a commit on $branch."
+            exit 1
+          fi
 
   create-draft:
     name: 📝 Create Draft Release
@@ -254,7 +293,7 @@ jobs:
       - name: 📦 Build NuGet Packages
         shell: bash
         run: |
-          dotnet pack src/Build.Pack.slnx \
+          dotnet pack src/All.slnx \
             -c Release \
             -o output/packages \
             -p:Version="${GIT_TAG}" \
@@ -674,9 +713,7 @@ jobs:
       id-token: write
     env:
       GIT_TAG: ${{ needs.compute-release-context.outputs.git_tag }}
-      MAJOR: ${{ needs.compute-release-context.outputs.major }}
-      IS_STABLE: ${{ needs.compute-release-context.outputs.is_stable }}
-      IS_HIGHEST_STABLE_MAJOR: ${{ needs.compute-release-context.outputs.is_highest_stable_major }}
+      NPM_TAG: ${{ needs.compute-release-context.outputs.npm_tag }}
 
     steps:
       - name: 🧰 Set up Node
@@ -699,17 +736,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Pick the band this release publishes under, based on release context.
-          if [[ "$IS_HIGHEST_STABLE_MAJOR" == "true" ]]; then
-            PRIMARY_BAND="latest"
-          elif [[ "$IS_STABLE" == "true" ]]; then
-            PRIMARY_BAND="latest-${MAJOR}"
-          elif [[ "$GIT_TAG" =~ -rc\. ]]; then
-            PRIMARY_BAND="rc"
-          else
-            PRIMARY_BAND="preview"
-          fi
-
           publish_tarball() {
             local tarball="$1"
             local metadata name version
@@ -723,7 +749,7 @@ jobs:
             npm publish "./$tarball" \
               --access public \
               --registry="$REGISTRY" \
-              --tag "$PRIMARY_BAND"
+              --tag "$NPM_TAG"
           }
 
           # Split tarballs into platform packages and the wrapper by their real package name.
@@ -856,6 +882,7 @@ jobs:
     env:
       GIT_TAG: ${{ needs.compute-release-context.outputs.git_tag }}
       IS_STABLE: ${{ needs.compute-release-context.outputs.is_stable }}
+      IS_LATEST: ${{ needs.compute-release-context.outputs.is_latest }}
 
     steps:
       - name: 📥 Download all release artifacts
@@ -913,7 +940,8 @@ jobs:
           gh release edit "$GIT_TAG" \
             --repo "${{ github.repository }}" \
             --draft=false \
-            --prerelease=$prerelease
+            --prerelease=$prerelease \
+            --latest="$IS_LATEST"
 
   update-homebrew:
     name: 🍺 Update Homebrew Tap

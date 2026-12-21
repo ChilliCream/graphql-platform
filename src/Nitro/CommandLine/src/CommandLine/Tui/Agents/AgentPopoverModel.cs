@@ -36,14 +36,14 @@ internal abstract record AgentPopoverRequest
     public sealed record DeleteRequested(string Name) : AgentPopoverRequest;
 
     /// <summary>
-    /// The popover's own agent's session id should be copied, the same flow the Agents
+    /// The popover's own agent's session ID should be copied, the same flow the Agents
     /// table's y key starts, regardless of which row the table currently has selected.
     /// </summary>
     public sealed record CopyRequested(string Name, string? SessionId) : AgentPopoverRequest;
 
     /// <summary>
-    /// A drilled-into item's id should be copied: a mail thread id, a ticket id, or a
-    /// memory id.
+    /// A drilled-into item's ID should be copied: a mail thread ID, a ticket ID, or a
+    /// memory ID.
     /// </summary>
     public sealed record CopyItemRequested(string Id) : AgentPopoverRequest;
 }
@@ -70,7 +70,7 @@ internal sealed class AgentPopoverModel : IPopover
         new KeyHint("j/k", "move"),
         new KeyHint("enter", "open"),
         new KeyHint("d", "delete"),
-        new KeyHint("y", "copy id"),
+        new KeyHint("y", "copy ID"),
         new KeyHint("esc", "close")
     ];
 
@@ -90,7 +90,7 @@ internal sealed class AgentPopoverModel : IPopover
     public static readonly IReadOnlyList<KeyHint> DetailHints =
     [
         new KeyHint("j/k", "scroll"),
-        new KeyHint("y", "copy id"),
+        new KeyHint("y", "copy ID"),
         new KeyHint("esc", "back")
     ];
 
@@ -223,7 +223,7 @@ internal sealed class AgentPopoverModel : IPopover
 
     /// <summary>
     /// Handles one raw key: while a nested item detail is open, keys scroll it, y reports
-    /// copying its id, and Escape closes it back to wherever it was opened from; while a
+    /// copying its ID, and Escape closes it back to wherever it was opened from; while a
     /// show-more list is open (and no detail is), keys route there; otherwise j/k and the
     /// arrows move the cursor, Enter opens the selected row's detail or full list, d and y
     /// report the same delete and copy gestures the Agents table exposes, and Escape closes
@@ -275,7 +275,7 @@ internal sealed class AgentPopoverModel : IPopover
 
     /// <summary>
     /// Routes one raw key to the open nested item detail: j/k and the arrows scroll, y
-    /// reports copying its id, and Escape closes it back to wherever it was opened from.
+    /// reports copying its ID, and Escape closes it back to wherever it was opened from.
     /// </summary>
     private PopoverResult? HandleDetailKey(ConsoleKeyInfo info)
     {

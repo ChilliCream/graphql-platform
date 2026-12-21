@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AzureFunctions.IsolatedProcess.Tests;
 
-public class IsolatedProcessHostBuilderTests
+public sealed class IsolatedProcessHostBuilderTests
 {
     [Fact]
     public void AzFuncIsolatedProcess_HostBuilderSetupWithPortableConfigMatchingIsolatedProcess()

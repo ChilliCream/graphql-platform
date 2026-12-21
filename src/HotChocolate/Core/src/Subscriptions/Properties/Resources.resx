@@ -99,19 +99,16 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="JsonMessageSerializer_Deserialize_MessageIsNull" xml:space="preserve">
-    <value>The deserialized message mustn't be null.</value>
+    <value>The deserialized message must not be null.</value>
   </data>
   <data name="DefaultPubSub_SubscribeAsync_MinimumAllowedBufferSize" xml:space="preserve">
     <value>The minimum allowed buffer size is 8.</value>
-  </data>
-  <data name="MessageEnumerable_UnsubscribedNotAllowed" xml:space="preserve">
-    <value>Unsubscribe message are not allowed to leak to the source stream</value>
   </data>
   <data name="MessageEnvelope_DefaultMessage_NeedsBody" xml:space="preserve">
     <value>Default messages must have a body.</value>
   </data>
   <data name="InvalidMessageTypeException_Message" xml:space="preserve">
-    <value>The topic already exists with a different message type. Topic message type: {0}. Requested message type: {1}.</value>
+    <value>The topic already exists with a different message type. Topic message type: '{0}'. Requested message type: '{1}'.</value>
   </data>
   <data name="TopicBufferFullModeExtensions_ConvertFullMode_The_specified_topic_buffer_full_mode_is_not_supported_" xml:space="preserve">
     <value>The specified topic buffer full mode is not supported.</value>

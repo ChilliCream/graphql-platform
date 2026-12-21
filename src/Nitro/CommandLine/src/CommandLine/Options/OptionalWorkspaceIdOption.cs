@@ -1,6 +1,6 @@
 namespace ChilliCream.Nitro.CommandLine;
 
-internal class OptionalWorkspaceIdOption : Option<string>
+internal sealed class OptionalWorkspaceIdOption : Option<string>
 {
     public const string OptionName = "--workspace-id";
 

@@ -770,7 +770,11 @@ public class OrderPlacedHandler(AppDbContext dbContext, IMessageBus bus)
 
 After the transaction commits, the outbox processor dispatches the new message to the transport. On .NET 9 and later, a save or commit through EF Core that writes an outbox message wakes the outbox processor at once. On .NET 8, after a commit made directly through an externally owned database transaction, and after the commit of a transaction enlisted with `Database.EnlistTransaction`, the outbox processor finds the message the next time it checks the database.
 
+On .NET 9 and later, a handler that runs under `UseTransaction()` sends the messages it wrote as soon as its transaction has committed, in the order they were published, and before the handled message is acknowledged. If that send fails, the outbox processor sends the remaining messages later, and the handler does not run again. On .NET 8, the outbox processor sends them.
+
 Without a notification, the outbox processor waits up to ten seconds before checking the database for messages to send. Configure this wait with `UsePostgresOutbox(options => options.PollingInterval = TimeSpan.FromSeconds(1))`.
+
+The outbox processor sends up to ten transactions at the same time. Each one uses a database connection while it is sent. Change the limit with `UsePostgresOutbox(options => options.MaxConcurrency = 4)`. A value of `1` sends one transaction at a time. With `MaxConcurrency` set to `1`, a single service instance also sends transactions in the order they were committed.
 
 ## Transaction requirements
 
@@ -930,7 +934,7 @@ The outbox processor is a background hosted service (`IHostedService`). Each out
 
 Dispatch middleware runs once per message, when the message is written to the outbox. The processor does not run dispatch middleware again when it sends the stored envelope.
 
-The processor delivers one transaction at a time. Messages published in one database transaction or one `TransactionScope` are sent in the order they were published. Messages staged with `dbContext.Outbox(bus)` and written by one `SaveChanges` call without a transaction also form one transaction. A message that the bus writes without a transaction is its own transaction. Order is guaranteed inside a transaction, not between transactions.
+The processor delivers up to `MaxConcurrency` transactions at the same time, and the messages of one transaction one at a time. Messages published in one database transaction or one `TransactionScope` are sent in the order they were published. Messages staged with `dbContext.Outbox(bus)` and written by one `SaveChanges` call without a transaction also form one transaction. A message that the bus writes without a transaction is its own transaction. Order is guaranteed inside a transaction, not between transactions.
 
 Each batch runs in one database transaction of the processor. It sends up to 100 messages of a transaction, deletes the sent messages, and commits. A larger transaction continues in the next batch, in order.
 

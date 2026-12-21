@@ -7,7 +7,7 @@ namespace Mocha.Tests.Middlewares.Receive;
 /// Verifies that the middleware correctly resolves the MessageType on the receive context
 /// from the envelope's identity string or enclosed message types.
 /// </summary>
-public class MessageTypeSelectionMiddlewareTests : ReceiveMiddlewareTestBase
+public sealed class MessageTypeSelectionMiddlewareTests : ReceiveMiddlewareTestBase
 {
     [Fact]
     public async Task InvokeAsync_Should_ResolveMessageType_When_EnvelopeHasIdentity()

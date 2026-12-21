@@ -356,7 +356,7 @@ public ref partial struct Utf8GraphQLParser
     /// <summary>
     /// Parses the union member types.
     /// <see cref="List{NamedTypeNode}" />:
-    /// = `|`? NamedType
+    /// = |? NamedType
     /// </summary>
     private List<NamedTypeNode> ParseUnionMemberTypes()
     {

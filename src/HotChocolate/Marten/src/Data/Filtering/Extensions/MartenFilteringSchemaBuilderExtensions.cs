@@ -1,7 +1,6 @@
 using HotChocolate.Data.Filters;
 using HotChocolate.Data.Marten.Filtering;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Data;
 
 /// <summary>

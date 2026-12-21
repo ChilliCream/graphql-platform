@@ -1,4 +1,4 @@
-﻿// ReSharper disable ArrangeObjectCreationWhenTypeEvident
+// ReSharper disable ArrangeObjectCreationWhenTypeEvident
 // ReSharper disable BuiltInTypeReferenceStyle
 // ReSharper disable ConvertToAutoProperty
 // ReSharper disable InconsistentNaming
@@ -118,7 +118,7 @@ namespace Foo.Bar
                 "_1" => Enum1._1,
                 "_1_2" => Enum1._12,
                 "__2" => Enum1._2,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum Enum1")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum Enum1")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -130,7 +130,7 @@ namespace Foo.Bar
                 Enum1._1 => "_1",
                 Enum1._12 => "_1_2",
                 Enum1._2 => "__2",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum Enum1 value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum Enum1 value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -357,7 +357,7 @@ namespace Foo.Bar.State
             _entityStore = entityStore ?? throw new global::System.ArgumentNullException(nameof(entityStore));
             _idSerializer = idSerializer ?? throw new global::System.ArgumentNullException(nameof(idSerializer));
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _enum1Parser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.Enum1>("Enum1") ?? throw new global::System.ArgumentException("No serializer for type `Enum1` found.");
+            _enum1Parser = serializerResolver.GetLeafValueParser<global::System.String, global::Foo.Bar.Enum1>("Enum1") ?? throw new global::System.ArgumentException("No serializer for type 'Enum1' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::Foo.Bar.IGetField1Result> ResultDataFactory { get; }

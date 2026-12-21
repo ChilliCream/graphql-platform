@@ -50,7 +50,7 @@ public sealed class ResponseStream : ExecutionResult, IResponseStream
         return new OperationResultStream(_resultStreamFactory, ExecuteOnFirstResult);
     }
 
-    private class OperationResultStream(
+    private sealed class OperationResultStream(
         Func<IAsyncEnumerable<OperationResult>> resultStreamFactory,
         Func<OperationResult, OperationResult> onFirstResult)
         : IAsyncEnumerable<OperationResult>
@@ -60,7 +60,9 @@ public sealed class ResponseStream : ExecutionResult, IResponseStream
         {
             var first = true;
 
-            await foreach (var result in resultStreamFactory().WithCancellation(cancellationToken))
+            await foreach (var result in resultStreamFactory()
+                .WithCancellation(cancellationToken)
+                .ConfigureAwait(false))
             {
                 if (first)
                 {

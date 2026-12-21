@@ -9,7 +9,7 @@ using Newtonsoft.Json;
 
 namespace HotChocolate.Language;
 
-public class Utf8GraphQLRequestParserTests
+public sealed class Utf8GraphQLRequestParserTests
 {
     [Fact]
     public void Utf8GraphQLRequestParser_Parse()
@@ -99,16 +99,13 @@ public class Utf8GraphQLRequestParserTests
         var batch = requestParser.Parse(source);
 
         // assert
-        Assert.Collection(batch,
-            r =>
-            {
-                Assert.Null(r.OperationName);
-                Assert.Null(r.DocumentId);
-                Assert.Null(r.Variables);
-                Assert.Null(r.Extensions);
+        var request = Assert.Single(batch);
+        Assert.Null(request.OperationName);
+        Assert.Null(request.DocumentId);
+        Assert.Null(request.Variables);
+        Assert.Null(request.Extensions);
 
-                r.Document.MatchSnapshot();
-            });
+        request.Document.MatchSnapshot();
     }
 
     [Fact]
@@ -174,16 +171,13 @@ public class Utf8GraphQLRequestParserTests
 
         // assert
         Assert.Equal(first[0].Document, second[0].Document);
-        Assert.Collection(second,
-            r =>
-            {
-                Assert.Null(r.OperationName);
-                Assert.Null(r.Variables);
-                Assert.Null(r.Extensions);
+        var parsedRequest = Assert.Single(second);
+        Assert.Null(parsedRequest.OperationName);
+        Assert.Null(parsedRequest.Variables);
+        Assert.Null(parsedRequest.Extensions);
 
-                Assert.Equal(expectedHash, r.DocumentId?.Value);
-                r.Document.MatchSnapshot();
-            });
+        Assert.Equal(expectedHash, parsedRequest.DocumentId?.Value);
+        parsedRequest.Document.MatchSnapshot();
     }
 
     [Fact]
@@ -261,17 +255,14 @@ public class Utf8GraphQLRequestParserTests
         var result = requestParser.Parse(source);
 
         // assert
-        Assert.Collection(result,
-            r =>
-            {
-                Assert.Null(r.OperationName);
-                Assert.Null(r.Variables);
-                Assert.Null(r.Extensions);
+        var parsedRequest = Assert.Single(result);
+        Assert.Null(parsedRequest.OperationName);
+        Assert.Null(parsedRequest.Variables);
+        Assert.Null(parsedRequest.Extensions);
 
-                Assert.Equal("FooBar", r.DocumentId?.Value);
-                Assert.Equal(expectedHash, r.DocumentHash?.Value);
-                r.Document.MatchSnapshot();
-            });
+        Assert.Equal("FooBar", parsedRequest.DocumentId?.Value);
+        Assert.Equal(expectedHash, parsedRequest.DocumentHash?.Value);
+        parsedRequest.Document.MatchSnapshot();
     }
 
     [Theory]
@@ -297,16 +288,13 @@ public class Utf8GraphQLRequestParserTests
         var result = requestParser.Parse(source);
 
         // assert
-        Assert.Collection(result,
-            r =>
-            {
-                Assert.Null(r.OperationName);
-                Assert.Null(r.DocumentId);
-                Assert.Null(r.Variables);
-                Assert.Null(r.Extensions);
+        var parsedRequest = Assert.Single(result);
+        Assert.Null(parsedRequest.OperationName);
+        Assert.Null(parsedRequest.DocumentId);
+        Assert.Null(parsedRequest.Variables);
+        Assert.Null(parsedRequest.Extensions);
 
-                Assert.Equal(expectedErrorHandlingMode, r.ErrorHandlingMode);
-            });
+        Assert.Equal(expectedErrorHandlingMode, parsedRequest.ErrorHandlingMode);
     }
 
     [Fact]
@@ -377,16 +365,13 @@ public class Utf8GraphQLRequestParserTests
 
         // assert
         var snapshot = new Snapshot();
-        Assert.Collection(batch,
-            r =>
-            {
-                Assert.Equal("ABC", r.DocumentId?.Value);
-                Assert.Equal("DEF", r.OperationName);
+        var request = Assert.Single(batch);
+        Assert.Equal("ABC", request.DocumentId?.Value);
+        Assert.Equal("DEF", request.OperationName);
 
-                snapshot.Add(r.Variables, "Variables:");
-                snapshot.Add(r.Extensions, "Extensions:");
-                snapshot.Add(r.Document, "Query:");
-            });
+        snapshot.Add(request.Variables, "Variables:");
+        snapshot.Add(request.Extensions, "Extensions:");
+        snapshot.Add(request.Document, "Query:");
         snapshot.Match();
     }
 
@@ -531,23 +516,20 @@ public class Utf8GraphQLRequestParserTests
         var batch = requestParser.Parse(source);
 
         // assert
-        Assert.Collection(batch,
-            r =>
-            {
-                Assert.Null(r.OperationName);
-                Assert.NotNull(r.Variables);
-                Assert.Empty(r.Variables.RootElement.EnumerateObject());
-                Assert.True(r.Extensions!.RootElement.TryGetProperty("persistedQuery", out _));
-                Assert.NotNull(r.Document);
+        var request = Assert.Single(batch);
+        Assert.Null(request.OperationName);
+        Assert.NotNull(request.Variables);
+        Assert.Empty(request.Variables.RootElement.EnumerateObject());
+        Assert.True(request.Extensions!.RootElement.TryGetProperty("persistedQuery", out _));
+        Assert.NotNull(request.Document);
 
-                if (r.Extensions.RootElement.TryGetProperty("persistedQuery", out var persistedQuery)
-                    && persistedQuery.ValueKind == JsonValueKind.Object
-                    && persistedQuery.TryGetProperty("sha256Hash", out var hashElement)
-                    && hashElement.ValueKind == JsonValueKind.String)
-                {
-                    Assert.Equal(hashElement.GetString(), r.DocumentHash?.Value);
-                }
-            });
+        if (request.Extensions.RootElement.TryGetProperty("persistedQuery", out var persistedQuery)
+            && persistedQuery.ValueKind == JsonValueKind.Object
+            && persistedQuery.TryGetProperty("sha256Hash", out var hashElement)
+            && hashElement.ValueKind == JsonValueKind.String)
+        {
+            Assert.Equal(hashElement.GetString(), request.DocumentHash?.Value);
+        }
     }
 
     [Fact]
@@ -717,8 +699,8 @@ public class Utf8GraphQLRequestParserTests
         var batch = Utf8GraphQLRequestParser.Parse(source);
 
         // assert
-        Assert.Single(batch);
-        Assert.NotNull(batch[0].Document);
+        var request = Assert.Single(batch);
+        Assert.NotNull(request.Document);
     }
 
     [Fact]

@@ -102,8 +102,8 @@ public sealed partial class ResultDocument : IDisposable
     public ResultElement Data { get; }
 
     // A data location packs the chunk index in the high 12 bits and the byte offset within the
-    // chunk in the low 17 bits, fitting the 29-bit location field of a metadb row. The chunk size
-    // follows the same geometric schedule as the metadb, so it is derived from the chunk index.
+    // chunk in the low 17 bits, fitting the 29-bit location field of a MetaDb row. The chunk size
+    // follows the same geometric schedule as the MetaDb, so it is derived from the chunk index.
     private const int DataOffsetBits = 17;
     private const int DataChunkBits = 12;
     private const int DataOffsetMask = (1 << DataOffsetBits) - 1;
@@ -1173,7 +1173,7 @@ public sealed partial class ResultDocument : IDisposable
     {
         if (expected != actual)
         {
-            throw new ArgumentOutOfRangeException($"Expected {expected} but found {actual}.");
+            throw new ArgumentOutOfRangeException($"Expected '{expected}' but found '{actual}'.");
         }
     }
 
@@ -1185,7 +1185,7 @@ public sealed partial class ResultDocument : IDisposable
         }
 
         // The arena owns the chunk memory and frees it as a whole when it is disposed, so the
-        // data segments are simply dropped here. The metadb only releases its pooled tracking
+        // data segments are simply dropped here. The MetaDb only releases its pooled tracking
         // arrays, not the chunk memory.
         _metaDb.Dispose();
 

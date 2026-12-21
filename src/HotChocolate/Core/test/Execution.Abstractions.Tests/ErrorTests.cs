@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace HotChocolate;
 
-public class ErrorTests
+public sealed class ErrorTests
 {
     [Fact]
     public void WithCode()
@@ -78,13 +78,9 @@ public class ErrorTests
             new Dictionary<string, object?> { { "a", "b" } });
 
         // assert
-        Assert.Collection(
-            error.Extensions!,
-            t =>
-            {
-                Assert.Equal("a", t.Key);
-                Assert.Equal("b", t.Value);
-            });
+        var extension = Assert.Single(error.Extensions!);
+        Assert.Equal("a", extension.Key);
+        Assert.Equal("b", extension.Value);
     }
 
     [Fact]
@@ -127,13 +123,9 @@ public class ErrorTests
         error = error.RemoveExtension("a");
 
         // assert
-        Assert.Collection(
-            error.Extensions!,
-            t =>
-            {
-                Assert.Equal("c", t.Key);
-                Assert.Equal("d", t.Value);
-            });
+        var extension = Assert.Single(error.Extensions!);
+        Assert.Equal("c", extension.Key);
+        Assert.Equal("d", extension.Value);
     }
 
     [Fact]
@@ -146,13 +138,9 @@ public class ErrorTests
         error = error.WithLocations(new List<Location> { new(1, 2) });
 
         // assert
-        Assert.Collection(
-            error.Locations!,
-            t =>
-            {
-                Assert.Equal(1, t.Line);
-                Assert.Equal(2, t.Column);
-            });
+        var location = Assert.Single(error.Locations!);
+        Assert.Equal(1, location.Line);
+        Assert.Equal(2, location.Column);
     }
 
     [Fact]

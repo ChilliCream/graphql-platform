@@ -223,7 +223,7 @@ public ref struct Utf8GraphQLRequestParser
                 if (reader.TokenType is not JsonTokenType.PropertyName)
                 {
                     throw new InvalidGraphQLRequestException(
-                        $"Unexpected token type {reader.TokenType}. Expected PropertyName.");
+                        $"Unexpected token type '{reader.TokenType}'. Expected PropertyName.");
                 }
 
                 if (reader.ValueTextEquals("query"u8))
@@ -421,7 +421,7 @@ public ref struct Utf8GraphQLRequestParser
             if (document is null && documentId.IsEmpty && !hasDocumentBody)
             {
                 throw new InvalidGraphQLRequestException(
-                    "Request must contain either a query or a document id.");
+                    "Request must contain either a query or a document ID.");
             }
 
             return new GraphQLRequest(

@@ -62,7 +62,7 @@ public static class InboxServiceCollectionExtensions
                 options.ConnectionString =
                     dbContext.Database.GetConnectionString() ??
                     throw new InvalidOperationException(
-                        $"Could not read the connection string from {contextType.Name}");
+                        $"Could not read the connection string from '{contextType.Name}'");
                 var tableInfo = tableInfoMonitor.Get(builder.Name);
                 options.Queries = PostgresMessageInboxQueries.From(tableInfo.Inbox);
             });

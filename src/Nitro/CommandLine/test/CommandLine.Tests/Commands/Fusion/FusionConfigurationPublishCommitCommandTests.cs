@@ -57,7 +57,7 @@ public sealed class FusionConfigurationPublishCommitCommandTests(NitroCommandFix
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -416,7 +416,7 @@ public sealed class FusionConfigurationPublishCommitCommandTests(NitroCommandFix
             "The fusion__FieldDefinition scalar is used to represent a GraphQL field definition specified in the GraphQL spec."
             scalar fusion__FieldDefinition
 
-            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Composite Schemas Spec."
+            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Federation Spec."
             scalar fusion__FieldSelectionMap
 
             "The fusion__FieldSelectionPath scalar is used to represent a path of field names relative to the Query type."

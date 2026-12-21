@@ -8,9 +8,7 @@ namespace Mocha.Analyzers.Utils;
 /// </summary>
 internal static class HashHelper
 {
-#pragma warning disable CA5351 // MD5 is used for non-security hashing (file name salting)
     private static readonly MD5 s_md5 = MD5.Create();
-#pragma warning restore CA5351
 
     /// <summary>
     /// Computes a URL-safe Base64 salt from the given assembly name.

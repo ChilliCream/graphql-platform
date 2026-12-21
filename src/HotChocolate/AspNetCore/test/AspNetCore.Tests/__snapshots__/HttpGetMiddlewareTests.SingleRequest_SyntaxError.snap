@@ -4,11 +4,11 @@
   "Data": null,
   "Errors": [
     {
-      "message": "Unexpected character `Ã` (195).",
+      "message": "Unexpected character 'Ã' (195).",
       "locations": [
         {
           "line": 1,
-          "column": 46
+          "column": 6
         }
       ],
       "extensions": {

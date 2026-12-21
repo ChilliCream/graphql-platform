@@ -254,7 +254,7 @@ public ref struct MessageEnvelopeReader(ReadOnlyMemory<byte> body)
                 }
                 else
                 {
-                    throw new JsonException($"Unknown property: {reader.GetString()}");
+                    throw new JsonException($"Unknown property: '{reader.GetString()}'");
                 }
             }
             else if (reader.TokenType == JsonTokenType.EndObject)

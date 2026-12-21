@@ -11,7 +11,7 @@ using HotChocolate.Language.Utilities;
 
 namespace ChilliCream.Nitro.Adapters.Mcp.Packaging;
 
-public class McpFeatureCollectionArchiveTests : IDisposable
+public sealed class McpFeatureCollectionArchiveTests : IDisposable
 {
     private readonly List<Stream> _streamsToDispose = [];
 

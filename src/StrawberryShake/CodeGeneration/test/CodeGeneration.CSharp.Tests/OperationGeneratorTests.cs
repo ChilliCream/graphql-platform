@@ -2,16 +2,18 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class OperationGeneratorTests
+public sealed class OperationGeneratorTests
 {
     [Fact]
     public void Response_Name_Is_Correctly_Cased()
     {
         AssertResult(
             "query GetSomething{ bar_baz_foo : foo_bar_baz }",
-            @"type Query {
-                    foo_bar_baz: String
-                }",
+            """
+            type Query {
+                foo_bar_baz: String
+            }
+            """,
             "extend schema @key(fields: \"id\")");
     }
 
@@ -19,26 +21,34 @@ public class OperationGeneratorTests
     public void Operation_With_MultipleOperations()
     {
         AssertResult(
-            @"query TestOperation($single: Bar!, $list: [Bar!]!, $nestedList: [[Bar!]]) {
-                    foo(single: $single, list: $list, nestedList:$nestedList)
-                }",
-            @"query TestOperation2($single: Bar!, $list: [Bar!]!, $nestedList: [[Bar!]]) {
-                    foo(single: $single, list: $list, nestedList:$nestedList)
-                }",
-            @"query TestOperation3($single: Bar!, $list: [Bar!]!, $nestedList: [[Bar!]]) {
-                    foo(single: $single, list: $list, nestedList:$nestedList)
-                }",
-            @"type Query {
-                    foo(single: Bar!, list: [Bar!]!, nestedList: [[Bar]]): String
-                }
+            """
+            query TestOperation($single: Bar!, $list: [Bar!]!, $nestedList: [[Bar!]]) {
+                foo(single: $single, list: $list, nestedList:$nestedList)
+            }
+            """,
+            """
+            query TestOperation2($single: Bar!, $list: [Bar!]!, $nestedList: [[Bar!]]) {
+                foo(single: $single, list: $list, nestedList:$nestedList)
+            }
+            """,
+            """
+            query TestOperation3($single: Bar!, $list: [Bar!]!, $nestedList: [[Bar!]]) {
+                foo(single: $single, list: $list, nestedList:$nestedList)
+            }
+            """,
+            """
+            type Query {
+                foo(single: Bar!, list: [Bar!]!, nestedList: [[Bar]]): String
+            }
 
-                input Bar {
-                    str: String
-                    strNonNullable: String!
-                    nested: Bar
-                    nestedList: [Bar!]!
-                    nestedMatrix: [[Bar]]
-                }",
+            input Bar {
+                str: String
+                strNonNullable: String!
+                nested: Bar
+                nestedList: [Bar!]!
+                nestedMatrix: [[Bar]]
+            }
+            """,
             "extend schema @key(fields: \"id\")");
     }
 

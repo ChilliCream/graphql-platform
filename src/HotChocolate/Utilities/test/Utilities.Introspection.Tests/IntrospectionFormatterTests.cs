@@ -3,7 +3,7 @@ using static HotChocolate.Utilities.Introspection.IntrospectionClient;
 
 namespace HotChocolate.Utilities.Introspection;
 
-public class IntrospectionFormatterTests
+public sealed class IntrospectionFormatterTests
 {
     [Fact]
     public void DeserializeStarWarsIntrospectionResult()

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class InputObjectTypeTests : TypeTestBase
+public sealed class InputObjectTypeTests : TypeTestBase
 {
     [Fact]
     public void InputObjectType_DynamicName()
@@ -85,8 +85,8 @@ public class InputObjectTypeTests : TypeTestBase
 
         // assert
         fooType = CreateType(fooType);
-        Assert.Collection(fooType.Fields,
-            t => Assert.Equal("name", t.Name));
+        var field = Assert.Single(fooType.Fields);
+        Assert.Equal("name", field.Name);
     }
 
     [Fact]

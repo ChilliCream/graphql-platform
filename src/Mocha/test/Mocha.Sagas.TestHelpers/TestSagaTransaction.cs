@@ -10,7 +10,7 @@ public class TestSagaTransaction(Func<ValueTask>? onTransactionComplete) : ISaga
     {
         if (onTransactionComplete != null)
         {
-            await onTransactionComplete.Invoke();
+            await onTransactionComplete.Invoke().ConfigureAwait(false);
         }
 
         IsCommitted = true;

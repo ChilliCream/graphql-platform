@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-// ReSharper disable once CheckNamespace
 namespace System.Collections.Generic;
 
 /// <summary>
@@ -47,7 +46,7 @@ public class OrderedDictionary<TKey, TValue>
 
     public OrderedDictionary(IEqualityComparer<TKey>? comparer)
     {
-        _map = new Dictionary<TKey, TValue>(comparer);
+        _map = [with(comparer)];
     }
 
     /// <summary>

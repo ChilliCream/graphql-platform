@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task Projection_Should_NotBreakProjections_When_ExtensionsFieldRequested()
@@ -24,14 +24,14 @@ public class IntegrationTests
 
         // assert
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foos {
                     bar
                     baz
                 }
             }
-            ",
+            """,
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -719,14 +719,14 @@ public class IntegrationTests
 
         // assert
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foos {
                     bar
                     qux
                 }
             }
-            ",
+            """,
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -746,7 +746,7 @@ public class IntegrationTests
 
         // assert
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foos {
                     bar
@@ -755,7 +755,7 @@ public class IntegrationTests
                     }
                 }
             }
-            ",
+            """,
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -775,7 +775,7 @@ public class IntegrationTests
 
         // assert
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foos {
                     bar
@@ -784,7 +784,7 @@ public class IntegrationTests
                     }
                 }
             }
-            ",
+            """,
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -1241,7 +1241,7 @@ public class IntegrationTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var result = await executor.ExecuteAsync(
-            @"{ nodes(ids: ""Rm9vOkE="") { id __typename } }",
+            """{ nodes(ids: "Rm9vOkE=") { id __typename } }""",
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();

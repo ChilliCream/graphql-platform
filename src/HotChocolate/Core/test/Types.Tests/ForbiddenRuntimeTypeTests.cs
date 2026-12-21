@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate;
 
-public class ForbiddenRuntimeTypeTests
+public sealed class ForbiddenRuntimeTypeTests
 {
     [Fact]
     public async Task Executable_NotAllowed()

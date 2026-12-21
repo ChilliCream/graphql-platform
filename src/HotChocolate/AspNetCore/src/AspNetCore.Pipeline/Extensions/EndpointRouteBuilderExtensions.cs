@@ -11,7 +11,6 @@ using Microsoft.Extensions.Options;
 using static Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory;
 using MiddlewareFactory = HotChocolate.AspNetCore.MiddlewareFactory;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.AspNetCore.Builder;
 
 /// <summary>

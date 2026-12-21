@@ -53,6 +53,6 @@ internal sealed class PostgresMessageBusOutboxWorker(PostgresOutboxProcessor pro
             return;
         }
 
-        await task.DisposeAsync();
+        await task.DisposeAsync().ConfigureAwait(false);
     }
 }

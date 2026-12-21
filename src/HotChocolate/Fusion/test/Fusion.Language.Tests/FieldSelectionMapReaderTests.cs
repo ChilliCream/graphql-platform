@@ -467,7 +467,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got ` `.",
+            "Invalid number, expected a digit but got ' '.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -486,7 +486,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got `a`.",
+            "Invalid number, expected a digit but got 'a'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -504,7 +504,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, unexpected digit after 0: `1`.",
+            "Invalid number, unexpected digit after 0: '1'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -522,7 +522,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `f` following a number.",
+            "Unexpected character 'f' following a number.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -540,7 +540,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `.` following a number.",
+            "Unexpected character '.' following a number.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -560,7 +560,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got ` `.",
+            "Invalid number, expected a digit but got ' '.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -578,7 +578,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got `)`.",
+            "Invalid number, expected a digit but got ')'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -614,7 +614,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `*`.",
+            "Unexpected character '*'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -646,5 +646,235 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(FieldSelectionMapTokenKind.Name, tokenKind);
+    }
+
+    [Fact]
+    public void Read_FunctionCall_ProducesArrowToken()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a ->f(-1)");
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read())
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Arrow,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.LeftParenthesis,
+                FieldSelectionMapTokenKind.IntValue,
+                FieldSelectionMapTokenKind.RightParenthesis
+            ],
+            kinds);
+    }
+
+    [Fact]
+    public void Read_Should_ProduceCommaTokens_When_CommasAreNotSkipped()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a, b c,, d");
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read(skipCommas: false))
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Name
+            ],
+            kinds);
+    }
+
+    [Fact]
+    public void Read_Should_NotCountCommasTowardTokenLimit_When_LimitIsSet()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a,,, b", maxAllowedTokens: 2);
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read(skipCommas: false))
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Name
+            ],
+            kinds);
+    }
+
+    [Fact]
+    public void Read_Should_ProduceFatArrowToken_When_SourceContainsLambda()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("x =>x.a");
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read())
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.FatArrow,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Period,
+                FieldSelectionMapTokenKind.Name
+            ],
+            kinds);
+    }
+
+    [Fact]
+    public void GetNextTokenKind_Should_ReturnFatArrow_When_FatArrowFollowsName()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("x  => x");
+        reader.Read(); // x
+
+        // act
+        var tokenKind = reader.GetNextTokenKind();
+
+        // assert
+        Assert.Equal(FieldSelectionMapTokenKind.FatArrow, tokenKind);
+    }
+
+    [Theory]
+    [InlineData("x  => x", false, nameof(FieldSelectionMapTokenKind.FatArrow))]
+    [InlineData("x , => x", false, nameof(FieldSelectionMapTokenKind.Comma))]
+    [InlineData("x , => x", true, nameof(FieldSelectionMapTokenKind.FatArrow))]
+    [InlineData("x ,, \n=> x", true, nameof(FieldSelectionMapTokenKind.FatArrow))]
+    public void GetNextTokenKind_Should_ReportComma_When_CommaPrecedesNextToken(
+        string sourceText,
+        bool skipCommas,
+        string expectedTokenKind)
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader(sourceText);
+        reader.Read(); // x
+
+        // act
+        var tokenKind = reader.GetNextTokenKind(skipCommas);
+
+        // assert
+        Assert.Equal(expectedTokenKind, tokenKind.ToString());
+    }
+
+    [Theory]
+    [InlineData("x = y")]
+    [InlineData("x =")]
+    public void Read_Should_ThrowSyntaxException_When_EqualsSignHasNoGreaterThan(string sourceText)
+    {
+        // arrange & act
+        void Act()
+        {
+            var reader = new FieldSelectionMapReader(sourceText);
+
+            while (reader.Read())
+            {
+            }
+        }
+
+        // assert
+        Assert.Equal(
+            "Unexpected character '='.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Read_Should_ProduceQuestionQuestionToken_When_SourceContainsCoalesce()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a ??b??$(1)");
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read())
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.QuestionQuestion,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.QuestionQuestion,
+                FieldSelectionMapTokenKind.Dollar,
+                FieldSelectionMapTokenKind.LeftParenthesis,
+                FieldSelectionMapTokenKind.IntValue,
+                FieldSelectionMapTokenKind.RightParenthesis
+            ],
+            kinds);
+    }
+
+    [Theory]
+    [InlineData("a ?? b", true, nameof(FieldSelectionMapTokenKind.QuestionQuestion))]
+    [InlineData("a ?? b", false, nameof(FieldSelectionMapTokenKind.QuestionQuestion))]
+    [InlineData("a , ?? b", true, nameof(FieldSelectionMapTokenKind.QuestionQuestion))]
+    [InlineData("a , ?? b", false, nameof(FieldSelectionMapTokenKind.Comma))]
+    public void GetNextTokenKind_Should_ReturnQuestionQuestion_When_CoalesceFollowsName(
+        string sourceText,
+        bool skipCommas,
+        string expectedTokenKind)
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader(sourceText);
+        reader.Read(); // a
+
+        // act
+        var tokenKind = reader.GetNextTokenKind(skipCommas);
+
+        // assert
+        Assert.Equal(expectedTokenKind, tokenKind.ToString());
+    }
+
+    [Theory]
+    [InlineData("a ? b")]
+    [InlineData("a ?")]
+    [InlineData("a ?!")]
+    public void Read_Should_ThrowSyntaxException_When_QuestionMarkIsNotDoubled(string sourceText)
+    {
+        // arrange & act
+        void Act()
+        {
+            var reader = new FieldSelectionMapReader(sourceText);
+
+            while (reader.Read())
+            {
+            }
+        }
+
+        // assert
+        Assert.Equal(
+            "Unexpected character '?'.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 }

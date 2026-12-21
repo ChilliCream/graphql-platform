@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class SchemaRequestExecutorBuilderExtensionsConventionsTests
+public sealed class SchemaRequestExecutorBuilderExtensionsConventionsTests
 {
     [Fact]
     public void AddConventionWithFactory_BuilderNull()

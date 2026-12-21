@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// that are present in all input types with the same name. This rule ensures that input object
 /// types with the same name across different schemas share a consistent set of required fields.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Input-With-Missing-Required-Fields">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Input-With-Missing-Required-Fields">
 /// Specification
 /// </seealso>
 internal sealed class InputWithMissingRequiredFieldsRule : IEventHandler<InputTypeGroupEvent>

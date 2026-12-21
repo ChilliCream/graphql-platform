@@ -1,6 +1,6 @@
 namespace HotChocolate.ApolloFederation.Properties;
 
-internal partial class FederationResources
+internal sealed partial class FederationResources
 {
     public const string ProvidesDirective_Description =
         "Used to annotate the expected returned fieldset from a field on a base type "
@@ -61,7 +61,7 @@ internal partial class FederationResources
         "Links definitions within the document to external schemas.";
 
     public const string LinkDirective_Url_Description =
-        "Gets imported specification url.";
+        "Gets imported specification URL.";
 
     public const string LinkDirective_Import_Description =
         "Gets optional list of imported element names.";

@@ -13,7 +13,7 @@ using HotChocolate.Utilities;
 namespace HotChocolate.Fusion.Connectors.InMemory;
 
 /// <summary>
-/// A fusion configuration provider that composes schemas from in-memory
+/// A Fusion configuration provider that composes schemas from in-memory
 /// request executors and recomposes whenever any of the source schemas change.
 /// </summary>
 public sealed class InMemoryConfigurationProvider : IFusionConfigurationProvider
@@ -144,7 +144,7 @@ public sealed class InMemoryConfigurationProvider : IFusionConfigurationProvider
     {
         var defaultSettings = JsonDocument.Parse("{ }");
 
-        await foreach (var _ in _channel.Reader.ReadAllAsync(ct))
+        await foreach (var _ in _channel.Reader.ReadAllAsync(ct).ConfigureAwait(false))
         {
             try
             {

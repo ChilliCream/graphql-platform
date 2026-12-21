@@ -6,7 +6,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorWithinTests : SchemaCache
+public sealed class QueryableFilterVisitorWithinTests : SchemaCache
 {
     private static readonly Polygon s_truePolygon =
         new(new LinearRing(
@@ -49,7 +49,8 @@ public class QueryableFilterVisitorWithinTests : SchemaCache
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 within: {
@@ -70,14 +71,16 @@ public class QueryableFilterVisitorWithinTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 nwithin: {
@@ -98,7 +101,8 @@ public class QueryableFilterVisitorWithinTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

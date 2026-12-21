@@ -66,7 +66,7 @@ public static class ResultFieldNames
     public static ReadOnlySpan<byte> Pending => "pending"u8;
 
     /// <summary>
-    /// Gets the id field name.
+    /// Gets the <c>id</c> field name.
     /// </summary>
     public static ReadOnlySpan<byte> Id => "id"u8;
 

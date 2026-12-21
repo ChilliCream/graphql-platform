@@ -1,4 +1,4 @@
-﻿// ReSharper disable ArrangeObjectCreationWhenTypeEvident
+// ReSharper disable ArrangeObjectCreationWhenTypeEvident
 // ReSharper disable BuiltInTypeReferenceStyle
 // ReSharper disable ConvertToAutoProperty
 // ReSharper disable InconsistentNaming
@@ -311,7 +311,7 @@ namespace Foo.Bar.State
             _entityStore = entityStore ?? throw new global::System.ArgumentNullException(nameof(entityStore));
             _idSerializer = idSerializer ?? throw new global::System.ArgumentNullException(nameof(idSerializer));
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _byteArrayParser = serializerResolver.GetLeafValueParser<global::System.Byte[], global::System.Byte[]>("ByteArray") ?? throw new global::System.ArgumentException("No serializer for type `ByteArray` found.");
+            _byteArrayParser = serializerResolver.GetLeafValueParser<global::System.Byte[], global::System.Byte[]>("ByteArray") ?? throw new global::System.ArgumentException("No serializer for type 'ByteArray' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::Foo.Bar.IGetAttachmentResult> ResultDataFactory { get; }
