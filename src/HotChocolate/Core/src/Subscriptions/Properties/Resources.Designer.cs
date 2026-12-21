@@ -69,10 +69,9 @@ namespace HotChocolate.Subscriptions.Properties {
             }
         }
 
-        internal static string ConvertFullMode_Value_NotSupported {
+        internal static string TopicBufferFullModeExtensions_ToBoundedChannelFullMode_NotSupported {
             get {
-                return ResourceManager.GetString("TopicBufferFullModeExtensions_ConvertFullMode_The_specified_topic_buffer_full_mod" +
-                        "e_is_not_supported_", resourceCulture);
+                return ResourceManager.GetString("TopicBufferFullModeExtensions_ToBoundedChannelFullMode_NotSupported", resourceCulture);
             }
         }
     }
