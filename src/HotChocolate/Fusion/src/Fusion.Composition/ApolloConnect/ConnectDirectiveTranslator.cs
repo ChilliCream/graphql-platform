@@ -35,8 +35,8 @@ internal sealed class ConnectDirectiveTranslator(
             }
 
             AddHeaders(arguments, http.Headers, bindings);
-            AddMapping(arguments, ArgumentNames.PathSegments, http.Path, bindings, null);
-            AddMapping(arguments, ArgumentNames.QueryParams, http.QueryParams, bindings, null);
+            AddMapping(arguments, ArgumentNames.PathSegments, http.Path, bindings);
+            AddMapping(arguments, ArgumentNames.QueryParams, http.QueryParams, bindings);
         }
 
         AddResponse(arguments, source.IsSuccess, source.Errors, bindings);
@@ -68,9 +68,9 @@ internal sealed class ConnectDirectiveTranslator(
         arguments.Add(new ArgumentAssignment(
             ArgumentNames.Route,
             ApolloTemplateConverter.ConvertRoute(http.Url, version, bindings)));
-        AddMapping(arguments, ArgumentNames.Body, http.Body, bindings, null);
-        AddMapping(arguments, ArgumentNames.PathSegments, http.Path, bindings, null);
-        AddMapping(arguments, ArgumentNames.QueryParams, http.QueryParams, bindings, null);
+        AddMapping(arguments, ArgumentNames.Body, http.Body, bindings);
+        AddMapping(arguments, ArgumentNames.PathSegments, http.Path, bindings);
+        AddMapping(arguments, ArgumentNames.QueryParams, http.QueryParams, bindings);
         AddHeaders(arguments, http.Headers, bindings);
         AddResponse(arguments, connector.IsSuccess, connector.Errors, bindings);
         return new Directive(schema.DirectiveDefinitions[DirectiveNames.Http], arguments);
@@ -119,7 +119,7 @@ internal sealed class ConnectDirectiveTranslator(
         ConnectErrors? errors,
         IReadOnlyDictionary<string, IValueSelectionNode> bindings)
     {
-        AddMapping(arguments, ArgumentNames.IsSuccess, isSuccess, bindings, null);
+        AddMapping(arguments, ArgumentNames.IsSuccess, isSuccess, bindings);
         if (errors is null)
         {
             return;
@@ -128,13 +128,13 @@ internal sealed class ConnectDirectiveTranslator(
         List<ObjectFieldNode> fields = [];
         if (errors.Message is { } message)
         {
-            var value = ConvertMapping(message, bindings, null);
+            var value = ConvertMapping(message, bindings);
             fields.Add(new ObjectFieldNode(ArgumentNames.Message, value));
         }
 
         if (errors.Extensions is { } extensions)
         {
-            var value = ConvertMapping(extensions, bindings, null);
+            var value = ConvertMapping(extensions, bindings);
             fields.Add(new ObjectFieldNode(ArgumentNames.Extensions, value));
         }
 
@@ -145,19 +145,17 @@ internal sealed class ConnectDirectiveTranslator(
         List<ArgumentAssignment> arguments,
         string name,
         string? text,
-        IReadOnlyDictionary<string, IValueSelectionNode> bindings,
-        IType? type)
+        IReadOnlyDictionary<string, IValueSelectionNode> bindings)
     {
         if (text is not null)
         {
-            arguments.Add(new ArgumentAssignment(name, ConvertMapping(text, bindings, type)));
+            arguments.Add(new ArgumentAssignment(name, ConvertMapping(text, bindings)));
         }
     }
 
     private string ConvertMapping(
         string text,
-        IReadOnlyDictionary<string, IValueSelectionNode> bindings,
-        IType? type)
+        IReadOnlyDictionary<string, IValueSelectionNode> bindings)
         => ApolloMappingConverter.Convert(
-            ApolloMappingParser.Parse(text, version), bindings, text, type);
+            ApolloMappingParser.Parse(text, version), bindings, text, null);
 }
