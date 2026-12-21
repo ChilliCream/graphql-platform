@@ -55,6 +55,7 @@ blits
 blockingmode
 blockquotes
 Bogard
+Bonnin
 bradlc
 Brontie
 Browsable
@@ -447,6 +448,7 @@ Starships
 starwars
 Storeless
 strawberryshake
+Strawman
 streamable
 strerror
 subclassing

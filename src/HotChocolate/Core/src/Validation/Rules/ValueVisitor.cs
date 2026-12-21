@@ -58,7 +58,7 @@ namespace HotChocolate.Validation.Rules;
 /// field must not be {null}.
 /// </para>
 /// <para>
-/// DRAFT: https://github.com/graphql/graphql-spec/pull/825
+/// https://spec.graphql.org/September2025/#sec-OneOf-Input-Objects
 /// </para>
 /// </summary>
 internal sealed class ValueVisitor : TypeDocumentValidatorVisitor
