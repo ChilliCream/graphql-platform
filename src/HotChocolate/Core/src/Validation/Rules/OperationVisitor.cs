@@ -40,7 +40,7 @@ namespace HotChocolate.Validation.Rules;
 /// Defer and Stream Directives Are Used On Valid Root Field
 /// </para>
 /// <para>
-/// https://spec.graphql.org/draft/#sec-Defer-And-Stream-Directives-Are-Used-On-Valid-Root-Field
+/// DRAFT: https://github.com/graphql/graphql-spec/pull/1110
 /// </para>
 /// </summary>
 /// <remarks>
