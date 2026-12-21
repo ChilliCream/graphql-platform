@@ -77,7 +77,7 @@ operationPlan:
       hash: 79461fa435df77020b17d7e3f6c6e59f
       shortHash: 79461fa4
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

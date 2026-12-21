@@ -164,7 +164,7 @@ operationPlan:
       hash: 3f397611ce2f7243e945e2c21e4e555d
       shortHash: 3f397611
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

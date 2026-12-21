@@ -1,4 +1,4 @@
-id: ed3c9c000af022041025b726a89e8e6987981ae092ff50e39eeff1d236085f6e
+id: 7f3c144168942c57d265cf5ad531e049fe4aadbdcabef12913dfd1318de8492d
 operation:
   - document: |
       {
@@ -16,35 +16,16 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 2
-expandedNodes: 2
+expandedNodes: 4
 nodes:
   - id: 1
     type: Operation
-    schema: A
+    schema: B
     operation:
       name: Op_123456789101112_1
       kind: Query
       document: |
         query Op_123456789101112_1 {
-          category {
-            featured {
-              __typename
-            }
-          }
-        }
-      hash: 362209b90f1cd2c5ed4f98e755e5c77261af4b2f6353977d122314dba0acfae0
-      shortHash: 362209b9
-      xxHash: 4994701851958426141
-    resultSelectionSet: >-
-      { category { featured } }
-  - id: 2
-    type: Operation
-    schema: B
-    operation:
-      name: Op_123456789101112_2
-      kind: Query
-      document: |
-        query Op_123456789101112_2 {
           category {
             featured {
               __typename
@@ -54,8 +35,8 @@ nodes:
             }
           }
         }
-      hash: e47d9ed01cf3da5d528d1ca45a8a05b9b6a1185cf0eb3a2c95c1821aa9427b6c
-      shortHash: e47d9ed0
-      xxHash: 14907508370247089400
+      hash: 3327fb1e45de2b903d99b61580d2907a5ae969405abcd8af0e1a17cfc9103199
+      shortHash: 3327fb1e
+      xxHash: 5910612986636593065
     resultSelectionSet: >-
       { category { featured } }

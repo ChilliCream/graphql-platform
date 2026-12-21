@@ -845,7 +845,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 1
-            expandedNodes: 1
+            expandedNodes: 4
             nodes:
               - id: 1
                 type: Operation
@@ -1034,8 +1034,8 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 id: "123456789101112"
                 hash: "123456789101112"
                 shortHash: "123456789101112"
-            searchSpace: 3
-            expandedNodes: 10
+            searchSpace: 4
+            expandedNodes: 20
             nodes:
               - id: 2
                 type: Operation
@@ -1204,7 +1204,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 1
-            expandedNodes: 2
+            expandedNodes: 3
             nodes:
               - id: 1
                 type: EventStream
@@ -1309,7 +1309,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 1
-            expandedNodes: 2
+            expandedNodes: 3
             nodes:
               - id: 1
                 type: EventStream
@@ -1558,7 +1558,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 1
-            expandedNodes: 2
+            expandedNodes: 3
             nodes:
               - id: 1
                 type: EventStream
@@ -1674,7 +1674,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 1
-            expandedNodes: 2
+            expandedNodes: 3
             nodes:
               - id: 1
                 type: EventStream
@@ -1773,15 +1773,15 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 06d44efcc93f164646ba171d5b71a71f933058ca002ae820213d07d1319d77b0
+            id: 33839bb19b8e697471ca741101bae4482c38400ecca3853d89f4dc30fec6e899
             operation:
               - document: |
                   subscription {
                     ev {
                       f1 {
                         z
-                        id @fusion__requirement
                       }
+                      id @fusion__requirement
                     }
                   }
                 kind: Subscription
@@ -1789,7 +1789,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 2
-            expandedNodes: 3
+            expandedNodes: 5
             nodes:
               - id: 1
                 type: EventStream
@@ -1802,28 +1802,30 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                   message: "{ id f1 { __typename } }"
               - id: 2
                 type: Operation
-                schema: x
+                schema: a
                 operation:
                   name: Op_123456789101112_2
                   kind: Query
                   document: |
                     query Op_123456789101112_2($__fusion_1_id: ID!) {
-                      t1ById(id: $__fusion_1_id) {
-                        z
+                      t0ById(id: $__fusion_1_id) {
+                        f1 {
+                          z
+                        }
                       }
                     }
-                  hash: 740b45c1d8477b951e2a0f89e5591fc2a64c9f2f1c19ddfc2de86259fdb18f78
-                  shortHash: 740b45c1
-                  xxHash: 10118938547022857092
-                lookupTypeName: T1
+                  hash: d594ba8b6cdb667d525dfb758ef164ad56d6fed3e15cced0eeb8d83dc0204daa
+                  shortHash: d594ba8b
+                  xxHash: 17376870319397999252
+                lookupTypeName: T0
                 resultSelectionSet: >-
-                  { z }
-                source: $.t1ById
-                target: $.ev.f1
+                  { f1 }
+                source: $.t0ById
+                target: $.ev
                 requirements:
                   - name: __fusion_1_id
                     type: ID!
-                    path: $.ev.f1
+                    path: $.ev
                     selectionMap: >-
                       id
                 dependencies:
@@ -1893,7 +1895,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 2
-            expandedNodes: 3
+            expandedNodes: 5
             nodes:
               - id: 1
                 type: EventStream
@@ -2008,7 +2010,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 2
-            expandedNodes: 3
+            expandedNodes: 5
             nodes:
               - id: 1
                 type: EventStream

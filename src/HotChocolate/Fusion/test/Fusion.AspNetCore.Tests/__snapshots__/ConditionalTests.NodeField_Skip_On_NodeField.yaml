@@ -49,7 +49,7 @@ operationPlan:
       hash: 8330925c615c3e7b08f3f278eea0c7a6
       shortHash: 8330925c
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Node

@@ -57,7 +57,7 @@ operationPlan:
       hash: ca4a09458484ec06221f9c74efd683d1
       shortHash: ca4a0945
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

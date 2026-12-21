@@ -130,7 +130,7 @@ operationPlan:
       hash: fa38cf00aa99be1a8ff821c272e00012
       shortHash: fa38cf00
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

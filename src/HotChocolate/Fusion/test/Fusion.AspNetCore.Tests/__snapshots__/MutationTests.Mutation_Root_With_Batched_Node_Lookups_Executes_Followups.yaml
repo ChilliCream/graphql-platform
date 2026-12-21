@@ -217,7 +217,7 @@ operationPlan:
       hash: df7efcac5bc495273d4ff34bb964367c
       shortHash: df7efcac
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

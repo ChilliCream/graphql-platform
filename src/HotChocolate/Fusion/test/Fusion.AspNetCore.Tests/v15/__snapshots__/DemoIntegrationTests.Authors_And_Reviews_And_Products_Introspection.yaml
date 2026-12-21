@@ -796,7 +796,7 @@ operationPlan:
       hash: 151c2e2faa405b4b9c65f001decc564e
       shortHash: 151c2e2f
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

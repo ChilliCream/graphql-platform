@@ -443,8 +443,8 @@ operationPlan:
       id: 2a01009c0a2c1a5ecafecee5663d60d4
       hash: beac16b73cdc2003ae293980af039c1b
       shortHash: beac16b7
-  searchSpace: 2
-  expandedNodes: 3
+  searchSpace: 1
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Operation

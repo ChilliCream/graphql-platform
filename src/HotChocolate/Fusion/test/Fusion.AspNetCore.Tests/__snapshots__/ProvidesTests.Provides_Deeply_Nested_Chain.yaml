@@ -133,7 +133,7 @@ operationPlan:
       hash: 2f5727f414fe7f10e7369d17f2b3c158
       shortHash: 2f5727f4
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

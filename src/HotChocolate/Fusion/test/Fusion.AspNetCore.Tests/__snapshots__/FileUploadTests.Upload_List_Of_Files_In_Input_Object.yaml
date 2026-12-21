@@ -156,7 +156,7 @@ operationPlan:
       hash: 35bf24eabe1193731dfd6b881cc18684
       shortHash: 35bf24ea
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

@@ -129,7 +129,7 @@ operationPlan:
       hash: d44063d89e51495ceca3bd5bb1cb8f89
       shortHash: d44063d8
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

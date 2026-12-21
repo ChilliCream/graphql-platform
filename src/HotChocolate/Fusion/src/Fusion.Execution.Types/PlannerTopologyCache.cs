@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.Types.Metadata;
+using HotChocolate.Language;
 using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Types;
@@ -16,19 +17,22 @@ internal sealed class PlannerTopologyCache
     private readonly FrozenDictionary<TransitionKey, Lookup> _directTransitions;
     private readonly FrozenDictionary<string, TypeScatterInfo> _typeScatter;
     private readonly FrozenSet<ContextKey> _contexts;
+    private readonly FrozenSet<FieldKey> _providedFields;
 
     private PlannerTopologyCache(
         FrozenDictionary<FieldKey, FieldResolutionInfo> fieldResolutions,
         FrozenDictionary<LookupKey, ImmutableArray<Lookup>> orderedLookups,
         FrozenDictionary<TransitionKey, Lookup> directTransitions,
         FrozenDictionary<string, TypeScatterInfo> typeScatter,
-        FrozenSet<ContextKey> contexts)
+        FrozenSet<ContextKey> contexts,
+        FrozenSet<FieldKey> providedFields)
     {
         _fieldResolutions = fieldResolutions;
         _orderedLookups = orderedLookups;
         _directTransitions = directTransitions;
         _typeScatter = typeScatter;
         _contexts = contexts;
+        _providedFields = providedFields;
     }
 
     public static PlannerTopologyCache Build(FusionSchemaDefinition schema)
@@ -45,13 +49,15 @@ internal sealed class PlannerTopologyCache
         var directTransitions = BuildTransitions(schema, complexTypes, schemaNames);
         var typeScatter = BuildTypeScatter(complexTypes, fieldResolutions);
         var contexts = BuildContexts(schema, complexTypes);
+        var providedFields = BuildProvidedFields(schema, complexTypes);
 
         return new PlannerTopologyCache(
             fieldResolutions.ToFrozenDictionary(),
             orderedLookups.ToFrozenDictionary(),
             directTransitions.ToFrozenDictionary(),
             typeScatter.ToFrozenDictionary(StringComparer.Ordinal),
-            contexts.ToFrozenSet());
+            contexts.ToFrozenSet(),
+            providedFields.ToFrozenSet());
     }
 
     public bool TryGetFieldResolution(
@@ -81,6 +87,9 @@ internal sealed class PlannerTopologyCache
 
     public bool SetsContext(string typeName, string schemaName, string contextName)
         => _contexts.Contains(new ContextKey(typeName, schemaName, contextName));
+
+    public bool IsFieldProvided(string typeName, string fieldName)
+        => _providedFields.Contains(new FieldKey(typeName, fieldName));
 
     private static HashSet<string> CollectSchemaNames(
         IEnumerable<FusionComplexTypeDefinition> complexTypes)
@@ -355,6 +364,96 @@ internal sealed class PlannerTopologyCache
         }
 
         return contexts;
+    }
+
+    private static HashSet<FieldKey> BuildProvidedFields(
+        FusionSchemaDefinition schema,
+        IEnumerable<FusionComplexTypeDefinition> complexTypes)
+    {
+        var providedFields = new HashSet<FieldKey>();
+
+        foreach (var complexType in complexTypes)
+        {
+            foreach (var field in complexType.Fields.AsEnumerable(allowInaccessibleFields: true))
+            {
+                var returnType = field.Type.AsTypeDefinition();
+
+                foreach (var source in field.Sources.Members)
+                {
+                    if (source.Provides is { } provides)
+                    {
+                        CollectProvidedFields(schema, returnType, provides, providedFields);
+                    }
+                }
+            }
+        }
+
+        return providedFields;
+    }
+
+    private static void CollectProvidedFields(
+        FusionSchemaDefinition schema,
+        ITypeDefinition type,
+        SelectionSetNode selectionSet,
+        HashSet<FieldKey> providedFields)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            switch (selection)
+            {
+                case FieldNode fieldNode:
+                    var fieldName = fieldNode.Name.Value;
+
+                    if (type is FusionComplexTypeDefinition complexType)
+                    {
+                        providedFields.Add(new FieldKey(complexType.Name, fieldName));
+
+                        if (complexType.Kind is TypeKind.Interface)
+                        {
+                            foreach (var possibleType in schema.GetPossibleTypes(
+                                complexType,
+                                includeInaccessible: true))
+                            {
+                                providedFields.Add(new FieldKey(possibleType.Name, fieldName));
+                            }
+                        }
+
+                        if (fieldNode.SelectionSet is { } childSelectionSet
+                            && complexType.Fields.TryGetField(
+                                fieldName,
+                                allowInaccessibleFields: true,
+                                out var field))
+                        {
+                            CollectProvidedFields(
+                                schema,
+                                field.Type.AsTypeDefinition(),
+                                childSelectionSet,
+                                providedFields);
+                        }
+                    }
+
+                    break;
+
+                case InlineFragmentNode inlineFragmentNode:
+                    var fragmentType = type;
+
+                    if (inlineFragmentNode.TypeCondition is { } typeCondition
+                        && schema.Types.TryGetType(
+                            typeCondition.Name.Value,
+                            allowInaccessibleFields: true,
+                            out var resolvedType))
+                    {
+                        fragmentType = resolvedType;
+                    }
+
+                    CollectProvidedFields(
+                        schema,
+                        fragmentType,
+                        inlineFragmentNode.SelectionSet,
+                        providedFields);
+                    break;
+            }
+        }
     }
 
     private static ImmutableArray<Lookup> OrderLookups(ImmutableArray<Lookup> lookups)

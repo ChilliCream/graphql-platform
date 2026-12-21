@@ -142,7 +142,7 @@ operationPlan:
       hash: 05500418af4758851fab031f4cd75d38
       shortHash: "05500418"
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

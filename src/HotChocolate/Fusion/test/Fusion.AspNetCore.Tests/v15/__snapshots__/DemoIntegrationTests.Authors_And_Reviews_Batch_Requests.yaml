@@ -206,7 +206,7 @@ operationPlan:
       hash: bc5cddd0c27ee413097062aa33fd6b4b
       shortHash: bc5cddd0
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

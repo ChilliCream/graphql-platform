@@ -80,7 +80,7 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_5e956cef_2 {
+            query Op_5e956cef_1 {
               users {
                 id
               }
@@ -141,7 +141,7 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_5e956cef_1 {
+            query Op_5e956cef_2 {
               reviews {
                 body
               }
@@ -233,7 +233,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 77e3dd3865b73d8832b3633e5cfb4fe5b72dad2022a5822d92e89e2ef3f89438
+  id: 0022276489e70c3376cc15f7e21b210d3a4456c1068d1cd6589ee269d79744dd
   operation:
     - document: |
         {
@@ -251,43 +251,43 @@ operationPlan:
       id: 90634b219a8ba500b978f54bfacb051b
       hash: 5e956cefca158ef5509c5abb6ddbd512
       shortHash: 5e956cef
-  searchSpace: 3
-  expandedNodes: 3
+  searchSpace: 1
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation
-      schema: B
+      schema: A
       operation:
         name: Op_5e956cef_1
         kind: Query
         document: |
           query Op_5e956cef_1 {
-            reviews {
-              body
+            users {
+              id
             }
           }
-        hash: ed05035d9f74528777ca13f276b9f080916d2820de31a445f2b8ef28d0cfa3bd
-        shortHash: ed05035d
-        xxHash: 6985534315354861384
+        hash: bfe711b3b0ba60705ef2c2da167270a3f9f593964f36456c4035aeec3fcf5cbe
+        shortHash: bfe711b3
+        xxHash: 10627862188721762441
       resultSelectionSet: >-
-        { reviews }
+        { users { id } }
     - id: 2
       type: Operation
-      schema: A
+      schema: B
       operation:
         name: Op_5e956cef_2
         kind: Query
         document: |
           query Op_5e956cef_2 {
-            users {
-              id
+            reviews {
+              body
             }
           }
-        hash: 82c4bb3ac96f7c477d386b56a8fe28d2e7703074e54e4a9f3aee7b9a5a3b88f4
-        shortHash: 82c4bb3a
-        xxHash: 1605218674284851859
+        hash: ad78e84a9ee2fc40980487415404d08c5f97f6ac59a87720489772953953d96f
+        shortHash: ad78e84a
+        xxHash: 5176161972835223777
       resultSelectionSet: >-
-        { users { id } }
+        { reviews }
     - id: 3
       type: Operation
       schema: C

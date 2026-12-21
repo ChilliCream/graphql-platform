@@ -22,8 +22,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 1
-expandedNodes: 1
+searchSpace: 3
+expandedNodes: 10
 nodes:
   - id: 1
     type: Node
@@ -124,7 +124,7 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 1
-expandedNodes: 1
+expandedNodes: 3
 nodes:
   - id: 1
     type: Node
@@ -204,8 +204,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 1
-expandedNodes: 1
+searchSpace: 3
+expandedNodes: 11
 nodes:
   - id: 1
     type: Node
@@ -337,8 +337,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 1
-expandedNodes: 1
+searchSpace: 3
+expandedNodes: 12
 nodes:
   - id: 1
     type: Node
@@ -468,8 +468,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 1
-expandedNodes: 1
+searchSpace: 3
+expandedNodes: 12
 nodes:
   - id: 1
     type: Node
@@ -602,8 +602,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 1
-expandedNodes: 1
+searchSpace: 4
+expandedNodes: 16
 nodes:
   - id: 1
     type: Node
@@ -756,8 +756,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 1
-expandedNodes: 1
+searchSpace: 3
+expandedNodes: 10
 nodes:
   - id: 1
     type: Node
@@ -860,8 +860,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 1
-expandedNodes: 1
+searchSpace: 3
+expandedNodes: 10
 nodes:
   - id: 1
     type: Node

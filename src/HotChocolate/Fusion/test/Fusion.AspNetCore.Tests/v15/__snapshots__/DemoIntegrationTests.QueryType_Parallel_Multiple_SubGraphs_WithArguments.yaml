@@ -406,8 +406,8 @@ operationPlan:
       id: 4a544b60aaeb90cab08d4d28d93b1c06
       hash: ca09eae12d7fcd12534855b54bb04f05
       shortHash: ca09eae1
-  searchSpace: 2
-  expandedNodes: 5
+  searchSpace: 1
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

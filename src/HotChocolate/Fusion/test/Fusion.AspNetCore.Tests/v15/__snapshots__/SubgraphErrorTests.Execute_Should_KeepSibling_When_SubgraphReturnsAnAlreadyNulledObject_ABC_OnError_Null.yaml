@@ -157,8 +157,8 @@ operationPlan:
       id: 4d37d7b48880bea098b9f66cb5068877
       hash: 4d37d7b48880bea098b9f66cb5068877
       shortHash: 4d37d7b4
-  searchSpace: 3
-  expandedNodes: 3
+  searchSpace: 4
+  expandedNodes: 11
   nodes:
     - id: 1
       type: Operation

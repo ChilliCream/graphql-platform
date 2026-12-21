@@ -11,7 +11,7 @@ using HotChocolate.Types;
 namespace HotChocolate.Fusion.Planning;
 
 /// <summary>
-/// Keys a root fetch followed by independent direct lookups for leaf fields at one entity path.
+/// Keys a root fetch followed by independent direct lookups at one entity path.
 /// Other states have no key.
 /// </summary>
 internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
@@ -36,10 +36,37 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
             || node.Steps[0] is not OperationPlanStep { Lookup: null, Requirements.IsEmpty: true } root
             || !IsSupported(root)
             || !root.Target.IsRoot
-            || !root.Source.IsRoot
-            || !TryGetEntityField(root.Definition.SelectionSet, out var rootField, out var rootEntity)
+            || !root.Source.IsRoot)
+        {
+            return null;
+        }
+
+        uint? targetEntityId = null;
+
+        if (!node.Backlog.IsEmpty)
+        {
+            if (node.Backlog.Peek() is not OperationWorkItem { Kind: OperationWorkItemKind.Lookup } topWork)
+            {
+                return null;
+            }
+
+            targetEntityId = topWork.SelectionSet.Id;
+        }
+        else if (node.Steps.Count > 1 && node.Steps[1] is OperationPlanStep firstLookup)
+        {
+            targetEntityId = firstLookup.RootSelectionSetId;
+        }
+
+        if (!TryGetEntityField(
+                root.Definition.SelectionSet,
+                index,
+                targetEntityId,
+                out var rootField,
+                out var rootEntity)
             || !TryGetEntityField(
                 node.InternalOperationDefinition.SelectionSet,
+                index,
+                targetEntityId,
                 out var internalField,
                 out var internalEntity)
             || GetResponseName(rootField) != GetResponseName(internalField)
@@ -57,7 +84,6 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
         var internalRootId = index.GetId(node.InternalOperationDefinition.SelectionSet);
         if (rootId == entityId
             || root.RootSelectionSetId != rootId
-            || root.SelectionSets.Count != 2
             || !root.SelectionSets.Contains(rootId)
             || !root.SelectionSets.Contains(entityId)
             || index.GetId(internalEntity) != entityId)
@@ -81,11 +107,10 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
                 || step.Type != entityType
                 || !IsDirectLookup(lookup, root, rootEntity, entityType)
                 || step.Definition.SelectionSet.Selections is not [FieldNode { SelectionSet: { } body } field]
-                || !IsLeafSet(body)
+                || !IsSupportedSelectionSet(body)
                 || index.GetId(body) != entityId
-                || step.SelectionSets.Count != 2
                 || !step.SelectionSets.Contains(entityId)
-                || !HasUniqueLocalWrapper(step, index, rootId, internalRootId, entityId)
+                || !HasOnlyUniqueLocalSelectionSets(step, root, internalRootId, entityId)
                 || !HasOnlyLookupRequirements(step, lookup, field))
             {
                 return null;
@@ -148,7 +173,7 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
                 || !work.SelectionSet.Path.Equals(path)
                 || work.SelectionSet.Type != entityType
                 || work.SelectionSet.Id != entityId
-                || !IsLeafSet(work.SelectionSet.Node)
+                || !IsSupportedSelectionSet(work.SelectionSet.Node)
                 || !IsDirectLookup(lookup, root, rootEntity, entityType)
                 || !CanFinishFromRoot(work.SelectionSet.Node, root, rootEntity, entityType))
             {
@@ -187,28 +212,44 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
         }
     }
 
-    private bool HasUniqueLocalWrapper(
+    private bool HasOnlyUniqueLocalSelectionSets(
         OperationPlanStep step,
-        SelectionSetIndex index,
-        uint rootId,
+        OperationPlanStep root,
         uint internalRootId,
         uint entityId)
     {
-        var wrapperId = index.GetId(step.Definition.SelectionSet);
-        return wrapperId != rootId
-            && wrapperId != internalRootId
-            && wrapperId != entityId
-            && step.SelectionSets.Contains(wrapperId)
-            && _wrapperIds.Add(wrapperId);
+        var hasLocal = false;
+
+        foreach (var id in step.SelectionSets)
+        {
+            if (id == entityId)
+            {
+                continue;
+            }
+
+            if (id == internalRootId
+                || root.SelectionSets.Contains(id)
+                || !_wrapperIds.Add(id))
+            {
+                return false;
+            }
+
+            hasLocal = true;
+        }
+
+        return hasLocal;
     }
 
     private static bool TryGetEntityField(
         SelectionSetNode root,
+        SelectionSetIndex index,
+        uint? targetEntityId,
         [NotNullWhen(true)] out FieldNode? entityField,
         [NotNullWhen(true)] out SelectionSetNode? entity)
     {
         entityField = null;
         entity = null;
+
         foreach (var selection in root.Selections)
         {
             if (selection is not FieldNode { Directives.Count: 0 } field)
@@ -216,9 +257,10 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
                 return false;
             }
 
-            if (field.SelectionSet is { } child)
+            if (field.SelectionSet is { } child
+                && (!targetEntityId.HasValue || index.GetId(child) == targetEntityId.Value))
             {
-                if (entityField is not null || !IsLeafSet(child))
+                if (entityField is not null || !IsSupportedSelectionSet(child))
                 {
                     return false;
                 }
@@ -248,9 +290,14 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
                 return false;
             }
 
+            if (schema.IsFieldProvided(type, field.Name.Value))
+            {
+                return false;
+            }
+
             foreach (var source in definition.Sources.Members)
             {
-                if (source.Requirements is not null || source.Provides is not null)
+                if (source.Provides is not null)
                 {
                     return false;
                 }
@@ -258,6 +305,25 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
                 if (source.IsExternal)
                 {
                     continue;
+                }
+
+                if (source.Requirements is { } requirements)
+                {
+                    if (!requirements.ContextRequirements.IsEmpty
+                        || requirements.Requirements is not { } reqSelections
+                        || !IsLeafSet(reqSelections)
+                        || !OperationPlanner.ContainsSelectionsAtPath(rootEntity, SelectionPath.Root, reqSelections)
+                        || reqSelections.Selections.Any(req => remaining.Selections.Any(
+                            rem => ((FieldNode)rem).Name.Value == ((FieldNode)req).Name.Value)))
+                    {
+                        return false;
+                    }
+                }
+
+                if (field.SelectionSet is { } childSet
+                    && !IsSubtreeCoveredBySchema(definition.Type.AsTypeDefinition(), childSet, source.SchemaName))
+                {
+                    return false;
                 }
 
                 var lookups = schema.GetPossibleLookupsOrdered(type, source.SchemaName);
@@ -268,6 +334,41 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
                 {
                     return false;
                 }
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsSubtreeCoveredBySchema(
+        ITypeDefinition type,
+        SelectionSetNode selectionSet,
+        string schemaName)
+    {
+        if (type is not FusionObjectTypeDefinition objectType)
+        {
+            return false;
+        }
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            if (selection is not FieldNode field
+                || field.Name.Value == IntrospectionFieldNames.TypeName
+                || !objectType.Fields.TryGetField(field.Name.Value, out var definition)
+                || schema.IsFieldProvided(objectType, field.Name.Value)
+                || !definition.Sources.TryGetMember(schemaName, out var source)
+                || source.IsExternal
+                || source.IsSourceExternal
+                || source.Requirements is not null
+                || source.Provides is not null)
+            {
+                return false;
+            }
+
+            if (field.SelectionSet is { } child
+                && !IsSubtreeCoveredBySchema(definition.Type.AsTypeDefinition(), child, schemaName))
+            {
+                return false;
             }
         }
 
@@ -294,6 +395,31 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
             && step.Conditions.Length == 0
             && step.ConditionAlternatives.Length == 0
             && step.Definition is { Operation: OperationType.Query, Directives.Count: 0, VariableDefinitions.Count: 0 };
+
+    private static bool IsSupportedSelectionSet(SelectionSetNode set)
+    {
+        foreach (var selection in set.Selections)
+        {
+            if (selection is not FieldNode field)
+            {
+                return false;
+            }
+
+            if (field.Directives.Count != 0
+                && !(field.Directives is [DirectiveNode { Arguments.Count: 0 } directive]
+                    && directive.Name.Value == "fusion__requirement"))
+            {
+                return false;
+            }
+
+            if (field.SelectionSet is { } child && !IsSupportedSelectionSet(child))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static bool IsLeafSet(SelectionSetNode set)
         => set.Selections.All(static selection => selection is FieldNode

@@ -268,7 +268,7 @@ operationPlan:
       hash: fc85faaee25b73a3b3dfe444894a407b
       shortHash: fc85faae
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

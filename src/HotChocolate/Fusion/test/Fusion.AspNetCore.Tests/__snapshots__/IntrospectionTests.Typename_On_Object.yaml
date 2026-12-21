@@ -200,7 +200,7 @@ operationPlan:
       hash: 710e4ed3371f4171a057deda56c473bb
       shortHash: 710e4ed3
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

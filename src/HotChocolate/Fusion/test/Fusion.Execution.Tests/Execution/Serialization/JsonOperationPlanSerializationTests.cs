@@ -158,7 +158,7 @@ public sealed class JsonOperationPlanSerializationTests : FusionTestBase
                 "shortHash": "123456789101112"
               },
               "searchSpace": 1,
-              "expandedNodes": 1,
+              "expandedNodes": 2,
               "nodes": [
                 {
                   "id": 1,
@@ -587,7 +587,7 @@ public sealed class JsonOperationPlanSerializationTests : FusionTestBase
                 "shortHash": "123456789101112"
               },
               "searchSpace": 1,
-              "expandedNodes": 1,
+              "expandedNodes": 4,
               "nodes": [
                 {
                   "id": 1,
@@ -1322,7 +1322,7 @@ public sealed class JsonOperationPlanSerializationTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 1
-            expandedNodes: 2
+            expandedNodes: 3
             nodes:
               - id: 1
                 type: Operation

@@ -218,7 +218,7 @@ operationPlan:
       hash: 5f4670e8910662aebec5f35dcb7ea523
       shortHash: 5f4670e8
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

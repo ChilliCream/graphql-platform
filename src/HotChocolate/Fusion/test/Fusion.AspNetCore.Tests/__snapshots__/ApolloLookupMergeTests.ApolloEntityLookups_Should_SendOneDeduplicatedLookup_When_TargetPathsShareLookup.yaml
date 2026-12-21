@@ -341,7 +341,7 @@ operationPlan:
       hash: 4c37f155e74730ea8220dbaf19801cdc
       shortHash: 4c37f155
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

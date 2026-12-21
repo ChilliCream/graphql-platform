@@ -147,8 +147,8 @@ operationPlan:
       id: daea1a90c82b5f70840995a32fd228f3
       hash: 7eae38bd8fde86d9bed495a46e5cc83f
       shortHash: 7eae38bd
-  searchSpace: 1
-  expandedNodes: 1
+  searchSpace: 2
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Node

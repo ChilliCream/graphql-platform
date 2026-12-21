@@ -260,8 +260,8 @@ operationPlan:
       id: 15bca4b1ca10d5c5ac47a2c78b97b24f
       hash: a2ae92ba736af49f8e53bc14bb9f500b
       shortHash: a2ae92ba
-  searchSpace: 1
-  expandedNodes: 2
+  searchSpace: 2
+  expandedNodes: 10
   nodes:
     - id: 2
       type: Operation

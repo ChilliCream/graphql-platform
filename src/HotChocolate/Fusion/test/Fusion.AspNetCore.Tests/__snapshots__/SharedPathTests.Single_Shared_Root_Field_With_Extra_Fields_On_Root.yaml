@@ -195,7 +195,7 @@ operationPlan:
       hash: 4a75abf382d52f602e2150a996e24010
       shortHash: 4a75abf3
   searchSpace: 2
-  expandedNodes: 2
+  expandedNodes: 8
   nodes:
     - id: 1
       type: Operation

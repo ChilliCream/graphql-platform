@@ -54,7 +54,7 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query testQuery_d58c3d50_2 {
+            query testQuery_d58c3d50_1 {
               viewer {
                 name
               }
@@ -70,7 +70,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 6f7917e49834ce1655989b478678c1b260e456786edafc31a27896663677b95a
+  id: c0b4ba4f2a06a87bbff3046a2d17166b8711a487aeaf03f05892de950093d390
   operation:
     - document: |
         query testQuery($skip: Boolean!) {
@@ -86,43 +86,43 @@ operationPlan:
       id: 8855915dc2956423b3ec9bfb3625760a
       hash: d58c3d50fb2e1f9bfa7afd1029c8933b
       shortHash: d58c3d50
-  searchSpace: 2
-  expandedNodes: 2
+  searchSpace: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation
-      schema: A
+      schema: B
       operation:
         name: testQuery_d58c3d50_1
         kind: Query
         document: |
           query testQuery_d58c3d50_1 {
-            productBySlug(slug: "product") {
+            viewer {
               name
             }
           }
-        hash: 15aca41a8010962f8b81105bc47225f77504e4b4d4ef987c18f54d1698ff9d41
-        shortHash: 15aca41a
-        xxHash: 4482049723203164401
+        hash: 1dc40f489f891fcf0f093979f152d23f51dcb0c1aaa3ac0cdf6611ff989b2bed
+        shortHash: 1dc40f48
+        xxHash: 6032778417416904351
       resultSelectionSet: >-
-        { productBySlug }
-      conditions:
-        - variable: $skip
-          passingValue: false
+        { viewer }
     - id: 2
       type: Operation
-      schema: B
+      schema: A
       operation:
         name: testQuery_d58c3d50_2
         kind: Query
         document: |
           query testQuery_d58c3d50_2 {
-            viewer {
+            productBySlug(slug: "product") {
               name
             }
           }
-        hash: 66f0b99ddef6c36e23858ab10deabb29220bac54c766371229beea4df3db495a
-        shortHash: 66f0b99d
-        xxHash: 4271341232206179212
+        hash: 8df4cee3c32166f1cf85636145ae9e3449c65eeba7d19b7e0eb9576dbf4fe8a0
+        shortHash: 8df4cee3
+        xxHash: 8352605964185264897
       resultSelectionSet: >-
-        { viewer }
+        { productBySlug }
+      conditions:
+        - variable: $skip
+          passingValue: false

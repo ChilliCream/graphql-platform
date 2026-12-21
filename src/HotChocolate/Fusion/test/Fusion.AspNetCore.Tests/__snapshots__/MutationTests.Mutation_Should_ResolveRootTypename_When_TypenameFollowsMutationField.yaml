@@ -89,7 +89,7 @@ operationPlan:
       hash: 810e856e07c4328b66060de929569d3e
       shortHash: 810e856e
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

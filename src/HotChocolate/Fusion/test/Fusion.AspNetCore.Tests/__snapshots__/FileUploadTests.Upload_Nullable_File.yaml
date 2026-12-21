@@ -132,7 +132,7 @@ operationPlan:
       hash: 86d793bbcd15485efc0a3ea8865ead65
       shortHash: 86d793bb
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

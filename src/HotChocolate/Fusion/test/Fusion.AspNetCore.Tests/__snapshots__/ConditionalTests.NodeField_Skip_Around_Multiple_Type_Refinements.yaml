@@ -113,7 +113,7 @@ operationPlan:
       hash: 235aa91ae683ad4c7d79264e71c33cee
       shortHash: 235aa91a
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Node

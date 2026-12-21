@@ -398,7 +398,7 @@ operationPlan:
       hash: eb2214e50d2491349ef9bd204249bb8e
       shortHash: eb2214e5
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

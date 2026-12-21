@@ -195,7 +195,7 @@ operationPlan:
       hash: 192dc5f8a8f00336bac2094122ae7902
       shortHash: 192dc5f8
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Operation

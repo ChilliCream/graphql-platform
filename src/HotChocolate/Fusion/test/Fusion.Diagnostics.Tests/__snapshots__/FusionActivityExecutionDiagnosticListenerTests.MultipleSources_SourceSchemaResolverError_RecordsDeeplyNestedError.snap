@@ -174,11 +174,11 @@
                 },
                 {
                   "Key": "graphql.operation.step.plan.id",
-                  "Value": "9fcb7a20e03ffb7a58a5a65d8a7ce88db09cd88baf0ece484308e33e64e3f319"
+                  "Value": "deca78854b56e5d104194c0a08955b81d43fa303e383d45ec3b7cebf10599a6e"
                 },
                 {
                   "Key": "graphql.source_schema.name",
-                  "Value": "b"
+                  "Value": "a"
                 },
                 {
                   "Key": "graphql.source_schema.operation.name",
@@ -186,7 +186,7 @@
                 },
                 {
                   "Key": "graphql.source_schema.operation.hash",
-                  "Value": "sha256:be090560708400ced3fef626a9e82255c0fc636f8fdf61ef59dc6b9e74646d1f"
+                  "Value": "sha256:0491e1673f7e61f3d1f108163b435cc658d4ad1235f02f3a11603bacb4e8efd7"
                 }
               ],
               "event": [],
@@ -293,11 +293,11 @@
                 },
                 {
                   "Key": "graphql.operation.step.plan.id",
-                  "Value": "9fcb7a20e03ffb7a58a5a65d8a7ce88db09cd88baf0ece484308e33e64e3f319"
+                  "Value": "deca78854b56e5d104194c0a08955b81d43fa303e383d45ec3b7cebf10599a6e"
                 },
                 {
                   "Key": "graphql.source_schema.name",
-                  "Value": "a"
+                  "Value": "b"
                 },
                 {
                   "Key": "graphql.source_schema.operation.name",
@@ -305,7 +305,7 @@
                 },
                 {
                   "Key": "graphql.source_schema.operation.hash",
-                  "Value": "sha256:0cb6a9864ac6624a63a42abf3b87a9af6c382486a1e6ddb73f16e3ec0f43cd9f"
+                  "Value": "sha256:68b5bccf09e6b95731185e74956f1692ebed611be7ea74ab027b1544341bbe90"
                 }
               ],
               "event": [],

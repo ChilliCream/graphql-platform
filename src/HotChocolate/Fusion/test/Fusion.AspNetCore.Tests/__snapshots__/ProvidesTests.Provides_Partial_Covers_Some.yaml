@@ -176,7 +176,7 @@ operationPlan:
       hash: f51d8b925e7743130a41832f8fb9c5c1
       shortHash: f51d8b92
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

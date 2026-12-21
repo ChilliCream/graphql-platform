@@ -290,7 +290,7 @@ operationPlan:
       hash: 25ef2cf5d899d2143db081c263528b7a
       shortHash: 25ef2cf5
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

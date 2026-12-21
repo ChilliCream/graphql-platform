@@ -629,7 +629,7 @@ operationPlan:
       hash: 894175655fe42673dd7918f8b3f7ded2
       shortHash: "89417565"
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

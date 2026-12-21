@@ -107,7 +107,7 @@ operationPlan:
       hash: 4a9f61787e7e651ea6095ed8a106bcf3
       shortHash: 4a9f6178
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Node

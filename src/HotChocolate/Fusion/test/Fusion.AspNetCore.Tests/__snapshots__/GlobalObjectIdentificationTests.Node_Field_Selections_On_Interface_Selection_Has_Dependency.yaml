@@ -205,7 +205,7 @@ operationPlan:
       hash: 70eb13080ba34e01a2aca487ab0f3a22
       shortHash: 70eb1308
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Node

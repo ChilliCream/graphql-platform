@@ -64,17 +64,19 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query FetchNode_47e389d6_4($__fusion_1_id: ID!) {
-              node(id: $__fusion_1_id) {
+            query FetchNode_47e389d6_3($id: ID!) {
+              node(id: $id) {
                 __typename
                 ... on User {
+                  __typename
                   birthdate
+                  id
                 }
               }
             }
           variables: |
             {
-              "__fusion_1_id": "VXNlcjox"
+              "id": "VXNlcjox"
             }
         response:
           results:
@@ -83,7 +85,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "birthdate": "User: VXNlcjox"
+                    "birthdate": "User: VXNlcjox",
+                    "id": "VXNlcjox"
                   }
                 }
               }
@@ -125,21 +128,19 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query FetchNode_47e389d6_3($id: ID!) {
-              node(id: $id) {
+            query FetchNode_47e389d6_4($__fusion_1_id: ID!) {
+              node(id: $__fusion_1_id) {
                 __typename
                 ... on User {
-                  __typename
                   reviews {
                     body
                   }
-                  id
                 }
               }
             }
           variables: |
             {
-              "id": "VXNlcjox"
+              "__fusion_1_id": "VXNlcjox"
             }
         response:
           results:
@@ -158,8 +159,7 @@ sourceSchemas:
                       {
                         "body": "Review: UmV2aWV3OjQxMzYwOTQ2OTI="
                       }
-                    ],
-                    "id": "VXNlcjox"
+                    ]
                   }
                 }
               }
@@ -205,7 +205,7 @@ sourceSchemas:
         data: RepeatDataDataInput!
       }
 operationPlan:
-  id: cc112e7e938e30c1222e25020a8ebef98b1f9346b75874f62f9190846f3599f2
+  id: d62b6c30eb018ef2e717bff86c12657dbd2e1e6a8050f8635be7ffdaefc4388c
   operation:
     - document: |
         query FetchNode($id: ID!) {
@@ -226,7 +226,7 @@ operationPlan:
       hash: 47e389d6e8925aa3aecd4bb054a2ceec
       shortHash: 47e389d6
   searchSpace: 2
-  expandedNodes: 5
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Node
@@ -257,7 +257,7 @@ operationPlan:
         - id: 1
     - id: 3
       type: Operation
-      schema: B
+      schema: A
       operation:
         name: FetchNode_47e389d6_3
         kind: Query
@@ -267,26 +267,24 @@ operationPlan:
               __typename
               ... on User {
                 __typename
-                reviews {
-                  body
-                }
+                birthdate
                 id
               }
             }
           }
-        hash: de7a73966bf1ff18e951f6892fab989d3bcdb48cd6f355634fad1d2b8f77356b
-        shortHash: de7a7396
-        xxHash: 15375730143706517076
+        hash: dfda145b2f100336d5168868332b8f778e0c72b692476ddabf3e9fe3ddbac38d
+        shortHash: dfda145b
+        xxHash: 5530531546040442288
       lookupTypeName: User
       resultSelectionSet: >-
-        { node { __typename ... on User { __typename reviews { body } id } } }
+        { node { __typename ... on User { __typename birthdate id } } }
       forwardedVariables:
         - id
       dependencies:
         - id: 1
     - id: 4
       type: Operation
-      schema: A
+      schema: B
       operation:
         name: FetchNode_47e389d6_4
         kind: Query
@@ -295,16 +293,18 @@ operationPlan:
             node(id: $__fusion_1_id) {
               __typename
               ... on User {
-                birthdate
+                reviews {
+                  body
+                }
               }
             }
           }
-        hash: 82a0ed100e0db8d3d283f42f433c711a18b460e451c5f2cdd9b37e12e7b35451
-        shortHash: 82a0ed10
-        xxHash: 16737782488548809723
+        hash: 451f05b9c230d63efce49d2ad00370741f50934444324bb8940a106deb30327d
+        shortHash: 451f05b9
+        xxHash: 3893413100215905210
       lookupTypeName: User
       resultSelectionSet: >-
-        { birthdate }
+        { reviews }
       source: $.node<User>
       target: $.node<User>
       requirements:

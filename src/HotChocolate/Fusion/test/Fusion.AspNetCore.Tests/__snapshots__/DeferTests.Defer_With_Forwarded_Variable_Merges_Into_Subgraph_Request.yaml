@@ -183,7 +183,7 @@ operationPlan:
       hash: ca2711340198d8fa233e951d2350091a
       shortHash: ca271134
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

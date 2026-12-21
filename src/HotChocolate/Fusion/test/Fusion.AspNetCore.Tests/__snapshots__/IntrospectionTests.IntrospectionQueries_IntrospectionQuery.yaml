@@ -2368,7 +2368,7 @@ operationPlan:
       hash: df63680b2f2c0fb31760baf2f4f0b505
       shortHash: df63680b
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

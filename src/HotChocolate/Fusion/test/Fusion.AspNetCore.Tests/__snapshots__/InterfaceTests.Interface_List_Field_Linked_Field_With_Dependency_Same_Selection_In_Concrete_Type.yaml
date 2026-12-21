@@ -200,7 +200,7 @@ operationPlan:
       hash: 61febe16f0582ccc926bb3b563c81d80
       shortHash: 61febe16
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

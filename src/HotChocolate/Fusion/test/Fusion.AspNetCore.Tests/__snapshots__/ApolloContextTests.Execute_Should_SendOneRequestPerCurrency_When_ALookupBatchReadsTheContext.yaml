@@ -535,7 +535,7 @@ operationPlan:
       hash: b081e5ee00cd49925985f1512c191216
       shortHash: b081e5ee
   searchSpace: 1
-  expandedNodes: 4
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Operation

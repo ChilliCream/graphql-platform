@@ -365,8 +365,8 @@ operationPlan:
       id: 2620c0e4f550a59411ee4172ed8198d1
       hash: b1ca18ebff5564cc20147d0129664e5d
       shortHash: b1ca18eb
-  searchSpace: 2
-  expandedNodes: 6
+  searchSpace: 1
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Operation

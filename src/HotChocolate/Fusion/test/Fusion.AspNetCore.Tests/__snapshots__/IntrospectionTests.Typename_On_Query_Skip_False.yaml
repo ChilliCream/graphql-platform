@@ -143,7 +143,7 @@ operationPlan:
       hash: 7000d58c5a91379479dee99795ff88dd
       shortHash: 7000d58c
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

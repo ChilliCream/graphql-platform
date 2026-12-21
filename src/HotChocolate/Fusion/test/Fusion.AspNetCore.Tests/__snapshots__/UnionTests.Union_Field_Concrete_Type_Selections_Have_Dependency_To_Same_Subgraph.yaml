@@ -158,7 +158,7 @@ operationPlan:
       hash: 8891193d6a2efd1415247828bc89c072
       shortHash: 8891193d
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

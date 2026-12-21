@@ -118,7 +118,7 @@ public sealed class PruneBoundTests(ITestOutputHelper output) : FusionTestBase
             + $"with limit {referenceOptions.MaxExpandedNodes}; {seeds.Length - compared} not comparable.";
         output.WriteLine(summary);
         Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);
-        Assert.Equal((726, 728), (compared, seeds.Length));
-        Assert.Equal<int>([812, 975], referenceCaps);
+        Assert.Equal((728, 728), (compared, seeds.Length));
+        Assert.Empty(referenceCaps);
     }
 }

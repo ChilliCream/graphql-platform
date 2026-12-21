@@ -124,7 +124,7 @@ operationPlan:
       hash: f2f2495103ab7ab2216433f4deb197bf
       shortHash: f2f24951
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

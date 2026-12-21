@@ -235,7 +235,7 @@ operationPlan:
       hash: db5318806489848e0b07f9ec61ef729a
       shortHash: db531880
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes: []
   deliveryGroups:
     - id: 0

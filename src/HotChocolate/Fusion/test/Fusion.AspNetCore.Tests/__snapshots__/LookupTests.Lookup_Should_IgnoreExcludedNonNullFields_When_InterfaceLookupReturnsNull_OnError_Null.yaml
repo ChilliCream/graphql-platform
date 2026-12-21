@@ -124,7 +124,7 @@ operationPlan:
       hash: 138d9e4f666de22ec599fd5312182f62
       shortHash: 138d9e4f
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

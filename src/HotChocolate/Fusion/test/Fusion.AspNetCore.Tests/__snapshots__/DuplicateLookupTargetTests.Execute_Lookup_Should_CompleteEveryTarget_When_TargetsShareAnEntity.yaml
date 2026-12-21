@@ -247,7 +247,7 @@ operationPlan:
       hash: 4210f888d541f9f836f27006cda43c04
       shortHash: 4210f888
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

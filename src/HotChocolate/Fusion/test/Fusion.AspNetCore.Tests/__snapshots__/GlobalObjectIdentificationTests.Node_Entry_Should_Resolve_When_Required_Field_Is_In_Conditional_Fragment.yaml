@@ -128,8 +128,8 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query GetProduct_a287508a_5($__fusion_2_audience: String!, $__fusion_3_id: Int!) {
-              productById(id: $__fusion_3_id) {
+            query GetProduct_a287508a_4($__fusion_1_id: Int!, $__fusion_2_audience: String!) {
+              productById(id: $__fusion_1_id) {
                 reviews(audience: $__fusion_2_audience) {
                   author {
                     userId
@@ -139,8 +139,8 @@ sourceSchemas:
             }
           variables: |
             {
-              "__fusion_2_audience": "Product: UHJvZHVjdDox",
-              "__fusion_3_id": 123
+              "__fusion_1_id": 123,
+              "__fusion_2_audience": "Product: UHJvZHVjdDox"
             }
         response:
           results:
@@ -186,21 +186,21 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query GetProduct_a287508a_6($__fusion_4_id: ID!) {
-              userById(id: $__fusion_4_id) {
+            query GetProduct_a287508a_5($__fusion_3_id: ID!) {
+              userById(id: $__fusion_3_id) {
                 name
               }
             }
           variables: |
             [
               {
-                "__fusion_4_id": "VXNlcjozNTcxODUzNTkw"
+                "__fusion_3_id": "VXNlcjozNTcxODUzNTkw"
               },
               {
-                "__fusion_4_id": "VXNlcjoxMzczMDIyNzIz"
+                "__fusion_3_id": "VXNlcjoxMzczMDIyNzIz"
               },
               {
-                "__fusion_4_id": "VXNlcjozNzk3NTEwMTM0"
+                "__fusion_3_id": "VXNlcjozNzk3NTEwMTM0"
               }
             ]
         response:
@@ -231,7 +231,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 8678bf73c9fcfac01f68e3a06a2bd1d34cfe6d339768f5896e8538aab2048bdb
+  id: b5cc8b554e6defc2927be7650c8e3c5d95a6bd78588fc2bc734a375024d05c63
   operation:
     - document: |
         query GetProduct($id: ID!, $include: Boolean!) {
@@ -254,8 +254,8 @@ operationPlan:
       id: f34f295470dfd2e8b40a895e2f4e51e9
       hash: a287508ad182b294e8e3f67464dd13dd
       shortHash: a287508a
-  searchSpace: 4
-  expandedNodes: 11
+  searchSpace: 1
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Node
@@ -314,15 +314,15 @@ operationPlan:
         - include
       dependencies:
         - id: 1
-    - id: 5
+    - id: 4
       type: Operation
       schema: REVIEWS
       operation:
-        name: GetProduct_a287508a_5
+        name: GetProduct_a287508a_4
         kind: Query
         document: |
-          query GetProduct_a287508a_5($__fusion_2_audience: String!, $__fusion_3_id: Int!) {
-            productById(id: $__fusion_3_id) {
+          query GetProduct_a287508a_4($__fusion_1_id: Int!, $__fusion_2_audience: String!) {
+            productById(id: $__fusion_1_id) {
               reviews(audience: $__fusion_2_audience) {
                 author {
                   userId
@@ -330,52 +330,55 @@ operationPlan:
               }
             }
           }
-        hash: 2c3e388c867e2e6056a869458bf6a5017a40287c59c7c9378ec5f2d767cd590a
-        shortHash: 2c3e388c
-        xxHash: 13470685560220107980
+        hash: ac6cc7a14032b9c8a8ec19df893459079c975a3823d7ac9082f50867e7147fff
+        shortHash: ac6cc7a1
+        xxHash: 4333130737836468226
       lookupTypeName: Product
       resultSelectionSet: >-
         { reviews }
       source: $.productById
       target: $.node<Product>
       requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.node<Product>
+          selectionMap: >-
+            productId
         - name: __fusion_2_audience
           type: String!
           path: $.node<Product>
           selectionMap: >-
             reviewAudience
-        - name: __fusion_3_id
-          type: Int!
-          path: $.node<Product>
-          selectionMap: >-
-            productId
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 3
-    - id: 6
+    - id: 5
       type: Operation
       schema: USERS
       operation:
-        name: GetProduct_a287508a_6
+        name: GetProduct_a287508a_5
         kind: Query
         document: |
-          query GetProduct_a287508a_6($__fusion_4_id: ID!) {
-            userById(id: $__fusion_4_id) {
+          query GetProduct_a287508a_5($__fusion_3_id: ID!) {
+            userById(id: $__fusion_3_id) {
               name
             }
           }
-        hash: 756e844cf49f60ad2e208fe81b823d57072808beb318005b19968a61df31df96
-        shortHash: 756e844c
-        xxHash: 10457960924960774563
+        hash: 8cbc1b0c3d294ff43eb5cb6cbb164ecbdf78eb46c7bf4c1cf9b1951b9ba462fd
+        shortHash: 8cbc1b0c
+        xxHash: 4314963119083196222
       lookupTypeName: User
       resultSelectionSet: >-
         { name }
       source: $.userById
       target: $.node<Product>.reviews.author
       requirements:
-        - name: __fusion_4_id
+        - name: __fusion_3_id
           type: ID!
           path: $.node<Product>.reviews.author
           selectionMap: >-
             userId
       dependencies:
-        - id: 5
+        - id: 4

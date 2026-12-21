@@ -143,8 +143,8 @@ operationPlan:
       id: 0a1f94255876f2cadcbe6e70fc2c6705
       hash: dc7df637dd1675fdd7b22d5092e80eaa
       shortHash: dc7df637
-  searchSpace: 3
-  expandedNodes: 3
+  searchSpace: 2
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Operation

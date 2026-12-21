@@ -153,11 +153,11 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query SearchProduct_8e254f5e_5(
+            query SearchProduct_8e254f5e_4(
+              $__fusion_3_id: Int!
               $__fusion_4_audience: String!
-              $__fusion_5_id: Int!
             ) {
-              productById(id: $__fusion_5_id) {
+              productById(id: $__fusion_3_id) {
                 reviews(audience: $__fusion_4_audience) {
                   author {
                     userId
@@ -167,8 +167,8 @@ sourceSchemas:
             }
           variables: |
             {
-              "__fusion_4_audience": "Product: UHJvZHVjdDoxNDk5MzMwMTU3",
-              "__fusion_5_id": 123
+              "__fusion_3_id": 123,
+              "__fusion_4_audience": "Product: UHJvZHVjdDoxNDk5MzMwMTU3"
             }
         response:
           results:
@@ -259,7 +259,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 17b0adc88ba407e847df61b61f68d9ff4ee3d1e9a4d004272ad39b52d1a0ec6e
+  id: 9e90e90100f2dcaf6a2b9c7dfd95f0d88eae1cc521ccf5665d46c0d42712eb61
   operation:
     - document: |
         query SearchProduct {
@@ -294,8 +294,8 @@ operationPlan:
       id: 7cbf7513e658c89856e3d809e91f6cdb
       hash: 8e254f5eea1e0fc464f9cf28677e9ea1
       shortHash: 8e254f5e
-  searchSpace: 4
-  expandedNodes: 12
+  searchSpace: 1
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Operation
@@ -348,7 +348,7 @@ operationPlan:
         { body author }
       source: $.reviewById
       target: $.searchProduct<ReviewSearchResult>.review
-      batchingGroupId: 7
+      batchingGroupId: 6
       requirements:
         - name: __fusion_1_id
           type: ID!
@@ -357,18 +357,18 @@ operationPlan:
             id
       dependencies:
         - id: 1
-    - id: 5
+    - id: 4
       type: Operation
       schema: REVIEWS
       operation:
-        name: SearchProduct_8e254f5e_5
+        name: SearchProduct_8e254f5e_4
         kind: Query
         document: |
-          query SearchProduct_8e254f5e_5(
+          query SearchProduct_8e254f5e_4(
+            $__fusion_3_id: Int!
             $__fusion_4_audience: String!
-            $__fusion_5_id: Int!
           ) {
-            productById(id: $__fusion_5_id) {
+            productById(id: $__fusion_3_id) {
               reviews(audience: $__fusion_4_audience) {
                 author {
                   userId
@@ -376,26 +376,26 @@ operationPlan:
               }
             }
           }
-        hash: 4714665d9f5c70575e45a53977aa7f0fc7a24a768f0b29088898d8fee3276138
-        shortHash: 4714665d
-        xxHash: 11755845547773890598
+        hash: 3b426c2be2d9cd67540cde1ca766b9e77f64bececb1d9a2d0ad2c3d05d8a115d
+        shortHash: 3b426c2b
+        xxHash: 8252789164718058941
       lookupTypeName: Product
       resultSelectionSet: >-
         { reviews }
       source: $.productById
       target: $.searchProduct<ProductSearchResult>.product
-      batchingGroupId: 7
+      batchingGroupId: 6
       requirements:
+        - name: __fusion_3_id
+          type: Int!
+          path: $.searchProduct<ProductSearchResult>.product
+          selectionMap: >-
+            productId
         - name: __fusion_4_audience
           type: String!
           path: $.searchProduct<ProductSearchResult>.product
           selectionMap: >-
             reviewAudience
-        - name: __fusion_5_id
-          type: Int!
-          path: $.searchProduct<ProductSearchResult>.product
-          selectionMap: >-
-            productId
       dependencies:
         - id: 1
     - id: 3
@@ -420,7 +420,7 @@ operationPlan:
       targets:
         - $.searchProduct<ReviewSearchResult>.review.author
         - $.searchProduct<ProductSearchResult>.product.reviews.author
-      batchingGroupId: 8
+      batchingGroupId: 7
       requirements:
         - name: __fusion_2_id
           type: ID!
@@ -429,4 +429,4 @@ operationPlan:
             userId
       dependencies:
         - id: 2
-        - id: 5
+        - id: 4

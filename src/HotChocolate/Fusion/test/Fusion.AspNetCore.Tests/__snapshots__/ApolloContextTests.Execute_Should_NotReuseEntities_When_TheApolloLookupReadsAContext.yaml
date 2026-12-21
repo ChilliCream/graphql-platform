@@ -550,7 +550,7 @@ operationPlan:
       hash: 359e65109ef8e44c5df121397fc8db8b
       shortHash: "359e6510"
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation

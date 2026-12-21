@@ -206,7 +206,7 @@ operationPlan:
       hash: d1db12b9a5735063f8b816612efd3c53
       shortHash: d1db12b9
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

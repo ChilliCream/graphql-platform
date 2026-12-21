@@ -174,7 +174,7 @@ operationPlan:
       hash: b4bb855f8531296bdd0870d76d064a2d
       shortHash: b4bb855f
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

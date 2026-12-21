@@ -271,7 +271,7 @@ operationPlan:
       hash: cfa23c89d55317e81d6d54f364d8f147
       shortHash: cfa23c89
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation
