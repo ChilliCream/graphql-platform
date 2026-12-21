@@ -221,7 +221,7 @@ internal static class ConnectLogEntryHelper
         MutableSchemaDefinition schema)
         => Create(
             LogEntryCodes.ConnectRouterContextCollision,
-            RouterContextComposer_TranslatedFieldCollision,
+            ConnectLogEntryHelper_RouterContextCollision,
             null,
             schema,
             fieldName,

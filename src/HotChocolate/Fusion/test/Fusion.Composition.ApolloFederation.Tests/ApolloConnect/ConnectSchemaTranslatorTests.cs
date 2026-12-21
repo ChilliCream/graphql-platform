@@ -563,15 +563,22 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     [Theory]
-    [InlineData("$args.x")]
-    [InlineData("$this.x")]
-    [InlineData("$request.headers.x")]
+    [InlineData("{$args.x}", 21)]
+    [InlineData("{$this.x}", 21)]
+    [InlineData("{$request.headers.x}", 21)]
+    [InlineData("{$args.id}", 21)]
+    [InlineData("{$config.id->add($request.id)}", 21)]
+    [InlineData("{$(2)->as($local, $args.id)->add($local)}", 21)]
+    [InlineData("{$(2)->as($local, $local)->add($local)}", 21)]
+    [InlineData("{$(2)->as($local)->add($local)}{$local}", 52)]
+    [InlineData("{$($(2)->as($local)) ?? $local}", 21)]
     public void Translate_Should_RejectBaseUrl_When_ItReadsVariablesOtherThanConfigAndEnv(
-        string variable)
+        string template,
+        int column)
     {
         // arrange
         var schema = $$"""
-            extend schema @source(name: "api", http: { baseURL: "https://example.com/{{{variable}}}" })
+            extend schema @source(name: "api", http: { baseURL: "https://example.com/{{template}}" })
             type Query {
               value: String @connect(source: "api", http: { GET: "/value" }, selection: "$")
             }
@@ -584,7 +591,7 @@ public sealed class ConnectSchemaTranslatorTests
         var error = Assert.Single(errors);
         Assert.Equal("CONNECT_INVALID_MAPPING", error.Code);
         Assert.Equal(
-            "The baseURL of source 'api' can only use $config and $env. (line 1, column 21)",
+            $"The baseURL of source 'api' can only use $config and $env. (line 1, column {column})",
             error.Message);
     }
 
@@ -610,6 +617,26 @@ public sealed class ConnectSchemaTranslatorTests
             ],
             ReadLines(output, "selection: \""));
         Assert.Equal(["id"], GetFields(output, "User"));
+    }
+
+    [Theory]
+    [InlineData("{$(2)->as($local)->add($local)}")]
+    [InlineData("{$(2)->as($local, $config.value)->add($local)}")]
+    public void Translate_Should_AcceptBaseUrl_When_LocalVariableIsBoundInPath(string template)
+    {
+        // arrange
+        var schema = $$"""
+            extend schema @source(name: "api", http: { baseURL: "https://example.com/{{template}}" })
+            type Query {
+              value: String @connect(source: "api", http: { GET: "/value" }, selection: "$")
+            }
+            """;
+
+        // act
+        var sources = PreprocessHttpSources(Links + schema);
+
+        // assert
+        Assert.Single(sources);
     }
 
     [Theory]
@@ -1177,6 +1204,27 @@ public sealed class ConnectSchemaTranslatorTests
         var error = Assert.Single(errors);
         Assert.Equal(expectedCode, error.Code);
         Assert.Equal(expected, error.Message);
+    }
+
+    [Fact]
+    public void Compose_Should_LogOneEntry_When_UnsupportedConnectVersionIsApplied()
+    {
+        // arrange
+        const string schema =
+            """
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.5", import: ["@connect"])
+            type Query { value: String @connect(selection: "value") }
+            """;
+        var log = new CompositionLog();
+
+        // act
+        var result = new SchemaComposer(
+            [new SourceSchemaText("users", schema)], new SchemaComposerOptions(), log).Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal("CONNECT_VERSION_NOT_SUPPORTED", entry.Code);
     }
 
     [Theory]
