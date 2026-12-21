@@ -2474,7 +2474,7 @@ public sealed class SatisfiabilityValidatorTests
                 type Query {
                     cheapestProduct: Product
                     # Federation supplies an implicit reference resolver for the @key;
-                    # the composite schemas spec has no implicit resolution, so the
+                    # the GraphQL Federation spec has no implicit resolution, so the
                     # equivalent entry point is declared explicitly.
                     productById(id: ID!): Product @lookup @inaccessible # Added
                 }

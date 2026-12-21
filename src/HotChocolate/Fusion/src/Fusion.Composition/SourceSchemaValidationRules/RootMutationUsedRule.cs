@@ -8,7 +8,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// This rule enforces that, for any source schema, if a root mutation type is defined, it must be
 /// named <c>Mutation</c>. Defining a root mutation type with a name other than <c>Mutation</c> or
 /// using a differently named type alongside a type explicitly named <c>Mutation</c> creates
-/// inconsistencies in schema design and violates the composite schema specification.
+/// inconsistencies in schema design and violates the GraphQL Federation specification.
 /// </summary>
 /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Root-Mutation-Used">
 /// Specification
