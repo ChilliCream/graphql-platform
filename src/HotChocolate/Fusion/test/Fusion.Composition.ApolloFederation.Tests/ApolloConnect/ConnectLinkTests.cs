@@ -114,13 +114,21 @@ public sealed class ConnectLinkTests
     }
 
     [Theory]
-    [InlineData("connect__JSONSelection", "type connect__JSONSelection { a: String }", "Scalar", "Object")]
+    [InlineData(
+        "connect__JSONSelection",
+        "type connect__JSONSelection { a: String }",
+        "Scalar",
+        "Object")]
     [InlineData(
         "connect__JSONSelection",
         "interface connect__JSONSelection { a: String }",
         "Scalar",
         "Interface")]
-    [InlineData("connect__JSONSelection", "union connect__JSONSelection = Query", "Scalar", "Union")]
+    [InlineData(
+        "connect__JSONSelection",
+        "union connect__JSONSelection = Query",
+        "Scalar",
+        "Union")]
     [InlineData("connect__JSONSelection", "enum connect__JSONSelection { A }", "Scalar", "Enum")]
     [InlineData(
         "connect__JSONSelection",
