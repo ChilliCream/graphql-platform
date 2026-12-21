@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// type would. A stand-in with no key cannot be targeted by the distributed executor and cannot
 /// contribute fields to the interface it stands in for.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Interface-Object-Key-Missing">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Interface-Object-Key-Missing">
 /// Specification
 /// </seealso>
 internal sealed class InterfaceObjectKeyMissingRule : IEventHandler<ComplexTypeEvent>
