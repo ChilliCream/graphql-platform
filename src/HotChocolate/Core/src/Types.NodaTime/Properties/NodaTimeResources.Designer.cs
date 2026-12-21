@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace HotChocolate.Types.NodaTime {
+namespace HotChocolate.Types.NodaTime.Properties {
     using System;
     
     

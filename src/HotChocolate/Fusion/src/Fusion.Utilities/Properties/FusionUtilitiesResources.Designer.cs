@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace HotChocolate.Fusion {
+namespace HotChocolate.Fusion.Properties {
     using System;
     
     

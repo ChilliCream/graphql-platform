@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace HotChocolate.Subscriptions.Nats {
+namespace HotChocolate.Subscriptions.Nats.Properties {
     using System;
     
     

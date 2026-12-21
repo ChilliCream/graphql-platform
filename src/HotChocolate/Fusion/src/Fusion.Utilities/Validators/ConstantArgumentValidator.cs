@@ -1,7 +1,7 @@
 using HotChocolate.Language;
 using HotChocolate.Language.Utilities;
 using HotChocolate.Types;
-using static HotChocolate.Fusion.FusionUtilitiesResources;
+using static HotChocolate.Fusion.Properties.FusionUtilitiesResources;
 
 namespace HotChocolate.Fusion.Validators;
 

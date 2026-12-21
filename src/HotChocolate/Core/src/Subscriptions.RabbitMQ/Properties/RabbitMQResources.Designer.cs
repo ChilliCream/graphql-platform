@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace HotChocolate.Subscriptions.RabbitMQ {
+namespace HotChocolate.Subscriptions.RabbitMQ.Properties {
     using System;
     
     

@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace HotChocolate.Language.Properties {
+namespace HotChocolate.Language.Visitors.Properties {
     using System;
     
     

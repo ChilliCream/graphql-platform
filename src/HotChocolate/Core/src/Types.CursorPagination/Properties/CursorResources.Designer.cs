@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace HotChocolate.Types.Properties {
+namespace HotChocolate.Types.Pagination.Properties {
     using System;
     
     

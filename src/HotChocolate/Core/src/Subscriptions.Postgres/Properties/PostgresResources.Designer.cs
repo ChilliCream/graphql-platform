@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace HotChocolate.Subscriptions.Postgres {
+namespace HotChocolate.Subscriptions.Postgres.Properties {
     using System;
     
     

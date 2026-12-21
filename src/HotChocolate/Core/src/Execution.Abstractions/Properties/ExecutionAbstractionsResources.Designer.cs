@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace HotChocolate {
+namespace HotChocolate.Properties {
     using System;
     
     
