@@ -1,22 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
     <xsd:element name="root" msdata:IsDataSet="true">
-
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
     </xsd:element>
   </xsd:schema>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
   <resheader name="version">
-    <value>1.3</value>
+    <value>2.0</value>
   </resheader>
   <resheader name="reader">
-    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <resheader name="writer">
-    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="ApolloFederationSchemaFetcher_EmptyResponse" xml:space="preserve">
     <value>Source schema '{0}' returned an empty _service response.</value>
@@ -36,11 +76,8 @@
   <data name="AuthenticatedMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @authenticated directive requires the client to be authenticated.</value>
   </data>
-  <data name="PolicyDirective_Argument_Invalid" xml:space="preserve">
-    <value>The '{1}' argument of the '@{0}' directive must be a list of string lists.</value>
-  </data>
-  <data name="PolicyInheritance_UnexpectedTypeKind" xml:space="preserve">
-    <value>The type kind '{0}' does not carry policy directives.</value>
+  <data name="CompositionLogExtensions_EntryMessageWithSchemaName" xml:space="preserve">
+    <value>{0} (Schema: '{1}')</value>
   </data>
   <data name="ConnectApplications_InvalidArgument" xml:space="preserve">
     <value>The argument '{0}' on '@{1}' at '{2}' in schema '{3}' has an invalid value.</value>
@@ -102,38 +139,11 @@
   <data name="ConnectSchemaTranslator_SelectionRequired" xml:space="preserve">
     <value>An Apollo connector must specify a selection.</value>
   </data>
-  <data name="CompositionLogExtensions_EntryMessageWithSchemaName" xml:space="preserve">
-    <value>{0} (Schema: '{1}')</value>
-  </data>
   <data name="ContextMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
     <value>The name of the context that the annotated type sets.</value>
   </data>
   <data name="ContextMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @context directive declares that the values of a type set a named context.</value>
-  </data>
-  <data name="FromEnvironmentVariableMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
-    <value>The name of the environment variable.</value>
-  </data>
-  <data name="FromEnvironmentVariableMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @fromEnvironmentVariable directive binds a router context field to an environment variable.</value>
-  </data>
-  <data name="FromHttpContextMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @fromHttpContext directive binds a router context field to the context of the incoming HTTP request.</value>
-  </data>
-  <data name="FromRouterContextMutableDirectiveDefinition_Argument_Path_Description" xml:space="preserve">
-    <value>The path of the router context value, starting with '$'.</value>
-  </data>
-  <data name="FromRouterContextMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @fromRouterContext directive binds a router context field to another value of the router context.</value>
-  </data>
-  <data name="FromSettingsMutableDirectiveDefinition_Argument_Path_Description" xml:space="preserve">
-    <value>The path of the settings value, starting with '$'.</value>
-  </data>
-  <data name="FromSettingsMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @fromSettings directive binds a router context field to a value of the settings.</value>
-  </data>
-  <data name="RouterContextMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @routerContext directive marks an input object type as part of the router context.</value>
   </data>
   <data name="CostDirective_WeightArgument_Invalid" xml:space="preserve">
     <value>The @cost directive must have a 'weight' argument of type String.</value>
@@ -165,68 +175,29 @@
   <data name="ErrorHelper_SourceSchemaValidationFailed" xml:space="preserve">
     <value>Source schema validation failed.</value>
   </data>
-  <data name="FusionPolicyMutableDirectiveDefinition_Argument_Authenticated_Description" xml:space="preserve">
-    <value>Whether the member requires an authenticated user.</value>
-  </data>
-  <data name="FusionPolicyMutableDirectiveDefinition_Argument_Policies_Description" xml:space="preserve">
-    <value>The alternative policy groups, of which one must be fully satisfied. Each group is a set of policy names that must all pass.</value>
-  </data>
-  <data name="FusionPolicyMutableDirectiveDefinition_Argument_Scopes_Description" xml:space="preserve">
-    <value>The alternative scope groups, of which one must be fully granted. Each group is a set of scopes that must all be present.</value>
-  </data>
-  <data name="FusionPolicyMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @fusion__policy directive carries the merged policy requirement of a type system member. The authenticated, scopes and policies parts are independent and all must be satisfied.</value>
-  </data>
-  <data name="LogEntryHelper_AuthenticatedMismatch" xml:space="preserve">
-    <value>The member '{0}' is marked with @authenticated in the source schemas {1} but not in the source schemas {2}. The composed member requires authentication.</value>
-  </data>
-  <data name="LogEntryHelper_PolicyDirectiveArgumentInvalid" xml:space="preserve">
-    <value>The '{1}' argument of the '@{0}' directive on '{2}' in schema '{3}' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '{4}'.</value>
-  </data>
-  <data name="LogEntryHelper_PolicyDirectiveArgumentMissing" xml:space="preserve">
-    <value>The '{1}' argument of the '@{0}' directive on '{2}' in schema '{3}' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing.</value>
-  </data>
-  <data name="LogEntryHelper_PolicyGroupCountExceeded" xml:space="preserve">
-    <value>The merged '{0}' requirement of '{1}' has {2} alternative groups, which exceeds the threshold of {3}.</value>
-  </data>
-  <data name="LogEntryHelper_PolicyInherited" xml:space="preserve">
-    <value>The member '{0}' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from {1} in the source schemas {2}.</value>
-  </data>
-  <data name="LogEntryHelper_PolicyOnInterfaceObject" xml:space="preserve">
-    <value>The @interfaceObject type '{0}' in schema '{1}' cannot be annotated with '@{2}'. Annotate its fields instead.</value>
-  </data>
-  <data name="LogEntryHelper_PolicyTransitiveRequirementsMissing" xml:space="preserve">
-    <value>The field '{0}' depends on '{1}' through '{2}' in schema '{3}', but does not declare all policy requirements of '{1}'. Not covered: {4}.</value>
-  </data>
-  <data name="SchemaHttpResponseReader_ResponseTooLarge" xml:space="preserve">
-    <value>Source schema '{0}' returned a response larger than the maximum allowed size of {1} bytes.</value>
-  </data>
-  <data name="SourceSchemaSettingsReader_InvalidApolloFederationSupportShape" xml:space="preserve">
-    <value>The source schema setting '{0}' for source schema '{1}' must be an object containing only the 'version' property.</value>
-  </data>
-  <data name="SourceSchemaSettingsReader_SettingMustBeObject" xml:space="preserve">
-    <value>The source schema setting '{0}' for source schema '{1}' must be an object, but found '{2}'.</value>
-  </data>
-  <data name="SourceSchemaSettingsReader_SettingMustBeString" xml:space="preserve">
-    <value>The source schema setting '{0}' for source schema '{1}' must be a string, but found '{2}'.</value>
-  </data>
-  <data name="SourceSchemaSettingsReader_UnsupportedApolloFederationVersion" xml:space="preserve">
-    <value>The source schema setting '{0}' for source schema '{1}' has unsupported version '{2}'. The supported versions are '1.0' and '2.0'.</value>
-  </data>
-  <data name="SourceSchemaParser_ConflictingApolloFederationVersion" xml:space="preserve">
-    <value>Source schema '{0}' cannot enable Apollo Federation v1 support because it links to the Apollo Federation specification.</value>
-  </data>
   <data name="ExternalMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @external directive indicates that a field is recognized by the current source schema but is not directly contributed (resolved) by it.</value>
   </data>
-  <data name="FusionCostMutableDirectiveDefinition_Argument_Schema_Description" xml:space="preserve">
-    <value>The name of the source schema that defined the cost metadata.</value>
+  <data name="FromEnvironmentVariableMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
+    <value>The name of the environment variable.</value>
   </data>
-  <data name="FusionCostMutableDirectiveDefinition_Argument_Weight_Description" xml:space="preserve">
-    <value>The weight defined in the source schema.</value>
+  <data name="FromEnvironmentVariableMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fromEnvironmentVariable directive binds a router context field to an environment variable.</value>
   </data>
-  <data name="FusionCostMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @fusion__cost directive specifies cost metadata for each source schema.</value>
+  <data name="FromHttpContextMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fromHttpContext directive binds a router context field to the context of the incoming HTTP request.</value>
+  </data>
+  <data name="FromRouterContextMutableDirectiveDefinition_Argument_Path_Description" xml:space="preserve">
+    <value>The path of the router context value, starting with '$'.</value>
+  </data>
+  <data name="FromRouterContextMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fromRouterContext directive binds a router context field to another value of the router context.</value>
+  </data>
+  <data name="FromSettingsMutableDirectiveDefinition_Argument_Path_Description" xml:space="preserve">
+    <value>The path of the settings value, starting with '$'.</value>
+  </data>
+  <data name="FromSettingsMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fromSettings directive binds a router context field to a value of the settings.</value>
   </data>
   <data name="FusionContextMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
     <value>The name of the context.</value>
@@ -236,6 +207,15 @@
   </data>
   <data name="FusionContextMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @fusion__context directive specifies that the values of a type set a named context in a source schema.</value>
+  </data>
+  <data name="FusionCostMutableDirectiveDefinition_Argument_Schema_Description" xml:space="preserve">
+    <value>The name of the source schema that defined the cost metadata.</value>
+  </data>
+  <data name="FusionCostMutableDirectiveDefinition_Argument_Weight_Description" xml:space="preserve">
+    <value>The weight defined in the source schema.</value>
+  </data>
+  <data name="FusionCostMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fusion__cost directive specifies cost metadata for each source schema.</value>
   </data>
   <data name="FusionEnumValueMutableDirectiveDefinition_Argument_Schema_Description" xml:space="preserve">
     <value>The name of the source schema that provides the specified enum value.</value>
@@ -270,14 +250,14 @@
   <data name="FusionFieldSelectionSetMutableScalarTypeDefinition_Description" xml:space="preserve">
     <value>The fusion__FieldSelectionSet scalar is used to represent a GraphQL selection set. To simplify the syntax, the outermost selection set is not wrapped in curly braces.</value>
   </data>
+  <data name="FusionGatewayFieldMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fusion__gateway_field directive marks a field that is implemented by the gateway itself rather than resolved from an underlying source schema, such as the global object identification node field.</value>
+  </data>
   <data name="FusionImplementsMutableDirectiveDefinition_Argument_Interface_Description" xml:space="preserve">
     <value>The name of the interface type.</value>
   </data>
   <data name="FusionImplementsMutableDirectiveDefinition_Argument_Schema_Description" xml:space="preserve">
     <value>The name of the source schema on which the annotated type implements the specified interface.</value>
-  </data>
-  <data name="FusionGatewayFieldMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @fusion__gateway_field directive marks a field that is implemented by the gateway itself rather than resolved from an underlying source schema, such as the global object identification node field.</value>
   </data>
   <data name="FusionImplementsMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @fusion__implements directive specifies on which source schema an interface is implemented by an object or interface type.</value>
@@ -342,6 +322,21 @@
   <data name="FusionLookupMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @fusion__lookup directive specifies how the distributed executor can resolve data for an entity type from a source schema by a stable key.</value>
   </data>
+  <data name="FusionPolicyMutableDirectiveDefinition_Argument_Authenticated_Description" xml:space="preserve">
+    <value>Whether the member requires an authenticated user.</value>
+  </data>
+  <data name="FusionPolicyMutableDirectiveDefinition_Argument_Policies_Description" xml:space="preserve">
+    <value>The alternative policy groups, of which one must be fully satisfied. Each group is a set of policy names that must all pass.</value>
+  </data>
+  <data name="FusionPolicyMutableDirectiveDefinition_Argument_Scopes_Description" xml:space="preserve">
+    <value>The alternative scope groups, of which one must be fully granted. Each group is a set of scopes that must all be present.</value>
+  </data>
+  <data name="FusionPolicyMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fusion__policy directive carries the merged policy requirement of a type system member. The authenticated, scopes and policies parts are independent and all must be satisfied.</value>
+  </data>
+  <data name="FusionRequiresMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fusion__requires directive specifies if a field has requirements on a source schema.</value>
+  </data>
   <data name="FusionRequiresMutableDirectiveDefinition_Field_Description" xml:space="preserve">
     <value>The GraphQL field definition in the source schema that this field depends on.</value>
   </data>
@@ -353,9 +348,6 @@
   </data>
   <data name="FusionRequiresMutableDirectiveDefinition_Schema_Description" xml:space="preserve">
     <value>The name of the source schema where this field has requirements to data on other source schemas.</value>
-  </data>
-  <data name="FusionRequiresMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @fusion__requires directive specifies if a field has requirements on a source schema.</value>
   </data>
   <data name="FusionSchemaMetadataMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
     <value>The name of the source schema.</value>
@@ -420,6 +412,9 @@
   <data name="ListSizeDirective_SlicingArgumentsArgument_Invalid" xml:space="preserve">
     <value>The @listSize directive argument 'slicingArguments' must be of type [String].</value>
   </data>
+  <data name="LogEntryHelper_AuthenticatedMismatch" xml:space="preserve">
+    <value>The member '{0}' is marked with @authenticated in the source schemas {1} but not in the source schemas {2}. The composed member requires authentication.</value>
+  </data>
   <data name="LogEntryHelper_BatchArgumentNotList" xml:space="preserve">
     <value>The @batch on '{0}.{1}' in schema '{2}' requires exactly one argument of a list type.</value>
   </data>
@@ -441,35 +436,14 @@
   <data name="LogEntryHelper_ConnectorBatchKeyMissing" xml:space="preserve">
     <value>The @batch lookup '{0}.{1}' in schema '{2}' must map its list argument '{3}' to a key with @is.</value>
   </data>
+  <data name="LogEntryHelper_ConnectorDirectiveMisplaced" xml:space="preserve">
+    <value>The '@{0}' directive on '{1}' in schema '{2}' is not on a field of an object type. Connector directives can only be applied to fields of object types.</value>
+  </data>
   <data name="LogEntryHelper_ConnectorDirectiveRedefined" xml:space="preserve">
     <value>Schema '{0}' uses connectors and declares its own '@{1}' directive with a different signature. Rename the directive or remove the declaration.</value>
   </data>
-  <data name="LogEntryHelper_ConnectorTypeNameReserved" xml:space="preserve">
-    <value>The type name '{0}' is reserved in schema '{1}' because it uses connectors.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorParentKeyMissing" xml:space="preserve">
-    <value>The connector on '{0}.{1}' in schema '{2}' needs a key for '{0}': require a field of '{0}' or declare a @lookup for it.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorSchemaNameConflict" xml:space="preserve">
-    <value>The source schema '{0}' generated for the connector on '{1}.{2}' in schema '{3}' conflicts with the source schema name '{4}'.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorSourceDuplicated" xml:space="preserve">
-    <value>The source '{0}' is declared more than once in schema '{1}'.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorSourceNamesSchema" xml:space="preserve">
-    <value>The source '{0}' in schema '{1}' has the name of the source schema '{2}'. Source names and source schema names share one namespace in the source schema settings, so they must be unique.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorSourceDeclaredInOtherSchema" xml:space="preserve">
-    <value>The source '{0}' in schema '{1}' is also declared in schema '{2}'. Source names share one namespace in the source schema settings, so they must be unique.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorSourceUnknown" xml:space="preserve">
-    <value>The connector on '{0}' in schema '{1}' references the unknown source '{2}'.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorRouteNotAbsolute" xml:space="preserve">
-    <value>The connector on '{0}' in schema '{1}' has no source, so its route must be an absolute http or https URL.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorHeaderInvalid" xml:space="preserve">
-    <value>The header '{0}' on '{1}' in schema '{2}' must set exactly one of 'value' or 'from'.</value>
+  <data name="LogEntryHelper_ConnectorFieldNotProvided" xml:space="preserve">
+    <value>No connector provides the field '{0}.{1}' in schema '{2}'. Add @http or @map to it, or list it in the selection of a connector that returns '{0}'.</value>
   </data>
   <data name="LogEntryHelper_ConnectorFunctionNameReserved" xml:space="preserve">
     <value>The function '{0}' is reserved and cannot be called in '{1}' on '{2}' in schema '{3}'.</value>
@@ -477,20 +451,41 @@
   <data name="LogEntryHelper_ConnectorFunctionNameReservedInHeader" xml:space="preserve">
     <value>The function '{0}' is reserved and cannot be called in '{1}' for header '{2}' on '{3}' in schema '{4}'.</value>
   </data>
-  <data name="LogEntryHelper_ConnectorFieldNotProvided" xml:space="preserve">
-    <value>No connector provides the field '{0}.{1}' in schema '{2}'. Add @http or @map to it, or list it in the selection of a connector that returns '{0}'.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorSubscriptionNotSupported" xml:space="preserve">
-    <value>Schema '{0}' uses connectors and cannot define a Subscription type.</value>
-  </data>
-  <data name="LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments" xml:space="preserve">
-    <value>The selection of the connector on '{0}' in schema '{1}' provides '{2}', which declares arguments. A connector cannot provide a field with arguments.</value>
+  <data name="LogEntryHelper_ConnectorHeaderInvalid" xml:space="preserve">
+    <value>The header '{0}' on '{1}' in schema '{2}' must set exactly one of 'value' or 'from'.</value>
   </data>
   <data name="LogEntryHelper_ConnectorOverrideFromConnectorSchema" xml:space="preserve">
     <value>The @override on '{0}' in schema '{1}' names the connector schema '{2}'. Overriding from a connector schema is not supported.</value>
   </data>
-  <data name="LogEntryHelper_ConnectorDirectiveMisplaced" xml:space="preserve">
-    <value>The '@{0}' directive on '{1}' in schema '{2}' is not on a field of an object type. Connector directives can only be applied to fields of object types.</value>
+  <data name="LogEntryHelper_ConnectorParentKeyMissing" xml:space="preserve">
+    <value>The connector on '{0}.{1}' in schema '{2}' needs a key for '{0}': require a field of '{0}' or declare a @lookup for it.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorRouteNotAbsolute" xml:space="preserve">
+    <value>The connector on '{0}' in schema '{1}' has no source, so its route must be an absolute http or https URL.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSchemaNameConflict" xml:space="preserve">
+    <value>The source schema '{0}' generated for the connector on '{1}.{2}' in schema '{3}' conflicts with the source schema name '{4}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments" xml:space="preserve">
+    <value>The selection of the connector on '{0}' in schema '{1}' provides '{2}', which declares arguments. A connector cannot provide a field with arguments.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSourceDeclaredInOtherSchema" xml:space="preserve">
+    <value>The source '{0}' in schema '{1}' is also declared in schema '{2}'. Source names share one namespace in the source schema settings, so they must be unique.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSourceDuplicated" xml:space="preserve">
+    <value>The source '{0}' is declared more than once in schema '{1}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSourceNamesSchema" xml:space="preserve">
+    <value>The source '{0}' in schema '{1}' has the name of the source schema '{2}'. Source names and source schema names share one namespace in the source schema settings, so they must be unique.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSourceUnknown" xml:space="preserve">
+    <value>The connector on '{0}' in schema '{1}' references the unknown source '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSubscriptionNotSupported" xml:space="preserve">
+    <value>Schema '{0}' uses connectors and cannot define a Subscription type.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorTypeNameReserved" xml:space="preserve">
+    <value>The type name '{0}' is reserved in schema '{1}' because it uses connectors.</value>
   </data>
   <data name="LogEntryHelper_ContextNameInvalid" xml:space="preserve">
     <value>The @context directive on type '{0}' in schema '{1}' has the invalid name '{2}'. A context name must start with a letter and contain only letters and digits.</value>
@@ -504,17 +499,17 @@
   <data name="LogEntryHelper_DisallowedInaccessibleBuiltInScalar" xml:space="preserve">
     <value>The built-in scalar type '{0}' in schema '{1}' is not accessible.</value>
   </data>
-  <data name="LogEntryHelper_DisallowedInaccessibleIntrospectionType" xml:space="preserve">
-    <value>The introspection type '{0}' in schema '{1}' is not accessible.</value>
-  </data>
-  <data name="LogEntryHelper_DisallowedInaccessibleIntrospectionField" xml:space="preserve">
-    <value>The introspection field '{0}' in schema '{1}' is not accessible.</value>
+  <data name="LogEntryHelper_DisallowedInaccessibleDirectiveArgument" xml:space="preserve">
+    <value>The built-in directive argument '{0}' in schema '{1}' is not accessible.</value>
   </data>
   <data name="LogEntryHelper_DisallowedInaccessibleIntrospectionArgument" xml:space="preserve">
     <value>The introspection argument '{0}' in schema '{1}' is not accessible.</value>
   </data>
-  <data name="LogEntryHelper_DisallowedInaccessibleDirectiveArgument" xml:space="preserve">
-    <value>The built-in directive argument '{0}' in schema '{1}' is not accessible.</value>
+  <data name="LogEntryHelper_DisallowedInaccessibleIntrospectionField" xml:space="preserve">
+    <value>The introspection field '{0}' in schema '{1}' is not accessible.</value>
+  </data>
+  <data name="LogEntryHelper_DisallowedInaccessibleIntrospectionType" xml:space="preserve">
+    <value>The introspection type '{0}' in schema '{1}' is not accessible.</value>
   </data>
   <data name="LogEntryHelper_EmptyMergedEnumType" xml:space="preserve">
     <value>The merged enum type '{0}' is empty.</value>
@@ -536,6 +531,27 @@
   </data>
   <data name="LogEntryHelper_EnumValuesMismatch" xml:space="preserve">
     <value>The enum type '{0}' in schema '{1}' must define the value '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_EventCursorArgumentNotString" xml:space="preserve">
+    <value>The @eventCursor argument '{0}' in schema '{1}' must be of type String.</value>
+  </data>
+  <data name="LogEntryHelper_EventCursorArgumentRequiresCursorField" xml:space="preserve">
+    <value>The @eventCursor argument on field '{0}' in schema '{1}' requires an @eventCursor field on the event payload type.</value>
+  </data>
+  <data name="LogEntryHelper_EventCursorFieldNotString" xml:space="preserve">
+    <value>The @eventCursor field '{0}' in schema '{1}' must be of type String.</value>
+  </data>
+  <data name="LogEntryHelper_EventCursorMarkerOnNonSubscriptionField" xml:space="preserve">
+    <value>The @eventCursor marker '{0}' in schema '{1}' must be reachable from an @eventStream subscription field.</value>
+  </data>
+  <data name="LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName" xml:space="preserve">
+    <value>The @eventStream directive on field '{0}' in schema '{1}' selects an abstract type but its message does not include '__typename' at that level, which is required to resolve the concrete type at runtime.</value>
+  </data>
+  <data name="LogEntryHelper_EventStreamMessageInvalidFields" xml:space="preserve">
+    <value>The @eventStream directive on field '{0}' in schema '{1}' specifies an invalid message selection.</value>
+  </data>
+  <data name="LogEntryHelper_EventStreamTopicsEmpty" xml:space="preserve">
+    <value>The @eventStream directive on field '{0}' in schema '{1}' must not declare an empty list of topics. Omit the 'topics' argument to derive topics automatically.</value>
   </data>
   <data name="LogEntryHelper_ExternalArgumentDefaultMismatch" xml:space="preserve">
     <value>The default value '{0}' of external argument '{1}' in schema '{2}' differs from the default value of '{3}' in schema '{4}'.</value>
@@ -567,29 +583,20 @@
   <data name="LogEntryHelper_ExternalUnused" xml:space="preserve">
     <value>The external field '{0}' in schema '{1}' is not referenced by a @provides directive in the schema.</value>
   </data>
-  <data name="LogEntryHelper_EventCursorArgumentNotString" xml:space="preserve">
-    <value>The @eventCursor argument '{0}' in schema '{1}' must be of type String.</value>
-  </data>
-  <data name="LogEntryHelper_EventCursorArgumentRequiresCursorField" xml:space="preserve">
-    <value>The @eventCursor argument on field '{0}' in schema '{1}' requires an @eventCursor field on the event payload type.</value>
-  </data>
-  <data name="LogEntryHelper_EventCursorFieldNotString" xml:space="preserve">
-    <value>The @eventCursor field '{0}' in schema '{1}' must be of type String.</value>
-  </data>
-  <data name="LogEntryHelper_EventCursorMarkerOnNonSubscriptionField" xml:space="preserve">
-    <value>The @eventCursor marker '{0}' in schema '{1}' must be reachable from an @eventStream subscription field.</value>
+  <data name="LogEntryHelper_FieldArgumentNotShared" xml:space="preserve">
+    <value>The argument '{0}' is not defined in schema '{1}' and is removed from the composite schema.</value>
   </data>
   <data name="LogEntryHelper_FieldArgumentTypesNotMergeable" xml:space="preserve">
     <value>The argument '{0}' has a different type shape in schema '{1}' than it does in schema '{2}'.</value>
-  </data>
-  <data name="LogEntryHelper_FieldArgumentNotShared" xml:space="preserve">
-    <value>The argument '{0}' is not defined in schema '{1}' and is removed from the composite schema.</value>
   </data>
   <data name="LogEntryHelper_FieldWithMissingRequiredArgument" xml:space="preserve">
     <value>The argument '{0}' must be defined as required in schema '{1}'. Arguments marked with @require are treated as non-required.</value>
   </data>
   <data name="LogEntryHelper_ImplementedByInaccessible" xml:space="preserve">
     <value>The field '{0}' implementing interface field '{1}' is inaccessible in the composed schema.</value>
+  </data>
+  <data name="LogEntryHelper_ImplementWithoutDefault" xml:space="preserve">
+    <value>The field '{0}' is marked with @implement in schema '{1}', but no applicable default implementation exists for it.</value>
   </data>
   <data name="LogEntryHelper_InputFieldDefaultMismatch" xml:space="preserve">
     <value>The default value '{0}' of input field '{1}' in schema '{2}' differs from the default value of '{3}' in schema '{4}'.</value>
@@ -600,11 +607,11 @@
   <data name="LogEntryHelper_InputFieldTypesNotMergeable" xml:space="preserve">
     <value>The input field '{0}' has a different type shape in schema '{1}' than it does in schema '{2}'.</value>
   </data>
+  <data name="LogEntryHelper_InputWithMissingOneOf" xml:space="preserve">
+    <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf' directive, since the same type has been annotated with it in schema '{2}'.</value>
+  </data>
   <data name="LogEntryHelper_InputWithMissingRequiredFields" xml:space="preserve">
     <value>The input type '{0}' in schema '{1}' must define the required field '{2}'.</value>
-  </data>
-  <data name="LogEntryHelper_ImplementWithoutDefault" xml:space="preserve">
-    <value>The field '{0}' is marked with @implement in schema '{1}', but no applicable default implementation exists for it.</value>
   </data>
   <data name="LogEntryHelper_InterfaceFieldNoImplementation" xml:space="preserve">
     <value>The merged object type '{0}' must implement the field '{1}' on interface '{2}'.</value>
@@ -621,29 +628,17 @@
   <data name="LogEntryHelper_InterfaceObjectNoInterface" xml:space="preserve">
     <value>The type '{0}' is declared as an @interfaceObject stand-in, but no source schema defines '{0}' as an interface.</value>
   </data>
-  <data name="LogEntryHelper_InvalidFieldSharing" xml:space="preserve">
-    <value>The field '{0}' in schema '{1}' must be shareable.</value>
-  </data>
-  <data name="LogEntryHelper_InvalidProjectedFieldSharing" xml:space="preserve">
-    <value>The default field '{0}' on type '{1}' is contributed by unrelated interfaces {2}; every contributing @interfaceObject declaration must be marked @shareable.</value>
-  </data>
   <data name="LogEntryHelper_InvalidCostPlanCacheSizeSetting" xml:space="preserve">
     <value>The 'costPlanCacheSize' composition setting must be a positive integer ({0}).</value>
-  </data>
-  <data name="LogEntryHelper_InvalidMaxFieldCostSetting" xml:space="preserve">
-    <value>The 'maxFieldCost' composition setting must be a non-negative finite number ({0}).</value>
-  </data>
-  <data name="LogEntryHelper_InvalidMaxResponseSizeSetting" xml:space="preserve">
-    <value>The 'maxResponseSize' composition setting must be a non-negative finite number ({0}).</value>
-  </data>
-  <data name="LogEntryHelper_InvalidMaxTypeCostSetting" xml:space="preserve">
-    <value>The 'maxTypeCost' composition setting must be a non-negative finite number ({0}).</value>
   </data>
   <data name="LogEntryHelper_InvalidDefaultListSizeSettingRange" xml:space="preserve">
     <value>The 'defaultListSize' composition setting must be a non-negative integer no larger than 2147483647 ({0}).</value>
   </data>
   <data name="LogEntryHelper_InvalidDefaultListSizeSettingType" xml:space="preserve">
     <value>The 'defaultListSize' composition setting must be an integer ({0}).</value>
+  </data>
+  <data name="LogEntryHelper_InvalidFieldSharing" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' must be shareable.</value>
   </data>
   <data name="LogEntryHelper_InvalidGraphQL" xml:space="preserve">
     <value>Invalid GraphQL in source schema. Exception message: {0}.</value>
@@ -657,26 +652,23 @@
   <data name="LogEntryHelper_InvalidListSizeArgumentType" xml:space="preserve">
     <value>The argument '{0}' of the @listSize directive on field '{1}' in schema '{2}' has an invalid value ({3}).</value>
   </data>
+  <data name="LogEntryHelper_InvalidMaxFieldCostSetting" xml:space="preserve">
+    <value>The 'maxFieldCost' composition setting must be a non-negative finite number ({0}).</value>
+  </data>
+  <data name="LogEntryHelper_InvalidMaxResponseSizeSetting" xml:space="preserve">
+    <value>The 'maxResponseSize' composition setting must be a non-negative finite number ({0}).</value>
+  </data>
+  <data name="LogEntryHelper_InvalidMaxTypeCostSetting" xml:space="preserve">
+    <value>The 'maxTypeCost' composition setting must be a non-negative finite number ({0}).</value>
+  </data>
   <data name="LogEntryHelper_InvalidMergedGraphQL" xml:space="preserve">
     <value>In the composed schema: {0}</value>
   </data>
+  <data name="LogEntryHelper_InvalidProjectedFieldSharing" xml:space="preserve">
+    <value>The default field '{0}' on type '{1}' is contributed by unrelated interfaces {2}; every contributing @interfaceObject declaration must be marked @shareable.</value>
+  </data>
   <data name="LogEntryHelper_InvalidShareableUsage" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' must not be marked as shareable.</value>
-  </data>
-  <data name="LogEntryHelper_MultipleEventStreamSources" xml:space="preserve">
-    <value>The shareable subscription field '{0}' in schema '{1}' must declare the same @eventStream source in every source schema.</value>
-  </data>
-  <data name="LogEntryHelper_MultipleCursorArguments" xml:space="preserve">
-    <value>The @eventStream field '{0}' in schema '{1}' must not declare more than one @eventCursor argument.</value>
-  </data>
-  <data name="LogEntryHelper_EventStreamTopicsEmpty" xml:space="preserve">
-    <value>The @eventStream directive on field '{0}' in schema '{1}' must not declare an empty list of topics. Omit the 'topics' argument to derive topics automatically.</value>
-  </data>
-  <data name="LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName" xml:space="preserve">
-    <value>The @eventStream directive on field '{0}' in schema '{1}' selects an abstract type but its message does not include '__typename' at that level, which is required to resolve the concrete type at runtime.</value>
-  </data>
-  <data name="LogEntryHelper_MultipleCursorFields" xml:space="preserve">
-    <value>The @eventStream field '{0}' in schema '{1}' must not declare more than one @eventCursor field on its return type.</value>
   </data>
   <data name="LogEntryHelper_IsFieldsHasContextPath" xml:space="preserve">
     <value>The @is directive on argument '{0}' in schema '{1}' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.</value>
@@ -720,6 +712,15 @@
   <data name="LogEntryHelper_LookupReturnsNonNullableType" xml:space="preserve">
     <value>The lookup field '{0}' in schema '{1}' should return a nullable type.</value>
   </data>
+  <data name="LogEntryHelper_MultipleCursorArguments" xml:space="preserve">
+    <value>The @eventStream field '{0}' in schema '{1}' must not declare more than one @eventCursor argument.</value>
+  </data>
+  <data name="LogEntryHelper_MultipleCursorFields" xml:space="preserve">
+    <value>The @eventStream field '{0}' in schema '{1}' must not declare more than one @eventCursor field on its return type.</value>
+  </data>
+  <data name="LogEntryHelper_MultipleEventStreamSources" xml:space="preserve">
+    <value>The shareable subscription field '{0}' in schema '{1}' must declare the same @eventStream source in every source schema.</value>
+  </data>
   <data name="LogEntryHelper_NonNullInputFieldIsInaccessible" xml:space="preserve">
     <value>The non-null input field '{0}' in schema '{1}' must be accessible in the composed schema.</value>
   </data>
@@ -737,6 +738,24 @@
   </data>
   <data name="LogEntryHelper_OverrideOnInterface" xml:space="preserve">
     <value>The interface field '{0}' in schema '{1}' must not be annotated with the @override directive.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyDirectiveArgumentInvalid" xml:space="preserve">
+    <value>The '{1}' argument of the '@{0}' directive on '{2}' in schema '{3}' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '{4}'.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyDirectiveArgumentMissing" xml:space="preserve">
+    <value>The '{1}' argument of the '@{0}' directive on '{2}' in schema '{3}' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyGroupCountExceeded" xml:space="preserve">
+    <value>The merged '{0}' requirement of '{1}' has {2} alternative groups, which exceeds the threshold of {3}.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyInherited" xml:space="preserve">
+    <value>The member '{0}' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from {1} in the source schemas {2}.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyOnInterfaceObject" xml:space="preserve">
+    <value>The @interfaceObject type '{0}' in schema '{1}' cannot be annotated with '@{2}'. Annotate its fields instead.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyTransitiveRequirementsMissing" xml:space="preserve">
+    <value>The field '{0}' depends on '{1}' through '{2}' in schema '{3}', but does not declare all policy requirements of '{1}'. Not covered: {4}.</value>
   </data>
   <data name="LogEntryHelper_ProvidesDirectiveInFieldsArgument" xml:space="preserve">
     <value>The @provides directive on field '{0}' in schema '{1}' references field '{2}', which must not include directive applications.</value>
@@ -758,9 +777,6 @@
   </data>
   <data name="LogEntryHelper_ProvidesOnNonCompositeField" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' includes a @provides directive, but does not return a composite type.</value>
-  </data>
-  <data name="LogEntryHelper_EventStreamMessageInvalidFields" xml:space="preserve">
-    <value>The @eventStream directive on field '{0}' in schema '{1}' specifies an invalid message selection.</value>
   </data>
   <data name="LogEntryHelper_QueryRootTypeInaccessible" xml:space="preserve">
     <value>The root query type in schema '{0}' must be accessible.</value>
@@ -807,6 +823,30 @@
   <data name="LogEntryHelper_RootSubscriptionUsed" xml:space="preserve">
     <value>The root subscription type in schema '{0}' must be named 'Subscription'.</value>
   </data>
+  <data name="LogEntryHelper_RouterContextFieldDeclaredTwice" xml:space="preserve">
+    <value>The router context field '{0}' is declared by '{1}' and '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextFieldMultipleBindings" xml:space="preserve">
+    <value>The router context field '{0}' has more than one binding directive ({1}). A field can have at most one binding directive.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextFieldUnbound" xml:space="preserve">
+    <value>The router context field '{0}' has no binding directive. Only a field with a nested router context input type can omit it.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextInvalidGraphQL" xml:space="preserve">
+    <value>The router context definitions contain invalid GraphQL: {0}</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextNestedRoot" xml:space="preserve">
+    <value>The input type '{0}' in schema '{1}' is marked @routerContext but is used as the type of router context field '{2}'. Remove the marker.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextPathInvalid" xml:space="preserve">
+    <value>The path '{0}' of the '@{1}' directive on the router context field '{2}' is invalid. A path is '$' optionally followed by '.name' segments, where a segment can be quoted with single or double quotes, and must not contain functions, wildcards or indexes.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextTypeClash" xml:space="preserve">
+    <value>The type '{0}' is used by the router context and by the composite schema.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextTypeShared" xml:space="preserve">
+    <value>The input type '{0}' in schema '{1}' is used by the router context and by the schema itself. Use a separate type for the router context.</value>
+  </data>
   <data name="LogEntryHelper_SpecifiedByUrlMismatch" xml:space="preserve">
     <value>The scalar type '{0}' has a different specified-by URL in schema '{1}' ({2}) than it does in schema '{3}' ({4}).</value>
   </data>
@@ -819,6 +859,9 @@
   <data name="LookupMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @lookup directive is used within a source schema to specify output fields that can be used by the distributed GraphQL executor to resolve an entity by a stable key.</value>
   </data>
+  <data name="MappingPlaceValidator_InvalidConstruct" xml:space="preserve">
+    <value>'{0}' is not allowed in '{1}' ('{2}', '{3}', {4}:{5}): {6}.</value>
+  </data>
   <data name="OptInFeatureStabilityDirective_Arguments_Invalid" xml:space="preserve">
     <value>The @optInFeatureStability directive must have a 'feature' argument and a 'stability' argument, both of type String.</value>
   </data>
@@ -827,6 +870,12 @@
   </data>
   <data name="OverrideMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @override directive is used to migrate a field from one source schema to another.</value>
+  </data>
+  <data name="PolicyDirective_Argument_Invalid" xml:space="preserve">
+    <value>The '{1}' argument of the '@{0}' directive must be a list of string lists.</value>
+  </data>
+  <data name="PolicyInheritance_UnexpectedTypeKind" xml:space="preserve">
+    <value>The type kind '{0}' does not carry policy directives.</value>
   </data>
   <data name="PolicyMutableDirectiveDefinition_Argument_Policies_Description" xml:space="preserve">
     <value>The policy groups of which at least one must be fully satisfied.</value>
@@ -839,18 +888,6 @@
   </data>
   <data name="ProvidesMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @provides directive indicates that a field can provide certain subfields of its return type from the same source schema, without requiring an additional resolution step elsewhere.</value>
-  </data>
-  <data name="RequiresMutableDirectiveDefinition_Argument_Fields_Description" xml:space="preserve">
-    <value>The fields that are required from another source schema.</value>
-  </data>
-  <data name="RequiresMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @requires directive expresses that a field depends on the given selection of fields from the same entity, resolved by another source schema.</value>
-  </data>
-  <data name="RequiresScopesMutableDirectiveDefinition_Argument_Scopes_Description" xml:space="preserve">
-    <value>The scope groups of which at least one must be fully granted.</value>
-  </data>
-  <data name="RequiresScopesMutableDirectiveDefinition_Description" xml:space="preserve">
-    <value>The @requiresScopes directive requires the client to be granted all scopes of at least one of the scope groups.</value>
   </data>
   <data name="RequireInvalidFieldsRule_RequiredFieldServedByRequiringSchema" xml:space="preserve">
     <value>The required field '{0}' must not be served by the requiring source schema '{1}'.</value>
@@ -891,14 +928,26 @@
   <data name="RequireMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @require directive is used to express data requirements with other source schemas.</value>
   </data>
+  <data name="RequiresMutableDirectiveDefinition_Argument_Fields_Description" xml:space="preserve">
+    <value>The fields that are required from another source schema.</value>
+  </data>
+  <data name="RequiresMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @requires directive expresses that a field depends on the given selection of fields from the same entity, resolved by another source schema.</value>
+  </data>
   <data name="RequiresOptInDirective_FeatureArgument_Invalid" xml:space="preserve">
     <value>The @requiresOptIn directive must have a 'feature' argument of type String.</value>
   </data>
+  <data name="RequiresScopesMutableDirectiveDefinition_Argument_Scopes_Description" xml:space="preserve">
+    <value>The scope groups of which at least one must be fully granted.</value>
+  </data>
+  <data name="RequiresScopesMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @requiresScopes directive requires the client to be granted all scopes of at least one of the scope groups.</value>
+  </data>
+  <data name="RouterContextMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @routerContext directive marks an input object type as part of the router context.</value>
+  </data>
   <data name="SatisfiabilityError_AndMore" xml:space="preserve">
     <value>... and {0} more</value>
-  </data>
-  <data name="SatisfiabilityValidator_ContextNotSet" xml:space="preserve">
-    <value>The field '{0}' in schema '{1}' reads from the context '{2}', which is not set on this path.</value>
   </data>
   <data name="SatisfiabilityValidator_ContextFieldNotRequirementSource" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' reads from a context and cannot supply data for a requirement or a lookup key.</value>
@@ -908,6 +957,9 @@
   </data>
   <data name="SatisfiabilityValidator_ContextNoLookup" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' reads from a context and needs a lookup for type '{2}' in schema '{1}'.</value>
+  </data>
+  <data name="SatisfiabilityValidator_ContextNotSet" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' reads from the context '{2}', which is not set on this path.</value>
   </data>
   <data name="SatisfiabilityValidator_ContextPathNotResolvable" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' reads '{2}' from the context '{3}', which cannot be resolved from type '{4}'.</value>
@@ -924,11 +976,11 @@
   <data name="SatisfiabilityValidator_NoLookupForRequiringField" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' requires data from another schema, but schema '{1}' has no lookup for type '{2}' that could resolve the field once the required data has been fetched.</value>
   </data>
-  <data name="SatisfiabilityValidator_ProvidedSelectionSetOmitsLookupKey" xml:space="preserve">
-    <value>The lookup '{0}' in schema '{1}' reads its key '{2}' from the selection set that schema '{3}' provides for type '{4}', which omits it.</value>
-  </data>
   <data name="SatisfiabilityValidator_NoLookupsFoundForType" xml:space="preserve">
     <value>No lookups found for type '{0}' in schema '{1}'.</value>
+  </data>
+  <data name="SatisfiabilityValidator_ProvidedSelectionSetOmitsLookupKey" xml:space="preserve">
+    <value>The lookup '{0}' in schema '{1}' reads its key '{2}' from the selection set that schema '{3}' provides for type '{4}', which omits it.</value>
   </data>
   <data name="SatisfiabilityValidator_UnableToAccessField" xml:space="preserve">
     <value>Unable to access the field '{0}'.</value>
@@ -945,8 +997,26 @@
   <data name="SatisfiabilityValidator_UnableToTransitionBetweenSchemas" xml:space="preserve">
     <value>Unable to transition between schemas '{0}' and '{1}' for access to field '{2}'.</value>
   </data>
+  <data name="SchemaHttpResponseReader_ResponseTooLarge" xml:space="preserve">
+    <value>Source schema '{0}' returned a response larger than the maximum allowed size of {1} bytes.</value>
+  </data>
   <data name="ShareableMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @shareable directive allows multiple source schemas to define the same field, ensuring that this decision is both intentional and coordinated by requiring fields to be explicitly marked.</value>
+  </data>
+  <data name="SourceSchemaParser_ConflictingApolloFederationVersion" xml:space="preserve">
+    <value>Source schema '{0}' cannot enable Apollo Federation v1 support because it links to the Apollo Federation specification.</value>
+  </data>
+  <data name="SourceSchemaSettingsReader_InvalidApolloFederationSupportShape" xml:space="preserve">
+    <value>The source schema setting '{0}' for source schema '{1}' must be an object containing only the 'version' property.</value>
+  </data>
+  <data name="SourceSchemaSettingsReader_SettingMustBeObject" xml:space="preserve">
+    <value>The source schema setting '{0}' for source schema '{1}' must be an object, but found '{2}'.</value>
+  </data>
+  <data name="SourceSchemaSettingsReader_SettingMustBeString" xml:space="preserve">
+    <value>The source schema setting '{0}' for source schema '{1}' must be a string, but found '{2}'.</value>
+  </data>
+  <data name="SourceSchemaSettingsReader_UnsupportedApolloFederationVersion" xml:space="preserve">
+    <value>The source schema setting '{0}' for source schema '{1}' has unsupported version '{2}'. The supported versions are '1.0' and '2.0'.</value>
   </data>
   <data name="SpecifiedByDirective_UrlArgument_Invalid" xml:space="preserve">
     <value>The @specifiedBy directive must have a 'url' argument of type String.</value>
@@ -956,35 +1026,5 @@
   </data>
   <data name="TypeDefinitionExtensions_TheSpecifiedTypeIsNotAnAbstractType" xml:space="preserve">
     <value>The specified type is not an abstract type.</value>
-  </data>
-  <data name="LogEntryHelper_InputWithMissingOneOf" xml:space="preserve">
-    <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf' directive, since the same type has been annotated with it in schema '{2}'.</value>
-  </data>
-  <data name="LogEntryHelper_RouterContextFieldDeclaredTwice" xml:space="preserve">
-    <value>The router context field '{0}' is declared by '{1}' and '{2}'.</value>
-  </data>
-  <data name="LogEntryHelper_RouterContextFieldMultipleBindings" xml:space="preserve">
-    <value>The router context field '{0}' has more than one binding directive ({1}). A field can have at most one binding directive.</value>
-  </data>
-  <data name="LogEntryHelper_RouterContextFieldUnbound" xml:space="preserve">
-    <value>The router context field '{0}' has no binding directive. Only a field with a nested router context input type can omit it.</value>
-  </data>
-  <data name="LogEntryHelper_RouterContextInvalidGraphQL" xml:space="preserve">
-    <value>The router context definitions contain invalid GraphQL: {0}</value>
-  </data>
-  <data name="LogEntryHelper_RouterContextPathInvalid" xml:space="preserve">
-    <value>The path '{0}' of the '@{1}' directive on the router context field '{2}' is invalid. A path is '$' optionally followed by '.name' segments, where a segment can be quoted with single or double quotes, and must not contain functions, wildcards or indexes.</value>
-  </data>
-  <data name="LogEntryHelper_RouterContextTypeClash" xml:space="preserve">
-    <value>The type '{0}' is used by the router context and by the composite schema.</value>
-  </data>
-  <data name="MappingPlaceValidator_InvalidConstruct" xml:space="preserve">
-    <value>'{0}' is not allowed in '{1}' ('{2}', '{3}', {4}:{5}): {6}.</value>
-  </data>
-  <data name="LogEntryHelper_RouterContextNestedRoot" xml:space="preserve">
-    <value>The input type '{0}' in schema '{1}' is marked @routerContext but is used as the type of router context field '{2}'. Remove the marker.</value>
-  </data>
-  <data name="LogEntryHelper_RouterContextTypeShared" xml:space="preserve">
-    <value>The input type '{0}' in schema '{1}' is used by the router context and by the schema itself. Use a separate type for the router context.</value>
   </data>
 </root>

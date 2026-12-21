@@ -1,4 +1,3 @@
-using HotChocolate.ApolloFederation.Properties;
 using static HotChocolate.ApolloFederation.FederationTypeNames;
 
 namespace HotChocolate.ApolloFederation.Types;
@@ -7,7 +6,7 @@ namespace HotChocolate.ApolloFederation.Types;
 /// Object representation of @link directive.
 /// </summary>
 [DirectiveType(LinkDirective_Name, DirectiveLocation.Schema, IsRepeatable = true)]
-[GraphQLDescription(FederationResources.LinkDirective_Description)]
+[GraphQLDescription(FederationDescriptions.LinkDirective_Description)]
 public sealed class LinkDirective
 {
     /// <summary>
@@ -36,12 +35,12 @@ public sealed class LinkDirective
     /// Gets imported specification URL.
     /// </summary>
     [GraphQLType<NonNullType<StringType>>]
-    [GraphQLDescription(FederationResources.LinkDirective_Url_Description)]
+    [GraphQLDescription(FederationDescriptions.LinkDirective_Url_Description)]
     public Uri Url { get; }
 
     /// <summary>
     /// Gets optional list of imported element names.
     /// </summary>
-    [GraphQLDescription(FederationResources.LinkDirective_Import_Description)]
+    [GraphQLDescription(FederationDescriptions.LinkDirective_Import_Description)]
     public IReadOnlyList<string>? Import { get; }
 }
