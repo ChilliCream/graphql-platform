@@ -323,7 +323,7 @@ public sealed partial class OperationPlanner
         return candidates;
     }
 
-    // Gives the query root steps the selection set id of the operation root, so that the steps
+    // Gives the query root steps the selection set ID of the operation root, so that the steps
     // are found as candidates for selections inlined into the root.
     private static ImmutableList<PlanStep> BindRootStepsToOperationRoot(
         ImmutableList<PlanStep> steps,

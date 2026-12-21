@@ -61,7 +61,7 @@ const HANDLER_FILL = "rgba(22,185,228,0.04)";
 const LANE_STROKE = "rgba(139,160,188,0.4)";
 const PAD_FILL = "rgba(158,176,204,0.34)";
 const VIA_STROKE = "rgba(164,180,208,0.55)";
-const CHEV_STROKE = "rgba(139,160,188,0.6)";
+const CHEVRON_STROKE = "rgba(139,160,188,0.6)";
 const HAIR = "rgba(139,160,188,0.22)";
 const SILK = "rgba(154,172,200,0.75)";
 const SILK_SOFT = "rgba(154,172,200,0.7)";
@@ -84,7 +84,7 @@ interface Layout {
   readonly rowFont: number;
   readonly req: Polyline;
   readonly res: Polyline;
-  readonly chevXs: readonly number[];
+  readonly chevronXs: readonly number[];
   readonly crossXs: readonly number[];
   readonly pins: readonly Pin[];
 }
@@ -117,7 +117,7 @@ function buildLayout(lw: number, handler: string): Layout {
       [hx, RES_Y],
       [LANE_X, RES_Y],
     ]),
-    chevXs: [
+    chevronXs: [
       (LANE_X + PANELS_X) / 2,
       ...panels.map((p) => p.x + p.w + GAP / 2),
     ],
@@ -297,17 +297,17 @@ export function MediatorVisual({
           setO(`ph${i}`, warm[i] * 0.5);
         }
 
-        const hact =
+        const handlerActivity =
           easeOutCubic(ramp(t, REQ_ARR - 40, REQ_ARR + 220)) *
           (1 - easeInOutCubic(ramp(t, RES_DEP + 150, RES_DEP + 800)));
-        setO("hcw", hact * 0.07);
-        setO("hce", hact * 0.55);
-        setO("plc", hact * 0.9);
-        setO("phc", hact * 0.5);
-        setO("hrow", hact * 0.9);
+        setO("hcw", handlerActivity * 0.07);
+        setO("hce", handlerActivity * 0.55);
+        setO("plc", handlerActivity * 0.9);
+        setO("phc", handlerActivity * 0.5);
+        setO("handler-row", handlerActivity * 0.9);
 
         setO(
-          "rtag",
+          "result-tag",
           ramp(t, RES_ARR - 100, RES_ARR + 150) * (1 - ramp(t, 6500, 7100)),
         );
       };
@@ -404,11 +404,11 @@ export function MediatorVisual({
             />
           ))}
 
-          {L.chevXs.map((cx) => (
+          {L.chevronXs.map((cx) => (
             <g
-              key={`chev-${cx}`}
+              key={`chevron-${cx}`}
               fill="none"
-              stroke={CHEV_STROKE}
+              stroke={CHEVRON_STROKE}
               strokeWidth={1.3}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -618,7 +618,7 @@ export function MediatorVisual({
             >
               {handler}
             </text>
-            <g ref={set("hrow")} opacity={0.35}>
+            <g ref={set("handler-row")} opacity={0.35}>
               <rect
                 x={L.rowX}
                 y={ROW_Y}
@@ -709,7 +709,7 @@ export function MediatorVisual({
             {result}
           </text>
           <text
-            ref={set("rtag")}
+            ref={set("result-tag")}
             x={10}
             y={RES_Y + 20}
             fontFamily={MONO_FONT}

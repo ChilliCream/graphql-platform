@@ -566,6 +566,7 @@ public class PropertyNameLengthPrefilterBenchmark
                 break;
 
             case PropertyNameShape.UniformLength:
+                // spell-checker:ignore notpresent
                 // Every candidate name is exactly 10 bytes, so both probes pass the
                 // prefilter on every candidate: the hit still scans all candidates and
                 // the 10-byte miss compares full names on every candidate.
@@ -729,6 +730,7 @@ public class PropertyNameLengthPrefilterBenchmark
 
                 case PropertyNameShape.UniformLength:
                     // All ten names are exactly 10 bytes, matching the __typename probe.
+                    // spell-checker:ignore descriptn extrafeld pricefield ratingval skunumber
                     json.Append("{\"__typename\":\"Product\"");
                     json.Append(",\"identifier\":\"prod-").Append(i).Append('"');
                     json.Append(",\"namefield0\":\"Product ").Append(i).Append('"');

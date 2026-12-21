@@ -45,7 +45,7 @@ export interface TokamakLayout {
    * rows the light scatter can land on, or its `mulberry32` draw sequence).
    * `sideBySide`: `base.slice(2, 17)`'s own index range within `wallRows`.
    * `mobile`/`stacked`: unchanged from the prior `rows.slice(2, rows.length
-   * - 2)` behaviour, since those wall rows are not junction-spliced.
+   * - 2)` behavior, since those wall rows are not junction-spliced.
    */
   readonly wallLightRowRange: readonly [number, number];
   /**
@@ -174,7 +174,7 @@ interface ColumnRowSpec {
    * builder). `sideBySide`'s column overrides this (checkpoint 2): its two
    * rim points sit far more foreshortened than the wall's own edge row
    * used to, so the same 9-per-side count cannot keep every adjacent
-   * pair's drawn tile height within 1.5x of its neighbour (verified
+   * pair's drawn tile height within 1.5x of its neighbor (verified
    * empirically against the real projection, `test-results/dbg-spacing`,
    * not checked in) -- more, smaller angular steps are needed purely for
    * the column's own row placement, independent of the wall's.
@@ -218,7 +218,7 @@ function buildColumnRows(spec: ColumnRowSpec): ChamberRow[] {
 /**
  * hc-0-gar: bridges a FROZEN wall row to the column's own rim with a short
  * SEQUENCE of rows -- replacing the single, oversized bridging row
- * (`SIDE_TOP_ROW17`/`SIDE_BOTTOM_ROW1`, about 8x its neighbours) that read
+ * (`SIDE_TOP_ROW17`/`SIDE_BOTTOM_ROW1`, about 8x its neighbors) that read
  * as a smooth, untextured "buffer" between the ceiling/floor grid and the
  * pillar's rim (user report, ticket comment 364). `from`/`to`'s `y`, `z`
  * and `radius` are interpolated independently along a monotone power
@@ -560,6 +560,7 @@ export function computeLayout(
     const SIDE_BOTTOM_BRIDGE_STEPS = 2;
     const SIDE_BOTTOM_BRIDGE_POWER_YZ = 1.15;
     const SIDE_BOTTOM_BRIDGE_POWER_R = 0.95;
+    // spell-checker:ignore colonly
     // TOP rim: hc-0-b8z, user ruling (ticket description, planner comment
     // 426) -- "the pillar top should look exactly like the bottom of the
     // pillar (no plinth)". WITHDRAWN: the flared-dome top rim (`Y=140,
@@ -587,7 +588,7 @@ export function computeLayout(
     // (`test-results/b8z-colonly-search.cjs` then `b8z-colonly-refine2.
     // cjs`) over `SIDE_TOP_RIM_Y/Z/R` (bottom rim, waist=79, 9 rows/side
     // and `spacingPower=1.2` all held fixed/shared, exactly as the bottom
-    // uses) minimising the column-only per-scanline half-width deviation
+    // uses) minimizing the column-only per-scanline half-width deviation
     // (the SAME `rvB-sym-colonly.cjs` measure, `COLONLY=1`, real
     // `computeLayout`/`buildChamberTiles`/`project`, 5px steps to the
     // canvas edge) jointly worst-case across 1280/1440/1920. Landed on

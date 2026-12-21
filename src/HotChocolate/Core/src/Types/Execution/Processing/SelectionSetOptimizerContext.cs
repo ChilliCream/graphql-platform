@@ -81,7 +81,7 @@ public ref struct SelectionSetOptimizerContext
         => new SelectionFeatureCollection(_features, selection.Id);
 
     /// <summary>
-    /// Gets the next operation unique selection id.
+    /// Gets the next operation unique selection ID.
     /// </summary>
     public int NewSelectionId()
         => OperationCompiler.NewElementId(ref _lastSelectionId);

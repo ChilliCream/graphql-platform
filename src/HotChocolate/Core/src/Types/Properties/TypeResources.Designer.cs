@@ -1070,7 +1070,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The type &apos;{0}&apos; implementing the node interface must expose an id field..
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; implementing the node interface must expose an &apos;id&apos; field..
         /// </summary>
         internal static string ErrorHelper_NodeResolver_NodeTypeHasNoId {
             get {
@@ -1295,7 +1295,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Unable to decode the id string..
+        ///   Looks up a localized string similar to Unable to decode the ID string..
         /// </summary>
         internal static string IdSerializer_UnableToDecode {
             get {
@@ -2357,7 +2357,7 @@ namespace HotChocolate.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The specified id field &apos;{0}&apos; does not exist on &apos;{1}&apos;..
+        ///   Looks up a localized string similar to The specified ID field &apos;{0}&apos; does not exist on &apos;{1}&apos;..
         /// </summary>
         internal static string ThrowHelper_NodeAttribute_IdFieldNotFound {
             get {

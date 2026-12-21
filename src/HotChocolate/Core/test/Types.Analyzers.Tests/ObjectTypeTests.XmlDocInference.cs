@@ -462,7 +462,7 @@ public sealed partial class ObjectTypeXmlDocInferenceTests
     }
 
     [Fact]
-    public void XmlDocumentation_ForMethod_Is_Overriden_By_DescriptionAttribute()
+    public void XmlDocumentation_ForMethod_Is_Overridden_By_DescriptionAttribute()
     {
         var snapshot =
             TestHelper.GetGeneratedSourceSnapshot(
@@ -630,7 +630,7 @@ public sealed partial class ObjectTypeXmlDocInferenceTests
     }
 
     [Fact]
-    public void XmlDocumentation_ForParameter_Is_Overriden_By_DescriptionAttribute()
+    public void XmlDocumentation_ForParameter_Is_Overridden_By_DescriptionAttribute()
     {
         var snapshot =
             TestHelper.GetGeneratedSourceSnapshot(
@@ -657,7 +657,7 @@ public sealed partial class ObjectTypeXmlDocInferenceTests
     }
 
     [Fact]
-    public void XmlDocumentation_ForParameter_WithInheritdoc_Is_Overriden_By_DescriptionAttribute()
+    public void XmlDocumentation_ForParameter_WithInheritdoc_Is_Overridden_By_DescriptionAttribute()
     {
         var snapshot =
             TestHelper.GetGeneratedSourceSnapshot(
@@ -690,7 +690,7 @@ public sealed partial class ObjectTypeXmlDocInferenceTests
     }
 
     [Fact]
-    public void XmlDocumentation_ForParameter_WithInheritdoc_Is_Overriden_By_ExplicitParamComment()
+    public void XmlDocumentation_ForParameter_WithInheritdoc_Is_Overridden_By_ExplicitParamComment()
     {
         var snapshot =
             TestHelper.GetGeneratedSourceSnapshot(

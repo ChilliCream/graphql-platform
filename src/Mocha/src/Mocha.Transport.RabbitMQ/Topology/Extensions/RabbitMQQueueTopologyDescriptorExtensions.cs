@@ -1,5 +1,8 @@
 namespace Mocha.Transport.RabbitMQ;
 
+// spell-checker:ignore Behaviour
+// TODO: Remove the ignore once 17.0 renames overflowBehaviour to overflowBehavior.
+
 /// <summary>
 /// Extension methods for RabbitMQ descriptor configuration.
 /// </summary>

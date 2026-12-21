@@ -19,7 +19,7 @@ internal abstract record MemoryEntryPopoverRequest
     }
 
     /// <summary>
-    /// The popover's own entry id should be copied, the same flow the Memory table's y key
+    /// The popover's own entry ID should be copied, the same flow the Memory table's y key
     /// starts.
     /// </summary>
     public sealed record CopyRequested(string EntryId) : MemoryEntryPopoverRequest;
@@ -27,7 +27,7 @@ internal abstract record MemoryEntryPopoverRequest
 
 /// <summary>
 /// Loads one curated memory or journal entry and drives the read-only detail overlay opened
-/// from the Memory tab: an id title, a header block, and the wrapped body. Reloads on
+/// from the Memory tab: an ID title, a header block, and the wrapped body. Reloads on
 /// <see cref="Load"/> and recomputes ages on every <see cref="Tick"/>, both driven by the
 /// hosting shell.
 /// </summary>
@@ -43,7 +43,7 @@ internal sealed class MemoryEntryPopoverModel : IPopover
     [
         new KeyHint("up/down", "prev/next"),
         new KeyHint("pgup/pgdn", "scroll"),
-        new KeyHint("y", "copy id"),
+        new KeyHint("y", "copy ID"),
         new KeyHint("esc", "close")
     ];
 
@@ -138,7 +138,7 @@ internal sealed class MemoryEntryPopoverModel : IPopover
     /// <summary>
     /// Handles one raw key: Up/Down and j/k move to the previous or next table row and reload
     /// onto it, PageUp/PageDown and Ctrl+U/Ctrl+D scroll the body, g/G jump to the first or last
-    /// line, y reports copying the entry id, and Escape closes the popover.
+    /// line, y reports copying the entry ID, and Escape closes the popover.
     /// </summary>
     public PopoverResult? HandleKey(ConsoleKeyInfo info)
     {
@@ -265,7 +265,7 @@ internal static class MemoryEntryPopoverView
     private const string MissingStateText = "This entry no longer exists.";
 
     /// <summary>
-    /// The panel title: the entry id.
+    /// The panel title: the entry ID.
     /// </summary>
     public static string BuildHeader(string id) => Markup.Escape(id);
 
