@@ -18,24 +18,4 @@
     <ProjectReference Include="..\Transport.Sockets\HotChocolate.Transport.Sockets.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Update="Properties\SocketClientResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>SocketClientResources.resx</DependentUpon>
-    </Compile>
-    <Compile Update="Properties\SocketClientResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>SocketClientResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\SocketClientResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>SocketClientResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
 </Project>

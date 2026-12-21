@@ -1,28 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
     <xsd:element name="root" msdata:IsDataSet="true">
-
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
     </xsd:element>
   </xsd:schema>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
   <resheader name="version">
-    <value>1.3</value>
+    <value>2.0</value>
   </resheader>
   <resheader name="reader">
-    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <resheader name="writer">
-    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="Response_BodyAndExceptionAreNull" xml:space="preserve">
-    <value>Either body or exception have to be set.</value>
-  </data>
-  <data name="HttpOperationExecutor_ExecuteAsync_NoResult" xml:space="preserve">
-    <value>For any execution attempt there should be at least one result.</value>
+  <data name="Argument_IsNullOrEmpty" xml:space="preserve">
+    <value>The argument '{0}' must not be null or empty</value>
   </data>
   <data name="AssignmentBuilder_Build_Incomplete" xml:space="preserve">
     <value>The assignment builder is incomplete.</value>
@@ -30,50 +67,11 @@
   <data name="CodeFileBuilder_NamespaceCannotBeNull" xml:space="preserve">
     <value>The namespace cannot be null or empty.</value>
   </data>
-  <data name="Serialization_MessageHadNoTypeSpecified" xml:space="preserve">
-    <value>The GraphQL socket message had no type property specified.</value>
+  <data name="CSharpGenerator_Generate_ArgumentCannotBeNull" xml:space="preserve">
+    <value>'{0}' cannot be null or empty.</value>
   </data>
-  <data name="Serialization_InvalidMessageType" xml:space="preserve">
-    <value>Message type '{0}' is not known</value>
-  </data>
-  <data name="Serialization_InvalidToken" xml:space="preserve">
-    <value>Could not parse the message. The token '{0}' was invalid</value>
-  </data>
-  <data name="Serialization_UnknownField" xml:space="preserve">
-    <value>Could not parse the message. The field '{0}' is unknown</value>
-  </data>
-  <data name="Protocol_CannotStartOperationOnClosedSocket" xml:space="preserve">
-    <value>Could not start the operation '{0}'. The socket was closed</value>
-  </data>
-  <data name="Protocol_CannotInitializeOnClosedSocket" xml:space="preserve">
-    <value>Could not initialize the protocol. The socket was closed</value>
-  </data>
-  <data name="Argument_IsNullOrEmpty" xml:space="preserve">
-    <value>The argument '{0}' must not be null or empty</value>
-  </data>
-  <data name="SocketClient_URIWasNotSpecified" xml:space="preserve">
-    <value>The configuration of socket client '{0}' is invalid. URI was missing.</value>
-  </data>
-  <data name="SocketClient_ProtocolNotFound" xml:space="preserve">
-    <value>There was no protocol of type '{0}' registered.</value>
-  </data>
-  <data name="SocketClient_FailedToInitializeProtocol" xml:space="preserve">
-    <value>Failed to initialize protocol</value>
-  </data>
-  <data name="SocketClient_AllOperationsFinished" xml:space="preserve">
-    <value>All operations finished</value>
-  </data>
-  <data name="SessionManager_SessionIsNotOpen" xml:space="preserve">
-    <value>The session was not open. Operations can only be started or stopped on an open session</value>
-  </data>
-  <data name="SessionManager_SocketWasNotInitialized" xml:space="preserve">
-    <value>Could not get the protocol from socket '{0}'. The socket is in an invalid state</value>
-  </data>
-  <data name="SessionManager_OperationWasAlreadyRegistered" xml:space="preserve">
-    <value>Operation with ID '{0}' was already registered on the operation manager</value>
-  </data>
-  <data name="SocketClientPool_ClientNotFromPool" xml:space="preserve">
-    <value>The specified client does not belong to this pool.</value>
+  <data name="EntityStore_InvalidEntityId" xml:space="preserve">
+    <value>Invalid entity ID.</value>
   </data>
   <data name="ErrorOperationMessage_ConnectionInitializationError" xml:space="preserve">
     <value>Connection initialization failed. Could not connect to server</value>
@@ -81,35 +79,23 @@
   <data name="ErrorOperationMessage_ResponseParsingError" xml:space="preserve">
     <value>Could not parse the response of the server</value>
   </data>
-  <data name="ThrowHelper_InputFormatter_InvalidType" xml:space="preserve">
-    <value>The runtime value is expected to be '{0}' for '{1}'.</value>
+  <data name="HttpConnection_FileMapDoesNotMatch" xml:space="preserve">
+    <value>Could not map the file uploads to the variables. The data structures did not match. Could not find path '{0}' in the variables.</value>
   </data>
-  <data name="CSharpGenerator_Generate_ArgumentCannotBeNull" xml:space="preserve">
-    <value>'{0}' cannot be null or empty.</value>
-  </data>
-  <data name="InMemoryConnection_InvalidResponseFormat" xml:space="preserve">
-    <value>The response was in an invalid format</value>
+  <data name="HttpOperationExecutor_ExecuteAsync_NoResult" xml:space="preserve">
+    <value>For any execution attempt there should be at least one result.</value>
   </data>
   <data name="InMemoryClient_ExecuteAsync_NoExecutorFound" xml:space="preserve">
     <value>There was no executor configured for client '{0}'</value>
   </data>
-  <data name="JsonErrorParser_ParseError_MessageCannotBeNull" xml:space="preserve">
-    <value>The error format is invalid and was missing the property 'message'.</value>
-  </data>
-  <data name="Location_Location_Line_OutOfRange" xml:space="preserve">
-    <value>line is a 1-base index and cannot be less than one.</value>
-  </data>
-  <data name="Location_Location_Column_OutOfRange" xml:space="preserve">
-    <value>column is a 1-base index and cannot be less than one.</value>
+  <data name="InMemoryConnection_InvalidResponseFormat" xml:space="preserve">
+    <value>The response was in an invalid format</value>
   </data>
   <data name="JsonErrorParser_ParseErrors_Error" xml:space="preserve">
     <value>Error parsing a server error.</value>
   </data>
-  <data name="EntityStore_InvalidEntityId" xml:space="preserve">
-    <value>Invalid entity ID.</value>
-  </data>
-  <data name="StoreAccessor_GetOperationRequestFactory_InvalidResultType" xml:space="preserve">
-    <value>The specified result type is invalid.</value>
+  <data name="JsonErrorParser_ParseError_MessageCannotBeNull" xml:space="preserve">
+    <value>The error format is invalid and was missing the property 'message'.</value>
   </data>
   <data name="JsonResultPatcher_NoValidInitialResponse" xml:space="preserve">
     <value>There was not a valid initial result that can be patched.</value>
@@ -117,10 +103,64 @@
   <data name="JsonResultPatcher_PathSegmentMustBeStringOrInt" xml:space="preserve">
     <value>A path segment must be a string or an integer.</value>
   </data>
+  <data name="Location_Location_Column_OutOfRange" xml:space="preserve">
+    <value>column is a 1-base index and cannot be less than one.</value>
+  </data>
+  <data name="Location_Location_Line_OutOfRange" xml:space="preserve">
+    <value>line is a 1-base index and cannot be less than one.</value>
+  </data>
+  <data name="Protocol_CannotInitializeOnClosedSocket" xml:space="preserve">
+    <value>Could not initialize the protocol. The socket was closed</value>
+  </data>
+  <data name="Protocol_CannotStartOperationOnClosedSocket" xml:space="preserve">
+    <value>Could not start the operation '{0}'. The socket was closed</value>
+  </data>
   <data name="ResponseEnumerator_HttpNoSuccessStatusCode" xml:space="preserve">
     <value>Response status code does not indicate success: {0} ({1}).</value>
   </data>
-  <data name="HttpConnection_FileMapDoesNotMatch" xml:space="preserve">
-    <value>Could not map the file uploads to the variables. The data structures did not match. Could not find path '{0}' in the variables.</value>
+  <data name="Response_BodyAndExceptionAreNull" xml:space="preserve">
+    <value>Either body or exception have to be set.</value>
+  </data>
+  <data name="Serialization_InvalidMessageType" xml:space="preserve">
+    <value>Message type '{0}' is not known</value>
+  </data>
+  <data name="Serialization_InvalidToken" xml:space="preserve">
+    <value>Could not parse the message. The token '{0}' was invalid</value>
+  </data>
+  <data name="Serialization_MessageHadNoTypeSpecified" xml:space="preserve">
+    <value>The GraphQL socket message had no type property specified.</value>
+  </data>
+  <data name="Serialization_UnknownField" xml:space="preserve">
+    <value>Could not parse the message. The field '{0}' is unknown</value>
+  </data>
+  <data name="SessionManager_OperationWasAlreadyRegistered" xml:space="preserve">
+    <value>Operation with ID '{0}' was already registered on the operation manager</value>
+  </data>
+  <data name="SessionManager_SessionIsNotOpen" xml:space="preserve">
+    <value>The session was not open. Operations can only be started or stopped on an open session</value>
+  </data>
+  <data name="SessionManager_SocketWasNotInitialized" xml:space="preserve">
+    <value>Could not get the protocol from socket '{0}'. The socket is in an invalid state</value>
+  </data>
+  <data name="SocketClientPool_ClientNotFromPool" xml:space="preserve">
+    <value>The specified client does not belong to this pool.</value>
+  </data>
+  <data name="SocketClient_AllOperationsFinished" xml:space="preserve">
+    <value>All operations finished</value>
+  </data>
+  <data name="SocketClient_FailedToInitializeProtocol" xml:space="preserve">
+    <value>Failed to initialize protocol</value>
+  </data>
+  <data name="SocketClient_ProtocolNotFound" xml:space="preserve">
+    <value>There was no protocol of type '{0}' registered.</value>
+  </data>
+  <data name="SocketClient_URIWasNotSpecified" xml:space="preserve">
+    <value>The configuration of socket client '{0}' is invalid. URI was missing.</value>
+  </data>
+  <data name="StoreAccessor_GetOperationRequestFactory_InvalidResultType" xml:space="preserve">
+    <value>The specified result type is invalid.</value>
+  </data>
+  <data name="ThrowHelper_InputFormatter_InvalidType" xml:space="preserve">
+    <value>The runtime value is expected to be '{0}' for '{1}'.</value>
   </data>
 </root>
