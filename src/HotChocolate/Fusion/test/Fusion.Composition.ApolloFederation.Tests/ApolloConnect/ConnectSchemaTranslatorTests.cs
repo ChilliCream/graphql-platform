@@ -1131,6 +1131,57 @@ public sealed class ConnectSchemaTranslatorTests
             error.Message);
     }
 
+    [Theory]
+    [InlineData(
+        "api",
+        Links + """
+        extend schema @source(name: "api", http: { baseURL: "https://example.com" })
+        type Query { order: Order @connect(source: "api", http: { GET: "/x" }, selection: "id") }
+        type Order { id: ID! }
+        """,
+        """
+        The source 'api' in schema 'users' is also declared in schema 'orders'. Source names share one namespace in the source schema settings, so they must be unique.
+        """)]
+    [InlineData(
+        "orders",
+        """
+        type Query { order: Order }
+        type Order { id: ID! }
+        """,
+        """
+        The source 'orders' in schema 'users' has the name of the source schema 'orders'. Source names and source schema names share one namespace in the source schema settings, so they must be unique.
+        """)]
+    public void Compose_Should_ReportSourceNameConflict_When_ApolloSourceNameIsNotUnique(
+        string sourceName,
+        string orders,
+        string expectedMessage)
+    {
+        // arrange
+        var users = $$"""
+            {{Links}}
+            extend schema @source(name: "{{sourceName}}", http: { baseURL: "https://example.com" })
+            type Query {
+              product: Product @connect(source: "{{sourceName}}", http: { GET: "/x" }, selection: "id")
+            }
+            type Product { id: ID! }
+            """;
+        var log = new CompositionLog();
+
+        // act
+        var result = new SchemaComposer(
+            [new SourceSchemaText("users", users), new SourceSchemaText("orders", orders)],
+            new SchemaComposerOptions(),
+            log).Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log);
+        Assert.Equal(
+            ("CONNECTOR_SOURCE_NAME_CONFLICT", LogSeverity.Error, "users", null),
+            (error.Code, error.Severity, error.Schema?.Name, error.Coordinate));
+        Assert.Equal(expectedMessage, error.Message);
+    }
+
     [Fact]
     public void AddTranslatedFields_Should_ReturnOriginalDefinition_When_SchemaIsNative()
     {
