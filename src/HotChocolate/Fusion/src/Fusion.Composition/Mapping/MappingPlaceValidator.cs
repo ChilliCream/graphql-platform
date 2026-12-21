@@ -76,7 +76,8 @@ internal sealed class MappingPlaceValidator(
 
         switch (node)
         {
-            case ListValueSelectionNode when atMappingRoot && place is MappingPlace.Is or MappingPlace.Require:
+            case ListValueSelectionNode
+                when atMappingRoot && place is MappingPlace.Is or MappingPlace.Require:
                 UsesExtendedSyntax = true;
                 Report(
                     "root list",
@@ -205,7 +206,8 @@ internal sealed class MappingPlaceValidator(
                 break;
         }
 
-        var childAtMappingRoot = atMappingRoot && node is ChoiceValueSelectionNode or CoalesceValueSelectionNode;
+        var childAtMappingRoot =
+            atMappingRoot && node is ChoiceValueSelectionNode or CoalesceValueSelectionNode;
 
         foreach (var child in node.GetNodes())
         {
