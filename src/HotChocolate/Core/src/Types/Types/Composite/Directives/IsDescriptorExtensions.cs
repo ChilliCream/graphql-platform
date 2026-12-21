@@ -26,7 +26,7 @@ public static class IsDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--is"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--is"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">The argument descriptor.</param>

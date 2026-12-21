@@ -80,7 +80,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-Path
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-Path
     [InlineData("book.title")]
     [InlineData("mediaById<Book>.isbn")]
     public void ParseAndPrint_PathValidExamples_Matches(string sourceText)
@@ -206,7 +206,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-SelectedListValue
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-SelectedListValue
     [InlineData("parts[id]")]
     [InlineData("parts[{ id, name }]")]
     [InlineData("parts[[{ id, name }]]")]
@@ -221,7 +221,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-SelectedListValue
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-SelectedListValue
     [InlineData("parts[id, name]")]
     public void Parse_SelectedListValueInvalidExamples_ThrowsSyntaxException(string sourceText)
     {
@@ -274,7 +274,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-SelectedObjectValue
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-SelectedObjectValue
     [InlineData("dimension.{ size, weight }")]
     [InlineData("{ size: dimensions.size, weight: dimensions.weight }")]
     // a path segment carrying arguments immediately before a "." object selection
@@ -329,7 +329,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-SelectedValue
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-SelectedValue
     [InlineData("mediaById<Book>.title | mediaById<Movie>.movieTitle")]
     [InlineData("{ movieId: <Movie>.id } | { productId: <Product>.id }")]
     [InlineData("{ nested: { movieId: <Movie>.id } | { productId: <Product>.id } }")]

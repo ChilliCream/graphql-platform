@@ -411,7 +411,7 @@ internal sealed partial class SourceSchemaMerger
     /// Takes two arguments with the same name but possibly differing in type, description, or
     /// default value, and returns a single, unified argument definition.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Argument">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Arguments">
     /// Specification
     /// </seealso>
     private static MutableInputFieldDefinition MergeArguments(
@@ -437,7 +437,7 @@ internal sealed partial class SourceSchemaMerger
     /// Merges multiple arguments that share the same name across different field definitions into a
     /// single composed argument definition.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Argument-Definitions">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Argument-Definitions">
     /// Specification
     /// </seealso>
     private MutableInputFieldDefinition? MergeArgumentDefinitions(
@@ -495,7 +495,7 @@ internal sealed partial class SourceSchemaMerger
     /// Consolidates multiple enum definitions (all sharing the <i>same name</i>) into one final
     /// enum type.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Enum-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Enum-Types">
     /// Specification
     /// </seealso>
     private MutableEnumTypeDefinition MergeEnumTypes(
@@ -604,7 +604,7 @@ internal sealed partial class SourceSchemaMerger
     /// <i>same name</i>. Each of these input types may come from different sources, yet must align
     /// into one coherent definition.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Input-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Input-Types">
     /// Specification
     /// </seealso>
     private MutableInputObjectTypeDefinition MergeInputTypes(
@@ -667,7 +667,7 @@ internal sealed partial class SourceSchemaMerger
     /// composed input field. This ensures the final input type in a composed schema maintains a
     /// consistent type, description, and default value for that field.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Input-Field">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Input-Fields">
     /// Specification
     /// </seealso>
     private MutableInputFieldDefinition MergeInputFields(
@@ -729,7 +729,7 @@ internal sealed partial class SourceSchemaMerger
     /// Unifies multiple interface definitions (all sharing the same name) into a single composed
     /// interface type.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Interface-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Interface-Types">
     /// Specification
     /// </seealso>
     private MutableInterfaceTypeDefinition MergeInterfaceTypes(
@@ -815,7 +815,7 @@ internal sealed partial class SourceSchemaMerger
     /// composed type. It processes each candidate type, discarding any that are internal, and then
     /// unifies their descriptions, deprecation state, and fields.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Object-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Object-Types">
     /// Specification
     /// </seealso>
     private MutableObjectTypeDefinition? MergeObjectTypes(
@@ -914,7 +914,7 @@ internal sealed partial class SourceSchemaMerger
     /// composed schema has one definitive definition for that field, resolving differences in type,
     /// description, and arguments.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Output-Field">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Output-Fields">
     /// Specification
     /// </seealso>
     private MutableOutputFieldDefinition? MergeOutputFields(
@@ -1028,7 +1028,7 @@ internal sealed partial class SourceSchemaMerger
     /// unifies descriptions so that the final type retains the first available non-<c>null</c>
     /// description.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Scalar-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Scalar-Types">
     /// Specification
     /// </seealso>
     private MutableScalarTypeDefinition? MergeScalarTypes(
@@ -1087,7 +1087,7 @@ internal sealed partial class SourceSchemaMerger
     /// Aggregates multiple union type definitions that share the <i>same name</i> into one unified
     /// union type. This process excludes possible types marked with <c>@internal</c>.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Union-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Union-Types">
     /// Specification
     /// </seealso>
     private MutableUnionTypeDefinition MergeUnionTypes(
@@ -1157,7 +1157,7 @@ internal sealed partial class SourceSchemaMerger
     /// allow <c>null</c>, the merged type remains nullable. The same principle applies to list
     /// types, where the more restrictive settings (non-null list or non-null elements) are used.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Most-Restrictive-Type">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Most-Restrictive-Type">
     /// Specification
     /// </seealso>
     private static IType MostRestrictiveType(

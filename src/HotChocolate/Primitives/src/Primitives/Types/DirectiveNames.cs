@@ -211,7 +211,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @lookup directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--lookup"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--lookup"/>
     /// </summary>
     public static class Lookup
     {
@@ -223,7 +223,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @is directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--is"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--is"/>
     /// </summary>
     public static class Is
     {
@@ -235,7 +235,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @internal directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--internal"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--internal"/>
     /// </summary>
     public static class Internal
     {
@@ -247,7 +247,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @inaccessible directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </summary>
     public static class Inaccessible
     {
@@ -314,7 +314,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @key directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--key"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--key"/>
     /// </summary>
     public static class Key
     {
@@ -337,7 +337,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @shareable directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--shareable"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--shareable"/>
     /// </summary>
     public static class Shareable
     {
@@ -349,7 +349,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @external directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--external"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--external"/>
     /// </summary>
     public static class External
     {
@@ -361,7 +361,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @provides directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--provides"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--provides"/>
     /// </summary>
     public static class Provides
     {
@@ -373,7 +373,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @override directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--override"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--override"/>
     /// </summary>
     public static class Override
     {
@@ -396,7 +396,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @interfaceObject directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--interfaceObject"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--interfaceObject"/>
     /// </summary>
     public static class InterfaceObject
     {
@@ -408,7 +408,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @implement directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--implement"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--implement"/>
     /// </summary>
     public static class Implement
     {
@@ -442,7 +442,7 @@ public static class DirectiveNames
 
     /// <summary>
     /// The name constants of the @require directive.
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--require"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--require"/>
     /// </summary>
     public static class Require
     {
