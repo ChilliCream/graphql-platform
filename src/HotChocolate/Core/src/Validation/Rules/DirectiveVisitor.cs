@@ -44,7 +44,7 @@ namespace HotChocolate.Validation.Rules;
 /// therefore only one of each directive is allowed per location.
 /// </para>
 /// <para>
-/// https://spec.graphql.org/draft/#sec-Directives-Are-Unique-Per-Location
+/// https://spec.graphql.org/September2025/#sec-Directives-Are-Unique-per-Location
 /// </para>
 /// <para>
 /// AND
@@ -56,7 +56,7 @@ namespace HotChocolate.Validation.Rules;
 /// all other @defer and @stream directives in the document.
 /// </para>
 /// <para>
-/// https://spec.graphql.org/draft/#sec-Defer-And-Stream-Directive-Labels-Are-Unique
+/// DRAFT: https://github.com/graphql/graphql-spec/pull/1110
 /// </para>
 /// </summary>
 internal sealed class DirectiveVisitor()
