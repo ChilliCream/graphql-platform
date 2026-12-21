@@ -1,3 +1,5 @@
+using static HotChocolate.Fusion.Properties.CompositionResources;
+
 namespace HotChocolate.Fusion.ApolloConnect.Mapping;
 
 internal static class ThrowHelper
@@ -93,19 +95,12 @@ internal static class ThrowHelper
         => Create(reader, position, message);
 
     public static ApolloMappingSyntaxException InvalidArgumentKey(ApolloKeyNode key)
-        => new(
-            $"The Apollo connector argument key '{key.Name}' is not a GraphQL name.",
-            key.Location.Start,
-            key.Location.Line,
-            key.Location.Column);
+        => Create(
+            key.Location,
+            string.Format(ThrowHelper_InvalidArgumentKey, key.Name));
 
     public static ApolloMappingSyntaxException UnresolvedBatchGet(ApolloMappingLocation location)
-        => new(
-            "An Apollo batch connector must use a literal property name or numeric index "
-            + "in 'get()'.",
-            location.Start,
-            location.Line,
-            location.Column);
+        => Create(location, ThrowHelper_UnresolvedBatchGet);
 
     public static ApolloMappingSyntaxException BaseUrlDisallowedVariable(
         ApolloMappingReader reader,
@@ -114,33 +109,40 @@ internal static class ThrowHelper
         => Create(
             reader,
             position,
-            $"The baseURL of source '{sourceName}' can only use $config and $env.");
+            string.Format(ThrowHelper_BaseUrlDisallowedVariable, sourceName));
 
     public static ApolloMappingSyntaxException UnknownMethod(ApolloMethodStepNode method)
-        => new(
-            $"The method '->{method.Name}' is not defined in the Apollo mapping language.",
-            method.Location.Start,
-            method.Location.Line,
-            method.Location.Column);
+        => Create(
+            method.Location,
+            string.Format(ThrowHelper_UnknownMethod, method.Name));
 
-    public static ApolloMappingSyntaxException ConstructNotSupported(
+    public static ApolloMappingSyntaxException ExpressionNotSupported(
         ApolloMappingLocation location,
-        string construct)
-        => new(
-            $"The Apollo mapping {construct} is not supported yet.",
-            location.Start,
-            location.Line,
-            location.Column);
-
-    public static ApolloMappingSyntaxException ConstructNotSupported(
-        ApolloMappingLocation location,
-        string construct,
         string text)
-        => new(
-            $"The Apollo mapping {construct} '{text}' is not supported yet.",
-            location.Start,
-            location.Line,
-            location.Column);
+        => Create(location, string.Format(ThrowHelper_ExpressionNotSupported, text));
+
+    public static ApolloMappingSyntaxException ObjectMemberNotSupported(
+        ApolloMappingLocation location,
+        string text)
+        => Create(location, string.Format(ThrowHelper_ObjectMemberNotSupported, text));
+
+    public static ApolloMappingSyntaxException PathHeadNotSupported(
+        ApolloMappingLocation location,
+        string text)
+        => Create(location, string.Format(ThrowHelper_PathHeadNotSupported, text));
+
+    public static ApolloMappingSyntaxException QuotedOutputKeyNotSupported(
+        ApolloMappingLocation location)
+        => Create(location, ThrowHelper_QuotedOutputKeyNotSupported);
+
+    public static ApolloMappingSyntaxException AsBindingNotSupported(
+        ApolloMappingLocation location)
+        => Create(location, ThrowHelper_AsBindingNotSupported);
+
+    private static ApolloMappingSyntaxException Create(
+        ApolloMappingLocation location,
+        string message)
+        => new(message, location.Start, location.Line, location.Column);
 
     private static ApolloMappingSyntaxException Create(
         ApolloMappingReader reader,

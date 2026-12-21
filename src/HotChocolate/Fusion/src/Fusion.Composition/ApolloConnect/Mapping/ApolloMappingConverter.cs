@@ -133,7 +133,9 @@ internal sealed class ApolloMappingConverter(
                     .ToImmutableArray());
 
             default:
-                throw NotSupported(expression.Location, "expression");
+                throw ThrowHelper.ExpressionNotSupported(
+                    expression.Location,
+                    TextAt(expression.Location));
         }
     }
 
@@ -144,7 +146,7 @@ internal sealed class ApolloMappingConverter(
             item => GetOutputKey(item) is { } key && !IsGraphQLName(key));
         if (quoted is not null)
         {
-            throw ThrowHelper.ConstructNotSupported(quoted.Location, "quoted output key");
+            throw ThrowHelper.QuotedOutputKeyNotSupported(quoted.Location);
         }
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
@@ -207,7 +209,9 @@ internal sealed class ApolloMappingConverter(
                 ApolloAliasedGroupNode group => Project(Root(), group.Selection, fieldType, scope),
                 ApolloAliasedValueNode aliased => ConvertExpression(aliased.Value, fieldType, scope),
                 ApolloPathSelectionNode field => ConvertPath(field.Path, fieldType, scope),
-                _ => throw NotSupported(member.Location, "object member")
+                _ => throw ThrowHelper.ObjectMemberNotSupported(
+                    member.Location,
+                    TextAt(member.Location))
             };
             entries.Add((name, fieldValue, null));
             AddContribution(name, i, fieldValue);
@@ -602,7 +606,9 @@ internal sealed class ApolloMappingConverter(
                 scope,
                 allowRootList && headIsResult),
             IApolloExpressionNode literal => ConvertExpression(literal, null, scope),
-            _ => throw NotSupported(path.Head.Location, "path head")
+            _ => throw ThrowHelper.PathHeadNotSupported(
+                path.Head.Location,
+                TextAt(path.Head.Location))
         };
 
         if (path.Head is ApolloVariableNode { Name: not null }
@@ -732,7 +738,7 @@ internal sealed class ApolloMappingConverter(
                 Selection: null
             })
         {
-            throw ThrowHelper.ConstructNotSupported(method.Location, "as binding");
+            throw ThrowHelper.AsBindingNotSupported(method.Location);
         }
 
         var local = NewParameter();
@@ -822,13 +828,8 @@ internal sealed class ApolloMappingConverter(
             [Lambda(NewParameter(), body)]);
     }
 
-    private ApolloMappingSyntaxException NotSupported(
-        ApolloMappingLocation location,
-        string construct)
-        => ThrowHelper.ConstructNotSupported(
-            location,
-            construct,
-            source[location.Start..location.End]);
+    private string TextAt(ApolloMappingLocation location)
+        => source[location.Start..location.End];
 
     private static bool TryConvertLiteral(IApolloExpressionNode expression, out IValueNode value)
     {
