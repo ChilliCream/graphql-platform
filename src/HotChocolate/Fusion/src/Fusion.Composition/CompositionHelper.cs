@@ -24,7 +24,8 @@ internal static class CompositionHelper
         bool preferDevUrls,
         CompositionSettings? compositionSettings,
         Stream? legacyArchive,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? routerContextSourceText = null)
     {
         var existingSourceSchemaNames = new SortedSet<string>(
             await archive.GetSourceSchemaNamesAsync(cancellationToken).ConfigureAwait(false),
@@ -169,7 +170,8 @@ internal static class CompositionHelper
                 SourceSchemas = sourceSchemaOptionsMap,
                 Merger = mergerOptions,
                 Satisfiability = satisfiabilityOptions,
-                ApolloFederationCompatibility = apolloFederationCompatibilityOptions
+                ApolloFederationCompatibility = apolloFederationCompatibilityOptions,
+                RouterContextSourceText = routerContextSourceText
             };
 
             var schemaComposer = new SchemaComposer(

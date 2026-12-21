@@ -369,7 +369,7 @@ internal static class FusionGatewayBuilder
         // off key inference per source schema avoids double-emitting the
         // '@key' directive and prevents the composer from re-introducing
         // list-typed '@key' directives for nested list keys, which the
-        // Composite Schema Spec disallows at type level.
+        // GraphQL Federation spec disallows at type level.
         for (var i = 0; i < sourceSchemas.Count; i++)
         {
             var sourceSchema = sourceSchemas[i];

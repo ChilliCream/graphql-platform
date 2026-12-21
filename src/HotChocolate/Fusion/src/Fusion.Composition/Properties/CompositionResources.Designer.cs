@@ -528,7 +528,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Composite Schemas Spec..
+        ///   Looks up a localized string similar to The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Federation Spec..
         /// </summary>
         internal static string FusionFieldSelectionMapMutableScalarTypeDefinition_Description {
             get {
