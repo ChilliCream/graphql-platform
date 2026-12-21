@@ -43,4 +43,68 @@
           BeforeTargets="CoreCompile"
           DependsOnTargets="PrepareResources"
           Condition="'$(Language)' == 'C#' and '@(EmbeddedResource)' != ''" />
+
+  <!-- Fails the build when the entries of a .resx file are not sorted by name, ignoring case. -->
+  <Target Name="_CheckResourceEntryOrder"
+          BeforeTargets="PrepareResources"
+          Condition="'$(DesignTimeBuild)' != 'true' and '@(EmbeddedResource)' != ''"
+          Inputs="@(EmbeddedResource->WithMetadataValue('Extension', '.resx'));$(MSBuildThisFileFullPath)"
+          Outputs="$(IntermediateOutputPath)ResourceEntryOrder.stamp">
+    <CheckResourceEntryOrder Files="@(EmbeddedResource->WithMetadataValue('Extension', '.resx'))" />
+    <Touch Files="$(IntermediateOutputPath)ResourceEntryOrder.stamp" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)ResourceEntryOrder.stamp" />
+    </ItemGroup>
+  </Target>
+
+  <UsingTask TaskName="CheckResourceEntryOrder"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Xml" />
+      <Using Namespace="System.Xml.Linq" />
+      <Code Type="Method" Language="cs">
+        <![CDATA[
+        public override bool Execute()
+        {
+            foreach (var file in Files)
+            {
+                var path = file.GetMetadata("FullPath");
+                var document = XDocument.Load(path, LoadOptions.SetLineInfo);
+                string previous = null;
+
+                foreach (var data in document.Root.Elements("data"))
+                {
+                    var name = (string)data.Attribute("name");
+
+                    if (previous != null
+                        && StringComparer.OrdinalIgnoreCase.Compare(previous, name) > 0)
+                    {
+                        Log.LogError(
+                            subcategory: null,
+                            errorCode: null,
+                            helpKeyword: null,
+                            file: path,
+                            lineNumber: ((IXmlLineInfo)data).LineNumber,
+                            columnNumber: 0,
+                            endLineNumber: 0,
+                            endColumnNumber: 0,
+                            message: $"The resource '{name}' must come before '{previous}'. "
+                                + "Sort the entries by name, ignoring case.");
+                        break;
+                    }
+
+                    previous = name;
+                }
+            }
+
+            return !Log.HasLoggedErrors;
+        }
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
 </Project>
