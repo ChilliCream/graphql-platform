@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
-using static HotChocolate.Subscriptions.Postgres.PostgresResources;
+using static HotChocolate.Subscriptions.Postgres.Properties.PostgresResources;
 
 namespace HotChocolate.Subscriptions.Postgres;
 

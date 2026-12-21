@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using HotChocolate.Subscriptions.Diagnostics;
 using NATS.Client.Core;
-using static HotChocolate.Subscriptions.Nats.NatsResources;
+using static HotChocolate.Subscriptions.Nats.Properties.NatsResources;
 
 namespace HotChocolate.Subscriptions.Nats;
 

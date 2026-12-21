@@ -1,7 +1,7 @@
 using HotChocolate.Subscriptions.Diagnostics;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
-using static HotChocolate.Subscriptions.RabbitMQ.RabbitMQResources;
+using static HotChocolate.Subscriptions.RabbitMQ.Properties.RabbitMQResources;
 
 namespace HotChocolate.Subscriptions.RabbitMQ;
 

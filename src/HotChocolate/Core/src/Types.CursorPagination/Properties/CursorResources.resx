@@ -1,54 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
     <xsd:element name="root" msdata:IsDataSet="true">
-
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
     </xsd:element>
   </xsd:schema>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
   <resheader name="version">
-    <value>1.3</value>
+    <value>2.0</value>
   </resheader>
   <resheader name="reader">
-    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <resheader name="writer">
-    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="PagingObjectFieldDescriptorExtensions_SchemaTypeNotValid" xml:space="preserve">
-    <value>The element schema type for pagination must be a valid GraphQL output type (ObjectType, InterfaceType, UnionType, EnumType, ScalarType).</value>
-  </data>
-  <data name="PagingArguments_First_Description" xml:space="preserve">
-    <value>Returns the first _n_ elements from the list.</value>
+  <data name="Edge_Cursor_CursorAndResolverNull" xml:space="preserve">
+    <value>The edge state is invalid and has no cursor.</value>
   </data>
   <data name="PagingArguments_After_Description" xml:space="preserve">
     <value>Returns the elements in the list that come after the specified cursor.</value>
   </data>
-  <data name="PagingArguments_Last_Description" xml:space="preserve">
-    <value>Returns the last _n_ elements from the list.</value>
-  </data>
   <data name="PagingArguments_Before_Description" xml:space="preserve">
     <value>Returns the elements in the list that come before the specified cursor.</value>
   </data>
-  <data name="ThrowHelper_PagingHandler_MaxPageSize" xml:space="preserve">
-    <value>The maximum allowed items per page were exceeded.</value>
+  <data name="PagingArguments_First_Description" xml:space="preserve">
+    <value>Returns the first _n_ elements from the list.</value>
   </data>
-  <data name="ThrowHelper_PagingHandler_NoBoundariesSet" xml:space="preserve">
-    <value>You must provide a 'first' or 'last' value to properly paginate the '{0}'.</value>
+  <data name="PagingArguments_Last_Description" xml:space="preserve">
+    <value>Returns the last _n_ elements from the list.</value>
   </data>
-  <data name="ThrowHelper_PagingHandler_FirstValueNotSet" xml:space="preserve">
-    <value>You must provide a 'first' value to properly paginate the '{0}'.</value>
-  </data>
-  <data name="Edge_Cursor_CursorAndResolverNull" xml:space="preserve">
-    <value>The edge state is invalid and has no cursor.</value>
+  <data name="PagingObjectFieldDescriptorExtensions_SchemaTypeNotValid" xml:space="preserve">
+    <value>The element schema type for pagination must be a valid GraphQL output type (ObjectType, InterfaceType, UnionType, EnumType, ScalarType).</value>
   </data>
   <data name="ThrowHelper_InvalidIndexCursor_Message" xml:space="preserve">
     <value>The cursor specified in '{0}' has an invalid format.</value>
   </data>
+  <data name="ThrowHelper_PagingHandler_FirstValueNotSet" xml:space="preserve">
+    <value>You must provide a 'first' value to properly paginate the '{0}'.</value>
+  </data>
+  <data name="ThrowHelper_PagingHandler_MaxPageSize" xml:space="preserve">
+    <value>The maximum allowed items per page were exceeded.</value>
+  </data>
   <data name="ThrowHelper_PagingHandler_MinPageSize" xml:space="preserve">
     <value>The requested number of values per page must be at least 0.</value>
+  </data>
+  <data name="ThrowHelper_PagingHandler_NoBoundariesSet" xml:space="preserve">
+    <value>You must provide a 'first' or 'last' value to properly paginate the '{0}'.</value>
   </data>
 </root>

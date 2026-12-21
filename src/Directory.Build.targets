@@ -1,0 +1,110 @@
+<Project>
+  <!--
+    In a C# project, makes the build generate a strongly typed class into the intermediate output
+    directory for each culture-neutral .resx file without a LogicalName. The class is named after
+    the last segment of the manifest resource name, and its namespace is the rest of that name
+    unless the item sets StronglyTypedNamespace.
+  -->
+  <Target Name="_SetResourceClassMetadata"
+          AfterTargets="PrepareResourceNames"
+          Condition="'$(Language)' == 'C#'">
+    <ItemGroup>
+      <EmbeddedResource
+        Condition="'%(EmbeddedResource.Extension)' == '.resx'
+          and '%(EmbeddedResource.WithCulture)' != 'true'
+          and '%(EmbeddedResource.LogicalName)' == ''">
+        <_ResourceClassSeparator>$([System.String]::Copy('%(EmbeddedResource.ManifestResourceName)').LastIndexOf('.'))</_ResourceClassSeparator>
+        <StronglyTypedFileName>$(IntermediateOutputPath)%(EmbeddedResource.ManifestResourceName).Designer.cs</StronglyTypedFileName>
+        <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      </EmbeddedResource>
+      <EmbeddedResource Condition="'%(EmbeddedResource._ResourceClassSeparator)' == '-1'">
+        <StronglyTypedClassName>%(EmbeddedResource.ManifestResourceName)</StronglyTypedClassName>
+        <StronglyTypedManifestPrefix />
+      </EmbeddedResource>
+      <EmbeddedResource
+        Condition="'%(EmbeddedResource._ResourceClassSeparator)' != ''
+          and '%(EmbeddedResource._ResourceClassSeparator)' != '-1'">
+        <_ResourceClassStart>$([MSBuild]::Add('%(EmbeddedResource._ResourceClassSeparator)', 1))</_ResourceClassStart>
+        <StronglyTypedManifestPrefix>$([System.String]::Copy('%(EmbeddedResource.ManifestResourceName)').Substring(0, %(EmbeddedResource._ResourceClassSeparator)))</StronglyTypedManifestPrefix>
+      </EmbeddedResource>
+      <EmbeddedResource Condition="'%(EmbeddedResource._ResourceClassStart)' != ''">
+        <StronglyTypedClassName>$([System.String]::Copy('%(EmbeddedResource.ManifestResourceName)').Substring(%(EmbeddedResource._ResourceClassStart)))</StronglyTypedClassName>
+      </EmbeddedResource>
+      <EmbeddedResource
+        Condition="'%(EmbeddedResource._ResourceClassSeparator)' != ''
+          and '%(EmbeddedResource.StronglyTypedNamespace)' == ''">
+        <StronglyTypedNamespace>%(EmbeddedResource.StronglyTypedManifestPrefix)</StronglyTypedNamespace>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
+
+  <!-- Generates the classes before every compilation, design-time builds included. -->
+  <Target Name="_GenerateResourceClassesBeforeCompile"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="PrepareResources"
+          Condition="'$(Language)' == 'C#' and '@(EmbeddedResource)' != ''" />
+
+  <!-- Fails the build when the entries of a .resx file are not sorted by name, ignoring case. -->
+  <Target Name="_CheckResourceEntryOrder"
+          BeforeTargets="PrepareResources"
+          Condition="'$(DesignTimeBuild)' != 'true' and '@(EmbeddedResource)' != ''"
+          Inputs="@(EmbeddedResource->WithMetadataValue('Extension', '.resx'));$(MSBuildThisFileFullPath)"
+          Outputs="$(IntermediateOutputPath)ResourceEntryOrder.stamp">
+    <CheckResourceEntryOrder Files="@(EmbeddedResource->WithMetadataValue('Extension', '.resx'))" />
+    <Touch Files="$(IntermediateOutputPath)ResourceEntryOrder.stamp" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)ResourceEntryOrder.stamp" />
+    </ItemGroup>
+  </Target>
+
+  <UsingTask TaskName="CheckResourceEntryOrder"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Xml" />
+      <Using Namespace="System.Xml.Linq" />
+      <Code Type="Method" Language="cs">
+        <![CDATA[
+        public override bool Execute()
+        {
+            foreach (var file in Files)
+            {
+                var path = file.GetMetadata("FullPath");
+                var document = XDocument.Load(path, LoadOptions.SetLineInfo);
+                string previous = null;
+
+                foreach (var data in document.Root.Elements("data"))
+                {
+                    var name = (string)data.Attribute("name");
+
+                    if (previous != null
+                        && StringComparer.OrdinalIgnoreCase.Compare(previous, name) > 0)
+                    {
+                        Log.LogError(
+                            subcategory: null,
+                            errorCode: null,
+                            helpKeyword: null,
+                            file: path,
+                            lineNumber: ((IXmlLineInfo)data).LineNumber,
+                            columnNumber: 0,
+                            endLineNumber: 0,
+                            endColumnNumber: 0,
+                            message: $"The resource '{name}' must come before '{previous}'. "
+                                + "Sort the entries by name, ignoring case.");
+                        break;
+                    }
+
+                    previous = name;
+                }
+            }
+
+            return !Log.HasLoggedErrors;
+        }
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+</Project>

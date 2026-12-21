@@ -20,19 +20,4 @@
     <PackageReference Include="NATS.Client.Core" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\NatsResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>NatsResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\NatsResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>NatsResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
 </Project>

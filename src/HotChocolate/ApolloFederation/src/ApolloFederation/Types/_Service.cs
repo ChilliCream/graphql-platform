@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
 using HotChocolate.Language.Utilities;
 using HotChocolate.Serialization;
+using static HotChocolate.ApolloFederation.FederationDescriptions;
 using static HotChocolate.ApolloFederation.FederationTypeNames;
-using static HotChocolate.ApolloFederation.Properties.FederationResources;
 
 namespace HotChocolate.ApolloFederation.Types;
 

@@ -1,7 +1,7 @@
 using HotChocolate.Language;
+using static HotChocolate.ApolloFederation.FederationDescriptions;
 using static HotChocolate.ApolloFederation.FederationTypeNames;
 using static HotChocolate.ApolloFederation.FederationVersionUrls;
-using static HotChocolate.ApolloFederation.Properties.FederationResources;
 using DirectiveLocation = HotChocolate.Types.DirectiveLocation;
 
 namespace HotChocolate.ApolloFederation.Types;

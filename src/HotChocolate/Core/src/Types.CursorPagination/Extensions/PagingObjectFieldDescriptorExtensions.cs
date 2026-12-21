@@ -8,7 +8,7 @@ using HotChocolate.Utilities;
 using Microsoft.Extensions.DependencyInjection;
 using static HotChocolate.Types.Pagination.CursorPagingArgumentNames;
 using static HotChocolate.Types.Pagination.PagingDefaults;
-using static HotChocolate.Types.Properties.CursorResources;
+using static HotChocolate.Types.Pagination.Properties.CursorResources;
 
 namespace HotChocolate.Types;
 

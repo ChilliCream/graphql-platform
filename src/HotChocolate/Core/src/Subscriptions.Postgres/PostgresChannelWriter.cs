@@ -2,7 +2,7 @@ using System.Threading.Channels;
 using HotChocolate.Subscriptions.Diagnostics;
 using Npgsql;
 using NpgsqlTypes;
-using static HotChocolate.Subscriptions.Postgres.PostgresResources;
+using static HotChocolate.Subscriptions.Postgres.Properties.PostgresResources;
 
 namespace HotChocolate.Subscriptions.Postgres;
 

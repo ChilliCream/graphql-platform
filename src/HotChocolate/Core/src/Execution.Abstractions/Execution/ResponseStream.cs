@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using static HotChocolate.Execution.ExecutionResultKind;
-using static HotChocolate.ExecutionAbstractionsResources;
+using static HotChocolate.Properties.ExecutionAbstractionsResources;
 
 namespace HotChocolate.Execution;
 

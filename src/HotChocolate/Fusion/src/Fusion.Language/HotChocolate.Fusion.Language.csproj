@@ -9,19 +9,4 @@
     <InternalsVisibleTo Include="HotChocolate.Fusion.Language.Tests" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\FusionLanguageResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>FusionLanguageResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\FusionLanguageResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>FusionLanguageResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
 </Project>

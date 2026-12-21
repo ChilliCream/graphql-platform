@@ -4,7 +4,7 @@ using HotChocolate.Buffers;
 using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Text.Json;
-using static HotChocolate.ExecutionAbstractionsResources;
+using static HotChocolate.Properties.ExecutionAbstractionsResources;
 
 namespace HotChocolate.Execution;
 

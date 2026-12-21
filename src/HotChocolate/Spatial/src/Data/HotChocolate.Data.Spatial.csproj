@@ -16,16 +16,4 @@
     <PackageReference Include="NetTopologySuite" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="DataResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>DataResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-    <Compile Update="DataResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>DataResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
 </Project>
