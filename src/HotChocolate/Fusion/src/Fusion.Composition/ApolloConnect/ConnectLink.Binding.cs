@@ -4,7 +4,6 @@ using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
-using HotChocolate.Types.Mutable.Serialization;
 using HotChocolate.Utilities;
 using DirectiveLocation = HotChocolate.Types.DirectiveLocation;
 
@@ -179,87 +178,151 @@ internal sealed partial class ConnectLink
         var source = Name("SourceHTTP");
         var batch = Name("ConnectBatch");
         var errors = Name("ConnectorErrors");
-        var sdl = new List<string>();
-        AddType(selection, $"scalar {selection}");
-        AddType(headers, $"input {headers} {{ name: String!, from: String, value: String }}");
-        AddType(errors, $"input {errors} {{ message: {selection}, extensions: {selection} }}");
+
+        // A spec scalar that the schema lacks is declared after the connect types, the order in
+        // which the schema parser adds a scalar on its first reference.
+        var specScalars = new List<MutableScalarTypeDefinition>();
+
+        if (IsUnbound(selection))
+        {
+            AddType(CreateScalar(selection));
+        }
+
+        if (IsUnbound(headers))
+        {
+            AddType(new ApolloHttpHeaderMappingMutableInputObjectTypeDefinition(
+                headers,
+                SpecScalar(SpecScalarNames.String.Name)));
+        }
+
+        if (IsUnbound(errors))
+        {
+            AddType(new ApolloConnectorErrorsMutableInputObjectTypeDefinition(
+                errors,
+                InputType(selection)));
+        }
+
         if (IsMissingType(pathTemplate))
         {
-            AddType(pathTemplate, $"scalar {pathTemplate}");
+            AddType(CreateScalar(pathTemplate));
         }
 
         if (connectNames.Length > 0 || IsMissingType(connector))
         {
-            AddType(route, $"scalar {route}");
-            AddType(batch, $"input {batch} {{ maxSize: Int }}");
-            AddType(connector, $$"""
-                input {{connector}} {
-                  GET: {{route}}, POST: {{route}}, PUT: {{route}}
-                  PATCH: {{route}}, DELETE: {{route}}
-                  body: {{selection}}, headers: [{{headers}}!]
-                  path: {{selection}}, queryParams: {{selection}}
-                }
-                """);
+            if (IsUnbound(route))
+            {
+                AddType(CreateScalar(route));
+            }
+
+            AddBatchType();
+
+            if (IsUnbound(connector))
+            {
+                AddType(new ApolloConnectHttpMutableInputObjectTypeDefinition(
+                    connector,
+                    InputType(route),
+                    InputType(selection),
+                    InputType(headers)));
+            }
         }
 
         if (IsMissingType(route))
         {
-            AddType(route, $"scalar {route}");
+            AddType(CreateScalar(route));
         }
 
         if (IsMissingType(batch))
         {
-            AddType(batch, $"input {batch} {{ maxSize: Int }}");
+            AddBatchType();
         }
 
-        if (sourceNames.Length > 0 || IsMissingType(source))
+        if ((sourceNames.Length > 0 || IsMissingType(source)) && IsUnbound(source))
         {
-            AddType(source, $$"""
-                input {{source}} {
-                  baseURL: String!, headers: [{{headers}}!]
-                  path: {{selection}}, queryParams: {{selection}}
-                }
-                """);
+            AddType(new ApolloSourceHttpMutableInputObjectTypeDefinition(
+                source,
+                SpecScalar(SpecScalarNames.String.Name),
+                InputType(headers),
+                InputType(selection)));
         }
 
         foreach (var name in connectNames)
         {
-            schema.DirectiveDefinitions.Remove(name);
-            sdl.Add($"""
-                directive @{name}(source: String, id: String, http: {connector}, batch: {batch},
-                  errors: {errors}, selection: {selection}!, entity: Boolean = false
-                  isSuccess: {selection})
-                  repeatable on FIELD_DEFINITION | OBJECT
-                """);
+            AddDirective(new ApolloConnectMutableDirectiveDefinition(
+                name,
+                SpecScalar(SpecScalarNames.String.Name),
+                InputType(connector),
+                InputType(batch),
+                InputType(errors),
+                InputType(selection),
+                SpecScalar(SpecScalarNames.Boolean.Name)));
         }
 
         foreach (var name in sourceNames)
         {
-            schema.DirectiveDefinitions.Remove(name);
-            sdl.Add($"""
-                directive @{name}(name: String!, http: {source}!, errors: {errors}
-                  isSuccess: {selection})
-                  repeatable on SCHEMA
-                """);
+            AddDirective(new ApolloSourceMutableDirectiveDefinition(
+                name,
+                SpecScalar(SpecScalarNames.String.Name),
+                InputType(source),
+                InputType(errors),
+                InputType(selection)));
         }
 
-        SchemaParser.Parse(schema, string.Join('\n', sdl));
-        foreach (var name in connectNames.Concat(sourceNames))
+        foreach (var scalar in specScalars)
         {
-            definitions.Add(name, schema.DirectiveDefinitions[name]);
+            schema.Types.Add(scalar);
         }
 
         bool IsMissingType(string name)
             => schema.Types.TryGetType(name, out var type) && type is MissingType;
 
-        void AddType(string name, string definition)
+        bool IsUnbound(string name)
+            => !schema.Types.TryGetType(name, out var type) || type is MissingType;
+
+        void AddBatchType()
         {
-            if (!schema.Types.TryGetType(name, out var type) || type is MissingType)
+            if (IsUnbound(batch))
             {
-                schema.Types.Remove(name);
-                sdl.Add(definition);
-                boundTypes.Add(name);
+                AddType(new ApolloConnectBatchMutableInputObjectTypeDefinition(
+                    batch,
+                    SpecScalar(SpecScalarNames.Int.Name)));
             }
         }
+
+        void AddType(ITypeDefinition type)
+        {
+            schema.Types.Remove(type.Name);
+            schema.Types.Add(type);
+            boundTypes.Add(type.Name);
+        }
+
+        void AddDirective(MutableDirectiveDefinition directive)
+        {
+            schema.DirectiveDefinitions.Remove(directive.Name);
+            schema.DirectiveDefinitions.Add(directive);
+            definitions.Add(directive.Name, directive);
+        }
+
+        IInputType InputType(string name)
+            => (IInputType)schema.Types[name];
+
+        IInputType SpecScalar(string name)
+        {
+            if (schema.Types.TryGetType(name, out var type))
+            {
+                return (IInputType)type;
+            }
+
+            var scalar = specScalars.Find(s => s.Name.Equals(name, StringComparison.Ordinal));
+            if (scalar is null)
+            {
+                scalar = new MutableScalarTypeDefinition(name) { IsSpecScalar = true };
+                specScalars.Add(scalar);
+            }
+
+            return scalar;
+        }
+
+        static MutableScalarTypeDefinition CreateScalar(string name)
+            => new(name) { IsSpecScalar = SpecScalarNames.IsSpecScalar(name) };
     }
 }
