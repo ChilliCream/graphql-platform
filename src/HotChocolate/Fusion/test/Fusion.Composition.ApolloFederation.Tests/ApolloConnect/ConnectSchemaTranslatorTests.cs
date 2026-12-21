@@ -1186,6 +1186,27 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal(expected, error.Message);
     }
 
+    [Fact]
+    public void Compose_Should_LogOneEntry_When_UnsupportedConnectVersionIsApplied()
+    {
+        // arrange
+        const string schema =
+            """
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.5", import: ["@connect"])
+            type Query { value: String @connect(selection: "value") }
+            """;
+        var log = new CompositionLog();
+
+        // act
+        var result = new SchemaComposer(
+            [new SourceSchemaText("users", schema)], new SchemaComposerOptions(), log).Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal("CONNECT_VERSION_NOT_SUPPORTED", entry.Code);
+    }
+
     [Theory]
     [InlineData(Links, "connect", "directive @connect(selection: String!) on FIELD_DEFINITION")]
     [InlineData("""
