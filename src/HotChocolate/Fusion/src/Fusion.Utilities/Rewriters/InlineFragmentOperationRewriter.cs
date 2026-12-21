@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Language;
 using HotChocolate.Types;
-using static HotChocolate.Fusion.FusionUtilitiesResources;
+using static HotChocolate.Fusion.Properties.FusionUtilitiesResources;
 
 namespace HotChocolate.Fusion.Rewriters;
 

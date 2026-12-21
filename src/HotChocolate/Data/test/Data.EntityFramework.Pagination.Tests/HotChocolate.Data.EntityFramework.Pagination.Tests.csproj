@@ -17,11 +17,4 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\EfResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>EfResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
 </Project>

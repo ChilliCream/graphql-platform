@@ -107,15 +107,6 @@
     <Compile Update="Types\FieldSetAttribute.cs">
       <DependentUpon>FieldSetType.cs</DependentUpon>
     </Compile>
-    <Compile Update="Properties\FederationResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>FederationResources.resx</DependentUpon>
-    </Compile>
-    <EmbeddedResource Update="Properties\FederationResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>FederationResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
     <Compile Update="Types\Directives\RequiresScopesAttribute.cs">
       <DependentUpon>RequiresScopesDirective.cs</DependentUpon>
     </Compile>
