@@ -1,0 +1,46 @@
+<Project>
+  <!--
+    In a C# project, makes the build generate a strongly typed class into the intermediate output
+    directory for each culture-neutral .resx file without a LogicalName. The class is named after
+    the last segment of the manifest resource name, and its namespace is the rest of that name
+    unless the item sets StronglyTypedNamespace.
+  -->
+  <Target Name="_SetResourceClassMetadata"
+          AfterTargets="PrepareResourceNames"
+          Condition="'$(Language)' == 'C#'">
+    <ItemGroup>
+      <EmbeddedResource
+        Condition="'%(EmbeddedResource.Extension)' == '.resx'
+          and '%(EmbeddedResource.WithCulture)' != 'true'
+          and '%(EmbeddedResource.LogicalName)' == ''">
+        <_ResourceClassSeparator>$([System.String]::Copy('%(EmbeddedResource.ManifestResourceName)').LastIndexOf('.'))</_ResourceClassSeparator>
+        <StronglyTypedFileName>$(IntermediateOutputPath)%(EmbeddedResource.ManifestResourceName).Designer.cs</StronglyTypedFileName>
+        <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      </EmbeddedResource>
+      <EmbeddedResource Condition="'%(EmbeddedResource._ResourceClassSeparator)' == '-1'">
+        <StronglyTypedClassName>%(EmbeddedResource.ManifestResourceName)</StronglyTypedClassName>
+        <StronglyTypedManifestPrefix />
+      </EmbeddedResource>
+      <EmbeddedResource
+        Condition="'%(EmbeddedResource._ResourceClassSeparator)' != ''
+          and '%(EmbeddedResource._ResourceClassSeparator)' != '-1'">
+        <_ResourceClassStart>$([MSBuild]::Add('%(EmbeddedResource._ResourceClassSeparator)', 1))</_ResourceClassStart>
+        <StronglyTypedManifestPrefix>$([System.String]::Copy('%(EmbeddedResource.ManifestResourceName)').Substring(0, %(EmbeddedResource._ResourceClassSeparator)))</StronglyTypedManifestPrefix>
+      </EmbeddedResource>
+      <EmbeddedResource Condition="'%(EmbeddedResource._ResourceClassStart)' != ''">
+        <StronglyTypedClassName>$([System.String]::Copy('%(EmbeddedResource.ManifestResourceName)').Substring(%(EmbeddedResource._ResourceClassStart)))</StronglyTypedClassName>
+      </EmbeddedResource>
+      <EmbeddedResource
+        Condition="'%(EmbeddedResource._ResourceClassSeparator)' != ''
+          and '%(EmbeddedResource.StronglyTypedNamespace)' == ''">
+        <StronglyTypedNamespace>%(EmbeddedResource.StronglyTypedManifestPrefix)</StronglyTypedNamespace>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
+
+  <!-- Generates the classes before every compilation, design-time builds included. -->
+  <Target Name="_GenerateResourceClassesBeforeCompile"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="PrepareResources"
+          Condition="'$(Language)' == 'C#' and '@(EmbeddedResource)' != ''" />
+</Project>

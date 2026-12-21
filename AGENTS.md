@@ -169,6 +169,7 @@ Example: `src/HotChocolate/AspNetCore/src/AspNetCore.Pipeline/Utilities/ErrorHel
 
 Put the text of every message in a `.resx` file of the project you are editing, and read it through the resource class generated for that file. A project without a `.resx` file adds one for its first message. This covers exception messages, GraphQL error messages, and validation and diagnostic messages, such as composition log entries, in every product project. Test code is exempt.
 
+- The build generates the resource class from the `.resx` file into `obj/`. Edit only the `.resx` file; there is no `.Designer.cs` file to add or commit.
 - Name a key after the type that uses the string, then the member and what the string is, such as the problem, in PascalCase segments joined by underscores: `JsonMessageSerializer_Deserialize_MessageIsNull`. Leave out the member when the type alone is enough: `ErrorHelper_InvalidRequest`, `UuidType_Description`.
 - Pass data, such as names, paths, and counts, through numbered placeholders (`{0}`). Do not assemble a message from sentence fragments in code: give each wording its own resource string.
 - Attribute arguments, such as `[GraphQLDescription]`, must be compile-time constants and stay in code.
