@@ -159,6 +159,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The connect specification type &apos;{0}&apos; in schema &apos;{1}&apos; must be of kind &apos;{2}&apos;, but the schema declares it as kind &apos;{3}&apos;.
+        /// </summary>
+        internal static string ConnectLink_InvalidTypeKind {
+            get {
+                return ResourceManager.GetString("ConnectLink_InvalidTypeKind", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The connect specification version &apos;{0}&apos; in schema &apos;{1}&apos; is not supported. Supported versions are v0.1 to v0.4.
         /// </summary>
         internal static string ConnectLink_VersionNotSupported {

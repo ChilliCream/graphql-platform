@@ -13,7 +13,9 @@ internal sealed partial class ConnectLink
 {
     public static void BindUndeclaredDirectives(MutableSchemaDefinition schema, ICompositionLog log)
     {
-        if (!TryRead(schema, log, out var link) || !link.IsApplied(schema))
+        if (!TryRead(schema, log, out var link)
+            || !link.IsApplied(schema)
+            || !link.TryValidateTypeKinds(schema, log))
         {
             return;
         }
@@ -153,6 +155,38 @@ internal sealed partial class ConnectLink
             {
                 directives[i] = new Directive(definition, directive.Arguments);
             }
+        }
+    }
+
+    // A connect type or a spec scalar the schema declares as another kind cannot serve as the type
+    // of a connect directive argument or field. Binding stops for the schema and the log carries
+    // every such declaration.
+    private bool TryValidateTypeKinds(MutableSchemaDefinition schema, ICompositionLog log)
+    {
+        var isValid = true;
+
+        foreach (var (name, expectedKind) in s_typeKinds)
+        {
+            isValid &= IsDeclaredAs(_linkedTypeNames[name], expectedKind);
+        }
+
+        isValid &= IsDeclaredAs(SpecScalarNames.String.Name, TypeKind.Scalar);
+        isValid &= IsDeclaredAs(SpecScalarNames.Int.Name, TypeKind.Scalar);
+        isValid &= IsDeclaredAs(SpecScalarNames.Boolean.Name, TypeKind.Scalar);
+
+        return isValid;
+
+        bool IsDeclaredAs(string name, TypeKind expectedKind)
+        {
+            if (!schema.Types.TryGetType(name, out var type)
+                || type is MissingType
+                || type.Kind == expectedKind)
+            {
+                return true;
+            }
+
+            log.Write(ConnectLogEntryHelper.InvalidTypeKind(type, expectedKind, schema));
+            return false;
         }
     }
 

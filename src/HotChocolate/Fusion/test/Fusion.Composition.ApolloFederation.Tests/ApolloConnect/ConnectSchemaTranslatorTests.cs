@@ -1208,6 +1208,42 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     [Theory]
+    [InlineData(
+        "type connect__JSONSelection { a: String }",
+        "connect__JSONSelection",
+        "Scalar",
+        "Object")]
+    [InlineData(
+        "type connect__HTTPHeaderMapping { a: String }",
+        "connect__HTTPHeaderMapping",
+        "InputObject",
+        "Object")]
+    public void Compose_Should_ReturnErrorWithoutThrowing_When_ConnectTypeIsDeclaredAsAnotherKind(
+        string declaration,
+        string typeName,
+        string expectedKind,
+        string actualKind)
+    {
+        // arrange
+        var schema = $$"""
+            {{Links}}
+            {{declaration}}
+            type Query { value: String @connect(http: { GET: "https://example.com/value" }, selection: "$") }
+            """;
+
+        // act
+        var errors = ComposeErrors(schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("CONNECT_INVALID_CONNECTOR", error.Code);
+        Assert.Equal(
+            $"The connect specification type '{typeName}' in schema 'users' must be of kind "
+            + $"'{expectedKind}', but the schema declares it as kind '{actualKind}'.",
+            error.Message);
+    }
+
+    [Theory]
     [InlineData(Links, "connect", "directive @connect(selection: String!) on FIELD_DEFINITION")]
     [InlineData("""
         extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: [{ name: "@connect", as: "@rest" }])

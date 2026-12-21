@@ -113,6 +113,207 @@ public sealed class ConnectLinkTests
         Print(schema).MatchMarkdownSnapshot();
     }
 
+    [Theory]
+    [InlineData("connect__JSONSelection", "type connect__JSONSelection { a: String }", "Scalar", "Object")]
+    [InlineData(
+        "connect__JSONSelection",
+        "interface connect__JSONSelection { a: String }",
+        "Scalar",
+        "Interface")]
+    [InlineData("connect__JSONSelection", "union connect__JSONSelection = Query", "Scalar", "Union")]
+    [InlineData("connect__JSONSelection", "enum connect__JSONSelection { A }", "Scalar", "Enum")]
+    [InlineData(
+        "connect__JSONSelection",
+        "input connect__JSONSelection { a: String }",
+        "Scalar",
+        "InputObject")]
+    [InlineData(
+        "connect__HTTPHeaderMapping",
+        "type connect__HTTPHeaderMapping { a: String }",
+        "InputObject",
+        "Object")]
+    [InlineData(
+        "connect__HTTPHeaderMapping",
+        "interface connect__HTTPHeaderMapping { a: String }",
+        "InputObject",
+        "Interface")]
+    [InlineData(
+        "connect__HTTPHeaderMapping",
+        "union connect__HTTPHeaderMapping = Query",
+        "InputObject",
+        "Union")]
+    [InlineData(
+        "connect__HTTPHeaderMapping",
+        "enum connect__HTTPHeaderMapping { A }",
+        "InputObject",
+        "Enum")]
+    [InlineData(
+        "connect__HTTPHeaderMapping",
+        "scalar connect__HTTPHeaderMapping",
+        "InputObject",
+        "Scalar")]
+    public void BindUndeclaredDirectives_Should_LogError_When_ConnectTypeIsDeclaredAsAnotherKind(
+        string typeName,
+        string declaration,
+        string expectedKind,
+        string actualKind)
+    {
+        // arrange
+        var schema = SchemaParser.Parse(
+            $$"""
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+
+            {{declaration}}
+
+            type Query {
+              value: String @connect(http: { GET: "https://example.com/value" }, selection: "$")
+            }
+            """);
+        schema.Name = "users";
+        var log = new CompositionLog();
+
+        // act
+        ConnectLink.BindUndeclaredDirectives(schema, log);
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal("CONNECT_INVALID_CONNECTOR", entry.Code);
+        Assert.Equal(LogSeverity.Error, entry.Severity);
+        Assert.Equal(new SchemaCoordinate(typeName, ofDirective: false), entry.Coordinate);
+        Assert.Same(schema, entry.Schema);
+        Assert.Equal(
+            $"The connect specification type '{typeName}' in schema 'users' must be of kind "
+            + $"'{expectedKind}', but the schema declares it as kind '{actualKind}'.",
+            entry.Message);
+    }
+
+    [Theory]
+    [InlineData("String", "type String { a: Int }", "Object")]
+    [InlineData("Int", "interface Int { a: Int }", "Interface")]
+    [InlineData("Boolean", "union Boolean = Query", "Union")]
+    [InlineData("String", "enum String { A }", "Enum")]
+    [InlineData("Int", "input Int { a: Int }", "InputObject")]
+    public void BindUndeclaredDirectives_Should_LogError_When_SpecScalarIsDeclaredAsAnotherKind(
+        string typeName,
+        string declaration,
+        string actualKind)
+    {
+        // arrange
+        var schema = SchemaParser.Parse(
+            $$"""
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+
+            {{declaration}}
+
+            type Query {
+              value: ID @connect(http: { GET: "https://example.com/value" }, selection: "$")
+            }
+            """);
+        schema.Name = "users";
+        var log = new CompositionLog();
+
+        // act
+        ConnectLink.BindUndeclaredDirectives(schema, log);
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal("CONNECT_INVALID_CONNECTOR", entry.Code);
+        Assert.Equal(LogSeverity.Error, entry.Severity);
+        Assert.Equal(new SchemaCoordinate(typeName, ofDirective: false), entry.Coordinate);
+        Assert.Same(schema, entry.Schema);
+        Assert.Equal(
+            $"The connect specification type '{typeName}' in schema 'users' must be of kind "
+            + $"'Scalar', but the schema declares it as kind '{actualKind}'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void BindUndeclaredDirectives_Should_LogError_When_ImportedAliasIsDeclaredAsAnotherKind()
+    {
+        // arrange
+        var schema = SchemaParser.Parse(
+            """
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/connect/v0.4"
+                import: ["@connect", { name: "ConnectBatch", as: "Batch" }]
+              )
+
+            type Batch { size: Int }
+
+            type Query {
+              value: String @connect(http: { GET: "https://example.com/value" }, selection: "$")
+            }
+            """);
+        schema.Name = "users";
+        var log = new CompositionLog();
+
+        // act
+        ConnectLink.BindUndeclaredDirectives(schema, log);
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal("CONNECT_INVALID_CONNECTOR", entry.Code);
+        Assert.Equal(LogSeverity.Error, entry.Severity);
+        Assert.Equal(new SchemaCoordinate("Batch", ofDirective: false), entry.Coordinate);
+        Assert.Same(schema, entry.Schema);
+        Assert.Equal(
+            "The connect specification type 'Batch' in schema 'users' must be of kind "
+            + "'InputObject', but the schema declares it as kind 'Object'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void BindUndeclaredDirectives_Should_LogEveryError_When_SeveralConnectTypesAreDeclaredAsAnotherKind()
+    {
+        // arrange
+        var schema = SchemaParser.Parse(
+            """
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+
+            type connect__ConnectHTTP { a: String }
+            enum connect__URLTemplate { A }
+
+            type Query {
+              value: String @connect(http: { GET: "https://example.com/value" }, selection: "$")
+            }
+            """);
+        schema.Name = "users";
+        var log = new CompositionLog();
+
+        // act
+        ConnectLink.BindUndeclaredDirectives(schema, log);
+
+        // assert
+        Assert.Equal(
+            ["connect__ConnectHTTP", "connect__URLTemplate"],
+            log.Select(entry => entry.Coordinate?.ToString()).ToArray());
+    }
+
+    [Fact]
+    public void BindUndeclaredDirectives_Should_BindNothing_When_ConnectTypeIsDeclaredAsAnotherKind()
+    {
+        // arrange
+        var schema = SchemaParser.Parse(
+            """
+            extend schema @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@connect"])
+
+            type connect__JSONSelection { a: String }
+
+            type Query {
+              value: String @connect(http: { GET: "https://example.com/value" }, selection: "$")
+            }
+            """);
+
+        // act
+        ConnectLink.BindUndeclaredDirectives(schema, new CompositionLog());
+
+        // assert
+        Assert.False(schema.Types.TryGetType("connect__ConnectHTTP", out _));
+        Assert.True(schema.DirectiveDefinitions.TryGetDirective("connect", out var connect));
+        Assert.IsType<MissingDirectiveDefinition>(connect);
+    }
+
     private static string Print(MutableSchemaDefinition schema)
     {
         var text = new StringBuilder();
