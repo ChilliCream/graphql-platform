@@ -383,7 +383,7 @@ public class AbstractSelectionSetCacheBenchmark
     }
 
     /// <summary>
-    /// Composes a fusion schema whose SearchResult interface has ten implementers so the
+    /// Composes a Fusion schema whose SearchResult interface has ten implementers so the
     /// benchmark can cycle more runtime types than the candidate's 8-entry cap.
     /// Composition recipe follows FusionBenchmarkBase.CreateFusionSchema.
     /// </summary>

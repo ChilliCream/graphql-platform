@@ -2,7 +2,7 @@ import { Image } from "@/src/design-system/Image";
 import { getOptimizedImage } from "@/src/image-optimization/manifest";
 
 interface YouTubePosterProps {
-  /** 11-character YouTube video id. */
+  /** 11-character YouTube video ID. */
   readonly videoId: string;
   readonly sizes: string;
   readonly className?: string;

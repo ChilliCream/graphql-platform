@@ -18,7 +18,7 @@ namespace HotChocolate.Types.Composite;
 /// directive @shareable repeatable on OBJECT | FIELD_DEFINITION
 /// </code>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--shareable"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--shareable"/>
 /// </para>
 /// </summary>
 [DirectiveType(

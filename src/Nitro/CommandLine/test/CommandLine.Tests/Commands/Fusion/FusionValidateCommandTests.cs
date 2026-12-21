@@ -1244,7 +1244,7 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
             "The fusion__FieldDefinition scalar is used to represent a GraphQL field definition specified in the GraphQL spec."
             scalar fusion__FieldDefinition
 
-            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Composite Schemas Spec."
+            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Federation Spec."
             scalar fusion__FieldSelectionMap
 
             "The fusion__FieldSelectionPath scalar is used to represent a path of field names relative to the Query type."
@@ -1333,7 +1333,7 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
             "The fusion__FieldDefinition scalar is used to represent a GraphQL field definition specified in the GraphQL spec."
             scalar fusion__FieldDefinition
 
-            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Composite Schemas Spec."
+            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Federation Spec."
             scalar fusion__FieldSelectionMap
 
             "The fusion__FieldSelectionPath scalar is used to represent a path of field names relative to the Query type."
@@ -1592,7 +1592,7 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
             "The fusion__FieldDefinition scalar is used to represent a GraphQL field definition specified in the GraphQL spec."
             scalar fusion__FieldDefinition
 
-            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Composite Schemas Spec."
+            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Federation Spec."
             scalar fusion__FieldSelectionMap
 
             "The fusion__FieldSelectionPath scalar is used to represent a path of field names relative to the Query type."
@@ -1868,7 +1868,7 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
             "The fusion__FieldDefinition scalar is used to represent a GraphQL field definition specified in the GraphQL spec."
             scalar fusion__FieldDefinition
 
-            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Composite Schemas Spec."
+            "The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Federation Spec."
             scalar fusion__FieldSelectionMap
 
             "The fusion__FieldSelectionPath scalar is used to represent a path of field names relative to the Query type."

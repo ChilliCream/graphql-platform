@@ -133,7 +133,7 @@ export default async function VideoPage({ params }: PageProps) {
           </Link>
           <YouTubeVideo
             videoId={video.youtubeId}
-            playlabel={`Play ${video.title}`}
+            playLabel={`Play ${video.title}`}
             autoload
             sizes="(max-width: 1023px) calc(100vw - 2.5rem), 880px"
             className="mt-5 rounded-2xl"

@@ -96,7 +96,7 @@ public sealed class FilterConventionTests
     }
 
     [Fact]
-    public void FilterConvention_Should_Fail_When_OperationsInUknown()
+    public void FilterConvention_Should_Fail_When_OperationsInUnknown()
     {
         // arrange
         var provider = new QueryableFilterProvider(

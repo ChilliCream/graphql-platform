@@ -140,7 +140,7 @@ public sealed class FluentApiTests
     }
 
     [Fact]
-    public async Task Pagination_Should_Work_When_NotAnnotedWithName()
+    public async Task Pagination_Should_Work_When_NotAnnotatedWithName()
     {
         // arrange
         var executor = await CreateExecutorAsync();

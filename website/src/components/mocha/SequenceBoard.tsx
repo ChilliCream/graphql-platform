@@ -47,7 +47,7 @@ interface LifeRow {
 export type SeqRow = MessageRow | NoteRow | LifeRow;
 
 interface SequenceBoardProps {
-  /** Prefix for the SVG ids, unique on the page. */
+  /** Prefix for the SVG IDs, unique on the page. */
   readonly id: string;
   readonly participants: readonly string[];
   /** The rows that have happened, oldest first; the last one is current. */
@@ -78,7 +78,7 @@ const LOST_AT = 0.62;
 
 /**
  * A sequence diagram that grows one row per step: participants across the
- * top, lifelines down, and the newest message travelling as a dot. A crashed
+ * top, lifelines down, and the newest message traveling as a dot. A crashed
  * participant's lifeline turns into a dotted red line until it restarts.
  */
 export function SequenceBoard({

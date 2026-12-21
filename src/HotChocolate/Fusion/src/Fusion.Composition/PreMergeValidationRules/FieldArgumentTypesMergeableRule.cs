@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// well. The schemas must agree on each argument’s name and have compatible types, so that the
 /// composed schema can unify the definitions into a single consistent field specification.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Field-Argument-Types-Mergeable">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Field-Argument-Types-Mergeable">
 /// Specification
 /// </seealso>
 internal sealed class FieldArgumentTypesMergeableRule : IEventHandler<FieldArgumentGroupEvent>

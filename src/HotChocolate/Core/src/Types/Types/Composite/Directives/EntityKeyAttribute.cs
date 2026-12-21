@@ -32,7 +32,7 @@ namespace HotChocolate.Types.Composite;
 /// </code>
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--key"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--key"/>
 /// </para>
 /// </summary>
 [AttributeUsage(

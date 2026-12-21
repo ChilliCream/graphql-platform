@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// to resolve this field. Since <c>@external</c> fields are not locally resolved, there is no need
 /// for <c>@require</c>.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-Require-Collision">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-Require-Collision">
 /// Specification
 /// </seealso>
 internal sealed class ExternalRequireCollisionRule : IEventHandler<OutputFieldEvent>

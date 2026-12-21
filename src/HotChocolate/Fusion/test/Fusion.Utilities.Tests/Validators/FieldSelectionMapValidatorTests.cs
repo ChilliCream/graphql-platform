@@ -273,7 +273,7 @@ public sealed class FieldSelectionMapValidatorTests
 
     [Theory]
     [InlineData(
-        // From https://graphql.github.io/composite-schemas-spec/draft/#sec--is.
+        // From https://graphql.github.io/graphql-federation-spec/draft/#sec--is.
         "{ id } | { addressId: address.id } | { name }",
         new string[] { })]
     [InlineData(
@@ -341,7 +341,7 @@ public sealed class FieldSelectionMapValidatorTests
             // For non-leaf fields, the Path must continue to specify subselections until a leaf
             // field is reached.
             { "ID", "Book", "author.id" },
-            // https://graphql.github.io/composite-schemas-spec/draft/#sec-SelectedValue
+            // https://graphql.github.io/graphql-federation-spec/draft/#sec-SelectedValue
             { "String", "Query", "mediaById<Book>.title | mediaById<Movie>.movieTitle" },
             { "FindMediaInput", "Media", "{ bookId: <Book>.id } | { movieId: <Movie>.id }" },
             { "Nested", "Media", "{ nested: { bookId: <Book>.id } | { movieId: <Movie>.id } }" },
@@ -408,7 +408,7 @@ public sealed class FieldSelectionMapValidatorTests
             },
             // TODO: 6.3.5 Selected Object Field Names examples.
             // TODO: 6.3.6 Selected Object Field Uniqueness examples.
-            // Blocked by https://github.com/graphql/composite-schemas-spec/issues/171.
+            // Blocked by https://github.com/graphql/graphql-federation-spec/issues/171.
             // Additional tests.
             {
                 "BookIdAndTitleInput",
@@ -1071,7 +1071,7 @@ public sealed class FieldSelectionMapValidatorTests
             """);
 
     private static readonly MutableSchemaDefinition s_schema1 =
-        // From https://graphql.github.io/composite-schemas-spec/draft/#sec-Validation.
+        // From https://graphql.github.io/graphql-federation-spec/draft/#sec-FieldSelectionMap.Validation.
         SchemaParser.Parse(
             """
             type Query {

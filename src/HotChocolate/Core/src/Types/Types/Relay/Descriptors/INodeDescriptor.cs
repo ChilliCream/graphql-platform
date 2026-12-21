@@ -13,24 +13,24 @@ public interface INodeDescriptor : IDescriptor
     /// Specifies the ID member of a node type-
     /// </summary>
     /// <param name="propertyOrMethod">
-    /// The property or method that represents the id field.
+    /// The property or method that represents the <c>id</c> field.
     /// </param>
     INodeDescriptor IdField(MemberInfo propertyOrMethod);
 
     /// <summary>
-    /// Specifies a delegate to resolve the node from its id.
+    /// Specifies a delegate to resolve the node from its ID.
     /// </summary>
     /// <param name="fieldResolver">
-    /// The delegate to resolve the node from its id.
+    /// The delegate to resolve the node from its ID.
     /// </param>
     IObjectFieldDescriptor ResolveNode(
         FieldResolverDelegate fieldResolver);
 
     /// <summary>
-    /// Specifies a delegate to resolve the node from its id.
+    /// Specifies a delegate to resolve the node from its ID.
     /// </summary>
     /// <param name="fieldResolver">
-    /// The delegate to resolve the node from its id.
+    /// The delegate to resolve the node from its ID.
     /// </param>
     IObjectFieldDescriptor ResolveNode<TId>(
         NodeResolverDelegate<object, TId> fieldResolver);

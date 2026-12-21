@@ -5,10 +5,10 @@ import * as React from "react";
  * the server renderer) never installs a hook dispatcher. Any component in a
  * share card that calls a hook therefore crashes with
  * "Cannot read properties of null (reading 'useId')" during prerender. The only
- * hook our cards rely on is `useId` (icons derive unique gradient ids from it),
+ * hook our cards rely on is `useId` (icons derive unique gradient IDs from it),
  * so we install a minimal dispatcher that implements just that.
  *
- * Satori renders each element once and the output is never hydrated, so the ids
+ * Satori renders each element once and the output is never hydrated, so the IDs
  * only need to be unique within a single card, not stable across environments.
  */
 type SatoriDispatcher = {

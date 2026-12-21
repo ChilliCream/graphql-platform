@@ -20,7 +20,7 @@ internal abstract record MailThreadPopoverRequest
     }
 
     /// <summary>
-    /// The popover's own thread id should be copied, the same flow the Mail table's y key
+    /// The popover's own thread ID should be copied, the same flow the Mail table's y key
     /// starts.
     /// </summary>
     public sealed record CopyRequested(string ThreadId) : MailThreadPopoverRequest;
@@ -45,7 +45,7 @@ internal sealed class MailThreadPopoverModel : IPopover
     [
         new KeyHint("up/down", "prev/next"),
         new KeyHint("pgup/pgdn", "scroll"),
-        new KeyHint("y", "copy id"),
+        new KeyHint("y", "copy ID"),
         new KeyHint("esc", "close")
     ];
 
@@ -139,7 +139,7 @@ internal sealed class MailThreadPopoverModel : IPopover
     /// <summary>
     /// Handles one raw key: Up/Down and j/k move to the previous or next table row and reload
     /// onto it, PageUp/PageDown and Ctrl+U/Ctrl+D scroll the body, g/G jump to the first or last
-    /// line, y reports copying the thread id, and Escape closes the popover.
+    /// line, y reports copying the thread ID, and Escape closes the popover.
     /// </summary>
     public PopoverResult? HandleKey(ConsoleKeyInfo info)
     {

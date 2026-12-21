@@ -16,7 +16,7 @@ public static class EntityKeyDescriptorExtensions
     /// One can specify multiple @key directives for an object type.
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--key"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--key"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">The object type descriptor.</param>
@@ -63,7 +63,7 @@ public static class EntityKeyDescriptorExtensions
     /// One can specify multiple @key directives for an interface type.
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--key"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--key"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">The interface type descriptor.</param>

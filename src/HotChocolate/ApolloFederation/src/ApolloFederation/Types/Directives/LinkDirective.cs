@@ -14,7 +14,7 @@ public sealed class LinkDirective
     /// Initializes new instance of <see cref="LinkDirective"/>
     /// </summary>
     /// <param name="url">
-    /// Url of specification to be imported
+    /// URL of specification to be imported
     /// </param>
     /// <param name="import">
     /// Optional list of imported elements.
@@ -33,7 +33,7 @@ public sealed class LinkDirective
     }
 
     /// <summary>
-    /// Gets imported specification url.
+    /// Gets imported specification URL.
     /// </summary>
     [GraphQLType<NonNullType<StringType>>]
     [GraphQLDescription(FederationResources.LinkDirective_Url_Description)]

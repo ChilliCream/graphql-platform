@@ -3,7 +3,7 @@ using Npgsql;
 namespace HotChocolate.Subscriptions.Postgres;
 
 /// <summary>
-/// Represents the options for the the postgres subscription transport
+/// Represents the options for the postgres subscription transport
 /// </summary>
 public sealed class PostgresSubscriptionOptions
 {

@@ -59,7 +59,7 @@ internal sealed class SearchMode : ITuiMode
     public TaskQueryParseError? ParseError { get; private set; }
 
     /// <summary>
-    /// The selected result's task id, or null when the result list is empty.
+    /// The selected result's task ID, or null when the result list is empty.
     /// </summary>
     public string? SelectedTaskId => _results.SelectedTaskId;
 

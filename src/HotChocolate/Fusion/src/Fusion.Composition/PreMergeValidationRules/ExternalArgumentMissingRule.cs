@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// <c>@external</c> field in other source schemas. If an argument is missing on an <c>@external</c>
 /// field, the field cannot be resolved correctly, which is an inconsistency.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-Argument-Missing">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-Argument-Missing">
 /// Specification
 /// </seealso>
 internal sealed class ExternalArgumentMissingRule : IEventHandler<OutputFieldGroupEvent>

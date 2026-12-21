@@ -26,7 +26,7 @@ internal sealed class ScheduledMessageQueries
 
     /// <summary>
     /// Gets or sets the SQL statement that locks a single scheduled message row for processing,
-    /// increments the times-sent counter, and returns the id and envelope.
+    /// increments the times-sent counter, and returns the ID and envelope.
     /// </summary>
     public string ProcessMessage { get; set; } = null!;
 

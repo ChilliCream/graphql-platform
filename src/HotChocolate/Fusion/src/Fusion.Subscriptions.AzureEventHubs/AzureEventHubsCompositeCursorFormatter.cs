@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.Subscriptions.AzureEventHubs;
 /// resume without losing events.
 /// </summary>
 /// <remarks>
-/// Partition ids are opaque UTF-8 strings. They are not parsed as numbers and are
+/// Partition IDs are opaque UTF-8 strings. They are not parsed as numbers and are
 /// not assumed to be dense. The stored sequence number is the next sequence number
 /// to read for that partition.
 /// </remarks>

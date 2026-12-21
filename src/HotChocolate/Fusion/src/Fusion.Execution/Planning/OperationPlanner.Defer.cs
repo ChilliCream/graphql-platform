@@ -260,7 +260,7 @@ public sealed partial class OperationPlanner
         {
             // A defer anchored directly on the root's `node(id: ...)` field cannot be
             // planned as an ordinary keyed lookup: `Node` is not an entity with its own
-            // lookup, its concrete type is only known once the id is decoded, and that
+            // lookup, its concrete type is only known once the ID is decoded, and that
             // decoding, per-concrete-type schema resolution, and shared-selection
             // handling all live in the dedicated NodeFieldWorkItem path that
             // CreateQueryPlanBase also uses for a root-anchored `node` selection. Reuse

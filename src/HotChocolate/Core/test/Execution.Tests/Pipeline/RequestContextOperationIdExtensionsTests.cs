@@ -16,7 +16,7 @@ public sealed class RequestContextOperationIdExtensionsTests
         // assert
         var exception = Assert.Throws<InvalidOperationException>(Act);
         Assert.Equal(
-            "The request context has no operation document to compute an operation id from.",
+            "The request context has no operation document to compute an operation ID from.",
             exception.Message);
     }
 
@@ -33,7 +33,7 @@ public sealed class RequestContextOperationIdExtensionsTests
         // assert
         var exception = Assert.Throws<InvalidOperationException>(Act);
         Assert.Equal(
-            "The operation document must have a document ID before an operation id can be computed.",
+            "The operation document must have a document ID before an operation ID can be computed.",
             exception.Message);
     }
 

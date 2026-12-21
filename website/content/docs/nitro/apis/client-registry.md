@@ -94,7 +94,7 @@ To set up a client registry, first, visit `nitro.chillicream.com` and sign up fo
 
 After installing Nitro CLI, create a new API either through the Nitro App or the CLI. In the app, simply right-click the document explorer and select "New API." If you prefer using the CLI, ensure you're logged in with the command `nitro login`, then create a new API with the command `nitro api create`. With these steps complete, you are ready to start using the client registry.
 
-To get the id of your API, use the command `nitro api list`. This command will list all of your APIs, their names, and their ids. You will need the id of your API to perform most operations on the schema registry.
+To get the ID of your API, use the command `nitro api list`. This command will list all of your APIs, their names, and their IDs. You will need the ID of your API to perform most operations on the schema registry.
 
 # Using Persisted Operations
 

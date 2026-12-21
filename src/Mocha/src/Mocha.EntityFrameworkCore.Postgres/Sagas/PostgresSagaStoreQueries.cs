@@ -9,7 +9,7 @@ namespace Mocha.Sagas.EfCore;
 internal sealed class PostgresSagaStoreQueries
 {
     /// <summary>
-    /// Gets or sets the SQL query to select the serialized saga state and concurrency version by id and saga name.
+    /// Gets or sets the SQL query to select the serialized saga state and concurrency version by ID and saga name.
     /// </summary>
     public string SelectState { get; set; } = null!;
 
@@ -24,7 +24,7 @@ internal sealed class PostgresSagaStoreQueries
     public string UpdateState { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the SQL statement to delete a saga state record by id and saga name.
+    /// Gets or sets the SQL statement to delete a saga state record by ID and saga name.
     /// </summary>
     public string DeleteState { get; set; } = null!;
 

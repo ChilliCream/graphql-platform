@@ -13,7 +13,7 @@ public interface IOperationDocumentStorage
     /// If the document does not exist <c>null</c> is returned.
     /// </summary>
     /// <param name="documentId">
-    /// The id of the document to read.
+    /// The ID of the document to read.
     /// </param>
     /// <param name="cancellationToken">
     /// The cancellation token.
@@ -29,7 +29,7 @@ public interface IOperationDocumentStorage
     /// Saves an operation document to the storage.
     /// </summary>
     /// <param name="documentId">
-    /// The id of the document to save.
+    /// The ID of the document to save.
     /// </param>
     /// <param name="document">
     /// The document to save.

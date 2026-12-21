@@ -10,19 +10,19 @@ namespace HotChocolate.Types.Relay.Descriptors;
 public interface INodeDescriptor<TNode, out TId> : IDescriptor
 {
     /// <summary>
-    /// Specifies a delegate to resolve the node from its id.
+    /// Specifies a delegate to resolve the node from its ID.
     /// </summary>
     /// <param name="fieldResolver">
-    /// The delegate to resolve the node from its id.
+    /// The delegate to resolve the node from its ID.
     /// </param>
     IObjectFieldDescriptor ResolveNode(
         FieldResolverDelegate fieldResolver);
 
     /// <summary>
-    /// Specifies a delegate to resolve the node from its id.
+    /// Specifies a delegate to resolve the node from its ID.
     /// </summary>
     /// <param name="fieldResolver">
-    /// The delegate to resolve the node from its id.
+    /// The delegate to resolve the node from its ID.
     /// </param>
     IObjectFieldDescriptor ResolveNode(
         NodeResolverDelegate<TNode, TId> fieldResolver);

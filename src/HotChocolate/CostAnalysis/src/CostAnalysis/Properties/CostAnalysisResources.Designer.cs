@@ -45,12 +45,6 @@ namespace HotChocolate.CostAnalysis.Properties {
             }
         }
         
-        internal static string CostType_Description {
-            get {
-                return ResourceManager.GetString("CostType_Description", resourceCulture);
-            }
-        }
-        
         internal static string ErrorHelper_MaxFieldCostReached {
             get {
                 return ResourceManager.GetString("ErrorHelper_MaxFieldCostReached", resourceCulture);

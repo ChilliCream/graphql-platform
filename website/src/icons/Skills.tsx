@@ -16,7 +16,7 @@ export const SKILLS_ARTWORK = { width: 70, height: 70 };
 
 /**
  * Skills product logo, inlined as SVG so it ships in the HTML and can be sized
- * and positioned with CSS. Decorative by default. Gradient ids are prefixed so
+ * and positioned with CSS. Decorative by default. Gradient IDs are prefixed so
  * several inlined icons on a page don't collide.
  */
 export function Skills({ className, style }: SkillsProps) {

@@ -46,7 +46,7 @@ public sealed class ApolloSubscriptionProtocolHandlerTests
         // assert
         connection.Verify(
             t => t.CloseAsync(
-                "The subscription id is not unique.",
+                "The subscription ID is not unique.",
                 ConnectionCloseReason.InternalServerError,
                 It.IsAny<CancellationToken>()));
         Assert.Throws<ObjectDisposedException>(() => enqueued!.Variables!.RootElement.ValueKind);

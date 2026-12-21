@@ -32,6 +32,7 @@ public static class LogEntryCodes
     public const string ConnectorTypeNameReserved = "CONNECTOR_TYPE_NAME_RESERVED";
     public const string ConnectorParentKeyMissing = "CONNECTOR_PARENT_KEY_MISSING";
     public const string ConnectorSourceDuplicated = "CONNECTOR_SOURCE_DUPLICATED";
+    public const string ConnectorSourceNameConflict = "CONNECTOR_SOURCE_NAME_CONFLICT";
     public const string ConnectorSourceUnknown = "CONNECTOR_SOURCE_UNKNOWN";
     public const string ConnectorRouteNotAbsolute = "CONNECTOR_ROUTE_NOT_ABSOLUTE";
     public const string ConnectorFunctionNameReserved = "CONNECTOR_FUNCTION_NAME_RESERVED";

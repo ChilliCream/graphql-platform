@@ -63,12 +63,6 @@ namespace HotChocolate.AspNetCore.Properties {
             }
         }
         
-        internal static string ThrowHelper_DataStartMessageHandler_RequestTypeNotSupported {
-            get {
-                return ResourceManager.GetString("ThrowHelper_DataStartMessageHandler_RequestTypeNotSupported", resourceCulture);
-            }
-        }
-        
         internal static string ThrowHelper_HttpMultipartMiddleware_Invalid_Form {
             get {
                 return ResourceManager.GetString("ThrowHelper_HttpMultipartMiddleware_Invalid_Form", resourceCulture);
@@ -84,12 +78,6 @@ namespace HotChocolate.AspNetCore.Properties {
         internal static string ThrowHelper_HttpMultipartMiddleware_Fields_Misordered {
             get {
                 return ResourceManager.GetString("ThrowHelper_HttpMultipartMiddleware_Fields_Misordered", resourceCulture);
-            }
-        }
-        
-        internal static string HttpMultipartMiddleware_InsertFilesIntoRequest_VariablesImmutable {
-            get {
-                return ResourceManager.GetString("HttpMultipartMiddleware_InsertFilesIntoRequest_VariablesImmutable", resourceCulture);
             }
         }
         
@@ -189,12 +177,6 @@ namespace HotChocolate.AspNetCore.Properties {
             }
         }
         
-        internal static string DataStartMessageHandler_Not_A_SubscriptionResult {
-            get {
-                return ResourceManager.GetString("DataStartMessageHandler_Not_A_SubscriptionResult", resourceCulture);
-            }
-        }
-        
         internal static string TerminateConnectionMessageHandler_Message {
             get {
                 return ResourceManager.GetString("TerminateConnectionMessageHandler_Message", resourceCulture);
@@ -234,12 +216,6 @@ namespace HotChocolate.AspNetCore.Properties {
         internal static string Apollo_OnReceive_InvalidMessageType {
             get {
                 return ResourceManager.GetString("Apollo_OnReceive_InvalidMessageType", resourceCulture);
-            }
-        }
-        
-        internal static string ConnectionStatus_Reject_Message_cannot_be_null_or_empty_ {
-            get {
-                return ResourceManager.GetString("ConnectionStatus_Reject_Message_cannot_be_null_or_empty_", resourceCulture);
             }
         }
         

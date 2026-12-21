@@ -8,9 +8,9 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// This rule enforces that the root query type in any source schema must be named <c>Query</c>.
 /// Defining a root query type with a name other than <c>Query</c> or using a differently named type
 /// alongside a type explicitly named <c>Query</c> creates inconsistencies in schema design and
-/// violates the composite schema specification.
+/// violates the GraphQL Federation specification.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Root-Query-Used">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Root-Query-Used">
 /// Specification
 /// </seealso>
 internal sealed class RootQueryUsedRule : IEventHandler<SchemaEvent>

@@ -161,9 +161,9 @@ public sealed class FilterCompilerTests
         ];
         yield return
         [
-            "service.name:IN(\"api gateway\", checkout)",
+            "service.name:IN(\"API gateway\", checkout)",
             TelemetryFilterSignal.Traces,
-            "attribute(service.name,in(string:api gateway,string:checkout))"
+            "attribute(service.name,in(string:API gateway,string:checkout))"
         ];
         yield return
         [
@@ -218,9 +218,9 @@ public sealed class FilterCompilerTests
         ];
         yield return
         [
-            "service.name:\"api gateway\"",
+            "service.name:\"API gateway\"",
             TelemetryFilterSignal.Traces,
-            "attribute(service.name,eq(string:api gateway))"
+            "attribute(service.name,eq(string:API gateway))"
         ];
 
         // scope-prefix lowering

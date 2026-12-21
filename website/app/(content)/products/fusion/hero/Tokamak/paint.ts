@@ -30,7 +30,7 @@ interface Pt {
  * adjacent quads correctly (a point covered by any quad reads as inside,
  * with no double-fill artifact since it is a single `fill()` call) and,
  * unlike a scanline envelope, can never bridge across a real gap between
- * two quads that do not actually touch. Two neighbouring tiles' shared
+ * two quads that do not actually touch. Two neighboring tiles' shared
  * edge (and the un-inset seam gap between them) is still covered because
  * `rawPoly` is pre-inset, exactly as before.
  */
@@ -71,7 +71,7 @@ export function strokeShadedPath(
 }
 
 /**
- * Same as `strokeShadedPath` but for a colour `hexToRgba`/`mixHexToRgba`
+ * Same as `strokeShadedPath` but for a color `hexToRgba`/`mixHexToRgba`
  * cannot build (white has no `BRAND` hex): `toRgba` is `whiteToRgba` or
  * `warmWhiteToRgba` from `./colors` (white-hot centres), called with the
  * same per-segment alpha `strokeShadedPath` computes from `hexToRgba`.
@@ -109,7 +109,7 @@ export function strokeShadedPathRgba(
  * offscreen canvas (one `ctx.filter`-free stroke per path, cheap), and this
  * then composites that whole canvas onto `ctx` ONCE under a single
  * `ctx.filter = 'blur(...)'` pass. Setting `ctx.filter` before hundreds of
- * individual filtered strokes is dramatically slower than rasterising them
+ * individual filtered strokes is dramatically slower than rasterizing them
  * unfiltered first and blurring the whole result in one filtered
  * `drawImage`.
  */
@@ -226,7 +226,7 @@ function paintTile(ctx: CanvasRenderingContext2D, tile: Tile): void {
  * 1 only for the handful of tiles whose row sits right at the torus) is
  * what is allowed to brighten a tile and mix coral into it, so tiles read
  * brighter only near the plasma. Seams are never stroked: they are the gap
- * `insetQuad` already left between neighbouring tile faces.
+ * `insetQuad` already left between neighboring tile faces.
  */
 export function paintWall(
   ctx: CanvasRenderingContext2D,
@@ -316,7 +316,7 @@ export function paintWall(
  * each tile's own row/column projection, which flips orientation (signed
  * area changes sign) for a real subset of tiles on the flare route's more
  * foreshortened limbs (40 of 504 at 1440, 34 of 396 at 375) -- where such a
- * reversed-winding quad overlapped a normally-wound neighbour, the two
+ * reversed-winding quad overlapped a normally-wound neighbor, the two
  * windings summed to 0 and the "nonzero" rule left that pixel UNPAINTED, a
  * see-through hole in the base rather than a filled union. `orientQuad`
  * below reverses any quad whose signed area is negative before it is added
@@ -332,7 +332,7 @@ export function paintWall(
  * low-alpha gradient blended `'source-over'` straight onto the opaque
  * BLACK base reads far darker than the pre-edit tile faces did (a flat
  * navy backing, not the far arc, is what `paintTile`'s alphas were tuned
- * against). The seam gap `insetQuad` leaves between neighbouring tile
+ * against). The seam gap `insetQuad` leaves between neighboring tile
  * faces, and the silhouette's own outer rim, are never covered by this
  * navy pass, so they stay bare black -- the far arc can no longer show
  * through a tile or a seam, the tiles keep their previous specular level,
@@ -345,7 +345,7 @@ export function paintWall(
  * the quad winds the opposite way from the convention this picks (reverse
  * the corner order, which keeps the same four points/edges and only flips
  * which way the path traces them), a non-negative area is left as-is. Used
- * to normalise every quad `paintColumnLayer` adds to the base path so the
+ * to normalize every quad `paintColumnLayer` adds to the base path so the
  * canvas' "nonzero" winding rule never cancels two overlapping,
  * oppositely-wound quads down to an unpainted hole (review 3's F1-new).
  */
@@ -546,7 +546,7 @@ interface PlasmaLayerStyle {
  *
  * Base alphas are kept low so individual streaks stay readable without
  * blowing out, and the halo passes carry the glow instead of raising bloom
- * to compensate. The picture is slate plus coral: no other service-colour
+ * to compensate. The picture is slate plus coral: no other service-color
  * streams are drawn here.
  */
 export function paintPlasmaLayer(

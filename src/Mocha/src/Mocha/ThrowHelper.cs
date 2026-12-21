@@ -279,7 +279,7 @@ internal static class ThrowHelper
         => new SagaInstanceNotFoundException(
             saga,
             correlationId,
-            $"No instance of saga '{saga.Name}' exists for correlation id '{correlationId}', "
+            $"No instance of saga '{saga.Name}' exists for correlation ID '{correlationId}', "
             + $"so the event '{eventType.Name}' cannot be applied.");
 
     public static Exception SagaEventIsRequest(Type eventType)

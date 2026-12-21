@@ -4,7 +4,7 @@ namespace HotChocolate.Types;
 /// Represents a GraphQL list type.
 /// </summary>
 /// <remarks>
-/// This is just a marker type for the fluent code-first api.
+/// This is just a marker type for the fluent code-first API.
 /// </remarks>
 /// <typeparam name="T">
 /// The inner type.

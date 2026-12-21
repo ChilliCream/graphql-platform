@@ -80,7 +80,7 @@ internal sealed class NodeResolverTypeInterceptor : TypeInterceptor
                 && resolverMember.IsDefined(typeof(NodeResolverAttribute)))
             {
                 // Query fields that users want to reuse as node resolvers must exactly specify
-                // one argument, and that argument must be the node id.
+                // one argument, and that argument must be the node ID.
                 if (fieldDef.Arguments.Count != 1)
                 {
                     CompletionContext.ReportError(
@@ -128,7 +128,7 @@ internal sealed class NodeResolverTypeInterceptor : TypeInterceptor
                 }
 
                 // Before we go any further, we will ensure that the type either implements the
-                // node interface already or it contains an id field.
+                // node interface already or it contains an `id` field.
                 if (!ImplementsNode(CompletionContext, TypeDef))
                 {
                     // we will ensure that the object type is implementing the node type interface.
@@ -152,7 +152,7 @@ internal sealed class NodeResolverTypeInterceptor : TypeInterceptor
                 // allows the node field to resolve a node instance by its ID.
                 fieldTypeDef.Features.GetOrSet<NodeTypeFeature>();
 
-                // We also want to ensure that the node id argument is always a non-null
+                // We also want to ensure that the node `id` argument is always a non-null
                 // ID type. So, if the user has not specified that, we are making sure of this
                 // by overwriting the argument type reference.
                 argument.Type = typeInspector.GetTypeRef(typeof(NonNullType<IdType>));
@@ -164,12 +164,12 @@ internal sealed class NodeResolverTypeInterceptor : TypeInterceptor
                     argument,
                     NodeIdNameDefinitionUnion.Create(fieldTypeDef.Name));
 
-                // As with the id argument, we also want to make sure that the ID field of
+                // As with the `id` argument, we also want to make sure that the ID field of
                 // the field result type is a non-null ID type.
                 idDef.Type = argument.Type;
 
-                // For the id field we need to make sure that a result formatter is registered
-                // that encodes the IDs returned from the id field.
+                // For the `id` field we need to make sure that a result formatter is registered
+                // that encodes the IDs returned from the `id` field.
                 RelayIdFieldHelpers.ApplyIdToField(idDef);
 
                 // Last we register the context data of our node with the type

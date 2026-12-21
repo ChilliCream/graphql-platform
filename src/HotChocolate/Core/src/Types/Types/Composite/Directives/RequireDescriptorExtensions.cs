@@ -17,7 +17,7 @@ public static class RequireDescriptorExtensions
     /// @require(field: "user.name")
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--require"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--require"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">The argument descriptor.</param>

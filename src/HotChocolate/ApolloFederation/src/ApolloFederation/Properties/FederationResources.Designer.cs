@@ -78,14 +78,6 @@ namespace HotChocolate.ApolloFederation.Properties
             }
         }
 
-        internal static string TagDirective_Description
-        {
-            get
-            {
-                return ResourceManager.GetString("TagDirective_Description", resourceCulture);
-            }
-        }
-
         internal static string EntityType_Description
         {
             get
@@ -166,38 +158,6 @@ namespace HotChocolate.ApolloFederation.Properties
             }
         }
 
-        internal static string FieldDescriptorExtensions_Key_FieldSet_CannotBeNullOrEmpty
-        {
-            get
-            {
-                return ResourceManager.GetString("FieldDescriptorExtensions_Key_FieldSet_CannotBeNullOrEmpty", resourceCulture);
-            }
-        }
-
-        internal static string FieldDescriptorExtensions_Requires_FieldSet_CannotBeNullOrEmpty
-        {
-            get
-            {
-                return ResourceManager.GetString("FieldDescriptorExtensions_Requires_FieldSet_CannotBeNullOrEmpty", resourceCulture);
-            }
-        }
-
-        internal static string FieldDescriptorExtensions_Provides_FieldSet_CannotBeNullOrEmpty
-        {
-            get
-            {
-                return ResourceManager.GetString("FieldDescriptorExtensions_Provides_FieldSet_CannotBeNullOrEmpty", resourceCulture);
-            }
-        }
-
-        internal static string FieldDescriptorExtensions_Override_From_CannotBeNullOrEmpty
-        {
-            get
-            {
-                return ResourceManager.GetString("FieldDescriptorExtensions_Override_From_CannotBeNullOrEmpty", resourceCulture);
-            }
-        }
-
         internal static string ThrowHelper_EntityResolver_NoEntityResolverFound
         {
             get
@@ -230,35 +190,11 @@ namespace HotChocolate.ApolloFederation.Properties
             }
         }
 
-        internal static string ExpressionHelper_GetScopedStateWithDefault_NoDefaultValue
-        {
-            get
-            {
-                return ResourceManager.GetString("ExpressionHelper_GetScopedStateWithDefault_NoDefaultValue", resourceCulture);
-            }
-        }
-
         internal static string Any_Description
         {
             get
             {
                 return ResourceManager.GetString("Any_Description", resourceCulture);
-            }
-        }
-
-        internal static string ResolveReference_MustBeMethod
-        {
-            get
-            {
-                return ResourceManager.GetString("ResolveReference_MustBeMethod", resourceCulture);
-            }
-        }
-
-        internal static string PolicyCollectionType_ParseValue_ExpectedStringArray
-        {
-            get
-            {
-                return ResourceManager.GetString("PolicyCollectionType_ParseValue_ExpectedStringArray", resourceCulture);
             }
         }
 

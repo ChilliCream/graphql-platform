@@ -26,7 +26,7 @@ const remarkPipeline: { spec: string; plugin: Pluggable }[] = [
   { spec: "remark-gfm", plugin: remarkGfm },
   { spec: path.join(remarkRoot, "rewriteMdLinks.mjs"), plugin: rewriteMdLinks },
   { spec: path.join(remarkRoot, "codeBlockMeta.mjs"), plugin: codeBlockMeta },
-  // Before extractToc: TOC entries and heading ids must not include the
+  // Before extractToc: TOC entries and heading IDs must not include the
   // `#!lang` prefix of inline code.
   {
     spec: path.join(remarkRoot, "inlineCodeLanguage.mjs"),
@@ -34,7 +34,7 @@ const remarkPipeline: { spec: string; plugin: Pluggable }[] = [
   },
   { spec: path.join(remarkRoot, "demoteHeadings.mjs"), plugin: demoteHeadings },
   { spec: path.join(remarkRoot, "extractToc.mjs"), plugin: extractToc },
-  // After extractToc: heading ids and TOC entries stay derived from the
+  // After extractToc: heading IDs and TOC entries stay derived from the
   // heading text alone, so adding tags does not change anchors.
   { spec: path.join(remarkRoot, "headingTags.mjs"), plugin: headingTags },
   { spec: path.join(remarkRoot, "youtubeEmbed.mjs"), plugin: youtubeEmbed },

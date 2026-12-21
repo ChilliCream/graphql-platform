@@ -61,7 +61,7 @@ internal sealed partial class FederationResources
         "Links definitions within the document to external schemas.";
 
     public const string LinkDirective_Url_Description =
-        "Gets imported specification url.";
+        "Gets imported specification URL.";
 
     public const string LinkDirective_Import_Description =
         "Gets optional list of imported element names.";

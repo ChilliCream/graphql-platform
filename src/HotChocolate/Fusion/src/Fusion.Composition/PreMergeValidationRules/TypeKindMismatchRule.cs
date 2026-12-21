@@ -19,7 +19,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// purposes in the final composed schema.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Type-Kind-Mismatch">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Type-Kind-Mismatch">
 /// Specification
 /// </seealso>
 internal sealed class TypeKindMismatchRule : IEventHandler<TypeGroupEvent>

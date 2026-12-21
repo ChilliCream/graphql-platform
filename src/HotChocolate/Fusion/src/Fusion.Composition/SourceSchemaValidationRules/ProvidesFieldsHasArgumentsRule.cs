@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// arguments introduce variability that is incompatible with the consistent behavior expected of
 /// <c>@provides</c>.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Provides-Fields-Has-Arguments">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Provides-Fields-Has-Arguments">
 /// Specification
 /// </seealso>
 internal sealed class ProvidesFieldsHasArgumentsRule : IEventHandler<OutputFieldEvent>

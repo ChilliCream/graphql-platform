@@ -25,6 +25,7 @@
       },
       "Value": "width"
     },
+    "IsFieldNameQuoted": false,
     "Arguments": [
       {
         "Kind": "Argument",

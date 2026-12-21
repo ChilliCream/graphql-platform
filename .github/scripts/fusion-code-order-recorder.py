@@ -61,6 +61,7 @@ def read_methods(symbol_file):
 
     section_offset, = struct.unpack_from("<Q", data, 0x28)
     section_size, section_count, names_index = struct.unpack_from("<HHH", data, 0x3A)
+    # spell-checker:ignore IIQQQQI
     # name, type, flags, address, offset, size, link
     sections = [
         struct.unpack_from("<IIQQQQI", data, section_offset + index * section_size)
@@ -81,6 +82,7 @@ def read_methods(symbol_file):
         if section[1] != SHT_SYMTAB:
             continue
         for offset in range(section[4], section[4] + section[5], 24):
+            # spell-checker:ignore IBBHQQ
             name, info, _, section_index, address, size = struct.unpack_from("<IBBHQQ", data, offset)
             if info & 0xF == STT_FUNC and section_index in code:
                 # Methods with identical code share one address.

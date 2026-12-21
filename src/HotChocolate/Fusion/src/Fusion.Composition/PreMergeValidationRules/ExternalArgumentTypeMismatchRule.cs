@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// the corresponding arguments on the fields defined in other source schemas. The arguments must
 /// have the exact same type signature, including nullability and list nesting.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-Argument-Type-Mismatch">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-Argument-Type-Mismatch">
 /// Specification
 /// </seealso>
 internal sealed class ExternalArgumentTypeMismatchRule : IEventHandler<OutputFieldGroupEvent>

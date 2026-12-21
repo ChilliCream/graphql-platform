@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// GraphQL selection set without any directive applications, as directives within the <c>fields</c>
 /// argument are not supported.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Provides-Directive-in-Fields-Argument">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Provides-Directive-in-Fields-Argument">
 /// Specification
 /// </seealso>
 internal sealed class ProvidesDirectiveInFieldsArgumentRule : IEventHandler<OutputFieldEvent>

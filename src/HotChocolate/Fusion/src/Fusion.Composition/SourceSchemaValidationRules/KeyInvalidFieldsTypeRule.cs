@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// non-string type (e.g., <c>Boolean</c>, <c>Int</c>, <c>Array</c>), the schema fails to compose
 /// correctly because it cannot parse a valid field selection.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Key-Invalid-Fields-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Key-Invalid-Fields-Type">
 /// Specification
 /// </seealso>
 internal sealed class KeyInvalidFieldsTypeRule : IEventHandler<ComplexTypeEvent>

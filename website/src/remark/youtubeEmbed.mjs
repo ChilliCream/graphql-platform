@@ -82,7 +82,7 @@ function toVideoNode(link, videoId) {
   if (label.length > 0) {
     attributes.push({
       type: "mdxJsxAttribute",
-      name: "playlabel",
+      name: "playLabel",
       value: label,
     });
   }

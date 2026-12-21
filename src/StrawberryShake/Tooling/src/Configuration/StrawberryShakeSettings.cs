@@ -16,7 +16,7 @@ public class StrawberryShakeSettings
     public string? Namespace { get; set; }
 
     /// <summary>
-    /// Gets or sets the Url to update the schema files.
+    /// Gets or sets the URL to update the schema files.
     /// </summary>
     public string? Url { get; set; }
 

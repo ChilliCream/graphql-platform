@@ -45,7 +45,7 @@ internal static class MailKeyMap
         new KeyBinding(
             new KeyChord(ConsoleKey.Y, ConsoleModifiers.None, 'y'),
             () => new TuiMessage.CopySelectedId(),
-            new KeyHint("y", "copy id")),
+            new KeyHint("y", "copy ID")),
         new KeyBinding(
             new KeyChord(ConsoleKey.R, ConsoleModifiers.None, 'r'),
             () => new TuiMessage.RefreshRequested(),

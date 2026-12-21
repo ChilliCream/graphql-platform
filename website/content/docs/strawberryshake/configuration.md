@@ -22,7 +22,7 @@ Here is a full configuration with all possibilities:
       "name": "ChatClient",
       // The namespace of all the generated files of the client
       "namespace": "Demo",
-      // The URL of the GraphQL api you want to consume with the client
+      // The URL of the GraphQL API you want to consume with the client
       "url": "https://workshop.chillicream.com/graphql/",
       // The access level modifier of the generated client
       "accessModifier": "public",

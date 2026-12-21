@@ -4,7 +4,7 @@ import { YouTubePoster } from "@/src/components/YouTubePoster";
 type PlayButtonSize = "none" | "sm" | "md" | "lg";
 
 interface VideoPosterProps {
-  /** 11-character YouTube video id. */
+  /** 11-character YouTube video ID. */
   readonly videoId: string;
   readonly sizes: string;
   readonly playButton?: PlayButtonSize;

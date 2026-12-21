@@ -6,7 +6,7 @@ import { PlayGlyph } from "@/src/icons/PlayGlyph";
 interface PlaybackToggleProps {
   readonly paused: boolean;
   readonly onToggle: () => void;
-  /** Id of the element that says which animation the button controls. */
+  /** ID of the element that says which animation the button controls. */
   readonly describedBy?: string;
   readonly className?: string;
 }

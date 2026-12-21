@@ -410,7 +410,7 @@ public class AbstractTypeResolutionMemoBenchmark
     }
 
     /// <summary>
-    /// Composes a minimal fusion schema whose SearchResult interface has six
+    /// Composes a minimal Fusion schema whose SearchResult interface has six
     /// implementers, which exceeds FusionInterfaceTypeDefinition.MaxTypeNameLookupTypes (4)
     /// so TypeNameLookupTypes stays empty and every element takes the global-name
     /// fallback that the candidate targets. Composition recipe follows

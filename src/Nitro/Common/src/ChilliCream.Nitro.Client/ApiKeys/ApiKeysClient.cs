@@ -29,6 +29,8 @@ internal sealed class ApiKeysClient(IApiClient apiClient) : IApiKeysClient
         string? stageConditionName,
         CancellationToken cancellationToken)
     {
+        // spell-checker:ignore Assigment
+        // TODO: Remove the ignore once the Nitro API renames RoleAssigmentConditionInput.
         RoleAssigmentConditionInput? condition = null;
         if (!string.IsNullOrWhiteSpace(stageConditionName))
         {

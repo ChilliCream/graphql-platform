@@ -14,10 +14,10 @@ public static partial class CoreFusionGatewayBuilderExtensions
     /// The type of parser.
     /// </typeparam>
     /// <param name="builder">
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </param>
     /// <returns>
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </returns>
     public static IFusionGatewayBuilder AddNodeIdParser<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>(

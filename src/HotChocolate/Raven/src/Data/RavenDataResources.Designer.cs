@@ -78,15 +78,6 @@ namespace HotChocolate.Data.Raven {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to RavenQueryableCombinator &apos;{0}&apos; could not combine expression. &apos;{1}&apos; is an invalid combinator..
-        /// </summary>
-        internal static string Filtering_RavenQueryableCombinator_InvalidCombinator {
-            get {
-                return ResourceManager.GetString("Filtering_RavenQueryableCombinator_InvalidCombinator", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The provided source &apos;{0}&apos; is not supported for raven paging.
         /// </summary>
         internal static string Paging_SourceIsNotSupported {

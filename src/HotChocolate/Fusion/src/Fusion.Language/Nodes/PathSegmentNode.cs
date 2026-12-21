@@ -81,12 +81,6 @@ public sealed class PathSegmentNode : IFieldSelectionMapSyntaxNode
     public bool IsFieldNameQuoted { get; }
 
     /// <summary>
-    /// Gets a value indicating whether <see cref="IsFieldNameQuoted"/> is serialized, which is
-    /// only the case for a quoted field name.
-    /// </summary>
-    public bool ShouldSerializeIsFieldNameQuoted() => IsFieldNameQuoted;
-
-    /// <summary>
     /// Gets the arguments applied to the field of this path segment.
     /// </summary>
     public ImmutableArray<ArgumentNode> Arguments { get; }

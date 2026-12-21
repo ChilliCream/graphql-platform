@@ -67,22 +67,22 @@ public static class WellKnownContextData
     public const string IsRelaySupportEnabled = "HotChocolate.Relay.IsEnabled";
 
     /// <summary>
-    /// The key to get the node id from the context data.
+    /// The key to get the node ID from the context data.
     /// </summary>
     public const string NodeId = "HotChocolate.Relay.Node.Id";
 
     /// <summary>
-    /// The key to get the internal id from the context data.
+    /// The key to get the internal ID from the context data.
     /// </summary>
     public const string InternalId = "HotChocolate.Relay.Node.Id.InternalId";
 
     /// <summary>
-    /// The key to get the id type name from the context data.
+    /// The key to get the ID type name from the context data.
     /// </summary>
     public const string InternalTypeName = "HotChocolate.Relay.Node.Id.InternalTypeName";
 
     /// <summary>
-    /// The key to get the id type from the context data.
+    /// The key to get the ID type from the context data.
     /// </summary>
     public const string InternalType = "HotChocolate.Relay.Node.Id.InternalType";
 
@@ -107,7 +107,7 @@ public static class WellKnownContextData
     public const string ObjectTypeConfigurations = "HotChocolate.Types.ObjectTypeConfigurations";
 
     /// <summary>
-    /// Type key to access the node id result formatter on the descriptor context.
+    /// Type key to access the node ID result formatter on the descriptor context.
     /// </summary>
     public const string NodeIdResultFormatter = "HotChocolate.Relay.NodeIdResultFormatter";
 

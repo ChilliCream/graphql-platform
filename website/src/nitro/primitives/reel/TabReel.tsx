@@ -19,7 +19,7 @@ import {
 import { ease, useReducedMotionPreference } from "../../lib/motion";
 import { token } from "../../lib/tokens";
 
-export const TABREEL_CANVAS = { w: 1504, h: 940 } as const;
+export const TAB_REEL_CANVAS = { w: 1504, h: 940 } as const;
 
 export interface TabScreenProps {
   progress: MotionValue<number>;
@@ -207,7 +207,7 @@ export function TabReel({
             style={{
               position: "relative",
               width: "100%",
-              aspectRatio: `${TABREEL_CANVAS.w} / ${TABREEL_CANVAS.h}`,
+              aspectRatio: `${TAB_REEL_CANVAS.w} / ${TAB_REEL_CANVAS.h}`,
               borderRadius: 10,
               border: `1px solid ${token.borderStrong}`,
               background: token.bg,

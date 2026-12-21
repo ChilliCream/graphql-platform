@@ -10,7 +10,7 @@ import { AppFrame } from "../../primitives/reel/AppFrame";
 import { Cursor } from "../../primitives/reel/Cursor";
 import { Flyout } from "../../primitives/reel/Flyout";
 import { TableList } from "../../primitives/reel/TableList";
-import { TABREEL_CANVAS } from "../../primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "../../primitives/reel/TabReel";
 import { PanelTile } from "../../primitives/PanelTile";
 import { UnderlineTab } from "../../primitives/UnderlineTab";
 import { token } from "../../lib/tokens";
@@ -43,8 +43,8 @@ import {
   IconInfo,
 } from "../../primitives/icons";
 
-const W = TABREEL_CANVAS.w;
-const H = TABREEL_CANVAS.h;
+const W = TAB_REEL_CANVAS.w;
+const H = TAB_REEL_CANVAS.h;
 
 const ORANGE = token.graphEdgeActive;
 
@@ -356,7 +356,7 @@ const ERRORS = [
   },
 ];
 
-const OPSERIES = {
+const OPERATION_SERIES = {
   latency: smoothSeries(51, 48, 842, 140),
   errors: smoothSeries(52, 48, 0.04, 0.05),
   throughput: smoothSeries(53, 48, 8400, 1700),
@@ -394,10 +394,10 @@ const DIST = {
 };
 
 const RAIL = 50;
-const H_VIEWNAV = 36;
+const H_VIEW_NAV = 36;
 const H_SUBHEAD = 34;
 const PANEL_PAD_X = 20;
-const HEADER_H = H_VIEWNAV + H_SUBHEAD;
+const HEADER_H = H_VIEW_NAV + H_SUBHEAD;
 const TILE_GAP = 14;
 
 const VIEW_H = H - HEADER_H - 23;
@@ -615,29 +615,29 @@ export function TraceScreen({ progress }: TraceScreenProps) {
   };
   const cy = useTransform(
     [progress, opRowY, dbRowY, logY] as MotionValue<number>[],
-    ([p, orow, drow, lrow]: number[]) => {
+    ([p, operationRowY, databaseRowY, logRowY]: number[]) => {
       if (p >= TL.start("moveToSlowRow") && p < TL.start("pageOut")) {
-        if (p >= TL.start("opClick")) return orow;
+        if (p >= TL.start("opClick")) return operationRowY;
         const f = smooth(
           (p - TL.start("moveToSlowRow")) /
             Math.max(1e-6, TL.start("opClick") - TL.start("moveToSlowRow")),
         );
-        return P2_REST_Y + (orow - P2_REST_Y) * f;
+        return P2_REST_Y + (operationRowY - P2_REST_Y) * f;
       }
       if (p >= TL.start("moveToLog")) {
         const f = smooth(
           (p - TL.start("moveToLog")) /
             Math.max(1e-6, TL.end("moveToLog") - TL.start("moveToLog")),
         );
-        return drow + (lrow - drow) * f;
+        return databaseRowY + (logRowY - databaseRowY) * f;
       }
       if (p >= TL.start("moveToDbSpan")) {
-        if (p >= TL.start("dbClick")) return drow;
+        if (p >= TL.start("dbClick")) return databaseRowY;
         const f = smooth(
           (p - TL.start("moveToDbSpan")) /
             Math.max(1e-6, TL.start("dbClick") - TL.start("moveToDbSpan")),
         );
-        return P2_REST_Y + (drow - P2_REST_Y) * f;
+        return P2_REST_Y + (databaseRowY - P2_REST_Y) * f;
       }
       return P2_REST_Y;
     },
@@ -809,7 +809,7 @@ function GatewayViewNav() {
   return (
     <div
       style={{
-        height: H_VIEWNAV,
+        height: H_VIEW_NAV,
         flex: "0 0 auto",
         display: "flex",
         alignItems: "center",
@@ -1661,14 +1661,17 @@ function OperationScreen() {
             title="Latency"
             headerExtra={<MetricBadge value="842 ms" sub="p95" />}
           >
-            <AreaLineChart values={OPSERIES.latency} color={token.chP95} />
+            <AreaLineChart
+              values={OPERATION_SERIES.latency}
+              color={token.chP95}
+            />
           </PanelTile>
           <PanelTile
             title="Throughput"
             headerExtra={<MetricBadge value="8.4K" sub="opm" />}
           >
             <AreaLineChart
-              values={OPSERIES.throughput}
+              values={OPERATION_SERIES.throughput}
               color={token.chThroughput}
             />
           </PanelTile>
@@ -1676,7 +1679,10 @@ function OperationScreen() {
             title="Errors"
             headerExtra={<MetricBadge value="0.04" sub="%" />}
           >
-            <AreaLineChart values={OPSERIES.errors} color={token.chP95} />
+            <AreaLineChart
+              values={OPERATION_SERIES.errors}
+              color={token.chP95}
+            />
           </PanelTile>
         </div>
         <div

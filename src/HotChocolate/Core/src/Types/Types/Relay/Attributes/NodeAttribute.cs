@@ -47,7 +47,7 @@ public class NodeAttribute : ObjectTypeDescriptorAttribute
         descriptor.Extend().OnBeforeCreate(
             definition =>
             {
-                // since we bind the id field late we need to hint to the type discovery
+                // since we bind the `id` field late we need to hint to the type discovery
                 // that we will need the ID scalar.
                 definition.Dependencies.Add(
                     TypeDependency.FromSchemaType(
@@ -57,7 +57,7 @@ public class NodeAttribute : ObjectTypeDescriptorAttribute
         descriptor.Extend().OnBeforeNaming(
             (completionContext, definition) =>
             {
-                // first we try to resolve the id field.
+                // first we try to resolve the `id` field.
                 if (IdField is not null)
                 {
 #pragma warning disable IL2070
@@ -81,7 +81,7 @@ public class NodeAttribute : ObjectTypeDescriptorAttribute
                     nodeDescriptor.IdField(sid);
                 }
 
-                // we trigger a late id field configuration
+                // we trigger a late `id` field configuration
                 var typeDescriptor = ObjectTypeDescriptor.From(
                     completionContext.DescriptorContext,
                     definition);

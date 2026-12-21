@@ -11,7 +11,7 @@ public enum TypeDependencyFulfilled
     Default,
 
     /// <summary>
-    /// The dependency instance needs to have it`s name completed.
+    /// The dependency instance needs to have its name completed.
     /// </summary>
     Named,
 

@@ -152,9 +152,13 @@ internal sealed class InitAgentCommand : Command
             // --force against an existing unified workspace: reapply the
             // schema in place (non-destructive), refresh the prefix and
             // gitignore.
-            var reinitPrefix = AgentWorkspace.NormalizePrefix(explicitPrefix ?? directoryDefaultPrefix);
+            var reinitializedPrefix = AgentWorkspace.NormalizePrefix(
+                explicitPrefix ?? directoryDefaultPrefix);
 
-            await store.InitializeWorkspaceAsync(workspaceDirectory, reinitPrefix, cancellationToken);
+            await store.InitializeWorkspaceAsync(
+                workspaceDirectory,
+                reinitializedPrefix,
+                cancellationToken);
 
             if (isFallbackLayout)
             {
@@ -165,7 +169,7 @@ internal sealed class InitAgentCommand : Command
                 console,
                 resultHolder,
                 workspaceDirectory,
-                reinitPrefix,
+                reinitializedPrefix,
                 migrateAvailable);
         }
 

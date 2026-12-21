@@ -22,7 +22,7 @@
     <value>The specified query type is not supported.</value>
   </data>
   <data name="ErrorHelper_StateInvalidForDocumentValidation_Message" xml:space="preserve">
-    <value>The query request contains no document or no document id.</value>
+    <value>The query request contains no document or no document ID.</value>
   </data>
   <data name="ErrorHelper_OperationCanceled_Message" xml:space="preserve">
     <value>The GraphQL request execution was canceled.</value>

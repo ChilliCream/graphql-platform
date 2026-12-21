@@ -19,23 +19,8 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
 
-  <data name="DataLoaderRegistry_KeyNullOrEmpty" xml:space="preserve">
-    <value>The DataLoader key cannot be null or empty.</value>
-  </data>
   <data name="DefaultDataLoaderRegistry_GetOrRegister" xml:space="preserve">
     <value>The DataLoader '{0}' was not of the requested type '{1}'.</value>
-  </data>
-  <data name="DataLoaderResolverContextExtensions_CreateDataLoader_AbstractType" xml:space="preserve">
-    <value>The DataLoader '{0}' needs to be registered with the dependency injection provider.</value>
-  </data>
-  <data name="DataLoaderResolverContextExtensions_CreateDataLoader_UnableToCreate" xml:space="preserve">
-    <value>Unable to create DataLoader '{0}'.</value>
-  </data>
-  <data name="DataLoaderResolverContextExtensions_RegistryIsNull" xml:space="preserve">
-    <value>No DataLoader registry was registered with your dependency injection.</value>
-  </data>
-  <data name="DataLoaderResolverContextExtensions_UnableToRegister" xml:space="preserve">
-    <value>Unable to register a DataLoader with your DataLoader registry.</value>
   </data>
   <data name="ThrowHelper_DataLoader_InvalidType" xml:space="preserve">
     <value>The provided type '{0}' is not a DataLoader.</value>

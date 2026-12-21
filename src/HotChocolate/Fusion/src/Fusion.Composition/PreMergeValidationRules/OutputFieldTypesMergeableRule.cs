@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// and mergeable when <see cref="TypeMergeHelper.TryGetLeastRestrictiveType"/> can select a return type for the
 /// composed field. This selection considers all field types together and must not depend on source schema order.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Output-Field-Types-Mergeable">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Output-Field-Types-Mergeable">
 /// Specification
 /// </seealso>
 internal sealed class OutputFieldTypesMergeableRule : IEventHandler<OutputFieldGroupEvent>

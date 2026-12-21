@@ -61,7 +61,7 @@ internal static class NitroDefaults
     public static readonly TimeSpan AccessTokenExpiryGrace = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// The retry budget for fusion configuration downloads.
+    /// The retry budget for Fusion configuration downloads.
     /// </summary>
     public static readonly NitroDownloadRetryPolicy DownloadRetryPolicy =
         new(attemptsWithCachedSeed: 2, attemptsWithoutCachedSeed: 15, TimeSpan.FromSeconds(2));
@@ -81,7 +81,7 @@ internal static class NitroDefaults
         => IOPath.Combine(GetConfigDirectory(), SessionFileName);
 
     /// <summary>
-    /// Gets the directory that holds the cached fusion configurations. It sits next to the Nitro
+    /// Gets the directory that holds the cached Fusion configurations. It sits next to the Nitro
     /// CLI configuration rather than in the AppHost output, so it survives a clean and is shared
     /// across worktrees.
     /// </summary>
@@ -89,9 +89,9 @@ internal static class NitroDefaults
         => IOPath.Combine(GetConfigDirectory(), CacheDirectoryName, FusionCacheDirectoryName);
 
     /// <summary>
-    /// Creates the path of the directory that holds the fusion configurations the gateways of a
+    /// Creates the path of the directory that holds the Fusion configurations the gateways of a
     /// run compose against. Every run gets its own directory, so two runs on the same machine
-    /// never share a fusion configuration.
+    /// never share a Fusion configuration.
     /// </summary>
     public static string CreateRunSeedDirectoryPath()
         => IOPath.Combine(

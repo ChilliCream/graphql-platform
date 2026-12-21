@@ -10,7 +10,7 @@ using HotChocolate.Utilities;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Represents a GraphQL scalar type definition in a fusion schema.
+/// Represents a GraphQL scalar type definition in a Fusion schema.
 /// </summary>
 public sealed class FusionScalarTypeDefinition : IScalarTypeDefinition, IFusionTypeDefinition
 {

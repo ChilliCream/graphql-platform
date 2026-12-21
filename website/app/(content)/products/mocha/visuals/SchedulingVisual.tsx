@@ -47,8 +47,8 @@ const ROW_H = 32;
 const LANE_Y = 102;
 const SLOT_W = 66;
 const SLOT_H = 18;
-const QSLOT_W = 56;
-const QSLOT_H = 14;
+const QUEUE_SLOT_W = 56;
+const QUEUE_SLOT_H = 14;
 const CLOCK_R = 10;
 const CD_START = 30;
 
@@ -73,7 +73,7 @@ interface Layout {
 function buildLayout(lw: number): Layout {
   const x1R = M + PW1;
   const px2 = lw - M - PW2;
-  const g = (px2 - x1R - SLOT_W - 2 * CLOCK_R - QSLOT_W) / 4;
+  const g = (px2 - x1R - SLOT_W - 2 * CLOCK_R - QUEUE_SLOT_W) / 4;
   const slotL = x1R + g;
   const slotR = slotL + SLOT_W;
   const clockX = slotR + g + CLOCK_R;
@@ -90,9 +90,9 @@ function buildLayout(lw: number): Layout {
     frontS: slotR - 9,
     clockX,
     qL,
-    qR: qL + QSLOT_W,
+    qR: qL + QUEUE_SLOT_W,
     entryQ: qL + 7,
-    frontQ: qL + QSLOT_W - 9,
+    frontQ: qL + QUEUE_SLOT_W - 9,
     pubX0: rowX1 + 14,
     dlvEnd: rowX2 + 14,
     cdX: (slotL + clockX + CLOCK_R) / 2,
@@ -219,7 +219,7 @@ export function SchedulingVisual() {
         const L = layoutRef.current;
 
         const tp = easeOutCubic(ramp(t, 450, 900));
-        setPop("schedTag", tp * 0.9 * (1 - ramp(t, 2600, 3200)), tp);
+        setPop("schedule-tag", tp * 0.9 * (1 - ramp(t, 2600, 3200)), tp);
         const e1 =
           easeOutCubic(ramp(t, 320, 620)) *
           (1 - easeInOutCubic(ramp(t, 1100, 1900)));
@@ -273,7 +273,10 @@ export function SchedulingVisual() {
             el.textContent = String(n);
           }
         }
-        setO("cdown", ramp(t, 2300, 2700) * (1 - ramp(t, 7200, 7700)) * 0.95);
+        setO(
+          "countdown",
+          ramp(t, 2300, 2700) * (1 - ramp(t, 7200, 7700)) * 0.95,
+        );
 
         const gf = t < 7400 ? ramp(t, 7200, 7400) : 1 - ramp(t, 7400, 7950);
         setO("arcFlash", Math.max(0, gf) * 0.9);
@@ -295,14 +298,14 @@ export function SchedulingVisual() {
         }
         setRing("ringQ", (t - 8850) / 700, 2, 8);
 
-        const qdot = E.get("qdot");
-        if (qdot) {
+        const queueDot = E.get("queue-dot");
+        if (queueDot) {
           if (t >= 8850 && t < 9600) {
             const u = easeOutCubic(ramp(t, 8850, 9300));
-            setDot("qdot", L.entryQ + (L.frontQ - L.entryQ) * u, LANE_Y);
-            qdot.setAttribute("opacity", "0.95");
+            setDot("queue-dot", L.entryQ + (L.frontQ - L.entryQ) * u, LANE_Y);
+            queueDot.setAttribute("opacity", "0.95");
           } else {
-            qdot.setAttribute("opacity", "0");
+            queueDot.setAttribute("opacity", "0");
           }
         }
 
@@ -341,7 +344,7 @@ export function SchedulingVisual() {
         r={6}
         fill={CORAL}
         opacity={0.22}
-        filter="url(#sched-soft)"
+        filter="url(#scheduling-soft)"
       />
       <circle ref={set(p + "core")} r={2.5} fill={CORAL} />
       <circle ref={set(p + "in")} r={1.1} fill={CORAL_SOFT} />
@@ -366,7 +369,7 @@ export function SchedulingVisual() {
         >
           <defs>
             <filter
-              id="sched-soft"
+              id="scheduling-soft"
               x="-60%"
               y="-60%"
               width="220%"
@@ -375,7 +378,7 @@ export function SchedulingVisual() {
               <feGaussianBlur stdDeviation="2.4" />
             </filter>
             <pattern
-              id="sched-pads"
+              id="scheduling-pads"
               width={28}
               height={28}
               patternUnits="userSpaceOnUse"
@@ -384,7 +387,13 @@ export function SchedulingVisual() {
             </pattern>
           </defs>
 
-          <rect x={0} y={0} width={lw} height={H} fill="url(#sched-pads)" />
+          <rect
+            x={0}
+            y={0}
+            width={lw}
+            height={H}
+            fill="url(#scheduling-pads)"
+          />
 
           <path
             d={`M${x1R} ${LANE_Y} H${L.slotL}`}
@@ -427,7 +436,7 @@ export function SchedulingVisual() {
           {(
             [
               ["pins-orders", x1R, 1],
-              ["pins-notif", L.px2, -1],
+              ["pins-notifications", L.px2, -1],
             ] as const
           ).map(([k, x, side]) => (
             <g key={k}>
@@ -480,7 +489,7 @@ export function SchedulingVisual() {
             SCHEDULED
           </text>
 
-          <g ref={set("cdown")} opacity={0.95}>
+          <g ref={set("countdown")} opacity={0.95}>
             <text
               x={L.cdX}
               y={72}
@@ -498,10 +507,10 @@ export function SchedulingVisual() {
 
           <rect
             x={L.qL}
-            y={LANE_Y - QSLOT_H / 2}
-            width={QSLOT_W}
-            height={QSLOT_H}
-            rx={QSLOT_H / 2}
+            y={LANE_Y - QUEUE_SLOT_H / 2}
+            width={QUEUE_SLOT_W}
+            height={QUEUE_SLOT_H}
+            rx={QUEUE_SLOT_H / 2}
             fill={NAVY}
             stroke={VIA_STROKE}
             strokeWidth={1}
@@ -624,7 +633,7 @@ export function SchedulingVisual() {
             fill="none"
             stroke={CORAL}
             strokeWidth={1.5}
-            filter="url(#sched-soft)"
+            filter="url(#scheduling-soft)"
             opacity={0}
           />
           <circle
@@ -636,7 +645,7 @@ export function SchedulingVisual() {
             opacity={0}
           />
           <text
-            ref={set("schedTag")}
+            ref={set("schedule-tag")}
             x={M + PW1 / 2}
             y={PANEL_Y + PANEL_H + 18}
             textAnchor="middle"
@@ -766,7 +775,7 @@ export function SchedulingVisual() {
             fill="none"
             stroke={CORAL}
             strokeWidth={1.5}
-            filter="url(#sched-soft)"
+            filter="url(#scheduling-soft)"
             opacity={0}
           />
           <circle
@@ -791,7 +800,7 @@ export function SchedulingVisual() {
             opacity={0.95}
           />
           <circle
-            ref={set("qdot")}
+            ref={set("queue-dot")}
             cx={L.frontQ}
             cy={LANE_Y}
             r={2.5}

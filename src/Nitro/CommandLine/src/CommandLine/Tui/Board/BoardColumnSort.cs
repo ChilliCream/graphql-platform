@@ -6,13 +6,13 @@ namespace ChilliCream.Nitro.CommandLine.Tui.Board;
 internal enum BoardColumnSort
 {
     /// <summary>
-    /// Priority ascending, then created date ascending, then id ascending,
+    /// Priority ascending, then created date ascending, then ID ascending,
     /// matching the list task command's default order.
     /// </summary>
     Default,
 
     /// <summary>
-    /// Closed date descending (falling back to updated date), then id
+    /// Closed date descending (falling back to updated date), then ID
     /// ascending.
     /// </summary>
     RecentFirst

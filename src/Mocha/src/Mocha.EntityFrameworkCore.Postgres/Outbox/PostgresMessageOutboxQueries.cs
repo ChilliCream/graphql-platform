@@ -72,7 +72,7 @@ internal sealed class PostgresMessageOutboxQueries
             "{t.CreatedAt}" = NOW() + INTERVAL '{RetryDelaySeconds} seconds'
             """;
 
-        // A row is the first of its transaction when no row with the same transaction id has a smaller id.
+        // A row is the first of its transaction when no row with the same transaction ID has a smaller ID.
         var isFirstOfTransaction = $"""
             (m."{t.TransactionId}" IS NULL OR NOT EXISTS (
                 SELECT 1 FROM {table} e

@@ -6,7 +6,7 @@ namespace HotChocolate.Fusion.Definitions;
 
 /// <summary>
 /// The <c>fusion__FieldSelectionMap</c> scalar is used to represent the <c>FieldSelectionMap</c>
-/// type specified in the GraphQL Composite Schemas Spec.
+/// type specified in the GraphQL Federation Spec.
 /// </summary>
 internal sealed class FusionFieldSelectionMapMutableScalarTypeDefinition
     : MutableScalarTypeDefinition

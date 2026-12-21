@@ -22,7 +22,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// <c>@require</c> in all other schemas.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Field-With-Missing-Required-Arguments">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Field-With-Missing-Required-Arguments">
 /// Specification
 /// </seealso>
 internal sealed class FieldWithMissingRequiredArgumentRule : IEventHandler<OutputFieldGroupEvent>

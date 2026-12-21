@@ -69,6 +69,7 @@ When a change edits `TargetFrameworks` in `src/Directory.Build.props` or the SDK
 - No vacuous assertions (`Assert.NotNull` alone is not a test).
 - If a test requires excessive stubs and reflection, you're at the wrong test tier.
 - Do not use em dash style sentences in docs, comments, or XML documentation. Use commas, periods, parentheses, or colons instead.
+- Write the abbreviation as `ID` (`IDs`) in docs, comments, XML documentation, and error messages. A member named `id` is code: write it as a code span (`<c>id</c>` in XML documentation, `'id'` in error messages).
 - XML docs should describe the contract and concepts, not internals like pooling or iteration mechanics, and should not leak other implementation details.
 - XML docs and comments are 1-2 sentences stating the contract: what it is, what null or edge values mean. No rationale, no use-case examples, no design justification. If a sentence explains why the design is right instead of what the member promises, delete it. The same applies to docs pages: every sentence must inform the reader, none may justify the design.
 - Do not make new parameters optional just to avoid updating call sites. A parameter should only be optional when it has a sensible semantic default and the API is frequently used (where call-site brevity outweighs explicitness). If a parameter is logically required, make it required and update all call sites.
@@ -199,4 +200,4 @@ When you add a value to `ExecutionNodeType`, map it in two places:
 
 The root `version` enum and the `allOf` branch that selects `v1_0_0_plan` are the pattern to copy: a new version adds one enum entry, one branch and one plan definition.
 
-The internal `Format(IBufferWriter<byte>, Operation, ImmutableArray<ExecutionNode>)` overload feeds the SHA-256 that becomes `OperationPlan.Id`. It deliberately omits the `version` property, so leave it alone unless you intend to change every plan id.
+The internal `Format(IBufferWriter<byte>, Operation, ImmutableArray<ExecutionNode>)` overload feeds the SHA-256 that becomes `OperationPlan.Id`. It deliberately omits the `version` property, so leave it alone unless you intend to change every plan ID.

@@ -69,15 +69,6 @@ namespace HotChocolate.Types.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The cursor cannot be null or empty..
-        /// </summary>
-        internal static string Edge_CursorNullOrEmpty {
-            get {
-                return ResourceManager.GetString("Edge_CursorNullOrEmpty", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Returns the elements in the list that come after the specified cursor..
         /// </summary>
         internal static string PagingArguments_After_Description {

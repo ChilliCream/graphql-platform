@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// values, and the deprecation of required arguments and Input Object fields. Inaccessible members
 /// are treated as absent from the merged schema.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Invalid-Merged-GraphQL">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Invalid-Merged-GraphQL">
 /// Specification
 /// </seealso>
 internal sealed class InvalidMergedGraphQLRule : IEventHandler<SchemaEvent>

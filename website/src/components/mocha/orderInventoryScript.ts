@@ -18,8 +18,8 @@ export interface WorkflowOptions {
 }
 
 export type RecState =
-  "pending" | "durable" | "rolledback" | "deleted" | "skip";
-export type TxState = "none" | "open" | "committed" | "rolledback";
+  "pending" | "durable" | "rolled-back" | "deleted" | "skip";
+export type TxState = "none" | "open" | "committed" | "rolled-back";
 
 export interface Rec {
   readonly key: string;
@@ -129,7 +129,7 @@ export function buildWorkflowScript(
   const settle = (d: Draft) => {
     const keep = (rows: readonly Rec[]) =>
       rows
-        .filter((r) => r.state !== "deleted" && r.state !== "rolledback")
+        .filter((r) => r.state !== "deleted" && r.state !== "rolled-back")
         .map((r) =>
           r.state === "skip" ? { ...r, state: "durable" as const } : r,
         );
@@ -167,7 +167,7 @@ export function buildWorkflowScript(
     );
   const rollbackRows = (rows: readonly Rec[]) =>
     rows.map((r) =>
-      r.state === "pending" ? { ...r, state: "rolledback" as const } : r,
+      r.state === "pending" ? { ...r, state: "rolled-back" as const } : r,
     );
 
   const setup =
@@ -455,7 +455,7 @@ export function buildWorkflowScript(
           i === 0 ? { ...m, state: "requeued" } : m,
         );
         if (rollback) {
-          d.invTx = "rolledback";
+          d.invTx = "rolled-back";
           d.inbox = rollbackRows(d.inbox);
           d.reservations = rollbackRows(d.reservations);
           d.invOutbox = rollbackRows(d.invOutbox);

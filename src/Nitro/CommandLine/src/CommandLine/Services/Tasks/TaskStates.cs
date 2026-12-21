@@ -17,7 +17,7 @@ internal static class TaskStates
     /// <summary>
     /// The maximum number of closed tasks kept in the closed state. When a
     /// close pushes the closed count above this, the oldest closed tasks
-    /// (by closed_at, tie-break id) move to <see cref="Archived"/> until
+    /// (by <c>closed_at</c>, tie-break <c>id</c>) move to <see cref="Archived"/> until
     /// exactly this many remain.
     /// </summary>
     public const int ClosedTaskCap = 100;

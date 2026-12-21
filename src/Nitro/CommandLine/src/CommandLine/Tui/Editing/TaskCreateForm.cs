@@ -9,7 +9,7 @@ namespace ChilliCream.Nitro.CommandLine.Tui.Editing;
 
 /// <summary>
 /// Collects a task title, type, priority, labels, and description for creation.
-/// When supplied a parent id, includes a selector to retain that parent or
+/// When supplied a parent ID, includes a selector to retain that parent or
 /// create a root task.
 /// </summary>
 internal sealed class TaskCreateForm

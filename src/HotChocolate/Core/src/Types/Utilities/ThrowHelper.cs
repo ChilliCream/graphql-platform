@@ -558,7 +558,7 @@ internal static class ThrowHelper
         return new GraphQLException(
             ErrorBuilder.New()
                 .SetMessage(
-                    "The node id type name '{0}' does not match the expected type name '{1}'.",
+                    "The node ID type name '{0}' does not match the expected type name '{1}'.",
                     shortenedTypeName,
                     expectedTypeName)
                 .SetCode(ErrorCodes.Execution.NodeIdTypeMismatch)

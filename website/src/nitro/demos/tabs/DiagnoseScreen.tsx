@@ -11,10 +11,10 @@ import { Cursor } from "../../primitives/reel/Cursor";
 import { Flyout } from "../../primitives/reel/Flyout";
 import {
   GatewayChrome,
-  GW_DOCTABS_H,
+  GW_DOC_TABS_H,
 } from "../../primitives/reel/GatewayChrome";
 import { TableList } from "../../primitives/reel/TableList";
-import { TABREEL_CANVAS } from "../../primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "../../primitives/reel/TabReel";
 import { Badge } from "../../primitives/Badge";
 import { PanelTile } from "../../primitives/PanelTile";
 import { token } from "../../lib/tokens";
@@ -39,15 +39,15 @@ import {
   IconChevronRight,
 } from "../../primitives/icons";
 
-const W = TABREEL_CANVAS.w;
-const H = TABREEL_CANVAS.h;
+const W = TAB_REEL_CANVAS.w;
+const H = TAB_REEL_CANVAS.h;
 const DANGER = "#cf222e";
 const ORANGE = token.graphEdgeActive;
 
 const RAIL = 50;
-const H_VIEWNAV = 36;
+const H_VIEW_NAV = 36;
 const H_SUBHEAD = 34;
-const HEADER_H = GW_DOCTABS_H + H_VIEWNAV + H_SUBHEAD;
+const HEADER_H = GW_DOC_TABS_H + H_VIEW_NAV + H_SUBHEAD;
 const PANEL_PAD_X = 20;
 const TILE_GAP = 14;
 

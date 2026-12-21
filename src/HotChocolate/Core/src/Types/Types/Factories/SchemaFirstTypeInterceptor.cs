@@ -67,7 +67,9 @@ internal sealed class SchemaFirstTypeInterceptor : TypeInterceptor
 
                     throw new SchemaException(
                         SchemaErrorBuilder.New()
-                            .SetMessage("The @specifiedBy directive must have exactly one argument called url.")
+                            .SetMessage(
+                                "The @specifiedBy directive must have exactly one argument "
+                                + "called 'url'.")
                             .SetTypeSystemObject(completionContext.Type)
                             .AddSyntaxNode(directive)
                             .Build());

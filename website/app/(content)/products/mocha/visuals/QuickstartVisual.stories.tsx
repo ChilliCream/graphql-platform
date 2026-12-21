@@ -6,7 +6,7 @@ const meta = {
   title: "Pages/Mocha/Visuals/QuickstartVisual",
   component: QuickstartVisual,
   parameters: { layout: "fullscreen" },
-  // Spotlights each quickstart step in a timed loop with a travelling pulse
+  // Spotlights each quickstart step in a timed loop with a traveling pulse
   // along the rail, so visual snapshots would be nondeterministic.
   tags: ["no-snapshot"],
   decorators: [

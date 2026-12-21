@@ -61,7 +61,7 @@ internal sealed class CyclesTaskDependencyCommand : Command
         return ExitCodes.Success;
     }
 
-    // Enumerates simple directed cycles, each rooted at its ordinally smallest id.
+    // Enumerates simple directed cycles, each rooted at its ordinally smallest ID.
     internal static List<List<string>> FindCycles(IReadOnlyDictionary<string, List<string>> adjacency)
     {
         var cycles = new List<List<string>>();

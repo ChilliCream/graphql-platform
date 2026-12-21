@@ -44,7 +44,7 @@ export const WithCards: Story = {
         <IconFeatureCard
           icon={<CheckIcon size={16} />}
           title="Read a schema like a map"
-          copy="Navigate a large GraphQL schema, recognise the common shapes, and explain why a type is modelled the way it is."
+          copy="Navigate a large GraphQL schema, recognize the common shapes, and explain why a type is modelled the way it is."
         />
         <IconFeatureCard
           icon={<CheckIcon size={16} />}

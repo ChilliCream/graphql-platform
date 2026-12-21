@@ -60,15 +60,6 @@ namespace HotChocolate.Types.Mutable.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The inner type cannot be a non-null type..
-        /// </summary>
-        internal static string NonNullType_InnerTypeCannotBeNonNull {
-            get {
-                return ResourceManager.GetString("NonNullType_InnerTypeCannotBeNonNull", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The argument &apos;{0}&apos; on field &apos;{1}&apos; was extended with a different default value than the original definition..
         /// </summary>
         internal static string SchemaParser_ArgumentDefaultValueMismatchInExtension {

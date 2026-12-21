@@ -421,7 +421,7 @@ public ref struct Utf8GraphQLRequestParser
             if (document is null && documentId.IsEmpty && !hasDocumentBody)
             {
                 throw new InvalidGraphQLRequestException(
-                    "Request must contain either a query or a document id.");
+                    "Request must contain either a query or a document ID.");
             }
 
             return new GraphQLRequest(

@@ -13,7 +13,7 @@ public sealed class SocketOperation : ISocketOperation
     private bool _disposed;
 
     /// <summary>
-    /// The id of the operation
+    /// The ID of the operation
     /// </summary>
     public string Id { get; }
 
@@ -35,7 +35,7 @@ public sealed class SocketOperation : ISocketOperation
     /// The socket operation manager that this operation manages
     /// </param>
     /// <param name="id">
-    /// The id of this operation
+    /// The ID of this operation
     /// </param>
     public SocketOperation(
         ISession manager,

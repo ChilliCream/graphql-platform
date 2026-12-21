@@ -23,6 +23,6 @@ internal enum MemoryFrontmatterFailureReason
     /// <summary>A recognized key's value failed its own format rules.</summary>
     InvalidValue,
 
-    /// <summary>The <c>id</c> value does not match the id the filename encodes.</summary>
+    /// <summary>The <c>id</c> value does not match the ID the filename encodes.</summary>
     FilenameIdMismatch
 }

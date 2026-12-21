@@ -41,7 +41,7 @@ We’re want to put a spotlight on our Telemetry integration. Why did we build t
 - **Error Tracking:** Stay ahead of potential issues with real-time error reports.
 - **In-depth Operation Analysis:** Gain a comprehensive overview of each operation's latency, throughput, and error rates.
 
-The fusion dashboard offers extensive monitoring capabilities, presenting real-time tracing and telemetry insights of your gateway and subgraphs. The topology view reveals interconnections and client activities, while status indicators provide a quick overview of latency, throughput, and error rates.
+The Fusion dashboard offers extensive monitoring capabilities, presenting real-time tracing and telemetry insights of your gateway and subgraphs. The topology view reveals interconnections and client activities, while status indicators provide a quick overview of latency, throughput, and error rates.
 
 _Create, Collaborate, Conquer! Get Started with Banana Cake Pop Pro. Use the promo code **BCPROCKS** to get a discount on your first year and start using our GraphQL IDE to enhance your projects efficiently._
 

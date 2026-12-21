@@ -642,7 +642,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
                 }
             }
 
-            // A field this schema resolves natively (or through @provides) legitimises nested
+            // A field this schema resolves natively (or through @provides) legitimizes nested
             // echo underneath it, so the entry-key scope ends there. A covered sourceExternal
             // field narrows the scope to the matching key sub-selection instead.
             SelectionSetNode? childEntryKeyCoverage = null;

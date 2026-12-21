@@ -6,7 +6,7 @@ import {
   GatewayChrome,
   GW_HEADER_H,
 } from "../../../primitives/reel/GatewayChrome";
-import { TABREEL_CANVAS } from "../../../primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "../../../primitives/reel/TabReel";
 import { token } from "../../../lib/tokens";
 import { ease } from "../../../lib/motion";
 import { timeline } from "../../../lib/timeline";
@@ -22,8 +22,8 @@ import {
   IconObject,
 } from "../../../primitives/icons";
 
-const W = TABREEL_CANVAS.w;
-const H = TABREEL_CANVAS.h;
+const W = TAB_REEL_CANVAS.w;
+const H = TAB_REEL_CANVAS.h;
 const RAIL = 50;
 const GREEN = token.success;
 const GREEN_TEXT = token.successText;
@@ -576,7 +576,7 @@ function SafeChip({ progress }: { progress: MotionValue<number> }) {
 }
 
 function ChangelogTree({ progress }: { progress: MotionValue<number> }) {
-  const chevRot = useTransform(
+  const chevronRotation = useTransform(
     progress,
     [TL.start("tree"), TL.at("tree", 0.35)],
     [-90, 0],
@@ -611,7 +611,7 @@ function ChangelogTree({ progress }: { progress: MotionValue<number> }) {
         <motion.span
           style={{
             display: "flex",
-            rotate: chevRot,
+            rotate: chevronRotation,
             color: token.textSecondary,
           }}
         >

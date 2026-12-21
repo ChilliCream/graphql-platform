@@ -1,8 +1,8 @@
 namespace HotChocolate.Language;
 
 /// <summary>
-/// Represents the set of document-scoped variable ordinals that a batched lookup item keeps
-/// unrenamed because they are shared across items. The set is a bitmask, one bit per ordinal.
+/// Represents the set of document-scoped variable ordinals that a batched lookup item does not
+/// rename because they are shared across items. The set is a bitmask, one bit per ordinal.
 /// The default value is the empty set.
 /// </summary>
 internal readonly ref struct SharedOrdinalSet

@@ -7,7 +7,7 @@ namespace HotChocolate.Buffers;
 
 /// <summary>
 /// Emits a per-arena lifecycle ledger that correlates every rent, grow, seal and abandon to the
-/// arena that performed it via a stable arena id. A listener can post-process the ledger to find
+/// arena that performed it via a stable arena ID. A listener can post-process the ledger to find
 /// arenas that rented pooled memory or arrays and never returned them.
 /// </summary>
 [EventSource(Name = "HotChocolate-Buffers-MemoryArena")]

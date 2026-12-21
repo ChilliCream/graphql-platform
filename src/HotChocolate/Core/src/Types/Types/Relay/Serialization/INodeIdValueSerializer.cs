@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace HotChocolate.Types.Relay;
 
 /// <summary>
-/// The ID serializer is used to parse and format the value part if a node id.
+/// The ID serializer is used to parse and format the value part if a node ID.
 /// </summary>
 public interface INodeIdValueSerializer
 {
@@ -19,7 +19,7 @@ public interface INodeIdValueSerializer
     bool IsSupported(Type type);
 
     /// <summary>
-    /// Formats the node id value into a byte buffer.
+    /// Formats the node ID value into a byte buffer.
     /// </summary>
     /// <param name="buffer">
     /// The buffer to write the formatted value into.
@@ -33,10 +33,10 @@ public interface INodeIdValueSerializer
     NodeIdFormatterResult Format(Span<byte> buffer, object value, out int written);
 
     /// <summary>
-    /// Parses the node id value from a byte buffer.
+    /// Parses the node ID value from a byte buffer.
     /// </summary>
     /// <param name="buffer">
-    /// The byte buffer that contains the formatted id value.
+    /// The byte buffer that contains the formatted ID value.
     /// </param>
     /// <param name="value">
     /// The parsed value.

@@ -158,7 +158,7 @@ internal static class SelectionPathWalker
             return true;
         }
 
-        // account for cloned selection-set ids in either direction
+        // account for cloned selection-set IDs in either direction
         if (index.TryGetOriginalIdFromCloned(terminalSelectionSetId, out var originalTerminal)
             && childId == originalTerminal)
         {

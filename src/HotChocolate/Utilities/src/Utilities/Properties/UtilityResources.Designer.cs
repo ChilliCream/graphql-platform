@@ -57,33 +57,15 @@ namespace HotChocolate.Utilities.Properties {
             }
         }
         
-        internal static string ActivatorHelper_AbstractTypeError {
-            get {
-                return ResourceManager.GetString("ActivatorHelper_AbstractTypeError", resourceCulture);
-            }
-        }
-        
         internal static string MiddlewareActivator_ParameterNotSupported {
             get {
                 return ResourceManager.GetString("MiddlewareActivator_ParameterNotSupported", resourceCulture);
             }
         }
         
-        internal static string ServiceFactory_CreateInstanceFailed {
-            get {
-                return ResourceManager.GetString("ServiceFactory_CreateInstanceFailed", resourceCulture);
-            }
-        }
-        
         internal static string MiddlewareCompiler_ReturnTypeNotSupported {
             get {
                 return ResourceManager.GetString("MiddlewareCompiler_ReturnTypeNotSupported", resourceCulture);
-            }
-        }
-        
-        internal static string ArrayWriter_Advance_BufferOverflow {
-            get {
-                return ResourceManager.GetString("ArrayWriter_Advance_BufferOverflow", resourceCulture);
             }
         }
     }

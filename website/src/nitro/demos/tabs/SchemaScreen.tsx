@@ -8,7 +8,7 @@ import {
 import { Stage } from "../../primitives/reel/Stage";
 import { AppFrame } from "../../primitives/reel/AppFrame";
 import { Cursor } from "../../primitives/reel/Cursor";
-import { TABREEL_CANVAS } from "../../primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "../../primitives/reel/TabReel";
 import { Badge } from "../../primitives/Badge";
 import { UnderlineTab } from "../../primitives/UnderlineTab";
 import { PanelTile } from "../../primitives/PanelTile";
@@ -35,8 +35,8 @@ import {
   IconSettings,
 } from "../../primitives/icons";
 
-const W = TABREEL_CANVAS.w;
-const H = TABREEL_CANVAS.h;
+const W = TAB_REEL_CANVAS.w;
+const H = TAB_REEL_CANVAS.h;
 const ORANGE = token.graphEdgeActive;
 
 interface Coord {
@@ -119,10 +119,10 @@ const SERIES = {
 
 const RAIL = 50;
 const COL_W = 300;
-const H_DOCTABS = 38;
-const H_VIEWNAV = 36;
+const H_DOC_TABS = 38;
+const H_VIEW_NAV = 36;
 const H_TOOLBAR = 36;
-const HEADER_H = H_DOCTABS + H_VIEWNAV + H_TOOLBAR;
+const HEADER_H = H_DOC_TABS + H_VIEW_NAV + H_TOOLBAR;
 const COORD_HEADER = 32;
 const COORD_SEARCH = 36;
 const COORD_CONTROLS = 36;
@@ -312,7 +312,7 @@ function DocTabStrip() {
   return (
     <div
       style={{
-        height: H_DOCTABS,
+        height: H_DOC_TABS,
         flex: "0 0 auto",
         display: "flex",
         alignItems: "flex-end",
@@ -355,7 +355,7 @@ function GatewayViewNav() {
   return (
     <div
       style={{
-        height: H_VIEWNAV,
+        height: H_VIEW_NAV,
         flex: "0 0 auto",
         display: "flex",
         alignItems: "center",
@@ -1061,7 +1061,7 @@ function LoadingSpinner({
 }
 
 function CoordinateUsage({ progress }: { progress: MotionValue<number> }) {
-  const chevRot = useTransform(
+  const chevronRotation = useTransform(
     progress,
     [CLIENT_SELECT - 0.02, CLIENT_SELECT + 0.03],
     [-90, 0],
@@ -1147,7 +1147,7 @@ function CoordinateUsage({ progress }: { progress: MotionValue<number> }) {
                   marginLeft: 14,
                   color: i === 0 ? token.text : token.textDim,
                   display: "flex",
-                  rotate: i === 0 ? chevRot : -90,
+                  rotate: i === 0 ? chevronRotation : -90,
                 }}
               >
                 <IconChevronDown size={14} color="currentColor" />
@@ -1350,8 +1350,8 @@ function GridCol({
 
 function ExpandedOps({ progress }: { progress: MotionValue<number> }) {
   const HEAD = 28;
-  const ROWH = 36;
-  const OPS_H = HEAD + OPERATIONS.length * ROWH;
+  const OP_ROW_H = 36;
+  const OPS_H = HEAD + OPERATIONS.length * OP_ROW_H;
   const height = useTransform(
     progress,
     [CLIENT_SELECT, CLIENT_SELECT + 0.05],
@@ -1429,7 +1429,7 @@ function ExpandedOps({ progress }: { progress: MotionValue<number> }) {
               style={{
                 display: "flex",
                 alignItems: "center",
-                height: ROWH,
+                height: OP_ROW_H,
                 padding: "0 16px 0 44px",
                 borderTop: `1px solid ${token.border}`,
               }}

@@ -1,7 +1,7 @@
 namespace StrawberryShake.CodeGeneration.Descriptors;
 
 /// <summary>
-/// Represents the entity for which the ID shall be generated or an id field of that entity.
+/// Represents the entity for which the ID shall be generated or an ID field of that entity.
 /// </summary>
 public sealed class EntityIdDescriptor
 {
@@ -12,7 +12,7 @@ public sealed class EntityIdDescriptor
     /// The GraphQL name of entity entity.
     /// </param>
     /// <param name="typeName">
-    /// The serialization type name of the entity id field, eg. String.
+    /// The serialization type name of the entity ID field, eg. String.
     /// </param>
     /// <param name="fields">
     /// The child fields.
@@ -33,7 +33,7 @@ public sealed class EntityIdDescriptor
     public string Name { get; }
 
     /// <summary>
-    /// Gets the type name of the entity id field.
+    /// Gets the type name of the entity ID field.
     /// </summary>
     public string TypeName { get; }
 

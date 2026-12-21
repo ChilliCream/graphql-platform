@@ -62,7 +62,7 @@ interface Seg {
   readonly f: string;
 }
 
-const ROW_SEGS: readonly Seg[] = [
+const ROW_SEGMENTS: readonly Seg[] = [
   { t: "IBatchEventHandler", f: ACCENT },
   { t: "<OrderPlaced>", f: INK },
 ];
@@ -131,7 +131,7 @@ export function BatchVisual() {
     () => {
       const E = els;
       let cntCache = -1;
-      let atagCache = -1;
+      let timeoutTagCache = -1;
 
       const setO = (k: string, v: number) => {
         const el = E.get(k);
@@ -215,7 +215,7 @@ export function BatchVisual() {
             blk.setAttribute("opacity", "0");
           } else {
             blk.setAttribute("opacity", bop.toFixed(3));
-            for (const k of ["blkc", "blkg"]) {
+            for (const k of ["block-core", "block-glow"]) {
               const r = E.get(k);
               if (r) {
                 r.setAttribute("x", bx.toFixed(2));
@@ -250,15 +250,15 @@ export function BatchVisual() {
         const hop =
           ramp(ct, ARRIVE, ARRIVE + 220) *
           (1 - ramp(ct, ARRIVE + 800, ARRIVE + 1050));
-        setO("htag", hop * 0.95);
+        setO("handler-tag", hop * 0.95);
 
         let ast = 0;
         if (cyc === 1 && ct >= FLUSH - 100 && ct < FLUSH + 740) {
           ast = Math.floor((ct - (FLUSH - 100)) / 180) % 2 === 0 ? 1 : 2;
         }
-        if (ast !== atagCache) {
-          atagCache = ast;
-          const el = E.get("atag");
+        if (ast !== timeoutTagCache) {
+          timeoutTagCache = ast;
+          const el = E.get("timeout-tag");
           if (el) {
             el.setAttribute("fill", ast === 0 ? SILK_SOFT : AMBER);
             el.setAttribute(
@@ -377,7 +377,7 @@ export function BatchVisual() {
           </text>
 
           <text
-            ref={set("atag")}
+            ref={set("timeout-tag")}
             x={L.slotR}
             y={MID_Y - 20}
             textAnchor="end"
@@ -497,7 +497,7 @@ export function BatchVisual() {
             fontFamily={MONO_FONT}
             fontSize={10}
           >
-            {ROW_SEGS.map((s, i) => (
+            {ROW_SEGMENTS.map((s, i) => (
               <tspan key={i} fill={s.f}>
                 {s.t}
               </tspan>
@@ -521,7 +521,7 @@ export function BatchVisual() {
               fontSize={10}
               fill={CORAL_SOFT}
             >
-              {ROW_SEGS.map((s) => s.t).join("")}
+              {ROW_SEGMENTS.map((s) => s.t).join("")}
             </text>
           </g>
 
@@ -538,7 +538,7 @@ export function BatchVisual() {
 
           <g ref={set("blk")} opacity={0}>
             <rect
-              ref={set("blkg")}
+              ref={set("block-glow")}
               x={L.slotR - 2 - BLOCK_W}
               y={MID_Y - BLOCK_H / 2}
               width={BLOCK_W}
@@ -549,7 +549,7 @@ export function BatchVisual() {
               opacity={0.35}
             />
             <rect
-              ref={set("blkc")}
+              ref={set("block-core")}
               x={L.slotR - 2 - BLOCK_W}
               y={MID_Y - BLOCK_H / 2}
               width={BLOCK_W}
@@ -563,7 +563,7 @@ export function BatchVisual() {
           </g>
 
           <text
-            ref={set("htag")}
+            ref={set("handler-tag")}
             x={L.panelX + PANEL_W / 2}
             y={PANEL_TOP + PANEL_H + 14}
             textAnchor="middle"

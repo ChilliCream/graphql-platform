@@ -73,7 +73,7 @@ public sealed class AgentPopoverViewTests
 
         // assert
         Assert.Contains("Harness: claude-code 2.1.0", text);
-        Assert.Contains("Session id: session-a", text);
+        Assert.Contains("Session ID: session-a", text);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class AgentPopoverViewTests
 
         // assert
         Assert.Contains("Harness: -", text);
-        Assert.Contains("Session id: -", text);
+        Assert.Contains("Session ID: -", text);
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public sealed class AgentPopoverViewTests
             State: ● Online
             Role: -
             Harness: claude-code 2.1.0
-            Session id: session-a
+            Session ID: session-a
             Started: just now
             Last Seen: just now
 

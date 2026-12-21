@@ -15,7 +15,7 @@ public class NodeConfiguration : TypeSystemConfiguration
     public Type? NodeType { get; set; }
 
     /// <summary>
-    /// Gets the node id member.
+    /// Gets the node ID member.
     /// </summary>
     public MemberInfo? IdMember { get; set; }
 

@@ -100,7 +100,7 @@ public sealed class SortConventionTests
     }
 
     [Fact]
-    public void SortConvention_Should_Fail_When_OperationsInUknown()
+    public void SortConvention_Should_Fail_When_OperationsInUnknown()
     {
         // arrange
         var provider = new QueryableSortProvider(

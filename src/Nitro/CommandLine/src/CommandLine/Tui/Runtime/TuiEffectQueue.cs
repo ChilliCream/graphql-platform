@@ -17,7 +17,7 @@ internal sealed class TuiEffectQueue<TResult>
     private volatile bool _accepting = true;
 
     /// <summary>
-    /// Starts the effect on a background task and returns its assigned operation id
+    /// Starts the effect on a background task and returns its assigned operation ID
     /// without waiting for completion. Returns false while submissions are stopped
     /// or an effect with the same deduplication key is in flight.
     /// </summary>

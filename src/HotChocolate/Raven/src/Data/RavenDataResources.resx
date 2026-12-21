@@ -23,9 +23,6 @@
       PublicKeyToken=b77a5c561934e089
     </value>
   </resheader>
-  <data name="Filtering_RavenQueryableCombinator_InvalidCombinator" xml:space="preserve">
-    <value>RavenQueryableCombinator '{0}' could not combine expression. '{1}' is an invalid combinator.</value>
-  </data>
   <data name="ErrorHelper_CreateNonNullError" xml:space="preserve">
     <value>The provided value for filter '{0}' of type '{1}' is invalid. Null values are not supported.</value>
   </data>

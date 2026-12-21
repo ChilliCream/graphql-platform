@@ -18,9 +18,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="UploadType_TrySerialize_NotSupported" xml:space="preserve">
-    <value>The GraphQL upload scalar is only valid to use as an input type.</value>
-  </data>
   <data name="UploadType_Description" xml:space="preserve">
     <value>The `Upload` scalar type represents a file upload.</value>
   </data>

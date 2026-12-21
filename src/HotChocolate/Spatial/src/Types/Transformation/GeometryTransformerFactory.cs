@@ -48,7 +48,7 @@ internal sealed class GeometryTransformerFactory
 
         if (!_coordinateSystems.TryGetValue(toSrid, out var toCs))
         {
-            throw ThrowHelper.Transformation_UnknownCRS(fromSrid);
+            throw ThrowHelper.Transformation_UnknownCRS(toSrid);
         }
 
         return _transformations.GetOrAdd(

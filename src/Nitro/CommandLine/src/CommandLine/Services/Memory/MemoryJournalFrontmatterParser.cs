@@ -4,9 +4,9 @@ using System.Globalization;
 namespace ChilliCream.Nitro.CommandLine.Services.Memory;
 
 /// <summary>
-/// Parses journal metadata and a markdown body, requiring schema, id, creation time,
+/// Parses journal metadata and a markdown body, requiring schema, ID, creation time,
 /// and creator fields. Rejects invalid metadata, unknown keys, unsupported schema
-/// versions, and ids that differ from the expected filename id.
+/// versions, and IDs that differ from the expected filename ID.
 /// </summary>
 internal static class MemoryJournalFrontmatterParser
 {
@@ -115,7 +115,7 @@ internal static class MemoryJournalFrontmatterParser
         if (!MemoryId.IsValid(id))
         {
             failure = Fail(MemoryFrontmatterFailureReason.InvalidValue,
-                "The 'id' value is not a well-formed memory id.");
+                "The 'id' value is not a well-formed memory ID.");
             return false;
         }
 

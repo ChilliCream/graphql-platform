@@ -663,7 +663,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Composite Schemas Spec..
+        ///   Looks up a localized string similar to The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Federation Spec..
         /// </summary>
         internal static string FusionFieldSelectionMapMutableScalarTypeDefinition_Description {
             get {
@@ -1309,6 +1309,24 @@ namespace HotChocolate.Fusion.Properties {
         internal static string LogEntryHelper_ConnectorSourceDuplicated {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ConnectorSourceDuplicated", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The source &apos;{0}&apos; in schema &apos;{1}&apos; has the name of the source schema &apos;{2}&apos;. Source names and source schema names share one namespace in the source schema settings, so they must be unique..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSourceNamesSchema {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSourceNamesSchema", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The source &apos;{0}&apos; in schema &apos;{1}&apos; is also declared in schema &apos;{2}&apos;. Source names share one namespace in the source schema settings, so they must be unique..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSourceDeclaredInOtherSchema {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSourceDeclaredInOtherSchema", resourceCulture);
             }
         }
 
@@ -2668,15 +2686,6 @@ namespace HotChocolate.Fusion.Properties {
         internal static string SatisfiabilityValidator_ContextPathNotResolvable {
             get {
                 return ResourceManager.GetString("SatisfiabilityValidator_ContextPathNotResolvable", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Cycle detected: &apos;{0} -&gt; {1}&apos;..
-        /// </summary>
-        internal static string SatisfiabilityValidator_CycleDetected {
-            get {
-                return ResourceManager.GetString("SatisfiabilityValidator_CycleDetected", resourceCulture);
             }
         }
 

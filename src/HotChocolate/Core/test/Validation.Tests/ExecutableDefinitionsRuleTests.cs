@@ -59,7 +59,7 @@ public sealed class ExecutableDefinitionsRuleTests
     }
 
     [Fact]
-    public void GoodExecuableDefinitionsWithOperationAndFragment()
+    public void GoodExecutableDefinitionsWithOperationAndFragment()
     {
         ExpectValid(
             """
@@ -76,7 +76,7 @@ public sealed class ExecutableDefinitionsRuleTests
     }
 
     [Fact]
-    public void GoodExecuableDefinitionsWithTypeDefinitions()
+    public void GoodExecutableDefinitionsWithTypeDefinitions()
     {
         ExpectErrors(
             """
@@ -95,7 +95,7 @@ public sealed class ExecutableDefinitionsRuleTests
     }
 
     [Fact]
-    public void GoodExecuableDefinitionsWithSchemaDefinitions()
+    public void GoodExecutableDefinitionsWithSchemaDefinitions()
     {
         ExpectErrors(
             """

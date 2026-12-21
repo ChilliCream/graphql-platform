@@ -244,7 +244,7 @@ public interface ITypeInspector : IConvention
     /// The type which represents a node.
     /// </param>
     /// <param name="resolverType">
-    /// The type which provides a resolver to load a node by its id.
+    /// The type which provides a resolver to load a node by its ID.
     /// </param>
     /// <returns>
     /// The member that represents node resolver or <c>null</c>.

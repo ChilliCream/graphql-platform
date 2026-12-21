@@ -45,12 +45,6 @@ namespace HotChocolate.Subscriptions.RabbitMQ {
             }
         }
         
-        internal static string RabbitMQPubSub_RabbitMQPubSub_PrefixCannotBeNull {
-            get {
-                return ResourceManager.GetString("RabbitMQPubSub_RabbitMQPubSub_PrefixCannotBeNull", resourceCulture);
-            }
-        }
-        
         internal static string Subscription_UnsubscribedFromRabbitMQ {
             get {
                 return ResourceManager.GetString("Subscription_UnsubscribedFromRabbitMQ", resourceCulture);

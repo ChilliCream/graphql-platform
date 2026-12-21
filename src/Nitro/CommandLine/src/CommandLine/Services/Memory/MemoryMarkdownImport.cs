@@ -13,7 +13,7 @@ internal static class MemoryMarkdownImport
 {
     /// <summary>
     /// Imports readable, valid memory markdown files and returns the number of inserted
-    /// entries. Existing ids or promotion links are retained without overwriting their records.
+    /// entries. Existing IDs or promotion links are retained without overwriting their records.
     /// </summary>
     public static async Task<int> ImportAsync(
         SqliteConnection connection,

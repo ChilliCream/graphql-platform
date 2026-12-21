@@ -28,11 +28,21 @@ internal static class FusionCompositionHelpers
         return nameWithoutExt.EndsWith("-extensions", StringComparison.OrdinalIgnoreCase);
     }
 
+    public static bool IsRouterContextFile(string path, string? routerContextFile)
+        => routerContextFile is not null
+            && string.Equals(
+                Path.GetFullPath(path),
+                routerContextFile,
+                OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal);
+
     public static async Task<Dictionary<string, LocalSourceSchema>> ReadSourceSchemasAsync(
         IFileSystem fileSystem,
         string? workingDirectory,
         IReadOnlyList<string> sourceSchemaFiles,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? routerContextFile = null)
     {
         var sourceSchemas = new Dictionary<string, LocalSourceSchema>();
 
@@ -44,7 +54,8 @@ internal static class FusionCompositionHelpers
                     fileSystem,
                     workingDirectory,
                     sourceSchemaFile,
-                    cancellationToken);
+                    cancellationToken,
+                    routerContextFile);
 
                 var sourceSchema = new LocalSourceSchema(sourceText, settings, urlOverride: null);
 
@@ -73,7 +84,8 @@ internal static class FusionCompositionHelpers
         IFileSystem fileSystem,
         string? workingDirectory,
         string sourceSchemaPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? routerContextFile = null)
     {
         if (!Path.IsPathRooted(sourceSchemaPath))
         {
@@ -92,7 +104,9 @@ internal static class FusionCompositionHelpers
                     .FirstOrDefault(f =>
                     {
                         var name = Path.GetFileName(f);
-                        return IsSchemaFile(name) && !IsExtensionsFile(name);
+                        return IsSchemaFile(name)
+                            && !IsExtensionsFile(name)
+                            && !IsRouterContextFile(f, routerContextFile);
                     });
         }
         else if (fileSystem.FileExists(sourceSchemaPath))

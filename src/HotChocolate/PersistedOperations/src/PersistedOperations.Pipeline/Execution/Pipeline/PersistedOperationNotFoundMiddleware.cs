@@ -39,7 +39,7 @@ internal sealed class PersistedOperationNotFoundMiddleware
         }
 
         // since no document exists we will throw a persisted operation not found error.
-        // we can throw it as if there is no document present we know that a document id
+        // we can throw it as if there is no document present we know that a document ID
         // must be present, otherwise the request would not have been routed to this middleware.
         _diagnosticEvents.DocumentNotFoundInStorage(context, context.Request.DocumentId);
         var error = PersistedOperationNotFound(context.Request.DocumentId);

@@ -271,7 +271,7 @@ public interface IObjectFieldDescriptor
     IObjectFieldDescriptor ResolveWith(Delegate @delegate);
 
     /// <summary>
-    /// Adds a subscription resolver to to the field
+    /// Adds a subscription resolver to the field
     /// </summary>
     /// <param name="subscribeResolver">The subscription resolver</param>
     /// <returns>

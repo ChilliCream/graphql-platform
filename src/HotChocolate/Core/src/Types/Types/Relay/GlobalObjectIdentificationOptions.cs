@@ -63,9 +63,10 @@ public sealed class GlobalObjectIdentificationOptions
     public bool AddNodesField { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets whether the <c>Query.node</c> field should be annotated with the <c>@lookup</c> directive
-    /// for composite schema spec. This directive marks the field as an entity resolution point,
-    /// enabling the Fusion gateway to resolve entities across source schemas using global object identification.
+    /// Gets or sets whether the <c>Query.node</c> field should be annotated with the
+    /// <c>@lookup</c> directive for the GraphQL Federation spec. This directive marks the field
+    /// as an entity resolution point, enabling the Fusion gateway to resolve entities across
+    /// source schemas using global object identification.
     /// </summary>
     /// <value>
     /// <c>true</c> to annotate the node field with <c>@lookup</c>; otherwise, <c>false</c>.

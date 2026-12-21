@@ -4,7 +4,7 @@ namespace StrawberryShake;
 
 /// <summary>
 /// The entity ID serializer allows to parse entities from JSON, or
-/// to format the entity id as JSON string.
+/// to format the entity ID as JSON string.
 /// </summary>
 public interface IEntityIdSerializer
 {
@@ -15,7 +15,7 @@ public interface IEntityIdSerializer
     /// The JSON object.
     /// </param>
     /// <returns>
-    /// Returns an entity id that can identify the object.
+    /// Returns an entity ID that can identify the object.
     /// </returns>
     EntityId Parse(JsonElement obj);
 
@@ -23,7 +23,7 @@ public interface IEntityIdSerializer
     /// Formats the <paramref name="entityId"/> to a JSON object.
     /// </summary>
     /// <param name="entityId">
-    /// The entity id that shall be serialized.
+    /// The entity ID that shall be serialized.
     /// </param>
     /// <returns>
     /// Returns a string representing the <paramref name="entityId"/>.

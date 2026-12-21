@@ -10,7 +10,7 @@ internal sealed class EntityReuseLayout(
     int[] fieldRowOffsets)
 {
     /// <summary>
-    /// Gets the id of the selection set whose objects this layout describes.
+    /// Gets the ID of the selection set whose objects this layout describes.
     /// </summary>
     public int SelectionSetId => selectionSetId;
 

@@ -8,6 +8,6 @@ namespace HotChocolate.Resolvers;
 /// </summary>
 /// <param name="context">The resolver context.</param>
 /// <returns>
-/// Returns the the event stream.
+/// Returns the event stream.
 /// </returns>
 public delegate ValueTask<ISourceStream> SubscribeResolverDelegate(IResolverContext context);

@@ -122,5 +122,5 @@ You can add the redirect URL in two ways:
 In the portal you have more options to configure the allowed destinations. You can for example allow all localhost origins. Or disable the access to the web UI in the [cloud](https://nitro.chillicream.com)
 
 1. Configure the allowed types of origins.
-2. Add redirect Urls to the organization.
-3. Remove redirect Urls from the organization.
+2. Add redirect URLs to the organization.
+3. Remove redirect URLs from the organization.

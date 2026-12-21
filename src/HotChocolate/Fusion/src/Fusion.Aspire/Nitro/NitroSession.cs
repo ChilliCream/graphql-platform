@@ -7,12 +7,12 @@ namespace HotChocolate.Fusion.Aspire.Nitro;
 internal sealed class NitroSession
 {
     /// <summary>
-    /// Gets the id of the session.
+    /// Gets the ID of the session.
     /// </summary>
     public string? SessionId { get; init; }
 
     /// <summary>
-    /// Gets the id of the signed-in subject.
+    /// Gets the ID of the signed-in subject.
     /// </summary>
     public string? SubjectId { get; init; }
 
@@ -80,7 +80,7 @@ internal sealed class NitroSessionTokens
 internal sealed class NitroSessionWorkspace
 {
     /// <summary>
-    /// Gets the id of the workspace.
+    /// Gets the ID of the workspace.
     /// </summary>
     public string? Id { get; init; }
 

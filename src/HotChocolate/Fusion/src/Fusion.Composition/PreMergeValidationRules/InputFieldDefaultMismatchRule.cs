@@ -17,7 +17,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// will result in a schema composition error.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Input-Field-Default-Mismatch">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Input-Field-Default-Mismatch">
 /// Specification
 /// </seealso>
 internal sealed class InputFieldDefaultMismatchRule : IEventHandler<InputFieldGroupEvent>

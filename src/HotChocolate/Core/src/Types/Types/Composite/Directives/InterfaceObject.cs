@@ -8,7 +8,7 @@ namespace HotChocolate.Types.Composite;
 /// without defining any of its implementing types.
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--interfaceObject"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--interfaceObject"/>
 /// </para>
 /// <code>
 /// type Media @interfaceObject @key(fields: "id") {

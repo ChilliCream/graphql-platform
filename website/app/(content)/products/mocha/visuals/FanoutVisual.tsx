@@ -86,7 +86,7 @@ const SUBSCRIBERS = [
 const STATIC_DOTS = [1, 2, 3] as const;
 const STATIC_LIT = [0.6, 0.3, 0.45] as const;
 
-const NTAGS = [
+const STATUS_TAGS = [
   { t: "in step", f: SLATE, o: 0.55 },
   { t: "offline", f: AMBER, o: 0.95 },
   { t: "catching up", f: GREEN, o: 0.95 },
@@ -424,11 +424,14 @@ export function FanoutVisual() {
           t >= CAUGHT_UP ? 3 : t >= OFF_END ? 2 : t >= OFF_START ? 1 : 0;
         if (bucket !== tagCache) {
           tagCache = bucket;
-          const el = E.get("ntag");
+          const el = E.get("status-tag");
           if (el) {
-            el.textContent = NTAGS[bucket].t;
-            el.setAttribute("fill", NTAGS[bucket].f);
-            el.setAttribute("opacity", String(readable ? 1 : NTAGS[bucket].o));
+            el.textContent = STATUS_TAGS[bucket].t;
+            el.setAttribute("fill", STATUS_TAGS[bucket].f);
+            el.setAttribute(
+              "opacity",
+              String(readable ? 1 : STATUS_TAGS[bucket].o),
+            );
           }
         }
       };
@@ -785,7 +788,7 @@ export function FanoutVisual() {
                   opacity={0}
                 />
                 <text
-                  ref={r === 2 ? set("ntag") : undefined}
+                  ref={r === 2 ? set("status-tag") : undefined}
                   x={L.chipX + CHIP_W / 2}
                   y={y + CHIP_H / 2 + 12}
                   textAnchor="middle"

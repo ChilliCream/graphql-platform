@@ -21,7 +21,7 @@ internal abstract record FormResult
 
     /// <summary>
     /// A non-primary button was activated. The <see cref="Form"/> does not
-    /// interpret the id; the host decides what it means.
+    /// interpret the ID; the host decides what it means.
     /// </summary>
     public sealed record ButtonActivated(string ButtonId) : FormResult;
 }

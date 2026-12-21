@@ -18,14 +18,8 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="SourceText_Empty" xml:space="preserve">
-    <value>The source text must not be null or empty.</value>
-  </data>
   <data name="ComputeHash_FormatNotSupported" xml:space="preserve">
     <value>The specified hash format is not supported.</value>
-  </data>
-  <data name="ParseMany_InvalidOpenToken" xml:space="preserve">
-    <value>Expected a '{0}' token but found '{1}'.</value>
   </data>
   <data name="ThrowHelper_InvalidVariablesValue" xml:space="preserve">
     <value>Invalid 'variables' value. Expected object, array, or null, but got '{0}'.</value>

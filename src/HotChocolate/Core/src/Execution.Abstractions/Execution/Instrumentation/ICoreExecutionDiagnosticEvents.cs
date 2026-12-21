@@ -155,7 +155,7 @@ public interface ICoreExecutionDiagnosticEvents
     /// about an individual GraphQL request.
     /// </param>
     /// <param name="documentId">
-    /// The document id that was not found in the storage.
+    /// The document ID that was not found in the storage.
     /// </param>
     void DocumentNotFoundInStorage(RequestContext context, OperationDocumentId documentId);
 

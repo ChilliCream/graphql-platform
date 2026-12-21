@@ -9,12 +9,12 @@ public static class CommandLineApplicationExtensions
     {
         var tokenEndpoint = app.Option(
             "--tokenEndpoint",
-            "The token endpoint uri.",
+            "The token endpoint URI.",
             CommandOptionType.SingleValue);
 
         var clientId = app.Option(
             "--clientId",
-            "The client id.",
+            "The client ID.",
             CommandOptionType.SingleValue,
             c => c.ShortName = null);
 

@@ -1,8 +1,8 @@
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// The retry budget for fusion configuration downloads. The budget depends on whether a cached
-/// fusion configuration exists: with a cache the download gives up quickly and falls back, and
+/// The retry budget for Fusion configuration downloads. The budget depends on whether a cached
+/// Fusion configuration exists: with a cache the download gives up quickly and falls back, and
 /// without a cache it waits much longer because giving up fails the gateway.
 /// </summary>
 internal sealed class NitroDownloadRetryPolicy
@@ -11,10 +11,10 @@ internal sealed class NitroDownloadRetryPolicy
     /// Initializes a new instance of <see cref="NitroDownloadRetryPolicy"/>.
     /// </summary>
     /// <param name="attemptsWithCachedSeed">
-    /// The number of attempts when a cached fusion configuration exists.
+    /// The number of attempts when a cached Fusion configuration exists.
     /// </param>
     /// <param name="attemptsWithoutCachedSeed">
-    /// The number of attempts when no cached fusion configuration exists.
+    /// The number of attempts when no cached Fusion configuration exists.
     /// </param>
     /// <param name="delay">
     /// The delay between two attempts.
@@ -34,12 +34,12 @@ internal sealed class NitroDownloadRetryPolicy
     }
 
     /// <summary>
-    /// Gets the number of attempts when a cached fusion configuration exists.
+    /// Gets the number of attempts when a cached Fusion configuration exists.
     /// </summary>
     public int AttemptsWithCachedSeed { get; }
 
     /// <summary>
-    /// Gets the number of attempts when no cached fusion configuration exists.
+    /// Gets the number of attempts when no cached Fusion configuration exists.
     /// </summary>
     public int AttemptsWithoutCachedSeed { get; }
 
@@ -52,7 +52,7 @@ internal sealed class NitroDownloadRetryPolicy
     /// Gets the number of attempts for a download.
     /// </summary>
     /// <param name="hasCachedSeed">
-    /// Whether a cached fusion configuration exists.
+    /// Whether a cached Fusion configuration exists.
     /// </param>
     public int GetAttempts(bool hasCachedSeed)
         => hasCachedSeed ? AttemptsWithCachedSeed : AttemptsWithoutCachedSeed;

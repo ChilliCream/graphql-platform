@@ -195,7 +195,7 @@ internal static class ThrowHelper
                 .Build());
 
     /// <summary>
-    /// The link attribute is used on the schema without specifying the url.
+    /// The link attribute is used on the schema without specifying the URL.
     /// </summary>
     public static SchemaException Link_Url_CannotBeEmpty(
         Type type) =>

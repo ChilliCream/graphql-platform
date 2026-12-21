@@ -41,7 +41,7 @@ internal static class DeferPartitioner
             byFragment,
             ordered);
 
-        // Assign plan-stable Ids in declaration order and update parent
+        // Assign plan-stable IDs in declaration order and update parent
         // references to point to the Id-assigned records.
         var reassigned = AssignIds(ordered, byFragment);
 
@@ -103,7 +103,7 @@ internal static class DeferPartitioner
     }
 
     /// <summary>
-    /// Assigns plan-stable Ids to every <see cref="DeliveryGroup"/> in declaration
+    /// Assigns plan-stable IDs to every <see cref="DeliveryGroup"/> in declaration
     /// order and rebuilds parent references against the Id-assigned instances.
     /// The <paramref name="byFragment"/> map is updated in place so callers see
     /// the canonical records.

@@ -35,7 +35,7 @@ public static class ShareableDirectiveExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--shareable"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--shareable"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">The object type descriptor.</param>
@@ -130,7 +130,7 @@ public static class ShareableDirectiveExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--shareable"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--shareable"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">The object field descriptor.</param>

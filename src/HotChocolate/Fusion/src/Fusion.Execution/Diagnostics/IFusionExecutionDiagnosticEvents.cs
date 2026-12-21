@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion.Diagnostics;
 
 /// <summary>
 /// Provides diagnostic events specific to GraphQL Fusion execution.
-/// Extends the core execution diagnostic events with fusion-specific operations
+/// Extends the core execution diagnostic events with Fusion-specific operations
 /// such as operation planning, node execution, and source schema interactions.
 /// </summary>
 public interface IFusionExecutionDiagnosticEvents : ICoreExecutionDiagnosticEvents

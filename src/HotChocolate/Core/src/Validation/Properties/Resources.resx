@@ -98,12 +98,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="ServiceCollectionExtensions_Schema_Name_Is_Mandatory" xml:space="preserve">
-    <value>The schema name is mandatory in order to add validation rules.</value>
-  </data>
-  <data name="DefaultDocumentValidatorFactory_Schema_Name_Is_Mandatory" xml:space="preserve">
-    <value>The schema name is mandatory in order to create a validator.</value>
-  </data>
   <data name="DocumentValidatorContext_Context_Invalid_State" xml:space="preserve">
     <value>The context has an invalid state and is missing the schema.</value>
   </data>

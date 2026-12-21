@@ -35,7 +35,7 @@ internal sealed class MemoryArena : IMemoryArena, IDisposable
     private const int Sealed = 1;
     private const int Disposed = 2;
 
-    // A process-wide counter assigns each arena a stable id so the lifecycle ledger can correlate
+    // A process-wide counter assigns each arena a stable ID so the lifecycle ledger can correlate
     // every rent, grow, seal and abandon back to the arena that performed it.
     private static long s_nextId;
 

@@ -50,11 +50,11 @@ public sealed class SagaMissingInstanceTests
             """
             {
               "ExceptionType": "Mocha.Sagas.SagaInstanceNotFoundException",
-              "ExceptionMessage": "No instance of saga 'order-saga' exists for correlation id '6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d', so the event 'OrderConfirmed' cannot be applied.",
+              "ExceptionMessage": "No instance of saga 'order-saga' exists for correlation ID '6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d', so the event 'OrderConfirmed' cannot be applied.",
               "IsCommitted": false,
               "IsDisposed": true,
               "Logs": [
-                "Warning: No instance of saga order-saga exists for correlation id 6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d. The event OrderConfirmed faults."
+                "Warning: No instance of saga order-saga exists for correlation ID 6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d. The event OrderConfirmed faults."
               ]
             }
             """);
@@ -90,7 +90,7 @@ public sealed class SagaMissingInstanceTests
                 "OrderConfirmed: Consumed"
               ],
               "Logs": [
-                "Information: No instance of saga ignoring-order-saga exists for correlation id 6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d. The event OrderConfirmed is ignored."
+                "Information: No instance of saga ignoring-order-saga exists for correlation ID 6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d. The event OrderConfirmed is ignored."
               ]
             }
             """);
@@ -127,7 +127,7 @@ public sealed class SagaMissingInstanceTests
                 "OrderPaid: Consumed"
               ],
               "Logs": [
-                "Debug: No instance of saga order-saga exists for correlation id 6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d. The event OrderPaid is ignored because its saga-id header can belong to another saga."
+                "Debug: No instance of saga order-saga exists for correlation ID 6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d. The event OrderPaid is ignored because its saga-id header can belong to another saga."
               ]
             }
             """);
@@ -163,7 +163,7 @@ public sealed class SagaMissingInstanceTests
                 "SagaTimedOutEvent: Consumed"
               ],
               "Logs": [
-                "Debug: No instance of saga timeout-order-saga exists for correlation id 6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d. The timeout is ignored because the saga already completed."
+                "Debug: No instance of saga timeout-order-saga exists for correlation ID 6f1c2a4e-5b7d-4e8a-9c3f-2d1e0b9a8c7d. The timeout is ignored because the saga already completed."
               ]
             }
             """);

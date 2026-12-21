@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// malformed—it cannot be composed into a valid schema and triggers the <c>KEY_INVALID_SYNTAX</c>
 /// error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Key-Invalid-Syntax">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Key-Invalid-Syntax">
 /// Specification
 /// </seealso>
 internal sealed class KeyInvalidSyntaxRule : IEventHandler<ComplexTypeEvent>

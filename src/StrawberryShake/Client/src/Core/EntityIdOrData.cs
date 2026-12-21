@@ -10,7 +10,7 @@ public readonly struct EntityIdOrData
     /// Creates a new <see cref="EntityIdOrData"/> instance.
     /// </summary>
     /// <param name="entityId">
-    /// The entity id.
+    /// The entity ID.
     /// </param>
     public EntityIdOrData(EntityId entityId)
     {

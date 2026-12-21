@@ -99,15 +99,16 @@ public static class CompilationExtensions
                         IsDescriptionFromAttribute: true);
 
                 case IMethodSymbol method:
-                    var paramDescs = ImmutableArray.CreateBuilder<(string?, bool)>(method.Parameters.Length);
+                    var parameterDescriptions =
+                        ImmutableArray.CreateBuilder<(string?, bool)>(method.Parameters.Length);
                     foreach (var p in method.Parameters)
                     {
-                        paramDescs.Add((p.GetDescriptionFromAttribute(), true));
+                        parameterDescriptions.Add((p.GetDescriptionFromAttribute(), true));
                     }
 
                     return new MethodDescription(
                         method.GetDescriptionFromAttribute(),
-                        paramDescs.ToImmutable(),
+                        parameterDescriptions.ToImmutable(),
                         isDescriptionFromAttribute: true);
 
                 case IParameterSymbol parameter:

@@ -16,7 +16,7 @@ internal sealed partial class ResolverTask(ObjectPool<ResolverTask> objectPool) 
     private ExecutionTaskStatus _completionStatus = ExecutionTaskStatus.Completed;
 
     /// <summary>
-    /// Gets or sets the internal execution id.
+    /// Gets or sets the internal execution ID.
     /// </summary>
     public uint Id { get; set; }
 

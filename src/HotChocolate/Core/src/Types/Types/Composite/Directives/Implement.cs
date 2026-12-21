@@ -8,7 +8,7 @@ namespace HotChocolate.Types.Composite;
 /// that collides with an applicable default.
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--implement"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--implement"/>
 /// </para>
 /// <code>
 /// type Chair implements Product {

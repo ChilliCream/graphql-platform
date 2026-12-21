@@ -4,7 +4,7 @@ namespace ChilliCream.Nitro.CommandLine.Services.Workspace;
 /// Atomic conditional primitives over <c>mail_wake_batches</c>,
 /// <c>mail_wake_targets</c>, and the claim/settle side of
 /// <c>mail_wake_outbox</c>. Every mutation is owner/attempt/expiry fenced
-/// and additionally requires the caller's owner id to be the current
+/// and additionally requires the caller's owner ID to be the current
 /// <c>mail_wake_daemons</c> leader lease holder, so a stale or demoted
 /// leader's writes become a silent no-op. Does not decide which actor to
 /// claim next, which agents belong in a batch, or how to react to a

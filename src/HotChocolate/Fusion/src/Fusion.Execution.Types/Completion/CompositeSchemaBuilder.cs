@@ -1220,7 +1220,7 @@ internal static class CompositeSchemaBuilder
         {
             if (specifiedByDirective.Arguments["url"] is not StringValueNode url)
             {
-                throw new InvalidOperationException("The specified type does not have a url.");
+                throw new InvalidOperationException("The specified type does not have a URL.");
             }
 
             specifiedBy = url.Value;

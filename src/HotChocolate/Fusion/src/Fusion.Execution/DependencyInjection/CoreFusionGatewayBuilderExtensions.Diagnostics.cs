@@ -9,16 +9,16 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static partial class CoreFusionGatewayBuilderExtensions
 {
     /// <summary>
-    /// Adds a diagnostic event listener to the fusion gateway.
+    /// Adds a diagnostic event listener to the Fusion gateway.
     /// </summary>
     /// <typeparam name="T">
     /// The type of the diagnostic event listener.
     /// </typeparam>
     /// <param name="builder">
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </param>
     /// <returns>
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </returns>
     /// <remarks>
     /// The <typeparamref name="T"/> will be activated with the <see cref="IServiceProvider"/> of the schema services.
@@ -68,7 +68,7 @@ public static partial class CoreFusionGatewayBuilderExtensions
     }
 
     /// <summary>
-    /// Adds a diagnostic event listener to the fusion gateway.
+    /// Adds a diagnostic event listener to the Fusion gateway.
     /// </summary>
     /// <typeparam name="T">
     /// The type of the diagnostic event listener.
@@ -77,10 +77,10 @@ public static partial class CoreFusionGatewayBuilderExtensions
     /// The factory to create the diagnostic event listener.
     /// </param>
     /// <param name="builder">
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </param>
     /// <returns>
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </returns>
     /// <remarks>
     /// The <see cref="IServiceProvider"/> passed to the <paramref name="factory"/>

@@ -22,16 +22,13 @@
     <value>The GraphQL request is empty.</value>
   </data>
   <data name="ThrowHelper_DefaultHttpRequestParser_QueryAndIdMissing" xml:space="preserve">
-    <value>Either the parameter query or the parameter id has to be set.</value>
+    <value>Either the parameter 'query' or the parameter 'id' has to be set.</value>
   </data>
   <data name="ThrowHelper_DefaultHttpRequestParser_MaxRequestSizeExceeded" xml:space="preserve">
     <value>Request size exceeds maximum allowed size.</value>
   </data>
   <data name="ThrowHelper_RequestBodyTooLarge" xml:space="preserve">
     <value>The request body exceeds the maximum size the server accepts.</value>
-  </data>
-  <data name="ThrowHelper_DataStartMessageHandler_RequestTypeNotSupported" xml:space="preserve">
-    <value>The response type is not supported.</value>
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_Invalid_Form" xml:space="preserve">
     <value>The multipart form could not be read.</value>
@@ -41,9 +38,6 @@
   </data>
   <data name="ThrowHelper_HttpMultipartMiddleware_Fields_Misordered" xml:space="preserve">
     <value>Misordered multipart fields; 'map' should follow 'operations'.</value>
-  </data>
-  <data name="HttpMultipartMiddleware_InsertFilesIntoRequest_VariablesImmutable" xml:space="preserve">
-    <value>The variables are expected to mutable at this point.</value>
   </data>
   <data name="VariablePath_Parse_FirstSegmentMustBeKey" xml:space="preserve">
     <value>The first path segment must be a key.</value>
@@ -123,9 +117,6 @@
   <data name="WebSocketConnection_MessageTooBig" xml:space="preserve">
     <value>The WebSocket message exceeds the maximum allowed message size.</value>
   </data>
-  <data name="DataStartMessageHandler_Not_A_SubscriptionResult" xml:space="preserve">
-    <value>The specified result object is not a valid subscription result.</value>
-  </data>
   <data name="TerminateConnectionMessageHandler_Message" xml:space="preserve">
     <value>Connection terminated by user.</value>
   </data>
@@ -142,13 +133,10 @@
     <value>Invalid subscribe message structure.</value>
   </data>
   <data name="Apollo_OnReceive_SubscriptionIdNotUnique" xml:space="preserve">
-    <value>The subscription id is not unique.</value>
+    <value>The subscription ID is not unique.</value>
   </data>
   <data name="Apollo_OnReceive_InvalidMessageType" xml:space="preserve">
     <value>Invalid message type.</value>
-  </data>
-  <data name="ConnectionStatus_Reject_Message_cannot_be_null_or_empty_" xml:space="preserve">
-    <value>Message cannot be null or empty.</value>
   </data>
   <data name="ErrorHelper_NoSupportedAcceptMediaType" xml:space="preserve">
     <value>None of the 'Accept' header values is supported.</value>

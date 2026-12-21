@@ -69,15 +69,6 @@ namespace HotChocolate.Data.MongoDb {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The provided value for sorting &apos;{0}&apos; of type &apos;{1}&apos; is invalid. Null values are not supported..
-        /// </summary>
-        internal static string ErrorHelper_Sorting_CreateNonNullError {
-            get {
-                return ResourceManager.GetString("ErrorHelper_Sorting_CreateNonNullError", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to MongoDbCombinator &apos;{0}&apos; could not combine expression. &apos;{1}&apos; is an invalid combinator.
         /// </summary>
         internal static string Filtering_MongoDbCombinator_InvalidCombinator {

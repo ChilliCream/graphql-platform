@@ -1004,7 +1004,7 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
         {
             var names = string.Join(", ", remaining.Select(static h => $"'{h}'"));
             throw new EventStreamSeedingException(
-                "The Azure Event Hubs subscription could not establish partition ids for the following "
+                "The Azure Event Hubs subscription could not establish partition IDs for the following "
                 + $"hubs within the seeding deadline: {names}.");
         }
 

@@ -81,12 +81,6 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
-        internal static string FixedSizeArrayPool_Return_InvalidArraySize {
-            get {
-                return ResourceManager.GetString("FixedSizeArrayPool_Return_InvalidArraySize", resourceCulture);
-            }
-        }
-
         internal static string OperationPlannerGuardrailException_GuardrailExceeded {
             get {
                 return ResourceManager.GetString("OperationPlannerGuardrailException_GuardrailExceeded", resourceCulture);
@@ -96,12 +90,6 @@ namespace HotChocolate.Fusion.Properties {
         internal static string DeferredMutationLookupRequiredException_NoLookupAvailable {
             get {
                 return ResourceManager.GetString("DeferredMutationLookupRequiredException_NoLookupAvailable", resourceCulture);
-            }
-        }
-
-        internal static string SourceSchemaRequestDispatcher_NodeNotRegisteredInGroup {
-            get {
-                return ResourceManager.GetString("SourceSchemaRequestDispatcher_NodeNotRegisteredInGroup", resourceCulture);
             }
         }
 
@@ -117,12 +105,6 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
-        internal static string SourceSchemaClient_SubscriptionsNotSupported {
-            get {
-                return ResourceManager.GetString("SourceSchemaClient_SubscriptionsNotSupported", resourceCulture);
-            }
-        }
-
         internal static string HttpSourceSchemaClient_InvalidAliasBatchResponse {
             get {
                 return ResourceManager.GetString("HttpSourceSchemaClient_InvalidAliasBatchResponse", resourceCulture);
@@ -132,12 +114,6 @@ namespace HotChocolate.Fusion.Properties {
         internal static string HttpSourceSchemaClient_InvalidRequestIndex {
             get {
                 return ResourceManager.GetString("HttpSourceSchemaClient_InvalidRequestIndex", resourceCulture);
-            }
-        }
-
-        internal static string HttpSourceSchemaClient_NoResponseChannelForNode {
-            get {
-                return ResourceManager.GetString("HttpSourceSchemaClient_NoResponseChannelForNode", resourceCulture);
             }
         }
 
@@ -153,12 +129,6 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
-        internal static string HttpSourceSchemaClient_NoResultForNode {
-            get {
-                return ResourceManager.GetString("HttpSourceSchemaClient_NoResultForNode", resourceCulture);
-            }
-        }
-
         internal static string FetchResultStore_InvalidRepresentationResultKind {
             get {
                 return ResourceManager.GetString("FetchResultStore_InvalidRepresentationResultKind", resourceCulture);
@@ -168,24 +138,6 @@ namespace HotChocolate.Fusion.Properties {
         internal static string FetchResultStore_RepresentationResultCountMismatch {
             get {
                 return ResourceManager.GetString("FetchResultStore_RepresentationResultCountMismatch", resourceCulture);
-            }
-        }
-
-        internal static string SourceSchemaRequestDispatcher_DuplicateNodeSubmission {
-            get {
-                return ResourceManager.GetString("SourceSchemaRequestDispatcher_DuplicateNodeSubmission", resourceCulture);
-            }
-        }
-
-        internal static string SourceSchemaRequestDispatcher_RegisterGroupEmptyNodeIds {
-            get {
-                return ResourceManager.GetString("SourceSchemaRequestDispatcher_RegisterGroupEmptyNodeIds", resourceCulture);
-            }
-        }
-
-        internal static string SourceSchemaRequestDispatcher_OperationAborted {
-            get {
-                return ResourceManager.GetString("SourceSchemaRequestDispatcher_OperationAborted", resourceCulture);
             }
         }
 

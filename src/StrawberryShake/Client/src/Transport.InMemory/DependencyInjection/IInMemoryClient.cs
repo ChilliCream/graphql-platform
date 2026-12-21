@@ -28,7 +28,7 @@ public interface IInMemoryClient
     string Name { get; }
 
     /// <summary>
-    /// Sends data asynchronously to to the local schema.
+    /// Sends data asynchronously to the local schema.
     /// </summary>
     /// <param name="request">The request to execute</param>
     /// <param name="cancellationToken">The cancellation token to cancel the operation</param>

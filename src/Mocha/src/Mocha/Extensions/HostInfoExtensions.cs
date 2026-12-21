@@ -9,7 +9,7 @@ internal static class HostInfoExtensions
     {
         /// <summary>
         /// Gets the effective service name of the host, falling back to the assembly name and
-        /// then the instance id when no service name is configured.
+        /// then the instance ID when no service name is configured.
         /// </summary>
         internal string EffectiveServiceName
         {

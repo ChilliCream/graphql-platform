@@ -20,10 +20,10 @@ public abstract class NodeDescriptorBase(IDescriptorContext context)
     protected abstract IObjectFieldDescriptor ConfigureNodeField();
 
     /// <summary>
-    /// Specifies a delegate to resolve the node from its id.
+    /// Specifies a delegate to resolve the node from its ID.
     /// </summary>
     /// <param name="fieldResolver">
-    /// The delegate to resolve the node from its id.
+    /// The delegate to resolve the node from its ID.
     /// </param>
     public virtual IObjectFieldDescriptor ResolveNode(
         FieldResolverDelegate fieldResolver)
@@ -36,10 +36,10 @@ public abstract class NodeDescriptorBase(IDescriptorContext context)
     }
 
     /// <summary>
-    /// Specifies a delegate to resolve the node from its id.
+    /// Specifies a delegate to resolve the node from its ID.
     /// </summary>
     /// <param name="fieldResolver">
-    /// The delegate to resolve the node from its id.
+    /// The delegate to resolve the node from its ID.
     /// </param>
     public IObjectFieldDescriptor ResolveNode<TId>(
         NodeResolverDelegate<object, TId> fieldResolver)

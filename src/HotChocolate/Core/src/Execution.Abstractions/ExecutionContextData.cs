@@ -44,7 +44,7 @@ public static class ExecutionContextData
     public const string IncludeOperationPlan = "HotChocolate.Execution.EmitOperationPlan";
 
     /// <summary>
-    /// The key to get the user provided transport operation session id when executing
+    /// The key to get the user provided transport operation session ID when executing
     /// GraphQL over Websocket.
     /// </summary>
     public const string OperationSessionId = "HotChocolate.Execution.Transport.OperationSessionId";

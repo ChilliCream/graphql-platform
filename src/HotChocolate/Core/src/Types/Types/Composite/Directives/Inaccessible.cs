@@ -17,7 +17,7 @@ namespace HotChocolate.Types.Composite;
 ///   | SCALAR | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
 /// </para>
 /// </summary>
 [DirectiveType(

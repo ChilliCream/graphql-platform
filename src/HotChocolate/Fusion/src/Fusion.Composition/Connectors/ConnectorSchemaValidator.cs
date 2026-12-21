@@ -54,6 +54,7 @@ internal static class ConnectorSchemaValidator
         }
 
         var sourceNames = ValidateSources(schema, Write);
+        ValidateSourceNameConflicts(schema, sourceNames, allSchemas, Write);
         var provided = new HashSet<MutableOutputFieldDefinition>();
         var allMapsParsed = true;
 
@@ -104,6 +105,61 @@ internal static class ConnectorSchemaValidator
         }
 
         return sourceNames;
+    }
+
+    /// <summary>
+    /// Reports each HTTP source name that is also the name of another source schema or an HTTP
+    /// source name of another source schema, because both would be the same entry in the source
+    /// schema settings. A source named like its own schema is one entry and stays valid.
+    /// </summary>
+    private static void ValidateSourceNameConflicts(
+        MutableSchemaDefinition schema,
+        HashSet<string> sourceNames,
+        IEnumerable<MutableSchemaDefinition> allSchemas,
+        Action<LogEntry> write)
+    {
+        if (sourceNames.Count == 0)
+        {
+            return;
+        }
+
+        var orderedNames = sourceNames.Order(StringComparer.Ordinal).ToArray();
+        var isBeforeSchema = true;
+
+        foreach (var other in allSchemas)
+        {
+            if (ReferenceEquals(other, schema))
+            {
+                isBeforeSchema = false;
+                continue;
+            }
+
+            foreach (var name in orderedNames)
+            {
+                if (other.Name == name)
+                {
+                    write(LogEntryHelper.ConnectorSourceNamesSchema(name, schema, other));
+                }
+                else if (isBeforeSchema && DeclaresHttpSource(other, name))
+                {
+                    // Of two schemas that declare the same source, the later one reports it.
+                    write(LogEntryHelper.ConnectorSourceDeclaredInOtherSchema(name, schema, other));
+                }
+            }
+        }
+    }
+
+    private static bool DeclaresHttpSource(MutableSchemaDefinition schema, string name)
+    {
+        foreach (var directive in schema.Directives[HttpSource])
+        {
+            if (GetString(directive, ArgumentNames.Name) == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool ValidateConnectors(

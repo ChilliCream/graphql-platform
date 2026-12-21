@@ -1455,7 +1455,7 @@ public sealed class GraphQLOverHttpSpecTests(TestServerFactory serverFactory)
                 -------------------------->
                 Status Code: InternalServerError
                 -------------------------->
-                {"errors":[{"message":"The query request contains no document or no document id.","extensions":{"code":"HC0015"}}]}
+                {"errors":[{"message":"The query request contains no document or no document ID.","extensions":{"code":"HC0015"}}]}
                 """);
     }
 
@@ -1510,7 +1510,7 @@ public sealed class GraphQLOverHttpSpecTests(TestServerFactory serverFactory)
                 -------------------------->
                 Status Code: InternalServerError
                 -------------------------->
-                {"errors":[{"message":"The query request contains no document or no document id.","extensions":{"code":"HC0015"}}]}
+                {"errors":[{"message":"The query request contains no document or no document ID.","extensions":{"code":"HC0015"}}]}
                 """);
     }
 
@@ -1556,7 +1556,7 @@ public sealed class GraphQLOverHttpSpecTests(TestServerFactory serverFactory)
                 -------------------------->
                 Status Code: {{{expectedStatusCode}}}
                 -------------------------->
-                {"errors":[{"message":"The query request contains no document or no document id.","extensions":{"code":"HC0015"}}]}
+                {"errors":[{"message":"The query request contains no document or no document ID.","extensions":{"code":"HC0015"}}]}
                 """);
     }
 

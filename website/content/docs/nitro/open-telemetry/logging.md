@@ -8,7 +8,7 @@ This documentation provides guidance on setting up and utilizing logging feature
 
 # API Logs
 
-![Api Logs](../../../../public/images/nitro-docs/open-telemetry/logs-0.webp)
+![API Logs](../../../../public/images/nitro-docs/open-telemetry/logs-0.webp)
 Each API in Nitro features a **Logs** tab, providing a centralized interface for viewing and managing logs associated with your API.
 This unified log view offers insights into your system’s activities, enabling you to monitor and troubleshoot in real-time.
 
@@ -34,9 +34,9 @@ Log retention in Nitro is configured as follows:
 # Connect your service
 
 All the logging is done on a per API basis.
-An api represents one of your deployments.
-To monitor you services you need to create an API in Nitro.
-The api needs to be from type "Api Service" or "Api Gateway".
+An API represents one of your deployments.
+To monitor your services you need to create an API in Nitro.
+The API needs to be of type "API Service" or "API Gateway".
 
 To install the Nitro services, run the following commands in your project's root directory:
 

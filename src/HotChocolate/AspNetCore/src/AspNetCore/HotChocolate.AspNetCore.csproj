@@ -41,20 +41,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Remove="Resources\**\*" />
-    <EmbeddedResource Include="Resources\**\*" />
-    <EmbeddedResource Update="Properties\AspNetCoreResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>AspNetCoreResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-    <Compile Update="Properties\AspNetCoreResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>AspNetCoreResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)..\MSBuild\HotChocolate.AspNetCore.props" Pack="true" PackagePath="build/HotChocolate.AspNetCore.props" Visible="false" />
     <None Include="$(MSBuildThisFileDirectory)..\MSBuild\HotChocolate.AspNetCore.targets" Pack="true" PackagePath="build/HotChocolate.AspNetCore.targets" Visible="false" />
   </ItemGroup>

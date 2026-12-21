@@ -7,7 +7,7 @@ namespace Mocha.Transport.AzureServiceBus;
 /// Extension methods that surface the Azure Service Bus SDK delivery context from the active
 /// <see cref="IMessageContext"/>. Handlers running on the Azure Service Bus transport reach the
 /// raw SDK event-args here for native broker primitives (dead-lettering, abandon with property
-/// modifications, session id, session state, etc.).
+/// modifications, session ID, session state, etc.).
 /// </summary>
 internal static class AzureServiceBusContextExtensions
 {

@@ -3,16 +3,16 @@ using HotChocolate.Types.Relay;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// <c>.ID()</c> marks a field or parameter as a Global Unique Id.
+/// <c>.ID()</c> marks a field or parameter as a Global Unique ID.
 /// The type of the target is rewritten to <c>ID</c> and a middleware is registered that,
 /// automatically combines the value of fields annotated as ID with another value to form a
 /// global identifier.
 /// </summary>
 /// <remarks>
-/// Per default, this additional value is the name of the type the Id belongs to.
+/// Per default, this additional value is the name of the type the ID belongs to.
 /// Since type names are unique within a schema, this ensures that we are returning a unique
-/// Id within the schema. If our GraphQL server serves multiple schemas, the schema name
-/// is also included in this combined Id. The resulting Id is then Base64 encoded to make
+/// ID within the schema. If our GraphQL server serves multiple schemas, the schema name
+/// is also included in this combined ID. The resulting ID is then Base64 encoded to make
 /// it opaque.
 /// </remarks>
 /// <example>
@@ -61,7 +61,7 @@ public static class RelayIdFieldExtensions
     /// <inheritdoc cref="RelayIdFieldExtensions"/>
     /// <param name="descriptor">the descriptor</param>
     /// <param name="typeName">
-    /// Sets the <see cref="IDAttribute.TypeName">type name</see> of the relay id
+    /// Sets the <see cref="IDAttribute.TypeName">type name</see> of the relay ID
     /// </param>
     public static IInputFieldDescriptor ID(
         this IInputFieldDescriptor descriptor,
@@ -84,7 +84,7 @@ public static class RelayIdFieldExtensions
     /// <inheritdoc cref="RelayIdFieldExtensions"/>
     /// <param name="descriptor">the descriptor</param>
     /// <param name="typeName">
-    /// Sets the <see cref="IDAttribute.TypeName">type name</see> of the relay id
+    /// Sets the <see cref="IDAttribute.TypeName">type name</see> of the relay ID
     /// </param>
     public static IArgumentDescriptor ID(
         this IArgumentDescriptor descriptor,
@@ -107,7 +107,7 @@ public static class RelayIdFieldExtensions
     /// <inheritdoc cref="RelayIdFieldExtensions"/>
     /// <param name="descriptor">the descriptor</param>
     /// <param name="typeName">
-    /// Sets the <see cref="IDAttribute.TypeName">type name</see> of the relay id
+    /// Sets the <see cref="IDAttribute.TypeName">type name</see> of the relay ID
     /// </param>
     public static IObjectFieldDescriptor ID(
         this IObjectFieldDescriptor descriptor,

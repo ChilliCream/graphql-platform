@@ -1,7 +1,7 @@
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// The fusion schema options.
+/// The Fusion schema options.
 /// </summary>
 public interface IFusionSchemaOptions
 {

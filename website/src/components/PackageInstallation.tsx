@@ -6,16 +6,11 @@ import { Link } from "@/src/design-system/Link";
 
 type Props = {
   packageName?: string;
-  packagename?: string;
   external?: boolean;
 };
 
-export function PackageInstallation({
-  packageName,
-  packagename,
-  external,
-}: Props) {
-  const name = packageName ?? packagename ?? "";
+export function PackageInstallation({ packageName, external }: Props) {
+  const name = packageName ?? "";
 
   return (
     <>

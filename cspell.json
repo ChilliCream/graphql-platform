@@ -2,7 +2,24 @@
   "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
   "version": "0.2",
   "language": "en",
-  "dictionaries": ["csharp", "custom"],
+  "dictionaries": [
+    "bash",
+    "csharp",
+    "css",
+    "custom",
+    "docker",
+    "dotnet",
+    "fonts",
+    "fullstack",
+    "git",
+    "html",
+    "k8s",
+    "node",
+    "npm",
+    "powershell",
+    "sql",
+    "typescript"
+  ],
   "words": ["unkeyed"],
   "dictionaryDefinitions": [
     {
@@ -15,13 +32,37 @@
     "*.Designer.cs",
     "*.DotSettings*",
     "*.drawio",
+    "**/*.order",
+    "**/*.patch",
+    "**/.gitignore",
+    "**/benchmarks/k6/**/deep-recursion.js",
+    "**/benchmarks/k6/**/no-recursion.js",
+    "**/BenchmarkSubgraphData.cs",
     "**/bin/",
+    "**/dist/",
+    "**/eShop.Reviews/ReviewRepository.cs",
+    "**/Generated/",
     "**/obj/",
-    "packages.lock.json"
+    "package-lock.json",
+    "packages.lock.json",
+    "src/HotChocolate/AspNetCore/benchmarks/k6/Catalog.API/Migrations/catalog.json",
+    "src/Nitro/Common/src/ChilliCream.Nitro.Client/schema.graphql"
   ],
   "ignoreRegExpList": [
     "featuredVideoId:(.*)", // video hash
     "youtubeId:(.*)", // video hash
-    "videoId=\"(.*)\"" // video hash
+    "videoId=\"(.*)\"", // video hash
+    "/\\b0x[0-9a-fA-F]+[uUlL]*\\b/g", // hex literals with a type suffix
+    // spell-checker:ignore hjkmnp
+    "/\\b[0-9][0-9a-hjkmnp-tv-z]{25}\\b/g", // ULIDs
+    "/\\\\u[0-9a-fA-F]{4}/g", // \u escapes
+    "/\\w+&apos;\\w+/g", // JSX apostrophe entity
+    "/%3C\\/?[a-z]+/gi" // URL-encoded SVG tags in data URIs
+  ],
+  "overrides": [
+    {
+      "filename": ["**/*.stories.tsx"],
+      "dictionaries": ["lorem-ipsum"]
+    }
   ]
 }

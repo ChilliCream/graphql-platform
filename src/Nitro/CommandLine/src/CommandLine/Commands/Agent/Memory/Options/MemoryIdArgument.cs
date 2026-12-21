@@ -8,7 +8,7 @@ internal sealed class MemoryIdArgument : Argument<string>
     {
         Description = "The memory ID";
 
-        // Rejects anything that is not a well-formed id.
+        // Rejects anything that is not a well-formed ID.
         Validators.Add(result =>
         {
             var id = result.GetValue(this);

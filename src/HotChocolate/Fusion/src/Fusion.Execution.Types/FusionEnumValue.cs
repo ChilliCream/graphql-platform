@@ -10,7 +10,7 @@ using HotChocolate.Utilities;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Represents a value of a GraphQL enum type in a fusion schema.
+/// Represents a value of a GraphQL enum type in a Fusion schema.
 /// </summary>
 public sealed class FusionEnumValue : IEnumValue, IInaccessibleProvider
 {

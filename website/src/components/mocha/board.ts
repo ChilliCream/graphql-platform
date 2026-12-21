@@ -34,8 +34,8 @@ const PART_MARGIN = 10;
 const PAD_LEN = 3.5;
 const COURT_GAP = 3;
 const CAN_R = 4.5;
-const DECAP_MIN = 2;
-const DECAP_MAX = 4;
+const DECOUPLING_CAPACITOR_MIN = 2;
+const DECOUPLING_CAPACITOR_MAX = 4;
 const NET_NODE_IC_MAX = 520;
 const NET_IC_MIN = 150;
 const NET_IC_MAX = 450;
@@ -143,7 +143,7 @@ export interface Board {
   readonly footprints: Footprint[];
   readonly passives: Passive[];
   readonly cans: Can[];
-  readonly testpoints: Point[];
+  readonly testPoints: Point[];
   readonly courtyards: Courtyard[];
   readonly silks: Silk[];
   readonly fiducials: Point[];
@@ -163,7 +163,7 @@ export interface RingFlash {
   life: number;
 }
 
-const DIR_VECS: readonly Point[] = [
+const DIRECTION_VECTORS: readonly Point[] = [
   { x: 1, y: 0 },
   { x: 1, y: 1 },
   { x: 0, y: 1 },
@@ -255,14 +255,14 @@ function walk(
   const pts: Point[] = [start];
   let { x, y } = start;
   let d = dir;
-  const segs = 2 + Math.floor(rand() * 3);
-  for (let s = 0; s < segs; s++) {
+  const segmentCount = 2 + Math.floor(rand() * 3);
+  for (let s = 0; s < segmentCount; s++) {
     const diag = d % 2 === 1;
     const cells = diag
       ? 1 + Math.floor(rand() * 2)
       : 2 + Math.floor(rand() * 4);
-    const nx = x + DIR_VECS[d].x * cells * GRID;
-    const ny = y + DIR_VECS[d].y * cells * GRID;
+    const nx = x + DIRECTION_VECTORS[d].x * cells * GRID;
+    const ny = y + DIRECTION_VECTORS[d].y * cells * GRID;
     if (nx < GRID || nx > w - GRID || ny < GRID || ny > h - GRID) {
       break;
     }
@@ -327,14 +327,14 @@ function offsetPolyline(pts: Point[], o: number): Point[] {
   if (pts.length < 2) {
     return pts.map((p) => ({ x: p.x, y: p.y }));
   }
-  const segs: OffsetSeg[] = [];
+  const segments: OffsetSeg[] = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const dx = pts[i + 1].x - pts[i].x;
     const dy = pts[i + 1].y - pts[i].y;
     const l = Math.hypot(dx, dy) || 1;
     const ux = dx / l;
     const uy = dy / l;
-    segs.push({
+    segments.push({
       ax: pts[i].x - uy * o,
       ay: pts[i].y + ux * o,
       bx: pts[i + 1].x - uy * o,
@@ -343,10 +343,10 @@ function offsetPolyline(pts: Point[], o: number): Point[] {
       dy: uy,
     });
   }
-  const out: Point[] = [{ x: segs[0].ax, y: segs[0].ay }];
-  for (let i = 1; i < segs.length; i++) {
-    const p = segs[i - 1];
-    const q = segs[i];
+  const out: Point[] = [{ x: segments[0].ax, y: segments[0].ay }];
+  for (let i = 1; i < segments.length; i++) {
+    const p = segments[i - 1];
+    const q = segments[i];
     const cross = p.dx * q.dy - p.dy * q.dx;
     if (Math.abs(cross) < 1e-6) {
       out.push({ x: p.bx, y: p.by });
@@ -355,21 +355,24 @@ function offsetPolyline(pts: Point[], o: number): Point[] {
     const t = ((q.ax - p.ax) * q.dy - (q.ay - p.ay) * q.dx) / cross;
     out.push({ x: p.ax + p.dx * t, y: p.ay + p.dy * t });
   }
-  out.push({ x: segs[segs.length - 1].bx, y: segs[segs.length - 1].by });
+  out.push({
+    x: segments[segments.length - 1].bx,
+    y: segments[segments.length - 1].by,
+  });
   return out;
 }
 
 function busPath(
   a: Point,
-  adir: Point,
+  aDirection: Point,
   aStub: number,
   b: Point,
-  bdir: Point,
+  bDirection: Point,
   bStub: number,
   midT: number,
 ): Point[] {
-  const a2 = { x: a.x + adir.x * aStub, y: a.y + adir.y * aStub };
-  const b2 = { x: b.x + bdir.x * bStub, y: b.y + bdir.y * bStub };
+  const a2 = { x: a.x + aDirection.x * aStub, y: a.y + aDirection.y * aStub };
+  const b2 = { x: b.x + bDirection.x * bStub, y: b.y + bDirection.y * bStub };
   const dx = b2.x - a2.x;
   const dy = b2.y - a2.y;
   const adx = Math.abs(dx);
@@ -462,10 +465,10 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
   };
 
   const CELL = GRID / 2;
-  const gcols = Math.max(1, Math.ceil(w / CELL));
-  const grows = Math.max(1, Math.ceil(h / CELL));
-  const occTop = new Uint8Array(gcols * grows);
-  const occInner = new Uint8Array(gcols * grows);
+  const gridColumns = Math.max(1, Math.ceil(w / CELL));
+  const gridRows = Math.max(1, Math.ceil(h / CELL));
+  const occTop = new Uint8Array(gridColumns * gridRows);
+  const occInner = new Uint8Array(gridColumns * gridRows);
   const exemptPts: Point[] = [...nodes];
   const EXEMPT_R2 = (GRID * 1.5) ** 2;
   const exemptAt = (x: number, y: number) => {
@@ -502,8 +505,8 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
         for (let dx = -1; dx <= 1; dx++) {
           const gx = cx + dx;
           const gy = cy + dy;
-          if (gx >= 0 && gy >= 0 && gx < gcols && gy < grows) {
-            grid[gy * gcols + gx] = 1;
+          if (gx >= 0 && gy >= 0 && gx < gridColumns && gy < gridRows) {
+            grid[gy * gridColumns + gx] = 1;
           }
         }
       }
@@ -515,23 +518,23 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
       if (hit || exemptAt(x, y)) {
         return;
       }
-      const gx = Math.min(gcols - 1, Math.max(0, Math.floor(x / CELL)));
-      const gy = Math.min(grows - 1, Math.max(0, Math.floor(y / CELL)));
-      if (grid[gy * gcols + gx]) {
+      const gx = Math.min(gridColumns - 1, Math.max(0, Math.floor(x / CELL)));
+      const gy = Math.min(gridRows - 1, Math.max(0, Math.floor(y / CELL)));
+      if (grid[gy * gridColumns + gx]) {
         hit = true;
       }
     });
     return hit;
   };
-  const occFurn = new Uint8Array(gcols * grows);
+  const occFurn = new Uint8Array(gridColumns * gridRows);
   const stampRect = (r: Rect, grid: Uint8Array) => {
     const x0 = Math.max(0, Math.floor(r.x / CELL));
     const y0 = Math.max(0, Math.floor(r.y / CELL));
-    const x1 = Math.min(gcols - 1, Math.floor((r.x + r.w) / CELL));
-    const y1 = Math.min(grows - 1, Math.floor((r.y + r.h) / CELL));
+    const x1 = Math.min(gridColumns - 1, Math.floor((r.x + r.w) / CELL));
+    const y1 = Math.min(gridRows - 1, Math.floor((r.y + r.h) / CELL));
     for (let gy = y0; gy <= y1; gy++) {
       for (let gx = x0; gx <= x1; gx++) {
-        grid[gy * gcols + gx] = 1;
+        grid[gy * gridColumns + gx] = 1;
       }
     }
   };
@@ -565,9 +568,12 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
           if (exemptAt(x, y)) {
             continue;
           }
-          const gx = Math.min(gcols - 1, Math.max(0, Math.floor(x / CELL)));
-          const gy = Math.min(grows - 1, Math.max(0, Math.floor(y / CELL)));
-          if (occTop[gy * gcols + gx] || occFurn[gy * gcols + gx]) {
+          const gx = Math.min(
+            gridColumns - 1,
+            Math.max(0, Math.floor(x / CELL)),
+          );
+          const gy = Math.min(gridRows - 1, Math.max(0, Math.floor(y / CELL)));
+          if (occTop[gy * gridColumns + gx] || occFurn[gy * gridColumns + gx]) {
             return true;
           }
         }
@@ -620,9 +626,12 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
     a.y < b.y + b.h + m &&
     a.y + a.h + m > b.y;
   const copperAt = (x: number, y: number) => {
-    const gx = Math.min(gcols - 1, Math.max(0, Math.floor(x / CELL)));
-    const gy = Math.min(grows - 1, Math.max(0, Math.floor(y / CELL)));
-    return occTop[gy * gcols + gx] === 1 || occInner[gy * gcols + gx] === 1;
+    const gx = Math.min(gridColumns - 1, Math.max(0, Math.floor(x / CELL)));
+    const gy = Math.min(gridRows - 1, Math.max(0, Math.floor(y / CELL)));
+    return (
+      occTop[gy * gridColumns + gx] === 1 ||
+      occInner[gy * gridColumns + gx] === 1
+    );
   };
   const rectOnCopper = (r: Rect) => {
     const xs = Math.max(1, Math.ceil(r.w / (CELL / 2)));
@@ -679,16 +688,16 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
   const footCourts: Rect[] = [];
   const passives: Passive[] = [];
   const cans: Can[] = [];
-  const testpoints: Point[] = [];
+  const testPoints: Point[] = [];
   const courtyards: Courtyard[] = [];
   const silks: Silk[] = [];
   const leftovers: Rect[] = [];
-  const mcols = Math.max(1, Math.round(w / MAJOR_CELL));
-  const mrows = Math.max(1, Math.round(h / MAJOR_CELL));
-  const cw = w / mcols;
-  const ch = h / mrows;
-  for (let cy = 0; cy < mrows; cy++) {
-    for (let cx = 0; cx < mcols; cx++) {
+  const majorColumns = Math.max(1, Math.round(w / MAJOR_CELL));
+  const majorRows = Math.max(1, Math.round(h / MAJOR_CELL));
+  const cw = w / majorColumns;
+  const ch = h / majorRows;
+  for (let cy = 0; cy < majorRows; cy++) {
+    for (let cx = 0; cx < majorColumns; cx++) {
       const cell: Rect = { x: cx * cw, y: cy * ch, w: cw, h: ch };
       if (rand() >= MAJOR_PROB) {
         leftovers.push(cell);
@@ -889,7 +898,7 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
           continue;
         }
         let a = src.pt;
-        let adir = src.dir ?? { x: 1, y: 0 };
+        let aDirection = src.dir ?? { x: 1, y: 0 };
         let srcPads: Pad[] | null = null;
         if (src.foot) {
           const s0 = sideToward(src.foot, bRef);
@@ -908,10 +917,10 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
             x: (srcPads[0].x + srcPads[n - 1].x) / 2,
             y: (srcPads[0].y + srcPads[n - 1].y) / 2,
           };
-          adir = { x: s.nx, y: s.ny };
+          aDirection = { x: s.nx, y: s.ny };
         }
         let b = dst.pt;
-        let bdir = dst.dir ?? { x: 1, y: 0 };
+        let bDirection = dst.dir ?? { x: 1, y: 0 };
         let dstPads: Pad[] | null = null;
         if (dst.foot) {
           const s0 = sideToward(dst.foot, aRef);
@@ -930,7 +939,7 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
             x: (dstPads[0].x + dstPads[n - 1].x) / 2,
             y: (dstPads[0].y + dstPads[n - 1].y) / 2,
           };
-          bdir = { x: s.nx, y: s.ny };
+          bDirection = { x: s.nx, y: s.ny };
         }
         const halfLane = ((n - 1) / 2) * BUS_LANE_PITCH;
         const half = halfLane + BUS_CLEAR;
@@ -942,7 +951,15 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
           : BUS_STUB_MIN + rand() * (BUS_STUB_MAX - BUS_STUB_MIN);
         const midTs = [0.32 + rand() * 0.36, 0.15, 0.85, 0.55];
         for (const midT of midTs) {
-          const center = busPath(a, adir, aStub, b, bdir, bStub, midT);
+          const center = busPath(
+            a,
+            aDirection,
+            aStub,
+            b,
+            bDirection,
+            bStub,
+            midT,
+          );
           if (center.length < 2 || busBlocked(center, half)) {
             continue;
           }
@@ -988,8 +1005,8 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
               }
             }
           };
-          fanout(srcPads, adir, true);
-          fanout(dstPads, bdir, false);
+          fanout(srcPads, aDirection, true);
+          fanout(dstPads, bDirection, false);
           for (const line of laneLines) {
             const t = traceFrom(dedupPath(line), -1, false);
             traces.push(t);
@@ -1087,7 +1104,11 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
     const horiz = foot.w >= foot.h;
     const side = rand() < 0.5 ? -1 : 1;
     const off = 22 + rand() * 4;
-    const want = DECAP_MIN + Math.floor(rand() * (DECAP_MAX - DECAP_MIN + 1));
+    const want =
+      DECOUPLING_CAPACITOR_MIN +
+      Math.floor(
+        rand() * (DECOUPLING_CAPACITOR_MAX - DECOUPLING_CAPACITOR_MIN + 1),
+      );
     const row = (foot.pads ?? []).filter((p) =>
       horiz ? p.ny === side : p.nx === side,
     );
@@ -1193,7 +1214,7 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
       if (rejected(r)) {
         continue;
       }
-      testpoints.push({ x, y });
+      testPoints.push({ x, y });
       furniture.push(r);
       stampRect(r, occFurn);
       break;
@@ -1328,7 +1349,7 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
   for (const can of cans) {
     placeSilkNear(`C${cIdx++}`, canCourt(can.x, can.y));
   }
-  for (const tp of testpoints) {
+  for (const tp of testPoints) {
     placeSilkNear(`TP${tpIdx++}`, { x: tp.x - 4.5, y: tp.y - 4.5, w: 9, h: 9 });
   }
 
@@ -1352,14 +1373,14 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
       let grew = true;
       while (grew) {
         grew = false;
-        const cands: Rect[] = [
+        const candidates: Rect[] = [
           { x: r.x, y: r.y, w: r.w + GRID, h: r.h },
           { x: r.x - GRID, y: r.y, w: r.w + GRID, h: r.h },
           { x: r.x, y: r.y, w: r.w, h: r.h + GRID },
           { x: r.x, y: r.y - GRID, w: r.w, h: r.h + GRID },
         ];
-        for (let j = 0; j < cands.length; j++) {
-          const c = cands[(step + j) % cands.length];
+        for (let j = 0; j < candidates.length; j++) {
+          const c = candidates[(step + j) % candidates.length];
           if (
             c.w <= GRID * POUR_MAX_SPAN &&
             c.h <= GRID * POUR_MAX_SPAN &&
@@ -1399,7 +1420,7 @@ export function generateBoard(nodes: Point[], w: number, h: number): Board {
     footprints,
     passives,
     cans,
-    testpoints,
+    testPoints,
     courtyards,
     silks,
     fiducials,
@@ -1558,7 +1579,7 @@ export function paintBoard(
     g.stroke();
   }
 
-  for (const tp of board.testpoints) {
+  for (const tp of board.testPoints) {
     g.fillStyle = VIA_COLOR;
     g.beginPath();
     g.arc(tp.x, tp.y, 3, 0, Math.PI * 2);

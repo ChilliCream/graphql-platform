@@ -410,7 +410,7 @@ internal sealed class MemoryStore(
     }
 
     /// <summary>
-    /// Returns records for the supplied ids in input order, omitting missing records.
+    /// Returns records for the supplied IDs in input order, omitting missing records.
     /// Empty input returns an empty result.
     /// </summary>
     private static async Task<IReadOnlyList<MemoryRecord>> LoadCuratedAsync(
@@ -442,7 +442,7 @@ internal sealed class MemoryStore(
     }
 
     /// <summary>
-    /// Returns journal entries for the supplied ids, omitting missing entries.
+    /// Returns journal entries for the supplied IDs, omitting missing entries.
     /// Empty input returns an empty result.
     /// </summary>
     private static async Task<IReadOnlyList<MemoryJournalEntry>> LoadJournalAsync(

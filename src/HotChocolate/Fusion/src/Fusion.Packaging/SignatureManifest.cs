@@ -29,7 +29,7 @@ public record SignatureManifest
     /// <summary>
     /// Gets or sets the dictionary of file paths to their computed hashes.
     /// The key is the file path within the archive, and the value is the hash
-    /// in the format "algorithm:hexvalue" (e.g., "sha256:abc123...").
+    /// in the format "algorithm:hex-digest" (e.g., "sha256:abc123...").
     /// Used to verify that files have not been modified since signing.
     /// </summary>
     public required ImmutableDictionary<string, string> Files { get; init; }

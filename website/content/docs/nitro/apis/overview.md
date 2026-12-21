@@ -29,7 +29,7 @@ Incorporates all features of an API Collection and adds the capability to regist
 ## API Gateway
 
 ![Image](../../../../public/images/nitro-docs/apis/apis-4.webp)
-Encompasses all the features of the API Service, along with the ability to publish and manage fusion configuration. Additionally, it supports distributed telemetry for comprehensive monitoring of your Gateway.
+Encompasses all the features of the API Service, along with the ability to publish and manage Fusion configuration. Additionally, it supports distributed telemetry for comprehensive monitoring of your Gateway.
 
 # Creating an API
 

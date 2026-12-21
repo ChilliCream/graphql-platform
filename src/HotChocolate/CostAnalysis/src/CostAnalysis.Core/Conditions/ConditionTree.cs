@@ -57,12 +57,12 @@ internal sealed class ConditionTree
     }
 
     /// <summary>
-    /// Gets the id of the boundary's root node.
+    /// Gets the ID of the boundary's root node.
     /// </summary>
     public int RootNodeId { get; }
 
     /// <summary>
-    /// Gets every node in this tree, indexed by its id.
+    /// Gets every node in this tree, indexed by its ID.
     /// </summary>
     public IReadOnlyList<ConditionTreeNode> Nodes { get; }
 

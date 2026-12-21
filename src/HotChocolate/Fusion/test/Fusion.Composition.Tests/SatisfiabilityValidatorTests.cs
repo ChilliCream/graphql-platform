@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion;
 public sealed class SatisfiabilityValidatorTests
 {
     // Tests from the specification.
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-Validate-Satisfiability
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-Validate-Satisfiability
 
     [Fact]
     public void ExtendingATypeWithNoLookup()
@@ -2474,7 +2474,7 @@ public sealed class SatisfiabilityValidatorTests
                 type Query {
                     cheapestProduct: Product
                     # Federation supplies an implicit reference resolver for the @key;
-                    # the composite schemas spec has no implicit resolution, so the
+                    # the GraphQL Federation spec has no implicit resolution, so the
                     # equivalent entry point is declared explicitly.
                     productById(id: ID!): Product @lookup @inaccessible # Added
                 }

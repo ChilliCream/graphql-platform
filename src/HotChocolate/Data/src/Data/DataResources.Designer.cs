@@ -45,12 +45,6 @@ namespace HotChocolate.Data {
             }
         }
         
-        internal static string FilterField_FilterField_TypeUnknown {
-            get {
-                return ResourceManager.GetString("FilterField_FilterField_TypeUnknown", resourceCulture);
-            }
-        }
-        
         internal static string FilterConventionDescriptor_MustInheritFromFilterInputType {
             get {
                 return ResourceManager.GetString("FilterConventionDescriptor_MustInheritFromFilterInputType", resourceCulture);
@@ -75,18 +69,6 @@ namespace HotChocolate.Data {
             }
         }
         
-        internal static string FilterConvention_UnknownType {
-            get {
-                return ResourceManager.GetString("FilterConvention_UnknownType", resourceCulture);
-            }
-        }
-        
-        internal static string FilterInputTypeDescriptor_Operation_OnlyMethods {
-            get {
-                return ResourceManager.GetString("FilterInputTypeDescriptor_Operation_OnlyMethods", resourceCulture);
-            }
-        }
-        
         internal static string FilterInputTypeDescriptor_Field_OnlyProperties {
             get {
                 return ResourceManager.GetString("FilterInputTypeDescriptor_Field_OnlyProperties", resourceCulture);
@@ -96,12 +78,6 @@ namespace HotChocolate.Data {
         internal static string FilterObjectFieldDescriptorExtensions_UseFiltering_CannotHandleType {
             get {
                 return ResourceManager.GetString("FilterObjectFieldDescriptorExtensions_UseFiltering_CannotHandleType", resourceCulture);
-            }
-        }
-        
-        internal static string SortField_SortField_TypeUnknown {
-            get {
-                return ResourceManager.GetString("SortField_SortField_TypeUnknown", resourceCulture);
             }
         }
         
@@ -132,12 +108,6 @@ namespace HotChocolate.Data {
         internal static string SortProvider_NoConfigurationSpecified {
             get {
                 return ResourceManager.GetString("SortProvider_NoConfigurationSpecified", resourceCulture);
-            }
-        }
-        
-        internal static string SortConvention_UnknownType {
-            get {
-                return ResourceManager.GetString("SortConvention_UnknownType", resourceCulture);
             }
         }
         
@@ -348,12 +318,6 @@ namespace HotChocolate.Data {
         internal static string SortProvider_UnableToCreateOperationHandler {
             get {
                 return ResourceManager.GetString("SortProvider_UnableToCreateOperationHandler", resourceCulture);
-            }
-        }
-        
-        internal static string SortEnumValue_ValueIsNull {
-            get {
-                return ResourceManager.GetString("SortEnumValue_ValueIsNull", resourceCulture);
             }
         }
         
@@ -618,12 +582,6 @@ namespace HotChocolate.Data {
         internal static string SelectionContext_NoTypeForAbstractFieldProvided {
             get {
                 return ResourceManager.GetString("SelectionContext_NoTypeForAbstractFieldProvided", resourceCulture);
-            }
-        }
-        
-        internal static string NameHelpers_UppercaseFirstLetter {
-            get {
-                return ResourceManager.GetString("NameHelpers_UppercaseFirstLetter", resourceCulture);
             }
         }
         

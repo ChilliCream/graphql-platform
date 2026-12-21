@@ -226,7 +226,7 @@ function makeGraphQLRequest() {
 
         if (!isValid && __ENV.PRINT_ONCE) {
           printOnce(
-            "response_strcuture",
+            "response_structure",
             `‼️ Got invalid structure, here's a sample:`,
             res.body
           );

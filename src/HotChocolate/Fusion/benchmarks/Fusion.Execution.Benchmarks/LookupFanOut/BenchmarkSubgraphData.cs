@@ -44,7 +44,7 @@ internal static class BenchmarkSubgraphData
         ["5"] = ("TV", 1299, 1000, true)
     };
 
-    // ReviewRepository.GetByUserId of the benchmark subgraph ignores the user id.
+    // ReviewRepository.GetByUserId of the benchmark subgraph ignores the user ID.
     private static readonly string[] s_userReviews = ["1", "2"];
 
     public static byte[] CreateResponse(DocumentNode document, JsonElement variables)

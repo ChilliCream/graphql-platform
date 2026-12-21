@@ -273,7 +273,7 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
         return DispatchAsync(context);
     }
 
-    // TODO complete lifecyle
+    // TODO complete lifecycle
     private void AssertUninitialized()
     {
         Debug.Assert(!IsInitialized, "The endpoint must be uninitialized.");

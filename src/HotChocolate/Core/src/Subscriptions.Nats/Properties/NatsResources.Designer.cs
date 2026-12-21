@@ -45,18 +45,6 @@ namespace HotChocolate.Subscriptions.Nats {
             }
         }
         
-        internal static string NatsPubSubExtensions_AddNatsSubscriptions_PrefixInvalid {
-            get {
-                return ResourceManager.GetString("NatsPubSubExtensions_AddNatsSubscriptions_PrefixInvalid", resourceCulture);
-            }
-        }
-        
-        internal static string NatsPubSub_NatsPubSub_PrefixCannotBeNull {
-            get {
-                return ResourceManager.GetString("NatsPubSub_NatsPubSub_PrefixCannotBeNull", resourceCulture);
-            }
-        }
-        
         internal static string Session_Dispose_UnsubscribedFromNats {
             get {
                 return ResourceManager.GetString("Session_Dispose_UnsubscribedFromNats", resourceCulture);

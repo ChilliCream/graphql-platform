@@ -6,7 +6,7 @@ using HotChocolate.Types;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Represents a GraphQL directive in a fusion schema.
+/// Represents a GraphQL directive in a Fusion schema.
 /// </summary>
 public sealed class FusionDirective : IDirective
 {

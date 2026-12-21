@@ -111,7 +111,7 @@ nitro api-key list --output json | jq '.'
 - **Purpose**: Designed for application-level authentication, such as telemetry reporting from your GraphQL server.
 - **Scope**: Tied to a specific API and workspace.
 - **Creation**: Generated using the `nitro api-key create` command.
-- **Usage**: Best for telemetry, fusion, client registry, or other application-level tasks where you need to authenticate a specific API.
+- **Usage**: Best for telemetry, Fusion, client registry, or other application-level tasks where you need to authenticate a specific API.
 
 **Personal Access Tokens (PATs)**
 

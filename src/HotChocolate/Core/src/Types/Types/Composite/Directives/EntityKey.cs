@@ -12,7 +12,7 @@ namespace HotChocolate.Types.Composite;
 /// directive @key(fields: FieldSelectionSet!) repeatable on OBJECT | INTERFACE
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--key"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--key"/>
 /// </para>
 /// </summary>
 [DirectiveType(

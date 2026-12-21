@@ -102,7 +102,7 @@ Enter
 Wait+Screen@30s /State: ● Online/
 Wait+Screen@30s /Role: planner/
 Wait+Screen@30s /Harness: claude-code 2\.4\.1/
-Wait+Screen@30s /Session id: e2e-online-session/
+Wait+Screen@30s /Session ID: e2e-online-session/
 
 # The cursor starts on Mail's own "show more" row (nora has no mail at
 # all, so that row is the first selectable one). j moves it past the

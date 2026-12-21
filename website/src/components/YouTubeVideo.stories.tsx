@@ -25,12 +25,12 @@ export const Default: Story = {
 export const WithPlayLabel: Story = {
   args: {
     videoId: "qrh97hToWpM",
-    playlabel: "Play introduction video",
+    playLabel: "Play introduction video",
   },
 };
 
 /**
- * An invalid id renders the broken-media fallback instead of a player.
+ * An invalid ID renders the broken-media fallback instead of a player.
  */
 export const Broken: Story = {
   args: {

@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// argument is given as a non-string type (e.g., <c>Boolean</c>, <c>Int</c>, <c>Array</c>), the
 /// schema fails to compose because it cannot interpret a valid selection set.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Provides-Invalid-Fields-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Provides-Invalid-Fields-Type">
 /// Specification
 /// </seealso>
 internal sealed class ProvidesInvalidFieldsTypeRule : IEventHandler<OutputFieldEvent>

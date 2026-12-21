@@ -85,14 +85,5 @@ namespace HotChocolate.Data.Properties {
                 return ResourceManager.GetString("EfQueryableCursorPagingHandler_SourceNotSupported", resourceCulture);
             }
         }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to A DbContext of type &apos;{0}&apos; could not be retrieved from the &apos;LocalContextData&apos;. Most likely the &apos;UseDbContext&lt;{0}&gt;()&apos; middleware is missing..
-        /// </summary>
-        internal static string ResolverContext_DbContext_MissingFromLocalState {
-            get {
-                return ResourceManager.GetString("ResolverContext_DbContext_MissingFromLocalState", resourceCulture);
-            }
-        }
     }
 }

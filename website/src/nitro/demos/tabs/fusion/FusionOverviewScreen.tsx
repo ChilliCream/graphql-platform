@@ -3,7 +3,7 @@ import { Stage } from "../../../primitives/reel/Stage";
 import { AppFrame } from "../../../primitives/reel/AppFrame";
 import { Cursor } from "../../../primitives/reel/Cursor";
 import { GatewayChrome } from "../../../primitives/reel/GatewayChrome";
-import { TABREEL_CANVAS } from "../../../primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "../../../primitives/reel/TabReel";
 import { PanelTile } from "../../../primitives/PanelTile";
 import { token } from "../../../lib/tokens";
 import { ease } from "../../../lib/motion";
@@ -14,8 +14,8 @@ import {
   IconChevronDown,
 } from "../../../primitives/icons";
 
-const W = TABREEL_CANVAS.w;
-const H = TABREEL_CANVAS.h;
+const W = TAB_REEL_CANVAS.w;
+const H = TAB_REEL_CANVAS.h;
 
 interface Subgraph {
   name: string;
@@ -298,7 +298,7 @@ function TopologyTile() {
         >
           <defs>
             <pattern
-              id="topo-dots"
+              id="topology-dots"
               width="22"
               height="22"
               patternUnits="userSpaceOnUse"
@@ -312,7 +312,7 @@ function TopologyTile() {
               />
             </pattern>
           </defs>
-          <rect x="0" y="0" width={VW} height={VH} fill="url(#topo-dots)" />
+          <rect x="0" y="0" width={VW} height={VH} fill="url(#topology-dots)" />
           <path
             d={`M ${clientX + 34} ${clientY} C ${(clientX + cx) / 2} ${clientY}, ${(clientX + cx) / 2} ${cy}, ${cx - 44} ${cy}`}
             fill="none"

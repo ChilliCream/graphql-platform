@@ -101,7 +101,7 @@ internal sealed record PlanNode
 #endif
 
     /// <summary>
-    /// Depth lookup for operation step ids.
+    /// Depth lookup for operation step IDs.
     /// </summary>
     public ImmutableDictionary<int, int> OperationStepDepths { get; init; }
 #if NET10_0_OR_GREATER

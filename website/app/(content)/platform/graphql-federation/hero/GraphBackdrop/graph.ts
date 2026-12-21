@@ -8,7 +8,7 @@
 // reinforced, not faked, by a density field over world position that
 // governs each point's spacing (sampleWorldNodes/densityClear): the two
 // are tied to the same focal axis, so a node's depth and its personal
-// spacing always agree. Edges are k-nearest-neighbour in 3D plus an MST
+// spacing always agree. Edges are k-nearest-neighbor in 3D plus an MST
 // bridge for any leftover component (the connectivity fix), and locally
 // dimmed -- alpha only, never the whole scene -- inside the copy block so
 // on-glyph contrast holds; the paragraph block and the button row each get
@@ -371,7 +371,7 @@ function sampleWorldNodes(
   const acceptedX: number[] = [];
   const acceptedY: number[] = [];
   // Cell size must be at least the largest clearance any point can carry,
-  // so the 3x3 neighbourhood around a candidate always contains every
+  // so the 3x3 neighborhood around a candidate always contains every
   // accepted point its own required distance could reach.
   const gridCellSize = nearScreenRadius;
   const grid = new SpatialGrid(gridCellSize);
@@ -622,7 +622,7 @@ function pickHubs(
     })
     // The nearest candidates first (smallest world z = largest projected
     // scale), so a hub is genuinely the nearest point the camera sees in
-    // its neighbourhood, never a point moved to the front after the fact.
+    // its neighborhood, never a point moved to the front after the fact.
     .sort((a, b) => a.p.world.z - b.p.world.z);
 
   // A separation strict enough to spread hubs out nicely can still leave
@@ -691,7 +691,7 @@ interface RawEdge {
 }
 
 /**
- * k-nearest-neighbour edges by 3D distance (the edge fix's first half),
+ * k-nearest-neighbor edges by 3D distance (the edge fix's first half),
  * each capped at EDGE_LEN_CAP once projected to screen space. Any
  * remaining separate components are then joined by an MST over the
  * component graph -- repeatedly adding the globally cheapest 3D edge that
@@ -867,7 +867,7 @@ function buildEdges(
   }
 
   // Degree floor: attach the nearest still-eligible, capped-length
-  // neighbour to any node left under 2 -- but only a target that isn't
+  // neighbor to any node left under 2 -- but only a target that isn't
   // already at the degree cap itself, so fixing one node's floor can never
   // push another node over DEGREE_MAX.
   for (let i = 0; i < n; i++) {
@@ -976,7 +976,7 @@ export function buildGraph(
     const avgT = (nearT[e.a] + nearT[e.b]) / 2;
     // Near edges: alpha rises toward 0.82 and width toward 2.3px as avgT
     // climbs past 0.5 -- tuned so the near band clears the "lines clearly
-    // visible" luminance floor through its own slate-with-cyan-tint colour
+    // visible" luminance floor through its own slate-with-cyan-tint color
     // (paint.ts), never by mixing toward white.
     let alpha =
       avgT > 0.5 ? 0.48 + (avgT - 0.5) * 2 * 0.34 : 0.18 + avgT * 2 * 0.12;

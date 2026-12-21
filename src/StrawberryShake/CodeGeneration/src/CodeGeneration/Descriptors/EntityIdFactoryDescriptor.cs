@@ -1,7 +1,7 @@
 namespace StrawberryShake.CodeGeneration.Descriptors;
 
 /// <summary>
-/// Represents the code descriptor of the entity id factor.
+/// Represents the code descriptor of the entity ID factor.
 /// </summary>
 public sealed class EntityIdFactoryDescriptor : ICodeDescriptor
 {
@@ -9,7 +9,7 @@ public sealed class EntityIdFactoryDescriptor : ICodeDescriptor
     /// Creates a new instance of <see cref="EntityIdFactoryDescriptor"/>.
     /// </summary>
     /// <param name="name">
-    /// The class name of the entity id factory.
+    /// The class name of the entity ID factory.
     /// </param>
     /// <param name="entities">
     /// The entity descriptors.
@@ -29,7 +29,7 @@ public sealed class EntityIdFactoryDescriptor : ICodeDescriptor
     }
 
     /// <summary>
-    /// Gets the class name of the entity id factory.
+    /// Gets the class name of the entity ID factory.
     /// </summary>
     public string Name { get; }
 

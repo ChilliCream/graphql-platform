@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// specifications, even if the underlying implementations differ across schemas.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-SpecifiedBy-URL-Mismatch">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-SpecifiedBy-URL-Mismatch">
 /// Specification
 /// </seealso>
 internal sealed class SpecifiedByUrlMismatchRule : IEventHandler<ScalarTypeGroupEvent>

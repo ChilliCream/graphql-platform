@@ -45,18 +45,6 @@ namespace HotChocolate.Validation.Properties {
             }
         }
         
-        internal static string ServiceCollectionExtensions_Schema_Name_Is_Mandatory {
-            get {
-                return ResourceManager.GetString("ServiceCollectionExtensions_Schema_Name_Is_Mandatory", resourceCulture);
-            }
-        }
-        
-        internal static string DefaultDocumentValidatorFactory_Schema_Name_Is_Mandatory {
-            get {
-                return ResourceManager.GetString("DefaultDocumentValidatorFactory_Schema_Name_Is_Mandatory", resourceCulture);
-            }
-        }
-        
         internal static string DocumentValidatorContext_Context_Invalid_State {
             get {
                 return ResourceManager.GetString("DocumentValidatorContext_Context_Invalid_State", resourceCulture);

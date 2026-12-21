@@ -69,7 +69,7 @@ interface Layout {
   readonly startLabel: Label;
   readonly panels: readonly Box[];
   /** Rail segments into each state, as [from, to]. */
-  readonly segs: readonly (readonly [Pt, Pt])[];
+  readonly segments: readonly (readonly [Pt, Pt])[];
   readonly msgLabels: readonly Label[];
   readonly final: Label;
   readonly store: Box;
@@ -97,7 +97,7 @@ function wideLayout(lw: number): Layout {
     w: storeW,
     h: STORE_H,
   };
-  const segs = [
+  const segments = [
     [
       { x: start.x + 6, y: railY },
       { x: sub.x, y: railY },
@@ -113,8 +113,8 @@ function wideLayout(lw: number): Layout {
     start,
     startLabel: { x: start.x, y: railY + 28, anchor: "middle" },
     panels: [sub, acc],
-    segs,
-    msgLabels: segs.map(([a, b]) => ({
+    segments,
+    msgLabels: segments.map(([a, b]) => ({
       x: (a.x + b.x) / 2,
       y: railY - 12,
       anchor: "middle",
@@ -143,7 +143,7 @@ function narrowLayout(lw: number): Layout {
     w: Math.min(storeW, lw - pad - (pad + panelW + 12)),
     h: STORE_H,
   };
-  const segs = [
+  const segments = [
     [
       { x: cx, y: start.y + 6 },
       { x: cx, y: sub.y },
@@ -159,8 +159,8 @@ function narrowLayout(lw: number): Layout {
     start,
     startLabel: { x: cx + 14, y: start.y + 4, anchor: "start" },
     panels: [sub, acc],
-    segs,
-    msgLabels: segs.map(([a, b]) => ({
+    segments,
+    msgLabels: segments.map(([a, b]) => ({
       x: cx + 14,
       y: (a.y + b.y) / 2 + 4,
       anchor: "start",
@@ -244,12 +244,12 @@ export function OrderSagaVisual() {
         // The message token rides the rail into the next state.
         const seg = t < SEG2[0] ? 0 : 1;
         const span = seg === 0 ? SEG1 : SEG2;
-        const [a, b] = L.segs[seg];
+        const [a, b] = L.segments[seg];
         const u = easeInOutCubic(ramp(t, span[0], span[1]));
         const x = a.x + u * (b.x - a.x);
         const y = a.y + u * (b.y - a.y);
-        setAttr("tok", "opacity", window01(t, span[0], span[1]));
-        for (const k of ["tokcore", "tokglow"]) {
+        setAttr("token", "opacity", window01(t, span[0], span[1]));
+        for (const k of ["token-core", "token-glow"]) {
           setAttr(k, "cx", x);
           setAttr(k, "cy", y);
         }
@@ -344,8 +344,8 @@ export function OrderSagaVisual() {
       />
       <circle
         ref={set(`ring${i}`)}
-        cx={L.segs[i][1].x}
-        cy={L.segs[i][1].y}
+        cx={L.segments[i][1].x}
+        cy={L.segments[i][1].y}
         r={4}
         fill="none"
         stroke={color}
@@ -413,7 +413,7 @@ export function OrderSagaVisual() {
             fill="url(#order-saga-grid)"
           />
 
-          {L.segs.map(([a, b]) => (
+          {L.segments.map(([a, b]) => (
             <path
               key={`${a.x} ${a.y}`}
               d={`M${a.x} ${a.y} L${b.x} ${b.y}`}
@@ -525,15 +525,15 @@ export function OrderSagaVisual() {
           </g>
           {L.note ? label(L.note, STORE_NOTE, LABEL_DIM) : null}
 
-          <g ref={set("tok")} opacity={0}>
+          <g ref={set("token")} opacity={0}>
             <circle
-              ref={set("tokglow")}
+              ref={set("token-glow")}
               r={6}
               fill={CORAL}
               opacity={0.25}
               filter="url(#order-saga-soft)"
             />
-            <circle ref={set("tokcore")} r={2.8} fill={CORAL} />
+            <circle ref={set("token-core")} r={2.8} fill={CORAL} />
           </g>
         </svg>
       </div>

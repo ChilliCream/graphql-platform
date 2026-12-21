@@ -67,14 +67,5 @@ namespace HotChocolate.Types.Properties {
                 return ResourceManager.GetString("UploadType_Description", resourceCulture);
             }
         }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The GraphQL upload scalar is only valid to use as an input type..
-        /// </summary>
-        internal static string UploadType_TrySerialize_NotSupported {
-            get {
-                return ResourceManager.GetString("UploadType_TrySerialize_NotSupported", resourceCulture);
-            }
-        }
     }
 }
