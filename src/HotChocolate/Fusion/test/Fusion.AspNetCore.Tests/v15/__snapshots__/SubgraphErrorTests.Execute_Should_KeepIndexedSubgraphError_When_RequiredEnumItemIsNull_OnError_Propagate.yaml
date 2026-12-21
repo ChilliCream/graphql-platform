@@ -92,7 +92,7 @@ operationPlan:
       hash: 800a9290f9177764a2f760f556fe6f4f
       shortHash: 800a9290
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

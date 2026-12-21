@@ -194,6 +194,10 @@ internal static class PlannerCostEstimator
         var minimumCost = backlogCost.MinimumCost + EstimateMinimumCost(workItem);
         var minimumOperationCount = backlogCost.MinimumOperationCount
             + CountRequiredOperations(workItem, lookupBounds);
+        var isBoundLookup = IsBoundLookup(workItem);
+        var boundLookupCount = backlogCost.BoundLookupCount + (isBoundLookup ? 1 : 0);
+        var dependentBoundLookupCount = backlogCost.DependentBoundLookupCount
+            + (isBoundLookup && !workItem.Dependents.IsEmpty ? 1 : 0);
         var maxProjectedDepth = backlogCost.MaxProjectedDepth;
         var projectedOpsPerLevel = backlogCost.ProjectedOpsPerLevel;
 
@@ -208,7 +212,13 @@ internal static class PlannerCostEstimator
             }
         }
 
-        return new BacklogCost(minimumCost, minimumOperationCount, maxProjectedDepth, projectedOpsPerLevel);
+        return new BacklogCost(
+            minimumCost,
+            minimumOperationCount,
+            maxProjectedDepth,
+            projectedOpsPerLevel,
+            boundLookupCount,
+            dependentBoundLookupCount);
     }
 
     /// <summary>
@@ -222,6 +232,10 @@ internal static class PlannerCostEstimator
         var minimumCost = Math.Max(0.0, backlogCost.MinimumCost - EstimateMinimumCost(workItem));
         var minimumOperationCount = backlogCost.MinimumOperationCount
             - CountRequiredOperations(workItem, lookupBounds);
+        var isBoundLookup = IsBoundLookup(workItem);
+        var boundLookupCount = backlogCost.BoundLookupCount - (isBoundLookup ? 1 : 0);
+        var dependentBoundLookupCount = backlogCost.DependentBoundLookupCount
+            - (isBoundLookup && !workItem.Dependents.IsEmpty ? 1 : 0);
         var maxProjectedDepth = backlogCost.MaxProjectedDepth;
         var projectedOpsPerLevel = backlogCost.ProjectedOpsPerLevel;
 
@@ -243,15 +257,27 @@ internal static class PlannerCostEstimator
             }
         }
 
-        return new BacklogCost(minimumCost, minimumOperationCount, maxProjectedDepth, projectedOpsPerLevel);
+        return new BacklogCost(
+            minimumCost,
+            minimumOperationCount,
+            maxProjectedDepth,
+            projectedOpsPerLevel,
+            boundLookupCount,
+            dependentBoundLookupCount);
     }
+
+    private static bool IsBoundLookup(WorkItem workItem)
+        => workItem is OperationWorkItem { Kind: OperationWorkItemKind.Lookup, Lookup: not null }
+            or FieldRequirementWorkItem { Lookup: not null };
 
     private static int CountRequiredOperations(WorkItem workItem, LookupOperationBoundCache? lookupBounds)
         => workItem switch
         {
-            OperationWorkItem { Kind: OperationWorkItemKind.Lookup } wi
-                => lookupBounds?.GetMinimumOperationCount(wi.SelectionSet) ?? 1,
-            OperationWorkItem or NodeFieldWorkItem or NodeLookupWorkItem => 1,
+            OperationWorkItem { Kind: OperationWorkItemKind.Lookup } wi when !wi.Dependents.IsEmpty
+                => 0,
+            OperationWorkItem { Kind: OperationWorkItemKind.Lookup or OperationWorkItemKind.Root } wi
+                => lookupBounds?.GetMinimumOperationCount(wi.SelectionSet, includeNested: wi.Dependents.IsEmpty) ?? 1,
+            NodeFieldWorkItem or NodeLookupWorkItem => 1,
             _ => 0
         };
 
@@ -268,16 +294,74 @@ internal static class PlannerCostEstimator
             return double.NegativeInfinity;
         }
 
-        var pendingOperations = node.Backlog.Cost.MinimumOperationCount;
-        // A lookup can become a root fetch, so only the first level is guaranteed.
-        var depth = pendingOperations > 0 ? Math.Max(node.MaxDepth, 1) : node.MaxDepth;
-        // Existing operations can move to deeper levels and relieve excess fan-out.
-        var excessFanout = options.UseDependencyDepth ? 0 : node.ExcessFanout;
+        var backlogCost = node.Backlog.Cost;
+        var pendingOperations = backlogCost.MinimumOperationCount;
+        var depth = node.MaxDepth;
 
-        // Use the same arithmetic as PathCost to preserve equal-cost ties.
-        return (depth * options.DepthWeight)
-            + ((node.OperationStepCount + pendingOperations) * options.OperationWeight)
-            + (excessFanout * options.ExcessFanoutWeight);
+        if (pendingOperations > 0)
+        {
+            depth = Math.Max(depth, 1);
+        }
+
+        if (backlogCost.BoundLookupCount > 0)
+        {
+            depth = Math.Max(depth, 2);
+        }
+
+        if (backlogCost.DependentBoundLookupCount > 0)
+        {
+            depth = Math.Max(depth, 3);
+        }
+
+        var totalOperations = node.OperationStepCount + pendingOperations;
+        var operationCost = totalOperations * options.OperationWeight;
+
+        if (!options.UseDependencyDepth)
+        {
+            return (depth * options.DepthWeight)
+                + operationCost
+                + (node.ExcessFanout * options.ExcessFanoutWeight);
+        }
+
+        var threshold = options.FanoutPenaltyThreshold;
+        var bestDepthAndFanoutCost = ComputeDepthAndFanoutCost(depth, totalOperations, threshold, options);
+
+        if (threshold > 0 && totalOperations > depth * threshold)
+        {
+            var extraDepth = depth + 1;
+
+            while (true)
+            {
+                var candidateCost = ComputeDepthAndFanoutCost(extraDepth, totalOperations, threshold, options);
+
+                if (candidateCost < bestDepthAndFanoutCost)
+                {
+                    bestDepthAndFanoutCost = candidateCost;
+                }
+
+                if (totalOperations <= extraDepth * threshold)
+                {
+                    break;
+                }
+
+                extraDepth++;
+            }
+        }
+
+        return bestDepthAndFanoutCost + operationCost;
+    }
+
+    private static double ComputeDepthAndFanoutCost(
+        int depth,
+        int totalOperations,
+        int threshold,
+        OperationPlannerOptions options)
+    {
+        var excessFanout = threshold > 0
+            ? Math.Max(0, totalOperations - (depth * threshold))
+            : totalOperations;
+
+        return (depth * options.DepthWeight) + (excessFanout * options.ExcessFanoutWeight);
     }
 
     private static double EstimateMinimumCost(WorkItem workItem)

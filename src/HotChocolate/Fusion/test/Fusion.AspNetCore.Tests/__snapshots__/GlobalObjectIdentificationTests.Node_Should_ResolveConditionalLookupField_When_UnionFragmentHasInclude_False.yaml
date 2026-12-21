@@ -132,7 +132,7 @@ operationPlan:
       hash: bee05c5dceebe964911699e0bff15437
       shortHash: bee05c5d
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Node

@@ -192,7 +192,7 @@ operationPlan:
       hash: 474fbd5433d9692c31cb4a27248b49a2
       shortHash: 474fbd54
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Node

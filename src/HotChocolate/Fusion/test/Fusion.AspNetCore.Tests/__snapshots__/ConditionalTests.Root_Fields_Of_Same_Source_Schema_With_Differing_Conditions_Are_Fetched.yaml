@@ -61,7 +61,7 @@ operationPlan:
       hash: fa4aa4b6d801840073f6253112147541
       shortHash: fa4aa4b6
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

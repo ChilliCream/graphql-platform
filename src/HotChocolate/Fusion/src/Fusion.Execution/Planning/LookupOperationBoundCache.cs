@@ -7,54 +7,51 @@ namespace HotChocolate.Fusion.Planning;
 
 internal sealed class LookupOperationBoundCache(FusionSchemaDefinition schema)
 {
-    private readonly ConditionalWeakTable<SelectionSet, StrongBox<int>> _counts = [];
-    private bool? _hasProvides;
+    private readonly ConditionalWeakTable<SelectionSet, StrongBox<int>> _shallowCounts = [];
+    private readonly ConditionalWeakTable<SelectionSet, StrongBox<int>> _nestedCounts = [];
 
-    public int GetMinimumOperationCount(SelectionSet selectionSet)
+    public int GetMinimumOperationCount(SelectionSet selectionSet, bool includeNested)
     {
-        if (selectionSet.Selections.Count < 2 || selectionSet.Type is not FusionObjectTypeDefinition)
+        if (selectionSet.Type is not FusionObjectTypeDefinition)
         {
             return 1;
         }
 
-        return _counts.GetValue(selectionSet, ComputeMinimumOperationCount).Value;
-    }
-
-    private StrongBox<int> ComputeMinimumOperationCount(SelectionSet selectionSet)
-    {
-        // A lookup through an ancestor can get fields from its @provides scope.
-        _hasProvides ??= schema.Types.AsEnumerable(allowInaccessibleFields: true)
-            .OfType<FusionComplexTypeDefinition>()
-            .SelectMany(type => type.Fields.AsEnumerable(allowInaccessibleFields: true))
-            .Any(field => field.Sources.Members.Any(source => source.Provides is not null));
-
-        if (_hasProvides.Value)
+        if (!includeNested && selectionSet.Selections.Count < 2)
         {
-            return new StrongBox<int>(1);
+            return 1;
         }
 
+        if (includeNested)
+        {
+            return _nestedCounts.GetValue(selectionSet, ComputeNestedMinimumOperationCount).Value;
+        }
+
+        return _shallowCounts.GetValue(selectionSet, ComputeShallowMinimumOperationCount).Value;
+    }
+
+    private StrongBox<int> ComputeShallowMinimumOperationCount(SelectionSet selectionSet)
+        => new(ComputeMinimumOperationCount(selectionSet, includeNested: false));
+
+    private StrongBox<int> ComputeNestedMinimumOperationCount(SelectionSet selectionSet)
+        => new(ComputeMinimumOperationCount(selectionSet, includeNested: true));
+
+    private int ComputeMinimumOperationCount(SelectionSet selectionSet, bool includeNested)
+    {
         var type = (FusionObjectTypeDefinition)selectionSet.Type;
-        var forcedSchemas = new HashSet<string>(StringComparer.Ordinal);
+        var resolutions = new List<FieldResolutionInfo>(selectionSet.Selections.Count);
+        CollectResolutions(type, selectionSet.Selections, includeNested, resolutions);
+
+        if (resolutions.Count < 2)
+        {
+            return 1;
+        }
+
         var fieldsPerSchema = new Dictionary<string, int>(StringComparer.Ordinal);
-        var fieldCount = 0;
         var maxCover = 0;
 
-        foreach (var selection in selectionSet.Selections)
+        foreach (var resolution in resolutions)
         {
-            if (selection is not FieldNode field
-                || field.Name.Value.Equals(IntrospectionFieldNames.TypeName, StringComparison.Ordinal)
-                || !schema.TryGetFieldResolution(type, field.Name.Value, out var resolution)
-                || resolution.Schemas.IsEmpty)
-            {
-                continue;
-            }
-
-            fieldCount++;
-            if (resolution.Schemas.Length == 1)
-            {
-                forcedSchemas.Add(resolution.Schemas[0]);
-            }
-
             foreach (var schemaName in resolution.Schemas)
             {
                 var covered = fieldsPerSchema.GetValueOrDefault(schemaName) + 1;
@@ -63,7 +60,117 @@ internal sealed class LookupOperationBoundCache(FusionSchemaDefinition schema)
             }
         }
 
-        var setCoverBound = maxCover == 0 ? 1 : 1 + ((fieldCount - 1) / maxCover);
-        return new StrongBox<int>(Math.Max(forcedSchemas.Count, setCoverBound));
+        var usedSchemas = new HashSet<string>(StringComparer.Ordinal);
+        var packingBound = 0;
+
+        foreach (var resolution in resolutions)
+        {
+            if (resolution.Schemas.Length == 1 && usedSchemas.Add(resolution.Schemas[0]))
+            {
+                packingBound++;
+            }
+        }
+
+        foreach (var resolution in resolutions)
+        {
+            if (resolution.Schemas.Length == 2
+                && !usedSchemas.Contains(resolution.Schemas[0])
+                && !usedSchemas.Contains(resolution.Schemas[1]))
+            {
+                usedSchemas.Add(resolution.Schemas[0]);
+                usedSchemas.Add(resolution.Schemas[1]);
+                packingBound++;
+            }
+        }
+
+        foreach (var resolution in resolutions)
+        {
+            if (resolution.Schemas.Length < 3)
+            {
+                continue;
+            }
+
+            var disjoint = true;
+
+            foreach (var schemaName in resolution.Schemas)
+            {
+                if (usedSchemas.Contains(schemaName))
+                {
+                    disjoint = false;
+                    break;
+                }
+            }
+
+            if (disjoint)
+            {
+                foreach (var schemaName in resolution.Schemas)
+                {
+                    usedSchemas.Add(schemaName);
+                }
+
+                packingBound++;
+            }
+        }
+
+        var setCoverBound = maxCover == 0 ? 1 : 1 + ((resolutions.Count - 1) / maxCover);
+        return Math.Max(1, Math.Max(packingBound, setCoverBound));
+    }
+
+    private void CollectResolutions(
+        FusionObjectTypeDefinition type,
+        IReadOnlyList<ISelectionNode> selections,
+        bool includeNested,
+        List<FieldResolutionInfo> resolutions)
+    {
+        foreach (var selection in selections)
+        {
+            switch (selection)
+            {
+                case FieldNode field:
+                    var fieldName = field.Name.Value;
+
+                    if (fieldName.Equals(IntrospectionFieldNames.TypeName, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (fieldName.Equals("node", StringComparison.Ordinal)
+                        && ReferenceEquals(type, schema.QueryType))
+                    {
+                        continue;
+                    }
+
+                    if (schema.IsFieldProvided(type, fieldName))
+                    {
+                        continue;
+                    }
+
+                    if (schema.TryGetFieldResolution(type, fieldName, out var resolution)
+                        && !resolution.Schemas.IsEmpty)
+                    {
+                        resolutions.Add(resolution);
+                    }
+
+                    if (includeNested
+                        && field.SelectionSet is { } childSelectionSet
+                        && type.Fields.TryGetField(fieldName, allowInaccessibleFields: true, out var fieldDef)
+                        && fieldDef.Type.AsTypeDefinition() is FusionObjectTypeDefinition childType)
+                    {
+                        CollectResolutions(childType, childSelectionSet.Selections, includeNested: true, resolutions);
+                    }
+
+                    break;
+
+                case InlineFragmentNode { Directives.Count: 0 } fragment:
+                    if (fragment.TypeCondition is not { } typeCondition
+                        || typeCondition.Name.Value.Equals(type.Name, StringComparison.Ordinal)
+                        || type.Implements.ContainsName(typeCondition.Name.Value))
+                    {
+                        CollectResolutions(type, fragment.SelectionSet.Selections, includeNested, resolutions);
+                    }
+
+                    break;
+            }
+        }
     }
 }

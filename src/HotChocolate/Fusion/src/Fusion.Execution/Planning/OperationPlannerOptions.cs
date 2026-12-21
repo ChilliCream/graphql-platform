@@ -17,7 +17,7 @@ public sealed class OperationPlannerOptions
             ExpectMutableOptions();
             field = value;
         }
-    }
+    } = true;
 
     internal bool ReduceLookupOrder
     {
@@ -27,7 +27,7 @@ public sealed class OperationPlannerOptions
             ExpectMutableOptions();
             field = value;
         }
-    }
+    } = true;
 
     internal bool UseExactPruneBound
     {
@@ -37,7 +37,7 @@ public sealed class OperationPlannerOptions
             ExpectMutableOptions();
             field = value;
         }
-    }
+    } = true;
 
     internal bool DeduplicateStates
     {
@@ -47,7 +47,7 @@ public sealed class OperationPlannerOptions
             ExpectMutableOptions();
             field = value;
         }
-    }
+    } = true;
 
     internal bool PruneOnPathCostOnly
     {

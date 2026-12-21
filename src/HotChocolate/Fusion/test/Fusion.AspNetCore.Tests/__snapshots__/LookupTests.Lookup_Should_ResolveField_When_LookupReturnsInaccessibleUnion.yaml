@@ -112,7 +112,7 @@ operationPlan:
       hash: 4eb26c736fb109f9c717b3ad99e9ca65
       shortHash: 4eb26c73
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

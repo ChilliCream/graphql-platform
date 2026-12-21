@@ -278,7 +278,7 @@ operationPlan:
       hash: e46e034a61084490859d3bc0946c71a4
       shortHash: e46e034a
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

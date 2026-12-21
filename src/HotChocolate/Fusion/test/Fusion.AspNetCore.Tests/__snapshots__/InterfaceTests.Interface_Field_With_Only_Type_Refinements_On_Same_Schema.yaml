@@ -99,7 +99,7 @@ operationPlan:
       hash: 4d0b2677a554c6d9271f010797cf70ee
       shortHash: 4d0b2677
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

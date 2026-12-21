@@ -264,7 +264,7 @@ operationPlan:
       hash: 9ac68903a738a3e1bc071ea54b0f9c5e
       shortHash: 9ac68903
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

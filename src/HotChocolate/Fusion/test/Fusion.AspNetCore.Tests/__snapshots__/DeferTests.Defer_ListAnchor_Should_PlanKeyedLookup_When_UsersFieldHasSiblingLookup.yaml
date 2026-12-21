@@ -204,7 +204,7 @@ operationPlan:
       hash: ffeee14c444e77d0dd957d6a13459bf0
       shortHash: ffeee14c
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

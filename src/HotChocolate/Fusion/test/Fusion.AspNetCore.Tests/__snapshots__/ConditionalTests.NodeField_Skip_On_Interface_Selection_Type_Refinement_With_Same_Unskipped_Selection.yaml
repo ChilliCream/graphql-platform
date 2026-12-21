@@ -150,7 +150,7 @@ operationPlan:
       hash: ff22954e3944e63f559392b468b03876
       shortHash: ff22954e
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Node

@@ -97,7 +97,7 @@ operationPlan:
       hash: 71ca1710a53b2666bb427a166d6f7ee0
       shortHash: 71ca1710
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

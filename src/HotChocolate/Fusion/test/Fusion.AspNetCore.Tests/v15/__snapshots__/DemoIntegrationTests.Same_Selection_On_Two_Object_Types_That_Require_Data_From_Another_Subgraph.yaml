@@ -179,7 +179,7 @@ operationPlan:
       hash: e2224f1b985fbda85e8bf7b9b94be074
       shortHash: e2224f1b
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

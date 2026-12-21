@@ -162,7 +162,7 @@ operationPlan:
       hash: 39311c2ef84caa365dbb7528f3c0948e
       shortHash: 39311c2e
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

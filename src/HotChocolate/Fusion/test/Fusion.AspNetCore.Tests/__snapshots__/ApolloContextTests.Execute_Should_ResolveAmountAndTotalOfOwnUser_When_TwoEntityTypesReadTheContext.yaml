@@ -445,7 +445,7 @@ operationPlan:
       hash: 8a79de875609b37fcd60b49fc71b6b12
       shortHash: 8a79de87
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

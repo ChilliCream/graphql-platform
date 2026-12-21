@@ -100,8 +100,8 @@ operationPlan:
       id: 7963466da102bb0bb53f94a0de8f2f1e
       hash: 6b55933be7e98bbac39be61645618631
       shortHash: 6b55933b
-  searchSpace: 2
-  expandedNodes: 2
+  searchSpace: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

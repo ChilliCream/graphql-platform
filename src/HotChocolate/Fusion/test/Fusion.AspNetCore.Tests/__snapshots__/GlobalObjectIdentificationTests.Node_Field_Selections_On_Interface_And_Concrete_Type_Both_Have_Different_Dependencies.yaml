@@ -257,7 +257,7 @@ operationPlan:
       hash: f7a0a31d1db29f17823b689486c82f42
       shortHash: f7a0a31d
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Node

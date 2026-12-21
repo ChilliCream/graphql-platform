@@ -45,7 +45,7 @@ operationPlan:
       hash: 60827aef95828f171f928a28d1065777
       shortHash: 60827aef
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

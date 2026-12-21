@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 18, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -319,6 +319,10 @@ public sealed partial class OperationPlanner
                     searchSpace = eventStreamPlan.SearchSpace;
                     expandedNodes = eventStreamPlan.ExpandedNodes;
                     stepCount = eventStreamPlan.StepCount;
+                }
+                else if (node.Backlog.Peek() is OperationWorkItem { Kind: OperationWorkItemKind.Root } rootWorkItem)
+                {
+                    possiblePlans.EnqueueRootPlanNodes(node, rootWorkItem);
                 }
                 else
                 {
@@ -845,13 +849,21 @@ public sealed partial class OperationPlanner
     {
         if (rightSurvivingStepCount < 0)
         {
-            rightSurvivingStepCount = CountSurvivingOperationSteps(right.Steps);
+            rightSurvivingStepCount = CountSurvivingOperationSteps(right.Steps, right.Options.MergePolicy);
         }
 
-        var survivingStepComparison = CountSurvivingOperationSteps(left.Steps).CompareTo(rightSurvivingStepCount);
+        var survivingStepComparison = CountSurvivingOperationSteps(left.Steps, left.Options.MergePolicy)
+            .CompareTo(rightSurvivingStepCount);
         if (survivingStepComparison != 0)
         {
             return survivingStepComparison;
+        }
+
+        var repeatedLookupComparison = CountRepeatedLookups(left.Steps)
+            .CompareTo(CountRepeatedLookups(right.Steps));
+        if (repeatedLookupComparison != 0)
+        {
+            return repeatedLookupComparison;
         }
 
         var stepCountComparison = left.OperationStepCount.CompareTo(right.OperationStepCount);
@@ -1143,6 +1155,11 @@ public sealed partial class OperationPlanner
         Backlog backlog,
         PlanQueue possiblePlans)
     {
+        if (!workItem.Dependents.IsEmpty && workItem.SourceSchemaNodePolicy is null)
+        {
+            EnqueueLeftoverInlinedIntoExistingSteps(workItem, current, backlog, possiblePlans);
+        }
+
         var depthUpdates = CreateDependencyDepthUpdates(current);
         current = InlineLookupRequirements(
             workItem.SelectionSet,
@@ -1173,10 +1190,16 @@ public sealed partial class OperationPlanner
         // If requirement inlining leaves the identical selection unresolved, this direct
         // branch made no progress. The parent-path alternatives were enqueued separately.
         if (unresolvedRequirements is not null
-            && PlanQueue.IsSelfCyclicLookup(workItem, lookup)
-            && SyntaxComparer.BySyntax.Equals(
-                unresolvedRequirements,
-                workItem.SelectionSet.Node))
+            && ((PlanQueue.IsSelfCyclicLookup(workItem, lookup)
+                    && SyntaxComparer.BySyntax.Equals(
+                        unresolvedRequirements,
+                        workItem.SelectionSet.Node))
+                || (!workItem.Dependents.IsEmpty
+                    && HasCyclicLookupInDependents(
+                        current.Steps,
+                        workItem,
+                        current.SchemaName,
+                        lookup))))
         {
             return;
         }
@@ -1188,6 +1211,169 @@ public sealed partial class OperationPlanner
             current.Backlog,
             possiblePlans,
             depthUpdates);
+    }
+
+    private static bool HasCyclicLookupInDependents(
+        ImmutableList<PlanStep> steps,
+        OperationWorkItem workItem,
+        string schemaName,
+        Lookup lookup)
+    {
+        var isSelfCyclic = PlanQueue.IsSelfCyclicLookup(workItem, lookup);
+        var target = workItem.SelectionSet.Path;
+        var visited = new HashSet<int>();
+        var pending = new Stack<int>();
+
+        foreach (var dependentId in workItem.Dependents)
+        {
+            if (visited.Add(dependentId))
+            {
+                pending.Push(dependentId);
+            }
+        }
+
+        while (pending.TryPop(out var stepId))
+        {
+            if (steps.ById(stepId) is not OperationPlanStep step)
+            {
+                continue;
+            }
+
+            if (ReferenceEquals(step.Lookup, lookup)
+                && string.Equals(step.SchemaName, schemaName, StringComparison.Ordinal)
+                && step.Target.Equals(target))
+            {
+                if (isSelfCyclic
+                    || (step.Definition.SelectionSet.Selections is [FieldNode { SelectionSet: { } existingBody }]
+                        && SyntaxComparer.BySyntax.Equals(existingBody, workItem.SelectionSet.Node)))
+                {
+                    return true;
+                }
+            }
+
+            foreach (var nextDependentId in step.Dependents)
+            {
+                if (visited.Add(nextDependentId))
+                {
+                    pending.Push(nextDependentId);
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private void EnqueueLeftoverInlinedIntoExistingSteps(
+        OperationWorkItem workItem,
+        PlanNode current,
+        Backlog backlog,
+        PlanQueue possiblePlans)
+    {
+        var selectionSet = workItem.SelectionSet;
+
+        foreach (var (step, stepIndex, schemaName) in current.GetCandidateSteps(selectionSet.Id))
+        {
+            if (!string.Equals(schemaName, current.SchemaName, StringComparison.Ordinal)
+                || step.Lookup is null
+                || PlanQueue.IsSelfCyclicLookup(workItem, step.Lookup)
+                || step.EventStreamPlan is not null
+                || step.RootSelectionSetId != selectionSet.Id
+                || !step.Target.Equals(selectionSet.Path)
+                || !ConditionsEqual(step.Conditions, workItem.Conditions)
+                || IsOrDependsOnAny(step, workItem.Dependents, current.Steps))
+            {
+                continue;
+            }
+
+            var depthUpdates = CreateDependencyDepthUpdates(current);
+
+            if (ContainsSelectionsAtPath(
+                step.Definition.SelectionSet,
+                step.Source,
+                selectionSet.Node))
+            {
+                var updatedStep = step with
+                {
+                    Dependents = step.Dependents.Union(workItem.Dependents)
+                };
+                var steps = current.Steps.SetItem(stepIndex, updatedStep);
+                var remainingCost = PlannerCostEstimator.EstimateRemainingCost(
+                    current.Options,
+                    current.MaxDepth,
+                    current.OpsPerLevel,
+                    backlog.Cost);
+
+                var next = current with
+                {
+                    Backlog = backlog,
+                    RemainingCost = remainingCost,
+                    Steps = steps
+                };
+
+                EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, updatedStep);
+                continue;
+            }
+
+            var index = current.SelectionSetIndex.ToBuilder();
+            var input = CreateLookupKeyPartitionerInput(
+                step,
+                selectionSet,
+                index,
+                sourceSchemaNodePolicy: null);
+            var (resolvable, unresolvable, fieldsWithRequirements, _) = _partitioner.Partition(input);
+
+            if (resolvable is not { Selections.Count: > 0 }
+                || !unresolvable.IsEmpty
+                || !fieldsWithRequirements.IsEmpty
+                || !AreAllLeafFields(resolvable))
+            {
+                continue;
+            }
+
+            var operation = InlineSelections(
+                step.Definition,
+                index,
+                selectionSet.Type,
+                index.GetId(resolvable),
+                resolvable);
+
+            var inlinedStep = step with
+            {
+                Definition = operation,
+                SelectionSets = SelectionSetIndexer.CreateIdSet(operation.SelectionSet, index),
+                Dependents = step.Dependents.Union(workItem.Dependents)
+            };
+
+            var updatedSteps = current.Steps.SetItem(stepIndex, inlinedStep);
+            var nextRemainingCost = PlannerCostEstimator.EstimateRemainingCost(
+                current.Options,
+                current.MaxDepth,
+                current.OpsPerLevel,
+                backlog.Cost);
+
+            var inlinedNode = current with
+            {
+                SelectionSetIndex = index,
+                Backlog = backlog,
+                RemainingCost = nextRemainingCost,
+                Steps = updatedSteps
+            };
+
+            EnqueueWithDependencyDepths(possiblePlans, inlinedNode, depthUpdates, inlinedStep);
+        }
+    }
+
+    private static bool AreAllLeafFields(SelectionSetNode selectionSet)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            if (selection is not FieldNode { SelectionSet: null })
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void PlanSelections(
@@ -1601,7 +1787,7 @@ public sealed partial class OperationPlanner
                 ImmutableHashSet<int>.Empty.Add(lookupStepId),
                 depthUpdates is null
                     ? lookupStepDepth
-                    : GetNewStepDepth(current, lookupStepId, depthUpdates) - 1,
+                    : Math.Max(1, GetNewStepDepth(current, lookupStepId, depthUpdates) - 1),
                 conditions ?? [],
                 sourceSchemaNodePolicy);
         }
@@ -1900,6 +2086,11 @@ public sealed partial class OperationPlanner
                 new SelectionSetNode(
                     [workItem.Selection.Node.WithArguments(arguments).WithSelectionSet(childSelections)]));
 
+        if (childSelections is not null)
+        {
+            EnsureAllSelectionSetsRegistered(operation.SelectionSet, index);
+        }
+
         var requirements = currentStep.Requirements;
 
         for (var i = 0; i < sourceField.Requirements.Arguments.Length; i++)
@@ -1924,7 +2115,14 @@ public sealed partial class OperationPlanner
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
         }
 
-        var updatedStep = currentStep with { Definition = operation, Requirements = requirements };
+        var updatedStep = currentStep with
+        {
+            Definition = operation,
+            SelectionSets = childSelections is not null
+                ? SelectionSetIndexer.CreateIdSet(operation.SelectionSet, index)
+                : currentStep.SelectionSets,
+            Requirements = requirements
+        };
 
         steps = steps.SetById(updatedStep);
         var remainingCost =

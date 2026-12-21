@@ -173,8 +173,8 @@ operationPlan:
       id: 229d44af0c409ccd864b8c4c97a62a47
       hash: a31f6868bbb43c4726864f440816041b
       shortHash: a31f6868
-  searchSpace: 1
-  expandedNodes: 1
+  searchSpace: 2
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Node

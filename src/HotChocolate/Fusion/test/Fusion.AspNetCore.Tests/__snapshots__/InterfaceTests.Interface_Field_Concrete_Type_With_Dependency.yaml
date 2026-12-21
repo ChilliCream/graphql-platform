@@ -126,7 +126,7 @@ operationPlan:
       hash: 4a61c641179c756fb55bfa3dd9de6101
       shortHash: 4a61c641
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

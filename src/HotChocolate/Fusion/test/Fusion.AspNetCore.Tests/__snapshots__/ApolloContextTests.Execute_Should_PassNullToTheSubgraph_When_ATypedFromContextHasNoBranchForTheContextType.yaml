@@ -195,7 +195,7 @@ operationPlan:
       hash: f0181cf34fccd304fa1cb1f57c3cce46
       shortHash: f0181cf3
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

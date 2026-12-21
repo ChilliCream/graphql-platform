@@ -124,7 +124,7 @@ operationPlan:
       hash: e470e03449f5c5ce58bd96634fc2c006
       shortHash: e470e034
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

@@ -247,8 +247,8 @@ operationPlan:
       id: 90a5daadd720b154dcd5b1ea5440171d
       hash: 2deb87e6f5d5d06a553c1cfedc981172
       shortHash: 2deb87e6
-  searchSpace: 3
-  expandedNodes: 3
+  searchSpace: 6
+  expandedNodes: 27
   nodes:
     - id: 1
       type: Operation

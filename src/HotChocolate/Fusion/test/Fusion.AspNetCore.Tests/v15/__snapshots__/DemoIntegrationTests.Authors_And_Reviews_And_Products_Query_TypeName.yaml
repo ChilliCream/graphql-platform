@@ -363,7 +363,7 @@ operationPlan:
       hash: b7ed3f85a97fcef1fd08f2541df6814d
       shortHash: b7ed3f85
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

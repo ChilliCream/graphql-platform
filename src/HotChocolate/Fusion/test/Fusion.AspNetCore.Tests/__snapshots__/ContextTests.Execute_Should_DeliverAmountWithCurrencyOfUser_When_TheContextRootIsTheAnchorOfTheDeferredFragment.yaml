@@ -291,7 +291,7 @@ operationPlan:
       hash: 1eff137b89f52dc4b0a1e1400a98e239
       shortHash: 1eff137b
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

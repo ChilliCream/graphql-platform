@@ -155,7 +155,7 @@ operationPlan:
       hash: 34f250a3d8b0c86f4d576c860b2360cc
       shortHash: 34f250a3
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

@@ -71,7 +71,7 @@ operationPlan:
       hash: a239ceba1052d3ed2dc1551c0438c0c4
       shortHash: a239ceba
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

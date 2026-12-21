@@ -1,4 +1,4 @@
-id: d790596430780947c9171ee4c4e1ac75de6acad3677c73863baf46589ac10b37
+id: 8ad9aa1bd464f7f0a4dab217ec35ba87140feb4621d18b81480004cc70d11e59
 operation:
   - document: |
       {
@@ -19,7 +19,7 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 3
-expandedNodes: 11
+expandedNodes: 12
 nodes:
   - id: 1
     type: Operation
@@ -71,60 +71,59 @@ nodes:
       - id: 1
   - id: 3
     type: Operation
-    schema: c
+    schema: b
     operation:
       name: Op_123456789101112_3
       kind: Query
       document: |
         query Op_123456789101112_3($__fusion_2_id: ID!) {
-          categoryById(id: $__fusion_2_id) {
-            id
-            name
-          }
-        }
-      hash: fb0742a6c02d462bb84cdbbc31d781d5154943176d72e7564b52869e13be499d
-      shortHash: fb0742a6
-      xxHash: 18027441899307239096
-    lookupTypeName: Category
-    resultSelectionSet: >-
-      { id name }
-    source: $.categoryById
-    target: $.productFromD.category
-    requirements:
-      - name: __fusion_2_id
-        type: ID!
-        path: $.productFromD.category
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 4
-  - id: 4
-    type: Operation
-    schema: b
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query Op_123456789101112_4($__fusion_3_id: ID!) {
-          productById(id: $__fusion_3_id) {
+          productById(id: $__fusion_2_id) {
             category {
               id
             }
           }
         }
-      hash: 2c647f606a813a7da78c169f0447044ed79f59dbb594a3024f4480b1a0f3a343
-      shortHash: 2c647f60
-      xxHash: 8608309759539429809
+      hash: 6c3115a198df70fd544a191bfcb0930e7ef637e0f6fa8c4e3296deec017771ec
+      shortHash: 6c3115a1
+      xxHash: 3963667105883197728
     lookupTypeName: Product
     resultSelectionSet: >-
       { category }
     source: $.productById
     target: $.productFromD
     requirements:
-      - name: __fusion_3_id
+      - name: __fusion_2_id
         type: ID!
         path: $.productFromD
         selectionMap: >-
           id
     dependencies:
       - id: 1
+  - id: 4
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_3_id: ID!) {
+          categoryById(id: $__fusion_3_id) {
+            name
+          }
+        }
+      hash: 48f7e357b1f2a428f15cfac3e6d157b0d9169f625d7eb4ebc3ae34bee066bffd
+      shortHash: 48f7e357
+      xxHash: 13653343559053071057
+    lookupTypeName: Category
+    resultSelectionSet: >-
+      { name }
+    source: $.categoryById
+    target: $.productFromD.category
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.productFromD.category
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 3

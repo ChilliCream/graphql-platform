@@ -121,7 +121,7 @@ operationPlan:
       hash: 212bedf21941cc055230edb80daca132
       shortHash: 212bedf2
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

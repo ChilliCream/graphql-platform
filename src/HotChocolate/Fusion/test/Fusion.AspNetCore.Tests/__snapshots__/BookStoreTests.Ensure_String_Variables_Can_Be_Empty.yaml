@@ -169,7 +169,7 @@ operationPlan:
       hash: 577373a9b2c16f480ac5c2645f109b7b
       shortHash: 577373a9
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

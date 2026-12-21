@@ -356,10 +356,12 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Counts the operation steps that remain after <see cref="TransformPlanSteps"/>, using
-    /// <see cref="TryTransformOperationStep"/> and <see cref="RemoveKeyOnlyLookupSteps"/>.
+    /// Counts the operation steps that remain after <see cref="TransformPlanSteps"/> and
+    /// lookup merging.
     /// </summary>
-    private static int CountSurvivingOperationSteps(ImmutableList<PlanStep> planSteps)
+    private static int CountSurvivingOperationSteps(
+        ImmutableList<PlanStep> planSteps,
+        OperationMergePolicy mergePolicy)
     {
         var remaining = ImmutableList.CreateBuilder<PlanStep>();
 
@@ -378,17 +380,101 @@ public sealed partial class OperationPlanner
             }
         }
 
-        var count = 0;
+        var surviving = RemoveKeyOnlyLookupSteps(remaining.ToImmutable());
 
-        foreach (var step in RemoveKeyOnlyLookupSteps(remaining.ToImmutable()))
+        if (mergePolicy is OperationMergePolicy.None)
         {
-            if (step is OperationPlanStep)
+            var rawCount = 0;
+
+            foreach (var step in surviving)
+            {
+                if (step is OperationPlanStep)
+                {
+                    rawCount++;
+                }
+            }
+
+            return rawCount;
+        }
+
+        var count = 0;
+        Dictionary<(string SchemaName, Lookup Lookup, string Body), List<OperationPlanStep>>? mergeGroups = null;
+
+        foreach (var step in surviving)
+        {
+            if (step is not OperationPlanStep opStep)
+            {
+                continue;
+            }
+
+            if (opStep.Lookup is { } lookup
+                && opStep.SchemaName is { } schemaName
+                && opStep.Definition.Operation == OperationType.Query
+                && opStep.EventStreamPlan is null
+                && opStep.Conditions.Length == 0
+                && opStep.Requirements.Count == lookup.Arguments.Length
+                && opStep.Definition.SelectionSet.Selections is [FieldNode { SelectionSet: { } body }])
+            {
+                var key = (schemaName, lookup, body.ToString(indented: false));
+                mergeGroups ??= [];
+
+                if (!mergeGroups.TryGetValue(key, out var group))
+                {
+                    group = [opStep];
+                    mergeGroups.Add(key, group);
+                    count++;
+                }
+                else
+                {
+                    var canMerge = true;
+
+                    foreach (var existing in group)
+                    {
+                        if (opStep.DependsOn(existing, surviving) || existing.DependsOn(opStep, surviving))
+                        {
+                            canMerge = false;
+                            break;
+                        }
+                    }
+
+                    if (canMerge)
+                    {
+                        group.Add(opStep);
+                    }
+                    else
+                    {
+                        count++;
+                    }
+                }
+            }
+            else
             {
                 count++;
             }
         }
 
         return count;
+    }
+
+    private static int CountRepeatedLookups(ImmutableList<PlanStep> planSteps)
+    {
+        HashSet<(string SchemaName, SelectionPath Target)>? seen = null;
+        var repeated = 0;
+
+        foreach (var step in planSteps)
+        {
+            if (step is OperationPlanStep { Lookup: not null, SchemaName: { } schemaName } opStep)
+            {
+                seen ??= [];
+
+                if (!seen.Add((schemaName, opStep.Target)))
+                {
+                    repeated++;
+                }
+            }
+        }
+
+        return repeated;
     }
 
     private static bool IsEmptyOperation(OperationPlanStep step)

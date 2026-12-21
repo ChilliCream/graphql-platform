@@ -92,7 +92,7 @@ operationPlan:
       hash: 72167d7d7ed0d1df427c3f70d87aa054
       shortHash: 72167d7d
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Node

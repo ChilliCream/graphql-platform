@@ -1,4 +1,4 @@
-id: 034beb3f0f2ffd661737ca5092e59928c85a0ee504b531e8ac8840460cc7f3af
+id: 6fb4531bc26e9656de297bb63ca88ecc21d87a7feb5e4700e87ea2217450cbd8
 operation:
   - document: |
       {
@@ -20,35 +20,16 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 2
-expandedNodes: 5
+expandedNodes: 8
 nodes:
   - id: 1
     type: Operation
-    schema: b
+    schema: a
     operation:
       name: Op_123456789101112_1
       kind: Query
       document: |
         query Op_123456789101112_1 {
-          reviews {
-            product {
-              id
-            }
-          }
-        }
-      hash: 0c19e636207cb6869df198b404889d47e0461df207e86ef4c815f148e20b946b
-      shortHash: 0c19e636
-      xxHash: 3740484883593744910
-    resultSelectionSet: >-
-      { reviews }
-  - id: 2
-    type: Operation
-    schema: a
-    operation:
-      name: Op_123456789101112_2
-      kind: Query
-      document: |
-        query Op_123456789101112_2 {
           products {
             id
           }
@@ -56,26 +37,26 @@ nodes:
             currency
           }
         }
-      hash: 2dd4e72d73fa62b76a8e96af4c2b6a4a0240d8c7c906806da95b46aa748e4187
-      shortHash: 2dd4e72d
-      xxHash: 14932544639778580818
+      hash: 44be3b69ee4cae2eda442dcfeb52741d6355a0de4c527fa539d1d75d3abdbb41
+      shortHash: 44be3b69
+      xxHash: 27199106466520161
     resultSelectionSet: >-
       { products tenantSettings }
-  - id: 3
+  - id: 2
     type: Operation
     schema: a
     operation:
-      name: Op_123456789101112_3
+      name: Op_123456789101112_2
       kind: Query
       document: |
-        query Op_123456789101112_3($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
           productById(id: $__fusion_2_id) {
             price(currency: $__fusion_1_currency)
           }
         }
-      hash: 4789fbd8159cd978970a2b6508292f8d5ad0600a2efd438458aea3802c4885da
-      shortHash: 4789fbd8
-      xxHash: 84825990849008560
+      hash: e3579f388a31e79e7804b32dbd5cf4240a1de346df152e944ace5675bd85b7d1
+      shortHash: e3579f38
+      xxHash: 12187336163587502180
     lookupTypeName: Product
     resultSelectionSet: >-
       { price }
@@ -96,4 +77,23 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 2
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3 {
+          reviews {
+            product {
+              id
+            }
+          }
+        }
+      hash: 0ed57773f9786d286c9d07754e946455371f3061bd8da9c62bc82d3d6e138e2c
+      shortHash: 0ed57773
+      xxHash: 9235121937563507816
+    resultSelectionSet: >-
+      { reviews }

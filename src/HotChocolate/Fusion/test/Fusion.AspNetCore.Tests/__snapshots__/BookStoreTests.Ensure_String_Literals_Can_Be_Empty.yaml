@@ -161,7 +161,7 @@ operationPlan:
       hash: db37b9bf699a3623f803777a91ad4002
       shortHash: db37b9bf
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

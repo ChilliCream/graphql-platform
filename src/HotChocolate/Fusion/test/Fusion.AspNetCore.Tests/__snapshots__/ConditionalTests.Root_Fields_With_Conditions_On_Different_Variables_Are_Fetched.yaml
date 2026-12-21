@@ -63,7 +63,7 @@ operationPlan:
       hash: eb7993cfb23b39ea0b1548b2b1f84812
       shortHash: eb7993cf
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

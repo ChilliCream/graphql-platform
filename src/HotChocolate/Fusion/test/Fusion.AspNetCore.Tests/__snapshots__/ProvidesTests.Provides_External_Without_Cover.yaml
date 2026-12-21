@@ -167,7 +167,7 @@ operationPlan:
       hash: 20abc89872b18b088b01f58b845ed604
       shortHash: 20abc898
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

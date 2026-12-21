@@ -474,7 +474,7 @@ operationPlan:
       hash: c6f5d2d41d8fb329e843e3fb4d13a435
       shortHash: c6f5d2d4
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

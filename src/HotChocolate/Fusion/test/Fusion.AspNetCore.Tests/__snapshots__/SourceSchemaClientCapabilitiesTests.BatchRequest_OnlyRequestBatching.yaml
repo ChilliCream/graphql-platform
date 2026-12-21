@@ -145,7 +145,7 @@ operationPlan:
       hash: 490e934563f9d79a50edbb76c6b9b5cc
       shortHash: "490e9345"
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

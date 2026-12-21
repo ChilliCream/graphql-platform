@@ -184,8 +184,8 @@ operationPlan:
       id: 40039d80ad9081e0ccb21006869e69c2
       hash: c1d0eac831b9f73e02c6224e23908928
       shortHash: c1d0eac8
-  searchSpace: 1
-  expandedNodes: 1
+  searchSpace: 3
+  expandedNodes: 19
   nodes:
     - id: 1
       type: Node

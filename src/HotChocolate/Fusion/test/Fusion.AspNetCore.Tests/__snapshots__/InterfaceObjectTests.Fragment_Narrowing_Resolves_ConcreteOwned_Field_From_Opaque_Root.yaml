@@ -167,7 +167,7 @@ operationPlan:
       hash: ac84cf0c3518213271a745d56f4ba095
       shortHash: ac84cf0c
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

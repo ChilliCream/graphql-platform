@@ -95,7 +95,7 @@ operationPlan:
       hash: 539ebaa030bba518e0df8205ab40b139
       shortHash: 539ebaa0
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Node

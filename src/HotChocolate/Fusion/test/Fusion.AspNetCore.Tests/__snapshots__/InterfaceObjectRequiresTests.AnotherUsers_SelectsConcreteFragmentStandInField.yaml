@@ -240,7 +240,7 @@ operationPlan:
       hash: 40a12cd0f30c3393c17f5534c07956c6
       shortHash: 40a12cd0
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

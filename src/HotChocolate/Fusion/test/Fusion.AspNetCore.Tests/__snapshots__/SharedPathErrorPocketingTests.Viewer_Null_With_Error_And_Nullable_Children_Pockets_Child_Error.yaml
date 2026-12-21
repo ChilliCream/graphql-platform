@@ -112,7 +112,7 @@ operationPlan:
       hash: 12d223a8df5f7a82a2908360ccf05953
       shortHash: 12d223a8
   searchSpace: 2
-  expandedNodes: 2
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation

@@ -1,4 +1,4 @@
-id: e1fb1ecf04de802c07ac0b19002b7430f26207a1f6e87f3b97538c885daa14fb
+id: b44dc1c27f4592127cff97e0a219e99249feca7833a60d092461b5aba9cf7dc3
 operation:
   - document: |
       {
@@ -16,17 +16,17 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 2
-expandedNodes: 5
+searchSpace: 3
+expandedNodes: 9
 nodes:
-  - id: 2
+  - id: 1
     type: Operation
     schema: b
     operation:
-      name: Op_123456789101112_2
+      name: Op_123456789101112_1
       kind: Query
       document: |
-        query Op_123456789101112_2 {
+        query Op_123456789101112_1 {
           entity {
             entity {
               id
@@ -36,16 +36,16 @@ nodes:
             }
           }
         }
-      hash: 0455b60d9985f9bad042c211edc5de7945100da827c37baa9a5b4f61517072bd
-      shortHash: 0455b60d
-      xxHash: 16197573608828826769
+      hash: f65fcb13b20df73ef45bd9f60d5d685209ef6dff7727a1fd590ea26865872224
+      shortHash: f65fcb13
+      xxHash: 7932510010803376784
     resultSelectionSet: >-
       { entity }
-  - id: 3
+  - id: 2
     type: ApolloOperation
     schema: a
     operation:
-      name: Op_123456789101112_3
+      name: Op_123456789101112_2
       kind: Query
       document: |
         query($representations: [_Any!]!) {
@@ -77,4 +77,4 @@ nodes:
             age: entity.age
           }
     dependencies:
-      - id: 2
+      - id: 1

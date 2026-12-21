@@ -66,7 +66,7 @@ operationPlan:
       hash: b9069d121712d12a6e787f1f687c469a
       shortHash: b9069d12
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

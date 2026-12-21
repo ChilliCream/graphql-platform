@@ -68,7 +68,7 @@ operationPlan:
       hash: 4047cfa825578d3fddf286f54a7705e7
       shortHash: 4047cfa8
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

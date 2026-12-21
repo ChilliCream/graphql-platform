@@ -263,7 +263,7 @@ operationPlan:
       hash: 91bf5e71f445264bdfe1edf7aa33201e
       shortHash: 91bf5e71
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Node

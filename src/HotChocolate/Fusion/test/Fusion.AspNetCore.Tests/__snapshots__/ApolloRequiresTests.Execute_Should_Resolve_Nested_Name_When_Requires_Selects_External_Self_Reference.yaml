@@ -191,7 +191,7 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_289f866e_2 {
+            query Op_289f866e_1 {
               entity {
                 entity {
                   id
@@ -217,7 +217,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: f1d037eec43305a754d824d396392759903f9eb07bb257b3679fe4f6e320be1a
+  id: 992fcf7fc9fafc8c3d36131cfdacbcc9fcb9cdb81a5690416121984f7a6b9263
   operation:
     - document: |
         {
@@ -235,17 +235,17 @@ operationPlan:
       id: 0812d14ce12cd33f0859855a22897ec4
       hash: 289f866e7ab7e2ad3f7b275068888d95
       shortHash: 289f866e
-  searchSpace: 2
-  expandedNodes: 5
+  searchSpace: 3
+  expandedNodes: 9
   nodes:
-    - id: 2
+    - id: 1
       type: Operation
       schema: b
       operation:
-        name: Op_289f866e_2
+        name: Op_289f866e_1
         kind: Query
         document: |
-          query Op_289f866e_2 {
+          query Op_289f866e_1 {
             entity {
               entity {
                 id
@@ -255,16 +255,16 @@ operationPlan:
               }
             }
           }
-        hash: eead0c0bbf5b18f27f4a2fec46411b2ebb5bae0c47c729a9876f2128032238cb
-        shortHash: eead0c0b
-        xxHash: 9617908012387034918
+        hash: 9ea2e836c0f7c3f38cfa3efe36e69b189c2dd969720421393f2ee33446bf98d5
+        shortHash: 9ea2e836
+        xxHash: 393907845540798109
       resultSelectionSet: >-
         { entity }
-    - id: 3
+    - id: 2
       type: ApolloOperation
       schema: a
       operation:
-        name: Op_289f866e_3
+        name: Op_289f866e_2
         kind: Query
         document: |
           query($representations: [_Any!]!) {
@@ -296,4 +296,4 @@ operationPlan:
               age: entity.age
             }
       dependencies:
-        - id: 2
+        - id: 1

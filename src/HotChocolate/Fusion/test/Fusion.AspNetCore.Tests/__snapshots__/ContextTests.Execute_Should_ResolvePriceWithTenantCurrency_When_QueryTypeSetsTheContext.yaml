@@ -131,7 +131,7 @@ operationPlan:
       hash: de8a61b26b5def4a95c0949c46512c0d
       shortHash: de8a61b2
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

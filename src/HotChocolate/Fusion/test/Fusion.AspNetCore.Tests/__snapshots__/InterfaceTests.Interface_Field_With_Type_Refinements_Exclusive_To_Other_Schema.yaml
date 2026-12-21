@@ -105,7 +105,7 @@ operationPlan:
       hash: cb97e457dc45c45e2e5ae55929cf81a0
       shortHash: cb97e457
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

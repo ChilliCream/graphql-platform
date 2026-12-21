@@ -150,7 +150,7 @@ operationPlan:
       hash: 5533ab2a7b32a2971df8a6bf903d5f4e
       shortHash: 5533ab2a
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

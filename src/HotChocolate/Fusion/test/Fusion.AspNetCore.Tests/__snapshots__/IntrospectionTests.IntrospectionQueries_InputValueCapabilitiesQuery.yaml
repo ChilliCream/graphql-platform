@@ -152,7 +152,7 @@ operationPlan:
       hash: 1082f3a1fb7178c6aa99b27821c6eba7
       shortHash: 1082f3a1
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

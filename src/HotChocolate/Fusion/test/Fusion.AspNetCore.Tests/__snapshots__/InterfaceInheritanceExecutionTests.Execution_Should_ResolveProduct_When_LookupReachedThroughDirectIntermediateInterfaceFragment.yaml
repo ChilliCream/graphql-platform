@@ -383,7 +383,7 @@ operationPlan:
       hash: f0af5115da0e1c3df8e4c9d1fda7cc17
       shortHash: f0af5115
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

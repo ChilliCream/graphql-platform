@@ -142,7 +142,7 @@ operationPlan:
       hash: 0211fc798c74238e13a3f7ab0008eaef
       shortHash: 0211fc79
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Node

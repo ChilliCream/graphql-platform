@@ -454,7 +454,7 @@ operationPlan:
       hash: 30f4cfd93c3dc2d6e42fe25be5b02f66
       shortHash: 30f4cfd9
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

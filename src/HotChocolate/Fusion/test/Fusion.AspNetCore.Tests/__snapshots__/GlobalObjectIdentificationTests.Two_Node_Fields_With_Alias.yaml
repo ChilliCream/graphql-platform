@@ -22,7 +22,7 @@ response:
           "title": "Discussion: RGlzY3Vzc2lvbjox"
         },
         "b": {
-          "title": "Discussion: RGlzY3Vzc2lvbjoy",
+          "title": "Discussion: RGlzY3Vzc2lvbjoxMTIyMzc2ODc0",
           "commentCount": 123
         }
       }
@@ -51,22 +51,22 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_a361113f_3 {
-              b: discussionById(discussionId: "RGlzY3Vzc2lvbjoy") {
-                __typename
+            query Op_a361113f_4($__fusion_1_discussionId: ID!) {
+              discussionById(discussionId: $__fusion_1_discussionId) {
                 title
-                id
               }
+            }
+          variables: |
+            {
+              "__fusion_1_discussionId": "RGlzY3Vzc2lvbjoxMTIyMzc2ODc0"
             }
         response:
           results:
             - |
               {
                 "data": {
-                  "b": {
-                    "__typename": "Discussion",
-                    "title": "Discussion: RGlzY3Vzc2lvbjoy",
-                    "id": "RGlzY3Vzc2lvbjoy"
+                  "discussionById": {
+                    "title": "Discussion: RGlzY3Vzc2lvbjoxMTIyMzc2ODc0"
                   }
                 }
               }
@@ -113,27 +113,27 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_a361113f_4($__fusion_1_id: ID!) {
-              discussion(id: $__fusion_1_id) {
+            query Op_a361113f_3 {
+              b: discussion(id: "RGlzY3Vzc2lvbjoy") {
+                __typename
                 commentCount
+                id
               }
-            }
-          variables: |
-            {
-              "__fusion_1_id": "RGlzY3Vzc2lvbjoy"
             }
         response:
           results:
             - |
               {
                 "data": {
-                  "discussion": {
-                    "commentCount": 123
+                  "b": {
+                    "__typename": "Discussion",
+                    "commentCount": 123,
+                    "id": "RGlzY3Vzc2lvbjoxMTIyMzc2ODc0"
                   }
                 }
               }
 operationPlan:
-  id: 27979f73611a8c8d3e717699a171507b11006c586f3a95c78c299ba0113941dd
+  id: 5e28cc0c49a66c65753ab247fddf9fe5a6f64aa69c4942d9ba11df5943ed024e
   operation:
     - document: |
         {
@@ -156,8 +156,8 @@ operationPlan:
       id: 38ecf45d449470adef90ff47d9518104
       hash: a361113ff8d3c2a57d63e65e469e73a7
       shortHash: a361113f
-  searchSpace: 1
-  expandedNodes: 1
+  searchSpace: 2
+  expandedNodes: 11
   nodes:
     - id: 1
       type: Node
@@ -186,48 +186,48 @@ operationPlan:
         - id: 1
     - id: 3
       type: Operation
-      schema: A
+      schema: B
       operation:
         name: Op_a361113f_3
         kind: Query
         document: |
           query Op_a361113f_3 {
-            b: discussionById(discussionId: "RGlzY3Vzc2lvbjoy") {
+            b: discussion(id: "RGlzY3Vzc2lvbjoy") {
               __typename
-              title
+              commentCount
               id
             }
           }
-        hash: f7ca68b0e8b7c3d63bccfd1e718eb575fb3236ce52b2371cf451fd705ef5cde2
-        shortHash: f7ca68b0
-        xxHash: 3797143085437416247
+        hash: 0433b62a5d9039a020e136e32d5dd0f3ea25e98dad8a87eff2c581659ce373b9
+        shortHash: 0433b62a
+        xxHash: 6875548135286033946
       lookupTypeName: Discussion
       resultSelectionSet: >-
-        { b { __typename title id } }
+        { b { __typename commentCount id } }
       dependencies:
         - id: 1
     - id: 4
       type: Operation
-      schema: B
+      schema: A
       operation:
         name: Op_a361113f_4
         kind: Query
         document: |
-          query Op_a361113f_4($__fusion_1_id: ID!) {
-            discussion(id: $__fusion_1_id) {
-              commentCount
+          query Op_a361113f_4($__fusion_1_discussionId: ID!) {
+            discussionById(discussionId: $__fusion_1_discussionId) {
+              title
             }
           }
-        hash: 16cb536629f289e6f3860e0754ee77198f065ff9cfb35e3e37695fff8e3656bc
-        shortHash: 16cb5366
-        xxHash: 1751088390760215441
+        hash: 3b472d700837662867f89ad5e3c2fbc3c2703ae9bfbfc11b3198dd845aaf5e29
+        shortHash: 3b472d70
+        xxHash: 7350250249599964690
       lookupTypeName: Discussion
       resultSelectionSet: >-
-        { commentCount }
-      source: $.discussion
+        { title }
+      source: $.discussionById
       target: $.b<Discussion>
       requirements:
-        - name: __fusion_1_id
+        - name: __fusion_1_discussionId
           type: ID!
           path: $.b<Discussion>
           selectionMap: >-

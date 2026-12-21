@@ -229,7 +229,7 @@ operationPlan:
       hash: c164a236fc35b156db3c4c5634499687
       shortHash: c164a236
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

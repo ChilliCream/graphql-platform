@@ -1,4 +1,4 @@
-id: b1b914a90424385c5b979635ff1a1ffabae19d2535eed90f0f24ac87cf204975
+id: c753197925767ea03aa2cc0f1b49e94fc1c0096acafd8bb8d2f04da4d5418b5a
 operation:
   - document: |
       query SearchProduct {
@@ -23,8 +23,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 3
-expandedNodes: 9
+searchSpace: 1
+expandedNodes: 5
 nodes:
   - id: 1
     type: Operation
@@ -49,18 +49,18 @@ nodes:
       xxHash: 2873157052855178465
     resultSelectionSet: >-
       { searchProduct }
-  - id: 3
+  - id: 2
     type: Operation
     schema: REVIEWS
     operation:
-      name: SearchProduct_123456789101112_3
+      name: SearchProduct_123456789101112_2
       kind: Query
       document: |
-        query SearchProduct_123456789101112_3(
+        query SearchProduct_123456789101112_2(
+          $__fusion_1_id: Int!
           $__fusion_2_audience: String!
-          $__fusion_3_id: Int!
         ) {
-          productById(id: $__fusion_3_id) {
+          productById(id: $__fusion_1_id) {
             reviews(audience: $__fusion_2_audience) {
               author {
                 userId
@@ -68,52 +68,52 @@ nodes:
             }
           }
         }
-      hash: be91bf882e2f9e19e55e41630571117d6d7d2bf38c670ec9082d4682143e9bb1
-      shortHash: be91bf88
-      xxHash: 1413214027023391738
+      hash: f6a5f27bbc45c093ee921f1281845c72750b7ced938bdef5d9180ceedfe113cd
+      shortHash: f6a5f27b
+      xxHash: 10413933013067394689
     lookupTypeName: Product
     resultSelectionSet: >-
       { reviews }
     source: $.productById
     target: $.searchProduct<ProductSearchResult>.product
     requirements:
+      - name: __fusion_1_id
+        type: Int!
+        path: $.searchProduct<ProductSearchResult>.product
+        selectionMap: >-
+          productId
       - name: __fusion_2_audience
         type: String!
         path: $.searchProduct<ProductSearchResult>.product
         selectionMap: >-
           reviewAudience
-      - name: __fusion_3_id
-        type: Int!
-        path: $.searchProduct<ProductSearchResult>.product
-        selectionMap: >-
-          productId
     dependencies:
       - id: 1
-  - id: 4
+  - id: 3
     type: Operation
     schema: USERS
     operation:
-      name: SearchProduct_123456789101112_4
+      name: SearchProduct_123456789101112_3
       kind: Query
       document: |
-        query SearchProduct_123456789101112_4($__fusion_4_id: ID!) {
-          userById(id: $__fusion_4_id) {
+        query SearchProduct_123456789101112_3($__fusion_3_id: ID!) {
+          userById(id: $__fusion_3_id) {
             name
           }
         }
-      hash: 6bd251eb9567844dc88c2f8171d1a85848ec42ff5602e63a8821f1ef4fcb07e3
-      shortHash: 6bd251eb
-      xxHash: 8047295702872509899
+      hash: 9bf94bd738a42956e980bb2ae34a69d1948e32d77177ef70b1dd5310bdd1aa75
+      shortHash: 9bf94bd7
+      xxHash: 8502903248564512963
     lookupTypeName: User
     resultSelectionSet: >-
       { name }
     source: $.userById
     target: $.searchProduct<ProductSearchResult>.product.reviews.author
     requirements:
-      - name: __fusion_4_id
+      - name: __fusion_3_id
         type: ID!
         path: $.searchProduct<ProductSearchResult>.product.reviews.author
         selectionMap: >-
           userId
     dependencies:
-      - id: 3
+      - id: 2

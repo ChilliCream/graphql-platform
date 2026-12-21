@@ -597,6 +597,18 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         return false;
     }
 
+    internal bool IsFieldProvided(
+        FusionComplexTypeDefinition type,
+        string fieldName)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentException.ThrowIfNullOrEmpty(fieldName);
+
+        EnsurePlannerTopologyCacheInitialized();
+
+        return _plannerTopologyCache.IsFieldProvided(type.Name, fieldName);
+    }
+
     internal bool TryGetTypeScatter(
         FusionComplexTypeDefinition type,
         out TypeScatterInfo typeScatter)

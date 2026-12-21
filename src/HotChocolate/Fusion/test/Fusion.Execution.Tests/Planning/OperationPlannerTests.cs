@@ -44,7 +44,7 @@ public sealed class OperationPlannerTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 1
-            expandedNodes: 1
+            expandedNodes: 2
             nodes:
               - id: 1
                 type: Operation

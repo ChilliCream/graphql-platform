@@ -68,7 +68,7 @@ operationPlan:
       hash: 94aeda214eb5ef6506cfe4be360505e6
       shortHash: 94aeda21
   searchSpace: 2
-  expandedNodes: 2
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation
