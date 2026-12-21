@@ -186,8 +186,7 @@ public sealed class ConnectLinkTests
         // assert
         var entry = Assert.Single(log);
         Assert.Equal("CONNECT_INVALID_CONNECTOR", entry.Code);
-        Assert.Equal(LogSeverity.Error, entry.Severity);
-        Assert.Equal(new SchemaCoordinate(typeName, ofDirective: false), entry.Coordinate);
+        Assert.Equal((LogSeverity.Error, typeName), (entry.Severity, entry.Coordinate?.ToString()));
         Assert.Same(schema, entry.Schema);
         Assert.Equal(
             $"The connect specification type '{typeName}' in schema 'users' must be of kind "
@@ -226,8 +225,7 @@ public sealed class ConnectLinkTests
         // assert
         var entry = Assert.Single(log);
         Assert.Equal("CONNECT_INVALID_CONNECTOR", entry.Code);
-        Assert.Equal(LogSeverity.Error, entry.Severity);
-        Assert.Equal(new SchemaCoordinate(typeName, ofDirective: false), entry.Coordinate);
+        Assert.Equal((LogSeverity.Error, typeName), (entry.Severity, entry.Coordinate?.ToString()));
         Assert.Same(schema, entry.Schema);
         Assert.Equal(
             $"The connect specification type '{typeName}' in schema 'users' must be of kind "
@@ -262,8 +260,7 @@ public sealed class ConnectLinkTests
         // assert
         var entry = Assert.Single(log);
         Assert.Equal("CONNECT_INVALID_CONNECTOR", entry.Code);
-        Assert.Equal(LogSeverity.Error, entry.Severity);
-        Assert.Equal(new SchemaCoordinate("Batch", ofDirective: false), entry.Coordinate);
+        Assert.Equal((LogSeverity.Error, "Batch"), (entry.Severity, entry.Coordinate?.ToString()));
         Assert.Same(schema, entry.Schema);
         Assert.Equal(
             "The connect specification type 'Batch' in schema 'users' must be of kind "
