@@ -279,7 +279,7 @@ public static class SourceSchemaKeyInferenceTests
     public static async Task InferKey_Should_AddThreeDistinctKeys_When_ChoiceIsHasNestedPath()
     {
         // arrange & act
-        // composite-schemas spec example #4214e
+        // GraphQL Federation spec example #4214e
         var schema =
             await new ServiceCollection()
                 .AddGraphQL()

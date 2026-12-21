@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// <c>Subscription</c> creates inconsistencies in schema design and violates the composite schema
 /// specification.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Root-Subscription-Used">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Root-Subscription-Used">
 /// Specification
 /// </seealso>
 internal sealed class RootSubscriptionUsedRule : IEventHandler<SchemaEvent>

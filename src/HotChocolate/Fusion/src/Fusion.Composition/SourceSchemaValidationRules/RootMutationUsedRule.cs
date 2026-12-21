@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// using a differently named type alongside a type explicitly named <c>Mutation</c> creates
 /// inconsistencies in schema design and violates the composite schema specification.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Root-Mutation-Used">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Root-Mutation-Used">
 /// Specification
 /// </seealso>
 internal sealed class RootMutationUsedRule : IEventHandler<SchemaEvent>

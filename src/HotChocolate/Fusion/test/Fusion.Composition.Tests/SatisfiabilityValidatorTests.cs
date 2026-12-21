@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion;
 public sealed class SatisfiabilityValidatorTests
 {
     // Tests from the specification.
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-Validate-Satisfiability
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-Validate-Satisfiability
 
     [Fact]
     public void ExtendingATypeWithNoLookup()

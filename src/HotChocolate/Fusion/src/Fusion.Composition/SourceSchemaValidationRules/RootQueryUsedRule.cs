@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// alongside a type explicitly named <c>Query</c> creates inconsistencies in schema design and
 /// violates the composite schema specification.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Root-Query-Used">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Root-Query-Used">
 /// Specification
 /// </seealso>
 internal sealed class RootQueryUsedRule : IEventHandler<SchemaEvent>

@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// malformed (e.g., missing braces, unbalanced quotes, or invalid tokens), the schema composition
 /// fails with a <c>PROVIDES_INVALID_SYNTAX</c> error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Provides-Invalid-Syntax">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Provides-Invalid-Syntax">
 /// Specification
 /// </seealso>
 internal sealed class ProvidesInvalidSyntaxRule : IEventHandler<OutputFieldEvent>
