@@ -120,13 +120,13 @@ public sealed class ConnectLinkTests
         foreach (var type in schema.Types)
         {
             var spec = type is MutableScalarTypeDefinition { IsSpecScalar: true } ? " (spec)" : "";
-            text.AppendLine($"- {type.Name}: {type.GetType().Name}{spec}");
+            text.AppendLine($"- {type.Name}: {Describe(type)}{spec}");
         }
 
         text.AppendLine("Directives:");
         foreach (var directive in schema.DirectiveDefinitions)
         {
-            text.AppendLine($"- {directive.Name}: {directive.GetType().Name}");
+            text.AppendLine($"- {directive.Name}: {Describe(directive)}");
         }
 
         text.AppendLine("References:");
@@ -149,7 +149,7 @@ public sealed class ConnectLinkTests
         text.AppendLine("Applications:");
         foreach (var directive in schema.Directives)
         {
-            text.AppendLine($"- schema @{directive.Name}: {directive.Definition.GetType().Name}");
+            text.AppendLine($"- schema @{directive.Name}: {Describe(directive.Definition)}");
         }
 
         foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
@@ -160,7 +160,7 @@ public sealed class ConnectLinkTests
                 {
                     text.AppendLine(
                         $"- {type.Name}.{field.Name} @{directive.Name}: "
-                        + directive.Definition.GetType().Name);
+                        + Describe(directive.Definition));
                 }
             }
         }
@@ -169,6 +169,12 @@ public sealed class ConnectLinkTests
         text.Append(schema.ToString());
         return text.ToString();
     }
+
+    private static string Describe(ITypeDefinition type)
+        => type is MissingType ? "missing" : type.Kind.ToString();
+
+    private static string Describe(IDirectiveDefinition directive)
+        => directive is MissingDirectiveDefinition ? "missing" : "declared";
 
     private static void AppendReference(
         StringBuilder text,
@@ -180,7 +186,7 @@ public sealed class ConnectLinkTests
         var attached = schema.Types.TryGetType(namedType.Name, out var declared)
             && ReferenceEquals(declared, namedType);
         text.AppendLine(
-            $"- {owner}: {type.ToTypeNode()} -> {namedType.GetType().Name}"
+            $"- {owner}: {type.ToTypeNode()} -> {Describe(namedType)}"
             + (attached ? "" : " (detached)"));
     }
 }

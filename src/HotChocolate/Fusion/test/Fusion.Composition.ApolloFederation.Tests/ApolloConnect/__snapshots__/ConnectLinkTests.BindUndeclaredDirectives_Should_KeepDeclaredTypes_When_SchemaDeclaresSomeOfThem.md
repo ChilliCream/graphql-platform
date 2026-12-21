@@ -2,49 +2,49 @@
 
 ```text
 Types:
-- Json: MutableScalarTypeDefinition
-- connect__HTTPHeaderMapping: MutableInputObjectTypeDefinition
-- Query: MutableObjectTypeDefinition
-- String: MutableScalarTypeDefinition (spec)
-- Int: MutableScalarTypeDefinition (spec)
-- Boolean: MutableScalarTypeDefinition (spec)
-- connect__ConnectorErrors: MutableInputObjectTypeDefinition
-- connect__URLTemplate: MutableScalarTypeDefinition
-- connect__ConnectBatch: MutableInputObjectTypeDefinition
-- connect__ConnectHTTP: MutableInputObjectTypeDefinition
+- Json: Scalar
+- connect__HTTPHeaderMapping: InputObject
+- Query: Object
+- String: Scalar (spec)
+- Int: Scalar (spec)
+- Boolean: Scalar (spec)
+- connect__ConnectorErrors: InputObject
+- connect__URLTemplate: Scalar
+- connect__ConnectBatch: InputObject
+- connect__ConnectHTTP: InputObject
 Directives:
-- link: LinkMutableDirectiveDefinition
-- get: MutableDirectiveDefinition
+- link: declared
+- get: declared
 References:
-- connect__HTTPHeaderMapping.name: String! -> MutableScalarTypeDefinition
-- connect__HTTPHeaderMapping.value: String -> MutableScalarTypeDefinition
-- connect__ConnectorErrors.message: Json -> MutableScalarTypeDefinition
-- connect__ConnectorErrors.extensions: Json -> MutableScalarTypeDefinition
-- connect__ConnectBatch.maxSize: Int -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.GET: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.POST: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.PUT: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.PATCH: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.DELETE: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.body: Json -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.headers: [connect__HTTPHeaderMapping!] -> MutableInputObjectTypeDefinition
-- connect__ConnectHTTP.path: Json -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.queryParams: Json -> MutableScalarTypeDefinition
-- @link(url): String! -> MutableScalarTypeDefinition
-- @link(as): String -> MutableScalarTypeDefinition
-- @link(for): String -> MutableScalarTypeDefinition
-- @link(import): [String] -> MutableScalarTypeDefinition
-- @get(source): String -> MutableScalarTypeDefinition
-- @get(id): String -> MutableScalarTypeDefinition
-- @get(http): connect__ConnectHTTP -> MutableInputObjectTypeDefinition
-- @get(batch): connect__ConnectBatch -> MutableInputObjectTypeDefinition
-- @get(errors): connect__ConnectorErrors -> MutableInputObjectTypeDefinition
-- @get(selection): Json! -> MutableScalarTypeDefinition
-- @get(entity): Boolean -> MutableScalarTypeDefinition
-- @get(isSuccess): Json -> MutableScalarTypeDefinition
+- connect__HTTPHeaderMapping.name: String! -> Scalar
+- connect__HTTPHeaderMapping.value: String -> Scalar
+- connect__ConnectorErrors.message: Json -> Scalar
+- connect__ConnectorErrors.extensions: Json -> Scalar
+- connect__ConnectBatch.maxSize: Int -> Scalar
+- connect__ConnectHTTP.GET: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.POST: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.PUT: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.PATCH: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.DELETE: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.body: Json -> Scalar
+- connect__ConnectHTTP.headers: [connect__HTTPHeaderMapping!] -> InputObject
+- connect__ConnectHTTP.path: Json -> Scalar
+- connect__ConnectHTTP.queryParams: Json -> Scalar
+- @link(url): String! -> Scalar
+- @link(as): String -> Scalar
+- @link(for): String -> Scalar
+- @link(import): [String] -> Scalar
+- @get(source): String -> Scalar
+- @get(id): String -> Scalar
+- @get(http): connect__ConnectHTTP -> InputObject
+- @get(batch): connect__ConnectBatch -> InputObject
+- @get(errors): connect__ConnectorErrors -> InputObject
+- @get(selection): Json! -> Scalar
+- @get(entity): Boolean -> Scalar
+- @get(isSuccess): Json -> Scalar
 Applications:
-- schema @link: LinkMutableDirectiveDefinition
-- Query.value @get: MutableDirectiveDefinition
+- schema @link: declared
+- Query.value @get: declared
 
 schema
   @link(

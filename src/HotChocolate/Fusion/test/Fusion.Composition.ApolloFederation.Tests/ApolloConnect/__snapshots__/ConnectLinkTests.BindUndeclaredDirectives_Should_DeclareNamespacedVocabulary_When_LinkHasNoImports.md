@@ -2,61 +2,61 @@
 
 ```text
 Types:
-- Query: MutableObjectTypeDefinition
-- String: MutableScalarTypeDefinition (spec)
-- rest__JSONSelection: MutableScalarTypeDefinition
-- rest__HTTPHeaderMapping: MutableInputObjectTypeDefinition
-- rest__ConnectorErrors: MutableInputObjectTypeDefinition
-- rest__URLTemplate: MutableScalarTypeDefinition
-- rest__ConnectBatch: MutableInputObjectTypeDefinition
-- rest__ConnectHTTP: MutableInputObjectTypeDefinition
-- rest__SourceHTTP: MutableInputObjectTypeDefinition
-- Int: MutableScalarTypeDefinition (spec)
-- Boolean: MutableScalarTypeDefinition (spec)
+- Query: Object
+- String: Scalar (spec)
+- rest__JSONSelection: Scalar
+- rest__HTTPHeaderMapping: InputObject
+- rest__ConnectorErrors: InputObject
+- rest__URLTemplate: Scalar
+- rest__ConnectBatch: InputObject
+- rest__ConnectHTTP: InputObject
+- rest__SourceHTTP: InputObject
+- Int: Scalar (spec)
+- Boolean: Scalar (spec)
 Directives:
-- link: LinkMutableDirectiveDefinition
-- rest: MutableDirectiveDefinition
-- rest__source: MutableDirectiveDefinition
+- link: declared
+- rest: declared
+- rest__source: declared
 References:
-- rest__HTTPHeaderMapping.name: String! -> MutableScalarTypeDefinition
-- rest__HTTPHeaderMapping.from: String -> MutableScalarTypeDefinition
-- rest__HTTPHeaderMapping.value: String -> MutableScalarTypeDefinition
-- rest__ConnectorErrors.message: rest__JSONSelection -> MutableScalarTypeDefinition
-- rest__ConnectorErrors.extensions: rest__JSONSelection -> MutableScalarTypeDefinition
-- rest__ConnectBatch.maxSize: Int -> MutableScalarTypeDefinition
-- rest__ConnectHTTP.GET: rest__URLTemplate -> MutableScalarTypeDefinition
-- rest__ConnectHTTP.POST: rest__URLTemplate -> MutableScalarTypeDefinition
-- rest__ConnectHTTP.PUT: rest__URLTemplate -> MutableScalarTypeDefinition
-- rest__ConnectHTTP.PATCH: rest__URLTemplate -> MutableScalarTypeDefinition
-- rest__ConnectHTTP.DELETE: rest__URLTemplate -> MutableScalarTypeDefinition
-- rest__ConnectHTTP.body: rest__JSONSelection -> MutableScalarTypeDefinition
-- rest__ConnectHTTP.headers: [rest__HTTPHeaderMapping!] -> MutableInputObjectTypeDefinition
-- rest__ConnectHTTP.path: rest__JSONSelection -> MutableScalarTypeDefinition
-- rest__ConnectHTTP.queryParams: rest__JSONSelection -> MutableScalarTypeDefinition
-- rest__SourceHTTP.baseURL: String! -> MutableScalarTypeDefinition
-- rest__SourceHTTP.headers: [rest__HTTPHeaderMapping!] -> MutableInputObjectTypeDefinition
-- rest__SourceHTTP.path: rest__JSONSelection -> MutableScalarTypeDefinition
-- rest__SourceHTTP.queryParams: rest__JSONSelection -> MutableScalarTypeDefinition
-- @link(url): String! -> MutableScalarTypeDefinition
-- @link(as): String -> MutableScalarTypeDefinition
-- @link(for): String -> MutableScalarTypeDefinition
-- @link(import): [String] -> MutableScalarTypeDefinition
-- @rest(source): String -> MutableScalarTypeDefinition
-- @rest(id): String -> MutableScalarTypeDefinition
-- @rest(http): rest__ConnectHTTP -> MutableInputObjectTypeDefinition
-- @rest(batch): rest__ConnectBatch -> MutableInputObjectTypeDefinition
-- @rest(errors): rest__ConnectorErrors -> MutableInputObjectTypeDefinition
-- @rest(selection): rest__JSONSelection! -> MutableScalarTypeDefinition
-- @rest(entity): Boolean -> MutableScalarTypeDefinition
-- @rest(isSuccess): rest__JSONSelection -> MutableScalarTypeDefinition
-- @rest__source(name): String! -> MutableScalarTypeDefinition
-- @rest__source(http): rest__SourceHTTP! -> MutableInputObjectTypeDefinition
-- @rest__source(errors): rest__ConnectorErrors -> MutableInputObjectTypeDefinition
-- @rest__source(isSuccess): rest__JSONSelection -> MutableScalarTypeDefinition
+- rest__HTTPHeaderMapping.name: String! -> Scalar
+- rest__HTTPHeaderMapping.from: String -> Scalar
+- rest__HTTPHeaderMapping.value: String -> Scalar
+- rest__ConnectorErrors.message: rest__JSONSelection -> Scalar
+- rest__ConnectorErrors.extensions: rest__JSONSelection -> Scalar
+- rest__ConnectBatch.maxSize: Int -> Scalar
+- rest__ConnectHTTP.GET: rest__URLTemplate -> Scalar
+- rest__ConnectHTTP.POST: rest__URLTemplate -> Scalar
+- rest__ConnectHTTP.PUT: rest__URLTemplate -> Scalar
+- rest__ConnectHTTP.PATCH: rest__URLTemplate -> Scalar
+- rest__ConnectHTTP.DELETE: rest__URLTemplate -> Scalar
+- rest__ConnectHTTP.body: rest__JSONSelection -> Scalar
+- rest__ConnectHTTP.headers: [rest__HTTPHeaderMapping!] -> InputObject
+- rest__ConnectHTTP.path: rest__JSONSelection -> Scalar
+- rest__ConnectHTTP.queryParams: rest__JSONSelection -> Scalar
+- rest__SourceHTTP.baseURL: String! -> Scalar
+- rest__SourceHTTP.headers: [rest__HTTPHeaderMapping!] -> InputObject
+- rest__SourceHTTP.path: rest__JSONSelection -> Scalar
+- rest__SourceHTTP.queryParams: rest__JSONSelection -> Scalar
+- @link(url): String! -> Scalar
+- @link(as): String -> Scalar
+- @link(for): String -> Scalar
+- @link(import): [String] -> Scalar
+- @rest(source): String -> Scalar
+- @rest(id): String -> Scalar
+- @rest(http): rest__ConnectHTTP -> InputObject
+- @rest(batch): rest__ConnectBatch -> InputObject
+- @rest(errors): rest__ConnectorErrors -> InputObject
+- @rest(selection): rest__JSONSelection! -> Scalar
+- @rest(entity): Boolean -> Scalar
+- @rest(isSuccess): rest__JSONSelection -> Scalar
+- @rest__source(name): String! -> Scalar
+- @rest__source(http): rest__SourceHTTP! -> InputObject
+- @rest__source(errors): rest__ConnectorErrors -> InputObject
+- @rest__source(isSuccess): rest__JSONSelection -> Scalar
 Applications:
-- schema @link: LinkMutableDirectiveDefinition
-- schema @rest__source: MutableDirectiveDefinition
-- Query.value @rest: MutableDirectiveDefinition
+- schema @link: declared
+- schema @rest__source: declared
+- Query.value @rest: declared
 
 schema
   @link(url: "https://specs.apollo.dev/connect/v0.4", as: "rest")

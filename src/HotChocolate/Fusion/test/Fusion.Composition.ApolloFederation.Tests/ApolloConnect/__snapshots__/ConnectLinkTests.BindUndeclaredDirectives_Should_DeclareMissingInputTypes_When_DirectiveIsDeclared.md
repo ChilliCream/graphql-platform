@@ -2,56 +2,56 @@
 
 ```text
 Types:
-- Query: MutableObjectTypeDefinition
-- String: MutableScalarTypeDefinition (spec)
-- connect__JSONSelection: MutableScalarTypeDefinition
-- connect__HTTPHeaderMapping: MutableInputObjectTypeDefinition
-- connect__ConnectorErrors: MutableInputObjectTypeDefinition
-- connect__URLTemplate: MutableScalarTypeDefinition
-- connect__ConnectBatch: MutableInputObjectTypeDefinition
-- connect__ConnectHTTP: MutableInputObjectTypeDefinition
-- connect__SourceHTTP: MutableInputObjectTypeDefinition
-- Int: MutableScalarTypeDefinition (spec)
+- Query: Object
+- String: Scalar (spec)
+- connect__JSONSelection: Scalar
+- connect__HTTPHeaderMapping: InputObject
+- connect__ConnectorErrors: InputObject
+- connect__URLTemplate: Scalar
+- connect__ConnectBatch: InputObject
+- connect__ConnectHTTP: InputObject
+- connect__SourceHTTP: InputObject
+- Int: Scalar (spec)
 Directives:
-- connect: MutableDirectiveDefinition
-- link: LinkMutableDirectiveDefinition
-- source: MutableDirectiveDefinition
+- connect: declared
+- link: declared
+- source: declared
 References:
-- connect__HTTPHeaderMapping.name: String! -> MutableScalarTypeDefinition
-- connect__HTTPHeaderMapping.from: String -> MutableScalarTypeDefinition
-- connect__HTTPHeaderMapping.value: String -> MutableScalarTypeDefinition
-- connect__ConnectorErrors.message: connect__JSONSelection -> MutableScalarTypeDefinition
-- connect__ConnectorErrors.extensions: connect__JSONSelection -> MutableScalarTypeDefinition
-- connect__ConnectBatch.maxSize: Int -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.GET: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.POST: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.PUT: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.PATCH: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.DELETE: connect__URLTemplate -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.body: connect__JSONSelection -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.headers: [connect__HTTPHeaderMapping!] -> MutableInputObjectTypeDefinition
-- connect__ConnectHTTP.path: connect__JSONSelection -> MutableScalarTypeDefinition
-- connect__ConnectHTTP.queryParams: connect__JSONSelection -> MutableScalarTypeDefinition
-- connect__SourceHTTP.baseURL: String! -> MutableScalarTypeDefinition
-- connect__SourceHTTP.headers: [connect__HTTPHeaderMapping!] -> MutableInputObjectTypeDefinition
-- connect__SourceHTTP.path: connect__JSONSelection -> MutableScalarTypeDefinition
-- connect__SourceHTTP.queryParams: connect__JSONSelection -> MutableScalarTypeDefinition
-- @connect(source): String -> MutableScalarTypeDefinition
-- @connect(http): connect__ConnectHTTP -> MutableInputObjectTypeDefinition
-- @connect(batch): connect__ConnectBatch -> MutableInputObjectTypeDefinition
-- @connect(selection): connect__JSONSelection! -> MutableScalarTypeDefinition
-- @link(url): String! -> MutableScalarTypeDefinition
-- @link(as): String -> MutableScalarTypeDefinition
-- @link(for): String -> MutableScalarTypeDefinition
-- @link(import): [String] -> MutableScalarTypeDefinition
-- @source(name): String! -> MutableScalarTypeDefinition
-- @source(http): connect__SourceHTTP! -> MutableInputObjectTypeDefinition
-- @source(errors): connect__ConnectorErrors -> MutableInputObjectTypeDefinition
-- @source(isSuccess): connect__JSONSelection -> MutableScalarTypeDefinition
+- connect__HTTPHeaderMapping.name: String! -> Scalar
+- connect__HTTPHeaderMapping.from: String -> Scalar
+- connect__HTTPHeaderMapping.value: String -> Scalar
+- connect__ConnectorErrors.message: connect__JSONSelection -> Scalar
+- connect__ConnectorErrors.extensions: connect__JSONSelection -> Scalar
+- connect__ConnectBatch.maxSize: Int -> Scalar
+- connect__ConnectHTTP.GET: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.POST: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.PUT: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.PATCH: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.DELETE: connect__URLTemplate -> Scalar
+- connect__ConnectHTTP.body: connect__JSONSelection -> Scalar
+- connect__ConnectHTTP.headers: [connect__HTTPHeaderMapping!] -> InputObject
+- connect__ConnectHTTP.path: connect__JSONSelection -> Scalar
+- connect__ConnectHTTP.queryParams: connect__JSONSelection -> Scalar
+- connect__SourceHTTP.baseURL: String! -> Scalar
+- connect__SourceHTTP.headers: [connect__HTTPHeaderMapping!] -> InputObject
+- connect__SourceHTTP.path: connect__JSONSelection -> Scalar
+- connect__SourceHTTP.queryParams: connect__JSONSelection -> Scalar
+- @connect(source): String -> Scalar
+- @connect(http): connect__ConnectHTTP -> InputObject
+- @connect(batch): connect__ConnectBatch -> InputObject
+- @connect(selection): connect__JSONSelection! -> Scalar
+- @link(url): String! -> Scalar
+- @link(as): String -> Scalar
+- @link(for): String -> Scalar
+- @link(import): [String] -> Scalar
+- @source(name): String! -> Scalar
+- @source(http): connect__SourceHTTP! -> InputObject
+- @source(errors): connect__ConnectorErrors -> InputObject
+- @source(isSuccess): connect__JSONSelection -> Scalar
 Applications:
-- schema @link: LinkMutableDirectiveDefinition
-- schema @source: MutableDirectiveDefinition
-- Query.value @connect: MutableDirectiveDefinition
+- schema @link: declared
+- schema @source: declared
+- Query.value @connect: declared
 
 schema
   @link(
