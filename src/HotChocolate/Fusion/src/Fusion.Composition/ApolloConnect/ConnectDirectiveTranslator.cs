@@ -31,8 +31,7 @@ internal sealed class ConnectDirectiveTranslator(
             {
                 arguments.Add(new ArgumentAssignment(
                     ArgumentNames.BaseUrl,
-                    ApolloTemplateConverter.ConvertBaseUrl(
-                        baseUrl, version, bindings, source.Name, schema.Name)));
+                    ApolloTemplateConverter.ConvertValue(baseUrl, version, bindings)));
             }
 
             AddHeaders(arguments, http.Headers, bindings);
