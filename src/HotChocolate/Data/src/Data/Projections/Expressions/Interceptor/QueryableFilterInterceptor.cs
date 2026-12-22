@@ -31,7 +31,10 @@ public class QueryableFilterInterceptor : IProjectionFieldInterceptor<QueryableP
             && argumentValue.Type is IFilterInputType filterInputType
             && argumentValue.ValueLiteral is { } valueNode and not NullValueNode)
         {
-            var filterContext = filterFeature.ArgumentVisitor.Invoke(valueNode, filterInputType, false);
+            var filterContext = filterFeature.ArgumentVisitor.Invoke(
+                valueNode,
+                filterInputType,
+                context.IsLinqToObjects);
             var instance = context.PopInstance();
 
             if (filterContext.Errors.Count == 0)

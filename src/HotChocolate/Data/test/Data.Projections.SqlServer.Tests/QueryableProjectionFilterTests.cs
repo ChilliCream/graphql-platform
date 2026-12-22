@@ -108,6 +108,18 @@ public sealed class QueryableProjectionFilterTests
         new()
     ];
 
+    private static readonly Store[] s_stores =
+    [
+        new()
+        {
+            Aisles =
+            [
+                new() { Shelves = [new() { Products = [new() { Name = "a" }] }] },
+                new() { Shelves = [new() { Products = [new() { Name = "b" }] }] }
+            ]
+        }
+    ];
+
     private readonly SchemaCache _cache = new();
 
     [Fact]
@@ -429,6 +441,58 @@ public sealed class QueryableProjectionFilterTests
             """);
     }
 
+    [Fact]
+    public async Task Projection_Should_FilterNestedList_When_ListOperationsAreNested()
+    {
+        // arrange
+        var tester = _cache.CreateSchema(s_stores, ConfigureStores);
+
+        // act
+        var result = await tester.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    """
+                    {
+                        root {
+                            aisles(
+                                where: {
+                                    shelves: { some: { products: { some: { name: { eq: "a" } } } } }
+                                }
+                            ) {
+                                id
+                            }
+                        }
+                    }
+                    """)
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": [
+                  {
+                    "aisles": [
+                      {
+                        "id": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    private static void ConfigureStores(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Store>().HasMany(x => x.Aisles);
+        modelBuilder.Entity<Aisle>().HasMany(x => x.Shelves);
+        modelBuilder.Entity<Shelf>().HasMany(x => x.Products);
+    }
+
     private static void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Foo>().HasMany(x => x.ObjectArray);
@@ -533,6 +597,35 @@ public sealed class QueryableProjectionFilterTests
     public class OptionalChild
     {
         public int Id { get; set; }
+    }
+
+    public class Store
+    {
+        public int Id { get; set; }
+
+        [UseFiltering]
+        public List<Aisle> Aisles { get; set; } = [];
+    }
+
+    public class Aisle
+    {
+        public int Id { get; set; }
+
+        public List<Shelf> Shelves { get; set; } = [];
+    }
+
+    public class Shelf
+    {
+        public int Id { get; set; }
+
+        public List<Product> Products { get; set; } = [];
+    }
+
+    public class Product
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; } = "";
     }
 
     public enum BarEnum

@@ -1032,6 +1032,51 @@ public sealed class IntegrationTests
             """);
     }
 
+    [Fact]
+    public async Task Projection_Should_FilterNestedList_When_FilteredObjectIsNullInMemory()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType<QueryWithNullNestedObjects>()
+            .AddFiltering()
+            .AddProjections()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """
+            {
+                boxes {
+                    id
+                    items(where: { label: { text: { eq: "a" } } }) {
+                        id
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "boxes": [
+                  {
+                    "id": 1,
+                    "items": [
+                      {
+                        "id": 10
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
     private static async Task<IRequestExecutor> CreatePetOwnerExecutorAsync()
         => await new ServiceCollection()
             .AddGraphQL()
@@ -2078,6 +2123,44 @@ public class QueryWithNullNestedLists
                 Pets = [new Cat { Name = "Tom", Purrs = true }, new Dog { Name = "Rex", Barks = true }]
             }
         }.AsQueryable();
+}
+
+public class QueryWithNullNestedObjects
+{
+    [UseProjection]
+    public IQueryable<Box> Boxes
+        => new[]
+        {
+            new Box
+            {
+                Id = 1,
+                Items =
+                [
+                    new BoxItem { Id = 10, Label = new Label { Text = "a" } },
+                    new BoxItem { Id = 11 }
+                ]
+            }
+        }.AsQueryable();
+}
+
+public class Box
+{
+    public int Id { get; set; }
+
+    [UseFiltering]
+    public List<BoxItem> Items { get; set; } = [];
+}
+
+public class BoxItem
+{
+    public int Id { get; set; }
+
+    public Label? Label { get; set; }
+}
+
+public class Label
+{
+    public string Text { get; set; } = "";
 }
 
 public class PetOwner
