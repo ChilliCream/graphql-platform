@@ -44,6 +44,7 @@ public static class MessageBusBuilderExtensions
         builder.UseReceive(ReceiveMiddlewares.Routing);
 
         builder.UseDispatch(DispatchMiddlewares.Instrumentation);
+        builder.UseDispatch(DispatchMiddlewares.PartitionKey);
         builder.UseDispatch(DispatchMiddlewares.Serialization);
         builder.UseDispatch(DispatchMiddlewares.Scheduling, after: "Serialization");
 

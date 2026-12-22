@@ -13,6 +13,11 @@ public static class DispatchMiddlewares
     public static readonly DispatchMiddlewareConfiguration Instrumentation = DispatchInstrumentationMiddleware.Create();
 
     /// <summary>
+    /// The partition key middleware configuration that writes the partition key of a message to the headers.
+    /// </summary>
+    public static readonly DispatchMiddlewareConfiguration PartitionKey = DispatchPartitionKeyMiddleware.Create();
+
+    /// <summary>
     /// The serialization middleware configuration that serializes messages into transport envelopes.
     /// </summary>
     public static readonly DispatchMiddlewareConfiguration Serialization = DispatchSerializerMiddleware.Create();
