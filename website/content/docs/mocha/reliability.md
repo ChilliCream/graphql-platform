@@ -958,6 +958,11 @@ The outbox sends messages with the same key one at a time, in the order they wer
 
 Two transactions that write messages with the same key at the same time have no defined order. Make sure that one transaction commits before the next one reads the entity and publishes, for example with an [EF Core concurrency token](https://learn.microsoft.com/ef/core/saving/concurrency) on the entity.
 
+The order comes from the identity sequence of the `SequenceNumber` column. Gaps in the sequence do not affect the order. Two changes to the sequence do:
+
+- Keep the sequence cache at `1`, the PostgreSQL default. With a larger cache, every connection reserves its own block of numbers, and a later message can get a lower number.
+- Before you reset the sequence, or move to a database that does not continue it, for example with logical replication, let the outbox send all pending messages. Otherwise new messages can be sent before older pending messages with the same key.
+
 A message that cannot be sent holds back all later messages with its key, and the later messages of their transactions, until it is sent. A reply that a handler sends after an ordered message waits with it. See [How the outbox processor works](#how-the-outbox-processor-works) for how failed messages are retried and logged.
 
 The ordering key covers sending. To also process the messages in order, the receiving endpoint must handle one message at a time, for example with `MaxConcurrency(1)`, and only one application instance may consume from the queue at a time. Retries with redelivery change the order in which messages are processed.
