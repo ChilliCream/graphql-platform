@@ -88,6 +88,7 @@ public class QueryableFilterProvider : FilterProvider<QueryableFilterContext>
         IObjectFieldDescriptor descriptor)
     {
         var maxAllowedFilterOperations = FilterConvention.GetMaxAllowedFilterOperations();
+        var maxAllowedListOperationDepth = FilterConvention.GetMaxAllowedListOperationDepth();
         var feature = new FilterFeature(argumentName, VisitFilterArgumentExecutor);
         descriptor.Extend().Configuration.Features.Set(feature);
 
@@ -96,9 +97,13 @@ public class QueryableFilterProvider : FilterProvider<QueryableFilterContext>
             IFilterInputType filterInput,
             bool inMemory)
         {
-            if (maxAllowedFilterOperations is { } maxAllowed)
+            if (maxAllowedFilterOperations.HasValue || maxAllowedListOperationDepth.HasValue)
             {
-                ValidateFilterOperations(valueNode, filterInput, maxAllowed);
+                ValidateFilterOperations(
+                    valueNode,
+                    filterInput,
+                    maxAllowedFilterOperations,
+                    maxAllowedListOperationDepth);
             }
 
             var visitorContext = new QueryableFilterContext(filterInput, inMemory);
@@ -113,15 +118,16 @@ public class QueryableFilterProvider : FilterProvider<QueryableFilterContext>
     private static void ValidateFilterOperations(
         IValueNode valueNode,
         IFilterInputType filterInput,
-        int maxAllowedFilterOperations)
+        int? maxAllowedFilterOperations,
+        int? maxAllowedListOperationDepth)
     {
         var filterOperations = 0;
-        var stack = new Stack<(IValueNode Value, IInputType Type)>();
-        stack.Push((valueNode, filterInput));
+        var stack = new Stack<(IValueNode Value, IInputType Type, int ListOperationDepth)>();
+        stack.Push((valueNode, filterInput, 0));
 
         while (stack.Count > 0)
         {
-            var (value, type) = stack.Pop();
+            var (value, type, listOperationDepth) = stack.Pop();
 
             switch (value)
             {
@@ -136,7 +142,10 @@ public class QueryableFilterProvider : FilterProvider<QueryableFilterContext>
                             continue;
                         }
 
-                        if (field is IFilterOperationField and not IAndField and not IOrField)
+                        var isFilterOperation =
+                            field is IFilterOperationField and not IAndField and not IOrField;
+
+                        if (isFilterOperation)
                         {
                             filterOperations++;
 
@@ -145,13 +154,28 @@ public class QueryableFilterProvider : FilterProvider<QueryableFilterContext>
                                 throw new GraphQLException(
                                     ErrorHelper.MaxAllowedFilterOperationsExceeded(
                                         filterOperations,
-                                        maxAllowedFilterOperations));
+                                        maxAllowedFilterOperations.Value));
                             }
                         }
 
                         if (CanContainFilterOperations(field.Type, fieldValue.Value))
                         {
-                            stack.Push((fieldValue.Value, field.Type));
+                            var fieldListOperationDepth = listOperationDepth;
+
+                            if (isFilterOperation && inputObject is IListFilterInputType)
+                            {
+                                fieldListOperationDepth++;
+
+                                if (fieldListOperationDepth > maxAllowedListOperationDepth)
+                                {
+                                    throw new GraphQLException(
+                                        ErrorHelper.MaxAllowedListOperationDepthExceeded(
+                                            fieldListOperationDepth,
+                                            maxAllowedListOperationDepth.Value));
+                                }
+                            }
+
+                            stack.Push((fieldValue.Value, field.Type, fieldListOperationDepth));
                         }
                     }
 
@@ -161,7 +185,7 @@ public class QueryableFilterProvider : FilterProvider<QueryableFilterContext>
                     when TryGetListElementType(type, out var elementType):
                     for (var i = listValue.Items.Count - 1; i >= 0; i--)
                     {
-                        stack.Push((listValue.Items[i], elementType));
+                        stack.Push((listValue.Items[i], elementType, listOperationDepth));
                     }
 
                     break;
