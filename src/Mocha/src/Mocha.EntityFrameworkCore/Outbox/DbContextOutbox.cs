@@ -133,9 +133,15 @@ public sealed class DbContextOutbox
         private EntityEntry? _entry;
 
         public ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
+            => PersistAsync(envelope, null, cancellationToken);
+
+        public ValueTask PersistAsync(
+            MessageEnvelope envelope,
+            string? orderingKey,
+            CancellationToken cancellationToken)
         {
             outbox.EnsureContextIsCurrent();
-            _entry = outbox._sink.Stage(envelope);
+            _entry = outbox._sink.Stage(envelope, orderingKey);
             outbox._state.HasUncommittedMessages = true;
             outbox._state.HasStagedMessages = true;
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mocha.Events;
+using Mocha.Properties;
 using Mocha.Sagas;
 using Mocha.Scheduling;
 
@@ -214,6 +215,10 @@ internal static class ThrowHelper
 
     public static Exception EnvelopeNotSet()
         => new InvalidOperationException("Envelope is not set");
+
+    public static Exception OutboxOrderingKeyNotSupported(Type outboxType)
+        => new NotSupportedException(
+            string.Format(MochaResources.ThrowHelper_OutboxOrderingKeyNotSupported, outboxType.FullName));
 
     public static Exception ScheduledDispatchUnsupported(Type transportType)
         => new NotSupportedException(

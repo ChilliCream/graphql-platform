@@ -20,7 +20,7 @@ internal sealed class PostgresDbContextOutbox(ICurrentDbContext currentContext)
     private Utf8JsonWriter? _jsonWriter;
     private List<JsonDocument>? _documents;
 
-    public EntityEntry Stage(MessageEnvelope envelope)
+    public EntityEntry Stage(MessageEnvelope envelope, string? orderingKey)
     {
         var context = currentContext.Context;
         _timeProvider ??= context.GetMessagingServices().TimeProvider;
@@ -38,7 +38,10 @@ internal sealed class PostgresDbContextOutbox(ICurrentDbContext currentContext)
             var message = new OutboxMessage(
                 OutboxMessageIdGenerator.Next(),
                 document,
-                _timeProvider.GetUtcNow().UtcDateTime);
+                _timeProvider.GetUtcNow().UtcDateTime)
+            {
+                OrderingKey = orderingKey
+            };
             var state = context.GetService<DbContextOutboxState>();
 
             if (state.IsSaving)
