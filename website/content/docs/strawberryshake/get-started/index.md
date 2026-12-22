@@ -7,7 +7,7 @@ In this tutorial we will walk you through the basics of adding a Strawberry Shak
 
 [Watch the video on YouTube](https://www.youtube.com/watch?v=-oq7YEciouM)
 
-> Strawberry Shake is not limited to Blazor and can be used with any .NET standard compliant library.
+> Strawberry Shake is not limited to Blazor and can be used in any .NET application or library.
 
 In this tutorial, we will teach you:
 
