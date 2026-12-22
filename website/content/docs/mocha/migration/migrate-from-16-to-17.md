@@ -27,7 +27,7 @@ An application that ran on .NET 8 now gets the Entity Framework Core outbox beha
 
 This change applies to every application that uses the Postgres outbox, also when it does not use ordering keys.
 
-The `OutboxMessage` entity has two new properties, `OrderingKey` and `SequenceNumber`, and an index on them. Add a migration and apply it before the new version starts:
+The `OutboxMessage` entity has two new properties, `OrderingKey` and `SequenceNumber`, and an index on them. Add a migration and apply it before the new version starts. When you update from an earlier version than 16.8, apply the changes of [Migrate Mocha from 16.7 to 16.8](./migrate-from-16-7-to-16-8.md) first.
 
 ```shell
 dotnet ef migrations add AddOutboxOrderingKey
@@ -43,10 +43,10 @@ CREATE INDEX "ix_outbox_messages_ordering_key" ON "outbox_messages" ("ordering_k
     WHERE "ordering_key" IS NOT NULL;
 ```
 
-- Version 16 runs against the migrated table, so migrate first and deploy second.
+- Version 16.8 runs against the migrated table, so migrate first and deploy second.
 - Adding `sequence_number` rewrites the table and locks it until the migration completes.
 - Rows written before the update have no ordering key and are sent as before.
-- Version 16 does not write or check ordering keys. Before you rely on the order across transactions, stop every instance of an earlier version and let the outbox send the messages those instances wrote.
+- Earlier versions do not write or check ordering keys. Before you rely on the order across transactions, stop every instance of those versions and let the outbox send the messages they wrote.
 - Applications that use `EnsureCreated` on an existing database must add the columns and the index with the SQL above.
 
 See [Order messages across transactions](../reliability.md#order-messages-across-transactions) for how to configure an ordering key.
