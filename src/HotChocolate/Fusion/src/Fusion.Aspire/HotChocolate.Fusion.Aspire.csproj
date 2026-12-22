@@ -3,7 +3,6 @@
   <PropertyGroup>
     <AssemblyName>HotChocolate.Fusion.Aspire</AssemblyName>
     <RootNamespace>HotChocolate.Fusion.Aspire</RootNamespace>
-    <TargetFrameworks>$(AspireTargetFrameworks)</TargetFrameworks>
     <IsAotCompatible>false</IsAotCompatible>
     <EnableAspireIntegrationAnalyzers>true</EnableAspireIntegrationAnalyzers>
     <PackageTags>$(PackageTags) polyglot</PackageTags>

@@ -53,6 +53,48 @@ public sealed class FilterConventionExtensionsTests
     }
 
     [Fact]
+    public void Merge_Should_Merge_MaxAllowedListOperationDepth()
+    {
+        // arrange
+        var convention = new MockFilterConvention(x => x.MaxAllowedListOperationDepth(3));
+        var extension = new FilterConventionExtension(x => x.MaxAllowedListOperationDepth(5));
+        var context = new ConventionContext(
+            "Scope",
+            new ServiceCollection().BuildServiceProvider(),
+            DescriptorContext.Create());
+
+        convention.Initialize(context);
+        extension.Initialize(context);
+
+        // act
+        extension.Merge(context, convention);
+
+        // assert
+        Assert.Equal(5, convention.ConfigurationAccessor?.MaxAllowedListOperationDepth);
+    }
+
+    [Fact]
+    public void Merge_Should_NotMerge_MaxAllowedListOperationDepth_When_NotSet()
+    {
+        // arrange
+        var convention = new MockFilterConvention(x => x.MaxAllowedListOperationDepth(3));
+        var extension = new FilterConventionExtension(_ => { });
+        var context = new ConventionContext(
+            "Scope",
+            new ServiceCollection().BuildServiceProvider(),
+            DescriptorContext.Create());
+
+        convention.Initialize(context);
+        extension.Initialize(context);
+
+        // act
+        extension.Merge(context, convention);
+
+        // assert
+        Assert.Equal(3, convention.ConfigurationAccessor?.MaxAllowedListOperationDepth);
+    }
+
+    [Fact]
     public void Merge_Should_Merge_Provider()
     {
         // arrange

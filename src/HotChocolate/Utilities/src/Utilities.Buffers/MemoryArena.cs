@@ -39,7 +39,7 @@ internal sealed class MemoryArena : IMemoryArena, IDisposable
     // every rent, grow, seal and abandon back to the arena that performed it.
     private static long s_nextId;
 
-#if NET9_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private readonly Lock _lock = new();
 #else
     private readonly object _lock = new();
@@ -116,7 +116,7 @@ internal sealed class MemoryArena : IMemoryArena, IDisposable
 
         var phase = Volatile.Read(ref _phase);
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ObjectDisposedException.ThrowIf(phase == Disposed, this);
 #else
         if (phase == Disposed)
@@ -149,7 +149,7 @@ internal sealed class MemoryArena : IMemoryArena, IDisposable
                     // the cleared page table.
                     var pages = Volatile.Read(ref _pages);
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
                     ObjectDisposedException.ThrowIf(pageIndex >= pages.Length, this);
 #else
                     if (pageIndex >= pages.Length)

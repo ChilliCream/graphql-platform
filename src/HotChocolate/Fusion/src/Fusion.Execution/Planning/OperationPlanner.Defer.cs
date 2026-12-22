@@ -389,11 +389,7 @@ public sealed partial class OperationPlanner
         var remainingCost = PlannerCostEstimator.EstimateRemainingCost(
             _options,
             currentMaxDepth: 0,
-#if NET10_0_OR_GREATER
             [],
-#else
-            ImmutableDictionary<int, int>.Empty,
-#endif
             backlog.Cost);
 
         return new PlanNode

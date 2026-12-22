@@ -61,6 +61,12 @@
   <data name="ErrorHelper_CreateNonNullError" xml:space="preserve">
     <value>The provided value for filter '{0}' of type '{1}' is invalid. Null values are not supported.</value>
   </data>
+  <data name="ErrorHelper_MaxAllowedListOperationDepthExceeded" xml:space="preserve">
+    <value>The filter argument nests list operations {0} levels deep, which exceeds the maximum allowed depth of {1}.</value>
+  </data>
+  <data name="FilterConventionDescriptor_MaxAllowedListOperationDepth_LessThanOne" xml:space="preserve">
+    <value>The maximum list operation depth must be greater than zero.</value>
+  </data>
   <data name="FilterConventionDescriptor_MustImplementIFilterProvider" xml:space="preserve">
     <value>A filter provider has to implement 'IFilterProvider'.</value>
   </data>

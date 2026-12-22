@@ -1,7 +1,5 @@
-#if NET9_0_OR_GREATER
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-#endif
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -15,7 +13,6 @@ public sealed class PostgresOutboxRepeatedRegistrationTests
 {
     private const string ConnectionString = "Host=localhost;Database=test";
 
-#if NET9_0_OR_GREATER
     [Fact]
     public async Task UsePostgresOutbox_Should_RegisterEachInterceptorOnce_When_CalledTwiceForOneContext()
     {
@@ -36,7 +33,6 @@ public sealed class PostgresOutboxRepeatedRegistrationTests
             ["OutboxAtomicSaveInterceptor", "OutboxDbTransactionInterceptor", "OutboxSaveChangesInterceptor"],
             interceptors);
     }
-#endif
 
     [Fact]
     public async Task UsePostgresOutbox_Should_RegisterOneProcessorWorkerAndValidator_When_CalledTwiceForOneContext()

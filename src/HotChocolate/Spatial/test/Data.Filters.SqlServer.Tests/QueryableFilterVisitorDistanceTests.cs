@@ -96,7 +96,7 @@ public sealed class QueryableFilterVisitorDistanceTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0], [NET10_0]))
+            .Create(Postfix([NET10_0]))
             .AddResult(res1, "2")
             .AddResult(res2, "1")
             .MatchAsync(TestContext.Current.CancellationToken);

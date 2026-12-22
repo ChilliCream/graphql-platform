@@ -768,9 +768,9 @@ public class OrderPlacedHandler(AppDbContext dbContext, IMessageBus bus)
 }
 ```
 
-After the transaction commits, the outbox processor dispatches the new message to the transport. On .NET 9 and later, a save or commit through EF Core that writes an outbox message wakes the outbox processor at once. On .NET 8, after a commit made directly through an externally owned database transaction, and after the commit of a transaction enlisted with `Database.EnlistTransaction`, the outbox processor finds the message the next time it checks the database.
+After the transaction commits, the outbox processor dispatches the new message to the transport. A save or commit through EF Core that writes an outbox message wakes the outbox processor at once.
 
-On .NET 9 and later, a handler that runs under `UseTransaction()` sends the messages it wrote as soon as its transaction has committed, in the order they were published, and before the handled message is acknowledged. If that send fails, the outbox processor sends the remaining messages later, and the handler does not run again. On .NET 8, the outbox processor sends them.
+A handler that runs under `UseTransaction()` sends the messages it wrote as soon as its transaction has committed, in the order they were published, and before the handled message is acknowledged. If that send fails, the outbox processor sends the remaining messages later, and the handler does not run again.
 
 Without a notification, the outbox processor waits up to ten seconds before checking the database for messages to send. Configure this wait with `UsePostgresOutbox(options => options.PollingInterval = TimeSpan.FromSeconds(1))`.
 
@@ -885,11 +885,6 @@ await dbContext.SaveChangesAsync(cancellationToken);
 ```
 
 The message is serialized when `PublishAsync` returns, so a key that the database generates during the save is not set yet. Use client-generated keys, as above, so the message can carry the key before the save.
-
-> [!NOTE]
-> `dbContext.Outbox(bus)` requires .NET 9 or later. On .NET 8 it throws a `NotSupportedException`.
->
-> A context registered only with `AddPooledDbContextFactory` requires EF Core 10 or later. On EF Core 9, also register the context with `services.AddScoped(sp => sp.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext())`.
 
 `PublishOptions` and `SendOptions` can set an expiration time or a `ScheduledTime`. See [Schedule with SaveChanges](./scheduling.md#schedule-with-savechanges) for how scheduled messages are stored, handed to the scheduler, and delivered.
 

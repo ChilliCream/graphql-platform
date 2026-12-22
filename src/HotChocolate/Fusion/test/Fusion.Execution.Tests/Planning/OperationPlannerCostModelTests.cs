@@ -1,6 +1,3 @@
-#if !NET9_0_OR_GREATER
-using System.Collections.Frozen;
-#endif
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Execution;
@@ -137,21 +134,13 @@ public sealed class OperationPlannerCostModelTests : FusionTestBase
         var moderateFanoutCost = PlannerCostEstimator.EstimateRemainingCost(
             OperationPlannerOptions.Default,
             currentMaxDepth: 3,
-#if NET10_0_OR_GREATER
             [],
-#else
-            ImmutableDictionary<int, int>.Empty,
-#endif
             moderateFanout);
 
         var excessiveFanoutCost = PlannerCostEstimator.EstimateRemainingCost(
             OperationPlannerOptions.Default,
             currentMaxDepth: 3,
-#if NET10_0_OR_GREATER
             [],
-#else
-            ImmutableDictionary<int, int>.Empty,
-#endif
             excessiveFanout);
 
         Assert.Equal(100.0, moderateFanoutCost, 6);
@@ -476,11 +465,7 @@ public sealed class OperationPlannerCostModelTests : FusionTestBase
             OperationStepCount = operationStepCount,
             MaxDepth = maxDepth,
             ExcessFanout = excessFanout,
-#if NET9_0_OR_GREATER
             ReservedRequirementIds = []
-#else
-            ReservedRequirementIds = FrozenSet<uint>.Empty
-#endif
         };
     }
 
