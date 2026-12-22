@@ -272,6 +272,13 @@ public class QueryableFilterProvider : FilterProvider<QueryableFilterContext>
 
             if (predicate is not null)
             {
+                if (inMemory)
+                {
+                    predicate = CancellationExpressionRewriter.Rewrite(
+                        predicate,
+                        context.RequestAborted);
+                }
+
                 input = ApplyToResult(input, predicate);
             }
 
