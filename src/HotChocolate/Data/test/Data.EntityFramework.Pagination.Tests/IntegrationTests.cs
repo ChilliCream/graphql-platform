@@ -52,7 +52,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -284,7 +284,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -357,7 +357,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]
@@ -394,7 +394,7 @@ public sealed class IntegrationTests(PostgreSqlResource resource)
                 """)
             .SetGlobalState("printSQL", true), Xunit.TestContext.Current.CancellationToken);
 
-        result.MatchMarkdownSnapshot(Postfix([NET8_0, NET9_0], [NET10_0]));
+        result.MatchMarkdownSnapshot(Postfix([NET10_0]));
     }
 
     [Fact]

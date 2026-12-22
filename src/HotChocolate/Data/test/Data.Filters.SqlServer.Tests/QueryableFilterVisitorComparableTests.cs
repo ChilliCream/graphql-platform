@@ -1,5 +1,4 @@
 using HotChocolate.Execution;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Filters;
 
@@ -49,7 +48,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "null")
@@ -83,7 +82,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "null")
@@ -123,7 +122,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -164,7 +163,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -205,7 +204,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -246,7 +245,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -287,7 +286,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -328,7 +327,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -369,7 +368,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -410,7 +409,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -445,7 +444,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12and13")
             .AddResult(res2, "13and14")
             .AddResult(res3, "nullAnd14")
@@ -479,7 +478,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12and13")
             .AddResult(res2, "13and14")
             .AddResult(res3, "nullAnd14")
@@ -513,7 +512,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "null")
@@ -547,7 +546,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "null")
@@ -587,7 +586,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -628,7 +627,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -669,7 +668,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -710,7 +709,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -751,7 +750,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -792,7 +791,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -833,7 +832,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -874,7 +873,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddResult(res1, "12")
             .AddResult(res2, "13")
             .AddResult(res3, "14")
@@ -909,7 +908,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12and13")
             .AddResult(res2, "13and14")
             .AddResult(res3, "13andNull")
@@ -943,7 +942,7 @@ public sealed class QueryableFilterVisitorComparableTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "12and13")
             .AddResult(res2, "13and14")
             .AddResult(res3, "13andNull")

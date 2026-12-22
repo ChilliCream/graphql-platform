@@ -116,7 +116,6 @@ public sealed class PostgresOutboxBrokerTests(OutboxBrokerFixture fixture) : ICl
         Assert.Equal(1u, queued);
     }
 
-#if NET9_0_OR_GREATER
     [Fact]
     public async Task Outbox_Should_RouteByRoutingKey_When_RelayDeliversMessageStagedThroughDbContextOutbox()
     {
@@ -185,7 +184,6 @@ public sealed class PostgresOutboxBrokerTests(OutboxBrokerFixture fixture) : ICl
 
         return new BrokerHost(provider, runtime, hostedServices);
     }
-#endif
 
     private static void ConsumeOrders(IRabbitMQMessagingTransportDescriptor transport)
         => transport.Endpoint("orders").Handler<OrderPlacedHandler>();
@@ -240,7 +238,6 @@ public sealed class PostgresOutboxBrokerTests(OutboxBrokerFixture fixture) : ICl
 
     public sealed record ReserveStock(string OrderId);
 
-#if NET9_0_OR_GREATER
     public sealed record RegionEvent(string Region, string OrderId);
 
     public sealed class EuRegionConsumer(DeliveryRecorder deliveries) : IConsumer<RegionEvent>
@@ -260,7 +257,6 @@ public sealed class PostgresOutboxBrokerTests(OutboxBrokerFixture fixture) : ICl
             return default;
         }
     }
-#endif
 
     public sealed class OrderPlacedHandler(DeliveryRecorder deliveries) : IEventHandler<OrderPlaced>
     {

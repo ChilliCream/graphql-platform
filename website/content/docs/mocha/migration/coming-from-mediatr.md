@@ -70,7 +70,7 @@ dotnet add package Mocha.Mediator
 dotnet add package Mocha.Analyzers
 ```
 
-`Mocha.Analyzers` contains the source generator that writes the registration method. Add it to every project that contains handlers. Mocha targets .NET 8 and later.
+`Mocha.Analyzers` contains the source generator that writes the registration method. Add it to every project that contains handlers.
 
 ## 2. Change the messages
 

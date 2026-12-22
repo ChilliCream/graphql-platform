@@ -15,11 +15,7 @@ public sealed class PostgresConsumerManager
     /// <summary>
     /// Gets the unique identifier for this consumer instance.
     /// </summary>
-#if NET9_0_OR_GREATER
     public Guid ConsumerId { get; } = Guid.CreateVersion7();
-#else
-    public Guid ConsumerId { get; } = Guid.NewGuid();
-#endif
 
     /// <summary>
     /// Creates a new consumer manager with the specified service name.

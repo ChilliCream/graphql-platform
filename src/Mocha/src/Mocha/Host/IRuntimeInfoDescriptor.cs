@@ -54,14 +54,14 @@ public interface IRuntimeInfoDescriptor
     IRuntimeInfoDescriptor ProcessStartTime(DateTimeOffset processStartTime);
 
     /// <summary>
-    /// Sets whether running in AOT compiled mode (.NET 8+).
+    /// Sets whether running in AOT compiled mode.
     /// </summary>
     /// <param name="isAotCompiled">
     /// True if AOT compiled. If not specified, defaults to checking runtime features.
     /// </param>
     /// <returns>The descriptor instance for method chaining.</returns>
     /// <remarks>
-    /// Default: !RuntimeFeature.IsDynamicCodeSupported (.NET 8+), or null in older versions.
+    /// Default: !RuntimeFeature.IsDynamicCodeSupported.
     /// </remarks>
     IRuntimeInfoDescriptor IsAotCompiled(bool isAotCompiled);
 

@@ -274,11 +274,7 @@ public sealed partial record OperationPlan : IOperationPlan
         Sha256Digest.Compute(buffer.WrittenSpan, hashDestination);
         buffer.Advance(Sha256Digest.SizeInBytes);
 
-#if NET9_0_OR_GREATER
         var id = Convert.ToHexStringLower(buffer.WrittenSpan[^32..]);
-#else
-        var id = Convert.ToHexString(buffer.WrittenSpan[^32..]).ToLowerInvariant();
-#endif
 
         return new OperationPlan(
             id,

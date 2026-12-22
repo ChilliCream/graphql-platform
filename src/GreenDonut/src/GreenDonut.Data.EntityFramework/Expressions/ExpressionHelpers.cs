@@ -16,11 +16,7 @@ internal static class ExpressionHelpers
 
     private static readonly ConcurrentDictionary<Type, Func<object?, Expression>> s_cachedConverters = new();
     private static readonly NullabilityInfoContext s_nullabilityInfoContext = new();
-#if NET9_0_OR_GREATER
     private static readonly Lock s_nullabilityInfoContextLock = new();
-#else
-    private static readonly object s_nullabilityInfoContextLock = new();
-#endif
     private static readonly Expression s_false = Expression.Constant(false);
     private static readonly Expression s_zero = Expression.Constant(0);
 

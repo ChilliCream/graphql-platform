@@ -15,11 +15,7 @@ namespace HotChocolate.Fusion.Configuration;
 
 public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvider
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _syncRoot = new();
-#else
-    private readonly object _syncRoot = new();
-#endif
     private readonly string _fileName;
     private readonly FileSystemWatcher _watcher;
 
