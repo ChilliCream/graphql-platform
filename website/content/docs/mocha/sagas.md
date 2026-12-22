@@ -648,7 +648,7 @@ builder.Services
     .AddRabbitMQ();
 ```
 
-If you use the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox), call `UseTransaction()` before `UsePostgresInbox()`. The inbox claim of a failed attempt is then rolled back with the attempt, so the retry processes the event again. Without that transaction, the claim stays and the inbox skips the retry.
+If you use the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox), call `UseTransaction()` first and then `UsePostgresInbox()` on the `DbContext` that stores the saga state. The inbox claim then commits or rolls back together with the saga state, and a retry processes the event again. Without that transaction, the inbox records the event after the saga has processed it, so an event can be processed twice.
 
 Messages correlated only by the `saga-id` header, such as replies and faults, do not fault. They are delivered to every saga with a matching route, so a missing instance can belong to another saga. They are logged at debug level and acknowledged, regardless of `OnMissingInstance()`.
 
