@@ -815,11 +815,7 @@ namespace Foo.Bar
         public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "8cbc1ae871656e79012514233cff2692325c7f3a");
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
