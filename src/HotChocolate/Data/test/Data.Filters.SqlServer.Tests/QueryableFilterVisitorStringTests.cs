@@ -1,5 +1,4 @@
 using HotChocolate.Execution;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Filters;
 
@@ -47,7 +46,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testatest")
             .AddResult(res2, "testbtest")
             .AddResult(res3, "null")
@@ -81,7 +80,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testatest")
             .AddResult(res2, "testbtest")
             .AddResult(res3, "null")
@@ -116,7 +115,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testatestAndtestb")
             .AddResult(res2, "testbtestAndNull")
             .AddResult(res3, "testatest")
@@ -151,7 +150,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testatestAndtestb")
             .AddResult(res2, "testbtestAndNull")
             .AddResult(res3, "testatest")
@@ -185,7 +184,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "a")
             .AddResult(res2, "b")
             .AddResult(res3, "null")
@@ -219,7 +218,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddResult(res1, "a")
             .AddResult(res2, "b")
             .AddResult(res3, "null")
@@ -254,7 +253,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testa")
             .AddResult(res2, "testb")
             .AddResult(res3, "null")
@@ -288,7 +287,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testa")
             .AddResult(res2, "testb")
             .AddResult(res3, "null")
@@ -322,7 +321,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "atest")
             .AddResult(res2, "btest")
             .AddResult(res3, "null")
@@ -356,7 +355,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "atest")
             .AddResult(res2, "btest")
             .AddResult(res3, "null")
@@ -390,7 +389,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testatest")
             .AddResult(res2, "testbtest")
             .AddResult(res3, "null")
@@ -425,7 +424,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testatest")
             .AddResult(res2, "testbtest")
             .AddResult(res3, "null")
@@ -460,7 +459,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testatestAndtestb")
             .AddResult(res2, "testbtestAndNull")
             .AddResult(res3, "testatest")
@@ -496,7 +495,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testatestAndtestb")
             .AddResult(res2, "testbtestAndNull")
             .AddResult(res3, "testatest")
@@ -531,7 +530,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "a")
             .AddResult(res2, "b")
             .AddResult(res3, "null")
@@ -565,7 +564,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddResult(res1, "a")
             .AddResult(res2, "b")
             .AddResult(res3, "null")
@@ -600,7 +599,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testa")
             .AddResult(res2, "testb")
             .AddResult(res3, "null")
@@ -635,7 +634,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "testa")
             .AddResult(res2, "testb")
             .AddResult(res3, "null")
@@ -670,7 +669,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "atest")
             .AddResult(res2, "btest")
             .AddResult(res3, "null")
@@ -706,7 +705,7 @@ public sealed class QueryableFilterVisitorStringTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "atest")
             .AddResult(res2, "btest")
             .AddResult(res3, "null")

@@ -62,7 +62,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -108,7 +108,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -154,7 +154,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0], [NET10_0]))
+            .Create(Postfix([NET10_0]))
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -209,7 +209,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -265,7 +265,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0], [NET10_0]))
+            .Create(Postfix([NET10_0]))
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -320,7 +320,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -376,7 +376,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0], [NET10_0]))
+            .Create(Postfix([NET10_0]))
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -431,7 +431,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -486,7 +486,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0], [NET10_0]))
+            .Create(Postfix([NET10_0]))
             .AddQueries(queries)
             .Add(result, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -543,7 +543,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
         operationResult.Extensions = [];
 
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult)
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -600,7 +600,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
         var operationResult = result.ExpectOperationResult();
 
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -625,7 +625,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(
                 new
@@ -660,7 +660,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(
                 new
@@ -699,7 +699,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0], [NET10_0]))
+            .Create(Postfix([NET10_0]))
             .AddQueries(queries)
             .Add(
                 new
@@ -734,7 +734,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(
                 new
@@ -773,7 +773,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 
         // Assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0], [NET10_0]))
+            .Create(Postfix([NET10_0]))
             .AddQueries(queries)
             .Add(
                 new
@@ -793,11 +793,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
     public async Task BatchPaging_First_5()
     {
         // Arrange
-#if NET8_0
         var snapshot = Snapshot.Create();
-#else
-        var snapshot = Snapshot.Create("NET9_0");
-#endif
 
         var connectionString = CreateConnectionString();
         await SeedAsync(connectionString);
@@ -836,11 +832,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
     public async Task BatchPaging_Last_5()
     {
         // Arrange
-#if NET8_0
         var snapshot = Snapshot.Create();
-#else
-        var snapshot = Snapshot.Create("NET9_0");
-#endif
 
         var connectionString = CreateConnectionString();
         await SeedAsync(connectionString);
@@ -982,7 +974,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
         var operationResult = result.ExpectOperationResult();
 
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult)
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -1030,7 +1022,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
         var operationResult = result.ExpectOperationResult();
 
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult)
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -1086,7 +1078,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
         var operationResult = result.ExpectOperationResult();
 
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -1144,7 +1136,7 @@ public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
         var operationResult = result.ExpectOperationResult();
 
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult, "Result")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);

@@ -10,7 +10,6 @@ using HotChocolate.Types;
 using HotChocolate.Types.Pagination;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data;
 
@@ -68,7 +67,7 @@ public sealed class InterfaceIntegrationTests(PostgreSqlResource resource)
         operationResult.Extensions = [];
 
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult)
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -122,7 +121,7 @@ public sealed class InterfaceIntegrationTests(PostgreSqlResource resource)
         operationResult.Extensions = [];
 
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult)
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -180,7 +179,7 @@ public sealed class InterfaceIntegrationTests(PostgreSqlResource resource)
         operationResult.Extensions = [];
 
         await Snapshot
-            .Create(Postfix([NET8_0], [NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult)
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -225,7 +224,7 @@ public sealed class InterfaceIntegrationTests(PostgreSqlResource resource)
         operationResult.Extensions = [];
 
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddQueries(queries)
             .Add(operationResult)
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
