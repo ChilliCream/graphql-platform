@@ -98,10 +98,6 @@
     <Compile Include="..\..\..\AspNetCore\src\Transport.Abstractions\OperationRequest.cs">
       <Link>Transport\OperationRequest.cs</Link>
     </Compile>
-    <Compile Include="..\..\..\AspNetCore\src\Transport.Abstractions\Properties\TransportAbstractionResources.Designer.cs">
-      <Link>Transport\TransportAbstractionResources.Designer.cs</Link>
-      <DependentUpon>TransportAbstractionResources.resx</DependentUpon>
-    </Compile>
     <Compile Include="..\..\..\AspNetCore\src\Transport.Abstractions\Serialization\JsonOptionDefaults.cs">
       <Link>Transport\Serialization\JsonOptionDefaults.cs</Link>
     </Compile>
@@ -249,30 +245,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Update="Properties\FusionExecutionResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>FusionExecutionResources.resx</DependentUpon>
-    </Compile>
-    <EmbeddedResource Update="Properties\FusionExecutionResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>FusionExecutionResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-    <Compile Include="..\..\..\AspNetCore\src\Transport.Http\HttpResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <Link>Transport\Http\HttpResources.Designer.cs</Link>
-      <DependentUpon>HttpResources.resx</DependentUpon>
-    </Compile>
     <EmbeddedResource Include="..\..\..\AspNetCore\src\Transport.Abstractions\Properties\TransportAbstractionResources.resx">
       <Link>Transport\TransportAbstractionResources.resx</Link>
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>TransportAbstractionResources.Designer.cs</LastGenOutput>
+      <StronglyTypedNamespace>HotChocolate.Transport.Properties</StronglyTypedNamespace>
     </EmbeddedResource>
     <EmbeddedResource Include="..\..\..\AspNetCore\src\Transport.Http\HttpResources.resx">
       <Link>Transport\Http\HttpResources.resx</Link>
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>HttpResources.Designer.cs</LastGenOutput>
+      <StronglyTypedNamespace>HotChocolate.Transport.Http</StronglyTypedNamespace>
     </EmbeddedResource>
   </ItemGroup>
 

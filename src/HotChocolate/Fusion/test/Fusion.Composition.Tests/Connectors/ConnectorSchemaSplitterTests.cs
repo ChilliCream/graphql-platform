@@ -92,6 +92,37 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_ProvideFields_When_ListFieldUsesRootList()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    users: [User!]! @http(route: "https://crm.example.com/users", selection: "[{ id name }]")
+                }
+
+                type User {
+                    id: ID!
+                    name: String
+                    email: String
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var schema = Assert.Single(result.Value);
+        Assert.Equal("[User!]!", schema.QueryType!.Fields["users"].Type.ToString());
+        var user = Assert.IsType<MutableObjectTypeDefinition>(schema.Types["User"]);
+        Assert.Equal(["id", "name"], user.Fields.AsEnumerable().Select(f => f.Name));
+    }
+
+    [Fact]
     public void Split_Should_RecordKindAndOrigin_When_FieldHasRepeatedConnectors()
     {
         // arrange
@@ -1767,6 +1798,62 @@ public sealed class ConnectorSchemaSplitterTests
                 @provides(fields: "id address { city }")
             }
             """");
+    }
+
+    [Fact]
+    public void Split_Should_ProvideElementFields_When_SelectionIsRootList()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            CreateSelectionSchema("friends", "[User!]!", "[{ id name }]"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "crm_User_friends_0")).MatchInlineSnapshot(
+            """"
+            # crm_User_friends_0
+
+            type Query {
+              fusion__lookup_userByKey(key: ID! @is(field: "key")): User @internal @lookup
+            }
+
+            type User @key(fields: "key") {
+              key: ID! @shareable
+              id: ID! @external
+              name: String @external
+              friends: [User!]!
+                @http(
+                  route: "https://crm.example.com/users/{$args.key}"
+                  selection: """
+                  [{ id name }]
+                  """
+                )
+                @provides(fields: "id name")
+            }
+            """");
+    }
+
+    [Fact]
+    public void Split_Should_KeepProvidedFields_When_SelectionReadsQuotedKeys()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            CreateSelectionSchema(
+                "self",
+                "User",
+                "{ id: 'user-id' address: 'home-address'.{ city: 'city-name' } }"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var user = Assert.IsType<MutableObjectTypeDefinition>(
+            result.Value.Single(s => s.Name == "crm_User_self_0").Types["User"]);
+        Assert.Equal("id address { city }", GetProvides(user.Fields["self"]));
     }
 
     [Fact]

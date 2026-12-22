@@ -24,6 +24,7 @@ internal static class CharConstants
     public const char RightBrace = '}';
     public const char RightParenthesis = ')';
     public const char RightSquareBracket = ']';
+    public const char SingleQuote = '\'';
     public const char Space = ' ';
     public const char Underscore = '_';
 }

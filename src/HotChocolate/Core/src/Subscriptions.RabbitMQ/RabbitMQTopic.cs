@@ -3,7 +3,7 @@ using System.Text;
 using RabbitMQ.Client;
 using HotChocolate.Subscriptions.Diagnostics;
 using RabbitMQ.Client.Events;
-using static HotChocolate.Subscriptions.RabbitMQ.RabbitMQResources;
+using static HotChocolate.Subscriptions.RabbitMQ.Properties.RabbitMQResources;
 
 namespace HotChocolate.Subscriptions.RabbitMQ;
 

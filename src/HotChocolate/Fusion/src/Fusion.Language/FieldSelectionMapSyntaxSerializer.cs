@@ -53,7 +53,7 @@ internal sealed class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions 
         PathSegmentNode node,
         ISyntaxWriter writer)
     {
-        writer.Write(node.FieldName.Value);
+        WriteName(node.FieldName.Value, node.IsFieldNameQuoted, writer);
 
         WriteArguments(node.Arguments, writer);
 
@@ -278,7 +278,7 @@ internal sealed class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions 
     {
         writer.WriteIndent(options.Indented);
 
-        writer.Write(node.Name.Value);
+        WriteName(node.Name.Value, node.IsNameQuoted, writer);
 
         WriteArguments(node.Arguments, writer);
 
@@ -373,11 +373,24 @@ internal sealed class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions 
         else
         {
             writer.Write(Quote);
-            WriteEscapedString(node.Value, writer);
+            WriteEscapedString(node.Value, Quote, writer);
             writer.Write(Quote);
         }
 
         return Skip;
+    }
+
+    private static void WriteName(string value, bool isQuoted, ISyntaxWriter writer)
+    {
+        if (!isQuoted)
+        {
+            writer.Write(value);
+            return;
+        }
+
+        writer.Write(SingleQuote);
+        WriteEscapedString(value, SingleQuote, writer);
+        writer.Write(SingleQuote);
     }
 
     private static bool CanPrintAsBlockString(string value, out bool firstLineOnOpeningLine)
@@ -486,17 +499,19 @@ internal sealed class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions 
         writer.Write("\"\"\"");
     }
 
-    private static void WriteEscapedString(string value, ISyntaxWriter writer)
+    private static void WriteEscapedString(string value, char quote, ISyntaxWriter writer)
     {
         foreach (var c in value)
         {
+            if (c == quote)
+            {
+                writer.Write(Backslash);
+                writer.Write(c);
+                continue;
+            }
+
             switch (c)
             {
-                case Quote:
-                    writer.Write(Backslash);
-                    writer.Write(Quote);
-                    break;
-
                 case Backslash:
                     writer.Write(Backslash);
                     writer.Write(Backslash);
