@@ -948,6 +948,8 @@ The outbox sends messages with the same key one at a time, in the order they wer
 
 - The key is a string that all message types of an outbox table share. In the example, both events of a product are ordered together. Add a prefix, such as `product:`, to keep the IDs of different entities apart.
 - Return `null` to send a message without an ordering key.
+- To set the key for a single message, pass it as a string in the `x-ordering-key` header of `PublishOptions.Headers` or `SendOptions.Headers`. A key from `UseOutboxOrderingKey<T>()` replaces the header.
+- The key is sent to consumers in the `x-ordering-key` header, so do not put sensitive data in it. A reply does not take over the key of its request.
 - A constant key orders all messages that use it, and only one of them is sent at a time.
 - An ordering key does not apply to a message with a `ScheduledTime`.
 
@@ -962,7 +964,7 @@ A message that cannot be sent holds back all later messages with its key, and th
 
 The ordering key covers sending. To also process the messages in order, the receiving endpoint must handle one message at a time, for example with `MaxConcurrency(1)`, and only one application instance may consume from the queue at a time. Retries with redelivery change the order in which messages are processed.
 
-A custom implementation of `IMessageOutbox` gets the key in `MessageEnvelope.OrderingKey` and must store and apply it itself. The key is not part of the serialized envelope.
+A custom implementation of `IMessageOutbox` finds the key in the `x-ordering-key` header of the envelope and must apply it itself.
 
 ## How the outbox processor works
 

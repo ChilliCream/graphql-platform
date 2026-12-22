@@ -35,7 +35,11 @@ public sealed class PostgresOutboxOrderingKeySendTests(PostgresFixture fixture) 
             await db.Outbox(bus).PublishAsync(new ProductChanged("staged:2", 1), TestToken);
             await db.Outbox(bus).PublishAsync(
                 new ProductChanged("scheduled", 1),
-                new PublishOptions { ScheduledTime = DateTimeOffset.UtcNow.AddDays(1) },
+                new PublishOptions
+                {
+                    ScheduledTime = DateTimeOffset.UtcNow.AddDays(1),
+                    Headers = new() { ["x-ordering-key"] = "product:scheduled" }
+                },
                 TestToken);
             await db.SaveChangesAsync(TestToken);
             await transaction.CommitAsync(TestToken);

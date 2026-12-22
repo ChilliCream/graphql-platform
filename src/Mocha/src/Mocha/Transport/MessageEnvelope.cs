@@ -44,7 +44,6 @@ public sealed class MessageEnvelope
         Body = envelope.Body;
         EnclosedMessageTypes = envelope.EnclosedMessageTypes;
         Host = envelope.Host;
-        OrderingKey = envelope.OrderingKey;
     }
 
     /// <summary>
@@ -153,12 +152,6 @@ public sealed class MessageEnvelope
     /// Information about the remote host that produced this message (machine name, process ID, etc.).
     /// </summary>
     public IRemoteHostInfo? Host { get; init; }
-
-    /// <summary>
-    /// The ordering key of the message in the outbox, or null when the message is only ordered within its
-    /// transaction. The key is not part of the wire format.
-    /// </summary>
-    public string? OrderingKey { get; internal set; }
 
     internal void SetSentAt(DateTimeOffset sentAt) => _sentAt = sentAt;
 

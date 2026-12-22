@@ -49,6 +49,12 @@ internal static class ConsumeContextExtensions
 
         foreach (var header in context.Headers)
         {
+            // The ordering key belongs to the incoming message and does not order the reply.
+            if (header.Key == MessageHeaders.OrderingKey.Key)
+            {
+                continue;
+            }
+
             options.Headers.Add(header.Key, header.Value);
         }
 

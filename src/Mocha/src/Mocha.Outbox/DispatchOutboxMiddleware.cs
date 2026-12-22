@@ -44,7 +44,10 @@ public sealed class DispatchOutboxMiddleware
         var outbox = context.Features.Get<IMessageOutbox>()
             ?? context.Services.GetRequiredService<IMessageOutbox>();
 
-        envelope.OrderingKey = GetOrderingKey(context);
+        if (GetOrderingKey(context) is { } orderingKey)
+        {
+            envelope.Headers?.Set(MessageHeaders.OrderingKey, orderingKey);
+        }
 
         return outbox.PersistAsync(envelope, context.CancellationToken);
     }
