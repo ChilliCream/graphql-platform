@@ -72,10 +72,6 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
         return new PostgresMessageOutbox(dbContext, signal, insertSql, options.RequireTransaction);
     }
 
-    /// <inheritdoc />
-    public ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
-        => PersistAsync(envelope, null, cancellationToken);
-
     /// <summary>
     /// Serializes the message envelope and inserts it into the Postgres outbox table.
     /// </summary>
@@ -85,17 +81,11 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     /// Otherwise, it is raised immediately.
     /// </remarks>
     /// <param name="envelope">The message envelope to persist in the outbox.</param>
-    /// <param name="orderingKey">
-    /// The ordering key of the message. <c>null</c> means the message is only ordered within its transaction.
-    /// </param>
     /// <param name="cancellationToken">A token to observe for cancellation.</param>
     /// <exception cref="InvalidOperationException">
     /// A transaction is required and a publish or send is persisted without one.
     /// </exception>
-    public async ValueTask PersistAsync(
-        MessageEnvelope envelope,
-        string? orderingKey,
-        CancellationToken cancellationToken)
+    public async ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
         if (_requireTransaction && RequiresTransaction(envelope) && !HasTransaction())
         {
@@ -137,7 +127,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
                 command.Parameters.Add(
                     new NpgsqlParameter("@orderingKey", NpgsqlDbType.Text)
                     {
-                        Value = (object?)orderingKey ?? DBNull.Value
+                        Value = (object?)envelope.OrderingKey ?? DBNull.Value
                     });
                 await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 

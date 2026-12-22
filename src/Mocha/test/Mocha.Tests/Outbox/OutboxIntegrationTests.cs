@@ -223,10 +223,10 @@ public sealed class OutboxIntegrationTests
     }
 
     [Fact]
-    public async Task PublishAsync_Should_PassOrderingKeyToOutbox_When_MessageTypeHasOrderingKey()
+    public async Task PublishAsync_Should_SetOrderingKeyOfEnvelope_When_MessageTypeHasOrderingKey()
     {
         // arrange
-        var outbox = new OrderingKeyOutbox();
+        var outbox = new InMemoryMessageOutbox();
         await using var provider = await CreateBusWithOutboxAsync(
             outbox,
             static builder => builder.AddMessage<OutboxTestEvent>(m => m
@@ -240,47 +240,24 @@ public sealed class OutboxIntegrationTests
         await bus.PublishAsync(new OutboxBatchInputEvent { Payload = "2" }, CancellationToken.None);
 
         // assert
-        Assert.Equal(["order:1", null, null], outbox.OrderingKeys);
-    }
-
-    [Fact]
-    public async Task PublishAsync_Should_Throw_When_OutboxDoesNotSupportOrderingKeys()
-    {
-        // arrange
-        await using var provider = await CreateBusWithOutboxAsync(
-            new InMemoryMessageOutbox(),
-            static builder => builder.AddMessage<OutboxTestEvent>(m => m
-                .UseOutboxOrderingKey<OutboxTestEvent>(e => e.Payload)));
-        using var scope = provider.CreateScope();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-
-        // act
-        var exception = await Assert.ThrowsAsync<NotSupportedException>(async () =>
-            await bus.PublishAsync(new OutboxTestEvent { Payload = "1" }, CancellationToken.None));
-
-        // assert
-        Assert.Equal(
-            "The outbox 'Mocha.Tests.Outbox.OutboxIntegrationTests+InMemoryMessageOutbox' does not support "
-            + "ordering keys. Override 'PersistAsync' with an ordering key, or remove 'UseOutboxOrderingKey' "
-            + "from the message type.",
-            exception.Message);
+        Assert.Equal([null, null, "order:1"], outbox.Envelopes.Select(e => e.OrderingKey).Order());
     }
 
     private static ValueTask SendToTransportAsync(IDispatchContext context)
         => context.Endpoint.DispatchInternalAsync(context);
 
     private static async Task<ServiceProvider> CreateBusWithOutboxAsync(
-        IMessageOutbox outbox,
+        InMemoryMessageOutbox outbox,
         Action<IMessageBusHostBuilder> configure)
         => await CreateBusWithOutboxAsync(outbox, configure, configureTransport: null);
 
     private static async Task<ServiceProvider> CreateBusWithOutboxAsync(
-        IMessageOutbox outbox,
+        InMemoryMessageOutbox outbox,
         Action<IMessageBusHostBuilder> configure,
         Action<IInMemoryMessagingTransportDescriptor>? configureTransport)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(outbox);
+        services.AddSingleton<IMessageOutbox>(outbox);
 
         var builder = services.AddMessageBus();
         builder.UseOutboxCore();
@@ -393,26 +370,6 @@ public sealed class OutboxIntegrationTests
         {
             Envelopes.Add(envelope);
             signal?.Set();
-            return ValueTask.CompletedTask;
-        }
-    }
-
-    /// <summary>
-    /// Outbox that records the ordering key of every message in the order they were persisted.
-    /// </summary>
-    public sealed class OrderingKeyOutbox : IMessageOutbox
-    {
-        public ConcurrentQueue<string?> OrderingKeys { get; } = new();
-
-        public ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
-            => PersistAsync(envelope, null, cancellationToken);
-
-        public ValueTask PersistAsync(
-            MessageEnvelope envelope,
-            string? orderingKey,
-            CancellationToken cancellationToken)
-        {
-            OrderingKeys.Enqueue(orderingKey);
             return ValueTask.CompletedTask;
         }
     }

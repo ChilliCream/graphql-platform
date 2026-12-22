@@ -962,7 +962,7 @@ A message that cannot be sent holds back all later messages with its key, and th
 
 The ordering key covers sending. To also process the messages in order, the receiving endpoint must handle one message at a time, for example with `MaxConcurrency(1)`, and only one application instance may consume from the queue at a time. Retries with redelivery change the order in which messages are processed.
 
-An implementation of `IMessageOutbox` that does not override `PersistAsync` with an ordering key throws a `NotSupportedException` for a message that has one.
+A custom implementation of `IMessageOutbox` gets the key in `MessageEnvelope.OrderingKey` and must store and apply it itself. The key is not part of the serialized envelope.
 
 ## How the outbox processor works
 
