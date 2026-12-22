@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -158,4 +157,3 @@ public sealed class PostgresOutboxOrderingKeySendTests(PostgresFixture fixture) 
         }
     }
 }
-#endif
