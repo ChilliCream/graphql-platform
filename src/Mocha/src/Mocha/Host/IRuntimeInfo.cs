@@ -36,10 +36,10 @@ public interface IRuntimeInfo
     DateTimeOffset? ProcessStartTime { get; }
 
     /// <summary>
-    /// Gets whether running in AOT compiled mode (.NET 8+).
+    /// Gets whether running in AOT compiled mode.
     /// </summary>
     /// <remarks>
-    /// Default: !RuntimeFeature.IsDynamicCodeSupported (.NET 8+), or null in older versions.
+    /// Default: !RuntimeFeature.IsDynamicCodeSupported.
     /// </remarks>
     bool? IsAotCompiled { get; }
 

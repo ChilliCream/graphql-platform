@@ -25,14 +25,8 @@ internal sealed class McpStorageObserver : IDisposable
     private readonly IMcpDiagnosticEvents _diagnosticEvents;
     private IDisposable? _promptsSubscription;
     private IDisposable? _toolsSubscription;
-#if NET10_0_OR_GREATER
     private ImmutableDictionary<string, (Prompt, ImmutableArray<PromptMessage>)> _prompts = [];
     private ImmutableDictionary<string, OperationTool> _tools = [];
-#else
-    private ImmutableDictionary<string, (Prompt, ImmutableArray<PromptMessage>)> _prompts
-        = ImmutableDictionary<string, (Prompt, ImmutableArray<PromptMessage>)>.Empty;
-    private ImmutableDictionary<string, OperationTool> _tools = ImmutableDictionary<string, OperationTool>.Empty;
-#endif
     private static readonly DocumentValidator s_documentValidator
         = DocumentValidatorBuilder.New().AddDefaultRules().Build();
     private bool _disposed;

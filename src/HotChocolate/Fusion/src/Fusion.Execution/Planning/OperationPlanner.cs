@@ -130,13 +130,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        return names is null
-#if NET9_0_OR_GREATER
-            ? []
-#else
-            ? FrozenSet<string>.Empty
-#endif
-            : names.ToFrozenSet(StringComparer.Ordinal);
+        return names is null ? [] : names.ToFrozenSet(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -164,13 +158,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        return requirementIds is null
-#if NET9_0_OR_GREATER
-            ? []
-#else
-            ? FrozenSet<uint>.Empty
-#endif
-            : requirementIds.ToFrozenSet();
+        return requirementIds is null ? [] : requirementIds.ToFrozenSet();
     }
 
     internal OperationPlannerOptions Options => _options;
@@ -2119,13 +2107,7 @@ public sealed partial class OperationPlanner
                 workItem.SourceSchemaNodePolicy);
         }
 
-        var requirements = mergeWithExistingStep
-            ? existingStep.Requirements
-#if NET10_0_OR_GREATER
-            : [];
-#else
-            : ImmutableDictionary<string, OperationRequirement>.Empty;
-#endif
+        var requirements = mergeWithExistingStep ? existingStep.Requirements : [];
         var arguments = new List<ArgumentNode>(workItem.Selection.Node.Arguments);
         var requirementArguments = fieldRequirements?.Arguments ?? [];
 
@@ -2547,11 +2529,7 @@ public sealed partial class OperationPlanner
             RootSelectionSetId = index.GetId(resolvable),
             SelectionSets = SelectionSetIndexer.CreateIdSet(definition.SelectionSet, index),
             Dependents = workItem.Dependents,
-#if NET10_0_OR_GREATER
             Requirements = [],
-#else
-            Requirements = ImmutableDictionary<string, OperationRequirement>.Empty,
-#endif
             Target = SelectionPath.Root,
             Source = SelectionPath.Root,
             Lookup = lookup
@@ -2731,11 +2709,7 @@ public sealed partial class OperationPlanner
             RootSelectionSetId = index.GetId(fallbackQuery.SelectionSet),
             SelectionSets = SelectionSetIndexer.CreateIdSet(fallbackQuery.SelectionSet, index),
             Dependents = [],
-#if NET10_0_OR_GREATER
             Requirements = [],
-#else
-            Requirements = ImmutableDictionary<string, OperationRequirement>.Empty,
-#endif
             Target = SelectionPath.Root,
             Source = SelectionPath.Root
         };

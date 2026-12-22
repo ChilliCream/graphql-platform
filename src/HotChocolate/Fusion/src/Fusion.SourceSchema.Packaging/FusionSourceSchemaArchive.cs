@@ -403,11 +403,7 @@ public sealed class FusionSourceSchemaArchive : IDisposable
         if (_session.HasUncommittedChanges)
         {
             await _session.CommitAsync(cancellationToken).ConfigureAwait(false);
-#if NET10_0_OR_GREATER
             await _archive.DisposeAsync().ConfigureAwait(false);
-#else
-            _archive.Dispose();
-#endif
 
             if (_stream is { CanSeek: true, CanRead: true, CanWrite: true })
             {

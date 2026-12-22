@@ -58,7 +58,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
         Format = FloatFormat.FixedPoint;
         _value = new byte[17];
         _value[0] = FloatValueKind.Double;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -91,7 +91,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
         Format = FloatFormat.FixedPoint;
         _value = new byte[17];
         _value[0] = FloatValueKind.Decimal;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -158,7 +158,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
     /// <summary>
     /// The raw parsed string representation of the parsed value node.
     /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     public string Value
 #else
     public unsafe string Value
@@ -178,7 +178,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
 
             Span<byte> buffer = stackalloc byte[32];
             var written = FormatValue(_value, buffer);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             var value = buffer[..written];
 #else
             var value = buffer.Slice(0, written);
@@ -235,7 +235,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
 
             Span<byte> buffer = stackalloc byte[17];
             buffer[0] = FloatValueKind.Single;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -274,7 +274,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
 
             Span<byte> buffer = stackalloc byte[17];
             buffer[0] = FloatValueKind.Double;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -313,7 +313,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
 
             Span<byte> buffer = stackalloc byte[17];
             buffer[0] = FloatValueKind.Decimal;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -345,7 +345,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
 
         Span<byte> buffer = stackalloc byte[32];
         var written = FormatValue(_value, buffer);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         _memorySegment = new ReadOnlyMemorySegment(buffer[..written].ToArray());
 #else
         _memorySegment = new ReadOnlyMemorySegment(buffer.Slice(0, written).ToArray());
@@ -412,7 +412,7 @@ public sealed class FloatValueNode : IValueNode<string>, IFloatValueLiteral
     {
         int w;
         var kind = value[0];
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         value = value[1..];
 #else
         value = value.Slice(1);

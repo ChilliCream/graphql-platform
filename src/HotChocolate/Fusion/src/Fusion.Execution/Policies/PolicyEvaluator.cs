@@ -19,19 +19,9 @@ internal sealed class PolicyEvaluator
 {
     internal const string UnauthenticatedReason = "unauthenticated";
 
-    private static readonly ImmutableDictionary<string, object?> s_noArguments =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, object?>.Empty;
-#endif
+    private static readonly ImmutableDictionary<string, object?> s_noArguments = [];
 
-    private static readonly ImmutableDictionary<string, string> s_noArgumentValues =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, string>.Empty;
-#endif
+    private static readonly ImmutableDictionary<string, string> s_noArgumentValues = [];
 
     private readonly FusionPolicyOptions _options;
     private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
@@ -546,11 +536,7 @@ internal sealed class PolicyEvaluator
 
     private static FrozenSet<PolicyDescriptor> Freeze(HashSet<PolicyDescriptor> deniedDescriptors)
         => deniedDescriptors.Count == 0
-#if NET9_0_OR_GREATER
             ? []
-#else
-            ? FrozenSet<PolicyDescriptor>.Empty
-#endif
             : deniedDescriptors.ToFrozenSet();
 
     private static void CollectDenied(

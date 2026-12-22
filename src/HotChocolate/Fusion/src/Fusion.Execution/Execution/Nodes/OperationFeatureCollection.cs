@@ -8,16 +8,8 @@ namespace HotChocolate.Fusion.Execution.Nodes;
 [SuppressMessage("ReSharper", "NonAtomicCompoundOperator")]
 internal sealed class OperationFeatureCollection : IFeatureCollection
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _writeLock = new();
-#else
-    private readonly object _writeLock = new();
-#endif
-#if NET10_0_OR_GREATER
     private ImmutableDictionary<Type, object> _features = [];
-#else
-    private ImmutableDictionary<Type, object> _features = ImmutableDictionary<Type, object>.Empty;
-#endif
     private volatile int _containerRevision;
 
     /// <summary>
