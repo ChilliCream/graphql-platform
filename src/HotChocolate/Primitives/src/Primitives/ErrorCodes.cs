@@ -411,6 +411,7 @@ public static class ErrorCodes
         public const string SortingProjectionFailed = "HC0024";
         public const string NoPaginationProviderFound = "HC0025";
         public const string MaxFilterOperationsExceeded = "HC0117";
+        public const string MaxListOperationDepthExceeded = "HC0147";
 
         /// <summary>
         /// Type does not contain a valid node field. Only <c>items</c> and <c>nodes</c> are supported
