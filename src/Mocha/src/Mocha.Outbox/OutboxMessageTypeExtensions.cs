@@ -23,7 +23,8 @@ public static class OutboxMessageTypeExtensions
     {
         ArgumentNullException.ThrowIfNull(extractor);
 
-        descriptor.Extend().Configuration.Features.Set(OutboxOrderingKeyExtractor.Create(extractor));
+        descriptor.Extend().Configuration.Features.Set<OutboxOrderingKeyExtractor>(
+            new OutboxOrderingKeyExtractor<TMessage>(extractor));
 
         return descriptor;
     }
