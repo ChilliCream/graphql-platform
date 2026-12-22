@@ -251,6 +251,131 @@ public sealed class QueryableFilterVisitorListTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_Should_ReadEachElementOncePerParent_When_ListOperationsAreNested()
+    {
+        // arrange
+        // every node is a child of the 3 others
+        const int parents = 3;
+        var nodes = CreateNodes();
+        var tester = _cache.CreateSchema<CountingNode, CountingNodeFilterInput>(nodes);
+
+        // act
+        var result = await tester.ExecuteAsync(
+            """
+            {
+              root(
+                where: {
+                  children: {
+                    some: { children: { some: { children: { some: { name: { eq: "x" } } } } } }
+                  }
+                }
+              ) {
+                name
+              }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": []
+              }
+            }
+            """);
+        Assert.All(nodes, node => Assert.Equal(parents, node.NameReads));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_ReturnMatchingRows_When_RowsShareListElements()
+    {
+        // arrange
+        // a and b share the child c, whose child d matches
+        CountingNode a = new("a");
+        CountingNode b = new("b");
+        CountingNode c = new("c");
+        CountingNode d = new("d");
+        a.Children = [b, c];
+        b.Children = [c];
+        c.Children = [d];
+        var tester = _cache.CreateSchema<CountingNode, CountingNodeFilterInput>([a, b, c, d]);
+
+        // act
+        var result = await tester.ExecuteAsync(
+            """
+            {
+              root(where: { children: { some: { children: { some: { name: { eq: "d" } } } } } }) {
+                name
+              }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": [
+                  {
+                    "name": "a"
+                  },
+                  {
+                    "name": "b"
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_StopReadingRows_When_RequestIsCanceled()
+    {
+        // arrange
+        const int childrenOfFirstRow = 3;
+        using var cts = new CancellationTokenSource();
+        var nodes = CreateNodes();
+        nodes[1].OnNameRead = cts.Cancel;
+        var tester = _cache.CreateSchema<CountingNode, CountingNodeFilterInput>(nodes);
+
+        // act
+        await tester.ExecuteAsync(
+            """{ root(where: { children: { some: { name: { eq: "x" } } } }) { name } }""",
+            cts.Token);
+
+        // assert
+        Assert.Equal(childrenOfFirstRow, nodes.Sum(node => node.NameReads));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_StopReadingListElements_When_RequestIsCanceled()
+    {
+        // arrange
+        const int childrenOfFirstElement = 3;
+        using var cts = new CancellationTokenSource();
+        var nodes = CreateNodes();
+        nodes[0].OnNameRead = cts.Cancel;
+        var tester = _cache.CreateSchema<CountingNode, CountingNodeFilterInput>(nodes);
+
+        // act
+        await tester.ExecuteAsync(
+            """
+            {
+              root(where: { children: { some: { children: { some: { name: { eq: "x" } } } } } }) {
+                name
+              }
+            }
+            """,
+            cts.Token);
+
+        // assert
+        Assert.Equal(childrenOfFirstElement, nodes.Sum(node => node.NameReads));
+    }
+
+    [Fact]
     public async Task ExecuteAsync_Should_ReturnData_When_ListOperationDepthIsAtDefaultMaxAllowed()
     {
         // arrange
@@ -602,6 +727,18 @@ public sealed class QueryableFilterVisitorListTests
         return $$"""{ root(where: {{where}}) { bar } }""";
     }
 
+    private static CountingNode[] CreateNodes()
+    {
+        CountingNode[] nodes = [new("a"), new("b"), new("c"), new("d")];
+
+        foreach (var node in nodes)
+        {
+            node.Children = [.. nodes.Where(other => other != node)];
+        }
+
+        return nodes;
+    }
+
     public class Foo
     {
         public int Id { get; set; }
@@ -627,6 +764,29 @@ public sealed class QueryableFilterVisitorListTests
 
         public string? Bar { get; set; }
     }
+
+    public class CountingNode(string name)
+    {
+        public string Name
+        {
+            get
+            {
+                NameReads++;
+                OnNameRead?.Invoke();
+                return name;
+            }
+        }
+
+        public List<CountingNode> Children { get; set; } = [];
+
+        [GraphQLIgnore]
+        public int NameReads { get; private set; }
+
+        [GraphQLIgnore]
+        public Action? OnNameRead { get; set; }
+    }
+
+    public class CountingNodeFilterInput : FilterInputType<CountingNode>;
 
     public class FooFilterInput : FilterInputType<Foo>
     {
