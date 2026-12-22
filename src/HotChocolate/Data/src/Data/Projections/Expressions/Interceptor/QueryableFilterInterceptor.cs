@@ -41,6 +41,13 @@ public class QueryableFilterInterceptor : IProjectionFieldInterceptor<QueryableP
             {
                 if (filterContext.TryCreateLambda(out var expression))
                 {
+                    if (context.IsLinqToObjects)
+                    {
+                        expression = CancellationExpressionRewriter.Rewrite(
+                            expression,
+                            context.ResolverContext.RequestAborted);
+                    }
+
                     context.PushInstance(
                         Expression.Call(
                             typeof(Enumerable),

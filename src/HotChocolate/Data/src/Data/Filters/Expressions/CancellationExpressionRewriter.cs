@@ -30,9 +30,10 @@ internal sealed class CancellationExpressionRewriter : ExpressionVisitor
     /// another list operation. A predicate without a nested lambda, or a token that cannot be
     /// canceled, leaves the predicate unchanged.
     /// </summary>
-    public static Expression<Func<T, bool>> Rewrite<T>(
-        Expression<Func<T, bool>> predicate,
+    public static TPredicate Rewrite<TPredicate>(
+        TPredicate predicate,
         CancellationToken cancellationToken)
+        where TPredicate : LambdaExpression
     {
         if (!cancellationToken.CanBeCanceled)
         {
@@ -47,7 +48,8 @@ internal sealed class CancellationExpressionRewriter : ExpressionVisitor
             return predicate;
         }
 
-        return Expression.Lambda<Func<T, bool>>(
+        return (TPredicate)Expression.Lambda(
+            predicate.Type,
             Expression.AndAlso(rewriter._ensureNotCanceled, body),
             predicate.Parameters);
     }

@@ -1077,6 +1077,57 @@ public sealed class IntegrationTests
             """);
     }
 
+    [Fact]
+    public async Task Projection_Should_StopReadingNestedListElements_When_RequestIsCanceled()
+    {
+        // arrange
+        const int childrenOfFirstElement = 3;
+        using var cts = new CancellationTokenSource();
+        var nodes = CreateCountingNodes();
+        nodes[0].OnNameRead = cts.Cancel;
+        var executor = await new ServiceCollection()
+            .AddSingleton(new QueryWithCountingNodes(nodes))
+            .AddGraphQL()
+            .AddQueryType<QueryWithCountingNodes>()
+            .AddFiltering()
+            .AddProjections()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        await executor.ExecuteAsync(
+            """
+            {
+                nodes {
+                    children(where: { children: { some: { name: { eq: "x" } } } }) {
+                        id
+                    }
+                }
+            }
+            """,
+            cts.Token);
+
+        // assert
+        Assert.Equal(childrenOfFirstElement, nodes.Sum(node => node.NameReads));
+    }
+
+    private static CountingNode[] CreateCountingNodes()
+    {
+        CountingNode[] nodes =
+        [
+            new() { Name = "a" },
+            new() { Name = "b" },
+            new() { Name = "c" },
+            new() { Name = "d" }
+        ];
+
+        foreach (var node in nodes)
+        {
+            node.Children = [.. nodes.Where(other => other != node)];
+        }
+
+        return nodes;
+    }
+
     private static async Task<IRequestExecutor> CreatePetOwnerExecutorAsync()
         => await new ServiceCollection()
             .AddGraphQL()
@@ -2161,6 +2212,39 @@ public class BoxItem
 public class Label
 {
     public string Text { get; set; } = "";
+}
+
+public class QueryWithCountingNodes(CountingNode[] nodes)
+{
+    [UseProjection]
+    public IQueryable<CountingNode> Nodes => nodes.AsQueryable();
+}
+
+public class CountingNode
+{
+    private string _name = "";
+
+    public int Id { get; set; }
+
+    public string Name
+    {
+        get
+        {
+            NameReads++;
+            OnNameRead?.Invoke();
+            return _name;
+        }
+        set => _name = value;
+    }
+
+    [UseFiltering]
+    public List<CountingNode> Children { get; set; } = [];
+
+    [GraphQLIgnore]
+    public int NameReads { get; private set; }
+
+    [GraphQLIgnore]
+    public Action? OnNameRead { get; set; }
 }
 
 public class PetOwner
