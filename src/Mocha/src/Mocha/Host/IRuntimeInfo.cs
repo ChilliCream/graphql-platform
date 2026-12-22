@@ -41,7 +41,7 @@ public interface IRuntimeInfo
     /// <remarks>
     /// Default: !RuntimeFeature.IsDynamicCodeSupported.
     /// </remarks>
-    bool? IsAotCompiled { get; }
+    bool IsAotCompiled { get; }
 
     /// <summary>
     /// Gets whether a debugger is attached.
