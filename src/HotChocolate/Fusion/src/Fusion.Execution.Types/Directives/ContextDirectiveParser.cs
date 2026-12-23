@@ -53,11 +53,7 @@ internal static class ContextDirectiveParser
 
         if (temp is null)
         {
-#if NET10_0_OR_GREATER
             return [];
-#else
-            return ImmutableDictionary<SchemaKey, ImmutableHashSet<string>>.Empty;
-#endif
         }
 
         return temp.ToImmutableDictionary(t => t.Key, t => t.Value.ToImmutable());

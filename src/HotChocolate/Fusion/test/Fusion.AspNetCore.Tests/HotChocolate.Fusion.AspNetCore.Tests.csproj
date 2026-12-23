@@ -24,14 +24,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <!-- Dependency of Microsoft.AspNetCore.Authentication.JwtBearer. Pinned to secure version. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" VersionOverride="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="NATS.Client.Core" />
     <PackageReference Include="NATS.Client.JetStream" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'net9.0' or '$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'">
-    <!-- Dependency of Microsoft.AspNetCore.Authentication.JwtBearer. Pinned to secure version. -->
-    <PackageReference Include="Microsoft.Bcl.Cryptography" VersionOverride="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

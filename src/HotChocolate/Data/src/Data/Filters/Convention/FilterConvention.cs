@@ -29,6 +29,7 @@ public class FilterConvention
     private IFilterProvider _provider = null!;
     private ITypeInspector _typeInspector = null!;
     private int? _maxAllowedFilterOperations;
+    private int? _maxAllowedListOperationDepth;
     private bool _useAnd;
     private bool _useOr;
 
@@ -102,6 +103,7 @@ public class FilterConvention
         _configs = Configuration.Configurations;
         _argumentName = Configuration.ArgumentName;
         _maxAllowedFilterOperations = Configuration.MaxAllowedFilterOperations;
+        _maxAllowedListOperationDepth = Configuration.MaxAllowedListOperationDepth;
         _useAnd = Configuration.UseAnd;
         _useOr = Configuration.UseOr;
 
@@ -233,6 +235,9 @@ public class FilterConvention
 
     /// <inheritdoc />
     public int? GetMaxAllowedFilterOperations() => _maxAllowedFilterOperations;
+
+    /// <inheritdoc />
+    public int? GetMaxAllowedListOperationDepth() => _maxAllowedListOperationDepth;
 
     /// <inheritdoc cref="IFilterConvention"/>
     public void ApplyConfigurations(

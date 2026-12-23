@@ -24,12 +24,7 @@ public sealed partial class ResultDocument : IDisposable
     private int _rentedDataChunks;
     private MemorySegment[] _data;
     private List<MemorySegment[]>? _previousData;
-
-#if NET10_0_OR_GREATER
     private readonly Lock _dataChunkLock = new();
-#else
-    private readonly object _dataChunkLock = new();
-#endif
     private int _disposed;
 
     public ResultDocument(

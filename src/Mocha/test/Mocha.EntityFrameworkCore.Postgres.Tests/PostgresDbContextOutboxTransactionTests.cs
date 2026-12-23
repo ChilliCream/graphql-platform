@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using System.Data;
 using System.Data.Common;
@@ -655,4 +654,3 @@ public sealed class PostgresDbContextOutboxTransactionTests(PostgresFixture fixt
         }
     }
 }
-#endif

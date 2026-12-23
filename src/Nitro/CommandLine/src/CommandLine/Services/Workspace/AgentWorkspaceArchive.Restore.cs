@@ -51,10 +51,7 @@ internal static partial class AgentWorkspaceArchive
     {
         archivePath = Path.GetFullPath(archivePath);
 
-        // ZipArchive implements IAsyncDisposable only on .NET 10 and later.
-#pragma warning disable RCS1261
-        using var archive = OpenArchive(archivePath);
-#pragma warning restore RCS1261
+        await using var archive = OpenArchive(archivePath);
 
         var manifest = Validate(archive, archivePath, projectDirectory, gitWorkspaceDirectory);
 

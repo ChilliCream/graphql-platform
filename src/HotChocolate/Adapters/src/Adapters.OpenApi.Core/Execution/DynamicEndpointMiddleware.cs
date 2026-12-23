@@ -13,10 +13,6 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-#if !NET9_0_OR_GREATER
-[RequiresDynamicCode("JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
-[RequiresUnreferencedCode("JSON serialization and deserialization might require types that cannot be statically analyzed. Use the overload that takes a JsonTypeInfo or JsonSerializerContext, or make sure all of the required types are preserved.")]
-#endif
 internal sealed class DynamicEndpointMiddleware(
     string schemaName,
     OpenApiEndpointDescriptor endpointDescriptor)
@@ -30,11 +26,7 @@ internal sealed class DynamicEndpointMiddleware(
             // If the document is invalid, we always return a HTTP 500, since a HTTP 400 would be confusing.
             if (!endpointDescriptor.HasValidDocument)
             {
-#if NET9_0_OR_GREATER
                 await Results.InternalServerError().ExecuteAsync(context).ConfigureAwait(false);
-#else
-                await Results.StatusCode(500).ExecuteAsync(context).ConfigureAwait(false);
-#endif
                 return;
             }
 
@@ -106,11 +98,7 @@ internal sealed class DynamicEndpointMiddleware(
                 // If we do not have an operation result, something went wrong, and we return HTTP 500.
                 if (executionResult is not OperationResult operationResult)
                 {
-#if NET9_0_OR_GREATER
                     await Results.InternalServerError().ExecuteAsync(context).ConfigureAwait(false);
-#else
-                    await Results.StatusCode(500).ExecuteAsync(context).ConfigureAwait(false);
-#endif
                     return;
                 }
 
@@ -169,11 +157,7 @@ internal sealed class DynamicEndpointMiddleware(
         }
         catch
         {
-#if NET9_0_OR_GREATER
             await Results.InternalServerError().ExecuteAsync(context).ConfigureAwait(false);
-#else
-            await Results.StatusCode(500).ExecuteAsync(context).ConfigureAwait(false);
-#endif
         }
     }
 
@@ -552,11 +536,7 @@ internal sealed class DynamicEndpointMiddleware(
             }
         }
 
-#if NET9_0_OR_GREATER
         return Results.InternalServerError();
-#else
-        return Results.StatusCode(500);
-#endif
     }
 
     private sealed class BadRequestException(string message) : Exception(message);

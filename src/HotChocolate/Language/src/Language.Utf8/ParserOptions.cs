@@ -102,11 +102,61 @@ public sealed class ParserOptions
         int maxAllowedFields = 2048,
         int maxAllowedDirectives = 4,
         int maxAllowedRecursionDepth = 200)
+        : this(
+            experimental,
+            noLocations,
+            maxAllowedNodes,
+            maxAllowedNodesPerBatch: int.MaxValue,
+            maxAllowedTokens,
+            maxAllowedFields,
+            maxAllowedDirectives,
+            maxAllowedRecursionDepth)
     {
-        NoLocations = noLocations;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="ParserOptions"/>.
+    /// </summary>
+    /// <param name="experimental">
+    /// The experimental parser options.
+    /// </param>
+    /// <param name="noLocations">
+    /// Defines that the parse shall not preserve syntax node locations.
+    /// </param>
+    /// <param name="maxAllowedNodes">
+    /// The maximum number of nodes allowed within a document.
+    /// </param>
+    /// <param name="maxAllowedNodesPerBatch">
+    /// The maximum number of nodes that the documents of a request batch can have together.
+    /// </param>
+    /// <param name="maxAllowedTokens">
+    /// The maximum number of tokens allowed within a document.
+    /// </param>
+    /// <param name="maxAllowedFields">
+    /// The maximum number of fields allowed within a query document.
+    /// </param>
+    /// <param name="maxAllowedDirectives">
+    /// The maximum number of directives allowed per location (e.g. per field, per operation).
+    /// </param>
+    /// <param name="maxAllowedRecursionDepth">
+    /// The maximum allowed recursion depth when parsing a document.
+    /// This prevents stack overflow from deeply nested queries.
+    /// </param>
+    public ParserOptions(
+        ParserOptionsExperimental experimental,
+        bool noLocations,
+        int maxAllowedNodes,
+        int maxAllowedNodesPerBatch,
+        int maxAllowedTokens,
+        int maxAllowedFields,
+        int maxAllowedDirectives,
+        int maxAllowedRecursionDepth)
+    {
         Experimental = experimental ?? throw new ArgumentNullException(nameof(experimental));
-        MaxAllowedTokens = maxAllowedTokens;
+        NoLocations = noLocations;
         MaxAllowedNodes = maxAllowedNodes;
+        MaxAllowedNodesPerBatch = maxAllowedNodesPerBatch;
+        MaxAllowedTokens = maxAllowedTokens;
         MaxAllowedFields = maxAllowedFields;
         MaxAllowedDirectives = maxAllowedDirectives;
         MaxAllowedRecursionDepth = maxAllowedRecursionDepth;
@@ -145,6 +195,12 @@ public sealed class ParserOptions
     /// </para>
     /// </summary>
     public int MaxAllowedNodes { get; }
+
+    /// <summary>
+    /// Gets the maximum number of nodes that the documents of a request batch can have together.
+    /// Documents that are already in the document cache do not count.
+    /// </summary>
+    public int MaxAllowedNodesPerBatch { get; }
 
     /// <summary>
     /// <para>

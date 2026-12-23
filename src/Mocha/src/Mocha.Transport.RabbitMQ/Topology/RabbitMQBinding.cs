@@ -27,12 +27,7 @@ public abstract class RabbitMQBinding : TopologyResource<RabbitMQBindingConfigur
     /// <summary>
     /// Gets the additional binding arguments used for advanced routing (e.g., headers exchange matching).
     /// </summary>
-    public ImmutableDictionary<string, object?> Arguments { get; private protected set; } =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, object?>.Empty;
-#endif
+    public ImmutableDictionary<string, object?> Arguments { get; private protected set; } = [];
 
     internal void SetSource(RabbitMQExchange source)
     {
@@ -73,11 +68,7 @@ public sealed class RabbitMQExchangeBinding : RabbitMQBinding
         RoutingKey = configuration.RoutingKey ?? string.Empty;
         Arguments =
             configuration.Arguments?.ToImmutableDictionary(kv => kv.Key, kv => (object?)kv.Value)
-#if NET10_0_OR_GREATER
                 ?? [];
-#else
-                ?? ImmutableDictionary<string, object?>.Empty;
-#endif
         AutoProvision = configuration.AutoProvision;
     }
 
@@ -123,11 +114,7 @@ public sealed class RabbitMQQueueBinding : RabbitMQBinding
         RoutingKey = configuration.RoutingKey ?? string.Empty;
         Arguments =
             configuration.Arguments?.ToImmutableDictionary(kv => kv.Key, kv => (object?)kv.Value)
-#if NET10_0_OR_GREATER
                 ?? [];
-#else
-                ?? ImmutableDictionary<string, object?>.Empty;
-#endif
         AutoProvision = configuration.AutoProvision;
     }
 

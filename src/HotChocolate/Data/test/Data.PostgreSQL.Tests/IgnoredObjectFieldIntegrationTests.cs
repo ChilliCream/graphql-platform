@@ -67,7 +67,7 @@ public sealed class IgnoredObjectFieldIntegrationTests(PostgreSqlResource resour
             interceptor.Queries,
             query => query.Contains("\"Name\"", StringComparison.Ordinal));
 
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor, postfix: null);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class IgnoredObjectFieldIntegrationTests(PostgreSqlResource resour
             interceptor.Queries,
             query => query.Contains("\"Name\"", StringComparison.Ordinal));
 
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0], [NET10_0]));
+        MatchSnapshot(result, interceptor, Postfix([NET10_0]));
     }
 
     private static ServiceProvider CreateServer(string connectionString)

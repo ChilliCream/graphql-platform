@@ -9,11 +9,7 @@ namespace GreenDonut;
 public sealed partial class PromiseCache : IPromiseCache
 {
     private const int MinimumSize = 10;
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly ConcurrentDictionary<PromiseCacheKey, Entry> _map =
         new(concurrencyLevel: 1, capacity: 31);
     private readonly Dictionary<Type, ImmutableArray<Subscription>> _subscriptions = [];

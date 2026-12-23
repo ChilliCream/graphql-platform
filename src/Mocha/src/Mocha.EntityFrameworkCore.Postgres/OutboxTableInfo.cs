@@ -41,6 +41,16 @@ public sealed class OutboxTableInfo
     public string TransactionId { get; set; } = "transaction_id";
 
     /// <summary>
+    /// Gets or sets the column name for the ordering key of the message. Defaults to <c>"ordering_key"</c>.
+    /// </summary>
+    public string OrderingKey { get; set; } = "ordering_key";
+
+    /// <summary>
+    /// Gets or sets the column name for the number that the database assigns to the message on insert. Defaults to <c>"sequence_number"</c>.
+    /// </summary>
+    public string SequenceNumber { get; set; } = "sequence_number";
+
+    /// <summary>
     /// Gets or sets the name of the primary key index. Defaults to <c>"ix_outbox_messages_primary_key"</c>.
     /// </summary>
     public string IxPrimaryKey { get; set; } = "ix_outbox_messages_primary_key";
@@ -59,6 +69,11 @@ public sealed class OutboxTableInfo
     /// Gets or sets the name of the index over the transaction identifier and the message identifier. Defaults to <c>"ix_outbox_messages_transaction_id"</c>.
     /// </summary>
     public string IxTransactionId { get; set; } = "ix_outbox_messages_transaction_id";
+
+    /// <summary>
+    /// Gets or sets the name of the index over the ordering key and the sequence number. Defaults to <c>"ix_outbox_messages_ordering_key"</c>.
+    /// </summary>
+    public string IxOrderingKey { get; set; } = "ix_outbox_messages_ordering_key";
 
     /// <summary>
     /// Gets the fully qualified table name including schema if not public.

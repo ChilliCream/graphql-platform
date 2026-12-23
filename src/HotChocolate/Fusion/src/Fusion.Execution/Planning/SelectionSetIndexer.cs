@@ -18,13 +18,8 @@ public sealed class SelectionSetIndexer : SyntaxWalker
         return new SelectionSetIndex(
             indexer._selectionSetIds.ToImmutableDictionary(),
             indexer._selectionSetById.ToImmutableDictionary(),
-#if NET10_0_OR_GREATER
             [],
             [],
-#else
-            ImmutableDictionary<uint, uint>.Empty,
-            ImmutableDictionary<uint, ConcreteBranchScope>.Empty,
-#endif
             indexer._nextId);
     }
 

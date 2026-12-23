@@ -1,6 +1,7 @@
 using System.Globalization;
 using HotChocolate.Fusion.ApolloConnect.Mapping;
 using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -33,7 +34,7 @@ internal sealed class ConnectSchemaTranslator(
                 && value is ListValueNode imports
                 && imports.Items.Any(IsContextImport))
             {
-                log.Write(ConnectLogEntryHelper.ContextImportNotSupported(schema));
+                log.Write(LogEntryHelper.ConnectContextImportNotSupported(schema));
                 return false;
             }
         }
@@ -45,7 +46,7 @@ internal sealed class ConnectSchemaTranslator(
                 if (field.Directives.ContainsName(DirectiveNames.Batch))
                 {
                     log.Write(
-                        ConnectLogEntryHelper.AuthoredBatchNotSupported(field.Coordinate, schema));
+                        LogEntryHelper.ConnectAuthoredBatchNotSupported(field.Coordinate, schema));
                     return false;
                 }
 
@@ -54,7 +55,7 @@ internal sealed class ConnectSchemaTranslator(
                     && field.Directives.ContainsName(FederationDirectiveNames.Requires))
                 {
                     log.Write(
-                        ConnectLogEntryHelper.RequiresNotFederationRequires(
+                        LogEntryHelper.ConnectRequiresNotFederationRequires(
                             requiresName,
                             field.Coordinate,
                             schema));
@@ -92,7 +93,7 @@ internal sealed class ConnectSchemaTranslator(
             }
             catch (ApolloMappingSyntaxException ex)
             {
-                log.Write(ConnectLogEntryHelper.InvalidMapping(ex, null, schema));
+                log.Write(LogEntryHelper.ConnectInvalidMapping(ex, null, schema));
             }
         }
 
@@ -104,7 +105,7 @@ internal sealed class ConnectSchemaTranslator(
             }
             catch (ApolloMappingSyntaxException ex)
             {
-                log.Write(ConnectLogEntryHelper.InvalidMapping(ex, connector.Coordinate, schema));
+                log.Write(LogEntryHelper.ConnectInvalidMapping(ex, connector.Coordinate, schema));
             }
         }
     }
@@ -115,26 +116,26 @@ internal sealed class ConnectSchemaTranslator(
         {
             if (!id.IsValidGraphQLName())
             {
-                log.Write(ConnectLogEntryHelper.InvalidId(id, connector.Coordinate, schema));
+                log.Write(LogEntryHelper.ConnectInvalidId(id, connector.Coordinate, schema));
                 return;
             }
 
             if (!_ids.Add(id))
             {
-                log.Write(ConnectLogEntryHelper.DuplicateId(id, connector.Coordinate, schema));
+                log.Write(LogEntryHelper.ConnectDuplicateId(id, connector.Coordinate, schema));
                 return;
             }
         }
 
         if (connector.Selection is not { } text)
         {
-            log.Write(ConnectLogEntryHelper.SelectionRequired(connector.Coordinate, schema));
+            log.Write(LogEntryHelper.ConnectSelectionRequired(connector.Coordinate, schema));
             return;
         }
 
         if (schema.Types[connector.Coordinate.Name] is not MutableObjectTypeDefinition parent)
         {
-            log.Write(ConnectLogEntryHelper.InvalidLocation(connector.Coordinate, schema));
+            log.Write(LogEntryHelper.ConnectInvalidLocation(connector.Coordinate, schema));
             return;
         }
 
@@ -146,7 +147,7 @@ internal sealed class ConnectSchemaTranslator(
         if (parentPaths.Length > 0 && batchPaths.Length > 0)
         {
             log.Write(
-                ConnectLogEntryHelper.ConflictingRequestVariables(connector.Coordinate, schema));
+                LogEntryHelper.ConnectConflictingRequestVariables(connector.Coordinate, schema));
             return;
         }
 
@@ -155,7 +156,7 @@ internal sealed class ConnectSchemaTranslator(
             && (connector.Entity == false || connector.Http is null))
         {
             log.Write(
-                ConnectLogEntryHelper.InvalidTypeLevelConnector(connector.Coordinate, schema));
+                LogEntryHelper.ConnectInvalidTypeLevelConnector(connector.Coordinate, schema));
             return;
         }
 
@@ -239,7 +240,7 @@ internal sealed class ConnectSchemaTranslator(
             if (path.Length == 0 || FindInputType(parent, path) is not { } type)
             {
                 log.Write(
-                    ConnectLogEntryHelper.InvalidParentPath(path, parent.Name, coordinate, schema));
+                    LogEntryHelper.ConnectInvalidParentPath(path, parent.Name, coordinate, schema));
                 return false;
             }
 
@@ -267,7 +268,7 @@ internal sealed class ConnectSchemaTranslator(
     {
         if (connector.Coordinate.MemberName is not null || connector.Http is null)
         {
-            log.Write(ConnectLogEntryHelper.InvalidBatchLocation(connector.Coordinate, schema));
+            log.Write(LogEntryHelper.ConnectInvalidBatchLocation(connector.Coordinate, schema));
             return false;
         }
 
@@ -277,7 +278,7 @@ internal sealed class ConnectSchemaTranslator(
             .ToArray();
         if (keys.Length == 0)
         {
-            log.Write(ConnectLogEntryHelper.BatchKeyRequired(connector.Coordinate, schema));
+            log.Write(LogEntryHelper.ConnectBatchKeyRequired(connector.Coordinate, schema));
             return false;
         }
 
@@ -293,7 +294,7 @@ internal sealed class ConnectSchemaTranslator(
             if (FindInputType(parent, key) is not { } type || key.Contains('.'))
             {
                 log.Write(
-                    ConnectLogEntryHelper.InvalidBatchKey(
+                    LogEntryHelper.ConnectInvalidBatchKey(
                         key, parent.Name, connector.Coordinate, schema));
                 return false;
             }

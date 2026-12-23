@@ -46,13 +46,11 @@ public ref partial struct Utf8GraphQLParser
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private TokenInfo Start()
     {
-        if (++_parsedNodes > _maxAllowedNodes)
+        if (++_parsedNodes > _nodeLimit)
         {
-            throw new SyntaxException(
-                _reader,
-                string.Format(
-                    Utf8GraphQLParser_Start_MaxAllowedNodesReached,
-                    _maxAllowedNodes));
+            throw _parsedNodes > _maxAllowedNodes
+                ? ThrowHelper.MaxAllowedNodesReached(_reader, _maxAllowedNodes)
+                : ThrowHelper.MaxAllowedNodesPerBatchReached(_reader, _maxAllowedNodesPerBatch);
         }
 
         return _createLocation

@@ -56,11 +56,7 @@ internal sealed partial class FetchResultStore : IDisposable
     private static readonly ArrayPool<byte> s_bytePool = ArrayPool<byte>.Shared;
     private static readonly ArrayPool<int> s_intPool = ArrayPool<int>.Shared;
 
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private readonly List<IDisposable> _memory = [];
     private readonly ArenaBufferWriter _variableWriter = new();
     private bool _variableWriterHasArena;

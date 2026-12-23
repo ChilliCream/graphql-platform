@@ -431,7 +431,6 @@ Mocha provides a broader middleware pipeline and ready-made integrations for com
 | Two handlers for a message | Build error                  | Build warning                    |
 | Default handler lifetime   | Scoped                       | Singleton                        |
 | Native AOT                 | Yes                          | Yes                              |
-| Target frameworks          | .NET 8 to 11                 | .NET 8, .NET Standard 2.0        |
 | Messaging between services | Yes                          | No                               |
 
 Both libraries are MIT-licensed and available for commercial use without licensing fees. They also both support Native AOT and generate dispatch code at compile time, so reflection-free message dispatch isn't a reason to choose one over the other. The more meaningful differences are how they integrate into your application and how far their responsibilities extend.

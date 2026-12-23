@@ -31,12 +31,7 @@ public record OperationPlanStep : PlanStep
 
     public ImmutableHashSet<ParentStepRef> ParentDependencies { get; init; } = [];
 
-    public ImmutableDictionary<string, OperationRequirement> Requirements { get; init; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<string, OperationRequirement>.Empty;
-#endif
+    public ImmutableDictionary<string, OperationRequirement> Requirements { get; init; } = [];
 
     public required SelectionPath Target { get; init; }
 

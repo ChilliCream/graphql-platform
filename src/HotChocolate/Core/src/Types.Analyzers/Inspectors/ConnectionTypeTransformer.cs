@@ -53,15 +53,10 @@ public class ConnectionTypeTransformer : IPostCollectSyntaxTransformer
                 }
             }
 
-#if NET8_0_OR_GREATER
-            foreach (var (connectionResolver, owner) in connectionResolvers)
-            {
-#else
             foreach (var item in connectionResolvers.ToImmutableArray())
             {
                 var connectionResolver = item.Key;
                 var owner = item.Value;
-#endif
                 var connectionType = GetConnectionType(compilation, connectionResolver.Member.GetReturnType());
                 ConnectionTypeInfo connectionTypeInfo;
                 ConnectionClassInfo? connectionClass;

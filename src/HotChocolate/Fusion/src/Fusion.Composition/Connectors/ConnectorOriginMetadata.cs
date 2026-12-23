@@ -12,7 +12,7 @@ internal sealed class ConnectorOriginMetadata
         string typeName,
         string fieldName,
         int index,
-        string? label = null)
+        string? label)
     {
         ArgumentException.ThrowIfNullOrEmpty(schemaName);
         ArgumentException.ThrowIfNullOrEmpty(typeName);

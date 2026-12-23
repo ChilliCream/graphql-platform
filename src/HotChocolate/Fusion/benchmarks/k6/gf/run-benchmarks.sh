@@ -55,14 +55,14 @@ if ! command -v k6 &> /dev/null; then
   fi
 fi
 
-# Check for .NET 9
-if ! dotnet --list-sdks | grep -q "^9\."; then
-  echo -e "${RED}✗${NC} .NET 9 SDK not found. Please install: https://dotnet.microsoft.com/download/dotnet/9.0"
+# Check for .NET 11
+if ! dotnet --list-sdks | grep -q "^11\."; then
+  echo -e "${RED}✗${NC} .NET 11 SDK not found. Please install: https://dotnet.microsoft.com/download/dotnet/11.0"
   exit 1
 fi
 
 echo -e "${GREEN}✓${NC} k6 available"
-echo -e "${GREEN}✓${NC} .NET 9 SDK available"
+echo -e "${GREEN}✓${NC} .NET 11 SDK available"
 echo ""
 
 # Cleanup function

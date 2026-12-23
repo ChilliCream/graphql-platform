@@ -18,11 +18,7 @@ namespace HotChocolate.Fusion.Connectors.InMemory;
 /// </summary>
 public sealed class InMemoryConfigurationProvider : IFusionConfigurationProvider
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _syncRoot = new();
-#else
-    private readonly object _syncRoot = new();
-#endif
     private readonly string[] _schemaNames;
     private readonly RequestExecutorProxy[] _proxies;
     private readonly SchemaComposerOptions _schemaComposerOptions;

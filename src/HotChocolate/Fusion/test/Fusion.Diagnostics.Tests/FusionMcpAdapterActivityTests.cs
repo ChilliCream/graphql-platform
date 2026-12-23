@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Text.RegularExpressions;
 using HotChocolate.Adapters.Mcp.Storage;
 using HotChocolate.Language;
@@ -236,4 +235,3 @@ public sealed partial class FusionMcpAdapterActivityTests : FusionTestBase
         }
     }
 }
-#endif

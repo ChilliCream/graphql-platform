@@ -49,16 +49,10 @@ public sealed partial class JsonWriter
         _options = options;
         NullIgnoreCondition = nullIgnoreCondition;
 
-#if NET9_0_OR_GREATER
         Debug.Assert(options.NewLine is "\n" or "\r\n", "Invalid NewLine string.");
         _newLineLength = options.NewLine.Length;
         _indentByte = (byte)_options.IndentCharacter;
         _indentLength = options.IndentSize;
-#else
-        _newLineLength = 1;
-        _indentByte = (byte)' ';
-        _indentLength = 2;
-#endif
         _indented = options.Indented;
         _maxDepth = options.MaxDepth == 0 ? 64 : options.MaxDepth;
     }

@@ -1,25 +1,20 @@
+using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
-#if NET10_0_OR_GREATER
-using System.Buffers;
-using System.Text;
-#endif
-
 namespace HotChocolate.Fusion.Execution;
 
 internal static class VariableCoercionHelper
 {
     private const int LinearScanThreshold = 8;
-#if NET10_0_OR_GREATER
     private const int NameStackallocThreshold = 128;
-#endif
 
     public static bool TryCoerceVariableValues(
         IFeatureProvider context,
@@ -118,17 +113,14 @@ internal static class VariableCoercionHelper
             maxNameLength = Math.Max(maxNameLength, name.Length);
         }
 
-#if NET10_0_OR_GREATER
         var spanLookup = lookup.GetAlternateLookup<ReadOnlySpan<char>>();
         var nameBuffer = maxNameLength <= NameStackallocThreshold
             ? stackalloc char[NameStackallocThreshold]
             : new char[maxNameLength];
-#endif
 
         // like with TryGetProperty the last property with a given name wins.
         foreach (var property in variableValues.EnumerateObject())
         {
-#if NET10_0_OR_GREATER
             var utf8Name = JsonMarshal.GetRawUtf8PropertyName(property);
 
             if (utf8Name.IndexOf((byte)'\\') == -1)
@@ -143,7 +135,6 @@ internal static class VariableCoercionHelper
 
                 continue;
             }
-#endif
 
             ref var value = ref CollectionsMarshal.GetValueRefOrNullRef(lookup, property.Name);
 

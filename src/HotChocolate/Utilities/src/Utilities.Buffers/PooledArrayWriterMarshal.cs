@@ -16,7 +16,7 @@ public static class PooledArrayWriterMarshal
     /// </returns>
     public static byte[] GetUnderlyingBuffer(PooledArrayWriter writer)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(writer);
 #else
         if (writer is null)
@@ -38,7 +38,7 @@ public static class PooledArrayWriterMarshal
     /// </returns>
     public static Span<byte> GetUnderlyingBufferSpan(PooledArrayWriter writer)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(writer);
 #else
         if (writer is null)

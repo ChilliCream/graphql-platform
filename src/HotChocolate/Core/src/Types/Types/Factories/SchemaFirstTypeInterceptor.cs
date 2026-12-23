@@ -11,18 +11,8 @@ namespace HotChocolate.Types.Factories;
 
 internal sealed class SchemaFirstTypeInterceptor : TypeInterceptor
 {
-    private ImmutableDictionary<string, IReadOnlyList<DirectiveNode>> _directives =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, IReadOnlyList<DirectiveNode>>.Empty;
-#endif
-    private ImmutableDictionary<string, IReadOnlyList<DirectiveNode>> _directiveExtensions =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, IReadOnlyList<DirectiveNode>>.Empty;
-#endif
+    private ImmutableDictionary<string, IReadOnlyList<DirectiveNode>> _directives = [];
+    private ImmutableDictionary<string, IReadOnlyList<DirectiveNode>> _directiveExtensions = [];
     private readonly HashSet<string> _appliedDirectiveExtensions = [];
 
     internal override void InitializeContext(

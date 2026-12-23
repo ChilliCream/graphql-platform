@@ -138,11 +138,7 @@ public static class ErrorBuilderExtensions
         /// <returns>The error builder.</returns>
         public ErrorBuilder SetMessage(
             [StringSyntax("CompositeFormat")] string format,
-#if NET10_0_OR_GREATER
             params ReadOnlySpan<object?> args)
-#else
-            params object[] args)
-#endif
         {
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentException.ThrowIfNullOrEmpty(format);

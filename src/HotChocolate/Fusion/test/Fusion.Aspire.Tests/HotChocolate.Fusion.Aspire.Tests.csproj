@@ -5,7 +5,6 @@
   <PropertyGroup>
     <AssemblyName>HotChocolate.Fusion.Aspire.Tests</AssemblyName>
     <RootNamespace>HotChocolate.Fusion.Aspire</RootNamespace>
-    <TargetFrameworks>$(AspireTargetFrameworks)</TargetFrameworks>
     <!-- Keep coverage for legacy AddProject resources. -->
     <NoWarn>$(NoWarn);ASPIREINTERACTION001;ASPIRETERMINAL001;CS0618</NoWarn>
   </PropertyGroup>

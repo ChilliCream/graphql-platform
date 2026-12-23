@@ -93,33 +93,11 @@ internal sealed class DefaultNodeIdParser : INodeIdParser
 
         try
         {
-#if NET9_0_OR_GREATER
             if (Convert.FromHexString(id, span, out _, out var written) != OperationStatus.Done)
             {
                 typeName = null;
                 return false;
             }
-#else
-            byte[] decoded;
-            try
-            {
-                decoded = Convert.FromHexString(id);
-            }
-            catch (FormatException)
-            {
-                typeName = null;
-                return false;
-            }
-
-            if (decoded.Length > span.Length)
-            {
-                typeName = null;
-                return false;
-            }
-
-            decoded.CopyTo(span);
-            var written = decoded.Length;
-#endif
 
             return TryExtractTypeName(span[..written], out typeName);
         }

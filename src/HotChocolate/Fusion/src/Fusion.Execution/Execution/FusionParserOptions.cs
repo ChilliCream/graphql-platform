@@ -34,8 +34,18 @@ public sealed class FusionParserOptions
     /// CPU time and memory.
     /// </para>
     /// <para>To prevent this you can set a maximum number of nodes allowed within a document.</para>
+    /// <para>Default: <c>50,000</c></para>
     /// </summary>
-    public int MaxAllowedNodes { get; set; } = int.MaxValue;
+    public int MaxAllowedNodes { get; set; } = 50_000;
+
+    /// <summary>
+    /// <para>
+    /// The maximum number of nodes that the documents of a request batch can have together.
+    /// Documents that are already in the document cache do not count.
+    /// </para>
+    /// <para>Default: <c>500,000</c></para>
+    /// </summary>
+    public int MaxAllowedNodesPerBatch { get; set; } = 500_000;
 
     /// <summary>
     /// <para>

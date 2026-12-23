@@ -18,7 +18,7 @@ internal static class SourceMappingValidation
         bool connector,
         ICompositionLog log)
     {
-        var translated = schema.Features.Get<TranslatedConnectDirectives>();
+        var translatedDirectives = schema.Features.Get<TranslatedConnectDirectives>();
 
         if (connector)
         {
@@ -63,7 +63,8 @@ internal static class SourceMappingValidation
                             place,
                             $"@{directive.Name}",
                             new SchemaCoordinate(type.Name, field.Name, argument.Name),
-                            entries.Add);
+                            entries.Add,
+                            translated: false);
 
                         var valid = validator.Validate(text.Value, template: false);
 
@@ -178,7 +179,7 @@ internal static class SourceMappingValidation
                             argumentName: argumentName,
                             ofDirective: true),
                         log.Write,
-                        translated?.Contains(directive) == true);
+                        translated: translatedDirectives?.Contains(directive) == true);
                     validator.Validate(text.Value, template);
                 }
             }

@@ -107,7 +107,7 @@ public sealed class QueryableFilterVisitorBooleanTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "true")
             .AddResult(res2, "false")
             .AddResult(res3, "null")
@@ -142,7 +142,7 @@ public sealed class QueryableFilterVisitorBooleanTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "true")
             .AddResult(res2, "false")
             .AddResult(res3, "null")

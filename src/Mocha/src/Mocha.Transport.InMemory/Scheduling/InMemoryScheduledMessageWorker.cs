@@ -22,12 +22,7 @@ internal sealed class InMemoryScheduledMessageWorker(
     : IHostedService, IAsyncDisposable
 {
     private readonly ObjectPool<DispatchContext> _contextPool = pools.DispatchContext;
-
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private ContinuousTask? _task;
 
     public Task StartAsync(CancellationToken cancellationToken)

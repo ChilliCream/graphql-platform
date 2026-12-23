@@ -1,4 +1,4 @@
-#if NET8_0 || NETSTANDARD2_0
+#if NETSTANDARD2_0
 using System.Text;
 using System.Text.Json;
 

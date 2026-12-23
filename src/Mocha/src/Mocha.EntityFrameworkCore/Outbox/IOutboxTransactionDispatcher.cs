@@ -8,8 +8,10 @@ namespace Mocha.EntityFrameworkCore;
 internal interface IOutboxTransactionDispatcher
 {
     /// <summary>
-    /// Sends the pending outbox messages of the transaction in the order they were written. Returns
-    /// <c>true</c> when nothing is left to send and <c>false</c> when a send failed or the call was cancelled.
+    /// Sends the pending outbox messages of the transaction in the order they were written, up to the first
+    /// message that waits for a message of another transaction with the same ordering key. Returns <c>false</c>
+    /// when the outbox processor has to look for messages, because a message is left to send or because a
+    /// message with an ordering key was sent, and <c>true</c> otherwise.
     /// </summary>
     /// <param name="context">The context that wrote the messages.</param>
     /// <param name="transactionId">The identifier of the committed transaction.</param>

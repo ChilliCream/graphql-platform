@@ -6,12 +6,7 @@ internal sealed class TestAuthenticationSchemeLookup(params string[] schemeNames
 {
     private readonly ImmutableArray<string> _schemeNames = [.. schemeNames];
 
-    public ImmutableDictionary<string, string> Challenges { get; init; } =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, string>.Empty;
-#endif
+    public ImmutableDictionary<string, string> Challenges { get; init; } = [];
 
     public ValueTask<ImmutableArray<string>> GetSchemeNamesAsync(CancellationToken cancellationToken)
         => new(_schemeNames);

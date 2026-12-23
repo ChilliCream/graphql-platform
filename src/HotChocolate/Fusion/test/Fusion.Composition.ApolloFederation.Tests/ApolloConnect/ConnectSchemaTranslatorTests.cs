@@ -1795,10 +1795,13 @@ public sealed class ConnectSchemaTranslatorTests
             """;
 
         // act
-        var output = ComposeMixed(schema, "@requires(fields: \"weight\")");
+        var output = ComposeMixed(
+            schema,
+            "@requires(fields: \"weight\")",
+            "\"@requires\"");
 
         // assert
-        Assert.Equal(ComposeMixed(schema, ""), output);
+        Assert.Equal(ComposeMixed(schema, "", "\"@requires\""), output);
         output.MatchInlineSnapshot(
             """
             schema {
@@ -1906,7 +1909,7 @@ public sealed class ConnectSchemaTranslatorTests
         var output = ComposeMixed(schema, requires, requiresImport);
 
         // assert
-        Assert.Equal(ComposeMixed(schema, ""), output);
+        Assert.Equal(ComposeMixed(schema, "", "\"@requires\""), output);
     }
 
     [Theory]
@@ -1978,10 +1981,13 @@ public sealed class ConnectSchemaTranslatorTests
             """;
 
         // act
-        var output = ComposeMixed(schema, "@requires(fields: \"weight\")");
+        var output = ComposeMixed(
+            schema,
+            "@requires(fields: \"weight\")",
+            "\"@requires\"");
 
         // assert
-        Assert.Equal(ComposeMixed(schema, ""), output);
+        Assert.Equal(ComposeMixed(schema, "", "\"@requires\""), output);
         output.MatchInlineSnapshot(
             """
             schema {
@@ -2034,7 +2040,7 @@ public sealed class ConnectSchemaTranslatorTests
     private static string ComposeMixed(
         string schema,
         string requires,
-        string requiresImport = "\"@requires\"")
+        string requiresImport)
     {
         var links = $"""
             extend schema @link(

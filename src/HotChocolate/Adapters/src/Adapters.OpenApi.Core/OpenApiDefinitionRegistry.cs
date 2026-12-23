@@ -1,6 +1,3 @@
-#if !NET9_0_OR_GREATER
-using System.Diagnostics.CodeAnalysis;
-#endif
 using System.Reactive.Linq;
 using HotChocolate.Utilities;
 using Microsoft.AspNetCore.Http;
@@ -8,12 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-#if !NET9_0_OR_GREATER
-[RequiresDynamicCode(
-    "JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
-[RequiresUnreferencedCode(
-    "JSON serialization and deserialization might require types that cannot be statically analyzed. Use the overload that takes a JsonTypeInfo or JsonSerializerContext, or make sure all of the required types are preserved.")]
-#endif
 internal sealed class OpenApiDefinitionRegistry : IDisposable
 {
     private static readonly OpenApiDefinitionValidator s_validator = new();
@@ -23,11 +14,7 @@ internal sealed class OpenApiDefinitionRegistry : IDisposable
     private readonly IDynamicEndpointDataSource _dynamicEndpointDataSource;
     private readonly SemaphoreSlim _updateSemaphore = new(1, 1);
     private readonly CancellationTokenSource _cancellationTokenSource = new();
-#if NET9_0_OR_GREATER
     private readonly Lock _subscriptionLock = new();
-#else
-    private readonly object _subscriptionLock = new();
-#endif
 
     private IDisposable? _subscription;
     private ISchemaDefinition? _schema;

@@ -45,7 +45,7 @@ internal sealed class ConnectBindings(
     {
         if (application.Http is { } http)
         {
-            ReadTemplate(http.Url);
+            ReadTemplate(http.Url, isBaseUrl: false);
             ReadHeaders(http.Headers);
             ReadMapping(http.Body);
             ReadMapping(http.Path);
@@ -64,7 +64,7 @@ internal sealed class ConnectBindings(
     {
         foreach (var header in headers)
         {
-            ReadTemplate(header.Value);
+            ReadTemplate(header.Value, isBaseUrl: false);
         }
     }
 
@@ -83,7 +83,7 @@ internal sealed class ConnectBindings(
         }
     }
 
-    private void ReadTemplate(string? text, bool isBaseUrl = false)
+    private void ReadTemplate(string? text, bool isBaseUrl)
     {
         if (text is not null)
         {
@@ -94,7 +94,7 @@ internal sealed class ConnectBindings(
                     && source is not null
                     && HasDisallowedVariable(part.Mapping))
                 {
-                    throw Mapping.ThrowHelper.BaseUrlDisallowedVariable(
+                    throw ThrowHelper.ApolloBaseUrlDisallowedVariable(
                         new ApolloMappingReader(text),
                         part.Start,
                         source);
@@ -114,7 +114,7 @@ internal sealed class ConnectBindings(
                 case "args" when keys is [var arg, ..]:
                     if (!arg.Name.IsValidGraphQLName())
                     {
-                        throw Mapping.ThrowHelper.InvalidArgumentKey(arg);
+                        throw ThrowHelper.ApolloInvalidArgumentKey(arg);
                     }
 
                     Bind($"$args.{arg.Name}", $"$args.{arg.Name}");

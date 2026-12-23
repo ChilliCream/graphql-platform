@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -133,7 +134,7 @@ internal sealed partial class ConnectLink
                 // A link that is never applied leaves the schema to the federation path.
                 if (candidate.IsApplied(schema))
                 {
-                    log.Write(ConnectLogEntryHelper.VersionNotSupported(versionText, schema));
+                    log.Write(LogEntryHelper.ConnectVersionNotSupported(versionText, schema));
                 }
 
                 return false;

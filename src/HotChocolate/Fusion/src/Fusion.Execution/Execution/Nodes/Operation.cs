@@ -12,11 +12,7 @@ namespace HotChocolate.Fusion.Execution.Nodes;
 
 public sealed class Operation : IOperation
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly ConcurrentDictionary<(int, string), SelectionSet> _selectionSets = [];
     private readonly OperationCompiler _compiler;
     private readonly IncludeConditionCollection _includeConditions;

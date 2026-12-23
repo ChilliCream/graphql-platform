@@ -1,6 +1,4 @@
-#if NET9_0_OR_GREATER
 using System.Buffers;
-#endif
 using System.Collections;
 using System.Collections.Frozen;
 using System.Diagnostics;
@@ -14,18 +12,14 @@ namespace HotChocolate.Fusion.Types.Collections;
 public sealed class FusionTypeDefinitionCollection
     : IReadOnlyTypeDefinitionCollection
 {
-#if NET9_0_OR_GREATER
     private const int CharStackallocThreshold = 128;
-#endif
 
     private static readonly Encoding s_utf8Encoding = Encoding.UTF8;
 
     private readonly IFusionTypeDefinition[] _types;
     private readonly FrozenDictionary<string, IFusionTypeDefinition> _typesLookup;
     private readonly int _length;
-#if NET9_0_OR_GREATER
     private readonly FrozenDictionary<string, IFusionTypeDefinition>.AlternateLookup<ReadOnlySpan<char>> _spanLookup;
-#endif
 
     public FusionTypeDefinitionCollection(IFusionTypeDefinition[] types)
     {
@@ -33,9 +27,7 @@ public sealed class FusionTypeDefinitionCollection
         _types = types;
         _typesLookup = types.ToFrozenDictionary(t => t.Name);
         _types.PartitionByAccessibility(out _length);
-#if NET9_0_OR_GREATER
         _spanLookup = _typesLookup.GetAlternateLookup<ReadOnlySpan<char>>();
-#endif
     }
 
     public int Count => _length;
@@ -169,7 +161,6 @@ public sealed class FusionTypeDefinitionCollection
         bool allowInaccessibleFields)
         where T : ITypeDefinition
     {
-#if NET9_0_OR_GREATER
         char[]? rented = null;
         var buffer = asciiName.Length <= CharStackallocThreshold
             ? stackalloc char[CharStackallocThreshold]
@@ -214,9 +205,6 @@ public sealed class FusionTypeDefinitionCollection
                 ArrayPool<char>.Shared.Return(rented);
             }
         }
-#else
-        return GetType<T>(s_utf8Encoding.GetString(asciiName), allowInaccessibleFields);
-#endif
     }
 
     /// <summary>
@@ -237,7 +225,6 @@ public sealed class FusionTypeDefinitionCollection
         [NotNullWhen(true)] out T? typeDefinition)
         where T : ITypeDefinition
     {
-#if NET9_0_OR_GREATER
         char[]? rented = null;
         var buffer = asciiName.Length <= CharStackallocThreshold
             ? stackalloc char[CharStackallocThreshold]
@@ -274,9 +261,6 @@ public sealed class FusionTypeDefinitionCollection
                 ArrayPool<char>.Shared.Return(rented);
             }
         }
-#else
-        return TryGetType(s_utf8Encoding.GetString(asciiName), allowInaccessibleFields, out typeDefinition);
-#endif
     }
 
     public bool TryGetType<T>(

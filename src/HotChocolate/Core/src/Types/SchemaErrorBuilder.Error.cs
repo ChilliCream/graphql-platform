@@ -30,12 +30,7 @@ public partial class SchemaErrorBuilder
 
         IReadOnlyCollection<ISyntaxNode> ISchemaError.SyntaxNodes => SyntaxNodes;
 
-        public ImmutableDictionary<string, object?> Extensions { get; set; }
-#if NET10_0_OR_GREATER
-            = [];
-#else
-            = ImmutableDictionary<string, object?>.Empty;
-#endif
+        public ImmutableDictionary<string, object?> Extensions { get; set; } = [];
 
         IReadOnlyDictionary<string, object?> ISchemaError.Extensions => Extensions;
 

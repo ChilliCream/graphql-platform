@@ -1,6 +1,4 @@
-#if NET9_0_OR_GREATER
 using System.Buffers;
-#endif
 using System.Collections;
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
@@ -12,10 +10,8 @@ namespace HotChocolate.Types;
 
 public abstract class FieldCollection<T> : IReadOnlyList<T> where T : INameProvider
 {
-#if NET9_0_OR_GREATER
     private const int CharStackallocThreshold = 128;
     private const int LinearScanThreshold = 8;
-#endif
 
     private readonly FrozenDictionary<string, T> _fieldsLookup;
     private readonly T[] _fields;
@@ -79,7 +75,6 @@ public abstract class FieldCollection<T> : IReadOnlyList<T> where T : INameProvi
     /// </returns>
     public bool TryGetField(ReadOnlySpan<byte> utf8FieldName, [NotNullWhen(true)] out T? field)
     {
-#if NET9_0_OR_GREATER
         if (_fields.Length > LinearScanThreshold && utf8FieldName.Length <= CharStackallocThreshold)
         {
             Span<char> buffer = stackalloc char[CharStackallocThreshold];
@@ -96,7 +91,6 @@ public abstract class FieldCollection<T> : IReadOnlyList<T> where T : INameProvi
             field = default;
             return false;
         }
-#endif
 
         // a few names compare faster than they transcode and hash.
         foreach (var candidate in _fields)

@@ -204,12 +204,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     /// Gets the execution traces collected during plan execution.
     /// Only populated when <see cref="CollectTelemetry"/> is <c>true</c>.
     /// </summary>
-    public ImmutableDictionary<int, ExecutionNodeTrace> Traces { get; internal set; } =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<int, ExecutionNodeTrace>.Empty;
-#endif
+    public ImmutableDictionary<int, ExecutionNodeTrace> Traces { get; internal set; } = [];
 
     /// <summary>
     /// Gets the diagnostic events handler for the Fusion execution pipeline.
@@ -1153,11 +1148,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
 
     private sealed class NodeCompletionSet(int bitsetWordCount) : IDisposable
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private ExecutionNode[] _dependents = [];
         private ulong[]? _seenDependents;
         private int _count;

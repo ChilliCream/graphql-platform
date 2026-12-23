@@ -29,12 +29,7 @@ public sealed class GraphQLHttpMethod
     /// <summary>
     /// Gets the HTTP QUERY method.
     /// </summary>
-    public static GraphQLHttpMethod Query { get; } =
-#if NET10_0_OR_GREATER
-        new(HttpMethod.Query);
-#else
-        new(new HttpMethod("QUERY"));
-#endif
+    public static GraphQLHttpMethod Query { get; } = new(HttpMethod.Query);
 
     public static implicit operator HttpMethod(GraphQLHttpMethod method) => method._method;
 }

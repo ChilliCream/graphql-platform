@@ -99,12 +99,7 @@ internal sealed class ExpressionHasher : ExpressionVisitor
     public string Compute()
     {
         var hashBytes = MD5.HashData(_buffer.AsSpan()[.._start]);
-
-#if NET9_0_OR_GREATER
         var hashString = Convert.ToHexStringLower(hashBytes);
-#else
-        var hashString = Convert.ToHexString(hashBytes).ToLowerInvariant();
-#endif
 
         _buffer.AsSpan()[.._start].Clear();
 

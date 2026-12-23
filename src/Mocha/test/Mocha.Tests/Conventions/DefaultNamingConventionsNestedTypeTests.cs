@@ -163,7 +163,7 @@ public sealed class DefaultNamingConventionsNestedTypeTests
         public bool IsServerGC => false;
         public int ProcessorCount => 4;
         public DateTimeOffset? ProcessStartTime => null;
-        public bool? IsAotCompiled => false;
+        public bool IsAotCompiled => false;
         public bool DebuggerAttached => false;
     }
 }

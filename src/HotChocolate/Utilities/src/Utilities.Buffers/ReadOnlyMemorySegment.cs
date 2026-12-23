@@ -31,7 +31,7 @@ public readonly struct ReadOnlyMemorySegment
     /// </param>
     public ReadOnlyMemorySegment(IMemoryOwner<byte> owner, int start, int length)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentOutOfRangeException.ThrowIfLessThan(start, 0);
         ArgumentOutOfRangeException.ThrowIfLessThan(length, 0);

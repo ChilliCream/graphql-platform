@@ -231,13 +231,7 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
     public ImmutableDictionary<SchemaKey, ImmutableHashSet<string>> GetSourceUnionMembers(
         string objectTypeName)
     {
-        return _sourceUnions.TryGetValue(objectTypeName, out var sourceUnions)
-            ? sourceUnions
-#if NET10_0_OR_GREATER
-            : [];
-#else
-            : ImmutableDictionary<SchemaKey, ImmutableHashSet<string>>.Empty;
-#endif
+        return _sourceUnions.TryGetValue(objectTypeName, out var sourceUnions) ? sourceUnions : [];
     }
 
     private void AddSpecDirectives(bool enableObjectDeprecation)

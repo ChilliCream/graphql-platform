@@ -1,4 +1,5 @@
 using System.Globalization;
+using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types.Mutable;
@@ -262,7 +263,7 @@ internal sealed class ConnectApplicationReader
         {
             _errorCount++;
             _log.Write(
-                ConnectLogEntryHelper.InvalidHttpMethod(
+                LogEntryHelper.ConnectInvalidHttpMethod(
                     _directive.Name,
                     _location,
                     _coordinate,
@@ -519,7 +520,7 @@ internal sealed class ConnectApplicationReader
     {
         _errorCount++;
         _log.Write(
-            ConnectLogEntryHelper.UnknownArgument(
+            LogEntryHelper.ConnectUnknownArgument(
                 name,
                 _directive.Name,
                 _location,
@@ -531,7 +532,7 @@ internal sealed class ConnectApplicationReader
     {
         _errorCount++;
         _log.Write(
-            ConnectLogEntryHelper.InvalidArgument(
+            LogEntryHelper.ConnectInvalidArgument(
                 name,
                 _directive.Name,
                 _location,

@@ -83,6 +83,12 @@ public class FilterConventionExtension
                     Configuration.MaxAllowedFilterOperations;
             }
 
+            if (Configuration.MaxAllowedListOperationDepth.HasValue)
+            {
+                filterConvention.Configuration.MaxAllowedListOperationDepth =
+                    Configuration.MaxAllowedListOperationDepth;
+            }
+
             if (Configuration.Provider is not null)
             {
                 filterConvention.Configuration.Provider = Configuration.Provider;

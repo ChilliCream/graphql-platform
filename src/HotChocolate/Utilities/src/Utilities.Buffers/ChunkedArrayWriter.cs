@@ -1,6 +1,6 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 #endif
@@ -19,7 +19,7 @@ internal sealed class ChunkedArrayWriter : IBufferWriter<byte>, IDisposable
     private const int BufferMask = BufferSize - 1;
     private const int BufferShift = 17; // log2(131072) = 17
     private const int DefaultScratchSize = 128;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private const int SimdThreshold = 64;
 #endif
 
@@ -440,7 +440,7 @@ internal sealed class ChunkedArrayWriter : IBufferWriter<byte>, IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static uint ComputeHashCore(uint hash, ReadOnlySpan<byte> bytes)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         if (bytes.Length >= SimdThreshold)
         {
             return ComputeHashSimd(hash, bytes);
@@ -457,7 +457,7 @@ internal sealed class ChunkedArrayWriter : IBufferWriter<byte>, IDisposable
         return hash;
     }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private static uint ComputeHashSimd(uint hash, ReadOnlySpan<byte> bytes)
     {
         unchecked
@@ -568,7 +568,7 @@ internal sealed class ChunkedArrayWriter : IBufferWriter<byte>, IDisposable
     /// </summary>
     public void WriteTo(IBufferWriter<byte> target, int location, int length)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(target);
 #else
         if (target is null)

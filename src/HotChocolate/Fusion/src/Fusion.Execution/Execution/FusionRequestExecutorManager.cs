@@ -378,9 +378,10 @@ internal sealed partial class FusionRequestExecutorManager
         }
 
         return new ParserOptions(
+            new ParserOptionsExperimental(allowFragmentVariables: false),
             noLocations: options.NoLocations,
-            allowFragmentVariables: false,
             maxAllowedNodes: options.MaxAllowedNodes,
+            maxAllowedNodesPerBatch: options.MaxAllowedNodesPerBatch,
             maxAllowedTokens: options.MaxAllowedTokens,
             maxAllowedFields: options.MaxAllowedFields,
             maxAllowedDirectives: options.MaxAllowedDirectives,
@@ -920,11 +921,7 @@ internal sealed partial class FusionRequestExecutorManager
 
     private sealed class EventObservable : IObservable<RequestExecutorEvent>, IDisposable
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private readonly List<Subscription> _subscriptions = [];
         private bool _disposed;
 

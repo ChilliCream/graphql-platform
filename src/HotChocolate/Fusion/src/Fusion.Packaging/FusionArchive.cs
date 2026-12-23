@@ -992,11 +992,7 @@ public sealed class FusionArchive : IDisposable
     }
 
     private static string FormatPlanningFingerprint(ReadOnlySpan<byte> hash)
-#if NET9_0_OR_GREATER
         => PlanningFingerprintPrefix + Convert.ToHexStringLower(hash);
-#else
-        => PlanningFingerprintPrefix + Convert.ToHexString(hash).ToLowerInvariant();
-#endif
 
     private async Task<SignatureManifest> GenerateManifestAsync(CancellationToken cancellationToken)
     {
@@ -1045,22 +1041,14 @@ public sealed class FusionArchive : IDisposable
         var hashBytes = await sha256
             .ComputeHashAsync(stream, cancellationToken)
             .ConfigureAwait(false);
-#if NET9_0_OR_GREATER
         return "sha256:" + Convert.ToHexStringLower(hashBytes);
-#else
-        return "sha256:" + Convert.ToHexString(hashBytes).ToLowerInvariant();
-#endif
     }
 
     private static string ComputeManifestHash(ReadOnlySpan<byte> data)
     {
         Span<byte> hash = stackalloc byte[32];
         SHA256.TryHashData(data, hash, out _);
-#if NET9_0_OR_GREATER
         return "sha256:" + Convert.ToHexStringLower(hash);
-#else
-        return "sha256:" + Convert.ToHexString(hash).ToLowerInvariant();
-#endif
     }
 
     private void EnsureMutable()
@@ -1090,11 +1078,7 @@ public sealed class FusionArchive : IDisposable
         if (_session.HasUncommittedChanges)
         {
             await _session.CommitAsync(cancellationToken).ConfigureAwait(false);
-#if NET10_0_OR_GREATER
             await _archive.DisposeAsync().ConfigureAwait(false);
-#else
-            _archive.Dispose();
-#endif
 
             if (_stream is { CanSeek: true, CanRead: true, CanWrite: true })
             {

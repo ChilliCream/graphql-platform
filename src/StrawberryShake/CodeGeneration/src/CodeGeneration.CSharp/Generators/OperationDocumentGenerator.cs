@@ -85,19 +85,11 @@ public class OperationDocumentGenerator : ClassBaseGenerator<OperationDescriptor
             .SetPublic()
             .SetOverride()
             .SetReturnType(TypeNames.String)
-            .AddCode("#if NETCOREAPP3_1_OR_GREATER")
             .AddCode(MethodCallBuilder
                 .New()
                 .SetReturn()
                 .SetMethodName(TypeNames.EncodingUtf8, nameof(Encoding.UTF8.GetString))
-                .AddArgument("Body"))
-            .AddCode("#else")
-            .AddCode(MethodCallBuilder
-                .New()
-                .SetReturn()
-                .SetMethodName(TypeNames.EncodingUtf8, nameof(Encoding.UTF8.GetString))
-                .AddArgument("Body.ToArray()"))
-            .AddCode("#endif");
+                .AddArgument("Body"));
 
         classBuilder.Build(writer);
     }

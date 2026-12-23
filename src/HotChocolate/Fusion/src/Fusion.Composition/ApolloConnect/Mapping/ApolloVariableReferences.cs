@@ -159,7 +159,7 @@ internal sealed class ApolloVariableReferences
                 return batchPath;
             }
 
-            throw ThrowHelper.UnresolvedBatchGet(method.Location);
+            throw Fusion.ThrowHelper.ApolloUnresolvedBatchGet(method.Location);
         }
 
         var argumentScope = scope with { Current = receiver };

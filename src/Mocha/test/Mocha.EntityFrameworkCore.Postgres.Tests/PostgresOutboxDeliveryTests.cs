@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
@@ -323,4 +322,3 @@ public sealed class PostgresOutboxDeliveryTests(PostgresFixture fixture) : IClas
         Guid HostInstanceId,
         string Body);
 }
-#endif

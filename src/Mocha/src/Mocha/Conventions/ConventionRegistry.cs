@@ -10,12 +10,7 @@ public sealed class ConventionRegistry(IEnumerable<IConvention> conventions) : I
 {
     private readonly ImmutableArray<IConvention> _conventions = [.. conventions];
 
-    private ImmutableDictionary<Type, object> _conventionsByType
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<Type, object>.Empty;
-#endif
+    private ImmutableDictionary<Type, object> _conventionsByType = [];
 
     /// <inheritdoc />
     public ImmutableArray<TConvention> GetConventions<TConvention>() where TConvention : IConvention

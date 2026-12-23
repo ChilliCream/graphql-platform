@@ -50,11 +50,7 @@ internal static class ImplementsDirectiveParser
         }
 
         return temp is null
-#if NET10_0_OR_GREATER
             ? []
-#else
-            ? ImmutableDictionary<SchemaKey, ImmutableHashSet<string>>.Empty
-#endif
             : temp.ToImmutableDictionary(t => t.Key, t => t.Value.ToImmutable());
     }
 }

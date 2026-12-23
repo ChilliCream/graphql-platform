@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -1256,11 +1255,6 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
             if (pooled)
             {
                 services.AddPooledDbContextFactory<UnitOfWorkDbContext>(o => o.UseTestNpgsql(connectionString));
-#if !NET10_0_OR_GREATER
-                // Before EF Core 10, AddPooledDbContextFactory does not register the context itself.
-                services.AddScoped(
-                    sp => sp.GetRequiredService<IDbContextFactory<UnitOfWorkDbContext>>().CreateDbContext());
-#endif
             }
             else
             {
@@ -1513,4 +1507,3 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         }
     }
 }
-#endif

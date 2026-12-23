@@ -1,5 +1,4 @@
 using HotChocolate.Execution;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Filters;
 
@@ -94,7 +93,7 @@ public sealed class QueryableFilterVisitorListTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "a")
             .AddResult(res2, "d")
             .AddResult(res3, "null")
@@ -131,7 +130,7 @@ public sealed class QueryableFilterVisitorListTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "a")
             .AddResult(res2, "d")
             .AddResult(res3, "null")
@@ -168,7 +167,7 @@ public sealed class QueryableFilterVisitorListTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "a")
             .AddResult(res2, "d")
             .AddResult(res3, "null")

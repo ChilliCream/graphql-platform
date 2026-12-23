@@ -124,6 +124,11 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
                 command.Parameters.Add(
                     new NpgsqlParameter("@envelope", NpgsqlDbType.Json) { Value = _arrayWriter.WrittenMemory });
                 command.Parameters.AddWithValue("@transactionId", transactionId);
+                command.Parameters.Add(
+                    new NpgsqlParameter("@orderingKey", NpgsqlDbType.Text)
+                    {
+                        Value = (object?)envelope.Headers?.Get(MessageHeaders.OrderingKey) ?? DBNull.Value
+                    });
                 await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);

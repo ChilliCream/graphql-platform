@@ -132,7 +132,7 @@ internal sealed class RouterContextComposer
                         && !SameBinding(existing, field)))
                 {
                     _log.Write(
-                        ConnectLogEntryHelper.RouterContextCollision(
+                        LogEntryHelper.ConnectRouterContextCollision(
                             field.Name, existing.Owner.Name, schema));
                     continue;
                 }

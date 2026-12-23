@@ -160,7 +160,7 @@ internal sealed class DocumentHashCache
 
     private static int ComputeKey(ReadOnlySpan<byte> rawDocument, bool isEscaped)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         var hashCode = new HashCode();
         hashCode.AddBytes(rawDocument);
         hashCode.Add(isEscaped);

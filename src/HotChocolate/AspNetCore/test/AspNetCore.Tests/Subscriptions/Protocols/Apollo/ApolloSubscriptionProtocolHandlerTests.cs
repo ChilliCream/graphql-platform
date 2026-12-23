@@ -30,6 +30,7 @@ public sealed class ApolloSubscriptionProtocolHandlerTests
         var handler = new ApolloSubscriptionProtocolHandler(
             Mock.Of<ISocketSessionInterceptor>(),
             Mock.Of<IWebSocketPayloadFormatter>(),
+            ParserOptions.Default,
             Mock.Of<IServerDiagnosticEvents>());
 
         var message = new ReadOnlySequence<byte>(
@@ -73,6 +74,7 @@ public sealed class ApolloSubscriptionProtocolHandlerTests
         var handler = new ApolloSubscriptionProtocolHandler(
             Mock.Of<ISocketSessionInterceptor>(),
             Mock.Of<IWebSocketPayloadFormatter>(),
+            ParserOptions.Default,
             Mock.Of<IServerDiagnosticEvents>());
 
         var message = new ReadOnlySequence<byte>(

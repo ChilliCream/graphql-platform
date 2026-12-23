@@ -1,6 +1,4 @@
-#if NET9_0_OR_GREATER
 using System.Buffers;
-#endif
 using System.Collections;
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
@@ -14,17 +12,13 @@ namespace HotChocolate.Types;
 /// </summary>
 public sealed class EnumValueCollection : IReadOnlyList<EnumValue>
 {
-#if NET9_0_OR_GREATER
     private const int CharStackallocThreshold = 128;
     private const int LinearScanThreshold = 8;
-#endif
 
     private readonly EnumValue[] _values;
     private readonly FrozenDictionary<string, EnumValue> _nameLookup;
     private readonly bool _ordinalNames;
-#if NET9_0_OR_GREATER
     private readonly FrozenDictionary<string, EnumValue>.AlternateLookup<ReadOnlySpan<char>> _spanLookup;
-#endif
     private ReadOnlyEnumValueCollection? _readOnlyValues;
 
     /// <summary>
@@ -42,9 +36,7 @@ public sealed class EnumValueCollection : IReadOnlyList<EnumValue>
         _nameLookup = _values.ToFrozenDictionary(v => v.Name, nameComparer);
         _ordinalNames = ReferenceEquals(nameComparer, StringComparer.Ordinal)
             || ReferenceEquals(nameComparer, EqualityComparer<string>.Default);
-#if NET9_0_OR_GREATER
         _nameLookup.TryGetAlternateLookup(out _spanLookup);
-#endif
     }
 
     public EnumValue this[string name] => _nameLookup[name];
@@ -78,7 +70,6 @@ public sealed class EnumValueCollection : IReadOnlyList<EnumValue>
             return _nameLookup.TryGetValue(Encoding.UTF8.GetString(utf8Name), out value);
         }
 
-#if NET9_0_OR_GREATER
         if (_values.Length > LinearScanThreshold && utf8Name.Length <= CharStackallocThreshold)
         {
             Span<char> buffer = stackalloc char[CharStackallocThreshold];
@@ -94,7 +85,6 @@ public sealed class EnumValueCollection : IReadOnlyList<EnumValue>
             value = null;
             return false;
         }
-#endif
 
         // a few names compare faster than they transcode and hash.
         foreach (var candidate in _values)

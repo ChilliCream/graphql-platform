@@ -11,11 +11,7 @@ public sealed class AzureServiceBusMessagingTopology(
     bool autoProvision)
     : MessagingTopology<AzureServiceBusMessagingTransport>(transport, address)
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private readonly List<AzureServiceBusTopic> _topics = [];
     private readonly List<AzureServiceBusQueue> _queues = [];
     private readonly List<AzureServiceBusSubscription> _subscriptions = [];

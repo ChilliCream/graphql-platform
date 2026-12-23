@@ -36,11 +36,7 @@ public static class CompilationExtensions
                 {
                     if (namedValue.EndsWith(connection))
                     {
-#if NET8_0_OR_GREATER
-                        namedValue = namedValue[..^connection.Length];
-#else
                         namedValue = namedValue.Substring(0, namedValue.Length - connection.Length);
-#endif
                     }
 
                     name = namedValue;

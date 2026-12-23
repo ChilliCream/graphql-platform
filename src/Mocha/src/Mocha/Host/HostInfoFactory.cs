@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Mocha.Middlewares;
@@ -31,7 +32,7 @@ internal static class HostInfoFactory
             IsServerGC = configuration.IsServerGC ?? GCSettings.IsServerGC,
             ProcessorCount = configuration.ProcessorCount ?? Environment.ProcessorCount,
             ProcessStartTime = configuration.ProcessStartTime ?? GetProcessStartTime(process),
-            IsAotCompiled = configuration.IsAotCompiled ?? GetIsAotCompiled(),
+            IsAotCompiled = configuration.IsAotCompiled ?? !RuntimeFeature.IsDynamicCodeSupported,
             DebuggerAttached = configuration.DebuggerAttached ?? Debugger.IsAttached
         };
     }
@@ -166,28 +167,6 @@ internal static class HostInfoFactory
         try
         {
             return new DateTimeOffset(process.StartTime);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Determines if the application is running in AOT compiled mode (.NET 8+).
-    /// </summary>
-    /// <returns>
-    /// True if AOT compiled, false if not, or null if cannot be determined (older .NET versions).
-    /// </returns>
-    private static bool? GetIsAotCompiled()
-    {
-        try
-        {
-#if NET8_0_OR_GREATER
-            return !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported;
-#else
-            return null; // Cannot determine in older .NET versions
-#endif
         }
         catch
         {

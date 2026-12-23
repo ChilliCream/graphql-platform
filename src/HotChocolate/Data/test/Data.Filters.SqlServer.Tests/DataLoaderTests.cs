@@ -7,7 +7,6 @@ using HotChocolate.Data.Filters;
 using HotChocolate.Data.TestContext;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Predicates;
 
@@ -41,7 +40,7 @@ public sealed class DataLoaderTests
                 cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -75,7 +74,7 @@ public sealed class DataLoaderTests
                 cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -109,7 +108,7 @@ public sealed class DataLoaderTests
                 cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -146,7 +145,7 @@ public sealed class DataLoaderTests
                 cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -180,7 +179,7 @@ public sealed class DataLoaderTests
                 cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -290,9 +289,7 @@ public sealed class DataLoaderTests
             CancellationToken cancellationToken)
             => await brandById
                 .Where(x => x.Name.StartsWith("Brand"))
-#pragma warning disable CA1866 // EF Core 8 and 9 cannot translate the char overload
-                .Where(x => x.Name.EndsWith("0"))
-#pragma warning restore CA1866
+                .Where(x => x.Name.EndsWith('0'))
                 .LoadAsync(id, cancellationToken);
 
         [UseFiltering]

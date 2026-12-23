@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 namespace HotChocolate.Fusion;
 
 /// <summary>
-/// A raw graphql-transport-ws client that reports every frame as text.
+/// A raw WebSocket client that reports every frame as text.
 /// </summary>
 public sealed class SubscriptionWebSocketClient : IDisposable
 {
@@ -18,11 +18,12 @@ public sealed class SubscriptionWebSocketClient : IDisposable
     public static async Task<SubscriptionWebSocketClient> ConnectAsync(
         WebSocketClient client,
         string? user = null,
-        string? expiry = null)
+        string? expiry = null,
+        string protocol = WellKnownProtocols.GraphQL_Transport_WS)
     {
         client.ConfigureRequest = request =>
         {
-            request.Headers.SecWebSocketProtocol = WellKnownProtocols.GraphQL_Transport_WS;
+            request.Headers.SecWebSocketProtocol = protocol;
 
             if (user is not null)
             {

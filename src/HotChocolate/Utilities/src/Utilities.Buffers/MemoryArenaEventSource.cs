@@ -1,4 +1,4 @@
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Diagnostics.CodeAnalysis;
 #endif
 using System.Diagnostics.Tracing;
@@ -96,7 +96,7 @@ internal sealed class MemoryArenaEventSource : EventSource
         Keywords = Keywords.Lifecycle,
         Message = "Arena sealed (ArenaId={0}, PagesReturned={1}, BytesReturned={2}, ArraysReturned={3}, "
             + "RentCount={4}, RentBytes={5})")]
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [UnconditionalSuppressMessage(
         "Trimming",
         "IL2026:RequiresUnreferencedCode",
@@ -135,7 +135,7 @@ internal sealed class MemoryArenaEventSource : EventSource
         Keywords = Keywords.Lifecycle,
         Message = "Arena abandoned (ArenaId={0}, PagesAbandoned={1}, BytesAbandoned={2}, "
             + "ArraysAbandoned={3}, FromFinalizer={4})")]
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [UnconditionalSuppressMessage(
         "Trimming",
         "IL2026:RequiresUnreferencedCode",

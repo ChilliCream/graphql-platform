@@ -18,7 +18,7 @@ public sealed class RuntimeInfo : IRuntimeInfo
     public DateTimeOffset? ProcessStartTime { get; set; }
 
     /// <inheritdoc />
-    public bool? IsAotCompiled { get; set; }
+    public bool IsAotCompiled { get; set; }
 
     /// <inheritdoc />
     public bool DebuggerAttached { get; set; }

@@ -41,12 +41,7 @@ public sealed record LogEntry
     /// <summary>
     /// Gets the extensions associated with this log entry.
     /// </summary>
-    public ImmutableDictionary<string, object?> Extensions { get; set; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<string, object?>.Empty;
-#endif
+    public ImmutableDictionary<string, object?> Extensions { get; set; } = [];
 
     /// <summary>
     /// Returns a JSON string representation of the log entry.

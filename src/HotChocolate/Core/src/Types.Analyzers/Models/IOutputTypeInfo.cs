@@ -1,7 +1,4 @@
 using System.Collections.Immutable;
-#if NET8_0_OR_GREATER
-using System.Diagnostics.CodeAnalysis;
-#endif
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -50,17 +47,11 @@ public interface IOutputTypeInfo : IDiagnosticsProvider
     /// <summary>
     /// Specifies if this type info has a schema type.
     /// </summary>
-#if NET8_0_OR_GREATER
-    [MemberNotNull(nameof(SchemaTypeName))]
-#endif
     bool HasSchemaType { get; }
 
     /// <summary>
     /// Specifies if this type info has a runtime type.
     /// </summary>
-#if NET8_0_OR_GREATER
-    [MemberNotNull(nameof(RuntimeTypeName))]
-#endif
     bool HasRuntimeType { get; }
 
     /// <summary>

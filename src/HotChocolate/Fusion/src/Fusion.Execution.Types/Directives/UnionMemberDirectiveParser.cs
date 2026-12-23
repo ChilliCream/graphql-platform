@@ -56,11 +56,7 @@ internal static class UnionMemberDirectiveParser
 
         if (temp is null)
         {
-#if NET10_0_OR_GREATER
             return [];
-#else
-            return ImmutableDictionary<string, ImmutableDictionary<SchemaKey, ImmutableHashSet<string>>>.Empty;
-#endif
         }
 
         return temp.ToImmutableDictionary(

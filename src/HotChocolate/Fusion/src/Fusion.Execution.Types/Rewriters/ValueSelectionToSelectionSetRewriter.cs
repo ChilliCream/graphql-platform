@@ -126,11 +126,7 @@ public sealed class ValueSelectionToSelectionSetRewriter(
 
         if (contexts is null)
         {
-#if NET10_0_OR_GREATER
             return [];
-#else
-            return ImmutableDictionary<string, SelectionSetNode>.Empty;
-#endif
         }
 
         var builder = ImmutableDictionary.CreateBuilder<string, SelectionSetNode>(StringComparer.Ordinal);

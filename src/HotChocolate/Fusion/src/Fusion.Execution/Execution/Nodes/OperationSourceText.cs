@@ -62,11 +62,7 @@ public readonly record struct OperationSourceTextHash(
     {
         Span<byte> sha256Bytes = stackalloc byte[Sha256Digest.SizeInBytes];
         Sha256Digest.Compute(value, sha256Bytes);
-#if NET9_0_OR_GREATER
         var sha256 = Convert.ToHexStringLower(sha256Bytes);
-#else
-        var sha256 = Convert.ToHexString(sha256Bytes).ToLowerInvariant();
-#endif
 
         return new OperationSourceTextHash(sha256, sha256[..8], XxHash64.HashToUInt64(value));
     }

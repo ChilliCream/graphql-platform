@@ -669,11 +669,7 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     /// </summary>
     private sealed class ResilientSchedulerSignal : ISchedulerSignal
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _lock = new();
-#else
-        private readonly object _lock = new();
-#endif
         private TaskCompletionSource _tcs;
         private long _currentWakeTargetTicks = long.MaxValue;
 
