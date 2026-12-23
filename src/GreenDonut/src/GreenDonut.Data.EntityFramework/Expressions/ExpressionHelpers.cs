@@ -16,11 +16,7 @@ internal static class ExpressionHelpers
 
     private static readonly ConcurrentDictionary<Type, Func<object?, Expression>> s_cachedConverters = new();
     private static readonly NullabilityInfoContext s_nullabilityInfoContext = new();
-#if NET9_0_OR_GREATER
     private static readonly Lock s_nullabilityInfoContextLock = new();
-#else
-    private static readonly object s_nullabilityInfoContextLock = new();
-#endif
     private static readonly Expression s_false = Expression.Constant(false);
     private static readonly Expression s_zero = Expression.Constant(0);
 
@@ -479,7 +475,7 @@ internal static class ExpressionHelpers
             if (usesRelativeCursors)
             {
                 throw new ArgumentException(
-                    "You cannot use `before` and `after` with relative cursors at the same time.",
+                    "You cannot use 'before' and 'after' with relative cursors at the same time.",
                     nameof(arguments));
             }
 
@@ -509,7 +505,7 @@ internal static class ExpressionHelpers
             if ((arguments.Last is not null && cursor.Offset > 0) || (arguments.First is not null && cursor.Offset < 0))
             {
                 throw new ArgumentException(
-                    "Positive offsets are not allowed with `last`, and negative offsets are not allowed with `first`.",
+                    "Positive offsets are not allowed with 'last', and negative offsets are not allowed with 'first'.",
                     nameof(arguments));
             }
         }
@@ -737,7 +733,9 @@ internal static class ExpressionHelpers
         return visitor.Visit(expression.Body);
     }
 
-    private class ReplaceParameterVisitor(ParameterExpression parameter, Expression replacement)
+    private sealed class ReplaceParameterVisitor(
+        ParameterExpression parameter,
+        Expression replacement)
         : ExpressionVisitor
     {
         protected override Expression VisitParameter(ParameterExpression node)
@@ -746,7 +744,7 @@ internal static class ExpressionHelpers
         }
     }
 
-    public class Group<TKey, TValue>
+    public sealed class Group<TKey, TValue>
     {
         public TKey Key { get; set; } = default!;
 

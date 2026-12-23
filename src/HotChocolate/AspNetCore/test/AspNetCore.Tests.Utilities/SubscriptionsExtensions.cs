@@ -14,7 +14,7 @@ public class SubscriptionsExtensions
         while (!cancellationToken.IsCancellationRequested && count-- > 0)
         {
             yield return "next";
-            await Task.Delay(delay, cancellationToken);
+            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
         }
     }
 

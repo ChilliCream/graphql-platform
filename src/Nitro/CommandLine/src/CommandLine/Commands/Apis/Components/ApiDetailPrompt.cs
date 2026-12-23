@@ -35,7 +35,7 @@ internal sealed class ApiDetailPrompt
     public static ApiDetailPrompt From(IApiDetailPrompt_Api data)
         => new(data);
 
-    public class ApiDetailPromptResult
+    public sealed class ApiDetailPromptResult
     {
         public required string Id { get; init; }
 
@@ -48,17 +48,17 @@ internal sealed class ApiDetailPrompt
         public required ApiDetailPromptSettings ApiDetailPromptSettings { get; init; }
     }
 
-    public class ApiDetailPromptWorkspace
+    public sealed class ApiDetailPromptWorkspace
     {
         public required string Name { get; init; }
     }
 
-    public class ApiDetailPromptSettings
+    public sealed class ApiDetailPromptSettings
     {
         public required ApiDetailPromptSchemaRegistrySettings ApiDetailPromptSchemaRegistry { get; init; }
     }
 
-    public class ApiDetailPromptSchemaRegistrySettings
+    public sealed class ApiDetailPromptSchemaRegistrySettings
     {
         public required bool TreatDangerousAsBreaking { get; init; }
 

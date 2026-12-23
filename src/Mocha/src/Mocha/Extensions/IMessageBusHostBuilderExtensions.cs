@@ -262,6 +262,22 @@ public static class MessageBusHostBuilderExtensions
     }
 
     /// <summary>
+    /// Registers a convention through the host builder.
+    /// </summary>
+    /// <param name="builder">The host builder.</param>
+    /// <param name="convention">The convention to add.</param>
+    /// <returns>The builder for method chaining.</returns>
+    public static IMessageBusHostBuilder AddConvention(
+        this IMessageBusHostBuilder builder,
+        IConvention convention)
+    {
+        ArgumentNullException.ThrowIfNull(convention);
+
+        builder.ConfigureMessageBus(h => h.AddConvention(convention));
+        return builder;
+    }
+
+    /// <summary>
     /// Configures host information through the host builder.
     /// </summary>
     /// <param name="builder">The host builder.</param>
@@ -286,6 +302,20 @@ public static class MessageBusHostBuilderExtensions
         Action<MessagingOptions> configure)
     {
         builder.ConfigureMessageBus(h => h.ModifyOptions(configure));
+        return builder;
+    }
+
+    /// <summary>
+    /// Sets the runtime mode of every transport that sets none in its own options.
+    /// </summary>
+    /// <param name="builder">The host builder.</param>
+    /// <param name="mode">The runtime mode of the transports.</param>
+    /// <returns>The builder for method chaining.</returns>
+    public static IMessageBusHostBuilder RuntimeMode(
+        this IMessageBusHostBuilder builder,
+        MessagingRuntimeMode mode)
+    {
+        builder.ConfigureMessageBus(h => h.ModifyOptions(o => o.RuntimeMode = mode));
         return builder;
     }
 

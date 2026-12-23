@@ -9,7 +9,7 @@ using Raven.Client.Documents.Session;
 
 namespace HotChocolate.Data.Raven.Test;
 
-public class DataExtensionsTests
+public sealed class DataExtensionsTests
 {
     private readonly RavenDBResource _resource;
 

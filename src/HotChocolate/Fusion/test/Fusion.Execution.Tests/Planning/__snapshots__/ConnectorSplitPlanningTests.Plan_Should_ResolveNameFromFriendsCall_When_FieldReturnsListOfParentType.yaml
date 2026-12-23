@@ -1,0 +1,65 @@
+id: c7899ccf43870f824cfa5906538e12023d7ff1270f82e3251422bcfa300b6f0c
+operation:
+  - document: |
+      {
+        users {
+          friends {
+            name
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Query_users_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          users {
+            id
+          }
+        }
+      hash: 1b7d515f6cca5a626a1f7be8ab2cd6a6fbfe735a58dc77ea7c548195c2933039
+      shortHash: 1b7d515f
+      xxHash: 12073123458780405880
+    resultSelectionSet: >-
+      { users }
+  - id: 2
+    type: Operation
+    schema: crm_User_friends_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          fusion__lookup_userById(id: $__fusion_1_id) {
+            friends {
+              name
+            }
+          }
+        }
+      hash: 543dd42f3b7837136a388eecd7f7fc29235c36ffbbe1a972048311fb3c71ce6b
+      shortHash: 543dd42f
+      xxHash: 14563989087448629827
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { friends }
+    source: $.fusion__lookup_userById
+    target: $.users
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.users
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

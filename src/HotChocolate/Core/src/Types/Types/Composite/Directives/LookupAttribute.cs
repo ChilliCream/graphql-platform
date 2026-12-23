@@ -10,7 +10,7 @@ namespace HotChocolate.Types.Composite;
 /// a stable key.
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--lookup"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--lookup"/>
 /// </para>
 /// <code>
 /// type Query {

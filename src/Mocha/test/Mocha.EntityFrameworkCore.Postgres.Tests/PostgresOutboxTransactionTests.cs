@@ -17,7 +17,8 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
         + "'Mocha.EntityFrameworkCore.Postgres.Tests.PostgresOutboxTransactionTests+TransactionDbContext', "
         + "and require a transaction on that DbContext. "
         + "Begin a transaction on it, use UseTransaction() on it for consumers, "
-        + "or set RequireTransaction to false in UsePostgresOutbox().";
+        + "or set RequireTransaction to false in UsePostgresOutbox(). "
+        + "To publish in the transaction of another DbContext, use dbContext.Outbox(bus).";
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -137,7 +138,6 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
         Assert.Equal((0L, 1L), (rowsBeforeCommit, rowsAfterCommit));
     }
 
-#if NET9_0_OR_GREATER
     [Fact]
     public async Task CommitAsync_Should_SignalOnce_When_TransactionWroteMessages()
     {
@@ -205,7 +205,6 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
         // assert
         Assert.Equal(1, signal.SetCallCount);
     }
-#endif
 
     [Fact]
     public async Task PublishAsync_Should_InsertRowWithTransaction_When_AmbientTransactionIsActive()
@@ -256,7 +255,8 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
             + "'Mocha.EntityFrameworkCore.Postgres.Tests.PostgresOutboxTransactionTests+TransactionDbContext', "
             + "and require a transaction on that DbContext. "
             + "Begin a transaction on it, use UseTransaction() on it for consumers, "
-            + "or set RequireTransaction to false in UsePostgresOutbox().",
+            + "or set RequireTransaction to false in UsePostgresOutbox(). "
+            + "To publish in the transaction of another DbContext, use dbContext.Outbox(bus).",
             exception.Message);
         Assert.Equal(0, await CountOutboxRowsAsync(connectionString));
     }

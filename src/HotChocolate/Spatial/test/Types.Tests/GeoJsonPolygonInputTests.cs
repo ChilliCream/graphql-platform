@@ -6,7 +6,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonPolygonInputTests
+public sealed class GeoJsonPolygonInputTests
 {
     private readonly ListValueNode _polygon = new(new ListValueNode(
         new ListValueNode(

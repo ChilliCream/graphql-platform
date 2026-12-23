@@ -3,7 +3,7 @@ using System.Diagnostics.Tracing;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class PathSegmentPoolTests
+public sealed class PathSegmentPoolTests
 {
     [Theory]
     [InlineData(false)]
@@ -197,7 +197,7 @@ public class PathSegmentPoolTests
         var failures = new ConcurrentQueue<string>();
 
         // act
-        Parallel.For(0, 8, worker =>
+        Parallel.For(0, 8, _ =>
         {
             var arrays = new int[]?[count];
 
@@ -217,7 +217,7 @@ public class PathSegmentPoolTests
                 {
                     if (array is not null)
                     {
-                        active.TryRemove(array, out _);
+                        active.TryRemove(array, out var __);
                     }
                 }
 

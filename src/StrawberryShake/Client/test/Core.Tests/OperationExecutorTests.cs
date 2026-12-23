@@ -3,7 +3,7 @@ using Moq;
 
 namespace StrawberryShake;
 
-public class OperationExecutorTests
+public sealed class OperationExecutorTests
 {
     [Fact]
     public async Task Watch_NetworkOnly_ValueInCache()

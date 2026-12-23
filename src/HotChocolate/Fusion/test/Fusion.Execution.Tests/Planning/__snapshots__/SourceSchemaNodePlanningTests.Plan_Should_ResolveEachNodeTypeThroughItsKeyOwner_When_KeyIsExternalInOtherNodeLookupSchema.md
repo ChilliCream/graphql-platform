@@ -577,7 +577,7 @@ nodes:
 ## 05-aliased
 
 ```yaml
-id: 6b66d8e7f91181412424c97e8f5f8751006725cf9d42122408b9df426abc4289
+id: 26eeb133a1315f764d756ce87bad22e764f8089fe9798efb0ca9a4b31a7f74bf
 operation:
   - document: |
       query Aliased {
@@ -694,16 +694,15 @@ nodes:
             ... on Chat {
               __typename
               id
-              id
             }
           }
         }
-      hash: 605e3d5f91a8e7fbf684d36d79e13378fe3956f2da5a9244f9394b74807784d8
-      shortHash: 605e3d5f
-      xxHash: 158011127903755112
+      hash: ec7140ebb8cfb2e38ca1f76a481f54a26d64e1596245e0d745edaaab7d64177b
+      shortHash: ec7140eb
+      xxHash: 17646459441804085265
     lookupTypeName: Chat
     resultSelectionSet: >-
-      { account { __typename ... on Chat { __typename id id } } }
+      { account { __typename ... on Chat { __typename id } } }
     dependencies:
       - id: 4
       - id: 5

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class MutableObjectTypeDefinitionTests
+public sealed class MutableObjectTypeDefinitionTests
 {
     [Fact]
     public void SetDeprecationReason_Should_MarkAsDeprecated()

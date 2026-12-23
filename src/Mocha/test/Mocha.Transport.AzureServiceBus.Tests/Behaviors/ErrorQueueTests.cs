@@ -5,7 +5,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 namespace Mocha.Transport.AzureServiceBus.Tests.Behaviors;
 
 [Collection("AzureServiceBus")]
-public class ErrorQueueTests
+public sealed class ErrorQueueTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
     private readonly AzureServiceBusFixture _fixture;

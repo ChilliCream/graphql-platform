@@ -2,7 +2,7 @@ using Cursor = HotChocolate.Fusion.Text.Json.CompositeResultDocument.Cursor;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class CompositeResultDocumentCursorTests
+public sealed class CompositeResultDocumentCursorTests
 {
     // The cursor uses a fixed [chunk:13][row:13] split and derives the chunk-size bucket from the
     // chunk index through the chunk schedule. These cover chunk 0 (Size1K), the first and the last
@@ -368,7 +368,7 @@ public class CompositeResultDocumentCursorTests
     // 0x800 sets the lowest id bit a reader on a shifted layout would mistake for the token type,
     // 0x8000 is the first id a 15 bit field loses, and the maximum sets the sign bit.
     public static TheoryData<int> SourceDocumentIds()
-        => new() { 0x800, 0x8000, CompositeResultDocument.DbRow.MaxSourceDocumentId };
+        => [0x800, 0x8000, CompositeResultDocument.DbRow.MaxSourceDocumentId];
 
     [Theory]
     [MemberData(nameof(SourceDocumentIds))]

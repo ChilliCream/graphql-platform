@@ -5,7 +5,7 @@ namespace HotChocolate.Data.Projections.Handlers;
 /// <summary>
 /// This wrapper is used to combined two interceptors and create a chain
 /// </summary>
-internal class ProjectionInterceptorCombinator<T>
+internal sealed class ProjectionInterceptorCombinator<T>
     : IProjectionFieldInterceptor<T>
     where T : IProjectionVisitorContext
 {

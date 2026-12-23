@@ -4,7 +4,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class ConnectionHealthTests
+public sealed class ConnectionHealthTests
 {
     private readonly PostgresFixture _fixture;
 

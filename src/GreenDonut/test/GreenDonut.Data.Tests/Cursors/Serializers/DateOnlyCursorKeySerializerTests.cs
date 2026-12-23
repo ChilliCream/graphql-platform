@@ -1,6 +1,6 @@
 namespace GreenDonut.Data.Cursors.Serializers;
 
-public class DateOnlyCursorKeySerializerTests
+public sealed class DateOnlyCursorKeySerializerTests
 {
     private static readonly DateOnlyCursorKeySerializer s_serializer = new();
 

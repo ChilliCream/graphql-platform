@@ -219,7 +219,7 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
 
         var relationship = _package.GetRelationship(FusionSettingsId);
         var part = _package.GetPart(relationship.TargetUri);
-        return await ReadPartRawBytesAsync(part, cancellationToken);
+        return await ReadPartRawBytesAsync(part, cancellationToken).ConfigureAwait(false);
     }
 
     internal async Task<ReadOnlyMemory<byte>?> TryGetSubgraphConfigurationRawAsync(
@@ -240,20 +240,21 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
 
         var relationship = _package.GetRelationship(name);
         var rootPart = _package.GetPart(relationship.TargetUri);
-        return await ReadPartRawBytesAsync(rootPart, cancellationToken);
+        return await ReadPartRawBytesAsync(rootPart, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<ReadOnlyMemory<byte>> ReadPartRawBytesAsync(
         PackagePart part,
         CancellationToken ct)
     {
-        await using var stream = part.GetStream(FileMode.Open, FileAccess.Read);
+        var stream = part.GetStream(FileMode.Open, FileAccess.Read);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         var buffer = new ArrayBufferWriter<byte>();
         int read;
 
         do
         {
-            read = await stream.ReadAsync(buffer.GetMemory(256), ct);
+            read = await stream.ReadAsync(buffer.GetMemory(256), ct).ConfigureAwait(false);
             buffer.Advance(read);
         } while (read > 0);
 
@@ -388,7 +389,8 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         foreach (var relationship in _package.GetRelationshipsByType(SubgraphConfigKind))
         {
             var part = _package.GetPart(relationship.TargetUri);
-            var configuration = await ReadSubgraphConfigurationAsync(part, cancellationToken);
+            var configuration = await ReadSubgraphConfigurationAsync(part, cancellationToken)
+                .ConfigureAwait(false);
             configurations.Add(configuration);
         }
 
@@ -464,9 +466,11 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
             throw new FusionGraphPackageException(FusionGraphPackage_CannotWrite);
         }
 
-        await RemoveSubgraphConfigurationAsync(configuration.Name, cancellationToken);
+        await RemoveSubgraphConfigurationAsync(configuration.Name, cancellationToken)
+            .ConfigureAwait(false);
 
-        await WriteSubgraphConfigurationAsync(configuration, cancellationToken);
+        await WriteSubgraphConfigurationAsync(configuration, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -523,13 +527,14 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         PackagePart schemaPart,
         CancellationToken ct)
     {
-        await using var stream = schemaPart.GetStream(FileMode.Open, FileAccess.Read);
+        var stream = schemaPart.GetStream(FileMode.Open, FileAccess.Read);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         var buffer = new ArrayBufferWriter<byte>();
         int read;
 
         do
         {
-            read = await stream.ReadAsync(buffer.GetMemory(256), ct);
+            read = await stream.ReadAsync(buffer.GetMemory(256), ct).ConfigureAwait(false);
             buffer.Advance(read);
         } while (read > 0);
 
@@ -546,9 +551,10 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         var uri = PackUriHelper.CreatePartUri(new Uri(fileName, UriKind.Relative));
         var part = _package.CreatePart(uri, SchemaMediaType);
 
-        await using var stream = part.GetStream(FileMode.Create);
+        var stream = part.GetStream(FileMode.Create);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         var sourceText = Encoding.UTF8.GetBytes(document.ToString(s_syntaxSerializerOptions));
-        await stream.WriteAsync(sourceText, ct);
+        await stream.WriteAsync(sourceText, ct).ConfigureAwait(false);
 
         _package.CreateRelationship(part.Uri, TargetMode.Internal, relKind, relId);
         _package.Flush();
@@ -559,8 +565,9 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         CancellationToken ct)
     {
         var options = new JsonDocumentOptions { MaxDepth = 16, CommentHandling = JsonCommentHandling.Skip };
-        await using var stream = schemaPart.GetStream(FileMode.Open, FileAccess.Read);
-        return await JsonDocument.ParseAsync(stream, options, ct);
+        var stream = schemaPart.GetStream(FileMode.Open, FileAccess.Read);
+        await using var streamDisposal = stream.ConfigureAwait(false);
+        return await JsonDocument.ParseAsync(stream, options, ct).ConfigureAwait(false);
     }
 
     private async Task WriteJsonPartAsync(
@@ -574,10 +581,12 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         var part = _package.CreatePart(uri, JsonMediaType);
 
         var options = new JsonWriterOptions { Indented = true, MaxDepth = 16 };
-        await using var stream = part.GetStream(FileMode.Create);
-        await using var writer = new Utf8JsonWriter(stream, options);
+        var stream = part.GetStream(FileMode.Create);
+        await using var streamDisposal = stream.ConfigureAwait(false);
+        var writer = new Utf8JsonWriter(stream, options);
+        await using var writerDisposal = writer.ConfigureAwait(false);
         document.WriteTo(writer);
-        await writer.FlushAsync(ct);
+        await writer.FlushAsync(ct).ConfigureAwait(false);
 
         _package.CreateRelationship(part.Uri, TargetMode.Internal, relKind, relId);
         _package.Flush();
@@ -587,9 +596,10 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         PackagePart rootPart,
         CancellationToken ct)
     {
-        var config = await ReadSubgraphConfigurationJsonPartAsync(rootPart, ct);
-        var schema = await ReadSubgraphSchemaPartAsync(rootPart, ct);
-        var extensions = await ReadSubgraphExtensionPartsAsync(rootPart, ct);
+        var config = await ReadSubgraphConfigurationJsonPartAsync(rootPart, ct)
+            .ConfigureAwait(false);
+        var schema = await ReadSubgraphSchemaPartAsync(rootPart, ct).ConfigureAwait(false);
+        var extensions = await ReadSubgraphExtensionPartsAsync(rootPart, ct).ConfigureAwait(false);
 
         return new SubgraphConfiguration(
             config.Name,
@@ -603,8 +613,9 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         PackagePart rootPart,
         CancellationToken ct)
     {
-        await using var stream = rootPart.GetStream(FileMode.Open, FileAccess.Read);
-        return await SubgraphConfigJsonSerializer.ParseAsync(stream, ct);
+        var stream = rootPart.GetStream(FileMode.Open, FileAccess.Read);
+        await using var streamDisposal = stream.ConfigureAwait(false);
+        return await SubgraphConfigJsonSerializer.ParseAsync(stream, ct).ConfigureAwait(false);
     }
 
     private async Task<DocumentNode> ReadSubgraphSchemaPartAsync(
@@ -613,7 +624,7 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
     {
         var relationship = rootPart.GetRelationship(SchemaId);
         var part = _package.GetPart(relationship.TargetUri);
-        return await ReadSchemaPartAsync(part, ct);
+        return await ReadSchemaPartAsync(part, ct).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<DocumentNode>> ReadSubgraphExtensionPartsAsync(
@@ -625,7 +636,7 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         foreach (var relationship in rootPart.GetRelationshipsByType(ExtensionKind))
         {
             var part = _package.GetPart(relationship.TargetUri);
-            var extension = await ReadSchemaPartAsync(part, ct);
+            var extension = await ReadSchemaPartAsync(part, ct).ConfigureAwait(false);
             extensions.Add(extension);
         }
 
@@ -639,9 +650,12 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         var schema = Parse(configuration.Schema);
         var extensions = configuration.Extensions.Select(Parse).ToList();
 
-        var root = await WriteSubgraphConfigurationJsonPartAsync(configuration, ct);
-        await WriteSubgraphSchemaPartAsync(configuration.Name, root, schema, ct);
-        await WriteSubgraphExtensionPartsAsync(configuration.Name, root, extensions, ct);
+        var root = await WriteSubgraphConfigurationJsonPartAsync(configuration, ct)
+            .ConfigureAwait(false);
+        await WriteSubgraphSchemaPartAsync(configuration.Name, root, schema, ct)
+            .ConfigureAwait(false);
+        await WriteSubgraphExtensionPartsAsync(configuration.Name, root, extensions, ct)
+            .ConfigureAwait(false);
         _package.Flush();
     }
 
@@ -658,8 +672,9 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         var uri = PackUriHelper.CreatePartUri(new Uri(path, UriKind.Relative));
         var part = _package.CreatePart(uri, MediaTypeNames.Application.Json);
 
-        await using var stream = part.GetStream(FileMode.Create);
-        await SubgraphConfigJsonSerializer.FormatAsync(config, stream, ct);
+        var stream = part.GetStream(FileMode.Create);
+        await using var streamDisposal = stream.ConfigureAwait(false);
+        await SubgraphConfigJsonSerializer.FormatAsync(config, stream, ct).ConfigureAwait(false);
 
         _package.CreateRelationship(part.Uri, TargetMode.Internal, SubgraphConfigKind, config.Name);
 
@@ -676,9 +691,10 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
         var uri = PackUriHelper.CreatePartUri(new Uri(path, UriKind.Relative));
         var part = _package.CreatePart(uri, SchemaMediaType);
 
-        await using var stream = part.GetStream(FileMode.Create);
+        var stream = part.GetStream(FileMode.Create);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         var sourceText = Encoding.UTF8.GetBytes(document.ToString(s_syntaxSerializerOptions));
-        await stream.WriteAsync(sourceText, ct);
+        await stream.WriteAsync(sourceText, ct).ConfigureAwait(false);
 
         root.CreateRelationship(part.Uri, TargetMode.Internal, SchemaKind, SchemaId);
     }
@@ -696,9 +712,10 @@ public sealed class FusionGraphPackage : IDisposable, IAsyncDisposable
             var uri = PackUriHelper.CreatePartUri(new Uri(path, UriKind.Relative));
             var part = _package.CreatePart(uri, SchemaMediaType);
 
-            await using var stream = part.GetStream(FileMode.Create);
+            var stream = part.GetStream(FileMode.Create);
+            await using var streamDisposal = stream.ConfigureAwait(false);
             var sourceText = Encoding.UTF8.GetBytes(extension.ToString(s_syntaxSerializerOptions));
-            await stream.WriteAsync(sourceText, ct);
+            await stream.WriteAsync(sourceText, ct).ConfigureAwait(false);
 
             root.CreateRelationship(part.Uri, TargetMode.Internal, ExtensionKind);
         }

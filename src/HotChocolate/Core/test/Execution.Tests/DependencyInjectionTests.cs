@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class DependencyInjectionTests
+public sealed class DependencyInjectionTests
 {
     [Fact]
     public async Task Extension_With_Constructor_Injection()
@@ -217,7 +217,7 @@ public class DependencyInjectionTests
                         serviceProvider.GetRequiredService<IServiceProviderIsKeyedService>();
 
                     Assert.Same(serviceInspector, keyedServiceInspector);
-                    Assert.IsAssignableFrom<IServiceProviderIsKeyedService>(serviceInspector);
+                    Assert.IsType<IServiceProviderIsKeyedService>(serviceInspector, exactMatch: false);
                     Assert.True(keyedServiceInspector.IsKeyedService(typeof(KeyedService), "keyed"));
 
                     return ActivatorUtilities.CreateInstance<KeyedDataLoader>(serviceProvider);

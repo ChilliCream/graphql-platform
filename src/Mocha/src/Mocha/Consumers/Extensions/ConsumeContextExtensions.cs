@@ -20,7 +20,7 @@ internal static class ConsumeContextExtensions
     /// </summary>
     /// <remarks>
     /// Headers are copied so replies and faults remain linked to the original request and downstream
-    /// workflows (for example saga headers) keep working. The correlation id is echoed when present,
+    /// workflows (for example saga headers) keep working. The correlation ID is echoed when present,
     /// so callers that correlate by a different mechanism (such as a saga header) are still supported.
     /// </remarks>
     public static bool TryCreateResponseOptions(this IMessageContext context, out ReplyOptions options)
@@ -49,6 +49,12 @@ internal static class ConsumeContextExtensions
 
         foreach (var header in context.Headers)
         {
+            // The ordering key belongs to the incoming message and does not order the reply.
+            if (header.Key == MessageHeaders.OrderingKey.Key)
+            {
+                continue;
+            }
+
             options.Headers.Add(header.Key, header.Value);
         }
 

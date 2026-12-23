@@ -55,7 +55,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0], [NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0], [NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0], [NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -312,7 +312,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0], [NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -339,7 +339,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0], [NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0], [NET10_0]));
+        MatchSnapshot(result, interceptor, Postfix([NET10_0]));
     }
 
     [Fact]
@@ -396,7 +396,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0], [NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -446,7 +446,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0], [NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -469,7 +469,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
             """);
 
         // assert
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor);
     }
 
     [Fact]
@@ -654,8 +654,8 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
 
         // assert
         Assert.Equal("BrandKey", parsed.TypeName);
-        Assert.IsType<BrandKey>(parsed.InternalId);
-        Assert.Equal(original, (BrandKey)parsed.InternalId);
+        var brandKey = Assert.IsType<BrandKey>(parsed.InternalId);
+        Assert.Equal(original, brandKey);
     }
 
     [Fact]
@@ -966,7 +966,7 @@ public sealed partial class IntegrationTests(PostgreSqlResource resource)
         return true;
     }
 
-    private class DataLoaderSecondLevelCache : IPromiseCacheInterceptor
+    private sealed class DataLoaderSecondLevelCache : IPromiseCacheInterceptor
     {
         private readonly IMemoryCache _memoryCache;
 

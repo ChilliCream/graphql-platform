@@ -45,10 +45,8 @@
 
   <PropertyGroup>
     <AnalyzerTargetFramework>netstandard2.0</AnalyzerTargetFramework>
-    <TargetFrameworks>net11.0;net10.0;net9.0;net8.0</TargetFrameworks>
-    <ExtendedTargetFrameworks>net11.0;net10.0;net9.0;net8.0;$(AnalyzerTargetFramework)</ExtendedTargetFrameworks>
-    <OpenApiTargetFrameworks>net11.0;net10.0;net9.0</OpenApiTargetFrameworks>
-    <AspireTargetFrameworks>net11.0;net10.0</AspireTargetFrameworks>
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
+    <ExtendedTargetFrameworks>net11.0;net10.0;$(AnalyzerTargetFramework)</ExtendedTargetFrameworks>
     <DemoTargetFramework>net11.0</DemoTargetFramework>
     <BenchmarkTargetFramework>net11.0</BenchmarkTargetFramework>
   </PropertyGroup>
@@ -61,8 +59,6 @@
     <LocalDevTargetFramework>net10.0</LocalDevTargetFramework>
     <TargetFrameworks>$(LocalDevTargetFramework)</TargetFrameworks>
     <ExtendedTargetFrameworks>$(LocalDevTargetFramework);$(AnalyzerTargetFramework)</ExtendedTargetFrameworks>
-    <OpenApiTargetFrameworks>$(LocalDevTargetFramework)</OpenApiTargetFrameworks>
-    <AspireTargetFrameworks>$(LocalDevTargetFramework)</AspireTargetFrameworks>
     <DemoTargetFramework>$(LocalDevTargetFramework)</DemoTargetFramework>
   </PropertyGroup>
 

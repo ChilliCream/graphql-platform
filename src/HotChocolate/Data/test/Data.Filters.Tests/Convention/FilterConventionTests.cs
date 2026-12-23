@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterConventionTests
+public sealed class FilterConventionTests
 {
     [Fact]
     public void FilterConvention_Should_Work_When_ConfigurationIsComplete()
@@ -66,8 +66,8 @@ public class FilterConventionTests
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
         // assert
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -91,12 +91,12 @@ public class FilterConventionTests
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
         // assert
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
-    public void FilterConvention_Should_Fail_When_OperationsInUknown()
+    public void FilterConvention_Should_Fail_When_OperationsInUnknown()
     {
         // arrange
         var provider = new QueryableFilterProvider(
@@ -119,8 +119,8 @@ public class FilterConventionTests
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
         // assert
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -164,8 +164,8 @@ public class FilterConventionTests
         //act
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -192,8 +192,8 @@ public class FilterConventionTests
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
         // assert
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public class FilterConventionTests
             });
 
         var convention = new FilterConvention(
-            descriptor =>
+            _ =>
             {
             });
 
@@ -441,7 +441,7 @@ public class FilterConventionTests
         Assert.DoesNotContain(stringOperations.Fields, t => t.Name.Equals("endsWith", StringComparison.Ordinal));
     }
 
-    protected Schema CreateSchemaWithTypes(
+    private Schema CreateSchemaWithTypes(
         IFilterInputType type,
         FilterConvention convention,
         params Type[] extensions)
@@ -465,7 +465,7 @@ public class FilterConventionTests
         return builder.Create();
     }
 
-    protected Schema CreateSchemaWith(
+    private Schema CreateSchemaWith(
         IFilterInputType type,
         FilterConvention convention,
         params FilterConventionExtension[] extensions)

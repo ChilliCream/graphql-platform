@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data.Sorting.Expressions;
 
-public class QueryableSortVisitorEnumTests
+public sealed class QueryableSortVisitorEnumTests
     : IClassFixture<SchemaCache>
 {
     private static readonly Foo[] s_fooEntities =

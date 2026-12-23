@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class DeferTests : FusionTestBase
+public sealed class DeferTests : FusionTestBase
 {
     [Fact]
     public async Task Defer_Single_Fragment_Returns_Incremental_Response()
@@ -1000,9 +1000,9 @@ public class DeferTests : FusionTestBase
             .Select(line => JsonDocument.Parse(line))
             .ToList();
 
-        Assert.Single(payloads);
+        var payload = Assert.Single(payloads);
 
-        var initial = payloads[0].RootElement;
+        var initial = payload.RootElement;
         Assert.True(initial.TryGetProperty("data", out var data));
         Assert.Equal("User: VXNlcjox", data.GetProperty("user").GetProperty("name").GetString());
 
@@ -2272,7 +2272,7 @@ public class DeferTests : FusionTestBase
 
     private static class NestedLookupSourceA
     {
-        public class Query
+        public sealed class Query
         {
             public Product[] GetProducts() => [new(1), new(2)];
 
@@ -2281,19 +2281,19 @@ public class DeferTests : FusionTestBase
             public Product? GetProductById([ID] int id) => new(id);
         }
 
-        public record Product([property: ID] int Id);
+        public sealed record Product([property: ID] int Id);
     }
 
     private static class NestedLookupSourceB
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public Product? GetProductById([ID] int id) => new(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public Product Related => new(Id + 10);
         }
@@ -2301,14 +2301,14 @@ public class DeferTests : FusionTestBase
 
     private static class NestedLookupSourceC
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public Product? GetProductById([ID] int id) => new(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public string Name => $"Product {Id}";
         }
@@ -2316,7 +2316,7 @@ public class DeferTests : FusionTestBase
 
     private static class MixedRequirementSourceA
     {
-        public class Query
+        public sealed class Query
         {
             public Product GetProduct() => new(1);
 
@@ -2325,7 +2325,7 @@ public class DeferTests : FusionTestBase
             public Product? GetProductById([ID] int id) => new(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public int Raw => 7;
 
@@ -2335,14 +2335,14 @@ public class DeferTests : FusionTestBase
 
     private static class MixedRequirementSourceB
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public Product? GetProductById([ID] int id) => new(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public int Value => 3;
         }
@@ -2350,25 +2350,25 @@ public class DeferTests : FusionTestBase
 
     private static class MixedRequirementSourceC
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public Product? GetProductById([ID] int id) => new(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public int GetTotal([Require("{ raw computed }")] TotalInput input)
                 => input.Raw + input.Computed;
         }
 
-        public record TotalInput(int Raw, int Computed);
+        public sealed record TotalInput(int Raw, int Computed);
     }
 
     private static class NestedRequirementSourceA
     {
-        public class Query
+        public sealed class Query
         {
             public Product GetProduct() => new(1);
 
@@ -2381,12 +2381,12 @@ public class DeferTests : FusionTestBase
             public User? GetUserById([ID] int id) => new(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public User Owner => new(2);
         }
 
-        public record User([property: ID] int Id)
+        public sealed record User([property: ID] int Id)
         {
             public int Raw => 5;
 
@@ -2396,14 +2396,14 @@ public class DeferTests : FusionTestBase
 
     private static class NestedRequirementSourceB
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public User? GetUserById([ID] int id) => new(id);
         }
 
-        public record User([property: ID] int Id)
+        public sealed record User([property: ID] int Id)
         {
             public int Value => 4;
         }
@@ -2411,19 +2411,19 @@ public class DeferTests : FusionTestBase
 
     private static class NestedRequirementSourceC
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public Product? GetProductById([ID] int id) => new(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public int GetTotal([Require("owner.{ raw computed }")] OwnerInput input)
                 => input.Raw * 1000 + input.Computed;
         }
 
-        public record OwnerInput(int Raw, int Computed);
+        public sealed record OwnerInput(int Raw, int Computed);
     }
 }

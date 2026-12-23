@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution.Processing;
 
-public class VariableRewriterTests
+public sealed class VariableRewriterTests
 {
     [Fact]
     public void Rewrite_Should_Throw_When_RepeatsExceedDefaultLimit()

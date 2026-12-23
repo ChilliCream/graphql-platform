@@ -316,7 +316,7 @@ function insetQuadPx(
  * lights up at the band, the wide outer wall (whose radius is nowhere near
  * the torus') stays dark, so tiles read brighter only near the plasma. Takes
  * the tile's own mid `y`/`radius` (not a per-row max) and smoothsteps the
- * falloff so neighbouring tiles never jump between two discrete states,
+ * falloff so neighboring tiles never jump between two discrete states,
  * avoiding the hard rim ellipse a per-row max would produce.
  */
 function tileWarmth(y: number, radius: number, torus: TorusParams): number {

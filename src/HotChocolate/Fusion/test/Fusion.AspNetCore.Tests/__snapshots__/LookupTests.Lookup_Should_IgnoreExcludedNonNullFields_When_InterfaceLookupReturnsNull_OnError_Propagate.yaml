@@ -1,0 +1,180 @@
+title: Lookup_Should_IgnoreExcludedNonNullFields_When_InterfaceLookupReturnsNull
+request:
+  document: |
+    query($skip: Boolean!, $include: Boolean!) {
+      article {
+        id
+        description
+        title @skip(if: $skip)
+        subtitle @include(if: $include)
+      }
+    }
+  variables: |
+    {
+      "skip": true,
+      "include": false
+    }
+response:
+  body: |
+    {
+      "data": {
+        "article": {
+          "id": "QXJ0aWNsZTozMzYwMjE1NjA5",
+          "description": null
+        }
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        article: Article
+      }
+
+      type Article @key(fields: "id") {
+        id: ID! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_138d9e4f_1 {
+              article {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "article": {
+                    "id": "QXJ0aWNsZTozMzYwMjE1NjA5"
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable @null
+      }
+
+      type Article implements Node @key(fields: "id") {
+        id: ID! @shareable
+        description: String
+        title: String!
+        subtitle: String!
+      }
+
+      interface Node {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_138d9e4f_2($skip: Boolean!, $include: Boolean!, $__fusion_1_id: ID!) {
+              node(id: $__fusion_1_id) {
+                __typename
+                ... on Article {
+                  description
+                  title @skip(if: $skip)
+                  subtitle @include(if: $include)
+                }
+              }
+            }
+          variables: |
+            {
+              "skip": true,
+              "include": false,
+              "__fusion_1_id": "QXJ0aWNsZTozMzYwMjE1NjA5"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": null
+                }
+              }
+operationPlan:
+  id: 3c42871f744d0ec2b969d3a8fcc1736f12e2af6a487a3b2caae91ecc53c99a09
+  operation:
+    - document: |
+        query($skip: Boolean!, $include: Boolean!) {
+          article {
+            id
+            id @fusion__requirement
+            description
+            title @skip(if: $skip)
+            subtitle @include(if: $include)
+          }
+        }
+      kind: Query
+      id: 02f58edd6a141f95501c4dc40c0f2db5
+      hash: 138d9e4f666de22ec599fd5312182f62
+      shortHash: 138d9e4f
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_138d9e4f_1
+        kind: Query
+        document: |
+          query Op_138d9e4f_1 {
+            article {
+              id
+            }
+          }
+        hash: 49c20d11e16f0a6a2a03855fe84b953abb8fefc1b054b8726da21b21f9848150
+        shortHash: 49c20d11
+        xxHash: 4404500107864752361
+      resultSelectionSet: >-
+        { article { id } }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_138d9e4f_2
+        kind: Query
+        document: |
+          query Op_138d9e4f_2($skip: Boolean!, $include: Boolean!, $__fusion_1_id: ID!) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on Article {
+                description
+                title @skip(if: $skip)
+                subtitle @include(if: $include)
+              }
+            }
+          }
+        hash: 4f60d9f9c315e7db18d9418d27ecc3e6738d0e7e3277facf657e9382feddb6ca
+        shortHash: 4f60d9f9
+        xxHash: 1460777099097879915
+      lookupTypeName: Article
+      resultSelectionSet: >-
+        { description title subtitle }
+      source: $.node<Article>
+      target: $.article
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.article
+          selectionMap: >-
+            id
+      forwardedVariables:
+        - skip
+        - include
+      dependencies:
+        - id: 1

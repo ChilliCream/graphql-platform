@@ -5,7 +5,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Internal;
 
-public class TypeInfoTests
+public sealed class TypeInfoTests
 {
     private readonly ITypeInspector _typeInspector = new DefaultTypeInspector();
     private readonly TypeCache _cache = new TypeCache();
@@ -450,12 +450,9 @@ public class TypeInfoTests
 
         // assert
         Assert.True(success);
-        Assert.IsType<NonNullType>(type);
-        type = ((NonNullType)type).NullableType as IOutputType;
-        Assert.IsType<ListType>(type);
-        type = ((ListType)type).ElementType as IOutputType;
-        Assert.IsType<NonNullType>(type);
-        type = ((NonNullType)type).NullableType as IOutputType;
+        type = Assert.IsType<NonNullType>(type).NullableType as IOutputType;
+        type = Assert.IsType<ListType>(type).ElementType as IOutputType;
+        type = Assert.IsType<NonNullType>(type).NullableType as IOutputType;
         Assert.IsType<StringType>(type);
     }
 
@@ -474,10 +471,8 @@ public class TypeInfoTests
 
         // assert
         Assert.True(success);
-        Assert.IsType<ListType>(type);
-        type = ((ListType)type).ElementType as IOutputType;
-        Assert.IsType<NonNullType>(type);
-        type = ((NonNullType)type).NullableType as IOutputType;
+        type = Assert.IsType<ListType>(type).ElementType as IOutputType;
+        type = Assert.IsType<NonNullType>(type).NullableType as IOutputType;
         Assert.IsType<StringType>(type);
     }
 
@@ -496,10 +491,8 @@ public class TypeInfoTests
 
         // assert
         Assert.True(success);
-        Assert.IsType<NonNullType>(type);
-        type = ((NonNullType)type).NullableType as IOutputType;
-        Assert.IsType<ListType>(type);
-        type = ((ListType)type).ElementType as IOutputType;
+        type = Assert.IsType<NonNullType>(type).NullableType as IOutputType;
+        type = Assert.IsType<ListType>(type).ElementType as IOutputType;
         Assert.IsType<StringType>(type);
     }
 
@@ -518,8 +511,7 @@ public class TypeInfoTests
 
         // assert
         Assert.True(success);
-        Assert.IsType<NonNullType>(type);
-        type = ((NonNullType)type).NullableType as IOutputType;
+        type = Assert.IsType<NonNullType>(type).NullableType as IOutputType;
         Assert.IsType<StringType>(type);
     }
 
@@ -538,8 +530,7 @@ public class TypeInfoTests
 
         // assert
         Assert.True(success);
-        Assert.IsType<ListType>(type);
-        type = ((ListType)type).ElementType as IOutputType;
+        type = Assert.IsType<ListType>(type).ElementType as IOutputType;
         Assert.IsType<StringType>(type);
     }
 

@@ -32,7 +32,7 @@
           "Tags": [
             {
               "Key": "graphql.error.message",
-              "Value": "The field `unknownField123` does not exist on the type `Query`."
+              "Value": "The field 'unknownField123' does not exist on the type 'Query'."
             },
             {
               "Key": "graphql.document.locations",

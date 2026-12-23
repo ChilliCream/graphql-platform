@@ -5,7 +5,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.DataLoader;
 
-public class Issue9500Tests
+public sealed class Issue9500Tests
 {
     [Fact]
     public async Task Composite_DataLoader_Result_Overflows_Selection_Buffer_When_Paging_Many_Nodes()

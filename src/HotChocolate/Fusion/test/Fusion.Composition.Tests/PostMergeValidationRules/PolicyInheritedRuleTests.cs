@@ -63,7 +63,7 @@ public sealed class PolicyInheritedRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The member 'SearchResult.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from Article.title -> SearchResult.title in the source schemas 'A'.",
+                  "message": "The member 'SearchResult.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'Article.title -> SearchResult.title' in the source schemas 'A'.",
                   "resolution": "Annotate 'SearchResult.title' with the inherited requirement to make the intent explicit, or review the requirement in the source schemas 'A'.",
                   "code": "POLICY_INHERITED",
                   "severity": "Warning",
@@ -73,7 +73,7 @@ public sealed class PolicyInheritedRuleTests : RuleTestBase
                 """,
                 """
                 {
-                  "message": "The member 'Video.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from Article.title -> SearchResult.title -> Video.title in the source schemas 'A'.",
+                  "message": "The member 'Video.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'Article.title -> SearchResult.title -> Video.title' in the source schemas 'A'.",
                   "resolution": "Annotate 'Video.title' with the inherited requirement to make the intent explicit, or review the requirement in the source schemas 'A'.",
                   "code": "POLICY_INHERITED",
                   "severity": "Warning",
@@ -108,7 +108,7 @@ public sealed class PolicyInheritedRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The member 'SearchResult.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from Article.title -> SearchResult.title in the source schemas 'A'.",
+                  "message": "The member 'SearchResult.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'Article.title -> SearchResult.title' in the source schemas 'A'.",
                   "resolution": "Annotate 'SearchResult.title' with the inherited requirement to make the intent explicit, or review the requirement in the source schemas 'A'.",
                   "code": "POLICY_INHERITED",
                   "severity": "Warning",
@@ -118,7 +118,7 @@ public sealed class PolicyInheritedRuleTests : RuleTestBase
                 """,
                 """
                 {
-                  "message": "The member 'Video.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from Article.title -> SearchResult.title -> Video.title in the source schemas 'A'.",
+                  "message": "The member 'Video.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'Article.title -> SearchResult.title -> Video.title' in the source schemas 'A'.",
                   "resolution": "Annotate 'Video.title' with the inherited requirement to make the intent explicit, or review the requirement in the source schemas 'A'.",
                   "code": "POLICY_INHERITED",
                   "severity": "Warning",
@@ -149,7 +149,7 @@ public sealed class PolicyInheritedRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The member 'Video' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from SearchResult -> Video in the source schemas 'A'.",
+                  "message": "The member 'Video' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'SearchResult -> Video' in the source schemas 'A'.",
                   "resolution": "Annotate 'Video' with the inherited requirement to make the intent explicit, or review the requirement in the source schemas 'A'.",
                   "code": "POLICY_INHERITED",
                   "severity": "Warning",

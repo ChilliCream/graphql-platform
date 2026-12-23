@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterContextTests
+public sealed class FilterContextTests
 {
     [Fact]
     public async Task GetFields_Should_ReturnScalarField()
@@ -453,13 +453,14 @@ public class FilterContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -488,13 +489,14 @@ public class FilterContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 

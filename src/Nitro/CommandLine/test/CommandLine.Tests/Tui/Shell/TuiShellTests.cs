@@ -1154,7 +1154,7 @@ public sealed class TuiShellTests
         Assert.Contains("move", text);
         Assert.Contains("open", text);
         Assert.Contains("refresh", text);
-        Assert.Contains("copy id", text);
+        Assert.Contains("copy ID", text);
         Assert.Contains("zoom", text);
         Assert.Contains("cols", text);
         Assert.Contains("edit", text);
@@ -1288,7 +1288,7 @@ public sealed class TuiShellTests
         Assert.Contains("type search  esc back  tab open  enter open", text);
         Assert.DoesNotContain("move", text);
         Assert.DoesNotContain("refresh", text);
-        Assert.DoesNotContain("copy id", text);
+        Assert.DoesNotContain("copy ID", text);
         Assert.DoesNotContain("zoom", text);
         Assert.DoesNotContain("edit", text);
         Assert.DoesNotContain("quit", text);
@@ -1416,7 +1416,7 @@ public sealed class TuiShellTests
         // assert
         // None of the Tasks tab's zoom, edit, back, or quit hints leak in via the global table.
         Assert.Contains(
-            "hjkl move  enter open  d delete  D delete offline  y copy id  r refresh  / search",
+            "hjkl move  enter open  d delete  D delete offline  y copy ID  r refresh  / search",
             text);
     }
 

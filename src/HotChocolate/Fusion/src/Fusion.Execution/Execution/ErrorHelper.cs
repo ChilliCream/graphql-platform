@@ -7,6 +7,7 @@ using HotChocolate.Execution.Relay;
 using HotChocolate.Fusion.Execution.CostAnalysis;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
+using HotChocolate.Fusion.Subscriptions;
 
 namespace HotChocolate.Fusion.Execution;
 
@@ -59,7 +60,9 @@ internal static class ErrorHelper
         var result = OperationResult.FromError(
             new Error
             {
-                Message = string.Format("The request exceeded the configured timeout of `{0}`.", timeout),
+                Message = string.Format(
+                    "The request exceeded the configured timeout of {0}.",
+                    timeout),
                 Extensions = ImmutableOrderedDictionary<string, object?>.Empty.Add("code", ErrorCodes.Execution.Timeout)
             });
 
@@ -263,6 +266,12 @@ internal static class ErrorHelper
             builder.SetExtension("requiredScopes", descriptor.Scopes);
         }
     }
+
+    public static IError InvalidEventStreamTopicValue(
+        InvalidEventStreamTopicValueException exception)
+        => ErrorBuilder.FromException(exception)
+            .SetMessage(exception.Message)
+            .Build();
 
     public static IError InvalidNodeIdFormat(string originalValue)
         => ErrorBuilder.New()

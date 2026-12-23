@@ -178,22 +178,6 @@ sourceSchemas:
               {
                 "data": {
                   "discussionById": {
-                    "score": 123
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "discussionById": {
-                    "score": 123
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "discussionById": {
                     "upvotes": 123
                   }
                 }
@@ -203,6 +187,22 @@ sourceSchemas:
                 "data": {
                   "discussionById": {
                     "upvotes": 123
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "discussionById": {
+                    "score": 123
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "discussionById": {
+                    "score": 123
                   }
                 }
               }

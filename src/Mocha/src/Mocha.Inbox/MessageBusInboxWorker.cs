@@ -68,13 +68,13 @@ internal sealed class MessageBusInboxWorker(
 
         logger.InboxWorkerStopping();
 
-        await task.DisposeAsync();
+        await task.DisposeAsync().ConfigureAwait(false);
     }
 
     private async Task ProcessAsync(CancellationToken stoppingToken)
     {
         var processor = new InboxCleanupProcessor(inboxOptions, timeProvider, provider, cleanupLogger);
 
-        await processor.ProcessAsync(stoppingToken);
+        await processor.ProcessAsync(stoppingToken).ConfigureAwait(false);
     }
 }

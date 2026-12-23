@@ -1,15 +1,17 @@
 namespace HotChocolate.Types.SDL;
 
-public class ObjectTypeSchemaFirstTests
+public sealed class ObjectTypeSchemaFirstTests
 {
     [Fact]
     public void Declare_Simple_Query_Type()
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello: String
-                }";
+            """
+            type Query {
+                hello: String
+            }
+            """;
 
         // act
         // assert
@@ -26,13 +28,15 @@ public class ObjectTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello: String
-                }
+            """
+            type Query {
+                hello: String
+            }
 
-                extend type Query {
-                    world: String
-                }";
+            extend type Query {
+                world: String
+            }
+            """;
 
         // act
         // assert
@@ -49,15 +53,17 @@ public class ObjectTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello: String
-                }
+            """
+            type Query {
+                hello: String
+            }
 
-                extend type Query {
-                    hello: String @foo
-                }
+            extend type Query {
+                hello: String @foo
+            }
 
-                directive @foo on FIELD_DEFINITION";
+            directive @foo on FIELD_DEFINITION
+            """;
 
         // act
         // assert
@@ -74,13 +80,15 @@ public class ObjectTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello: String
-                }
+            """
+            type Query {
+                hello: String
+            }
 
-                extend type Query @foo
+            extend type Query @foo
 
-                directive @foo on OBJECT";
+            directive @foo on OBJECT
+            """;
 
         // act
         // assert

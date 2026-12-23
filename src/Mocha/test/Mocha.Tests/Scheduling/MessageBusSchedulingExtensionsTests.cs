@@ -1,6 +1,6 @@
 namespace Mocha.Tests.Scheduling;
 
-public class MessageBusSchedulingTests
+public sealed class MessageBusSchedulingTests
 {
     [Fact]
     public async Task ScheduleSendAsync_Should_RecordMessage_When_Called()
@@ -14,8 +14,7 @@ public class MessageBusSchedulingTests
         var result = await spy.ScheduleSendAsync(message, scheduledTime, CancellationToken.None);
 
         // assert
-        Assert.Single(spy.ScheduledSendMessages);
-        var (sentMsg, sentTime) = spy.ScheduledSendMessages[0];
+        var (sentMsg, sentTime) = Assert.Single(spy.ScheduledSendMessages);
         Assert.Same(message, sentMsg);
         Assert.Equal(scheduledTime, sentTime);
         Assert.Equal(scheduledTime, result.ScheduledTime);
@@ -33,8 +32,7 @@ public class MessageBusSchedulingTests
         var result = await spy.SchedulePublishAsync(message, scheduledTime, CancellationToken.None);
 
         // assert
-        Assert.Single(spy.ScheduledPublishMessages);
-        var (pubMsg, pubTime) = spy.ScheduledPublishMessages[0];
+        var (pubMsg, pubTime) = Assert.Single(spy.ScheduledPublishMessages);
         Assert.Same(message, pubMsg);
         Assert.Equal(scheduledTime, pubTime);
         Assert.Equal(scheduledTime, result.ScheduledTime);

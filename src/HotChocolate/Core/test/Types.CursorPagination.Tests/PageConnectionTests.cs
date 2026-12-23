@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class PageConnectionTests
+public sealed class PageConnectionTests
 {
     [Fact]
     public void ImplicitConversion_Should_WrapPage_When_ConvertingPageToConnection()
@@ -62,8 +62,9 @@ public class PageConnectionTests
             TestContext.Current.CancellationToken);
 
         // assert
-        var connectionType = Assert.IsAssignableFrom<ObjectType>(
-            executor.Schema.Types.GetType<ObjectType>("Query").Fields["unknown"].Type.NamedType());
+        var connectionType = Assert.IsType<ObjectType>(
+            executor.Schema.Types.GetType<ObjectType>("Query").Fields["unknown"].Type.NamedType(),
+            exactMatch: false);
         Assert.Equal(
             "Int!",
             connectionType.Fields["totalCount"].Type.Print());

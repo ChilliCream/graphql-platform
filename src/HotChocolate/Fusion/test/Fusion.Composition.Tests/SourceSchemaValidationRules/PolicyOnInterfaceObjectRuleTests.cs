@@ -72,8 +72,8 @@ public sealed class PolicyOnInterfaceObjectRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with @authenticated. Annotate its fields instead.",
-                  "resolution": "Move @authenticated from the type 'Media' to its fields in schema 'A'.",
+                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with '@authenticated'. Annotate its fields instead.",
+                  "resolution": "Move '@authenticated' from the type 'Media' to its fields in schema 'A'.",
                   "code": "POLICY_ON_INTERFACE_OBJECT",
                   "severity": "Error",
                   "coordinate": "Media",
@@ -84,8 +84,8 @@ public sealed class PolicyOnInterfaceObjectRuleTests : RuleTestBase
                 """,
                 """
                 {
-                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with @requiresScopes. Annotate its fields instead.",
-                  "resolution": "Move @requiresScopes from the type 'Media' to its fields in schema 'A'.",
+                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with '@requiresScopes'. Annotate its fields instead.",
+                  "resolution": "Move '@requiresScopes' from the type 'Media' to its fields in schema 'A'.",
                   "code": "POLICY_ON_INTERFACE_OBJECT",
                   "severity": "Error",
                   "coordinate": "Media",
@@ -96,8 +96,8 @@ public sealed class PolicyOnInterfaceObjectRuleTests : RuleTestBase
                 """,
                 """
                 {
-                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with @policy. Annotate its fields instead.",
-                  "resolution": "Move @policy from the type 'Media' to its fields in schema 'A'.",
+                  "message": "The @interfaceObject type 'Media' in schema 'A' cannot be annotated with '@policy'. Annotate its fields instead.",
+                  "resolution": "Move '@policy' from the type 'Media' to its fields in schema 'A'.",
                   "code": "POLICY_ON_INTERFACE_OBJECT",
                   "severity": "Error",
                   "coordinate": "Media",

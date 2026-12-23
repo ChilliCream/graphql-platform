@@ -5,7 +5,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class EntityChainTests : FusionTestBase
+public sealed class EntityChainTests : FusionTestBase
 {
     [Fact]
     public void Complex_Entity_Call()
@@ -180,7 +180,7 @@ public class EntityChainTests : FusionTestBase
     }
 
     // A nested-list '@key' (products{id pid}) resolves through a lookup whose '@is' map
-    // reads a list field. The Composite Schema Spec disallows list-typed '@key' directives
+    // reads a list field. The GraphQL Federation spec disallows list-typed '@key' directives
     // at the type level, so key inference from lookups is disabled per source schema, mirroring
     // how the Apollo Federation connector composes these subgraphs. Composing directly (rather
     // than via ComposeSchema) keeps that option local to this fixture.

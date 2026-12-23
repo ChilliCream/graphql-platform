@@ -35,8 +35,8 @@ public class TestServerFactory : IAsyncDisposable
     {
         foreach (var app in _instances)
         {
-            await app.StopAsync();
-            await app.DisposeAsync();
+            await app.StopAsync().ConfigureAwait(false);
+            await app.DisposeAsync().ConfigureAwait(false);
         }
 
         _instances.Clear();

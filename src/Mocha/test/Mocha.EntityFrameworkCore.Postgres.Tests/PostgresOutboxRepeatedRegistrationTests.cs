@@ -1,7 +1,5 @@
-#if NET9_0_OR_GREATER
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-#endif
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -15,7 +13,6 @@ public sealed class PostgresOutboxRepeatedRegistrationTests
 {
     private const string ConnectionString = "Host=localhost;Database=test";
 
-#if NET9_0_OR_GREATER
     [Fact]
     public async Task UsePostgresOutbox_Should_RegisterEachInterceptorOnce_When_CalledTwiceForOneContext()
     {
@@ -32,9 +29,10 @@ public sealed class PostgresOutboxRepeatedRegistrationTests
             .Order(StringComparer.Ordinal);
 
         // assert
-        Assert.Equal(["OutboxDbTransactionInterceptor"], interceptors);
+        Assert.Equal(
+            ["OutboxAtomicSaveInterceptor", "OutboxDbTransactionInterceptor", "OutboxSaveChangesInterceptor"],
+            interceptors);
     }
-#endif
 
     [Fact]
     public async Task UsePostgresOutbox_Should_RegisterOneProcessorWorkerAndValidator_When_CalledTwiceForOneContext()
@@ -70,6 +68,24 @@ public sealed class PostgresOutboxRepeatedRegistrationTests
         // assert
         Assert.Equal(
             "PostgresOutboxOptions.PollingInterval must be greater than zero.",
+            exception.Message);
+    }
+
+    [Fact]
+    public async Task UsePostgresOutbox_Should_FailValidation_When_MaxConcurrencyIsZero()
+    {
+        // arrange
+        await using var provider = BuildProvider(
+            ef => ef.UsePostgresOutbox(options => options.MaxConcurrency = 0),
+            ef => ef.UsePostgresOutbox());
+        var monitor = provider.GetRequiredService<IOptionsMonitor<PostgresOutboxOptions>>();
+
+        // act
+        var exception = Assert.Throws<OptionsValidationException>(() => monitor.Get(typeof(TestDbContext).FullName));
+
+        // assert
+        Assert.Equal(
+            "PostgresOutboxOptions.MaxConcurrency must be greater than zero.",
             exception.Message);
     }
 

@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class FragmentNameUniquenessRuleTests()
+public sealed class FragmentNameUniquenessRuleTests()
     : DocumentValidatorVisitorTestBase(builder => builder.AddFragmentRules())
 {
     [Fact]
@@ -51,7 +51,7 @@ public class FragmentNameUniquenessRuleTests()
             }
             """,
             t => Assert.Equal(
-                "There are multiple fragments with the name `fragmentOne`.",
+                "There are multiple fragments with the name 'fragmentOne'.",
                 t.Message));
     }
 

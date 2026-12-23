@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task Projection_Should_NotBreakProjections_When_ExtensionsFieldRequested()
@@ -24,14 +24,14 @@ public class IntegrationTests
 
         // assert
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foos {
                     bar
                     baz
                 }
             }
-            ",
+            """,
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -719,14 +719,14 @@ public class IntegrationTests
 
         // assert
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foos {
                     bar
                     qux
                 }
             }
-            ",
+            """,
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -746,7 +746,7 @@ public class IntegrationTests
 
         // assert
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foos {
                     bar
@@ -755,7 +755,7 @@ public class IntegrationTests
                     }
                 }
             }
-            ",
+            """,
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -775,7 +775,7 @@ public class IntegrationTests
 
         // assert
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foos {
                     bar
@@ -784,7 +784,7 @@ public class IntegrationTests
                     }
                 }
             }
-            ",
+            """,
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -837,6 +837,306 @@ public class IntegrationTests
             }
             """);
     }
+
+    [Fact]
+    public async Task Projection_Should_ReturnNull_When_NestedListIsNullInMemory()
+    {
+        // arrange
+        var executor = await CreatePetOwnerExecutorAsync();
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """
+            {
+                petOwners {
+                    id
+                    items {
+                        value
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "petOwners": [
+                  {
+                    "id": 1,
+                    "items": null
+                  },
+                  {
+                    "id": 2,
+                    "items": [
+                      {
+                        "value": "a"
+                      },
+                      {
+                        "value": "b"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Projection_Should_ReturnNull_When_NestedInterfaceListIsNullInMemory()
+    {
+        // arrange
+        var executor = await CreatePetOwnerExecutorAsync();
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """
+            {
+                petOwners {
+                    id
+                    pets {
+                        name
+                        ... on Cat {
+                            purrs
+                        }
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "petOwners": [
+                  {
+                    "id": 1,
+                    "pets": null
+                  },
+                  {
+                    "id": 2,
+                    "pets": [
+                      {
+                        "name": "Tom",
+                        "purrs": true
+                      },
+                      {
+                        "name": "Rex"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Projection_Should_ReturnNull_When_NestedInterfaceListIsNullInMemoryAndAllFragmentsAreSkipped()
+    {
+        // arrange
+        var executor = await CreatePetOwnerExecutorAsync();
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    """
+                    query ($skip: Boolean!) {
+                        petOwners {
+                            id
+                            pets {
+                                ... on Cat @skip(if: $skip) {
+                                    purrs
+                                }
+                                ... on Dog @skip(if: $skip) {
+                                    barks
+                                }
+                            }
+                        }
+                    }
+                    """)
+                .SetVariableValues(new Dictionary<string, object?> { ["skip"] = true })
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "petOwners": [
+                  {
+                    "id": 1,
+                    "pets": null
+                  },
+                  {
+                    "id": 2,
+                    "pets": [
+                      {},
+                      {}
+                    ]
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Projection_Should_ReturnNull_When_FilteredNestedListIsNullInMemory()
+    {
+        // arrange
+        var executor = await CreatePetOwnerExecutorAsync();
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """
+            {
+                petOwners {
+                    id
+                    items(where: { value: { eq: "a" } }) {
+                        value
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "petOwners": [
+                  {
+                    "id": 1,
+                    "items": null
+                  },
+                  {
+                    "id": 2,
+                    "items": [
+                      {
+                        "value": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Projection_Should_FilterNestedList_When_FilteredObjectIsNullInMemory()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType<QueryWithNullNestedObjects>()
+            .AddFiltering()
+            .AddProjections()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """
+            {
+                boxes {
+                    id
+                    items(where: { label: { text: { eq: "a" } } }) {
+                        id
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "boxes": [
+                  {
+                    "id": 1,
+                    "items": [
+                      {
+                        "id": 10
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Projection_Should_StopReadingNestedListElements_When_RequestIsCanceled()
+    {
+        // arrange
+        const int childrenOfFirstElement = 3;
+        using var cts = new CancellationTokenSource();
+        var nodes = CreateCountingNodes();
+        nodes[0].OnNameRead = cts.Cancel;
+        var executor = await new ServiceCollection()
+            .AddSingleton(new QueryWithCountingNodes(nodes))
+            .AddGraphQL()
+            .AddQueryType<QueryWithCountingNodes>()
+            .AddFiltering()
+            .AddProjections()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        await executor.ExecuteAsync(
+            """
+            {
+                nodes {
+                    children(where: { children: { some: { name: { eq: "x" } } } }) {
+                        id
+                    }
+                }
+            }
+            """,
+            cts.Token);
+
+        // assert
+        Assert.Equal(childrenOfFirstElement, nodes.Sum(node => node.NameReads));
+    }
+
+    private static CountingNode[] CreateCountingNodes()
+    {
+        CountingNode[] nodes =
+        [
+            new() { Name = "a" },
+            new() { Name = "b" },
+            new() { Name = "c" },
+            new() { Name = "d" }
+        ];
+
+        foreach (var node in nodes)
+        {
+            node.Children = [.. nodes.Where(other => other != node)];
+        }
+
+        return nodes;
+    }
+
+    private static async Task<IRequestExecutor> CreatePetOwnerExecutorAsync()
+        => await new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType<QueryWithNullNestedLists>()
+            .AddType<Cat>()
+            .AddType<Dog>()
+            .AddFiltering()
+            .AddProjections()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Projection_Should_Project_ArrayLength_Expression_Fields()
@@ -1037,7 +1337,7 @@ public class IntegrationTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var result = await executor.ExecuteAsync(
-            @"{ nodes(ids: ""Rm9vOkE="") { id __typename } }",
+            """{ nodes(ids: "Rm9vOkE=") { id __typename } }""",
             TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -1858,4 +2158,121 @@ public class ListItemExtensions
 {
     // Resolver whose value does not come from a ListItem column, so it is not projected.
     public string Computed() => "computed";
+}
+
+public class QueryWithNullNestedLists
+{
+    [UseProjection]
+    public IQueryable<PetOwner> PetOwners
+        => new[]
+        {
+            new PetOwner { Id = 1 },
+            new PetOwner
+            {
+                Id = 2,
+                Items = [new ListItem { Id = 10, Value = "a" }, new ListItem { Id = 11, Value = "b" }],
+                Pets = [new Cat { Name = "Tom", Purrs = true }, new Dog { Name = "Rex", Barks = true }]
+            }
+        }.AsQueryable();
+}
+
+public class QueryWithNullNestedObjects
+{
+    [UseProjection]
+    public IQueryable<Box> Boxes
+        => new[]
+        {
+            new Box
+            {
+                Id = 1,
+                Items =
+                [
+                    new BoxItem { Id = 10, Label = new Label { Text = "a" } },
+                    new BoxItem { Id = 11 }
+                ]
+            }
+        }.AsQueryable();
+}
+
+public class Box
+{
+    public int Id { get; set; }
+
+    [UseFiltering]
+    public List<BoxItem> Items { get; set; } = [];
+}
+
+public class BoxItem
+{
+    public int Id { get; set; }
+
+    public Label? Label { get; set; }
+}
+
+public class Label
+{
+    public string Text { get; set; } = "";
+}
+
+public class QueryWithCountingNodes(CountingNode[] nodes)
+{
+    [UseProjection]
+    public IQueryable<CountingNode> Nodes => nodes.AsQueryable();
+}
+
+public class CountingNode
+{
+    private string _name = "";
+
+    public int Id { get; set; }
+
+    public string Name
+    {
+        get
+        {
+            NameReads++;
+            OnNameRead?.Invoke();
+            return _name;
+        }
+        set => _name = value;
+    }
+
+    [UseFiltering]
+    public List<CountingNode> Children { get; set; } = [];
+
+    [GraphQLIgnore]
+    public int NameReads { get; private set; }
+
+    [GraphQLIgnore]
+    public Action? OnNameRead { get; set; }
+}
+
+public class PetOwner
+{
+    public int Id { get; set; }
+
+    [UseFiltering]
+    public List<ListItem>? Items { get; set; }
+
+    public List<IPet>? Pets { get; set; }
+}
+
+[InterfaceType("Pet")]
+public interface IPet
+{
+    string Name { get; set; }
+}
+
+public class Cat : IPet
+{
+    public string Name { get; set; } = "";
+
+    public bool Purrs { get; set; }
+}
+
+public class Dog : IPet
+{
+    public string Name { get; set; } = "";
+
+    public bool Barks { get; set; }
 }

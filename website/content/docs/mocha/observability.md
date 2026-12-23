@@ -60,7 +60,7 @@ To subscribe only to bus spans or only to bus metrics, call `AddMochaInstrumenta
 
 After publishing a message, open your tracing backend (Aspire Dashboard, Jaeger, or an OTLP collector). For each message flow you should see three linked spans:
 
-1. **`publish {destination}`** - Created by the dispatch pipeline when the message is sent. This span belongs to the publishing service. When the outbox or scheduling stores the message, the span is created when the message is stored.
+1. **`publish {destination}`** - Created by the dispatch pipeline when the message is sent. This span belongs to the publishing service. When the outbox or scheduling stores the message, the span is created when the message is stored. For `dbContext.Outbox(bus)` that is when `PublishAsync` or `SendAsync` runs, also when the context is never saved or its transaction rolls back.
 2. **`receive {endpoint}`** - Created by the receive pipeline when the message arrives at an endpoint. This span belongs to the consuming service and links back to the publish span.
 3. **`consume {handler}`** - Created as a child of the receive span when your handler processes the message.
 

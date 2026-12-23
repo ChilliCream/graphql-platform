@@ -5,7 +5,7 @@ using CookieCrumble;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Topology;
 
-public class RabbitMQExplicitTopologyTests
+public sealed class RabbitMQExplicitTopologyTests
 {
     [Fact]
     public void Describe_Should_OmitConventionEntities_When_ExplicitBindingAndQueueInheritsDefault()
@@ -340,7 +340,7 @@ public class RabbitMQExplicitTopologyTests
     public void AddBinding_Should_LeaveExistingUnchanged_When_DuplicateAutoProvisionProvided()
     {
         // arrange
-        var (_, binding, topology) = DeclareSingleBinding(b => { });
+        var (_, binding, topology) = DeclareSingleBinding(_ => { });
 
         // act
         topology.AddBinding(new RabbitMQBindingConfiguration

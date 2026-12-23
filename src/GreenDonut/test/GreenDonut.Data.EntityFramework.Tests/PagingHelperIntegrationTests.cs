@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GreenDonut.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class PagingHelperIntegrationTests(PostgreSqlResource resource)
+public sealed class PagingHelperIntegrationTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 
@@ -237,12 +237,7 @@ public class PagingHelperIntegrationTests(PostgreSqlResource resource)
     public async Task BatchPaging_First_5()
     {
         // Arrange
-        var snapshot =
-            Snapshot.Create(
-                postFix:
-                    TestEnvironment.TargetFramework == "NET8_0"
-                        ? TestEnvironment.TargetFramework
-                        : null);
+        var snapshot = Snapshot.Create();
 
         var connectionString = CreateConnectionString();
         await SeedAsync(connectionString);
@@ -325,12 +320,7 @@ public class PagingHelperIntegrationTests(PostgreSqlResource resource)
     public async Task BatchPaging_Last_5()
     {
         // Arrange
-        var snapshot =
-            Snapshot.Create(
-                postFix:
-                    TestEnvironment.TargetFramework == "NET8_0"
-                        ? TestEnvironment.TargetFramework
-                        : null);
+        var snapshot = Snapshot.Create();
 
         var connectionString = CreateConnectionString();
         await SeedAsync(connectionString);
@@ -367,12 +357,7 @@ public class PagingHelperIntegrationTests(PostgreSqlResource resource)
     public async Task BatchPaging_With_Relative_Cursor()
     {
         // Arrange
-        var snapshot =
-            Snapshot.Create(
-                postFix:
-                    TestEnvironment.TargetFramework == "NET8_0"
-                        ? TestEnvironment.TargetFramework
-                        : null);
+        var snapshot = Snapshot.Create();
 
         var connectionString = CreateConnectionString();
         await SeedAsync(connectionString);

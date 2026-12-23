@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate;
 
-public class SchemaCoordinateTests
+public sealed class SchemaCoordinateTests
 {
     [Fact]
     public void GetMember_ObjectType()

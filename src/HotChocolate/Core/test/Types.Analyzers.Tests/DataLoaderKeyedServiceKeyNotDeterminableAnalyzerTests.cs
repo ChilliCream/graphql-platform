@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace HotChocolate.Types;
 
-public class DataLoaderKeyedServiceKeyNotDeterminableAnalyzerTests
+public sealed class DataLoaderKeyedServiceKeyNotDeterminableAnalyzerTests
 {
     [Fact]
     public async Task Analyze_Should_ReportMetadataDerivedServiceAttribute_WhenParameterIsAService()

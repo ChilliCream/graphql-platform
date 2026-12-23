@@ -7,43 +7,59 @@ using HotChocolate.Types;
 namespace HotChocolate.Validation.Rules;
 
 /// <summary>
+/// <para>
 /// Every input field provided in an input object value must be defined in
 /// the set of possible fields of that input object’s expected type.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Input-Object-Field-Names
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Input objects must not contain more than one field of the same name,
 /// otherwise an ambiguity would exist which includes an ignored portion
 /// of syntax.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Input-Object-Field-Uniqueness
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Input object fields may be required. Much like a field may have
 /// required arguments, an input object may have required fields.
-///
+/// </para>
+/// <para>
 /// An input field is required if it has a non‐null type and does not have
 /// a default value. Otherwise, the input object field is optional.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Input-Object-Required-Fields
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Literal values must be compatible with the type expected in the position
 /// they are found as per the coercion rules defined in the Type System
 /// chapter.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Values-of-Correct-Type
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// OneOf Input Objects require that exactly one field must be supplied and that
 /// field must not be {null}.
-///
-/// DRAFT: https://github.com/graphql/graphql-spec/pull/825
+/// </para>
+/// <para>
+/// https://spec.graphql.org/September2025/#sec-OneOf-Input-Objects
+/// </para>
 /// </summary>
 internal sealed class ValueVisitor : TypeDocumentValidatorVisitor
 {

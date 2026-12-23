@@ -233,7 +233,8 @@ function SubmenuPanel({
       id={id}
       className={[
         "pointer-events-none invisible absolute top-full left-1/2 -translate-x-1/2 pt-2 opacity-0 transition-[opacity,visibility] duration-200 max-[1273px]:left-0 max-[1273px]:translate-x-0",
-        // Visibility must not transition on open, or the links are untabbable for a frame.
+        // Visibility must not transition on open, or the links cannot take keyboard
+        // focus for a frame.
         expanded
           ? "pointer-events-auto! visible! opacity-100! transition-[opacity]!"
           : "",

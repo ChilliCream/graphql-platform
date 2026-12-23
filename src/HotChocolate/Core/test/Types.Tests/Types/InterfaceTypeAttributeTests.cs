@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class InterfaceTypeAttributeTests
+public sealed class InterfaceTypeAttributeTests
     : TypeTestBase
 {
     [Fact]
@@ -126,7 +126,7 @@ public class InterfaceTypeAttributeTests
             MemberInfo? member)
         {
             descriptor.Extend().OnBeforeCompletion(
-                (c, d) => d.Features.Set(new CustomFeature()));
+                (_, d) => d.Features.Set(new CustomFeature()));
         }
     }
 

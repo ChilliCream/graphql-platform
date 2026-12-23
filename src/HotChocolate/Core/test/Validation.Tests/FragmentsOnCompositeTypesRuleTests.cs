@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class FragmentsOnCompositeTypesRuleTests
+public sealed class FragmentsOnCompositeTypesRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FragmentsOnCompositeTypesRuleTests()

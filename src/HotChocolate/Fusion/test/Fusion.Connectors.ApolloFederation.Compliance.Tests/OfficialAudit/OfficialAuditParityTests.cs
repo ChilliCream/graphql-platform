@@ -244,13 +244,9 @@ public sealed class OfficialAuditParityTests
 
         if (!isFederationV1)
         {
-            Assert.Collection(
-                root.EnumerateObject(),
-                property =>
-                {
-                    Assert.Equal("name", property.Name);
-                    Assert.Equal(source.Name, property.Value.GetString());
-                });
+            var property = Assert.Single(root.EnumerateObject());
+            Assert.Equal("name", property.Name);
+            Assert.Equal(source.Name, property.Value.GetString());
             return;
         }
 

@@ -7,7 +7,7 @@ In this tutorial we will walk you through the basics of adding a Strawberry Shak
 
 [Watch the video on YouTube](https://www.youtube.com/watch?v=-oq7YEciouM)
 
-> Strawberry Shake is not limited to Blazor and can be used with any .NET standard compliant library.
+> Strawberry Shake is not limited to Blazor and can be used in any application or library that targets a supported version of .NET.
 
 In this tutorial, we will teach you:
 
@@ -174,7 +174,7 @@ await builder.Build().RunAsync();
 @using Microsoft.AspNetCore.Components.WebAssembly.Http
 @using Microsoft.JSInterop
 @using Demo
-@using Demo.Shared // (from .NET 8, `Demo.Layout`)
+@using Demo.Layout
 @using Demo.GraphQL
 @using Demo.GraphQL.Components
 @using StrawberryShake
@@ -184,7 +184,7 @@ await builder.Build().RunAsync();
 
 In this section we will integrate the Razor component and print a simple list on our index page to display the crypto currencies.
 
-1. Head over to `Pages/Index.razor` (from .NET 8, `Home.razor`).
+1. Head over to `Pages/Home.razor`.
 
 2. Remove everything from your page but the `@page "/"`
 

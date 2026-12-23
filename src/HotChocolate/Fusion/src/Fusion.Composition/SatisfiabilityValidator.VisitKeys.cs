@@ -23,11 +23,11 @@ internal sealed partial class SatisfiabilityValidator
     private readonly Dictionary<LookupEntryKey, bool> _lookupEntries = [];
     private readonly List<int> _schemaIndexes = [];
     private readonly List<int> _compositeFieldSchemaIndexes = [];
-    private readonly HashSet<string> _lookupSchemaNames = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _lookupSchemaNames = [with(StringComparer.Ordinal)];
     private readonly Stack<ReachAnchor> _reachAnchors = new();
 
     /// <summary>
-    /// Gets the names of the source schemas that the fusion directives on the types of
+    /// Gets the names of the source schemas that the Fusion directives on the types of
     /// <paramref name="schema"/> and on their fields refer to, in ordinal order.
     /// </summary>
     private static SortedSet<string> GetSourceSchemaNames(MutableSchemaDefinition schema)
