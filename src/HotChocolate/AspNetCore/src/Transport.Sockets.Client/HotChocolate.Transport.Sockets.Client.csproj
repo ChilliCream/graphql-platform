@@ -4,7 +4,7 @@
     <PackageId>HotChocolate.Transport.Sockets.Client</PackageId>
     <AssemblyName>HotChocolate.Transport.Sockets.Client</AssemblyName>
     <RootNamespace>HotChocolate.Transport.Sockets.Client</RootNamespace>
-    <Description>This package contains a graphql-ws and a graphql-transport-ws client.</Description>
+    <Description>This package contains a graphql-transport-ws client.</Description>
   </PropertyGroup>
 
   <PropertyGroup>
