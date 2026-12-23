@@ -45,7 +45,7 @@ internal sealed class ConnectBindings(
     {
         if (application.Http is { } http)
         {
-            ReadTemplate(http.Url);
+            ReadTemplate(http.Url, isBaseUrl: false);
             ReadHeaders(http.Headers);
             ReadMapping(http.Body);
             ReadMapping(http.Path);
@@ -64,7 +64,7 @@ internal sealed class ConnectBindings(
     {
         foreach (var header in headers)
         {
-            ReadTemplate(header.Value);
+            ReadTemplate(header.Value, isBaseUrl: false);
         }
     }
 
@@ -83,7 +83,7 @@ internal sealed class ConnectBindings(
         }
     }
 
-    private void ReadTemplate(string? text, bool isBaseUrl = false)
+    private void ReadTemplate(string? text, bool isBaseUrl)
     {
         if (text is not null)
         {

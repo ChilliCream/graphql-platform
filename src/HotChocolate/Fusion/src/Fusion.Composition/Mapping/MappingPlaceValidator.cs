@@ -17,7 +17,7 @@ internal sealed class MappingPlaceValidator(
     string site,
     SchemaCoordinate coordinate,
     Action<LogEntry> write,
-    bool translated = false)
+    bool translated)
 {
     private static readonly HashSet<string> s_functions =
     [
