@@ -202,6 +202,26 @@ public static class OutboxServiceCollectionExtensions
                 outbox.TransactionId = columnName;
             }
         }
+
+        var orderingKeyProperty = outboxEntity.FindProperty(nameof(OutboxMessage.OrderingKey));
+        if (orderingKeyProperty is not null)
+        {
+            var columnName = orderingKeyProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                outbox.OrderingKey = columnName;
+            }
+        }
+
+        var sequenceNumberProperty = outboxEntity.FindProperty(nameof(OutboxMessage.SequenceNumber));
+        if (sequenceNumberProperty is not null)
+        {
+            var columnName = sequenceNumberProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                outbox.SequenceNumber = columnName;
+            }
+        }
     }
 }
 

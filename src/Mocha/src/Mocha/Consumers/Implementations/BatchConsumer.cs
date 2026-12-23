@@ -21,11 +21,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 {
     public BatchConsumer() : base(typeof(THandler)) { }
 
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly ConcurrentDictionary<ReceiveEndpoint, EndpointBatches> _endpoints = new();
     private BatchOptions _options = null!;
     private TimeProvider _timeProvider = null!;

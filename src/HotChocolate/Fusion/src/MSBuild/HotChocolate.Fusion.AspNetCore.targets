@@ -5,7 +5,7 @@
   </ItemGroup>
 
   <!--HotChocolateFusionCodeOrder: enable|disable-->
-  <ItemGroup Condition="'$(PublishAot)' == 'true' AND '$(HotChocolateFusionCodeOrder)' != 'disable' AND '$(TargetFrameworkVersion)' != '' AND $([MSBuild]::VersionGreaterThanOrEquals('$(TargetFrameworkVersion)', '10.0'))">
+  <ItemGroup Condition="'$(PublishAot)' == 'true' AND '$(HotChocolateFusionCodeOrder)' != 'disable'">
     <IlcArg Include="--method-layout:Explicit" />
     <IlcArg Include="--order:$(MSBuildThisFileDirectory)HotChocolate.Fusion.AspNetCore.order" />
     <IlcArg Include="--file-layout:MethodOrder" />

@@ -67,10 +67,7 @@ public sealed class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resou
             .ToPageAsync(arguments, Xunit.TestContext.Current.CancellationToken);
 
         // Assert
-        var snapshot = new Snapshot(
-            postFix: TestEnvironment.TargetFramework == "NET10_0" || TestEnvironment.TargetFramework == "NET11_0"
-                ? TestEnvironment.TargetFramework
-                : null);
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(page1);
         snapshot.Add(page2);
         snapshot.AddSql(interceptor);
@@ -134,10 +131,7 @@ public sealed class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resou
             .ToPageAsync(arguments, Xunit.TestContext.Current.CancellationToken);
 
         // Assert
-        var snapshot = new Snapshot(
-            postFix: TestEnvironment.TargetFramework == "NET10_0" || TestEnvironment.TargetFramework == "NET11_0"
-                ? TestEnvironment.TargetFramework
-                : null);
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(page1);
         snapshot.Add(page2);
         snapshot.AddSql(interceptor);
@@ -201,10 +195,7 @@ public sealed class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resou
             .ToPageAsync(arguments, Xunit.TestContext.Current.CancellationToken);
 
         // Assert
-        var snapshot = new Snapshot(
-            postFix: TestEnvironment.TargetFramework == "NET10_0" || TestEnvironment.TargetFramework == "NET11_0"
-                ? TestEnvironment.TargetFramework
-                : null);
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(page1);
         snapshot.Add(page2);
         snapshot.AddSql(interceptor);
@@ -268,10 +259,7 @@ public sealed class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resou
             .ToPageAsync(arguments, Xunit.TestContext.Current.CancellationToken);
 
         // Assert
-        var snapshot = new Snapshot(
-            postFix: TestEnvironment.TargetFramework == "NET10_0" || TestEnvironment.TargetFramework == "NET11_0"
-                ? TestEnvironment.TargetFramework
-                : null);
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(page1);
         snapshot.Add(page2);
         snapshot.AddSql(interceptor);

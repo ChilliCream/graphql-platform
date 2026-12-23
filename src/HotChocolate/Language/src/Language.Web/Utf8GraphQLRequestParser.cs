@@ -598,7 +598,7 @@ public ref struct Utf8GraphQLRequestParser
         IDocumentHashProvider documentHashProvider,
         out string hash)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(documentHashProvider);
 #else
         if (documentHashProvider is null)

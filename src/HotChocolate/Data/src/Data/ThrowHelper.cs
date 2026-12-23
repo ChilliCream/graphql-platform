@@ -125,6 +125,14 @@ internal static class ThrowHelper
                 .SetMessage(DataResources.FilterConvention_CouldNotConvertValue)
                 .Build());
 
+    public static ArgumentOutOfRangeException
+        FilterConventionDescriptor_MaxAllowedListOperationDepth_LessThanOne(
+            int? maxAllowedListOperationDepth) =>
+        new ArgumentOutOfRangeException(
+            nameof(maxAllowedListOperationDepth),
+            maxAllowedListOperationDepth,
+            DataResources.FilterConventionDescriptor_MaxAllowedListOperationDepth_LessThanOne);
+
     public static SchemaException FilterObjectFieldDescriptorExtensions_CannotInfer() =>
         new SchemaException(
             SchemaErrorBuilder.New()

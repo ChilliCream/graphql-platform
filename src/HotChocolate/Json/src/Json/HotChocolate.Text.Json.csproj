@@ -19,10 +19,4 @@
     <InternalsVisibleTo Include="HotChocolate.Text.Json.Tests" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
-    <PackageReference Include="Microsoft.Bcl.HashCode" />
-    <PackageReference Include="System.Memory" />
-    <PackageReference Include="System.Text.Json" />
-  </ItemGroup>
-
 </Project>
