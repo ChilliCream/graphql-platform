@@ -87,6 +87,7 @@ public static partial class HotChocolateAspNetCoreServiceCollectionExtensions
                 sp => new ApolloSubscriptionProtocolHandler(
                     sp.GetRequiredService<ISocketSessionInterceptor>(),
                     sp.GetRequiredService<IWebSocketPayloadFormatter>(),
+                    sp.GetRequiredService<ParserOptions>(),
                     sp.GetRequiredService<IServerDiagnosticEvents>())));
 
     private static IRequestExecutorBuilder AddGraphQLOverWebSocketProtocol(
