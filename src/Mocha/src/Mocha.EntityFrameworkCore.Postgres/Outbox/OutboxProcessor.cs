@@ -12,8 +12,9 @@ namespace Mocha.Outbox;
 /// <summary>
 /// Continuously polls the Postgres outbox table and dispatches pending messages through the messaging
 /// runtime, sending up to <see cref="PostgresOutboxOptions.MaxConcurrency"/> transactions at the same time and
-/// the messages of one transaction one at a time in the order they were written. A message that fails is
-/// dispatched again after a fixed delay and holds back the later messages of its transaction.
+/// the messages of one transaction one at a time in the order they were written. Messages with the same ordering
+/// key are dispatched one at a time across transactions. A message that fails is dispatched again after a fixed
+/// delay and holds back the later messages of its transaction and of its ordering key.
 /// </summary>
 public sealed class PostgresOutboxProcessor
 {
@@ -201,14 +202,18 @@ public sealed class PostgresOutboxProcessor
     }
 
     /// <summary>
-    /// Sends the pending messages of one transaction in the order they were written. Returns <c>false</c> when
-    /// a send failed or the call was cancelled, and <c>true</c> otherwise.
+    /// Sends the pending messages of one transaction in the order they were written, up to the first message that
+    /// waits for its ordering key. Returns <c>false</c> when the processor has to look for messages: a send failed,
+    /// the call was cancelled, a message waits for its ordering key, or a message with an ordering key was sent
+    /// that another transaction can wait for. Returns <c>true</c> otherwise.
     /// </summary>
     internal async Task<bool> DispatchTransactionAsync(
         NpgsqlConnection connection,
         Guid transactionId,
         CancellationToken cancellationToken)
     {
+        var handledOrderedMessage = false;
+
         try
         {
             while (true)
@@ -220,14 +225,23 @@ public sealed class PostgresOutboxProcessor
                         cancellationToken)
                     .ConfigureAwait(false);
 
-                if (result.SendFailed || cancellationToken.IsCancellationRequested)
+                handledOrderedMessage |= result.HandledOrderedMessage;
+
+                if (result.SendFailed || result.IsWaiting || cancellationToken.IsCancellationRequested)
                 {
                     return false;
                 }
 
+                if (result.Rows == 0 && !handledOrderedMessage)
+                {
+                    // The claim skips a first message that waits for its ordering key.
+                    return !await HasOrderedEventsAsync(connection, transactionId, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
                 if (result.Rows < PostgresMessageOutboxQueries.BatchSize)
                 {
-                    return true;
+                    return !handledOrderedMessage;
                 }
             }
         }
@@ -235,6 +249,20 @@ public sealed class PostgresOutboxProcessor
         {
             return false;
         }
+    }
+
+    private async Task<bool> HasOrderedEventsAsync(
+        NpgsqlConnection connection,
+        Guid transactionId,
+        CancellationToken cancellationToken)
+    {
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+        command.CommandText = _options.Queries.HasOrderedTransactionEvents;
+        command.Parameters.AddWithValue("@TransactionId", transactionId);
+        await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
+
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
     }
 
     private async Task<EventResult> ProcessEventAsync(
@@ -262,6 +290,8 @@ public sealed class PostgresOutboxProcessor
             var handled = 0;
             var rows = 0;
             var failed = false;
+            var isWaiting = false;
+            var handledOrderedMessage = false;
 
             // Lock the first message of a transaction, count an attempt for it and load the batch
             var command = connection.CreateCommand();
@@ -303,6 +333,13 @@ public sealed class PostgresOutboxProcessor
                             signals?.TryWrite(default);
                         }
 
+                        if (reader.GetBoolean(5))
+                        {
+                            // The message is sent after the older message with its ordering key.
+                            isWaiting = true;
+                            break;
+                        }
+
                         var attempt = reader.GetInt32(3);
                         var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
 
@@ -316,6 +353,7 @@ public sealed class PostgresOutboxProcessor
                         }
 
                         lastHandledId = id;
+                        handledOrderedMessage |= reader.GetBoolean(4);
                         handled++;
                     }
                 }
@@ -330,7 +368,7 @@ public sealed class PostgresOutboxProcessor
                 // The attempt counted for the first message is released.
                 await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
 
-                return EventResult.Processed(rows, failed);
+                return new EventResult(true, null, rows, false, false, false);
             }
 
             if (rows == 0)
@@ -350,7 +388,7 @@ public sealed class PostgresOutboxProcessor
 
                 await CommitAsync(transaction).ConfigureAwait(false);
 
-                return new EventResult(false, nextPollingInterval, 0, false);
+                return new EventResult(false, nextPollingInterval, 0, false, false, false);
             }
 
             // Progress is kept on shutdown, so the completion statements ignore the cancellation token.
@@ -392,7 +430,7 @@ public sealed class PostgresOutboxProcessor
             // new due time are stored and the loop continues with the next transaction.
             await CommitAsync(transaction).ConfigureAwait(false);
 
-            return EventResult.Processed(rows, failed);
+            return new EventResult(true, null, rows, failed, isWaiting, handledOrderedMessage);
         }
         catch (Exception ex)
         {
@@ -524,10 +562,13 @@ public sealed class PostgresOutboxProcessor
         public ValueTask DisposeAsync() => _timer.DisposeAsync();
     }
 
-    private readonly record struct EventResult(bool WasProcessed, TimeSpan? NextPollingInterval, int Rows, bool SendFailed)
-    {
-        public static EventResult Processed(int rows, bool sendFailed) => new(true, null, rows, sendFailed);
-    }
+    private readonly record struct EventResult(
+        bool WasProcessed,
+        TimeSpan? NextPollingInterval,
+        int Rows,
+        bool SendFailed,
+        bool IsWaiting,
+        bool HandledOrderedMessage);
 
     private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)
     {

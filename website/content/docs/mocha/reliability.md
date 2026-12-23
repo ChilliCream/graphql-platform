@@ -718,9 +718,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 }
 ```
 
-`OutboxMessage` has five columns: `Id` (Guid), `Envelope` (JsonDocument stored as JSON), `TimesSent` (int), `CreatedAt` (DateTime), and `TransactionId` (nullable Guid), the ID of the transaction that wrote the message. EF Core discovers the table name, schema, and column mappings from your model.
+`OutboxMessage` has seven columns: `Id` (Guid), `Envelope` (JsonDocument stored as JSON), `TimesSent` (int), `CreatedAt` (DateTime), `TransactionId` (nullable Guid), the ID of the transaction that wrote the message, `OrderingKey` (nullable string), the [ordering key](#order-messages-across-transactions) of the message, and `SequenceNumber` (long), a number that the database assigns on insert. EF Core discovers the table name, schema, and column mappings from your model.
 
-A model that maps `OutboxMessage` only through a `DbSet` gets no index on `TransactionId`. Call `modelBuilder.AddPostgresOutbox()` or add an index over `TransactionId` and `Id`.
+A model that maps `OutboxMessage` only through a `DbSet` gets no index on `TransactionId` and `OrderingKey`. Call `modelBuilder.AddPostgresOutbox()`, or add one index over `TransactionId` and `Id` and one over `OrderingKey` and `SequenceNumber`.
 
 **3. Register the outbox and transaction middleware.**
 
@@ -774,7 +774,7 @@ A handler that runs under `UseTransaction()` sends the messages it wrote as soon
 
 Without a notification, the outbox processor waits up to ten seconds before checking the database for messages to send. Configure this wait with `UsePostgresOutbox(options => options.PollingInterval = TimeSpan.FromSeconds(1))`.
 
-The outbox processor sends up to ten transactions at the same time. Each one uses a database connection while it is sent. Change the limit with `UsePostgresOutbox(options => options.MaxConcurrency = 4)`. A value of `1` sends one transaction at a time. With `MaxConcurrency` set to `1`, a single service instance also sends transactions in the order they were committed.
+The outbox processor sends up to ten transactions at the same time. Each one uses a database connection while it is sent. Change the limit with `UsePostgresOutbox(options => options.MaxConcurrency = 4)`. With a value of `1`, the outbox processor sends one transaction at a time. The limit does not apply to handlers that send their own messages after the commit, and no value of `MaxConcurrency` orders the messages of different transactions. See [Order messages across transactions](#order-messages-across-transactions).
 
 ## Transaction requirements
 
@@ -923,17 +923,60 @@ builder.Services
 
 `UseResilience()` wraps the consumer middleware pipeline in the DbContext's configured execution strategy, enabling automatic retries for transient database errors.
 
+## Order messages across transactions
+
+Messages of one transaction are sent in the order they were published. To also order messages that different transactions publish, give their message type an ordering key with `UseOutboxOrderingKey<T>()`:
+
+```csharp
+using Mocha.Outbox;
+
+builder.Services
+    .AddMessageBus()
+    .AddMessage<ProductCreatedEvent>(m => m
+        .UseOutboxOrderingKey<ProductCreatedEvent>(e => $"product:{e.ProductId}"))
+    .AddMessage<ProductUpdatedEvent>(m => m
+        .UseOutboxOrderingKey<ProductUpdatedEvent>(e => $"product:{e.ProductId}"))
+    .AddEntityFramework<AppDbContext>(p =>
+    {
+        p.UsePostgresOutbox();
+        p.UseTransaction();
+    })
+    .AddRabbitMQ();
+```
+
+The outbox sends messages with the same key one at a time, in the order they were written to the outbox table. A message is sent after every older message with its key was sent, by any application instance. This applies to the outbox processor and to handlers that send their messages after the commit. Messages with different keys are still sent at the same time.
+
+- The key is a string that all message types of an outbox table share. In the example, both events of a product are ordered together. Add a prefix, such as `product:`, to keep the IDs of different entities apart.
+- Return `null` to send a message without an ordering key.
+- To set the key for a single message, pass it as a string in the `x-ordering-key` header of `PublishOptions.Headers` or `SendOptions.Headers`. A key from `UseOutboxOrderingKey<T>()` replaces the header.
+- The key is sent to consumers in the `x-ordering-key` header, so do not put sensitive data in it. A reply does not take over the key of its request.
+- A constant key orders all messages that use it, and only one of them is sent at a time.
+- An ordering key does not apply to a message with a `ScheduledTime`.
+
+Two transactions that write messages with the same key at the same time have no defined order. Make sure that one transaction commits before the next one reads the entity and publishes, for example with an [EF Core concurrency token](https://learn.microsoft.com/ef/core/saving/concurrency) on the entity.
+
+The order comes from the identity sequence of the `SequenceNumber` column. Gaps in the sequence do not affect the order. Two changes to the sequence do:
+
+- Keep the sequence cache at `1`, the PostgreSQL default. With a larger cache, every connection reserves its own block of numbers, and a later message can get a lower number.
+- Before you reset the sequence, or move to a database that does not continue it, for example with logical replication, let the outbox send all pending messages. Otherwise new messages can be sent before older pending messages with the same key.
+
+A message that cannot be sent holds back all later messages with its key, and the later messages of their transactions, until it is sent. A reply that a handler sends after an ordered message waits with it. See [How the outbox processor works](#how-the-outbox-processor-works) for how failed messages are retried and logged.
+
+The ordering key covers sending. To also process the messages in order, the receiving endpoint must handle one message at a time, for example with `MaxConcurrency(1)`, and only one application instance may consume from the queue at a time. Retries with redelivery change the order in which messages are processed.
+
+A custom implementation of `IMessageOutbox` finds the key in the `x-ordering-key` header of the envelope and must apply it itself.
+
 ## How the outbox processor works
 
 The outbox processor is a background hosted service (`IHostedService`). Each outbox context has its own processor and its own `IOutboxSignal`. A transaction that wrote an outbox message signals the processor of its context when it commits through EF Core, and so does a save that writes one outside a database transaction. Inside an ambient `TransactionScope`, the signal is raised when the ambient transaction completes. The processor reads pending `OutboxMessage` rows, deserializes the envelope, hands a message whose scheduled time is still in the future to the scheduling store of its transport, and sends every other message directly to the transport.
 
 Dispatch middleware runs once per message, when the message is written to the outbox. The processor does not run dispatch middleware again when it sends the stored envelope.
 
-The processor delivers up to `MaxConcurrency` transactions at the same time, and the messages of one transaction one at a time. Messages published in one database transaction or one `TransactionScope` are sent in the order they were published. Messages staged with `dbContext.Outbox(bus)` and written by one `SaveChanges` call without a transaction also form one transaction. A message that the bus writes without a transaction is its own transaction. Order is guaranteed inside a transaction, not between transactions.
+The processor delivers up to `MaxConcurrency` transactions at the same time, and the messages of one transaction one at a time. Messages published in one database transaction or one `TransactionScope` are sent in the order they were published. Messages staged with `dbContext.Outbox(bus)` and written by one `SaveChanges` call without a transaction also form one transaction. A message that the bus writes without a transaction is its own transaction. Between transactions, only messages with the same [ordering key](#order-messages-across-transactions) are sent in order.
 
 Each batch runs in one database transaction of the processor. It sends up to 100 messages of a transaction, deletes the sent messages, and commits. A larger transaction continues in the next batch, in order.
 
-When a dispatch fails, the processor stops that transaction. It keeps the failed message and all later messages of the transaction in the table until the failed message is dispatched. Other transactions continue.
+When a dispatch fails, the processor stops that transaction. It keeps the failed message and all later messages of the transaction in the table until the failed message is dispatched. Later messages with the same ordering key as one of these messages wait as well. Other transactions continue.
 
 Several application instances can run the processor on one table. One transaction is delivered by one instance at a time.
 
