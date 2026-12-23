@@ -40,6 +40,15 @@ public sealed class FusionParserOptions
 
     /// <summary>
     /// <para>
+    /// The maximum number of nodes that the documents of a request batch can have together.
+    /// Documents that are already in the document cache do not count.
+    /// </para>
+    /// <para>Default: <c>500,000</c></para>
+    /// </summary>
+    public int MaxAllowedNodesPerBatch { get; set; } = 500_000;
+
+    /// <summary>
+    /// <para>
     /// Parser CPU and memory usage is linear to the number of nodes in a document
     /// however in extreme cases it becomes quadratic due to memory exhaustion.
     /// Parsing happens before validation so even invalid queries can burn lots of

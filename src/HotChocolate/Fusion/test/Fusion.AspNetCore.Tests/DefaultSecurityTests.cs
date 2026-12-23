@@ -3,12 +3,14 @@ using System.Text;
 using System.Text.Json;
 using HotChocolate.AspNetCore;
 using HotChocolate.Execution;
+using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
@@ -331,6 +333,54 @@ public sealed class DefaultSecurityTests : FusionTestBase
                     {
                       "line": 1,
                       "column": 100002
+                    }
+                  ],
+                  "extensions": {
+                    "code": "HC0011"
+                  }
+                }
+              ]
+            }
+            """);
+    }
+
+    [CulturedFact(["en-US"])]
+    public async Task Post_Should_ReturnSyntaxError_When_BatchHasMoreNodesThanTheDefaultLimit()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema("A", SimpleSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("A", server1)],
+            configureServices: services => services.Configure<TestServerOptions>(
+                options => options.PreserveExecutionContext = true),
+            configureGatewayBuilder: b => b.ModifyServerOptions(
+                o => o.Batching = AllowedBatching.All));
+
+        var values = string.Join(" ", Enumerable.Repeat("1", count: 49_000));
+        var operation = new OperationRequest($"{{ a(b: [{values}]) }}");
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        using var result = await client.SendAsync(
+            new GraphQLHttpRequest(
+                new OperationBatchRequest([.. Enumerable.Repeat(operation, count: 11)]),
+                new Uri("http://localhost:5000/graphql")),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The documents of the batch contain more than 500,000 nodes together. Parsing aborted.",
+                  "locations": [
+                    {
+                      "line": 1,
+                      "column": 19833
                     }
                   ],
                   "extensions": {

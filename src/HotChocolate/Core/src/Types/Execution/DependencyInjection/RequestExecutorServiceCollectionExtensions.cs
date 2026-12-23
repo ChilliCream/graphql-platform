@@ -76,8 +76,10 @@ public static class RequestExecutorServiceCollectionExtensions
                 }
 
                 return new ParserOptions(
+                    new ParserOptionsExperimental(),
                     noLocations: !options.IncludeLocations,
                     maxAllowedNodes: options.MaxAllowedNodes,
+                    maxAllowedNodesPerBatch: options.MaxAllowedNodesPerBatch,
                     maxAllowedTokens: options.MaxAllowedTokens,
                     maxAllowedFields: options.MaxAllowedFields,
                     maxAllowedDirectives: options.MaxAllowedDirectives,
