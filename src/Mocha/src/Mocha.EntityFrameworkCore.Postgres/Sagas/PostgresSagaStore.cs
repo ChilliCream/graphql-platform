@@ -206,7 +206,7 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
 
         var stateJson = reader.GetFieldValue<ReadOnlyMemory<byte>>(0);
         var version = reader.GetFieldValue<Guid>(1);
-        var state = saga.StateSerializer.Deserialize<T>(stateJson);
+        var state = saga.StateSerializer.DeserializeState<T>(stateJson, saga.StateType);
 
         if (state is SagaStateBase)
         {
@@ -234,7 +234,7 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
             _arrayWriter ??= new PooledArrayWriter();
             _arrayWriter.Reset();
 
-            saga.StateSerializer.Serialize(state, _arrayWriter);
+            saga.StateSerializer.Serialize((object)state, _arrayWriter);
 
             return _arrayWriter.WrittenMemory.ToArray();
         }

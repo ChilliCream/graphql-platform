@@ -12,7 +12,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         var state = new TestSagaState(Guid.NewGuid(), "Initial") { Data = "staged" };
 
         // act
@@ -29,7 +29,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         var id = Guid.NewGuid();
 
         // act
@@ -46,7 +46,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
 
         // act
         var success = transaction.TryGetStagedState<TestSagaState>("TestSaga", Guid.NewGuid(), out var staged);
@@ -61,7 +61,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         var state = new TestSagaState(Guid.NewGuid(), "Initial") { Data = "committed" };
 
         // act
@@ -82,7 +82,7 @@ public sealed class InMemorySagaTransactionTests
         var state = new TestSagaState(id, "Initial");
         storage.Save("TestSaga", id, state);
 
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
 
         // act
         transaction.StageDelete("TestSaga", id);
@@ -98,7 +98,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         var state = new TestSagaState(Guid.NewGuid(), "Initial") { Data = "should_be_discarded" };
 
         // act
@@ -119,7 +119,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         var state = new TestSagaState(Guid.NewGuid(), "Initial");
 
         // act
@@ -140,7 +140,7 @@ public sealed class InMemorySagaTransactionTests
         var existingState = new TestSagaState(existingId, "Existing") { Data = "original" };
         storage.Save("TestSaga", existingId, existingState);
 
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         var newId = Guid.NewGuid();
         var newState = new TestSagaState(newId, "New");
 
@@ -162,7 +162,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         await transaction.CommitAsync(CancellationToken.None);
 
         // act & assert
@@ -176,7 +176,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         await transaction.RollbackAsync(CancellationToken.None);
 
         // act & assert
@@ -190,7 +190,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         await transaction.DisposeAsync();
 
         // act & assert
@@ -204,7 +204,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
 
         var id1 = Guid.NewGuid();
         var id2 = Guid.NewGuid();
@@ -231,7 +231,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
         var state = new TestSagaState(Guid.NewGuid(), "Initial");
         transaction.StageSave("TestSaga", state.Id, state);
 
@@ -254,7 +254,7 @@ public sealed class InMemorySagaTransactionTests
     {
         // arrange
         var storage = new InMemorySagaStateStorage();
-        var transaction = new InMemorySagaTransaction(storage);
+        var transaction = new InMemorySagaTransaction(storage, []);
 
         // assert - initially active
         Assert.True(transaction.IsActive);
