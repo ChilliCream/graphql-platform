@@ -1,7 +1,7 @@
 
 namespace Mocha.Tests.Features;
 
-public class DispatchTargetFeatureTests
+public sealed class DispatchTargetFeatureTests
 {
     [Fact]
     public void Initialize_Should_ClearTarget_When_TargetIsSet()

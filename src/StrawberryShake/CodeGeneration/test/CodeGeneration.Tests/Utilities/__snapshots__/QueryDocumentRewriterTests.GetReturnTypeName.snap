@@ -1,4 +1,4 @@
-﻿query GetHero {
+query GetHero {
   hero(episode: NEW_HOPE) {
     __typename
     ...Characters

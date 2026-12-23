@@ -6,9 +6,9 @@ using Microsoft.Extensions.Logging;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Resolves a Nitro api by its id through the Nitro GraphQL API. The lookup exists only to turn
-/// a failed fusion configuration download into a message that says whether the api id is wrong
-/// or whether the api has no fusion configuration for the requested stage, so it never runs on
+/// Resolves a Nitro API by its ID through the Nitro GraphQL API. The lookup exists only to turn
+/// a failed Fusion configuration download into a message that says whether the API ID is wrong
+/// or whether the API has no Fusion configuration for the requested stage, so it never runs on
 /// the happy path and never fails the caller.
 /// </summary>
 internal sealed class NitroApiLookupClient
@@ -29,13 +29,13 @@ internal sealed class NitroApiLookupClient
     }
 
     /// <summary>
-    /// Resolves the name of a Nitro api by its id.
+    /// Resolves the name of a Nitro API by its ID.
     /// </summary>
     /// <param name="connection">
     /// The connection to the Nitro API.
     /// </param>
     /// <param name="apiId">
-    /// The id of the api.
+    /// The ID of the API.
     /// </param>
     /// <param name="logger">
     /// The logger that receives a warning when the lookup fails.
@@ -73,12 +73,14 @@ internal sealed class NitroApiLookupClient
                     NitroRequestHeaders.Apply(requestMessage, connection.Credential)
             };
 
-            using var response = await _client.SendAsync(request, cancellationToken);
+            using var response = await _client
+                .SendAsync(request, cancellationToken)
+                .ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning(
-                    "The Nitro api lookup for the api id {ApiId} failed with the status code "
+                    "The Nitro API lookup for the API ID {ApiId} failed with the status code "
                     + "{StatusCode}.",
                     apiId,
                     (int)response.StatusCode);
@@ -86,12 +88,14 @@ internal sealed class NitroApiLookupClient
                 return NitroApiLookupResult.Failed;
             }
 
-            using var result = await response.ReadAsResultAsync(cancellationToken);
+            using var result = await response
+                .ReadAsResultAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             if (result.Errors.ValueKind is JsonValueKind.Array && result.Errors.GetArrayLength() > 0)
             {
                 logger.LogWarning(
-                    "The Nitro api lookup for the api id {ApiId} returned errors: {Errors}",
+                    "The Nitro API lookup for the API ID {ApiId} returned errors: {Errors}",
                     apiId,
                     result.Errors.ToString());
 
@@ -102,7 +106,7 @@ internal sealed class NitroApiLookupClient
                 || !result.Data.TryGetProperty("node", out var node))
             {
                 logger.LogWarning(
-                    "The Nitro api lookup for the api id {ApiId} returned an unexpected result.",
+                    "The Nitro API lookup for the API ID {ApiId} returned an unexpected result.",
                     apiId);
 
                 return NitroApiLookupResult.Failed;
@@ -121,7 +125,7 @@ internal sealed class NitroApiLookupClient
             }
 
             logger.LogWarning(
-                "The Nitro api lookup for the api id {ApiId} returned a node that is not an api.",
+                "The Nitro API lookup for the API ID {ApiId} returned a node that is not an API.",
                 apiId);
 
             return NitroApiLookupResult.Failed;
@@ -134,7 +138,7 @@ internal sealed class NitroApiLookupClient
         {
             logger.LogWarning(
                 ex,
-                "The Nitro api lookup for the api id {ApiId} could not be sent to {Endpoint}.",
+                "The Nitro API lookup for the API ID {ApiId} could not be sent to {Endpoint}.",
                 apiId,
                 connection.GraphQLEndpoint);
 

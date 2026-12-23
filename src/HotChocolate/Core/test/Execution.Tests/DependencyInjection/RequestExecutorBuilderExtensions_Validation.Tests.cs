@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class RequestExecutorBuilderExtensionsValidationTests
+public sealed class RequestExecutorBuilderExtensionsValidationTests
 {
     [Fact]
     public void AddValidationVisitor_1_Builder_Is_Null()
@@ -220,7 +220,7 @@ public class RequestExecutorBuilderExtensionsValidationTests
             {
               "errors": [
                 {
-                  "message": "The field `a` does not exist on the type `Query`.",
+                  "message": "The field 'a' does not exist on the type 'Query'.",
                   "locations": [
                     {
                       "line": 1,

@@ -6,7 +6,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Instrumentation;
 
-public class DiagnosticListenerTests
+public sealed class DiagnosticListenerTests
 {
     [Fact]
     public async Task Intercept_Resolver_Result_With_Listener()
@@ -26,7 +26,8 @@ public class DiagnosticListenerTests
 
         // assert
         Assert.Empty(Assert.IsType<OperationResult>(result).Errors);
-        Assert.Collection(listener.Results, r => Assert.IsType<Droid>(r));
+        var resolverResult = Assert.Single(listener.Results);
+        Assert.IsType<Droid>(resolverResult);
     }
 
     [Fact]
@@ -71,8 +72,10 @@ public class DiagnosticListenerTests
 
         // assert
         Assert.Empty(Assert.IsType<OperationResult>(result).Errors);
-        Assert.Collection(listenerA.Results, r => Assert.IsType<Droid>(r));
-        Assert.Collection(listenerB.Results, r => Assert.IsType<Droid>(r));
+        var resolverResultA = Assert.Single(listenerA.Results);
+        Assert.IsType<Droid>(resolverResultA);
+        var resolverResultB = Assert.Single(listenerB.Results);
+        Assert.IsType<Droid>(resolverResultB);
     }
 
     public class Touched
@@ -80,7 +83,7 @@ public class DiagnosticListenerTests
         public bool Signal;
     }
 
-    private class TouchedListener : ExecutionDiagnosticEventListener
+    private sealed class TouchedListener : ExecutionDiagnosticEventListener
     {
         private readonly Touched _touched;
 

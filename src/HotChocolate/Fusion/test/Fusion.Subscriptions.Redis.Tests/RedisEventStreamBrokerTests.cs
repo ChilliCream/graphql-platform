@@ -62,7 +62,7 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
                 cursor: null,
                 cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        var events = ReadBodiesAsync(enumerator, count: 2, cts.Token);
+        var events = ReadBodiesAsync(enumerator, count: 2);
         await WaitForReadyAsync(ready.Reader, count: 2, cts.Token);
 
         // act
@@ -226,10 +226,7 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
         }
     }
 
-    private static async Task<string[]> ReadBodiesAsync(
-        IAsyncEnumerator<EventMessage> enumerator,
-        int count,
-        CancellationToken cancellationToken)
+    private static async Task<string[]> ReadBodiesAsync(IAsyncEnumerator<EventMessage> enumerator, int count)
     {
         var bodies = new List<string>();
 

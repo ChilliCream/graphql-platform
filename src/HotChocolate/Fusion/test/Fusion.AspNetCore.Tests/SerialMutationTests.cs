@@ -371,11 +371,7 @@ public sealed class SerialMutationTests : FusionTestBase
     // Holds the counters both source schemas share and records every effect and read in order.
     public sealed class CounterLedger
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private readonly Dictionary<string, int> _counters = [];
         private readonly List<string> _events = [];
 

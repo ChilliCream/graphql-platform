@@ -31,6 +31,7 @@ public sealed partial class OperationPlanner
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
         ref ImmutableList<PlanStep> steps,
+        List<(int Provider, int Dependent)>? depthUpdates,
         RequirementAliasContext requirementAliases,
         Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
     {
@@ -114,6 +115,7 @@ public sealed partial class OperationPlanner
                     index,
                     ref backlog,
                     ref steps,
+                    depthUpdates,
                     contextAliasContext);
 
                 if (leftover is not null && target.Path.IsRoot)
@@ -148,7 +150,7 @@ public sealed partial class OperationPlanner
                         target.Path,
                         lookup.SchemaName,
                         ImmutableHashSet<int>.Empty.Add(dependentStepId),
-                        stepDepth,
+                        depthUpdates is null ? stepDepth : workItem.ParentDepth,
                         workItem.Conditions,
                         workItem.SourceSchemaNodePolicy);
                 }
@@ -321,7 +323,7 @@ public sealed partial class OperationPlanner
         return candidates;
     }
 
-    // Gives the query root steps the selection set id of the operation root, so that the steps
+    // Gives the query root steps the selection set ID of the operation root, so that the steps
     // are found as candidates for selections inlined into the root.
     private static ImmutableList<PlanStep> BindRootStepsToOperationRoot(
         ImmutableList<PlanStep> steps,
@@ -381,8 +383,14 @@ public sealed partial class OperationPlanner
     // Replaces the first segment of every context path, at any depth of the value selection, whose
     // field was aliased in the step of the context root with a segment that names the alias. Entity
     // paths are not changed, and a node in which no path changed is returned as the same instance.
-    private static IValueSelectionNode RewriteContextAliases(
-        IValueSelectionNode node,
+    private static T RewriteContextAliases<T>(
+        T node,
+        Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
+        where T : IFieldSelectionMapSyntaxNode
+        => (T)RewriteContextAliasNode(node, contextAliases);
+
+    private static IFieldSelectionMapSyntaxNode RewriteContextAliasNode(
+        IFieldSelectionMapSyntaxNode node,
         Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
     {
         switch (node)
@@ -401,7 +409,7 @@ public sealed partial class OperationPlanner
                     : new PathObjectValueSelectionNode(
                         pathObject.Location,
                         path,
-                        (ObjectValueSelectionNode)value);
+                        value);
             }
 
             case PathListValueSelectionNode pathList:
@@ -415,7 +423,7 @@ public sealed partial class OperationPlanner
                     : new PathListValueSelectionNode(
                         pathList.Location,
                         path,
-                        (ListValueSelectionNode)value);
+                        value);
             }
 
             case ListValueSelectionNode list:
@@ -484,9 +492,104 @@ public sealed partial class OperationPlanner
                     : new ObjectValueSelectionNode(objectValue.Location, fields.ToImmutable());
             }
 
+            case CoalesceValueSelectionNode coalesce:
+                return RewriteContextAliases(coalesce.Branches, contextAliases)
+                    is { } coalesceBranches
+                    ? new CoalesceValueSelectionNode(coalesce.Location, coalesceBranches)
+                    : coalesce;
+
+            case FunctionCallNode call:
+            {
+                var receiver = RewriteContextAliases(call.Receiver, contextAliases);
+                var arguments = RewriteContextAliases(call.Arguments, contextAliases);
+
+                return ReferenceEquals(receiver, call.Receiver) && arguments is null
+                    ? call
+                    : new FunctionCallNode(
+                        call.Location,
+                        receiver,
+                        call.Name,
+                        arguments ?? call.Arguments);
+            }
+
+            case FunctionCallPathNode path:
+            {
+                var receiver = RewriteContextAliases(path.Receiver, contextAliases);
+                return ReferenceEquals(receiver, path.Receiver)
+                    ? path
+                    : new FunctionCallPathNode(path.Location, receiver, path.PathSegment);
+            }
+
+            case FunctionCallObjectValueSelectionNode obj:
+            {
+                var receiver = RewriteContextAliases(obj.Receiver, contextAliases);
+                var selection = RewriteContextAliases(obj.ObjectValueSelection, contextAliases);
+                return ReferenceEquals(receiver, obj.Receiver)
+                    && ReferenceEquals(selection, obj.ObjectValueSelection)
+                    ? obj
+                    : new FunctionCallObjectValueSelectionNode(obj.Location, receiver, selection);
+            }
+
+            case FunctionCallListValueSelectionNode list:
+            {
+                var receiver = RewriteContextAliases(list.Receiver, contextAliases);
+                var selection = RewriteContextAliases(list.ListValueSelection, contextAliases);
+                return ReferenceEquals(receiver, list.Receiver)
+                    && ReferenceEquals(selection, list.ListValueSelection)
+                    ? list
+                    : new FunctionCallListValueSelectionNode(list.Location, receiver, selection);
+            }
+
+            case LambdaNode lambda:
+                var body = RewriteContextAliases(lambda.Body, contextAliases);
+                return ReferenceEquals(body, lambda.Body)
+                    ? lambda
+                    : new LambdaNode(lambda.Location, lambda.Parameter, body);
+
+            case FunctionArgumentListNode list:
+                return RewriteContextAliases(list.Items, contextAliases) is { } items
+                    ? new FunctionArgumentListNode(list.Location, items)
+                    : list;
+
+            case FunctionArgumentObjectNode obj:
+                return RewriteContextAliases(obj.Fields, contextAliases) is { } argumentFields
+                    ? new FunctionArgumentObjectNode(obj.Location, argumentFields)
+                    : obj;
+
+            case FunctionArgumentObjectFieldNode field:
+            {
+                var value = RewriteContextAliases(field.Value, contextAliases);
+                return ReferenceEquals(value, field.Value)
+                    ? field
+                    : new FunctionArgumentObjectFieldNode(field.Location, field.Name, value);
+            }
+
             default:
                 return node;
         }
+    }
+
+    private static ImmutableArray<T>? RewriteContextAliases<T>(
+        ImmutableArray<T> nodes,
+        Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
+        where T : IFieldSelectionMapSyntaxNode
+    {
+        ImmutableArray<T>.Builder? rewritten = null;
+
+        for (var i = 0; i < nodes.Length; i++)
+        {
+            var node = RewriteContextAliases(nodes[i], contextAliases);
+
+            if (rewritten is null && !ReferenceEquals(node, nodes[i]))
+            {
+                rewritten = ImmutableArray.CreateBuilder<T>(nodes.Length);
+                rewritten.AddRange(nodes.AsSpan()[..i]);
+            }
+
+            rewritten?.Add(node);
+        }
+
+        return rewritten?.MoveToImmutable();
     }
 
     private static PathNode RewriteContextPath(
@@ -494,6 +597,7 @@ public sealed partial class OperationPlanner
         Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
     {
         if (path.ContextName is not { } contextName
+            || !ValueSelectionToSelectionSetRewriter.IsParentContext(contextName.Value)
             || !contextAliases.TryGetValue(contextName.Value, out var aliases))
         {
             return path;
@@ -554,6 +658,7 @@ public sealed partial class OperationPlanner
     private static void CollectContextNames(IFieldSelectionMapSyntaxNode node, List<string> names)
     {
         if (node is PathNode { ContextName: { } contextName }
+            && ValueSelectionToSelectionSetRewriter.IsParentContext(contextName.Value)
             && !names.Contains(contextName.Value, StringComparer.Ordinal))
         {
             names.Add(contextName.Value);
@@ -638,7 +743,7 @@ public sealed partial class OperationPlanner
 
                 foreach (var importedRoot in importedRoots)
                 {
-                    var parentStepId =
+                    var provider =
                         contextSelections.TryGetValue(importedRoot.Name, out var selections)
                             ? TryInlineContextRootInEnclosingScopes(
                                 importedRoot.Path,
@@ -649,7 +754,7 @@ public sealed partial class OperationPlanner
                                 scopeStateFor)
                             : null;
 
-                    if (parentStepId is not { } resolvedParentStepId)
+                    if (provider is not { } resolvedProvider)
                     {
                         throw CreateUnsatisfiableDeferRequirementException(
                             consumer,
@@ -657,7 +762,10 @@ public sealed partial class OperationPlanner
                             $"no parent-reachable subgraph provides the context '{importedRoot.Name}'");
                     }
 
-                    lifted.Add(new LiftedDeferRequirement(requirement, consumer.Id, resolvedParentStepId));
+                    lifted.Add(new LiftedDeferRequirement(requirement, consumer.Id, resolvedProvider.StepId)
+                    {
+                        Scope = resolvedProvider.Scope
+                    });
                     importsContext = true;
                 }
             }
@@ -666,7 +774,7 @@ public sealed partial class OperationPlanner
         return importsContext;
     }
 
-    private int? TryInlineContextRootInEnclosingScopes(
+    private (int StepId, ScopeState Scope)? TryInlineContextRootInEnclosingScopes(
         SelectionPath rootPath,
         SelectionSetNode selections,
         string? preferredSchemaName,
@@ -695,28 +803,13 @@ public sealed partial class OperationPlanner
                     out var parentStepId,
                     out _))
                 {
-                    return parentStepId;
+                    return (parentStepId, scopeState);
                 }
             }
         }
 
         return null;
     }
-
-    // Whether the value selection reads data of the entity that declares the field, as opposed to
-    // data of a context.
-    private static bool ReadsEntityData(IValueSelectionNode node)
-        => node switch
-        {
-            PathNode path => path.ContextName is null,
-            PathObjectValueSelectionNode pathObject => pathObject.Path.ContextName is null,
-            PathListValueSelectionNode pathList => pathList.Path.ContextName is null,
-            ChoiceValueSelectionNode choice => choice.Branches.Any(ReadsEntityData),
-            ObjectValueSelectionNode objectValue => objectValue.Fields.Any(
-                f => f.ValueSelection is null || ReadsEntityData(f.ValueSelection)),
-            ListValueSelectionNode list => ReadsEntityData(list.ElementSelection),
-            _ => true
-        };
 
     private readonly record struct ContextRootCandidate(
         RequirementTarget Target,

@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class ExplicitModuleNameTests
+public sealed class ExplicitModuleNameTests
 {
     [Fact]
     public async Task Generate_ModuleWithOnlyName_MatchesSnapshot()

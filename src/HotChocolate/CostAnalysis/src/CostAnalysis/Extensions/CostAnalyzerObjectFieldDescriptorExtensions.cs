@@ -1,5 +1,3 @@
-// ReSharper disable CheckNamespace
-
 using System.Collections.Immutable;
 using HotChocolate.CostAnalysis.Types;
 

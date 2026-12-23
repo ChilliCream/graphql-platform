@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DirectiveTests : TypeTestBase
+public sealed class DirectiveTests : TypeTestBase
 {
     [Fact]
     public void Directive_AsSyntaxNode()
@@ -33,15 +33,11 @@ public class DirectiveTests : TypeTestBase
             t =>
             {
                 Assert.Equal("child", t.Name.Value);
-                Assert.Collection(
-                    ((ObjectValueNode)t.Value).Fields,
-                    x =>
-                    {
-                        Assert.Equal("bar", x.Name.Value);
-                        Assert.Equal(
-                            "456",
-                            ((StringValueNode)x.Value).Value);
-                    });
+                var field = Assert.Single(((ObjectValueNode)t.Value).Fields);
+                Assert.Equal("bar", field.Name.Value);
+                Assert.Equal(
+                    "456",
+                    ((StringValueNode)field.Value).Value);
             });
     }
 

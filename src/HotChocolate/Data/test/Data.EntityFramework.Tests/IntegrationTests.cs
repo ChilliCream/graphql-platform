@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IntegrationTests : IClassFixture<AuthorFixture>
+public sealed class IntegrationTests : IClassFixture<AuthorFixture>
 {
     private readonly DbSet<Author> _authors;
     private readonly DbSet<SingleOrDefaultAuthor> _singleOrDefaultAuthors;

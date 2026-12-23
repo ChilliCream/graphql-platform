@@ -16,7 +16,7 @@ internal sealed partial class WorkScheduler : IObserver<BatchDispatchEventArgs>
 
         try
         {
-            await ExecuteInternalAsync(_buffer);
+            await ExecuteInternalAsync(_buffer).ConfigureAwait(false);
         }
         finally
         {
@@ -73,8 +73,8 @@ RESTART:
                     }
                     else
                     {
-                        // the id must be read before the task starts, a task that completes
-                        // is returned to its pool and can be registered again under a new id.
+                        // the ID must be read before the task starts, a task that completes
+                        // is returned to its pool and can be registered again under a new ID.
                         var firstId = first.Id;
                         first.BeginExecute(_ct);
                         await WaitForTask(firstId).ConfigureAwait(false);
@@ -110,7 +110,7 @@ RESTART:
         while (true)
         {
             // the completion check and the signal reset must happen in the same
-            // lock section. `Complete()` adds the task id under this lock before
+            // lock section. `Complete()` adds the task ID under this lock before
             // it calls `_signal.Set()`, so a completion that is not yet visible
             // to the check can only signal after the reset. The wakeup cannot be
             // lost.

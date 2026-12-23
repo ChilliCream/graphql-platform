@@ -12,11 +12,7 @@ namespace HotChocolate.ApolloFederation.Resolvers;
 /// </summary>
 internal static class EntitiesResolver
 {
-#if NET9_0_OR_GREATER
     private static readonly Lock s_representationCounterLock = new();
-#else
-    private static readonly object s_representationCounterLock = new();
-#endif
 
     public static Task<IReadOnlyList<object?>> ResolveAsync(
         IResolverContext context,
@@ -117,7 +113,7 @@ internal static class EntitiesResolver
                 {
                     try
                     {
-                        result[i] = await task;
+                        result[i] = await task.ConfigureAwait(false);
                     }
                     catch (Exception ex)
                     {
@@ -187,7 +183,7 @@ internal static class EntitiesResolver
         ObjectType type,
         IValueNode representation)
     {
-        var entity = await resolver(context);
+        var entity = await resolver(context).ConfigureAwait(false);
 
         if (entity is not null
             && type.Features.TryGet(out ExternalSetter? externalSetter))

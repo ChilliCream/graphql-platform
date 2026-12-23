@@ -7,16 +7,13 @@ indent_size = 2
 indent_style = space
 insert_final_newline = true
 trim_trailing_whitespace = true
-max_line_length = 120
 
 [*.{bat,cmd,ps1}]
 end_of_line = crlf
 
 [*.cs]
 indent_size = 4
-
-# TODO: Re-enable once the diagnostics have been addressed.
-dotnet_diagnostic.IDE0028.severity = none
+max_line_length = 120
 
 # ReSharper
 resharper_align_multiline_binary_expressions_chain = false

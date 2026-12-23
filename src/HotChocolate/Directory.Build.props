@@ -4,6 +4,6 @@
   <PropertyGroup>
     <Product>Hot Chocolate</Product>
     <PackageIcon>hotchocolate-icon.png</PackageIcon>
-    <NitroVersion>33.0.0</NitroVersion>
+    <NitroVersion>33.0.1</NitroVersion>
   </PropertyGroup>
 </Project>

@@ -1,6 +1,6 @@
 namespace StrawberryShake.Json;
 
-public class JsonSerializationHelperTests
+public sealed class JsonSerializationHelperTests
 {
     [Fact]
     public void ReadScalarList()
@@ -28,13 +28,12 @@ public class JsonSerializationHelperTests
     {
         var list = JsonSerializationHelper.ReadList("[[1, 2, 3, 4]]");
 
+        var nested = Assert.Single(list);
         Assert.Collection(
-            list,
-            nested => Assert.Collection(
-                Assert.IsType<List<object>>(nested),
-                item => Assert.Equal(1, Assert.IsType<long>(item)),
-                item => Assert.Equal(2, Assert.IsType<long>(item)),
-                item => Assert.Equal(3, Assert.IsType<long>(item)),
-                item => Assert.Equal(4, Assert.IsType<long>(item))));
+            Assert.IsType<List<object>>(nested),
+            item => Assert.Equal(1, Assert.IsType<long>(item)),
+            item => Assert.Equal(2, Assert.IsType<long>(item)),
+            item => Assert.Equal(3, Assert.IsType<long>(item)),
+            item => Assert.Equal(4, Assert.IsType<long>(item)));
     }
 }

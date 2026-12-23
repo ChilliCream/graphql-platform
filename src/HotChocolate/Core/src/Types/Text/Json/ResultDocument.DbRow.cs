@@ -11,7 +11,7 @@ public sealed partial class ResultDocument
     {
         public const int Size = 20;
 
-        // The largest selection or selection set id a row can reference (15 bits).
+        // The largest selection or selection set ID a row can reference (15 bits).
         public const int MaxOperationReferenceId = 0x7FFF;
 
         // 29 bits for location (a cursor value for references) + 3 reserved bits
@@ -94,7 +94,7 @@ public sealed partial class ResultDocument
         public bool HasComplexChildren => _sizeOrLengthUnion < 0;
 
         /// <summary>
-        /// Number of metadb rows this element spans.
+        /// Number of MetaDb rows this element spans.
         /// </summary>
         /// <remarks>
         /// 27 bits = 134M rows

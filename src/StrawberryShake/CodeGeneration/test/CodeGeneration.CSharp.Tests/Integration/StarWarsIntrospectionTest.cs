@@ -4,7 +4,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsIntrospection;
 
-public class StarWarsIntrospectionTest : ServerTestBase
+public sealed class StarWarsIntrospectionTest : ServerTestBase
 {
     public StarWarsIntrospectionTest(TestServerFactory serverFactory) : base(serverFactory)
     {

@@ -20,10 +20,9 @@ public static class SyntaxParserHelperTests
     public static void ParseSelectionSet()
     {
         var selectionSet = Utf8GraphQLParser.Syntax.ParseSelectionSet("{ bar }");
-        Assert.Collection(
-            selectionSet.Selections,
-            field => Assert.Equal("bar",
-                Assert.IsType<FieldNode>(field).Name.Value));
+        var selection = Assert.Single(selectionSet.Selections);
+        Assert.Equal("bar",
+            Assert.IsType<FieldNode>(selection).Name.Value);
     }
 
     [Fact]

@@ -215,7 +215,7 @@ internal sealed class AgentsMode : ITuiMode, IRawKeyCapturingMode
     }
 
     /// <summary>
-    /// Builds the toast for copying an agent's session id: the id itself, or a login-only
+    /// Builds the toast for copying an agent's session ID: the ID itself, or a login-only
     /// hint when <paramref name="sessionId"/> is null or empty.
     /// </summary>
     public static TuiMessage.ShowToast BuildCopyIdToast(string name, string? sessionId) =>

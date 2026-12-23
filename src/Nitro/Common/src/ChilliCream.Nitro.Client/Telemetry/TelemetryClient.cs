@@ -21,16 +21,18 @@ internal sealed class TelemetryClient(IApiClient apiClient) : ITelemetryClient
         string? after,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListTraceCommandQuery.ExecuteAsync(
-            workspaceId,
-            filter,
-            environments,
-            spanKinds ?? s_defaultSpanKinds,
-            from,
-            to,
-            first,
-            after,
-            cancellationToken);
+        var result = await apiClient.ListTraceCommandQuery
+            .ExecuteAsync(
+                workspaceId,
+                filter,
+                environments,
+                spanKinds ?? s_defaultSpanKinds,
+                from,
+                to,
+                first,
+                after,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         var connection = OperationResultHelper.EnsureData(result).WorkspaceById?.Spans;
         var items = connection?.Edges?.Select(static edge => edge.Node.ToTraceRow()).ToArray() ?? [];
@@ -48,12 +50,9 @@ internal sealed class TelemetryClient(IApiClient apiClient) : ITelemetryClient
         string? seeker,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ShowTraceCommandQuery.ExecuteAsync(
-            workspaceId,
-            traceId,
-            spanId,
-            seeker,
-            cancellationToken);
+        var result = await apiClient.ShowTraceCommandQuery
+            .ExecuteAsync(workspaceId, traceId, spanId, seeker, cancellationToken)
+            .ConfigureAwait(false);
 
         var trace = OperationResultHelper.EnsureData(result).WorkspaceById?.TraceById;
 
@@ -76,15 +75,17 @@ internal sealed class TelemetryClient(IApiClient apiClient) : ITelemetryClient
         string? after,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListLogCommandQuery.ExecuteAsync(
-            workspaceId,
-            filter,
-            environments,
-            from,
-            to,
-            first,
-            after,
-            cancellationToken);
+        var result = await apiClient.ListLogCommandQuery
+            .ExecuteAsync(
+                workspaceId,
+                filter,
+                environments,
+                from,
+                to,
+                first,
+                after,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         var connection = OperationResultHelper.EnsureData(result).WorkspaceById?.Logs;
         var items = connection?.Edges?.Select(static edge => edge.Node.ToLogRow()).ToArray() ?? [];
@@ -97,7 +98,9 @@ internal sealed class TelemetryClient(IApiClient apiClient) : ITelemetryClient
 
     public async Task<Log?> GetLogAsync(string workspaceId, string id, CancellationToken cancellationToken)
     {
-        var result = await apiClient.ShowLogCommandQuery.ExecuteAsync(workspaceId, id, cancellationToken);
+        var result = await apiClient.ShowLogCommandQuery
+            .ExecuteAsync(workspaceId, id, cancellationToken)
+            .ConfigureAwait(false);
         var log = OperationResultHelper.EnsureData(result).WorkspaceById?.LogById;
 
         return log?.ToLog();
@@ -114,16 +117,18 @@ internal sealed class TelemetryClient(IApiClient apiClient) : ITelemetryClient
         string? after,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListServiceCommandQuery.ExecuteAsync(
-            workspaceId,
-            search,
-            filter,
-            environments,
-            from,
-            to,
-            first,
-            after,
-            cancellationToken);
+        var result = await apiClient.ListServiceCommandQuery
+            .ExecuteAsync(
+                workspaceId,
+                search,
+                filter,
+                environments,
+                from,
+                to,
+                first,
+                after,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         var connection = OperationResultHelper.EnsureData(result).WorkspaceById?.Services;
         var items = connection?.Edges?.Select(static edge => edge.Node.ToServiceRow()).ToArray() ?? [];
@@ -142,13 +147,9 @@ internal sealed class TelemetryClient(IApiClient apiClient) : ITelemetryClient
         DateTimeOffset to,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ShowServiceCommandQuery.ExecuteAsync(
-            workspaceId,
-            name,
-            environments,
-            from,
-            to,
-            cancellationToken);
+        var result = await apiClient.ShowServiceCommandQuery
+            .ExecuteAsync(workspaceId, name, environments, from, to, cancellationToken)
+            .ConfigureAwait(false);
 
         var service = OperationResultHelper.EnsureData(result).WorkspaceById?.Service;
 
@@ -166,16 +167,18 @@ internal sealed class TelemetryClient(IApiClient apiClient) : ITelemetryClient
         string? after,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListAttributeKeyCommandQuery.ExecuteAsync(
-            workspaceId,
-            signal,
-            kinds,
-            search,
-            from,
-            to,
-            first,
-            after,
-            cancellationToken);
+        var result = await apiClient.ListAttributeKeyCommandQuery
+            .ExecuteAsync(
+                workspaceId,
+                signal,
+                kinds,
+                search,
+                from,
+                to,
+                first,
+                after,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         var connection = OperationResultHelper.EnsureData(result).WorkspaceById?.AttributeKeys;
         var items =
@@ -202,17 +205,19 @@ internal sealed class TelemetryClient(IApiClient apiClient) : ITelemetryClient
         string? after,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListAttributeValueCommandQuery.ExecuteAsync(
-            workspaceId,
-            signal,
-            key,
-            kind,
-            search,
-            from,
-            to,
-            first,
-            after,
-            cancellationToken);
+        var result = await apiClient.ListAttributeValueCommandQuery
+            .ExecuteAsync(
+                workspaceId,
+                signal,
+                key,
+                kind,
+                search,
+                from,
+                to,
+                first,
+                after,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         var connection = OperationResultHelper.EnsureData(result).WorkspaceById?.AttributeValues;
         var items =

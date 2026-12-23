@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `Rgba` scalar type represents a valid CSS RGBA color
+/// The <c>Rgba</c> scalar type represents a valid CSS RGBA color
 /// <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value#rgb()_and_rgba()"></a>
 /// </summary>
 public partial class RgbaType : RegexType

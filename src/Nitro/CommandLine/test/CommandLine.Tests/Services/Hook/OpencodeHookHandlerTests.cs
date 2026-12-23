@@ -193,8 +193,8 @@ public sealed class OpencodeHookHandlerTests : IDisposable
         var second = await _handler.HandleChatMessageAsync(Payload(SessionId), dryRun: true, cancellationToken);
 
         // assert
-        Assert.Single(first.Parts);
-        Assert.Contains("Your Nitro actor name is", first.Parts[0]);
+        var part = Assert.Single(first.Parts);
+        Assert.Contains("Your Nitro actor name is", part);
         Assert.Equal(OpencodeHookOutcome.Neutral, second);
     }
 

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Pagination;
 
-public class ConnectionTests
+public sealed class ConnectionTests
 {
     [Fact]
     public void CreateConnection_PageInfoAndEdges_PassedCorrectly()

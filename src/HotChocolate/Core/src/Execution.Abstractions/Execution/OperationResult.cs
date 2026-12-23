@@ -128,7 +128,7 @@ public sealed class OperationResult : ExecutionResult
     public int? VariableIndex { get; init; }
 
     /// <summary>
-    /// Gets or initializes the defragmentized operation document that produced this result.
+    /// Gets or initializes the defragmented operation document that produced this result.
     /// This may be used by transport formatters that need document-level selection context.
     /// </summary>
     public DocumentNode? Document { get; init; }

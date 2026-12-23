@@ -6,7 +6,6 @@ using HotChocolate.Features;
 using HotChocolate.Types.Descriptors;
 using Microsoft.Extensions.Options;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>

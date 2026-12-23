@@ -8,7 +8,7 @@ import { InputChoiceTabs } from "../../../components/mdx/input-choice-tabs"
 
 By the end of this guide, you will have a running GraphQL server that responds to queries. You will use the Hot Chocolate project template, explore the generated code, and execute your first query in the Nitro GraphQL IDE.
 
-**Prerequisites:** [.NET 8 SDK](https://dotnet.microsoft.com/download) or later.
+**Prerequisites:** the latest [.NET SDK](https://dotnet.microsoft.com/download).
 
 # Create the Project
 

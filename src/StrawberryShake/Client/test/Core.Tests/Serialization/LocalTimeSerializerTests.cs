@@ -1,6 +1,6 @@
 namespace StrawberryShake.Serialization;
 
-public class LocalTimeSerializerTests
+public sealed class LocalTimeSerializerTests
 {
     private LocalTimeSerializer Serializer { get; } = new();
 

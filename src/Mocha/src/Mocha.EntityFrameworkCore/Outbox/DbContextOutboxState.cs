@@ -41,6 +41,17 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     public bool HasStagedMessages { get; set; }
 
     /// <summary>
+    /// Gets or sets whether a commit that wrote outbox messages leaves the outbox processor unsignaled.
+    /// </summary>
+    public bool SuppressCommitSignal { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether a transaction that wrote outbox messages committed without signaling the outbox
+    /// processor because <see cref="SuppressCommitSignal"/> was set.
+    /// </summary>
+    public bool HasUnsignaledCommit { get; set; }
+
+    /// <summary>
     /// Gets whether a save of the context is in progress.
     /// </summary>
     public bool IsSaving { get; private set; }
@@ -122,6 +133,8 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         Version++;
         HasUncommittedMessages = false;
         HasStagedMessages = false;
+        SuppressCommitSignal = false;
+        HasUnsignaledCommit = false;
         IsSaving = false;
         _saveTransactionId = null;
         _systemTransaction = null;

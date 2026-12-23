@@ -31,11 +31,7 @@ internal static partial class TestHelper
 
     private static readonly PortableExecutableReference[] s_references =
     [
-#if NET8_0
-        .. Net80.References.All,
-#elif NET9_0
-        .. Net90.References.All,
-#elif NET10_0
+#if NET10_0
         .. Net100.References.All,
 #elif NET11_0
         .. Net110.References.All,
@@ -140,6 +136,16 @@ internal static partial class TestHelper
             syntaxTrees: [CSharpSyntaxTree.ParseText(sourceText)],
             references: s_references,
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+    public static string GetGeneratedSource([StringSyntax("csharp")] string sourceText, string hintName)
+    {
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new GraphQLServerGenerator());
+        driver = driver.RunGenerators(CreateCompilation(sourceText));
+
+        return driver.GetRunResult().Results.Single().GeneratedSources
+            .Single(t => t.HintName == hintName)
+            .SourceText.ToString();
+    }
 
     public static Snapshot GetGeneratedSourceSnapshot([StringSyntax("csharp")] string sourceText)
         => GetGeneratedSourceSnapshot([sourceText]);

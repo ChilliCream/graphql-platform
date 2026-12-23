@@ -8,7 +8,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Utilities;
 
-internal class ObjectToDictionaryConverter
+internal sealed class ObjectToDictionaryConverter
 {
     private readonly ITypeConverter _converter;
     private readonly ConcurrentDictionary<Type, PropertyInfo[]> _properties = new();
@@ -24,7 +24,7 @@ internal class ObjectToDictionaryConverter
 
         object value = null;
         void SetValue(object v) => value = v;
-        VisitValue(obj, SetValue, new HashSet<object>(ReferenceEqualityComparer.Instance));
+        VisitValue(obj, SetValue, [with(ReferenceEqualityComparer.Instance)]);
         return value;
     }
 
@@ -127,7 +127,7 @@ internal class ObjectToDictionaryConverter
                     else
                     {
                         throw new NotSupportedException(
-                            $"The dictionary entry type `{item.GetType().FullName}` is not supported.");
+                            $"The dictionary entry type '{item.GetType().FullName}' is not supported.");
                     }
                 }
             }

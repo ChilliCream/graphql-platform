@@ -50,7 +50,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -76,7 +76,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new End());
+        var context = CreateContext(new End());
 
         var ex = await Assert.ThrowsAsync<SagaExecutionException>(() => saga.HandleEventAndDispatchAsync(context));
 
@@ -104,7 +104,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -132,7 +132,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -157,7 +157,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         context.ResponseAddress = new Uri("http://test/reply");
         await saga.HandleEventAndDispatchAsync(context);
 
@@ -184,7 +184,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         context.ResponseAddress = new Uri("http://test/reply");
         await saga.HandleEventAndDispatchAsync(context);
 
@@ -216,7 +216,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -246,7 +246,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -276,7 +276,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -305,7 +305,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new Trigger { CorrelationId = initState.Id });
+        var context = CreateContext(new Trigger { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -335,7 +335,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new Trigger { CorrelationId = initState.Id });
+        var context = CreateContext(new Trigger { CorrelationId = initState.Id });
         var ex = await Assert.ThrowsAsync<SagaExecutionException>(() => saga.HandleEventAndDispatchAsync(context));
 
         // Assert
@@ -364,14 +364,12 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(
-            saga,
-            new Trigger { CorrelationId = Guid.Parse("B396C409-F0D5-4888-A6D2-A940482ADC4B") });
+        var context = CreateContext(new Trigger { CorrelationId = Guid.Parse("B396C409-F0D5-4888-A6D2-A940482ADC4B") });
         var ex = await Assert.ThrowsAsync<SagaInstanceNotFoundException>(() => saga.HandleEventAndDispatchAsync(context));
 
         // Assert
         Assert.Equal(
-            "No instance of saga 'Saga.FluentSaga<TestState>' exists for correlation id "
+            "No instance of saga 'Saga.FluentSaga<TestState>' exists for correlation ID "
             + "'b396c409-f0d5-4888-a6d2-a940482adc4b', so the event 'Trigger' cannot be applied.",
             ex.Message);
     }
@@ -398,7 +396,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
 
         var ex = await Assert.ThrowsAsync<SagaExecutionException>(() => saga.HandleEventAndDispatchAsync(context));
 
@@ -430,7 +428,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
 
         await saga.HandleEventAndDispatchAsync(context);
 
@@ -462,7 +460,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new Trigger { CorrelationId = initState.Id });
+        var context = CreateContext(new Trigger { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -492,7 +490,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new Trigger { CorrelationId = initState.Id });
+        var context = CreateContext(new Trigger { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -523,7 +521,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new Trigger { CorrelationId = initState.Id });
+        var context = CreateContext(new Trigger { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -551,7 +549,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -579,7 +577,7 @@ public sealed class SagaStateMachineTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new Start());
+        var context = CreateContext(new Start());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -607,7 +605,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -634,7 +632,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -663,7 +661,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -692,7 +690,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -723,7 +721,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -754,7 +752,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -790,7 +788,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new AnyEvent { CorrelationId = initState.Id });
+        var context = CreateContext(new AnyEvent { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -827,7 +825,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new AnyEvent { CorrelationId = initState.Id });
+        var context = CreateContext(new AnyEvent { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -864,7 +862,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new AnyEvent { CorrelationId = initState.Id });
+        var context = CreateContext(new AnyEvent { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -892,7 +890,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -920,7 +918,7 @@ public sealed class SagaStateMachineTests
         _store.States.Add(initState);
 
         // Act
-        var context = CreateContext(saga, new End { CorrelationId = initState.Id });
+        var context = CreateContext(new End { CorrelationId = initState.Id });
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -928,7 +926,7 @@ public sealed class SagaStateMachineTests
         Assert.IsType<Send>(message.Message);
     }
 
-    private TestConsumeContext CreateContext(Saga saga, object message)
+    private TestConsumeContext CreateContext(object message)
     {
         var context = new TestConsumeContext
         {

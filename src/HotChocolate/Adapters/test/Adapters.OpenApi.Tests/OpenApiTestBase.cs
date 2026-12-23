@@ -314,11 +314,7 @@ public abstract class OpenApiTestBase : IAsyncLifetime
 
     protected sealed class TestOpenApiDefinitionStorage : IOpenApiDefinitionStorage, IDisposable
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _lock = new();
-#else
-        private readonly object _lock = new();
-#endif
         private readonly Dictionary<string, IOpenApiDefinition> _definitionsById = [];
         private ImmutableList<ObserverSession> _sessions = [];
         private bool _disposed;

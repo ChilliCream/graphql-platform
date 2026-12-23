@@ -5,7 +5,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Utilities;
 
-internal class InputObjectToDictionaryConverter
+internal sealed class InputObjectToDictionaryConverter
 {
     private readonly ITypeConverter _converter;
 

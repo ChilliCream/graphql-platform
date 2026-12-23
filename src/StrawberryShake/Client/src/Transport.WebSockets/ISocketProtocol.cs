@@ -28,7 +28,7 @@ public interface ISocketProtocol : IAsyncDisposable
     /// Starts a new operation on the server
     /// </summary>
     /// <param name="operationId">
-    /// The id of the operation. This id must be unique!
+    /// The ID of the operation. This ID must be unique!
     /// </param>
     /// <param name="request">
     /// The <see cref="OperationRequest"/> that contains the definition of the operation
@@ -45,7 +45,7 @@ public interface ISocketProtocol : IAsyncDisposable
     /// <summary>
     /// Stops an operation on the server
     /// </summary>
-    /// <param name="operationId">The id of the operation to stop</param>
+    /// <param name="operationId">The ID of the operation to stop</param>
     /// <param name="cancellationToken">
     /// A <see cref="CancellationToken"/> to cancel the stop of the operation
     /// </param>
@@ -89,7 +89,7 @@ public interface ISocketProtocol : IAsyncDisposable
     /// <summary>
     /// Notify the protocol to complete
     /// </summary>
-    /// <param name="operationId">The id of the operation to stop</param>
+    /// <param name="operationId">The ID of the operation to stop</param>
     /// <param name="cancellationToken">
     /// A <see cref="CancellationToken"/> to cancel the notification
     /// </param>

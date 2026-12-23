@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class OperationTypeDefinitionNodeTests
+public sealed class OperationTypeDefinitionNodeTests
 {
     [Fact]
     public void EqualsOperationTypeDefinitionNode_SameLocation()

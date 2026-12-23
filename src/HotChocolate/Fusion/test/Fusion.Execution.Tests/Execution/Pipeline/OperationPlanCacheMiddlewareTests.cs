@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution.Pipeline;
 
-public class OperationPlanCacheMiddlewareTests : FusionTestBase
+public sealed class OperationPlanCacheMiddlewareTests : FusionTestBase
 {
     [Fact]
     public async Task InvokeAsync_Should_UseCachedPlan_When_OperationWasPlannedBefore()

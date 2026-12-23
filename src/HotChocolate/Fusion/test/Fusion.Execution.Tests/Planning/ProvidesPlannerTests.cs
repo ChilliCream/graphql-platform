@@ -2,7 +2,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class ProvidesPlannerTests : FusionTestBase
+public sealed class ProvidesPlannerTests : FusionTestBase
 {
     [Fact]
     public void Provides_Partial_Covers_Some()

@@ -33,6 +33,7 @@ using IValueNode = HotChocolate.Language.IValueNode;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures the forwarded-variable serialization waste in the per-entry loops of
 /// <c>FetchResultStore.BuildVariableValueSets</c> (FetchResultStore.cs lines
 /// 1142-1147) and <c>FetchResultStore.BuildVariableValueSetsFromSnapshot</c>
@@ -41,7 +42,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// identical forwarded-variables AST through <c>WritePropertyName</c> plus
 /// <c>WriteValueNode</c> (lines 1782-1833), a recursive type switch with string
 /// escaping and number transcoding whose output bytes are constant across the loop.
-///
+/// </para>
+/// <para>
 /// The candidate serializes the forwarded variables once for the first non-empty
 /// entry, copies the interior bytes between the object braces into a pooled buffer,
 /// and splices those bytes into every further entry with one raw write. The public
@@ -54,7 +56,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// (JsonWriter.WriteValues.PropertyName.cs lines 230-244), which is not visible to
 /// this project, so the measured rider keeps the escape scan and is slightly
 /// conservative.
-///
+/// </para>
+/// <para>
 /// The workload drives the snapshot-path loop because its baseline is fully
 /// reachable through the real internal <c>CreateVariableValueSetsFromSnapshot</c>
 /// (FetchResultStore.cs lines 859-894) without seeding a composite result document,
@@ -63,6 +66,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// pooling lifecycle (<c>Clean</c>, FetchResultStore.Pooling.cs lines 104-139); the
 /// two replica methods share benchmark-owned writer machinery and an identical
 /// writer-only clean, so the candidate's effect reads from the replica pair.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

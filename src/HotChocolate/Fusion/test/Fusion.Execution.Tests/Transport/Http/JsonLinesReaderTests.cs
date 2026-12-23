@@ -6,7 +6,7 @@ using HotChocolate.Fusion.Text.Json;
 
 namespace HotChocolate.Fusion.Transport.Http;
 
-public class JsonLinesReaderTests : IDisposable
+public sealed class JsonLinesReaderTests : IDisposable
 {
     private readonly List<MemoryArena> _arenas = [];
 

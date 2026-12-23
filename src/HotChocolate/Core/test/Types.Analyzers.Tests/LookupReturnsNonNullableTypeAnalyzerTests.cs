@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class LookupReturnsNonNullableTypeAnalyzerTests
+public sealed class LookupReturnsNonNullableTypeAnalyzerTests
 {
     [Fact]
     public async Task Method_NonNullableReturn_RaisesWarning()

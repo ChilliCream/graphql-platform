@@ -26,16 +26,16 @@ internal sealed class RabbitMQAcknowledgementMiddleware(RabbitMQConsumerLogger l
         var eventArgs = feature.EventArgs;
         try
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
         }
         catch
         {
-            await TrySettleAsync(context, channel, eventArgs, ack: false);
+            await TrySettleAsync(context, channel, eventArgs, ack: false).ConfigureAwait(false);
             throw;
         }
 
         // Once next returns the handler's work is committed, so the ack is sent without the shutdown token.
-        await TrySettleAsync(context, channel, eventArgs, ack: true);
+        await TrySettleAsync(context, channel, eventArgs, ack: true).ConfigureAwait(false);
     }
 
     private async ValueTask TrySettleAsync(
@@ -50,11 +50,15 @@ internal sealed class RabbitMQAcknowledgementMiddleware(RabbitMQConsumerLogger l
             {
                 if (ack)
                 {
-                    await channel.BasicAckAsync(eventArgs.DeliveryTag, false, CancellationToken.None);
+                    await channel
+                        .BasicAckAsync(eventArgs.DeliveryTag, false, CancellationToken.None)
+                        .ConfigureAwait(false);
                 }
                 else
                 {
-                    await channel.BasicNackAsync(eventArgs.DeliveryTag, false, true, CancellationToken.None);
+                    await channel
+                        .BasicNackAsync(eventArgs.DeliveryTag, false, true, CancellationToken.None)
+                        .ConfigureAwait(false);
                 }
 
                 return;

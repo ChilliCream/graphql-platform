@@ -74,7 +74,7 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
                 cursor: null,
                 cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        var events = ReadBodiesAsync(enumerator, count: 2, cts.Token);
+        var events = ReadBodiesAsync(enumerator, count: 2);
         await ReadQueueUrlsAsync(queues.Reader, count: 2, cts.Token);
 
         // act
@@ -292,10 +292,7 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
         return result;
     }
 
-    private static async Task<string[]> ReadBodiesAsync(
-        IAsyncEnumerator<EventMessage> enumerator,
-        int count,
-        CancellationToken cancellationToken)
+    private static async Task<string[]> ReadBodiesAsync(IAsyncEnumerator<EventMessage> enumerator, int count)
     {
         var bodies = new List<string>();
 

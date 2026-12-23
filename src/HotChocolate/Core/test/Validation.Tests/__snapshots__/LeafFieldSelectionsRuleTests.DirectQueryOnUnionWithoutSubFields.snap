@@ -1,5 +1,5 @@
 {
-  "message": "Field \u0022catOrDog\u0022 of type \u0022CatOrDog\u0022 must have a selection of subfields. Did you mean \u0022catOrDog { ... }\u0022?",
+  "message": "Field \u0027catOrDog\u0027 of type \u0027CatOrDog\u0027 must have a selection of subfields. Did you mean \u0027catOrDog { ... }\u0027?",
   "locations": [
     {
       "line": 2,
