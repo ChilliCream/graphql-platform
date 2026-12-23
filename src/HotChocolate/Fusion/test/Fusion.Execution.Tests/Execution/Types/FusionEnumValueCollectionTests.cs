@@ -4,7 +4,7 @@ using HotChocolate.Fusion.Types.Collections;
 
 namespace HotChocolate.Fusion.Execution.Types;
 
-public class FusionEnumValueCollectionTests
+public sealed class FusionEnumValueCollectionTests
 {
     [Fact]
     public void ContainsName_Should_Return_True_When_Small_Enum_Contains_Accessible_Value()

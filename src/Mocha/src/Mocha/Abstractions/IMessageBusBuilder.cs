@@ -115,6 +115,13 @@ public interface IMessageBusBuilder
     IMessageBusBuilder AddMessage<TMessage>(Action<IMessageTypeDescriptor> configure) where TMessage : notnull;
 
     /// <summary>
+    /// Registers a convention that the bus applies during setup, before its built-in conventions.
+    /// </summary>
+    /// <param name="convention">The convention to add.</param>
+    /// <returns>The builder instance for method chaining.</returns>
+    IMessageBusBuilder AddConvention(IConvention convention);
+
+    /// <summary>
     /// Builds and returns the fully configured <see cref="MessagingRuntime"/> using the specified
     /// service provider.
     /// </summary>

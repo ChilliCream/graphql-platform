@@ -288,8 +288,24 @@ sourceSchemas:
             - |
               {
                 "data": {
-                  "productById": {
-                    "subgraph2": "Product: UHJvZHVjdDoxMTQ0Nzg0NjA4"
+                  "authorById": {
+                    "subgraph2": "Author: QXV0aG9yOjI5MTU4Mjk5MjY="
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "authorById": {
+                    "subgraph2": "Author: QXV0aG9yOjExNzg3NzM5MTU="
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "authorById": {
+                    "subgraph2": "Author: QXV0aG9yOjI4MjUyMTMyNzk="
                   }
                 }
               }
@@ -297,7 +313,15 @@ sourceSchemas:
               {
                 "data": {
                   "productById": {
-                    "subgraph2": "Product: UHJvZHVjdDozNjA0NjYzNTYw"
+                    "subgraph2": "Product: UHJvZHVjdDoxMDc4NjA5MDI="
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "subgraph2": "Product: UHJvZHVjdDo4Nzg2MjE2Nzc="
                   }
                 }
               }
@@ -321,7 +345,7 @@ sourceSchemas:
               {
                 "data": {
                   "productById": {
-                    "subgraph2": "Product: UHJvZHVjdDoxMDc4NjA5MDI="
+                    "subgraph2": "Product: UHJvZHVjdDoxMTQ0Nzg0NjA4"
                   }
                 }
               }
@@ -329,31 +353,7 @@ sourceSchemas:
               {
                 "data": {
                   "productById": {
-                    "subgraph2": "Product: UHJvZHVjdDo4Nzg2MjE2Nzc="
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "authorById": {
-                    "subgraph2": "Author: QXV0aG9yOjExNzg3NzM5MTU="
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "authorById": {
-                    "subgraph2": "Author: QXV0aG9yOjI4MjUyMTMyNzk="
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "authorById": {
-                    "subgraph2": "Author: QXV0aG9yOjI5MTU4Mjk5MjY="
+                    "subgraph2": "Product: UHJvZHVjdDozNjA0NjYzNTYw"
                   }
                 }
               }

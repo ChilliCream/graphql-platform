@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Language;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class LocalDateTimeTypeTests
+public sealed class LocalDateTimeTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()
@@ -64,22 +63,14 @@ public class LocalDateTimeTypeTests
 
         // assert
         Assert.Equal(
-            "LocalDateTime cannot coerce the given literal of type `StringValue` to a runtime value.",
+            "'LocalDateTime' cannot coerce the given literal of type 'StringValue' to a runtime value.",
             Assert.Throws<LeafCoercionException>(Action).Message);
     }
 
-    [InlineData("en-US")]
-    [InlineData("en-AU")]
-    [InlineData("en-GB")]
-    [InlineData("de-CH")]
-    [InlineData("de-de")]
-    [Theory]
-    public void CoerceInputLiteral_DifferentCulture(string cultureName)
+    [CulturedFact(["en-US", "en-AU", "en-GB", "de-CH", "de-DE"])]
+    public void CoerceInputLiteral_DifferentCulture()
     {
         // arrange
-        Thread.CurrentThread.CurrentCulture =
-            CultureInfo.GetCultureInfo(cultureName);
-
         var type = new LocalDateTimeType();
         var literal = new StringValueNode("2018-06-29T08:46:14");
         var expectedDateTime = new DateTime(2018, 6, 29, 8, 46, 14);

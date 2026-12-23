@@ -7,7 +7,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Transport.Http;
 
-public class FileEntryBuilderTests
+public sealed class FileEntryBuilderTests
 {
     [Fact]
     public void Build_Should_Not_DoubleEncode_When_StringValueIsEscaped()

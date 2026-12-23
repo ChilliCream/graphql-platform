@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class DynamicEndpointDataSourceTests
+public sealed class DynamicEndpointDataSourceTests
 {
     [Fact]
     public void SetEndpoints_Should_LetOtherThreadsReadEndpoints_When_ChangeCallbackRuns()

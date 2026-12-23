@@ -571,6 +571,7 @@ public sealed class FetchResultStoreEntityReuseTests : FusionTestBase
                 requirements,
                 RepresentationShapeBuilder.Build(lookupField, requirements, s_schema, "Foo"),
                 "Foo",
+                "representations",
                 CreateCandidates(keyFields),
                 out reusedCount);
         }

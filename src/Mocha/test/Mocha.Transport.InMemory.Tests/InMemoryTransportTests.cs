@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryTransportTests
+public sealed class InMemoryTransportTests
 {
     [Fact]
     public void TopologyAddress_Should_IncludeServiceName_When_ServiceNameConfigured()
@@ -46,8 +46,7 @@ public class InMemoryTransportTests
         // assert
         Assert.True(found, "TryGetDispatchEndpoint should resolve queue:// URI");
         Assert.NotNull(endpoint);
-        Assert.IsType<InMemoryQueue>(endpoint.Destination);
-        var queue = (InMemoryQueue)endpoint.Destination;
+        var queue = Assert.IsType<InMemoryQueue>(endpoint.Destination);
         Assert.Equal("process-payment", queue.Name);
     }
 
@@ -80,8 +79,7 @@ public class InMemoryTransportTests
         // assert
         Assert.True(found, "TryGetDispatchEndpoint should resolve topic:// URI");
         Assert.NotNull(endpoint);
-        Assert.IsType<InMemoryTopic>(endpoint.Destination);
-        Assert.Equal(topicName, ((InMemoryTopic)endpoint.Destination).Name);
+        Assert.Equal(topicName, Assert.IsType<InMemoryTopic>(endpoint.Destination).Name);
     }
 
     [Fact]
@@ -811,8 +809,7 @@ public class InMemoryTransportTests
         // act & assert - each receive endpoint should be of type InMemoryReceiveEndpoint
         foreach (var endpoint in transport.ReceiveEndpoints)
         {
-            Assert.IsType<InMemoryReceiveEndpoint>(endpoint);
-            var inMemoryEndpoint = (InMemoryReceiveEndpoint)endpoint;
+            var inMemoryEndpoint = Assert.IsType<InMemoryReceiveEndpoint>(endpoint);
             Assert.NotNull(inMemoryEndpoint.Queue);
         }
     }

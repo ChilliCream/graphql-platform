@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HotChocolate.Fusion;
 
 // Note: We do not currently handle the case that Variable Batching is supported, but Request Batching isn't.
-public class SourceSchemaClientCapabilitiesTests : FusionTestBase
+public sealed class SourceSchemaClientCapabilitiesTests : FusionTestBase
 {
     #region Singular Request
 

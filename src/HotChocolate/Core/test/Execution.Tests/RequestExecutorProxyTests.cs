@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class RequestExecutorProxyTests
+public sealed class RequestExecutorProxyTests
 {
     [Fact]
     public async Task Ensure_Executor_Is_Cached()
@@ -54,7 +54,7 @@ public class RequestExecutorProxyTests
         Assert.NotSame(a, b);
     }
 
-    private class TestProxy(
+    private sealed class TestProxy(
         IRequestExecutorProvider executorProvider,
         IRequestExecutorEvents executorEvents,
         string schemaName)

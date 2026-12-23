@@ -5,7 +5,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class EndpointMiddlewareTests
+public sealed class EndpointMiddlewareTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
     private readonly PostgresFixture _fixture;
@@ -252,7 +252,7 @@ public class EndpointMiddlewareTests
                     .Publish<OrderCreated>()
                     .UseDispatch(
                         new DispatchMiddlewareConfiguration(
-                            (ctx, next) =>
+                            (_, next) =>
                                 async context =>
                                 {
                                     tracker.Add("prepend-dispatch-mw");

@@ -4,7 +4,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Paging;
 
-internal class AggregateFluentPagingContainer<TEntity>(IAggregateFluent<TEntity> source)
+internal sealed class AggregateFluentPagingContainer<TEntity>(IAggregateFluent<TEntity> source)
     : IMongoPagingContainer<TEntity>
 {
     private readonly IAggregateFluent<AggregateCountResult> _countSource = source.Count();

@@ -1,7 +1,7 @@
 namespace HotChocolate.Buffers;
 
 [Collection(MemorySegmentTablePoolCollection.Name)]
-public class MemoryArenaTests
+public sealed class MemoryArenaTests
 {
     [Fact]
     public void Rent_Should_CarveSlabOfRequestedSize_When_Called()

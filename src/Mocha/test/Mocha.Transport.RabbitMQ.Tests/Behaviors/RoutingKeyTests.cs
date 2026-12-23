@@ -5,7 +5,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Topology)]
-public class RoutingKeyTests
+public sealed class RoutingKeyTests
 {
     private static readonly TimeSpan s_negativeTimeout = TimeSpan.FromSeconds(2);
     private readonly RabbitMQFixture _fixture;

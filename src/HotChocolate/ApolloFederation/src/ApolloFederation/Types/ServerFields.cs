@@ -9,11 +9,7 @@ namespace HotChocolate.ApolloFederation.Types;
 
 public static class ServerFields
 {
-#if NET9_0_OR_GREATER
     private static readonly Lock s_sdlLock = new();
-#else
-    private static readonly object s_sdlLock = new();
-#endif
     private static readonly _Service s_service = new();
 
     internal static ObjectFieldConfiguration CreateServiceField(IDescriptorContext context)

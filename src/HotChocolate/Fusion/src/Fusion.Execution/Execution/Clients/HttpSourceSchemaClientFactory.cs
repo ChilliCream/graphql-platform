@@ -16,11 +16,7 @@ internal sealed class HttpSourceSchemaClientFactory
     , IDisposable
 {
     private static readonly TimeSpan s_maxClientAge = TimeSpan.FromMinutes(2);
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly ConditionalWeakTable<HttpSourceSchemaClientConfiguration, SharedClientEntry> _sharedClients = [];
     private readonly ConditionalWeakTable<HttpSourceSchemaClientConfiguration, AliasBatchQueryCache> _aliasBatchQueryCaches = [];
     private readonly IHttpClientFactory _httpClientFactory;

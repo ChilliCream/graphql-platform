@@ -1,6 +1,6 @@
 namespace StrawberryShake.Serialization;
 
-public class UnsignedShortSerializerTests
+public sealed class UnsignedShortSerializerTests
 {
     private UnsignedShortSerializer Serializer { get; } = new();
 

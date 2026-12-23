@@ -3,7 +3,7 @@ using static CookieCrumble.Formatters.SnapshotValueFormatters;
 
 namespace HotChocolate.Language;
 
-public class QueryParserTests
+public sealed class QueryParserTests
 {
     [Fact]
     public void Default_MaxAllowedRecursionDepth_Is_200()
@@ -313,42 +313,28 @@ public class QueryParserTests
         // assert
         Assert.Equal(2, document.FieldsCount);
 
-        Assert.Collection(document.Definitions,
-            t =>
-            {
-                Assert.IsType<OperationDefinitionNode>(t);
-                var operationDefinition = (OperationDefinitionNode)t;
-                Assert.Equal(SyntaxKind.OperationDefinition, operationDefinition.Kind);
-                Assert.Null(operationDefinition.Name);
-                Assert.Equal(OperationType.Query, operationDefinition.Operation);
-                Assert.Empty(operationDefinition.VariableDefinitions);
-                Assert.Empty(operationDefinition.Directives);
+        var definition = Assert.Single(document.Definitions);
+        var operationDefinition = Assert.IsType<OperationDefinitionNode>(definition);
+        Assert.Equal(SyntaxKind.OperationDefinition, operationDefinition.Kind);
+        Assert.Null(operationDefinition.Name);
+        Assert.Equal(OperationType.Query, operationDefinition.Operation);
+        Assert.Empty(operationDefinition.VariableDefinitions);
+        Assert.Empty(operationDefinition.Directives);
 
-                Assert.Collection(operationDefinition.SelectionSet.Selections,
-                    s1 =>
-                    {
-                        Assert.IsType<FieldNode>(s1);
+        var selection = Assert.Single(operationDefinition.SelectionSet.Selections);
+        var field1 = Assert.IsType<FieldNode>(selection);
+        Assert.Null(field1.Alias);
+        Assert.Equal("x", field1.Name.Value);
+        Assert.Empty(field1.Arguments);
+        Assert.Empty(field1.Directives);
 
-                        var field1 = (FieldNode)s1;
-                        Assert.Null(field1.Alias);
-                        Assert.Equal("x", field1.Name.Value);
-                        Assert.Empty(field1.Arguments);
-                        Assert.Empty(field1.Directives);
-
-                        Assert.Collection(field1.SelectionSet!.Selections,
-                            s2 =>
-                            {
-                                Assert.IsType<FieldNode>(s2);
-
-                                var field2 = (FieldNode)s2;
-                                Assert.Null(field2.Alias);
-                                Assert.Equal("y", field2.Name.Value);
-                                Assert.Empty(field2.Arguments);
-                                Assert.Empty(field2.Directives);
-                                Assert.Null(field2.SelectionSet);
-                            });
-                    });
-            });
+        var nestedSelection = Assert.Single(field1.SelectionSet!.Selections);
+        var field2 = Assert.IsType<FieldNode>(nestedSelection);
+        Assert.Null(field2.Alias);
+        Assert.Equal("y", field2.Name.Value);
+        Assert.Empty(field2.Arguments);
+        Assert.Empty(field2.Directives);
+        Assert.Null(field2.SelectionSet);
     }
 
     [InlineData("mutation", OperationType.Mutation)]
@@ -367,49 +353,32 @@ public class QueryParserTests
         var document = parser.Parse();
 
         // assert
-        Assert.Collection(document.Definitions,
-            t =>
-            {
-                Assert.IsType<OperationDefinitionNode>(t);
-                var operationDefinition = (OperationDefinitionNode)t;
-                Assert.Equal(SyntaxKind.OperationDefinition, operationDefinition.Kind);
-                Assert.Equal("a", operationDefinition.Name!.Value);
-                Assert.Equal(expectedOperation, operationDefinition.Operation);
-                Assert.Empty(operationDefinition.Directives);
+        var definition = Assert.Single(document.Definitions);
+        var operationDefinition = Assert.IsType<OperationDefinitionNode>(definition);
+        Assert.Equal(SyntaxKind.OperationDefinition, operationDefinition.Kind);
+        Assert.Equal("a", operationDefinition.Name!.Value);
+        Assert.Equal(expectedOperation, operationDefinition.Operation);
+        Assert.Empty(operationDefinition.Directives);
 
-                Assert.Collection(operationDefinition.VariableDefinitions,
-                    v1 =>
-                    {
-                        Assert.Equal("s", v1.Variable.Name.Value);
-                        Assert.Equal("String", ((NamedTypeNode)v1.Type).Name.Value);
-                        Assert.IsType<StringValueNode>(v1.DefaultValue);
-                    });
+        var variableDefinition = Assert.Single(operationDefinition.VariableDefinitions);
+        Assert.Equal("s", variableDefinition.Variable.Name.Value);
+        Assert.Equal("String", ((NamedTypeNode)variableDefinition.Type).Name.Value);
+        Assert.IsType<StringValueNode>(variableDefinition.DefaultValue);
 
-                Assert.Collection(operationDefinition.SelectionSet.Selections,
-                    s1 =>
-                    {
-                        Assert.IsType<FieldNode>(s1);
+        var selection = Assert.Single(operationDefinition.SelectionSet.Selections);
+        var field1 = Assert.IsType<FieldNode>(selection);
+        Assert.Null(field1.Alias);
+        Assert.Equal("x", field1.Name.Value);
+        Assert.Empty(field1.Arguments);
+        Assert.Empty(field1.Directives);
 
-                        var field1 = (FieldNode)s1;
-                        Assert.Null(field1.Alias);
-                        Assert.Equal("x", field1.Name.Value);
-                        Assert.Empty(field1.Arguments);
-                        Assert.Empty(field1.Directives);
-
-                        Assert.Collection(field1.SelectionSet!.Selections,
-                            s2 =>
-                            {
-                                Assert.IsType<FieldNode>(s2);
-
-                                var field2 = (FieldNode)s2;
-                                Assert.Null(field2.Alias);
-                                Assert.Equal("y", field2.Name.Value);
-                                Assert.Empty(field2.Arguments);
-                                Assert.Empty(field2.Directives);
-                                Assert.Null(field2.SelectionSet);
-                            });
-                    });
-            });
+        var nestedSelection = Assert.Single(field1.SelectionSet!.Selections);
+        var field2 = Assert.IsType<FieldNode>(nestedSelection);
+        Assert.Null(field2.Alias);
+        Assert.Equal("y", field2.Name.Value);
+        Assert.Empty(field2.Arguments);
+        Assert.Empty(field2.Directives);
+        Assert.Null(field2.SelectionSet);
     }
 
     [Fact]
@@ -427,40 +396,28 @@ public class QueryParserTests
         Assert.Collection(document.Definitions,
             t =>
             {
-                Assert.IsType<OperationDefinitionNode>(t);
-                var operationDefinition = (OperationDefinitionNode)t;
+                var operationDefinition = Assert.IsType<OperationDefinitionNode>(t);
                 Assert.Equal(SyntaxKind.OperationDefinition, operationDefinition.Kind);
                 Assert.Equal("a", operationDefinition.Name!.Value);
                 Assert.Equal(OperationType.Query, operationDefinition.Operation);
                 Assert.Empty(operationDefinition.VariableDefinitions);
                 Assert.Empty(operationDefinition.Directives);
 
-                Assert.Collection(operationDefinition.SelectionSet.Selections,
-                    s1 =>
-                    {
-                        Assert.IsType<FieldNode>(s1);
+                var selection = Assert.Single(operationDefinition.SelectionSet.Selections);
+                var field1 = Assert.IsType<FieldNode>(selection);
+                Assert.Null(field1.Alias);
+                Assert.Equal("x", field1.Name.Value);
+                Assert.Empty(field1.Arguments);
+                Assert.Empty(field1.Directives);
 
-                        var field1 = (FieldNode)s1;
-                        Assert.Null(field1.Alias);
-                        Assert.Equal("x", field1.Name.Value);
-                        Assert.Empty(field1.Arguments);
-                        Assert.Empty(field1.Directives);
-
-                        Assert.Collection(field1.SelectionSet!.Selections,
-                            s2 =>
-                            {
-                                Assert.IsType<FragmentSpreadNode>(s2);
-
-                                var spread = (FragmentSpreadNode)s2;
-                                Assert.Equal("y", spread.Name.Value);
-                                Assert.Empty(spread.Directives);
-                            });
-                    });
+                var nestedSelection = Assert.Single(field1.SelectionSet!.Selections);
+                var spread = Assert.IsType<FragmentSpreadNode>(nestedSelection);
+                Assert.Equal("y", spread.Name.Value);
+                Assert.Empty(spread.Directives);
             },
             t =>
             {
-                Assert.IsType<FragmentDefinitionNode>(t);
-                var fragmentDefinition = (FragmentDefinitionNode)t;
+                var fragmentDefinition = Assert.IsType<FragmentDefinitionNode>(t);
                 Assert.Equal("y", fragmentDefinition.Name.Value);
                 Assert.Equal("Type", fragmentDefinition.TypeCondition.Name.Value);
                 Assert.Empty(fragmentDefinition.VariableDefinitions);
@@ -468,8 +425,8 @@ public class QueryParserTests
 
                 var selectionNode = fragmentDefinition
                     .SelectionSet.Selections.Single();
-                Assert.IsType<FieldNode>(selectionNode);
-                Assert.Equal("z", ((FieldNode)selectionNode).Name.Value);
+                var field = Assert.IsType<FieldNode>(selectionNode);
+                Assert.Equal("z", field.Name.Value);
             });
     }
 
@@ -698,11 +655,11 @@ public class QueryParserTests
         var document = parser.Parse();
 
         // assert
-        Assert.Collection(
+        var directive = Assert.Single(
             document.Definitions.OfType<OperationDefinitionNode>().First()
                 .VariableDefinitions.First()
-                .Directives,
-            d => Assert.Equal("foo", d.Name.Value));
+                .Directives);
+        Assert.Equal("foo", directive.Name.Value);
     }
 
     [Fact]
@@ -847,6 +804,6 @@ public class QueryParserTests
             .Throws<SyntaxException>(Action)
             .Message
             .MatchInlineSnapshot(
-                "Expected a `Name`-token, but found a `LeftParenthesis`-token.");
+                "Expected a 'Name'-token, but found a 'LeftParenthesis'-token.");
     }
 }

@@ -1,5 +1,5 @@
-﻿{
-  "message": "The field `__badField` must be implemented by object type `Bar`.",
+{
+  "message": "The field '__badField' must be implemented by object type 'Bar'.",
   "type": "Bar",
   "extensions": {
     "implementedField": "__badField",
@@ -8,7 +8,7 @@
 }
 
 {
-  "message": "Field names starting with `__` are reserved for the GraphQL specification.",
+  "message": "Field names starting with '__' are reserved for the GraphQL specification.",
   "type": "Foo",
   "extensions": {
     "field": "__badField",

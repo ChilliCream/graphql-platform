@@ -4,7 +4,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Descriptors;
 
-public class PostgresDescriptorTests
+public sealed class PostgresDescriptorTests
 {
     [Fact]
     public void Transport_Should_UseCustomSchema_When_SchemaConfigured()
@@ -55,8 +55,7 @@ public class PostgresDescriptorTests
         var endpoint = transport.DispatchEndpoints
             .OfType<PostgresDispatchEndpoint>()
             .Single(e => e.Name == "ep");
-        Assert.IsType<PostgresQueue>(endpoint.Destination);
-        Assert.Equal("my-q", ((PostgresQueue)endpoint.Destination).Name);
+        Assert.Equal("my-q", Assert.IsType<PostgresQueue>(endpoint.Destination).Name);
         Assert.NotNull(endpoint.Queue);
         Assert.Equal("my-q", endpoint.Queue.Name);
     }
@@ -76,8 +75,7 @@ public class PostgresDescriptorTests
         var endpoint = transport.DispatchEndpoints
             .OfType<PostgresDispatchEndpoint>()
             .Single(e => e.Name == "ep");
-        Assert.IsType<PostgresTopic>(endpoint.Destination);
-        Assert.Equal("my-t", ((PostgresTopic)endpoint.Destination).Name);
+        Assert.Equal("my-t", Assert.IsType<PostgresTopic>(endpoint.Destination).Name);
         Assert.NotNull(endpoint.Topic);
         Assert.Equal("my-t", endpoint.Topic.Name);
     }
@@ -315,7 +313,7 @@ public class PostgresDescriptorTests
     public void Transport_Should_DefaultBindModeImplicit_When_NotConfigured()
     {
         // arrange & act
-        var runtime = PostgresBusFixture.CreateRuntime(t => { });
+        var runtime = PostgresBusFixture.CreateRuntime(_ => { });
         var transport = runtime.Transports.OfType<PostgresMessagingTransport>().Single();
 
         // assert

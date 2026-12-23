@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Integration.Components;
 
-public class VariableCoercionIntegrationTests
+public sealed class VariableCoercionIntegrationTests
 {
     [Fact]
     public async Task Nullables_And_NonNullables_Are_Set()

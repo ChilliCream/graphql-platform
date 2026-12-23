@@ -4,7 +4,7 @@ public class TypeTestBase
 {
     protected T CreateDirective<T>(T directiveType)
         where T : DirectiveType
-        => CreateDirective(directiveType, b => { });
+        => CreateDirective(directiveType, _ => { });
 
     protected T CreateDirective<T>(T directiveType,
         Action<ISchemaBuilder> configure)
@@ -27,7 +27,7 @@ public class TypeTestBase
 
     protected static T CreateType<T>(T type)
         where T : ITypeDefinition
-        => CreateType(type, b => { });
+        => CreateType(type, _ => { });
 
     protected static T CreateType<T>(T type,
         Action<ISchemaBuilder> configure)

@@ -1,11 +1,11 @@
 {
   "errors": [
     {
-      "message": "Unexpected token: Name.",
+      "message": "Unexpected token: 'Name'.",
       "locations": [
         {
-          "line": 2,
-          "column": 17
+          "line": 1,
+          "column": 5
         }
       ],
       "extensions": {

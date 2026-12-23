@@ -9,7 +9,7 @@ Fusion makes these dependencies **declarative and validated at build time**. Whe
 
 This shifts cross-service data dependencies from hidden runtime failures to visible, validated build-time contracts.
 
-This chapter covers the directives and attributes that make this work: `@require` for declaring data requirements and `@provides` for declaring fields that a subgraph can resolve locally alongside an entity reference. You will learn the full range of patterns and the syntax behind each directive.
+This chapter covers the directives and attributes that make this work: `@require` for declaring data requirements, `@context` for providing values to the fields below a type, and `@provides` for declaring fields that a subgraph can resolve locally alongside an entity reference. You will learn the full range of patterns and the syntax behind each directive.
 
 # Declaring Data Dependencies
 
@@ -256,6 +256,112 @@ type Product {
 
 The path `seller.addresses[countryCode]` means: navigate to `seller.addresses` (a list), then select `countryCode` from each element. If the seller has three addresses with country codes `"US"`, `"DE"`, and `"US"`, the resolver receives `#!json ["US", "DE", "US"]` as the `countryCodes` argument.
 
+# Reading Values from a Context
+
+Use a context when a resolver needs a value from a type above it in the query, and not from the entity that the field belongs to. For example, the amount of a transaction is converted to the currency of the user whose transactions are queried.
+
+A context has two parts:
+
+1. **Create the context.** Annotate the type that has the value with `@context` and give the context a name.
+2. **Read from the context.** Use a path that starts with `$` and the context name in `@require`.
+
+## Creating a Context
+
+**GraphQL schema**
+
+```graphql
+type User @key(fields: "id") @context(name: "userContext") {
+  id: ID!
+  userCurrency: Currency!
+  transactions: [Transaction!]!
+}
+
+type Currency {
+  isoCode: String!
+}
+```
+
+Every `User` in a query now provides `userContext` to the fields below it. The name starts with an ASCII letter and contains only ASCII letters and digits.
+
+**C# type**
+
+```csharp
+[Context("userContext")]
+public sealed class User
+{
+    public required string Id { get; init; }
+
+    public required Currency UserCurrency { get; init; }
+
+    public required List<Transaction> Transactions { get; init; }
+}
+```
+
+With a type descriptor, call `Context`:
+
+```csharp
+public sealed class UserType : ObjectType<User>
+{
+    protected override void Configure(IObjectTypeDescriptor<User> descriptor)
+    {
+        descriptor.Context("userContext");
+    }
+}
+```
+
+You can also put `@context` on an interface or a union. Every object type that implements the interface or belongs to the union then provides the context. A type can provide more than one context.
+
+## Reading from the Context
+
+**GraphQL schema**
+
+```graphql
+type Transaction @key(fields: "id") {
+  id: ID!
+  amount(
+    currency: String! @require(field: "$userContext.userCurrency.isoCode")
+  ): Int!
+}
+
+type Query {
+  me: User
+  transactionById(id: ID!): Transaction @lookup @internal
+}
+```
+
+**C# resolver**
+
+```csharp
+[ObjectType<Transaction>]
+public static partial class TransactionNode
+{
+    public static int GetAmount(
+        [Parent] Transaction transaction,
+        [Require("$userContext.userCurrency.isoCode")] string currency)
+        => CurrencyConverter.Convert(transaction.Amount, currency);
+}
+```
+
+**Client query**
+
+```graphql
+query {
+  me {
+    transactions {
+      amount
+    }
+  }
+}
+```
+
+The gateway reads `userCurrency.isoCode` from the `User` that `me` returns and passes it as the `currency` argument. Clients do not see the argument.
+
+- The type that provides the context and the field that reads it must be declared in the same source schema. The fields on the path can be served by any source schema.
+- If several values above the field provide the same context, the nearest one is used.
+- Every query path to the field must pass through a value that provides the context, unless another source schema can resolve the field without it. Otherwise composition fails with `UNSATISFIABLE_QUERY_PATH`. This is why the `transactionById` lookup is `@internal`.
+
+For typed paths, alternatives and paths inside selections, see [When to Use Which Syntax](#when-to-use-which-syntax). For all rules, see [`@context`](./directives-reference.md#context).
+
 # Declaring Contextually Available Fields
 
 Use `@provides` on a field that returns an entity to tell the gateway that certain subfields of that entity are available when resolved through this specific field. The subgraph does not own those fields globally, but it can provide them in this context.
@@ -377,7 +483,7 @@ countryCodes: [String!]! @require(field: "seller.addresses[countryCode]")
 dims: [ProductDimensionInput!]! @require(field: "dimensions[{ weight, height }]")
 ```
 
-**Context path.** Use when the value comes from a type above the field that declares it with [`@context`](./directives-reference.md#context). A context path starts with `$` and the context name, followed by a path of fields on the type that provides the context.
+**Context path.** Use when the value comes from a type above the field that declares it with [`@context`](#reading-values-from-a-context). A context path starts with `$` and the context name, followed by a path of fields on the type that provides the context.
 
 ```graphql
 currency: String! @require(field: "$userContext.userCurrency.isoCode")

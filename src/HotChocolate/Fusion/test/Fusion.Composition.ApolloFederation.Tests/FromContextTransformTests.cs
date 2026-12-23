@@ -132,6 +132,173 @@ public sealed class FromContextTransformTests
     }
 
     [Fact]
+    public void Transform_Should_RewriteToRequirePath_When_ContextImportsAreRenamed()
+    {
+        // arrange
+        const string federationSdl =
+            """
+            schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.8"
+                import: [
+                  "@key"
+                  { name: "@context", as: "@ctx" }
+                  { name: "@fromContext", as: "@fromCtx" }
+                  { name: "ContextFieldValue", as: "CtxValue" }
+                ]
+              ) {
+              query: Query
+            }
+
+            type Query {
+              user: User
+              node: Node
+              product: Product
+            }
+
+            type User @ctx(name: "userContext") {
+              id: ID!
+              userCurrency: Currency!
+            }
+
+            interface Node @ctx(name: "nodeContext") {
+              id: ID!
+            }
+
+            union Entity @ctx(name: "entityContext") = User
+
+            type Currency {
+              isoCode: String!
+            }
+
+            type Product {
+              id: ID!
+              price(currency: String @fromCtx(field: "$userContext { userCurrency { isoCode } }")): Float
+            }
+
+            scalar FieldSet
+            scalar CtxValue
+
+            directive @key(fields: FieldSet! resolvable: Boolean = true) repeatable on OBJECT | INTERFACE
+            directive @ctx(name: String!) repeatable on INTERFACE | OBJECT | UNION
+            directive @fromCtx(field: CtxValue) on ARGUMENT_DEFINITION
+            directive @link(url: String! import: [String!]) repeatable on SCHEMA
+            """;
+
+        // act
+        var result = FederationSchemaTransformer.Transform(federationSdl);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Snapshot.Create()
+            .Add(federationSdl, "Apollo Federation SDL", "graphql")
+            .Add(result.Value, "Transformed SDL", "graphql")
+            .MatchMarkdownSnapshot();
+    }
+
+    [Fact]
+    public void Transform_Should_RewriteToRequirePath_When_ContextNamesAreNamespaced()
+    {
+        // arrange
+        const string federationSdl =
+            """
+            schema
+              @link(url: "https://specs.apollo.dev/federation/v2.8", as: "fed") {
+              query: Query
+            }
+
+            type Query {
+              user: User
+              product: Product
+            }
+
+            type User @fed__context(name: "userContext") {
+              id: ID!
+              userCurrency: Currency!
+            }
+
+            type Currency {
+              isoCode: String!
+            }
+
+            type Product {
+              id: ID!
+              price(currency: String @fed__fromContext(field: "$userContext { userCurrency { isoCode } }")): Float
+            }
+
+            scalar fed__ContextFieldValue
+
+            directive @fed__context(name: String!) repeatable on INTERFACE | OBJECT | UNION
+            directive @fed__fromContext(field: fed__ContextFieldValue) on ARGUMENT_DEFINITION
+            directive @link(url: String! import: [String!] as: String) repeatable on SCHEMA
+            """;
+
+        // act
+        var result = FederationSchemaTransformer.Transform(federationSdl);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Snapshot.Create()
+            .Add(federationSdl, "Apollo Federation SDL", "graphql")
+            .Add(result.Value, "Transformed SDL", "graphql")
+            .MatchMarkdownSnapshot();
+    }
+
+    [Fact]
+    public void Transform_Should_ResolveByImportedName_When_RenamesSwapTheContextDirectives()
+    {
+        // arrange
+        const string federationSdl =
+            """
+            schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.8"
+                import: [
+                  { name: "@context", as: "@fromContext" }
+                  { name: "@fromContext", as: "@context" }
+                ]
+              ) {
+              query: Query
+            }
+
+            type Query {
+              user: User
+              product: Product
+            }
+
+            type User @fromContext(name: "userContext") {
+              id: ID!
+              userCurrency: Currency!
+            }
+
+            type Currency {
+              isoCode: String!
+            }
+
+            type Product {
+              id: ID!
+              price(currency: String @context(field: "$userContext { userCurrency { isoCode } }")): Float
+            }
+
+            scalar ContextFieldValue
+
+            directive @fromContext(name: String!) repeatable on INTERFACE | OBJECT | UNION
+            directive @context(field: ContextFieldValue) on ARGUMENT_DEFINITION
+            directive @link(url: String! import: [String!]) repeatable on SCHEMA
+            """;
+
+        // act
+        var result = FederationSchemaTransformer.Transform(federationSdl);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Snapshot.Create()
+            .Add(federationSdl, "Apollo Federation SDL", "graphql")
+            .Add(result.Value, "Transformed SDL", "graphql")
+            .MatchMarkdownSnapshot();
+    }
+
+    [Fact]
     public void Transform_Should_KeepFieldArgument_When_ContextFieldHasArgument()
     {
         // arrange
@@ -320,6 +487,45 @@ public sealed class FromContextTransformTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.FederationFromContextInvalid, entry.Code);
         Assert.Equal("FEDERATION_FROM_CONTEXT_INVALID", entry.Code);
+        Assert.Equal(
+            "The @fromContext directive on argument 'Query.price(currency:)' in schema "
+            + "'products' has an invalid 'field' value.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_LogFromContextInvalid_When_RenamedFromContextIsInvalid()
+    {
+        // arrange
+        var schema = SchemaParser.Parse(
+            """
+            schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.8"
+                import: [{ name: "@fromContext", as: "@fromCtx" }]
+              ) {
+              query: Query
+            }
+
+            type Query {
+              price(currency: String @fromCtx(field: "$userContext { a b }")): Float
+            }
+
+            scalar ContextFieldValue
+
+            directive @fromCtx(field: ContextFieldValue) on ARGUMENT_DEFINITION
+            directive @link(url: String! import: [String!]) repeatable on SCHEMA
+            """);
+        schema.Name = "products";
+        var log = new CompositionLog();
+
+        // act
+        var isValid = FederationSchemaAnalyzer.Validate(schema, log);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.FederationFromContextInvalid, entry.Code);
         Assert.Equal(
             "The @fromContext directive on argument 'Query.price(currency:)' in schema "
             + "'products' has an invalid 'field' value.",

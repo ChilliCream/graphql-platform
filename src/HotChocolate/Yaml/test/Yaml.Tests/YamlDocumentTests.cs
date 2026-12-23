@@ -1,6 +1,6 @@
 namespace HotChocolate.Text.Yaml;
 
-public class YamlDocumentTests
+public sealed class YamlDocumentTests
 {
     [Fact]
     public void Parse_Should_ReadSiblingCollections_When_AtMaximumDepth()

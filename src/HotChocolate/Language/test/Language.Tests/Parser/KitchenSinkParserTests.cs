@@ -3,7 +3,7 @@ using static CookieCrumble.Formatters.SnapshotValueFormatters;
 
 namespace HotChocolate.Language;
 
-public class KitchenSinkParserTests
+public sealed class KitchenSinkParserTests
 {
     [Fact]
     public void ParseFacebookKitchenSinkSchema()

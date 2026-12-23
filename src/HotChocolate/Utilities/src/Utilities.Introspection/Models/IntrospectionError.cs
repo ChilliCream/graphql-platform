@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Utilities.Introspection;
 
-internal class IntrospectionError
+internal sealed class IntrospectionError
 {
     public string Message { get; set; }
 }

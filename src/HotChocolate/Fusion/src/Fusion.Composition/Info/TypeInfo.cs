@@ -3,4 +3,4 @@ using HotChocolate.Types.Mutable;
 
 namespace HotChocolate.Fusion.Info;
 
-internal record TypeInfo(ITypeDefinition Type, MutableSchemaDefinition Schema);
+internal sealed record TypeInfo(ITypeDefinition Type, MutableSchemaDefinition Schema);

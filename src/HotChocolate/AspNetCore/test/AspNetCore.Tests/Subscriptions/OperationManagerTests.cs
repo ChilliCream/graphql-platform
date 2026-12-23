@@ -8,7 +8,7 @@ using Moq;
 
 namespace HotChocolate.AspNetCore.Subscriptions;
 
-public class OperationManagerTests
+public sealed class OperationManagerTests
 {
     [Fact]
     public async Task Enqueue_On_Disposed_Manager()
@@ -75,7 +75,8 @@ public class OperationManagerTests
 
         // assert
         Assert.True(success);
-        Assert.Collection(registered, t => Assert.Equal("abc", t.Id));
+        var session = Assert.Single(registered);
+        Assert.Equal("abc", session.Id);
     }
 
     [Fact]
@@ -112,9 +113,11 @@ public class OperationManagerTests
 
         // assert
         Assert.True(success1);
-        Assert.Collection(registered1, t => Assert.Equal("abc", t.Id));
+        var session1 = Assert.Single(registered1);
+        Assert.Equal("abc", session1.Id);
         Assert.False(success2);
-        Assert.Collection(registered2, t => Assert.Equal("abc", t.Id));
+        var session2 = Assert.Single(registered2);
+        Assert.Equal("abc", session2.Id);
     }
 
     [Fact]
@@ -290,9 +293,8 @@ public class OperationManagerTests
 
         // assert
         Assert.False(session2.WasDisposed);
-        Assert.Collection(
-            registered,
-            t => Assert.Same(session2, t));
+        var registeredSession = Assert.Single(registered);
+        Assert.Same(session2, registeredSession);
     }
 
     [Fact]
@@ -358,7 +360,7 @@ public class OperationManagerTests
         public void Dispose() => WasDisposed = true;
     }
 
-    private class TestSocketSession : ISocketSession
+    private sealed class TestSocketSession : ISocketSession
     {
         public ISocketConnection Connection => throw new NotImplementedException();
 
@@ -372,7 +374,7 @@ public class OperationManagerTests
         }
     }
 
-    private class TestProtocolHandler : IProtocolHandler
+    private sealed class TestProtocolHandler : IProtocolHandler
     {
         public string Name => "Test";
 

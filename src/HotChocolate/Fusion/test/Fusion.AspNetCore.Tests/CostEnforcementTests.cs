@@ -17,7 +17,7 @@ namespace HotChocolate.Fusion;
 /// <summary>
 /// Tests cost enforcement before planning and cost-plan reuse for rejected requests.
 /// </summary>
-public class CostEnforcementTests : FusionTestBase
+public sealed class CostEnforcementTests : FusionTestBase
 {
     private const string OverCostSchema =
         """

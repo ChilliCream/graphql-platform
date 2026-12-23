@@ -2,7 +2,7 @@ using HotChocolate.Data.Filters;
 
 namespace HotChocolate.Data;
 
-internal class RavenListFilterInputType<T>
+internal sealed class RavenListFilterInputType<T>
     : ListFilterInputType<T>
     where T : FilterInputType
 {

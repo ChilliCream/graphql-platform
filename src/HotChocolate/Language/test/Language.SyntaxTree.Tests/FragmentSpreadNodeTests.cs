@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class FragmentSpreadNodeTests
+public sealed class FragmentSpreadNodeTests
 {
     [Fact]
     public void Equals_With_Same_Location()

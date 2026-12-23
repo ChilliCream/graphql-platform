@@ -190,19 +190,19 @@ export function makeTraceSamples(seed = 1, n = 90): TraceSample[] {
 
 export function makeLatencyDistribution(
   seed = 1,
-  nbins = 48,
+  binCount = 48,
 ): LatencyDistribution {
   const r = mulberry32((seed ^ 0x85ebca6b) >>> 0);
   const min = 1;
   const max = 10000;
-  const lmin = Math.log10(min);
-  const lmax = Math.log10(max);
+  const logMin = Math.log10(min);
+  const logMax = Math.log10(max);
   const peakLog = Math.log10(18);
   const bins: LatencyDistribution["bins"] = [];
   let total = 0;
-  for (let i = 0; i < nbins; i++) {
-    const l0 = lmin + ((lmax - lmin) * i) / nbins;
-    const l1 = lmin + ((lmax - lmin) * (i + 1)) / nbins;
+  for (let i = 0; i < binCount; i++) {
+    const l0 = logMin + ((logMax - logMin) * i) / binCount;
+    const l1 = logMin + ((logMax - logMin) * (i + 1)) / binCount;
     const center = Math.pow(10, (l0 + l1) / 2);
     const g = Math.exp(-Math.pow((Math.log10(center) - peakLog) / 0.34, 2) / 2);
     let count = g * 2600;

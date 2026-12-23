@@ -109,10 +109,7 @@ internal static partial class AgentWorkspaceArchive
                 bufferSize: 81920,
                 useAsync: true))
             {
-                // ZipArchive implements IAsyncDisposable only on .NET 10 and later.
-#pragma warning disable RCS1261
-                using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
-#pragma warning restore RCS1261
+                await using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
 
                 var manifestEntry = archive.CreateEntry(ManifestEntryName, CompressionLevel.Optimal);
 

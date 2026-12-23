@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class IdDescriptorTests
+public sealed class IdDescriptorTests
 {
     [Fact]
     public async Task Id_On_Arguments()
@@ -23,11 +23,13 @@ public class IdDescriptorTests
                 .ExecuteRequestAsync(
                     OperationRequestBuilder.New()
                         .SetDocument(
-                            @"query foo ($intId: ID! $stringId: ID! $guidId: ID!) {
-                                    intId(id: $intId)
-                                    stringId(id: $stringId)
-                                    guidId(id: $guidId)
-                                }")
+                            """
+                            query foo ($intId: ID! $stringId: ID! $guidId: ID!) {
+                                intId(id: $intId)
+                                stringId(id: $stringId)
+                                guidId(id: $guidId)
+                            }
+                            """)
                         .SetVariableValues(
                             new Dictionary<string, object?>
                             {

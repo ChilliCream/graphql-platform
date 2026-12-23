@@ -14,7 +14,7 @@ public sealed class ExceptionMiddlewareTests
             .AddGraphQL()
             .AddQueryType(d => d.Field("foo").Resolve("bar"))
             .UseExceptions()
-            .UseRequest(_ => context => throw new InvalidOperationException("Unexpected."))
+            .UseRequest(_ => _ => throw new InvalidOperationException("Unexpected."))
             .Services
             .BuildServiceProvider()
             .GetRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -38,7 +38,7 @@ public sealed class ExceptionMiddlewareTests
             .AddGraphQL()
             .AddQueryType(d => d.Field("foo").Resolve("bar"))
             .UseExceptions()
-            .UseRequest(_ => context => throw new OperationCanceledException())
+            .UseRequest(_ => _ => throw new OperationCanceledException())
             .Services
             .BuildServiceProvider()
             .GetRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);

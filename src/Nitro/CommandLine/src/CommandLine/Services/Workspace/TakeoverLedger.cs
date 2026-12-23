@@ -23,7 +23,7 @@ internal sealed class TakeoverLedger(
         CancellationToken cancellationToken)
     {
         var workspaceDirectory = FindWorkspaceDirectory()
-            ?? throw new ExitException("No agent workspace found. Run `nitro agent init` first.");
+            ?? throw new ExitException("No agent workspace found. Run 'nitro agent init' first.");
         var createdAt = timeProvider.GetUtcNow();
 
         await using var connection = await database.ConnectAsync(workspaceDirectory, cancellationToken);
@@ -89,7 +89,7 @@ internal sealed class TakeoverLedger(
         CancellationToken cancellationToken)
     {
         var workspaceDirectory = FindWorkspaceDirectory()
-            ?? throw new ExitException("No agent workspace found. Run `nitro agent init` first.");
+            ?? throw new ExitException("No agent workspace found. Run 'nitro agent init' first.");
 
         await using var connection = await database.ConnectAsync(workspaceDirectory, cancellationToken);
 

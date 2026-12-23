@@ -12,7 +12,7 @@ using static HotChocolate.Fusion.Policies.PolicyTestHelper;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class PolicyPlanningTests : FusionTestBase
+public sealed class PolicyPlanningTests : FusionTestBase
 {
     private const string Directives =
         """
@@ -1535,6 +1535,36 @@ public class PolicyPlanningTests : FusionTestBase
               ]
             }
             """);
+    }
+
+    [Fact]
+    public void CreatePlan_Should_SkipVariableNames_When_ObjectValueOfScalarArgumentUsesThem()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            $$"""
+            type Query {
+              product: Product
+            }
+
+            type Product {
+              name: String! @authenticated
+              label(options: JSON): String!
+            }
+
+            scalar JSON
+
+            {{Directives}}
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            "{ product { name label(options: { prefix: $__fusion_policy_1 }) } }");
+
+        // assert
+        var variable = Assert.Single(plan.Policies.Variables);
+        Assert.Equal("__fusion_policy_2", variable.Name);
     }
 
     [Fact]

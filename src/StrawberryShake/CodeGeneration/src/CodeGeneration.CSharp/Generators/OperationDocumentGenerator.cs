@@ -78,28 +78,18 @@ public class OperationDocumentGenerator : ClassBaseGenerator<OperationDescriptor
             .AddProperty("Hash")
             .SetType(TypeNames.DocumentHash)
             .SetValue(
-                $"new {TypeNames.DocumentHash}("
-                + $@"""{descriptor.HashAlgorithm}"", "
-                + $@"""{descriptor.HashValue}"")");
+                $"""new {TypeNames.DocumentHash}("{descriptor.HashAlgorithm}", "{descriptor.HashValue}")""");
 
         classBuilder
             .AddMethod("ToString")
             .SetPublic()
             .SetOverride()
             .SetReturnType(TypeNames.String)
-            .AddCode("#if NETCOREAPP3_1_OR_GREATER")
             .AddCode(MethodCallBuilder
                 .New()
                 .SetReturn()
                 .SetMethodName(TypeNames.EncodingUtf8, nameof(Encoding.UTF8.GetString))
-                .AddArgument("Body"))
-            .AddCode("#else")
-            .AddCode(MethodCallBuilder
-                .New()
-                .SetReturn()
-                .SetMethodName(TypeNames.EncodingUtf8, nameof(Encoding.UTF8.GetString))
-                .AddArgument("Body.ToArray()"))
-            .AddCode("#endif");
+                .AddArgument("Body"));
 
         classBuilder.Build(writer);
     }

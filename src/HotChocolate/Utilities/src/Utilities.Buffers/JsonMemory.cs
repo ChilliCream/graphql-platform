@@ -1,5 +1,5 @@
 using System.Buffers;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Runtime.InteropServices;
 #endif
 using static HotChocolate.Buffers.JsonMemoryEventSource;
@@ -46,7 +46,7 @@ internal static class JsonMemory
 
     public static void Reconfigure(Func<FixedSizeArrayPool> factory)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(factory);
 #else
         if (factory is null)
@@ -90,7 +90,7 @@ internal static class JsonMemory
 
     public static void Return(JsonMemoryKind kind, byte[][] chunks, int usedChunks)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(chunks);
 #else
         if (chunks is null)
@@ -109,7 +109,7 @@ internal static class JsonMemory
 
     public static void Return(JsonMemoryKind kind, List<byte[]> chunks)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(chunks);
 
         foreach (var chunk in CollectionsMarshal.AsSpan(chunks))

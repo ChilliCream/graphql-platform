@@ -129,7 +129,7 @@ if (result.IsCancellable)
 | `ScheduledTime` | `DateTimeOffset` | The time at which the message is scheduled for delivery.                                  |
 | `IsCancellable` | `bool`           | `true` when the scheduling infrastructure supports cancellation and a token was assigned. |
 
-The scheduling middleware is always part of the dispatch pipeline. When you set a `ScheduledTime`, it resolves a scheduled message store for the current transport, the transport's own store first (for example the PostgreSQL, InMemory, or Azure Service Bus native store), then the `UsePostgresScheduling()` fallback store if one is registered. `IsCancellable` is `true` whenever a store was found and persisted the message. If no store is available for the transport, scheduling does not silently fall back to native delivery, it throws `NotSupportedException`.
+The scheduling middleware is always part of the dispatch pipeline. For `IMessageBus` calls with a `ScheduledTime`, it resolves a scheduled message store for the current transport, the transport's own store first (for example the PostgreSQL, InMemory, or Azure Service Bus native store), then the `UsePostgresScheduling()` fallback store if one is registered. `IsCancellable` is `true` whenever a store was found and persisted the message. If no store is available for the transport, scheduling does not silently fall back to native delivery, it throws `NotSupportedException`.
 
 ## Real-world example: cancellable reminder
 
@@ -224,6 +224,59 @@ dotnet ef migrations add AddScheduledMessages
 dotnet ef database update
 ```
 
+# Schedule with SaveChanges
+
+Set `ScheduledTime` on the options passed to `dbContext.Outbox(bus).PublishAsync` or `SendAsync`. The DbContext's next `SaveChanges` writes the message in the same transaction as your entity changes.
+
+With the PostgreSQL transport, the standard outbox and transport registrations support scheduling:
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .AddEntityFramework<AppDbContext>(p => p.UsePostgresOutbox())
+    .AddPostgres(connectionString);
+```
+
+The context only needs the outbox entity mapping:
+
+```csharp
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.AddPostgresOutbox();
+}
+```
+
+Create an outbox with the caller's bus and publish with a scheduled time before saving:
+
+```csharp
+using Mocha.EntityFrameworkCore;
+
+dbContext.Orders.Add(order);
+DbContextOutbox outbox = dbContext.Outbox(bus);
+
+await outbox.PublishAsync(
+    new PaymentReminderEvent { OrderId = order.Id },
+    new PublishOptions
+    {
+        ScheduledTime = DateTimeOffset.UtcNow.AddHours(24)
+    },
+    cancellationToken);
+
+await dbContext.SaveChangesAsync(cancellationToken);
+```
+
+Use `dbContext.Outbox(bus).SendAsync` with `SendOptions.ScheduledTime` for a directed message. These methods do not return a scheduling token and cannot be used with `CancelScheduledMessageAsync`.
+
+After the transaction commits, the outbox processor submits the stored envelope to the transport's scheduling store, or to the configured fallback if the transport has no native store. A message that is already due by then is sent directly. The outbox entry is deleted after a successful handoff; the scheduler handles delivery at the scheduled time. Application dispatch middleware does not run again during handoff or delivery.
+
+The scheduled message store of the InMemory transport is not durable: a message that was handed to it is lost when the process stops before the scheduled time.
+
+If the outbox entry is not deleted after a successful handoff, for example because the host stops in between, the outbox processor hands the message over again, and it is delivered twice with the same message ID. Make handlers safe to run more than once for the same message, or configure the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox).
+
+`AddPostgres()` registers native scheduling. For RabbitMQ, configure the [Postgres fallback](#set-up-store-based-scheduling-for-rabbitmq). If no scheduling store is available for the destination transport, publication throws before staging the message.
+
+The same `dbContext.Outbox(bus)` call supports scoped contexts and contexts created through regular or pooled factories. See [Publish with SaveChanges](./reliability.md#publish-with-savechanges) for retry and transaction behavior.
+
 # Transport scheduling behavior
 
 The PostgreSQL, InMemory, and Azure Service Bus transports each have a scheduling store of their own. RabbitMQ needs the `UsePostgresScheduling()` fallback; without it, a scheduled dispatch on RabbitMQ throws `NotSupportedException`.
@@ -258,6 +311,8 @@ The Postgres fallback uses row-level locks to prevent multiple workers from proc
 When both the transactional outbox and scheduling are configured, messages with a `ScheduledTime` are stored in the scheduled message store and never reach the outbox. See [Reliability](./reliability.md) for outbox configuration.
 
 Dispatch middleware runs once per scheduled message, when the message is written to the scheduled message store. The background workers send the stored envelope directly to the transport and do not run dispatch middleware again.
+
+Messages published or sent through `dbContext.Outbox(bus)` with a `ScheduledTime` are written to the outbox table of that context by its next save and handed to the scheduler after commit. See [Schedule with SaveChanges](#schedule-with-savechanges).
 
 # Schedule messages in sagas
 
@@ -314,7 +369,7 @@ Check that the background worker is running. Look for `Scheduler sleeping until 
 Messages scheduled for a time in the past are dispatched immediately. Verify that your `ScheduledTime` is in the future.
 
 **"The message will be retried" warnings in logs.**
-The Postgres-backed dispatcher logs at `Warning` level when it cannot read or route a scheduled message, and leaves the row in place for a later attempt by this or another instance. The log message names the cause: `Could not deserialize message body` means the stored envelope could not be parsed, `Could not resolve the message type` means the message type is not registered in the dispatching instance (for example after it was renamed or removed, or before a rolling deployment has reached every instance), and `Could not resolve a dispatch endpoint for the destination` means no transport in the dispatching instance can deliver to the stored destination address. The message is retried every 10 seconds. On every 10th attempt the dispatcher logs `failed on attempt ... The message is retried.` at `Critical` level.
+The Postgres-backed dispatcher logs at `Warning` level when it cannot read or route a scheduled message, and leaves the row in place for a later attempt by this or another instance. The log message names the cause: `Could not deserialize message body` means the stored envelope could not be parsed, and `Could not resolve a dispatch endpoint for the destination` means no transport in the dispatching instance can deliver to the stored destination address. A message whose type is not registered in the dispatching instance is delivered. The message is retried every 10 seconds. On every 10th attempt the dispatcher logs `failed on attempt ... The message is retried.` at `Critical` level.
 
 **Scheduled messages fail repeatedly (Postgres-backed scheduling).**
 The Postgres-backed dispatcher records each failure in the `last_error` column and retries every 10 seconds until the transport accepts the message. Query the `scheduled_messages` table and inspect the `last_error` column for diagnostics:
