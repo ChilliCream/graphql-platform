@@ -46,7 +46,7 @@ internal sealed class KafkaStreamDescriptor : IKafkaStreamDescriptor
     {
         ArgumentNullException.ThrowIfNull(configure);
 
-        configure(new StreamFailureDescriptor());
+        configure(new StreamFailureDescriptor(_configuration));
         return this;
     }
 

@@ -99,7 +99,7 @@ internal static class KafkaMessageEnvelopeFormatter
             => FormatValue(MessageHeaders.Transport.EnclosedMessageTypes.Key, types);
     }
 
-    private static void AddText(this KafkaHeaders headers, string key, string? value)
+    internal static void AddText(this KafkaHeaders headers, string key, string? value)
     {
         if (value is not null)
         {

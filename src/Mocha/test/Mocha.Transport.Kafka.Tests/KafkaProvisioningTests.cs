@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using CookieCrumble;
 using Mocha.Transport.Kafka.Tests.Helpers;
@@ -113,6 +115,82 @@ public sealed class KafkaProvisioningTests(KafkaFixture kafka)
 
         // assert
         Assert.Equal(declare, kafka.GetPartitionCount(topic) is not null);
+    }
+
+    [Fact]
+    public async Task StartAsync_Should_CreateTheTopic_When_TheFirstMetadataAnswersNameNoController()
+    {
+        // arrange
+        var topic = KafkaFixture.CreateTopicName();
+        await using var proxy = new BrokerProxy(kafka.BootstrapServers, group: topic)
+        {
+            ControllerHiddenFor = TimeSpan.FromSeconds(5)
+        };
+        var watch = Stopwatch.StartNew();
+
+        // act
+        await using var bus = await TestBus.StartAsync(
+            proxy.BootstrapServers,
+            transport => transport.DeclareTopic(topic));
+        watch.Stop();
+
+        // assert
+        Assert.True(proxy.HiddenControllers > 0);
+        Assert.Equal(1, kafka.GetPartitionCount(topic));
+        // One request that waits out its time takes 60 seconds.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"The start took {watch.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task StartAsync_Should_CreateTheMissingTopic_When_EveryCreationReachesTheBrokerLate()
+    {
+        // arrange
+        var existing = KafkaFixture.CreateTopicName("existing");
+        var missing = KafkaFixture.CreateTopicName("missing");
+        await kafka.CreateTopicAsync(existing, partitions: 2);
+        await using var proxy = new BrokerProxy(kafka.BootstrapServers, group: missing)
+        {
+            // The first request has given up by then, so its repeat finds both topics.
+            CreationHeldFor = TimeSpan.FromSeconds(3)
+        };
+
+        // act
+        await using var bus = await TestBus.StartAsync(
+            proxy.BootstrapServers,
+            transport =>
+            {
+                transport.ConfigureProducer(c => c.SocketTimeoutMs = 20_000);
+                transport.DeclareTopic(existing);
+                transport.DeclareTopic(missing);
+            });
+
+        // assert
+        Assert.True(proxy.Creations > 1);
+        Assert.Equal(2, kafka.GetPartitionCount(existing));
+        Assert.Equal(1, kafka.GetPartitionCount(missing));
+    }
+
+    [Fact]
+    public async Task StartAsync_Should_GiveUpAfterTheSocketTimeout_When_TheBrokerIsUnreachable()
+    {
+        // arrange
+        var watch = Stopwatch.StartNew();
+
+        // act
+        var exception = await Assert.ThrowsAsync<KafkaException>(
+            () => TestBus.StartAsync(
+                "localhost:1",
+                transport =>
+                {
+                    transport.ConfigureProducer(c => c.SocketTimeoutMs = 10_000);
+                    transport.DeclareTopic("unreachable");
+                }));
+        watch.Stop();
+
+        // assert
+        Assert.Equal("Failed while waiting for controller: Local: Timed out", exception.Message);
+        // The requests share the time. With the full time for each, they take 24 seconds.
+        Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(9.5), TimeSpan.FromSeconds(20));
     }
 
     [Fact]

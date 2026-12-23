@@ -30,7 +30,11 @@ public sealed class KafkaFixture : IAsyncLifetime
 
     public IAdminClient Admin => _admin.Value;
 
-    public async ValueTask InitializeAsync() => await _resource.InitializeAsync();
+    public async ValueTask InitializeAsync()
+    {
+        await _resource.InitializeAsync();
+        await WaitUntilTopicsAreCreatedAsync(Admin);
+    }
 
     /// <summary>
     /// Freezes the broker, which then answers nothing. Only for a broker of a test's own.
@@ -43,15 +47,25 @@ public sealed class KafkaFixture : IAsyncLifetime
     public async Task UnpauseAsync()
     {
         await _resource.UnpauseAsync();
+        await WaitUntilTopicsAreCreatedAsync(Admin);
+    }
 
+    /// <summary>
+    /// Waits until a broker creates topics, which takes a while after it has started or woken up.
+    /// </summary>
+    public static async Task WaitUntilTopicsAreCreatedAsync(IAdminClient admin)
+    {
+        // A request can wait out its whole time although the broker is ready by then.
+        var options = new CreateTopicsOptions { RequestTimeout = TimeSpan.FromSeconds(5) };
         using var timeout = new CancellationTokenSource(s_timeout);
 
         while (true)
         {
             try
             {
-                await Admin.CreateTopicsAsync(
-                    [new TopicSpecification { Name = CreateTopicName("probe"), NumPartitions = 1 }]);
+                await admin.CreateTopicsAsync(
+                    [new TopicSpecification { Name = CreateTopicName("probe"), NumPartitions = 1 }],
+                    options);
                 return;
             }
             catch (KafkaException) when (!timeout.IsCancellationRequested)

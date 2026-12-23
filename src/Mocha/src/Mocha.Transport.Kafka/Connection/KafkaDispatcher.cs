@@ -12,8 +12,11 @@ internal sealed class KafkaDispatcher : IAsyncDisposable
 {
     private static readonly TimeSpan s_firstPause = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_longestPause = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_firstRequestTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan s_topicExistsTimeout = TimeSpan.FromSeconds(10);
 
     private readonly ProducerConfig _config;
+    private readonly TimeSpan _createTopicsTimeout;
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
     private readonly CancellationTokenSource _disposal = new();
@@ -26,6 +29,8 @@ internal sealed class KafkaDispatcher : IAsyncDisposable
     public KafkaDispatcher(ProducerConfig config, ILogger logger, TimeProvider timeProvider)
     {
         _config = config;
+        // The time that the client gives a creation by default: 'socket.timeout.ms'.
+        _createTopicsTimeout = TimeSpan.FromMilliseconds(config.SocketTimeoutMs ?? 60_000);
         _logger = logger;
         _timeProvider = timeProvider;
         _disposed = _disposal.Token;
@@ -87,16 +92,58 @@ internal sealed class KafkaDispatcher : IAsyncDisposable
     /// <summary>
     /// Asks the broker to create topics and completes when it has answered.
     /// </summary>
-    public async Task CreateTopicsAsync(
+    public Task CreateTopicsAsync(
         IReadOnlyList<TopicSpecification> specifications,
         CancellationToken cancellationToken)
+        => RequestAsync(
+            (admin, timeout) => admin.CreateTopicsAsync(
+                specifications,
+                new CreateTopicsOptions { RequestTimeout = timeout }),
+            _createTopicsTimeout,
+            cancellationToken);
+
+    /// <summary>
+    /// Asks the broker whether a topic exists, which does not create it.
+    /// </summary>
+    /// <exception cref="DescribeTopicsException">The broker does not tell whether it exists.</exception>
+    /// <exception cref="KafkaException">The broker did not answer.</exception>
+    public async Task<bool> TopicExistsAsync(string topic, CancellationToken cancellationToken)
     {
+        try
+        {
+            await RequestAsync(
+                    (admin, timeout) => admin.DescribeTopicsAsync(
+                        TopicCollection.OfTopicNames([topic]),
+                        new DescribeTopicsOptions { RequestTimeout = timeout }),
+                    s_topicExistsTimeout,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return true;
+        }
+        catch (DescribeTopicsException ex)
+            when (ex.Results.TopicDescriptions[0].Error.Code == ErrorCode.UnknownTopicOrPart)
+        {
+            return false;
+        }
+    }
+
+    // The client asks for the controller and then waits for a change, so a request can use up its
+    // time although the brokers name a controller by then. A new request asks again.
+    private async Task RequestAsync(
+        Func<IAdminClient, TimeSpan, Task> send,
+        TimeSpan totalTimeout,
+        CancellationToken cancellationToken)
+    {
+        var remaining = totalTimeout;
+        var nextTimeout = s_firstRequestTimeout;
+
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var client = GetClient();
+            var timeout = nextTimeout < remaining ? nextTimeout : remaining;
 
-            if (!client.TryCreateTopics(specifications, out var creation))
+            if (!client.TryRequest(admin => send(admin, timeout), out var answer))
             {
                 continue;
             }
@@ -104,8 +151,19 @@ internal sealed class KafkaDispatcher : IAsyncDisposable
             try
             {
                 // The client never completes a request that is pending when it is disposed.
-                await creation.WaitAsync(client.Closed).WaitAsync(cancellationToken).ConfigureAwait(false);
+                await answer
+                    .WaitAsync(client.Closed)
+                    .ObserveFailure()
+                    .WaitAsync(cancellationToken)
+                    .ConfigureAwait(false);
                 return;
+            }
+            catch (KafkaException ex)
+                when (ex.Error.Code == ErrorCode.Local_TimedOut && timeout < remaining)
+            {
+                remaining -= timeout;
+                // Twice as long, for a broker that needs long to answer.
+                nextTimeout *= 2;
             }
             catch (OperationCanceledException) when (client.Closed.IsCancellationRequested)
             {

@@ -61,8 +61,20 @@
   <data name="ThrowHelper_BootstrapServersRequired" xml:space="preserve">
     <value>The Kafka transport '{0}' has no bootstrap servers. Call 'BootstrapServers'.</value>
   </data>
+  <data name="ThrowHelper_ConsumerFailedReason" xml:space="preserve">
+    <value>The consumer of '{0}' for the group '{1}' cannot work: '{2}'.</value>
+  </data>
   <data name="ThrowHelper_EnvelopeRequired" xml:space="preserve">
     <value>The dispatch context has no envelope.</value>
+  </data>
+  <data name="ThrowHelper_ErrorTopicMissing" xml:space="preserve">
+    <value>The stream '{0}' of the group '{1}' needs the error topic '{2}', which does not exist and is not provisioned.</value>
+  </data>
+  <data name="ThrowHelper_ErrorTopicUnusable" xml:space="preserve">
+    <value>The stream '{0}' of the group '{1}' needs the error topic '{2}', which cannot be used.</value>
+  </data>
+  <data name="ThrowHelper_InvalidErrorTopicName" xml:space="preserve">
+    <value>The stream '{0}' of the group '{1}' needs the error topic '{2}', which is not a valid Kafka topic name.</value>
   </data>
   <data name="ThrowHelper_InvalidTopicName" xml:space="preserve">
     <value>'{0}' is not a valid Kafka topic name. A name has 1 to 249 letters, digits, '.', '_' or '-', and is not '.' or '..'.</value>

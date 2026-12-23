@@ -37,10 +37,16 @@ public partial class MessageBusBuilder
         if (context.Transports.Length > 0
             && context.Transports.All(static t => !t.Routing.BindsHandlers))
         {
-            var consumer = unboundRoutes[0].Consumer!;
+            var route = unboundRoutes[0];
+            var consumer = route.Consumer!;
 
-            throw consumer is SagaConsumer
-                ? ThrowHelper.SagaNotSupportedOnStream(consumer.Name)
+            if (consumer is SagaConsumer)
+            {
+                throw ThrowHelper.SagaNotSupportedOnStream(consumer.Name);
+            }
+
+            throw route.Kind is InboundRouteKind.Send or InboundRouteKind.Request
+                ? ThrowHelper.RequestHandlerNeedsQueues(consumer.Name)
                 : ThrowHelper.HandlerNotBoundToStream(consumer.Name);
         }
 

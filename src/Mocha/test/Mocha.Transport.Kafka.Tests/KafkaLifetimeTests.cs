@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using Confluent.Kafka;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -210,6 +211,43 @@ public sealed class KafkaLifetimeTests(KafkaFixture kafka)
         Assert.False(client.Abandoned.IsCancellationRequested);
         var result = await delivery!.WaitAsync(s_timeout, TestToken);
         Assert.Equal(PersistenceStatus.Persisted, result.Status);
+    }
+
+    [Fact]
+    public async Task TopicExistsAsync_Should_LeaveNoUnobservedException_When_ItFailsAfterTheWaitEnded()
+    {
+        // arrange
+        var topic = KafkaFixture.CreateTopicName("abandoned");
+        var unobserved = false;
+        void Observe(object? sender, UnobservedTaskExceptionEventArgs args)
+            => unobserved |= args.Exception.InnerException!.Message.Contains(topic);
+        TaskScheduler.UnobservedTaskException += Observe;
+        await using var dispatcher = new KafkaDispatcher(
+            new ProducerConfig { BootstrapServers = kafka.BootstrapServers },
+            NullLogger.Instance,
+            TimeProvider.System);
+        await FailARequestThatWasGivenUpAsync(dispatcher, topic);
+
+        // act
+        await UnobservedExceptions.CollectAsync();
+        TaskScheduler.UnobservedTaskException -= Observe;
+
+        // assert
+        Assert.False(unobserved);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task FailARequestThatWasGivenUpAsync(KafkaDispatcher dispatcher, string topic)
+    {
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        Task givenUp = dispatcher.TopicExistsAsync(topic, waiting.Token);
+        await waiting.CancelAsync();
+
+        // The broker can be faster than the cancellation, so it is not certain how this ends.
+        await givenUp.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        // The broker has no such topic, and has answered the first request when it answers the second.
+        await dispatcher.TopicExistsAsync(topic, TestToken);
     }
 
     /// <summary>

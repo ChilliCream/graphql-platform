@@ -25,6 +25,14 @@ internal sealed class MessageBusHealthCheck(
             return unhealthy;
         }
 
+        // A request that nothing can answer, on a bus without a reply endpoint, would always fail.
+        if (options.Endpoint is null
+            && !runtime.Transports.IsEmpty
+            && runtime.Transports.All(static transport => transport.ReplyReceiveEndpoint is null))
+        {
+            return HealthCheckResult.Healthy("Message Bus is healthy.");
+        }
+
         // The registration timeout cancels the request. The request expires at the same time.
         var timeout = context.Registration.Timeout;
         var sendOptions = new SendOptions

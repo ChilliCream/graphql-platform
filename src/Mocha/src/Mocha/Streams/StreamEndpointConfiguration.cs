@@ -10,4 +10,9 @@ internal sealed class StreamEndpointConfiguration : ReceiveEndpointConfiguration
     public string Group { get; set; } = string.Empty;
 
     public StreamPosition? StartFrom { get; set; }
+
+    /// <summary>
+    /// Whether a record that still fails after its retries is dead-lettered instead of blocking.
+    /// </summary>
+    public bool DeadLettersOnFailure { get; set; }
 }

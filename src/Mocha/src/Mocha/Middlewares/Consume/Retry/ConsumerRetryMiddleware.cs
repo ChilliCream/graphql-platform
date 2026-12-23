@@ -45,8 +45,16 @@ internal sealed class ConsumerRetryMiddleware(
                         s.consumer.Name,
                         attempt,
                         delay),
-                onDiscard: static (s, exception)
-                    => s.logger.MessageDiscarded(exception, s.context.MessageId),
+                onDiscard: static (s, exception) =>
+                {
+                    // An earlier attempt can have run its handler and failed afterwards.
+                    if (s.context.Features.Get<StreamRecordFeature>() is { Run: { } run })
+                    {
+                        run.IsHandled = false;
+                    }
+
+                    s.logger.MessageDiscarded(exception, s.context.MessageId);
+                },
                 context.CancellationToken)
             .ConfigureAwait(false);
     }
