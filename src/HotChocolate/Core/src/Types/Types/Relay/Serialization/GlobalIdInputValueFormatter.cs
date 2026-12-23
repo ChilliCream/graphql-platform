@@ -1,9 +1,9 @@
 using System.Buffers;
-using HotChocolate.Execution.Relay;
+using HotChocolate.Utilities;
 
 namespace HotChocolate.Types.Relay;
 
-internal class GlobalIdInputValueFormatter(
+internal sealed class GlobalIdInputValueFormatter(
     INodeIdSerializerAccessor serializerAccessor,
     Type runtimeType,
     Type elementType,
@@ -147,15 +147,7 @@ internal class GlobalIdInputValueFormatter(
     {
         if (validateTypeName && !string.Equals(name, typeName, StringComparison.Ordinal))
         {
-            var error =
-                ErrorBuilder.New()
-                    .SetMessage(
-                        "The node id type name `{0}` does not match the expected type name `{1}`.",
-                        NodeIdErrorHelper.ShortenReportedValue(typeName),
-                        name)
-                    .Build();
-
-            throw new GraphQLException(error);
+            throw ThrowHelper.GlobalIdInputValueFormatter_TypeNameMismatch(typeName, name);
         }
     }
 }

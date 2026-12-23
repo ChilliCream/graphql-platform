@@ -16,7 +16,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// lack a root query, making it an invalid GraphQL schema.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-No-Queries">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-No-Queries">
 /// Specification
 /// </seealso>
 internal sealed class NoQueriesRule : IEventHandler<ObjectTypeEvent>

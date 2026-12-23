@@ -7,7 +7,7 @@ namespace Mocha.Transport.InMemory.Tests;
 /// Integration tests verifying receive endpoint lifecycle behavior:
 /// start, stop, disposal, and error resilience.
 /// </summary>
-public class InMemoryReceiveEndpointLifecycleTests
+public sealed class InMemoryReceiveEndpointLifecycleTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

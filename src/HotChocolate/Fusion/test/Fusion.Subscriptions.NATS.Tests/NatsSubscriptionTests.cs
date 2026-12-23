@@ -61,7 +61,17 @@ public sealed class NatsSubscriptionTests
 
         var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var events = CollectOneEventAsync(executor, cts.Token);
+        var events = CollectOneEventAsync(
+            executor,
+            """
+            subscription {
+              onBookChanged {
+                id
+                title
+              }
+            }
+            """,
+            cts.Token);
         await Task.Delay(500, cts.Token);
 
         // act
@@ -75,20 +85,95 @@ public sealed class NatsSubscriptionTests
         string.Join("\n---\n", results).MatchMarkdownSnapshot();
     }
 
+    [Fact]
+    public async Task Subscribe_Should_DeliverEvent_When_TopicTemplateEndsInWildcard()
+    {
+        // arrange
+        var subject = "fusion." + Guid.NewGuid().ToString("N");
+        var executor = await CreateGatewayAsync(subject + ".{$args.bookId}.>", broker: null);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var events = CollectOneEventAsync(
+            executor,
+            """
+            subscription {
+              onBookChanged(bookId: "1") {
+                id
+              }
+            }
+            """,
+            cts.Token);
+        await Task.Delay(500, cts.Token);
+
+        // act
+        await using var pubConn = new NatsConnection(
+            new NatsOpts { Url = _natsResource.NatsConnectionString });
+        await pubConn.PublishAsync(
+            subject + ".1.created",
+            """{"id":1}"""u8.ToArray(),
+            cancellationToken: cts.Token);
+
+        // assert
+        var results = await events;
+        Assert.Single(results).MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "onBookChanged": {
+                  "id": 1
+                }
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("nats")]
+    public async Task Subscribe_Should_Error_When_TopicArgumentValueIsWildcard(string? broker)
+    {
+        // arrange
+        var subject = "fusion." + Guid.NewGuid().ToString("N");
+        var executor = await CreateGatewayAsync(subject + ".{$args.bookId}", broker);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        // act
+        var results = await CollectOneEventAsync(
+            executor,
+            """
+            subscription {
+              onBookChanged(bookId: "*") {
+                id
+              }
+            }
+            """,
+            cts.Token);
+
+        // assert
+        Assert.Single(results).MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic.",
+                  "path": [
+                    "onBookChanged"
+                  ]
+                }
+              ],
+              "data": {
+                "onBookChanged": null
+              }
+            }
+            """);
+    }
+
     private static async Task<List<string>> CollectOneEventAsync(
         IRequestExecutor executor,
+        string document,
         CancellationToken cancellationToken)
     {
         var request = OperationRequestBuilder.New()
-            .SetDocument(
-                """
-                subscription {
-                  onBookChanged {
-                    id
-                    title
-                  }
-                }
-                """)
+            .SetDocument(document)
             .Build();
 
         var result = await executor.ExecuteAsync(request, cancellationToken);
@@ -105,6 +190,72 @@ public sealed class NatsSubscriptionTests
 
         await result.DisposeAsync();
         return events;
+    }
+
+    private static DocumentNode CreateArgumentTopicExecutionSchemaDocument(
+        string topic,
+        string? broker)
+    {
+        var brokerArgument = broker is null ? "" : $"broker: \"{broker}\"";
+
+        return Utf8GraphQLParser.Parse(
+            $$"""
+            schema {
+              query: Query
+              subscription: Subscription
+            }
+
+            type Query
+              @fusion__type(schema: EVENTS) {
+              field: String
+                @fusion__field(schema: EVENTS)
+            }
+
+            type Subscription
+              @fusion__type(schema: EVENTS) {
+              onBookChanged(bookId: String!): Book
+                @fusion__field(schema: EVENTS)
+                @fusion__eventStream(
+                  schema: EVENTS
+                  topics: ["{{topic}}"]
+                  {{brokerArgument}}
+                  message: "{ id }"
+                )
+            }
+
+            type Book
+              @fusion__type(schema: EVENTS) {
+              id: Int!
+                @fusion__field(schema: EVENTS)
+            }
+
+            enum fusion__Schema {
+              EVENTS
+            }
+
+            scalar fusion__FieldDefinition
+            scalar fusion__FieldSelectionMap
+            scalar fusion__FieldSelectionSet
+
+            directive @fusion__type(
+              schema: fusion__Schema!
+            ) repeatable on OBJECT | INTERFACE | UNION | ENUM | INPUT_OBJECT | SCALAR
+
+            directive @fusion__field(
+              schema: fusion__Schema!
+              sourceName: String
+              sourceType: String
+              provides: fusion__FieldSelectionSet
+              external: Boolean! = false
+            ) repeatable on FIELD_DEFINITION
+
+            directive @fusion__eventStream(
+              schema: fusion__Schema!
+              topics: [String!]
+              broker: String
+              message: fusion__FieldSelectionSet!
+            ) on FIELD_DEFINITION
+            """);
     }
 
     private static DocumentNode CreateExecutionSchemaDocument(string subject)
@@ -186,6 +337,33 @@ public sealed class NatsSubscriptionTests
               message: fusion__FieldSelectionSet!
             ) on FIELD_DEFINITION
             """);
+
+    private async Task<IRequestExecutor> CreateGatewayAsync(string topic, string? broker)
+    {
+        var services = new ServiceCollection();
+        services.AddHttpClient();
+        services.AddNatsEventStreamBroker(broker, o =>
+            o.Url = _natsResource.NatsConnectionString);
+
+        var clients = new Dictionary<string, TestSourceSchemaClient>
+        {
+            ["EVENTS"] = new("""{"data":{}}""", failOnExecute: true)
+        };
+
+        var builder = services
+            .AddGraphQLGateway()
+            .AddInMemoryConfiguration(CreateArgumentTopicExecutionSchemaDocument(topic, broker));
+
+        builder.Services.AddSingleton<ISourceSchemaClientFactory>(
+            new TestSourceSchemaClientFactory(clients));
+
+        FusionSetupUtilities.Configure(
+            builder,
+            setup => setup.ClientConfigurationModifiers.Add(
+                _ => new TestSourceSchemaClientConfiguration("EVENTS")));
+
+        return await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+    }
 
     private static string GetRootResponseName(SourceSchemaClientRequest request)
     {

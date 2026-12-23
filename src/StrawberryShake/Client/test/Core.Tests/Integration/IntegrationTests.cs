@@ -9,7 +9,7 @@ using StrawberryShake.Serialization;
 
 namespace StrawberryShake.Integration
 {
-    public class IntegrationTests
+    public sealed class IntegrationTests
     {
         [Fact(Skip = "MST FIX")]
         public async Task Foo()

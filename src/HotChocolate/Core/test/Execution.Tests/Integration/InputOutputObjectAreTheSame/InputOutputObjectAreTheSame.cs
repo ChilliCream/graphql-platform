@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution.Integration.InputOutputObjectAreTheSame;
 
-public class InputOutputObjectAreTheSame
+public sealed class InputOutputObjectAreTheSame
 {
     [Fact]
     public void CheckIfTypesAreRegisteredCorrectly()

@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// compatible with the corresponding arguments on fields from other source schemas where the field
 /// is defined (non-<c>@external</c>).
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-Argument-Default-Mismatch">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-Argument-Default-Mismatch">
 /// Specification
 /// </seealso>
 internal sealed class ExternalArgumentDefaultMismatchRule : IEventHandler<OutputFieldGroupEvent>

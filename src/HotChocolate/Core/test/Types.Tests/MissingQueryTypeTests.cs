@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class MissingQueryTypeTests
+public sealed class MissingQueryTypeTests
 {
     [Fact]
     public async Task Schema_Should_ExecuteMutationAndIntrospection_When_QueryTypeIsMissing()
@@ -316,7 +316,7 @@ public class MissingQueryTypeTests
         // assert
         Assert.Throws<SchemaException>(CreateSchema).Errors.MatchInlineSnapshot(
             """
-            Cannot register `RootQuery` as Query type as it is not an object type. `RootQuery` is of type `HotChocolate.Types.AnyType`.
+            Cannot register 'RootQuery' as Query type as it is not an object type. 'RootQuery' is of type 'HotChocolate.Types.AnyType'.
             """);
     }
 }

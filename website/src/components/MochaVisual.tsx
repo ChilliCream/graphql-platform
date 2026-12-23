@@ -82,6 +82,20 @@ const VISUALS: Record<string, ComponentType> = {
       (m) => m.PaymentTimeoutVisual,
     ),
   ),
+  // The transactional outbox and inbox article's interactive diagrams.
+  "dual-write": dynamic(() =>
+    import("@/src/components/mocha/DualWriteVisual").then(
+      (m) => m.DualWriteVisual,
+    ),
+  ),
+  inbox: dynamic(() =>
+    import("@/src/components/mocha/InboxVisual").then((m) => m.InboxVisual),
+  ),
+  "outbox-inbox": dynamic(() =>
+    import("@/src/components/mocha/OutboxInboxVisual").then(
+      (m) => m.OutboxInboxVisual,
+    ),
+  ),
 };
 
 /** Visuals with their own playback controls and sideways scrolling. */
@@ -89,6 +103,9 @@ const INTERACTIVE = new Set([
   "ack-order",
   "order-inventory",
   "payment-timeout",
+  "dual-write",
+  "inbox",
+  "outbox-inbox",
 ]);
 
 interface MochaVisualProps {

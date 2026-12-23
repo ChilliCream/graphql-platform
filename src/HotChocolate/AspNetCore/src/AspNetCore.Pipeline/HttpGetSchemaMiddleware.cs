@@ -43,14 +43,16 @@ public sealed class HttpGetSchemaMiddleware : MiddlewareBase
 
         if (isCandidate)
         {
-            var session = await Executor.GetOrCreateSessionAsync(context.RequestAborted);
+            var session = await Executor
+                .GetOrCreateSessionAsync(context.RequestAborted)
+                .ConfigureAwait(false);
             var options = GetOptions(context);
 
             if (options.EnableSchemaRequests)
             {
                 using (session.DiagnosticEvents.ExecuteHttpRequest(context, HttpRequestKind.HttpGetSchema))
                 {
-                    await HandleRequestAsync(context, session, options);
+                    await HandleRequestAsync(context, session, options).ConfigureAwait(false);
                 }
 
                 return;
@@ -59,7 +61,7 @@ public sealed class HttpGetSchemaMiddleware : MiddlewareBase
 
         // if the request is not a get request or if the content type is not correct
         // we will just invoke the next middleware and do nothing.
-        await NextAsync(context);
+        await NextAsync(context).ConfigureAwait(false);
     }
 
     private bool IsSchemaPath(HttpRequest request)
@@ -88,21 +90,19 @@ public sealed class HttpGetSchemaMiddleware : MiddlewareBase
 
             if (string.IsNullOrEmpty(s))
             {
-                await session.WriteResultAsync(
-                    context,
-                    TypeNameIsEmpty(),
-                    s_mediaTypes,
-                    BadRequest);
+                await session
+                    .WriteResultAsync(context, TypeNameIsEmpty(), s_mediaTypes, BadRequest)
+                    .ConfigureAwait(false);
                 return;
             }
 
-            await WriteTypesAsync(context, session, s, true);
+            await WriteTypesAsync(context, session, s, true).ConfigureAwait(false);
         }
         else
         {
             if (!context.Request.Query.TryGetValue("spec-version", out var specVersionValue))
             {
-                await session.WriteSchemaAsync(context);
+                await session.WriteSchemaAsync(context).ConfigureAwait(false);
                 return;
             }
 
@@ -110,15 +110,17 @@ public sealed class HttpGetSchemaMiddleware : MiddlewareBase
 
             if (!GraphQLSpecVersions.TryParse(requestedSpecVersion, out var specVersion))
             {
-                await session.WriteResultAsync(
-                    context,
-                    InvalidSpecVersion(requestedSpecVersion),
-                    s_mediaTypes,
-                    BadRequest);
+                await session
+                    .WriteResultAsync(
+                        context,
+                        InvalidSpecVersion(requestedSpecVersion),
+                        s_mediaTypes,
+                        BadRequest)
+                    .ConfigureAwait(false);
                 return;
             }
 
-            await session.WriteSchemaAsync(context, specVersion);
+            await session.WriteSchemaAsync(context, specVersion).ConfigureAwait(false);
         }
     }
 
@@ -136,21 +138,17 @@ public sealed class HttpGetSchemaMiddleware : MiddlewareBase
                 || coordinate.Value.MemberName is not null
                 || coordinate.Value.ArgumentName is not null)
             {
-                await session.WriteResultAsync(
-                    context,
-                    InvalidTypeName(typeName),
-                    s_mediaTypes,
-                    BadRequest);
+                await session
+                    .WriteResultAsync(context, InvalidTypeName(typeName), s_mediaTypes, BadRequest)
+                    .ConfigureAwait(false);
                 return;
             }
 
             if (!session.Schema.Types.TryGetType<ITypeDefinition>(coordinate.Value.Name, out var type))
             {
-                await session.WriteResultAsync(
-                    context,
-                    TypeNotFound(typeName),
-                    s_mediaTypes,
-                    NotFound);
+                await session
+                    .WriteResultAsync(context, TypeNotFound(typeName), s_mediaTypes, NotFound)
+                    .ConfigureAwait(false);
                 return;
             }
 
@@ -159,7 +157,8 @@ public sealed class HttpGetSchemaMiddleware : MiddlewareBase
 
         context.Response.ContentType = ContentType.GraphQL;
         context.Response.Headers.SetContentDisposition(GetTypesFileName(types));
-        await PrintTypesAsync(types, context.Response.Body, indent, context.RequestAborted);
+        await PrintTypesAsync(types, context.Response.Body, indent, context.RequestAborted)
+            .ConfigureAwait(false);
     }
 
     private static string GetTypesFileName(List<ITypeDefinition> types)
@@ -174,17 +173,20 @@ public sealed class HttpGetSchemaMiddleware : MiddlewareBase
         CancellationToken cancellationToken)
     {
         var next = false;
-        await using var streamWriter = new StreamWriter(stream, Encoding.UTF8, 1024, leaveOpen: true);
+        var streamWriter = new StreamWriter(stream, Encoding.UTF8, 1024, leaveOpen: true);
+        await using var streamWriterDisposal = streamWriter.ConfigureAwait(false);
 
         foreach (var type in types)
         {
             if (next)
             {
-                await streamWriter.WriteLineAsync();
+                await streamWriter.WriteLineAsync().ConfigureAwait(false);
             }
 
             var s = type.ToSyntaxNode().ToString(indent);
-            await streamWriter.WriteLineAsync(s.AsMemory(), cancellationToken);
+            await streamWriter
+                .WriteLineAsync(s.AsMemory(), cancellationToken)
+                .ConfigureAwait(false);
             next = true;
         }
     }

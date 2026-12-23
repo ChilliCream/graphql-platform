@@ -5,7 +5,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Execution.Processing;
 
-public class WorkSchedulerTests
+public sealed class WorkSchedulerTests
 {
     [Fact]
     public async Task Execute_Should_Complete_When_SerialTaskIsReassignedBeforeItIsAwaited()

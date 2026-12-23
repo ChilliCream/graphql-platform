@@ -1,4 +1,4 @@
-﻿using CookieCrumble.Resources;
+using CookieCrumble.Resources;
 using HotChocolate.Execution;
 using HotChocolate.Execution.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,7 +6,9 @@ using StackExchange.Redis;
 
 namespace HotChocolate.Subscriptions.Redis;
 
-public class RedisTopicPrefixIntegrationTests(RedisResource redisResource, ITestOutputHelper output)
+public sealed class RedisTopicPrefixIntegrationTests(
+    RedisResource redisResource,
+    ITestOutputHelper output)
     : SubscriptionIntegrationTestBase(output)
 {
     private const string TopicPrefix = "prefix:";

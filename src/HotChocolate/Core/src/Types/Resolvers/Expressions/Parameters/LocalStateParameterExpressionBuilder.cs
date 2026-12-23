@@ -1,9 +1,14 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using HotChocolate.Internal;
 using static HotChocolate.Resolvers.Expressions.Parameters.ParameterExpressionBuilderHelpers;
 
 namespace HotChocolate.Resolvers.Expressions.Parameters;
 
+[SuppressMessage(
+    "Performance",
+    "CA1852:Seal internal types",
+    Justification = "HotChocolate.ApolloFederation derives from this type.")]
 internal class LocalStateParameterExpressionBuilder
     : ScopedStateParameterExpressionBuilder
 {

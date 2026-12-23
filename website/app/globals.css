@@ -657,3 +657,35 @@ svg[role="graphics-document"][id^="mermaid-"] {
 .animate-logo-out {
   animation: logo-out 900ms cubic-bezier(1, 0, 0, 1) both;
 }
+
+/* Step player: the line to the next step fills while a step plays (the
+   duration is set inline), and each narration fades in. */
+@keyframes step-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-step-fill {
+    animation: step-fill linear both;
+  }
+
+  .animate-step-in {
+    animation: step-in 280ms ease-out both;
+  }
+}

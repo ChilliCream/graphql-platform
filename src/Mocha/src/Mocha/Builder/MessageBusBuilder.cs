@@ -26,7 +26,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
     private readonly List<MessagingTransport> _transports = [];
 
-    private readonly List<IConvention> _conventions = [MessageTypePostConfigureConvention.Instance];
+    private readonly List<IConvention> _conventions = [];
 
     private readonly HostInfoDescriptor _hostInfoDescriptor = new();
 
@@ -204,6 +204,16 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
         ConfigureDescriptorContext(context =>
             context.Configurations.Add(typeof(TMessage), configure));
+
+        return this;
+    }
+
+    /// <inheritdoc />
+    public IMessageBusBuilder AddConvention(IConvention convention)
+    {
+        ArgumentNullException.ThrowIfNull(convention);
+
+        _conventions.Add(convention);
 
         return this;
     }
@@ -414,7 +424,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
             [.. _handlerModifiers]);
         features.Set(middlewareFeature);
 
-        var conventions = new ConventionRegistry([.. _conventions]);
+        var conventions = new ConventionRegistry([.. _conventions, MessageTypePostConfigureConvention.Instance]);
 
         var setupContext = new MessagingSetupContext
         {

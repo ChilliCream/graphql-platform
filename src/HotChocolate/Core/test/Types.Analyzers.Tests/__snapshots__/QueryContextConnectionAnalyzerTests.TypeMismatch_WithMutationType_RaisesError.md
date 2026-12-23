@@ -71,7 +71,6 @@ namespace TestNamespace
                 descriptor,
                 typeof(global::TestNamespace.Mutation),
                 new global::HotChocolate.Types.MutationTypeAttribute());
-            configuration.ConfigurationsAreApplied = true;
 
             var naming = descriptor.Extend().Context.Naming;
 
@@ -522,8 +521,8 @@ namespace HotChocolate.Types.Pagination
     "Severity": "Error",
     "WarningLevel": 0,
     "Location": ": (14,8)-(14,27)",
-    "MessageFormat": "The QueryContext<{0}> parameter must match the connection node type {1}",
-    "Message": "The QueryContext<Brand> parameter must match the connection node type Product",
+    "MessageFormat": "The QueryContext<{0}> parameter must match the connection node type '{1}'",
+    "Message": "The QueryContext<Brand> parameter must match the connection node type 'Product'",
     "Category": "TypeSystem",
     "CustomTags": []
   }

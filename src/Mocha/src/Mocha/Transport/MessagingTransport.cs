@@ -199,13 +199,21 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public abstract bool TryGetDispatchEndpoint(Uri address, [NotNullWhen(true)] out DispatchEndpoint? endpoint);
 
     /// <summary>
-    /// Indicates whether this transport has been started and its receive endpoints are actively consuming messages.
+    /// Indicates whether this transport has been started and runs the receive endpoints that its
+    /// <see cref="RuntimeMode"/> requires.
     /// </summary>
     public bool IsStarted { get; private set; }
 
     /// <summary>
+    /// Gets the runtime mode of this transport: the mode of its <see cref="Options"/>, or the mode of the
+    /// message bus when the transport sets none.
+    /// </summary>
+    public MessagingRuntimeMode RuntimeMode { get; private set; }
+
+    /// <summary>
     /// Starts the transport by invoking pre-start hooks and starting the reply endpoints, then all other
-    /// receive endpoints. When a pre-start hook or an endpoint fails, the transport is stopped again without
+    /// receive endpoints unless <see cref="RuntimeMode"/> is <see cref="MessagingRuntimeMode.DispatchOnly"/>.
+    /// When a pre-start hook or an endpoint fails, the transport is stopped again without
     /// waiting for running handlers, and the failure is rethrown.
     /// </summary>
     /// <param name="context">The runtime context providing access to services and configuration.</param>
@@ -221,28 +229,32 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
 
         try
         {
-            await OnBeforeStartAsync(context, cancellationToken);
+            await OnBeforeStartAsync(context, cancellationToken).ConfigureAwait(false);
 
             foreach (var endpoint in ReceiveEndpoints)
             {
                 if (endpoint.Kind == ReceiveEndpointKind.Reply)
                 {
-                    await endpoint.StartAsync(context, cancellationToken);
+                    await endpoint.StartAsync(context, cancellationToken).ConfigureAwait(false);
                 }
             }
 
-            foreach (var endpoint in ReceiveEndpoints)
+            if (RuntimeMode == MessagingRuntimeMode.DispatchAndReceive)
             {
-                if (endpoint.Kind != ReceiveEndpointKind.Reply)
+                foreach (var endpoint in ReceiveEndpoints)
                 {
-                    await endpoint.StartAsync(context, cancellationToken);
+                    if (endpoint.Kind != ReceiveEndpointKind.Reply)
+                    {
+                        await endpoint.StartAsync(context, cancellationToken).ConfigureAwait(false);
+                    }
                 }
             }
         }
         catch
         {
             // A failure while stopping is dropped, so that the caller sees why the start failed.
-            await StopCoreAsync(context, new CancellationToken(canceled: true));
+            await StopCoreAsync(context, new CancellationToken(canceled: true))
+                .ConfigureAwait(false);
             throw;
         }
 
@@ -263,7 +275,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
             throw ThrowHelper.TransportNotStarted();
         }
 
-        var failure = await StopCoreAsync(context, cancellationToken);
+        var failure = await StopCoreAsync(context, cancellationToken).ConfigureAwait(false);
         failure?.Throw();
 
         IsStarted = false;
@@ -277,24 +289,30 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
 
         try
         {
-            await OnBeforeStopAsync(cancellationToken);
+            await OnBeforeStopAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             failure = ExceptionDispatchInfo.Capture(ex);
         }
 
-        await Task.WhenAll(ReceiveEndpoints
-            .Where(static endpoint => endpoint.Kind != ReceiveEndpointKind.Reply)
-            .Select(StopEndpointAsync));
+        await Task
+            .WhenAll(
+                ReceiveEndpoints
+                    .Where(static endpoint => endpoint.Kind != ReceiveEndpointKind.Reply)
+                    .Select(StopEndpointAsync))
+            .ConfigureAwait(false);
 
-        await Task.WhenAll(ReceiveEndpoints
-            .Where(static endpoint => endpoint.Kind == ReceiveEndpointKind.Reply)
-            .Select(StopEndpointAsync));
+        await Task
+            .WhenAll(
+                ReceiveEndpoints
+                    .Where(static endpoint => endpoint.Kind == ReceiveEndpointKind.Reply)
+                    .Select(StopEndpointAsync))
+            .ConfigureAwait(false);
 
         try
         {
-            await OnAfterStopAsync(cancellationToken);
+            await OnAfterStopAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -307,7 +325,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
         {
             try
             {
-                await endpoint.StopAsync(context, cancellationToken);
+                await endpoint.StopAsync(context, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

@@ -74,9 +74,10 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
         try
         {
             await ExecuteAsync(
-                static (context, envelope) => context.SetEnvelope(envelope),
-                item.Envelope,
-                cancellationToken);
+                    static (context, envelope) => context.SetEnvelope(envelope),
+                    item.Envelope,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
@@ -94,7 +95,7 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
     {
         if (_processor is not null)
         {
-            await _processor.DisposeAsync();
+            await _processor.DisposeAsync().ConfigureAwait(false);
             _processor = null;
         }
     }

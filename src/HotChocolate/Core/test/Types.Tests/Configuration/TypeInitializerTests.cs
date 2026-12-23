@@ -4,7 +4,7 @@ using HotChocolate.Types.Introspection;
 
 namespace HotChocolate.Configuration;
 
-public class TypeInitializerTests
+public sealed class TypeInitializerTests
 {
     [Fact]
     public void Register_SchemaType_ClrTypeExists()

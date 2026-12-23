@@ -5,7 +5,6 @@ using HotChocolate.Execution;
 using HotChocolate.Transport.Formatters;
 using static HotChocolate.Properties.Resources;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate;
 
 public static class ExecutionResultExtensions

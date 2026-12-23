@@ -2,7 +2,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Topology;
 
-public class PostgresMessagingTopologyTests
+public sealed class PostgresMessagingTopologyTests
 {
     [Fact]
     public void AddTopic_Should_CreateTopic_When_NameProvided()
@@ -239,8 +239,8 @@ public class PostgresMessagingTopologyTests
 
         // assert
         var topic = topology.Topics.Single(t => t.Name == "src-topic");
-        Assert.Single(topic.Subscriptions);
-        Assert.Equal("dst-queue", topic.Subscriptions[0].Destination.Name);
+        var subscription = Assert.Single(topic.Subscriptions);
+        Assert.Equal("dst-queue", subscription.Destination.Name);
     }
 
     [Fact]
@@ -260,8 +260,8 @@ public class PostgresMessagingTopologyTests
 
         // assert
         var queue = topology.Queues.Single(q => q.Name == "dst-queue");
-        Assert.Single(queue.Subscriptions);
-        Assert.Equal("src-topic", queue.Subscriptions[0].Source.Name);
+        var subscription = Assert.Single(queue.Subscriptions);
+        Assert.Equal("src-topic", subscription.Source.Name);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ using static HotChocolate.Fusion.Policies.PolicyTestHelper;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class InMemoryPolicyTests : FusionTestBase
+public sealed class InMemoryPolicyTests : FusionTestBase
 {
     [Fact]
     public async Task AddInMemoryPolicies_Should_AnswerConfiguredVerdicts_When_PoliciesAreResolved()

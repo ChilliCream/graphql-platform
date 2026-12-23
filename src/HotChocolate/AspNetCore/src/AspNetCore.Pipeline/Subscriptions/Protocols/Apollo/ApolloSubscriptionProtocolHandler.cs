@@ -20,15 +20,18 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
 {
     private readonly ISocketSessionInterceptor _interceptor;
     private readonly IWebSocketPayloadFormatter _formatter;
+    private readonly ParserOptions _parserOptions;
     private readonly IServerDiagnosticEvents _diagnosticEvents;
 
     public ApolloSubscriptionProtocolHandler(
         ISocketSessionInterceptor interceptor,
         IWebSocketPayloadFormatter formatter,
+        ParserOptions parserOptions,
         IServerDiagnosticEvents diagnosticEvents)
     {
         _interceptor = interceptor;
         _formatter = formatter;
+        _parserOptions = parserOptions;
         _diagnosticEvents = diagnosticEvents;
     }
 
@@ -41,14 +44,16 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
     {
         try
         {
-            await OnReceiveInternalAsync(session, message, cancellationToken);
+            await OnReceiveInternalAsync(session, message, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            await session.Connection.CloseAsync(
-                "Unexpected Error",
-                ConnectionCloseReason.InternalServerError,
-                cancellationToken);
+            await session.Connection
+                .CloseAsync(
+                    "Unexpected Error",
+                    ConnectionCloseReason.InternalServerError,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
@@ -66,20 +71,24 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
 
         if (root.ValueKind is not JsonValueKind.Object)
         {
-            await connection.CloseAsync(
-                Apollo_OnReceive_MessageMustBeJson,
-                CloseReasons.InvalidMessage,
-                cancellationToken);
+            await connection
+                .CloseAsync(
+                    Apollo_OnReceive_MessageMustBeJson,
+                    CloseReasons.InvalidMessage,
+                    cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
         if (!root.TryGetProperty(Utf8MessageProperties.Type, out var type)
             || type.ValueKind is not JsonValueKind.String)
         {
-            await connection.CloseAsync(
-                Apollo_OnReceive_TypePropMissing,
-                CloseReasons.InvalidMessage,
-                cancellationToken);
+            await connection
+                .CloseAsync(
+                    Apollo_OnReceive_TypePropMissing,
+                    CloseReasons.InvalidMessage,
+                    cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -93,10 +102,12 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
         {
             if (connected)
             {
-                await connection.CloseAsync(
-                    Apollo_OnReceive_ToManyInitializations,
-                    ConnectionCloseReason.ProtocolError,
-                    cancellationToken);
+                await connection
+                    .CloseAsync(
+                        Apollo_OnReceive_ToManyInitializations,
+                        ConnectionCloseReason.ProtocolError,
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 return;
             }
 
@@ -110,32 +121,35 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
                     : InitializeConnectionMessage.Default;
 
             var connectionStatus =
-                await _interceptor.OnConnectAsync(
-                    session,
-                    operationMessageObj,
-                    cancellationToken);
+                await _interceptor
+                    .OnConnectAsync(session, operationMessageObj, cancellationToken)
+                    .ConfigureAwait(false);
 
             if (connectionStatus.Accepted)
             {
                 ((WebSocketConnection)connection).IsConnected = true;
                 _diagnosticEvents.WebSocketConnectionInitialized(session, operationMessageObj);
                 await SendConnectionAcceptMessage(
-                    session,
-                    connectionStatus.Extensions,
-                    cancellationToken);
+                        session,
+                        connectionStatus.Extensions,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
             else
             {
                 await SendConnectionRejectMessage(
-                    session,
-                    connectionStatus.Message,
-                    connectionStatus.Extensions,
-                    cancellationToken);
+                        session,
+                        connectionStatus.Message,
+                        connectionStatus.Extensions,
+                        cancellationToken)
+                    .ConfigureAwait(false);
 
-                await connection.CloseAsync(
-                    connectionStatus.Message,
-                    ConnectionCloseReason.NormalClosure,
-                    cancellationToken);
+                await connection
+                    .CloseAsync(
+                        connectionStatus.Message,
+                        ConnectionCloseReason.NormalClosure,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
             return;
         }
@@ -148,10 +162,12 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
             {
                 if (!TryParseSubscribeMessage(root, out var dataStartMessage))
                 {
-                    await connection.CloseAsync(
-                        Apollo_OnReceive_InvalidSubscribeMessage,
-                        CloseReasons.InvalidMessage,
-                        cancellationToken);
+                    await connection
+                        .CloseAsync(
+                            Apollo_OnReceive_InvalidSubscribeMessage,
+                            CloseReasons.InvalidMessage,
+                            cancellationToken)
+                        .ConfigureAwait(false);
                     return;
                 }
 
@@ -170,10 +186,12 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
                 }
                 else
                 {
-                    await connection.CloseAsync(
-                        Apollo_OnReceive_SubscriptionIdNotUnique,
-                        ConnectionCloseReason.InternalServerError,
-                        cancellationToken);
+                    await connection
+                        .CloseAsync(
+                            Apollo_OnReceive_SubscriptionIdNotUnique,
+                            ConnectionCloseReason.InternalServerError,
+                            cancellationToken)
+                        .ConfigureAwait(false);
                 }
             }
             catch (GraphQLRequestException ex)
@@ -182,18 +200,21 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
                     || idProp.ValueKind is not JsonValueKind.String
                     || string.IsNullOrEmpty(idProp.GetString()))
                 {
-                    await connection.CloseAsync(
-                        Apollo_OnReceive_InvalidMessageType,
-                        CloseReasons.InvalidMessage,
-                        cancellationToken);
+                    await connection
+                        .CloseAsync(
+                            Apollo_OnReceive_InvalidMessageType,
+                            CloseReasons.InvalidMessage,
+                            cancellationToken)
+                        .ConfigureAwait(false);
                     return;
                 }
 
                 await SendErrorMessageAsync(
-                    session,
-                    idProp.GetString()!,
-                    ex.Errors,
-                    cancellationToken);
+                        session,
+                        idProp.GetString()!,
+                        ex.Errors,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (SyntaxException ex)
             {
@@ -201,10 +222,12 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
                     || idProp.ValueKind is not JsonValueKind.String
                     || string.IsNullOrEmpty(idProp.GetString()))
                 {
-                    await connection.CloseAsync(
-                        Apollo_OnReceive_InvalidMessageType,
-                        CloseReasons.InvalidMessage,
-                        cancellationToken);
+                    await connection
+                        .CloseAsync(
+                            Apollo_OnReceive_InvalidMessageType,
+                            CloseReasons.InvalidMessage,
+                            cancellationToken)
+                        .ConfigureAwait(false);
                     return;
                 }
 
@@ -215,10 +238,11 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
                 };
 
                 await SendErrorMessageAsync(
-                    session,
-                    idProp.GetString()!,
-                    [syntaxError],
-                    cancellationToken);
+                        session,
+                        idProp.GetString()!,
+                        [syntaxError],
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
             finally
             {
@@ -243,19 +267,23 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
 
         if (connected && type.ValueEquals(Utf8Messages.ConnectionTerminate))
         {
-            await _interceptor.OnCloseAsync(session, cancellationToken);
+            await _interceptor.OnCloseAsync(session, cancellationToken).ConfigureAwait(false);
 
-            await connection.CloseAsync(
-                TerminateConnectionMessageHandler_Message,
-                ConnectionCloseReason.NormalClosure,
-                cancellationToken);
+            await connection
+                .CloseAsync(
+                    TerminateConnectionMessageHandler_Message,
+                    ConnectionCloseReason.NormalClosure,
+                    cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
-        await connection.CloseAsync(
-            Apollo_OnReceive_InvalidMessageType,
-            CloseReasons.InvalidMessage,
-            cancellationToken);
+        await connection
+            .CloseAsync(
+                Apollo_OnReceive_InvalidMessageType,
+                CloseReasons.InvalidMessage,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public ValueTask SendKeepAliveMessageAsync(
@@ -279,7 +307,9 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
         jsonWriter.WritePropertyName(Payload);
         _formatter.Format(result, jsonWriter);
         jsonWriter.WriteEndObject();
-        await session.Connection.SendAsync(arrayWriter.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(arrayWriter.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async ValueTask SendErrorMessageAsync(
@@ -298,7 +328,9 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
         jsonWriter.WritePropertyName(Payload);
         _formatter.Format(errors[0], jsonWriter);
         jsonWriter.WriteEndObject();
-        await session.Connection.SendAsync(arrayWriter.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(arrayWriter.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async ValueTask SendCompleteMessageAsync(
@@ -308,7 +340,9 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
     {
         using var writer = new PooledArrayWriter();
         SerializeMessage(writer, _formatter, Utf8Messages.Complete, id: operationSessionId);
-        await session.Connection.SendAsync(writer.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async ValueTask SendConnectionAcceptMessage(
@@ -318,7 +352,9 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
     {
         using var writer = new PooledArrayWriter();
         SerializeMessage(writer, _formatter, Utf8Messages.ConnectionAccept, payload);
-        await session.Connection.SendAsync(writer.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async ValueTask SendConnectionRejectMessage(
@@ -350,7 +386,9 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
 
         jsonWriter.WriteEndObject();
         jsonWriter.WriteEndObject();
-        await session.Connection.SendAsync(arrayWriter.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(arrayWriter.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public ValueTask OnConnectionInitTimeoutAsync(
@@ -361,7 +399,7 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
             ConnectionCloseReason.ProtocolError,
             cancellationToken);
 
-    private static bool TryParseSubscribeMessage(
+    private bool TryParseSubscribeMessage(
         JsonElement messageElement,
         [NotNullWhen(true)] out DataStartMessage? message)
     {
@@ -381,7 +419,7 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
         }
 
         var id = idProp.GetString()!;
-        var request = Parse(JsonMarshal.GetRawUtf8Value(payloadProp));
+        var request = Parse(JsonMarshal.GetRawUtf8Value(payloadProp), _parserOptions);
 
         if (request.Length == 0)
         {

@@ -40,7 +40,8 @@ public sealed class DefaultMessageBus(
     public async ValueTask PublishAsync<T>(T message, CancellationToken cancellationToken)
         where T : notnull
     {
-        await PublishAsync(message, PublishOptions.Default, cancellationToken);
+        await PublishAsync(message, PublishOptions.Default, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -55,7 +56,19 @@ public sealed class DefaultMessageBus(
     /// <param name="message">The message instance to publish. Must not be <see langword="null"/>.</param>
     /// <param name="options">Options controlling fault routing, headers, and expiration for this publish operation.</param>
     /// <param name="cancellationToken">A token to cancel the publish operation.</param>
-    public async ValueTask PublishAsync<T>(T message, PublishOptions options, CancellationToken cancellationToken)
+    public ValueTask PublishAsync<T>(T message, PublishOptions options, CancellationToken cancellationToken)
+        where T : notnull
+        => PublishAsync(message, options, static (context, state) => context.Apply(state), cancellationToken);
+
+    /// <summary>
+    /// Publishes a message whose dispatch context is configured by the specified callback before the
+    /// pipeline executes.
+    /// </summary>
+    internal async ValueTask PublishAsync<T, TState>(
+        T message,
+        TState state,
+        Action<IDispatchContext, TState> configure,
+        CancellationToken cancellationToken)
         where T : notnull
     {
         var messageType = runtime.GetMessageType(message.GetType());
@@ -67,13 +80,10 @@ public sealed class DefaultMessageBus(
             PropagateCorrelationIds(context);
             context.Initialize(services, endpoint, runtime, messageType, cancellationToken);
             context.Message = message;
-            context.AddHeaders(options.Headers);
+            configure(context, state);
             context.Headers.SetMessageKind(MessageKind.Publish);
-            context.FaultAddress = options.FaultEndpoint;
-            context.ScheduledTime = options.ScheduledTime;
-            context.DeliverBy = options.ExpirationTime;
 
-            await endpoint.ExecuteAsync(context);
+            await endpoint.ExecuteAsync(context).ConfigureAwait(false);
         }
         finally
         {
@@ -105,33 +115,44 @@ public sealed class DefaultMessageBus(
     /// <param name="message">The message instance to send. Must not be <see langword="null"/>.</param>
     /// <param name="options">Options controlling the target endpoint, headers, reply/fault addresses, and expiration.</param>
     /// <param name="cancellationToken">A token to cancel the send operation.</param>
-    public async ValueTask SendAsync<T>(T message, SendOptions options, CancellationToken cancellationToken)
+    public ValueTask SendAsync<T>(T message, SendOptions options, CancellationToken cancellationToken)
+        where T : notnull
+        => SendAsync(
+            message,
+            options.Endpoint,
+            options,
+            static (context, state) => context.Apply(state),
+            cancellationToken);
+
+    /// <summary>
+    /// Sends a message whose dispatch context is configured by the specified callback before the pipeline
+    /// executes. A <c>null</c> <paramref name="endpoint"/> sends to the endpoint the router resolves for the
+    /// message type.
+    /// </summary>
+    internal async ValueTask SendAsync<T, TState>(
+        T message,
+        Uri? endpoint,
+        TState state,
+        Action<IDispatchContext, TState> configure,
+        CancellationToken cancellationToken)
         where T : notnull
     {
         var messageType = runtime.GetMessageType(message.GetType());
-        var endpoint = options.Endpoint is { } address
-            ? runtime.GetDispatchEndpoint(address)
+        var dispatchEndpoint = endpoint is not null
+            ? runtime.GetDispatchEndpoint(endpoint)
             : runtime.GetSendEndpoint(messageType);
-
-        var replyEndpoint = options.ReplyEndpoint;
-        var faultEndpoint = options.FaultEndpoint;
-        var headers = options.Headers;
 
         var context = _contextPool.Get();
         try
         {
             PropagateCorrelationIds(context);
-            context.Initialize(services, endpoint, runtime, messageType, cancellationToken);
+            context.Initialize(services, dispatchEndpoint, runtime, messageType, cancellationToken);
 
             context.Message = message;
-            context.AddHeaders(headers);
+            configure(context, state);
             context.Headers.SetMessageKind(MessageKind.Send);
-            context.ResponseAddress = replyEndpoint;
-            context.FaultAddress = faultEndpoint;
-            context.ScheduledTime = options.ScheduledTime;
-            context.DeliverBy = options.ExpirationTime;
 
-            await endpoint.ExecuteAsync(context);
+            await dispatchEndpoint.ExecuteAsync(context).ConfigureAwait(false);
         }
         finally
         {
@@ -150,7 +171,8 @@ public sealed class DefaultMessageBus(
     public async ValueTask<TResponse> RequestAsync<TResponse>(
         IEventRequest<TResponse> request,
         CancellationToken cancellationToken)
-        => await RequestAsync(request, SendOptions.Default, cancellationToken);
+        => await RequestAsync(request, SendOptions.Default, cancellationToken)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// Sends a typed request and asynchronously waits for the corresponding response using the specified send options.
@@ -169,7 +191,8 @@ public sealed class DefaultMessageBus(
         IEventRequest<TResponse> message,
         SendOptions options,
         CancellationToken cancellationToken)
-        => await RequestAndWaitAsync<TResponse>(message, options, cancellationToken);
+        => await RequestAndWaitAsync<TResponse>(message, options, cancellationToken)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// Sends a fire-and-forget request (no typed response) using default send options and waits for acknowledgement.
@@ -177,7 +200,8 @@ public sealed class DefaultMessageBus(
     /// <param name="request">The request message to send.</param>
     /// <param name="cancellationToken">A token to cancel the request operation.</param>
     public async ValueTask RequestAsync(object request, CancellationToken cancellationToken)
-        => await RequestAsync(request, SendOptions.Default, cancellationToken);
+        => await RequestAsync(request, SendOptions.Default, cancellationToken)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// Sends a fire-and-forget request (no typed response) using the specified send options and waits for acknowledgement.
@@ -186,7 +210,8 @@ public sealed class DefaultMessageBus(
     /// <param name="options">Options controlling the target endpoint, headers, reply/fault addresses, and expiration.</param>
     /// <param name="cancellationToken">A token to cancel the request operation.</param>
     public async ValueTask RequestAsync(object message, SendOptions options, CancellationToken cancellationToken)
-        => await RequestAndWaitAsync<object>(message, options, cancellationToken);
+        => await RequestAndWaitAsync<object>(message, options, cancellationToken)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// Sends a reply message back to the originator of a request, routed via the transport's reply dispatch endpoint.
@@ -243,7 +268,7 @@ public sealed class DefaultMessageBus(
             context.AddHeaders(headers);
             context.Headers.SetMessageKind(options.MessageKind ?? MessageKind.Reply);
 
-            await replyEndpoint.ExecuteAsync(context);
+            await replyEndpoint.ExecuteAsync(context).ConfigureAwait(false);
         }
         finally
         {
@@ -289,7 +314,7 @@ public sealed class DefaultMessageBus(
                 context.ScheduledTime = options.ScheduledTime;
                 context.DeliverBy = options.ExpirationTime;
 
-                await endpoint.ExecuteAsync(context);
+                await endpoint.ExecuteAsync(context).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
                 when (timeoutToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
@@ -301,7 +326,9 @@ public sealed class DefaultMessageBus(
                 _contextPool.Return(context);
             }
 
-            if (await waitHandle.Task.WaitAsync(cancellationToken) is TResponse response)
+            if (await waitHandle.Task
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false) is TResponse response)
             {
                 return response;
             }
@@ -314,7 +341,7 @@ public sealed class DefaultMessageBus(
 
             try
             {
-                await waitHandle.Task;
+                await waitHandle.Task.ConfigureAwait(false);
             }
             catch
             {
@@ -332,7 +359,12 @@ public sealed class DefaultMessageBus(
         CancellationToken cancellationToken)
         where T : notnull
     {
-        return await SchedulePublishAsync(message, scheduledTime, PublishOptions.Default, cancellationToken);
+        return await SchedulePublishAsync(
+                message,
+                scheduledTime,
+                PublishOptions.Default,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -360,7 +392,7 @@ public sealed class DefaultMessageBus(
             context.ScheduledTime = scheduledTime;
             context.DeliverBy = options.ExpirationTime;
 
-            await endpoint.ExecuteAsync(context);
+            await endpoint.ExecuteAsync(context).ConfigureAwait(false);
 
             var feature = context.Features.Get<ScheduledMessageFeature>();
 
@@ -386,7 +418,12 @@ public sealed class DefaultMessageBus(
         CancellationToken cancellationToken)
         where T : notnull
     {
-        return await ScheduleSendAsync(message, scheduledTime, SendOptions.Default, cancellationToken);
+        return await ScheduleSendAsync(
+                message,
+                scheduledTime,
+                SendOptions.Default,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -422,7 +459,7 @@ public sealed class DefaultMessageBus(
             context.ScheduledTime = scheduledTime;
             context.DeliverBy = options.ExpirationTime;
 
-            await endpoint.ExecuteAsync(context);
+            await endpoint.ExecuteAsync(context).ConfigureAwait(false);
 
             var feature = context.Features.Get<ScheduledMessageFeature>();
 
@@ -451,12 +488,12 @@ public sealed class DefaultMessageBus(
         }
 
         var resolver = services.GetRequiredService<ScheduledMessageStoreResolver>();
-        return await resolver.CancelAsync(token, cancellationToken);
+        return await resolver.CancelAsync(token, cancellationToken).ConfigureAwait(false);
     }
 
     private void PropagateCorrelationIds(DispatchContext context)
     {
-        // ConversationId and CausationId are lineage ids that flow through the whole graph.
+        // ConversationId and CausationId are lineage IDs that flow through the whole graph.
         // CorrelationId is a per-hop routing key (request/reply pairing, saga correlation) and must
         // be set explicitly, never inherited, or an outbound message could complete the wrong
         // request promise or attach to the wrong saga.
@@ -466,22 +503,6 @@ public sealed class DefaultMessageBus(
             context.CausationId ??= ambient is IBatchConsumeContext batchContext
                 ? batchContext.BatchId
                 : ambient.MessageId;
-        }
-    }
-}
-
-file static class Extensions
-{
-    public static void AddHeaders(this IDispatchContext context, Dictionary<string, object?>? headers)
-    {
-        if (headers is null)
-        {
-            return;
-        }
-
-        foreach (var header in headers)
-        {
-            context.Headers.Set(header.Key, header.Value);
         }
     }
 }

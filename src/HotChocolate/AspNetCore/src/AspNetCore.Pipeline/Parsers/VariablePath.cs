@@ -9,6 +9,11 @@ internal sealed class VariablePath(int? operationIndex, KeyPathSegment key)
     : IEnumerable<IVariablePathSegment>
 {
     /// <summary>
+    /// The maximum number of segments a path can have after <c>variables</c>.
+    /// </summary>
+    public const int MaxSegments = 64;
+
+    /// <summary>
     /// Gets the index of the operation that the path starts with,
     /// or <c>null</c> when the path starts with <c>variables</c>.
     /// </summary>
@@ -68,6 +73,7 @@ internal sealed class VariablePath(int? operationIndex, KeyPathSegment key)
         }
 
         IVariablePathSegment? segment = null;
+        var segmentCount = 0;
         remaining = operationPath;
 
         while (!remaining.IsEmpty)
@@ -79,6 +85,11 @@ internal sealed class VariablePath(int? operationIndex, KeyPathSegment key)
             if (item.IsEmpty || item.Equals(variables, StringComparison.Ordinal))
             {
                 continue;
+            }
+
+            if (++segmentCount > MaxSegments)
+            {
+                throw ThrowHelper.HttpMultipartMiddleware_VariableStructureInvalid();
             }
 
             segment = int.TryParse(item, out var index)

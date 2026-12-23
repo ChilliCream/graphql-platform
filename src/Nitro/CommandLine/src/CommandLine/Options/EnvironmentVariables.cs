@@ -12,10 +12,8 @@ internal static class EnvironmentVariables
     public const string CloudUrl = "CLOUD_URL";
     public const string Cursor = "CURSOR";
     public const string Description = "DESCRIPTION";
-    public const string DownstreamUrl = "DOWNSTREAM_URL";
     public const string Expires = "EXPIRES";
     public const string FusionConfigFile = "FUSION_CONFIG_FILE";
-    public const string MockSchemaName = "MOCK_SCHEMA_NAME";
     public const string OutputFile = "OUTPUT_FILE";
     public const string OutputFormat = "OUTPUT_FORMAT";
     public const string RequestId = "REQUEST_ID";
@@ -34,5 +32,4 @@ internal static class EnvironmentVariables
     public const string AllowBreakingSchemaChanges = "ALLOW_BREAKING_SCHEMA_CHANGES";
     public const string OperationsFile = "OPERATIONS_FILE";
     public const string SchemaFile = "SCHEMA_FILE";
-    public const string SchemaExtensionFile = "SCHEMA_EXTENSION_FILE";
 }

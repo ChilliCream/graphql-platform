@@ -14,6 +14,8 @@ items:
     title: Handler Registration
   - path: routing-and-endpoints
     title: Routing and Endpoints
+  - path: conventions
+    title: Conventions
   - path: middleware-and-pipelines
     title: Middleware and Pipelines
   - path: reliability

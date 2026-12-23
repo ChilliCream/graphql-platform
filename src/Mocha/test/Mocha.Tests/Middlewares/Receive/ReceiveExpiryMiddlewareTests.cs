@@ -7,7 +7,7 @@ namespace Mocha.Tests.Middlewares.Receive;
 /// Tests for <see cref="ReceiveExpiryMiddleware"/>.
 /// Verifies that the middleware correctly drops expired messages and passes through valid ones.
 /// </summary>
-public class ReceiveExpiryMiddlewareTests : ReceiveMiddlewareTestBase
+public sealed class ReceiveExpiryMiddlewareTests : ReceiveMiddlewareTestBase
 {
     [Fact]
     public async Task InvokeAsync_Should_CallNext_When_DeliverByIsNull()

@@ -7,12 +7,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 {
     private readonly Func<MessageBatch<TEvent>, ValueTask> _onBatchReady;
     private readonly int _maxBatchSize;
-
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly DelayedAction _delay;
     private List<BufferedEntry<TEvent>> _buffer = [];
     private bool _disposed;
@@ -55,7 +50,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 
         if (batch is not null)
         {
-            await _onBatchReady(batch);
+            await _onBatchReady(batch).ConfigureAwait(false);
         }
 
         return entry;
@@ -102,7 +97,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
             batch = FlushBufferLocked(BatchCompletionMode.Time);
         }
 
-        await _onBatchReady(batch);
+        await _onBatchReady(batch).ConfigureAwait(false);
     }
 
     private MessageBatch<TEvent> FlushBufferLocked(BatchCompletionMode mode)
@@ -133,11 +128,11 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
             }
         }
 
-        await _delay.DisposeAsync();
+        await _delay.DisposeAsync().ConfigureAwait(false);
 
         if (remaining is not null)
         {
-            await _onBatchReady(remaining);
+            await _onBatchReady(remaining).ConfigureAwait(false);
         }
     }
 }

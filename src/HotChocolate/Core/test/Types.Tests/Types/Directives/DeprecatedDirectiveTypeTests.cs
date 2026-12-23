@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types.Directives;
 
-public class DeprecatedDirectiveTypeTests : TypeTestBase
+public sealed class DeprecatedDirectiveTypeTests : TypeTestBase
 {
     [Fact]
     public void ReasonArgument_Should_BeNonNullWithTheDefaultReason()
@@ -36,7 +36,7 @@ public class DeprecatedDirectiveTypeTests : TypeTestBase
         var exception = Assert.Throws<SchemaException>(Action);
         Assert.Single(exception.Errors).Message.MatchInlineSnapshot(
             """
-            The directive arguments have invalid values: 'Cannot accept null for non-nullable input.' at reason.
+            The directive arguments have invalid values at 'reason': Cannot accept null for non-nullable input.
             @deprecated(reason: null)
             """);
     }

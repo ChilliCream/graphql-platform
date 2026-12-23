@@ -77,8 +77,8 @@ internal static class GenerateLookupFields
             // owner (e.g. '@key(fields: "products { id }")' where 'products'
             // is '[Product!]!') are surfaced in the composite schema purely
             // via the generated '@lookup' field + '@is' metadata. The '@key'
-            // directive itself is dropped from the type because the Composite
-            // Schema Spec disallows list, interface, or union top-level fields
+            // directive itself is dropped from the type because the GraphQL
+            // Federation spec disallows list, interface, or union top-level fields
             // in '@key' selections.
             var keysToRemove = new List<Directive>();
             var fieldsToMarkShareable = new HashSet<string>(StringComparer.Ordinal);
@@ -163,8 +163,8 @@ internal static class GenerateLookupFields
 
             // Apollo Federation treats fields referenced by a '@key' directive
             // as implicitly shareable. Once the list-typed '@key' is dropped
-            // we must surface that sharing intent explicitly so the Composite
-            // Schema Spec's field-sharing rule does not reject the field
+            // we must surface that sharing intent explicitly so the GraphQL
+            // Federation spec's field-sharing rule does not reject the field
             // being produced by multiple source schemas.
             if (fieldsToMarkShareable.Count > 0)
             {

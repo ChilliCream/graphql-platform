@@ -1,4 +1,4 @@
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Diagnostics.CodeAnalysis;
 #endif
 using System.Diagnostics.Tracing;
@@ -7,7 +7,7 @@ namespace HotChocolate.Buffers;
 
 /// <summary>
 /// Emits a per-arena lifecycle ledger that correlates every rent, grow, seal and abandon to the
-/// arena that performed it via a stable arena id. A listener can post-process the ledger to find
+/// arena that performed it via a stable arena ID. A listener can post-process the ledger to find
 /// arenas that rented pooled memory or arrays and never returned them.
 /// </summary>
 [EventSource(Name = "HotChocolate-Buffers-MemoryArena")]
@@ -96,7 +96,7 @@ internal sealed class MemoryArenaEventSource : EventSource
         Keywords = Keywords.Lifecycle,
         Message = "Arena sealed (ArenaId={0}, PagesReturned={1}, BytesReturned={2}, ArraysReturned={3}, "
             + "RentCount={4}, RentBytes={5})")]
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [UnconditionalSuppressMessage(
         "Trimming",
         "IL2026:RequiresUnreferencedCode",
@@ -135,7 +135,7 @@ internal sealed class MemoryArenaEventSource : EventSource
         Keywords = Keywords.Lifecycle,
         Message = "Arena abandoned (ArenaId={0}, PagesAbandoned={1}, BytesAbandoned={2}, "
             + "ArraysAbandoned={3}, FromFinalizer={4})")]
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     [UnconditionalSuppressMessage(
         "Trimming",
         "IL2026:RequiresUnreferencedCode",

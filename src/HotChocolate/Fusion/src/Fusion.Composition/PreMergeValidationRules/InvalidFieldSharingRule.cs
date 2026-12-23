@@ -19,7 +19,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// lies with another schema or has been replaced.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Invalid-Field-Sharing">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Invalid-Field-Sharing">
 /// Specification
 /// </seealso>
 internal sealed class InvalidFieldSharingRule : IEventHandler<ObjectFieldGroupEvent>

@@ -72,3 +72,15 @@ In the composed schema: The default value of input field 'Filter.limit' is not c
 ```
 
 Change the source schemas so that the merged types, default values, and deprecations agree: here, remove the default value from source schema A, or make `limit` nullable in source schema B.
+
+# Changes in patch releases
+
+## 16.8.3
+
+### The gateway reports non-null errors when an interface or union lookup returns null
+
+When a lookup returns `null` for an entity that is reached through an interface or union, such as with `node(id:)`, the gateway reports `HC0018` for the non-null fields it had to resolve and, with `ErrorHandlingMode.Propagate`, propagates the `null`, as it does for object lookups. Before 16.8.3, these fields were `null` without an error.
+
+### The gateway reports the first error that a source schema reported for a field
+
+When a source schema reports several errors for a field, the gateway reports the first one. Before 16.8.3, it could report a later one.

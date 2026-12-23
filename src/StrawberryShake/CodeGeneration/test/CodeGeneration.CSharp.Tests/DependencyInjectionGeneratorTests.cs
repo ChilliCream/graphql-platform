@@ -3,7 +3,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class DependencyInjectionGeneratorTests
+public sealed class DependencyInjectionGeneratorTests
 {
     [Fact]
     public void Default_Query() =>

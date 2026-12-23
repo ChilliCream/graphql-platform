@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingModuleTests
+public sealed class MessagingModuleTests
 {
     [Fact]
     public async Task Generate_ExplicitModuleName_MatchesSnapshot()

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.CostAnalysis;
 
-public class NestedConnectionCostTests
+public sealed class NestedConnectionCostTests
 {
     [Fact]
     public async Task Flat_Connection_Is_Priced_By_List_Size()

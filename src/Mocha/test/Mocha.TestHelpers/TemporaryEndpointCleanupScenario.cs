@@ -23,19 +23,22 @@ public static class TemporaryEndpointCleanupScenario
         Func<CancellationToken, ValueTask> stopTransport,
         CancellationToken cancellationToken)
     {
-        await messageBus.PublishAsync(
-            new OrderCreated { OrderId = "TEMPORARY-ENDPOINT-CLEANUP" },
-            cancellationToken);
+        await messageBus
+            .PublishAsync(
+                new OrderCreated { OrderId = "TEMPORARY-ENDPOINT-CLEANUP" },
+                cancellationToken)
+            .ConfigureAwait(false);
 
-        var messageDelivered = await recorder.WaitAsync(s_timeout);
-        var beforeStop = await inspectResources(cancellationToken);
+        var messageDelivered = await recorder.WaitAsync(s_timeout).ConfigureAwait(false);
+        var beforeStop = await inspectResources(cancellationToken).ConfigureAwait(false);
 
-        await stopTransport(cancellationToken);
+        await stopTransport(cancellationToken).ConfigureAwait(false);
 
         var afterStop = await WaitForStateAsync(
-            inspectResources,
-            new TemporaryEndpointResourceState(false, false),
-            cancellationToken);
+                inspectResources,
+                new TemporaryEndpointResourceState(false, false),
+                cancellationToken)
+            .ConfigureAwait(false);
 
         return new TemporaryEndpointCleanupResult(messageDelivered, beforeStop, afterStop);
     }
@@ -46,12 +49,12 @@ public static class TemporaryEndpointCleanupScenario
         CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
-        var current = await inspectResources(cancellationToken);
+        var current = await inspectResources(cancellationToken).ConfigureAwait(false);
 
         while (current != expected && Stopwatch.GetElapsedTime(started) < s_timeout)
         {
-            await Task.Delay(s_pollInterval, cancellationToken);
-            current = await inspectResources(cancellationToken);
+            await Task.Delay(s_pollInterval, cancellationToken).ConfigureAwait(false);
+            current = await inspectResources(cancellationToken).ConfigureAwait(false);
         }
 
         return current;

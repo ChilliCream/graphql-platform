@@ -5,7 +5,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Text.Json;
 
-public class ResultDocumentParentTests
+public sealed class ResultDocumentParentTests
 {
     [Fact]
     public void Parent_Should_ReturnNulledObjectValue_When_ObjectUnderPropertyWasNulled()

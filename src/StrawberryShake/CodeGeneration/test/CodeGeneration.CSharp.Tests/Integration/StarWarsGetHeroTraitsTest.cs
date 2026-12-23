@@ -4,7 +4,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHeroTraits;
 
-public class StarWarsGetHeroTraitsTest : ServerTestBase
+public sealed class StarWarsGetHeroTraitsTest : ServerTestBase
 {
     public StarWarsGetHeroTraitsTest(TestServerFactory serverFactory) : base(serverFactory)
     {

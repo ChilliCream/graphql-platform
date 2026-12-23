@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class FusionRequestExecutorManagerTests : FusionTestBase
+public sealed class FusionRequestExecutorManagerTests : FusionTestBase
 {
     private const string DefaultAcceptHeader =
         "application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, "
@@ -673,7 +673,7 @@ public class FusionRequestExecutorManagerTests : FusionTestBase
         public Task WarmupAsync(IRequestExecutor executor, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private class SomeService;
+    private sealed class SomeService;
 
     private static FusionConfiguration CreateConfiguration(string? sourceSchemaText = null)
     {

@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class ReceivesTests
+public sealed class ReceivesTests
 {
     [Fact]
     public void Receives_Should_BindHandlerToEndpoint_When_MessageTypeDeclared()
@@ -192,8 +192,7 @@ public class ReceivesTests
 
         // assert
         Assert.True(received);
-        Assert.Single(recorder.Messages);
-        var message = Assert.IsType<OrderCreated>(recorder.Messages.First());
+        var message = Assert.IsType<OrderCreated>(Assert.Single(recorder.Messages));
         Assert.Equal("123", message.OrderId);
     }
 
