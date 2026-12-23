@@ -1,5 +1,6 @@
 using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Definitions;
+using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -185,7 +186,7 @@ internal sealed partial class ConnectLink
                 return true;
             }
 
-            log.Write(ConnectLogEntryHelper.InvalidTypeKind(type, expectedKind, schema));
+            log.Write(LogEntryHelper.ConnectInvalidTypeKind(type, expectedKind, schema));
             return false;
         }
     }

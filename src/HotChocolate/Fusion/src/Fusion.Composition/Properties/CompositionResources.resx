@@ -79,66 +79,6 @@
   <data name="CompositionLogExtensions_EntryMessageWithSchemaName" xml:space="preserve">
     <value>{0} (Schema: '{1}')</value>
   </data>
-  <data name="ConnectApplications_InvalidArgument" xml:space="preserve">
-    <value>The argument '{0}' on '@{1}' at '{2}' in schema '{3}' has an invalid value.</value>
-  </data>
-  <data name="ConnectApplications_InvalidHttpMethod" xml:space="preserve">
-    <value>The argument 'http' on '@{0}' at '{1}' in schema '{2}' must set exactly one of the fields 'GET', 'POST', 'PUT', 'PATCH' and 'DELETE'.</value>
-  </data>
-  <data name="ConnectApplications_UnknownArgument" xml:space="preserve">
-    <value>The argument '{0}' on '@{1}' at '{2}' in schema '{3}' is not part of the connect specification.</value>
-  </data>
-  <data name="ConnectLink_InvalidTypeKind" xml:space="preserve">
-    <value>The type '{0}' that the connect specification uses in schema '{1}' must be of kind '{2}', but the schema declares it as kind '{3}'.</value>
-  </data>
-  <data name="ConnectLink_VersionNotSupported" xml:space="preserve">
-    <value>The connect specification version '{0}' in schema '{1}' is not supported. Supported versions are v0.1 to v0.4.</value>
-  </data>
-  <data name="ConnectLogEntryHelper_RouterContextCollision" xml:space="preserve">
-    <value>The generated router context field '{0}' in schema '{1}' conflicts with another field from '{2}'.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_AuthoredBatchNotSupported" xml:space="preserve">
-    <value>An Apollo connector schema cannot author @batch on a field.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_BatchKeyRequired" xml:space="preserve">
-    <value>An Apollo batch connector must read at least one key from $batch.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_ConflictingRequestVariables" xml:space="preserve">
-    <value>An Apollo connector cannot use both $batch and $this.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_ContextImportNotSupported" xml:space="preserve">
-    <value>Schema '{0}' uses Apollo connectors and cannot import @context or @fromContext.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_DuplicateId" xml:space="preserve">
-    <value>Apollo connector id '{0}' is already used in schema '{1}'.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_InvalidBatchKey" xml:space="preserve">
-    <value>The Apollo connector cannot bind $batch key '{0}' on type '{1}'.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_InvalidBatchLocation" xml:space="preserve">
-    <value>$batch requires an HTTP connector on an object type.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_InvalidId" xml:space="preserve">
-    <value>Apollo connector id '{0}' is not a GraphQL name.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_InvalidLocation" xml:space="preserve">
-    <value>An Apollo connector must be applied to an object type or field.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_InvalidMappingAt" xml:space="preserve">
-    <value>{0} (line {1}, column {2})</value>
-  </data>
-  <data name="ConnectSchemaTranslator_InvalidParentPath" xml:space="preserve">
-    <value>The Apollo connector cannot bind $this path '{0}' on type '{1}'.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_InvalidTypeLevelConnector" xml:space="preserve">
-    <value>An Apollo connector on an object type requires 'http' and cannot specify 'entity: false'.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_RequiresNotFederationRequires" xml:space="preserve">
-    <value>The directive '@requires' on '{0}' is not the federation @requires, which the federation link of schema '{1}' names '@{2}'.</value>
-  </data>
-  <data name="ConnectSchemaTranslator_SelectionRequired" xml:space="preserve">
-    <value>An Apollo connector must specify a selection.</value>
-  </data>
   <data name="ContextMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
     <value>The name of the context that the annotated type sets.</value>
   </data>
@@ -430,6 +370,51 @@
   <data name="LogEntryHelper_BatchResultNotList" xml:space="preserve">
     <value>The @batch on '{0}.{1}' in schema '{2}' requires the field to return a list.</value>
   </data>
+  <data name="LogEntryHelper_ConnectAuthoredBatchNotSupported" xml:space="preserve">
+    <value>An Apollo connector schema cannot author @batch on a field.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectBatchKeyRequired" xml:space="preserve">
+    <value>An Apollo batch connector must read at least one key from $batch.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectConflictingRequestVariables" xml:space="preserve">
+    <value>An Apollo connector cannot use both $batch and $this.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectContextImportNotSupported" xml:space="preserve">
+    <value>Schema '{0}' uses Apollo connectors and cannot import @context or @fromContext.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectDuplicateId" xml:space="preserve">
+    <value>Apollo connector id '{0}' is already used in schema '{1}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidArgument" xml:space="preserve">
+    <value>The argument '{0}' on '@{1}' at '{2}' in schema '{3}' has an invalid value.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidBatchKey" xml:space="preserve">
+    <value>The Apollo connector cannot bind $batch key '{0}' on type '{1}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidBatchLocation" xml:space="preserve">
+    <value>$batch requires an HTTP connector on an object type.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidHttpMethod" xml:space="preserve">
+    <value>The argument 'http' on '@{0}' at '{1}' in schema '{2}' must set exactly one of the fields 'GET', 'POST', 'PUT', 'PATCH' and 'DELETE'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidId" xml:space="preserve">
+    <value>Apollo connector id '{0}' is not a GraphQL name.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidLocation" xml:space="preserve">
+    <value>An Apollo connector must be applied to an object type or field.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidMapping" xml:space="preserve">
+    <value>{0} (line {1}, column {2})</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidParentPath" xml:space="preserve">
+    <value>The Apollo connector cannot bind $this path '{0}' on type '{1}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidTypeKind" xml:space="preserve">
+    <value>The type '{0}' that the connect specification uses in schema '{1}' must be of kind '{2}', but the schema declares it as kind '{3}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectInvalidTypeLevelConnector" xml:space="preserve">
+    <value>An Apollo connector on an object type requires 'http' and cannot specify 'entity: false'.</value>
+  </data>
   <data name="LogEntryHelper_ConnectorBatchArgumentsInvalid" xml:space="preserve">
     <value>The @batch lookup '{0}.{1}' in schema '{2}' can only declare its key list argument. Read other values from $context.</value>
   </data>
@@ -486,6 +471,21 @@
   </data>
   <data name="LogEntryHelper_ConnectorTypeNameReserved" xml:space="preserve">
     <value>The type name '{0}' is reserved in schema '{1}' because it uses connectors.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectRequiresNotFederationRequires" xml:space="preserve">
+    <value>The directive '@requires' on '{0}' is not the federation @requires, which the federation link of schema '{1}' names '@{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectRouterContextCollision" xml:space="preserve">
+    <value>The generated router context field '{0}' in schema '{1}' conflicts with another field from '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectSelectionRequired" xml:space="preserve">
+    <value>An Apollo connector must specify a selection.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectUnknownArgument" xml:space="preserve">
+    <value>The argument '{0}' on '@{1}' at '{2}' in schema '{3}' is not part of the connect specification.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectVersionNotSupported" xml:space="preserve">
+    <value>The connect specification version '{0}' in schema '{1}' is not supported. Supported versions are v0.1 to v0.4.</value>
   </data>
   <data name="LogEntryHelper_ContextNameInvalid" xml:space="preserve">
     <value>The @context directive on type '{0}' in schema '{1}' has the invalid name '{2}'. A context name must start with a letter and contain only letters and digits.</value>
