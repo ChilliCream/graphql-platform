@@ -10,6 +10,7 @@
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.RabbitMQ" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <!-- Dependency of Aspire.Hosting. Pinned to secure version. -->
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
   <ItemGroup>

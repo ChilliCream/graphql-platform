@@ -9,6 +9,7 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
+    <!-- Dependency of Aspire.Hosting. Pinned to secure version. -->
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
   <ItemGroup>
