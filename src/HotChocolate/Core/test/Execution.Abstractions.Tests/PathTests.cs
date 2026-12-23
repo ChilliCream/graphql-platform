@@ -1,6 +1,6 @@
 namespace HotChocolate;
 
-public class PathTests
+public sealed class PathTests
 {
     [Fact]
     public void GetHashCode_Test()

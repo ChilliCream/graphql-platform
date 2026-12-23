@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class Issue7996Tests : FusionTestBase
+public sealed class Issue7996Tests : FusionTestBase
 {
     [Fact]
     public async Task Mutation_Returned_Viewer_Can_Resolve_Field_From_Another_Subgraph()
@@ -53,13 +53,13 @@ public class Issue7996Tests : FusionTestBase
 
     private static class SourceSchemaA
     {
-        public class Query
+        public sealed class Query
         {
             [Shareable]
             public Viewer Viewer => new("subgraphA");
         }
 
-        public class Mutation
+        public sealed class Mutation
         {
             public DoSomethingPayload DoSomething() => new(123, new Viewer("subgraphA"));
         }
@@ -71,7 +71,7 @@ public class Issue7996Tests : FusionTestBase
 
     private static class SourceSchemaB
     {
-        public class Query
+        public sealed class Query
         {
             [Shareable]
             public Viewer Viewer => new("subgraphB");

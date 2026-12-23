@@ -212,12 +212,13 @@ builder
     });
 ```
 
-| Property           | Type   | Default        | Description                                                                                                                                   |
-| ------------------ | ------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MaxAllowedNodes`  | `int`  | `int.MaxValue` | Maximum number of syntax nodes allowed in a document. Prevents excessive memory and CPU usage during parsing.                                 |
-| `MaxAllowedTokens` | `int`  | `int.MaxValue` | Maximum number of tokens allowed in a document. Prevents excessive memory and CPU usage during lexing.                                        |
-| `MaxAllowedFields` | `int`  | `2048`         | Maximum number of fields allowed in a document. Provides a convenient way to limit query size since fields are an intuitive measure of scope. |
-| `IncludeLocations` | `bool` | `true`         | Preserves location information in syntax nodes so that errors can reference positions in the original source. Disabling reduces memory usage. |
+| Property                  | Type   | Default        | Description                                                                                                                                            |
+| ------------------------- | ------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MaxAllowedNodes`         | `int`  | `50_000`       | Maximum number of syntax nodes allowed in a document. Prevents excessive memory and CPU usage during parsing.                                          |
+| `MaxAllowedNodesPerBatch` | `int`  | `500_000`      | Maximum number of syntax nodes that the documents of a request batch can have together. Documents that are already in the document cache do not count. |
+| `MaxAllowedTokens`        | `int`  | `int.MaxValue` | Maximum number of tokens allowed in a document. Prevents excessive memory and CPU usage during lexing.                                                 |
+| `MaxAllowedFields`        | `int`  | `2048`         | Maximum number of fields allowed in a document. Provides a convenient way to limit query size since fields are an intuitive measure of scope.          |
+| `IncludeLocations`        | `bool` | `true`         | Preserves location information in syntax nodes so that errors can reference positions in the original source. Disabling reduces memory usage.          |
 
 Parsing happens before validation, so even invalid queries consume resources. Setting `MaxAllowedNodes`, `MaxAllowedTokens`, and `MaxAllowedFields` to reasonable values for your schema protects against denial-of-service attacks.
 
@@ -256,14 +257,14 @@ builder
     });
 ```
 
-| Property                      | Type   | Default | Description                                                                                                                                         |
-| ----------------------------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RegisterNodeInterface`       | `bool` | `true`  | Registers the `Node` interface. When `false`, the `node` and `nodes` fields and `[NodeResolver]` inference are disabled as well.                    |
-| `AddNodeField`                | `bool` | `true`  | Adds the `#!sdl node(id: ID!): Node` field to the Query type.                                                                                       |
-| `AddNodesField`               | `bool` | `true`  | Adds a `#!sdl nodes(ids: [ID!]!): [Node]!` field to the Query type for batch node fetching.                                                         |
-| `EnsureAllNodesCanBeResolved` | `bool` | `true`  | Validates during schema building that every type implementing `Node` has a corresponding node resolver configured.                                  |
-| `MaxAllowedNodeBatchSize`     | `int`  | `50`    | The maximum number of IDs a client can pass to the `nodes` field in a single request. Prevents excessive batch fetching.                            |
-| `MarkNodeFieldAsLookup`       | `bool` | `false` | Annotates the `Query.node` field with the `@lookup` directive for the composite schema spec, so a Fusion gateway can resolve entities by global ID. |
+| Property                      | Type   | Default | Description                                                                                                                                           |
+| ----------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RegisterNodeInterface`       | `bool` | `true`  | Registers the `Node` interface. When `false`, the `node` and `nodes` fields and `[NodeResolver]` inference are disabled as well.                      |
+| `AddNodeField`                | `bool` | `true`  | Adds the `#!sdl node(id: ID!): Node` field to the Query type.                                                                                         |
+| `AddNodesField`               | `bool` | `true`  | Adds a `#!sdl nodes(ids: [ID!]!): [Node]!` field to the Query type for batch node fetching.                                                           |
+| `EnsureAllNodesCanBeResolved` | `bool` | `true`  | Validates during schema building that every type implementing `Node` has a corresponding node resolver configured.                                    |
+| `MaxAllowedNodeBatchSize`     | `int`  | `50`    | The maximum number of IDs a client can pass to the `nodes` field in a single request. Prevents excessive batch fetching.                              |
+| `MarkNodeFieldAsLookup`       | `bool` | `false` | Annotates the `Query.node` field with the `@lookup` directive for the GraphQL Federation spec, so a Fusion gateway can resolve entities by global ID. |
 
 # Cache Control Options (ModifyCacheControlOptions)
 

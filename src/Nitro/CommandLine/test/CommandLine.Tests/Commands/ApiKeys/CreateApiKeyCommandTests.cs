@@ -62,7 +62,7 @@ public sealed class CreateApiKeyCommandTests(NitroCommandFixture fixture) : ApiK
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -129,7 +129,7 @@ public sealed class CreateApiKeyCommandTests(NitroCommandFixture fixture) : ApiK
         // assert
         result.AssertError(
             """
-            Could not determine workspace. Either login via `nitro login` or specify the '--workspace-id' option.
+            Could not determine workspace. Either log in via 'nitro login' or specify the '--workspace-id' option.
             """);
     }
 
@@ -283,7 +283,7 @@ public sealed class CreateApiKeyCommandTests(NitroCommandFixture fixture) : ApiK
         // arrange
         SetupSessionWithWorkspace();
         SetupInteractionMode(InteractionMode.Interactive);
-        SetupSelectApisPrompt((ApiId, "Api 1"));
+        SetupSelectApisPrompt((ApiId, "API 1"));
         SetupCreateApiKeyMutation("integration", "workspace-from-session", apiId: ApiId);
 
         var command = StartInteractiveCommand(
@@ -292,8 +292,8 @@ public sealed class CreateApiKeyCommandTests(NitroCommandFixture fixture) : ApiK
 
         // act
         command.Input("integration"); // name
-        command.SelectOption(0); // Api or Workspace
-        command.SelectOption(0); // Api 1
+        command.SelectOption(0); // API or Workspace
+        command.SelectOption(0); // API 1
 
         var result = await command.RunToCompletionAsync(TestContext.Current.CancellationToken);
 
@@ -315,7 +315,7 @@ public sealed class CreateApiKeyCommandTests(NitroCommandFixture fixture) : ApiK
 
         // act
         command.Input("integration"); // name
-        command.SelectOption(1); // Api or Workspace
+        command.SelectOption(1); // API or Workspace
 
         var result = await command.RunToCompletionAsync(TestContext.Current.CancellationToken);
 

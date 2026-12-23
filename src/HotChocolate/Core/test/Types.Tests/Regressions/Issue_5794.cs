@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Regressions;
 
-public class Issue_5794
+public sealed class Issue_5794
 {
     [Fact]
     public async Task Renamed_External_Id_Field_Is_Exposed_As_Id()

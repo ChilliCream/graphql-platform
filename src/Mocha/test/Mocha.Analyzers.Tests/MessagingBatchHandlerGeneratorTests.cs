@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingBatchHandlerGeneratorTests
+public sealed class MessagingBatchHandlerGeneratorTests
 {
     [Fact]
     public async Task Generate_BatchEventHandler_MatchesSnapshot()

@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class NoUnusedFragmentsRuleTests
+public sealed class NoUnusedFragmentsRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public NoUnusedFragmentsRuleTests()

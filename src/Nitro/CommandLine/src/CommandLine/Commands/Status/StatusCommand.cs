@@ -27,7 +27,7 @@ internal sealed class StatusCommand : Command
         if (session is null)
         {
             throw new ExitException(
-                "Not logged in. Run `nitro login` first.");
+                "Not logged in. Run 'nitro login' first.");
         }
 
         var defaultApiUrl = Constants.ApiUrl["https://".Length..];

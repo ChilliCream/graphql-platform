@@ -5,7 +5,7 @@ using Moq;
 
 namespace HotChocolate.AspNetCore.CommandLine;
 
-public class SchemaExportCommandTests : IDisposable
+public sealed class SchemaExportCommandTests : IDisposable
 {
     private readonly List<string> _files = [];
 
@@ -219,11 +219,10 @@ public class SchemaExportCommandTests : IDisposable
 
         // assert
         Assert.Equal(1, exitCode);
-        Assert.Collection(
-            errors,
-            error => Assert.Equal(
-                "Unknown spec version 'foo'. Supported values: october-2021, september-2025.",
-                error.Message));
+        var error = Assert.Single(errors);
+        Assert.Equal(
+            "Unknown spec version 'foo'. Supported values: 'october-2021', 'september-2025'.",
+            error.Message);
         Assert.False(File.Exists(tempFile + ".graphqls"));
     }
 

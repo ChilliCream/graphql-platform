@@ -4,7 +4,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonPointTypeTests
+public sealed class GeoJsonPointTypeTests
 {
     private readonly Point _geom = new(new Coordinate(30, 10));
 

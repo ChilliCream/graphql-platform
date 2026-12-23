@@ -13,7 +13,7 @@ public class SchemaCache(PostgisResource resource)
         where T : class
     {
         (Type, T[] entites) key = (typeof(T), entities);
-        return _cache.GetOrAdd(key, _ => base.CreateSchemaAsync(entities));
+        return _cache.GetOrAdd(key, _ => base.CreateSchemaCoreAsync(entities));
     }
 
     public void Dispose() { }

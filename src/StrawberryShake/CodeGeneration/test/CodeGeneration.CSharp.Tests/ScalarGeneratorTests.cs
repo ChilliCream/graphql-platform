@@ -3,7 +3,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class ScalarGeneratorTests
+public sealed class ScalarGeneratorTests
 {
     [Fact]
     public void Generate_Should_CreateClient_When_ObjectTypesAreNamedLikeDefaultScalars() =>
@@ -175,15 +175,15 @@ public class ScalarGeneratorTests
     {
         AssertResult(
             strictValidation: false,
-            @"
-                    query GetSessions {
-                      sessions(order: { title: ASC }) {
-                        nodes {
-                          title
-                        }
-                      }
-                    }
-                ",
+            """
+            query GetSessions {
+              sessions(order: { title: ASC }) {
+                nodes {
+                  title
+                }
+              }
+            }
+            """,
             FileResource.Open("Workshop.Schema.graphql"),
             "extend schema @key(fields: \"id\")");
     }
@@ -192,30 +192,32 @@ public class ScalarGeneratorTests
     public void Scalars_Are_Correctly_Inferred()
     {
         AssertResult(
-            @"
-                query getAll {
-                  listings {
-                    ...Offer
-                  }
-                }
-                fragment Offer on Offer {
-                  numberFloat
-                  numberInt
-                }",
-            @"
-                schema {
-                  query: Query
-                  mutation: null
-                  subscription: null
-                }
-                type Query {
-                  listings: [Offer!]!
-                }
-                type Offer{
-                  listingId: ID!
-                  numberInt: Int
-                  numberFloat: Float
-                }",
+            """
+            query getAll {
+              listings {
+                ...Offer
+              }
+            }
+            fragment Offer on Offer {
+              numberFloat
+              numberInt
+            }
+            """,
+            """
+            schema {
+              query: Query
+              mutation: null
+              subscription: null
+            }
+            type Query {
+              listings: [Offer!]!
+            }
+            type Offer{
+              listingId: ID!
+              numberInt: Int
+              numberFloat: Float
+            }
+            """,
             "extend schema @key(fields: \"id\")");
     }
 

@@ -14,7 +14,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// <c>OVERRIDE_ON_INTERFACE</c> error because there is no concrete field implementation on the
 /// interface itself that can be overridden.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Override-on-Interface">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Override-on-Interface">
 /// Specification
 /// </seealso>
 internal sealed class OverrideOnInterfaceRule : IEventHandler<OutputFieldEvent>

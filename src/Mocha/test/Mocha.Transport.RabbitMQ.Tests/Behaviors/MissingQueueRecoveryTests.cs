@@ -101,9 +101,8 @@ public sealed class MissingQueueRecoveryTests(RabbitMQFixture fixture)
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await using (await vhost.Faults.DenyDeclaresAsync())
+        await using (await vhost.Faults.RestrictAndCloseAsync(QueueName, configure: "^$"))
         {
-            await vhost.Faults.CloseConsumerConnectionAsync(QueueName);
             await vhost.Broker.WaitForQueueDeletionAsync(QueueName);
             await vhost.Broker.WaitForNoConsumerAsync(QueueName);
         }
@@ -125,19 +124,13 @@ public sealed class MissingQueueRecoveryTests(RabbitMQFixture fixture)
         await using var bus = await CreateEventBusAsync(vhost, recorder);
         using var scope = bus.Provider.CreateScope();
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        await vhost.Faults.AllowReadingQueuesOnlyAsync();
 
         // act
-        try
+        await using (await vhost.Faults.RestrictReadsToQueuesAndCloseAsync(QueueName))
         {
-            await vhost.Faults.CloseConsumerConnectionAsync(QueueName);
             await vhost.Broker.WaitForQueueAsync(QueueName);
             // Queue consumption is permitted, but exchange-to-queue binding is denied.
             await vhost.Broker.WaitForNoBindingsAsync(QueueName);
-        }
-        finally
-        {
-            await vhost.Faults.SetReadPermissionAsync(".*");
         }
 
         await vhost.Broker.WaitForConsumerAsync(QueueName);

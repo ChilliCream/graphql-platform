@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Descriptions;
 
-public class MessagingVisitorTests
+public sealed class MessagingVisitorTests
 {
     [Fact]
     public void Visitor_Should_CallEnterAndLeaveRuntime_When_Visiting()
@@ -119,8 +119,8 @@ public class MessagingVisitorTests
         visitor.Visit(runtime, new RecordingContext());
 
         // assert - only the Enter:Runtime call, nothing else
-        Assert.Single(visitor.Context.Calls);
-        Assert.Equal("Enter:Runtime", visitor.Context.Calls[0]);
+        var call = Assert.Single(visitor.Context.Calls);
+        Assert.Equal("Enter:Runtime", call);
     }
 
     [Fact]

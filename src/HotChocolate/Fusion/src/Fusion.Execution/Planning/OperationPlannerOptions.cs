@@ -9,6 +9,56 @@ public sealed class OperationPlannerOptions
 {
     private bool _isReadOnly;
 
+    internal bool UseDependencyDepth
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
+    internal bool ReduceLookupOrder
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
+    internal bool UseExactPruneBound
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
+    internal bool DeduplicateStates
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
+    internal bool PruneOnPathCostOnly
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
     /// <summary>
     /// Gets the default (read-only) planner options.
     /// </summary>

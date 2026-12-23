@@ -55,9 +55,11 @@ internal static class ThrowHelper
         new SchemaException(
             SchemaErrorBuilder.New()
                 .SetMessage(
-                    DataResources.FilterConvention_ProviderHasToBeInitializedByConvention,
+                    scope is null
+                        ? DataResources.FilterConvention_ProviderHasToBeInitializedByConvention_Default
+                        : DataResources.FilterConvention_ProviderHasToBeInitializedByConvention,
                     provider.FullName ?? provider.Name,
-                    scope is null ? "" : "in scope " + scope)
+                    scope)
                 .SetExtension(nameof(scope), scope)
                 .Build());
 
@@ -122,6 +124,14 @@ internal static class ThrowHelper
             ErrorBuilder.New()
                 .SetMessage(DataResources.FilterConvention_CouldNotConvertValue)
                 .Build());
+
+    public static ArgumentOutOfRangeException
+        FilterConventionDescriptor_MaxAllowedListOperationDepth_LessThanOne(
+            int? maxAllowedListOperationDepth) =>
+        new ArgumentOutOfRangeException(
+            nameof(maxAllowedListOperationDepth),
+            maxAllowedListOperationDepth,
+            DataResources.FilterConventionDescriptor_MaxAllowedListOperationDepth_LessThanOne);
 
     public static SchemaException FilterObjectFieldDescriptorExtensions_CannotInfer() =>
         new SchemaException(
@@ -203,9 +213,11 @@ internal static class ThrowHelper
         new SchemaException(
             SchemaErrorBuilder.New()
                 .SetMessage(
-                    DataResources.SortConvention_ProviderHasToBeInitializedByConvention,
+                    scope is null
+                        ? DataResources.SortConvention_ProviderHasToBeInitializedByConvention_Default
+                        : DataResources.SortConvention_ProviderHasToBeInitializedByConvention,
                     provider.FullName ?? provider.Name,
-                    scope is null ? "" : "in scope " + scope)
+                    scope)
                 .SetExtension(nameof(scope), scope)
                 .Build());
 
@@ -402,6 +414,7 @@ internal static class ThrowHelper
             handler.GetType().Name,
             valueNode.Print(),
             expectedType.Print(),
+            field.DeclaringType.Print(),
             field.Name,
             field.Type.Print()));
 
@@ -567,5 +580,5 @@ internal static class ThrowHelper
             CultureInfo.CurrentCulture,
             DataResources.SelectionContext_NoTypeForAbstractFieldProvided,
             type.NamedType().Name,
-            string.Join(",", possibleTypes.Select(x => x.NamedType().Name))));
+            string.Join(", ", possibleTypes.Select(x => $"'{x.NamedType().Name}'"))));
 }

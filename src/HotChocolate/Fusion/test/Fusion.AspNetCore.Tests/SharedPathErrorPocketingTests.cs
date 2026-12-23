@@ -5,7 +5,7 @@ using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
-public class SharedPathErrorPocketingTests : FusionTestBase
+public sealed class SharedPathErrorPocketingTests : FusionTestBase
 {
     [Fact]
     public async Task Viewer_Null_With_Error_And_Nullable_Children_Pockets_Child_Error()

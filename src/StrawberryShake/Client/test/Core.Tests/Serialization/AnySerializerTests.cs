@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace StrawberryShake.Serialization;
 
-public class AnySerializerTests
+public sealed class AnySerializerTests
 {
     private readonly AnySerializer _serializer = new();
 
@@ -10,7 +10,7 @@ public class AnySerializerTests
     public void Parse()
     {
         // arrange
-        var json = JsonDocument.Parse(@"{ ""abc"": {""def"":""def""} }");
+        var json = JsonDocument.Parse("""{ "abc": { "def": "def" } }""");
         var element = json.RootElement.EnumerateObject().First().Value;
 
         // act
@@ -24,7 +24,7 @@ public class AnySerializerTests
     public void ParseLarge()
     {
         // arrange
-        var json = JsonSerializer.SerializeToElement($@"""{"padding",10000}""");
+        var json = JsonSerializer.SerializeToElement("padding".PadLeft(totalWidth: 10_000));
 
         // act
         var serialized = _serializer.Parse(json);
@@ -37,7 +37,7 @@ public class AnySerializerTests
     public void UseAfterDispose()
     {
         // arrange
-        var json = JsonDocument.Parse(@"{ ""abc"": {""def"":""def""} }");
+        var json = JsonDocument.Parse("""{ "abc": { "def": "def" } }""");
         var element = json.RootElement.EnumerateObject().First().Value;
 
         // act
@@ -53,7 +53,7 @@ public class AnySerializerTests
     public void Format()
     {
         // arrange
-        using var json = JsonDocument.Parse(@"{ ""abc"": { ""def"": ""def"" } }");
+        using var json = JsonDocument.Parse("""{ "abc": { "def": "def" } }""");
 
         // act
         var result = _serializer.Format(json.RootElement);

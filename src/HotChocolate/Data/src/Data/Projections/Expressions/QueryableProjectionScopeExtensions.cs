@@ -100,7 +100,7 @@ public static class QueryableProjectionScopeExtensions
             {
                 if (merged is null)
                 {
-                    merged = new List<MemberBinding>(bindings.Count);
+                    merged = [with(bindings.Count)];
 
                     for (var j = 0; j < i; j++)
                     {

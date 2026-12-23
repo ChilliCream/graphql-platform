@@ -5,7 +5,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate.Resolvers;
 
-public class FieldMiddlewareTests
+public sealed class FieldMiddlewareTests
 {
     [Fact]
     public async Task TaskMiddlewareAreCorrectlyConverted()

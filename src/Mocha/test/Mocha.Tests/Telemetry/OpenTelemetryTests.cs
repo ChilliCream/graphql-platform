@@ -11,7 +11,7 @@ using static Mocha.Tests.ActivityTestHelper;
 namespace Mocha.Tests;
 
 [Collection("OpenTelemetry")]
-public class OpenTelemetryTests
+public sealed class OpenTelemetryTests
 {
     [Fact]
     public async Task AddMochaInstrumentation_Should_CollectBusSpansAndMetrics_When_RequestIsSent()

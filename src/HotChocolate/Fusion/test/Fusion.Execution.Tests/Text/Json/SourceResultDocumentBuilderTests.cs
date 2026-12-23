@@ -3,7 +3,7 @@ using HotChocolate.Fusion.Execution.Nodes;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class SourceResultDocumentBuilderTests : FusionTestBase
+public sealed class SourceResultDocumentBuilderTests : FusionTestBase
 {
     [Fact]
     public void Build_SimpleObject_ProducesValidJson()

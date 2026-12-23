@@ -5,7 +5,7 @@ using RabbitMQ.Client.Events;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQMessageEnvelopeParserTests
+public sealed class RabbitMQMessageEnvelopeParserTests
 {
     private readonly RabbitMQMessageEnvelopeParser _parser = RabbitMQMessageEnvelopeParser.Instance;
 
@@ -164,13 +164,9 @@ public class RabbitMQMessageEnvelopeParserTests
         var envelope = _parser.Parse(args, TimeProvider.System);
 
         // assert
-        Assert.Collection(
-            envelope.Headers!,
-            header =>
-            {
-                Assert.Equal("x-tenant", header.Key);
-                Assert.Equal("acme", header.Value);
-            });
+        var header = Assert.Single(envelope.Headers!);
+        Assert.Equal("x-tenant", header.Key);
+        Assert.Equal("acme", header.Value);
     }
 
     [Fact]

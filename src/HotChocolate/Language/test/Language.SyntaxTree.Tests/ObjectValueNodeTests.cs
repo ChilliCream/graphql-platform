@@ -2,7 +2,7 @@ using System.Collections;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class ObjectValueNodeTests
+public sealed class ObjectValueNodeTests
 {
     [Fact]
     public void GetHashCode_FieldOrder_DoesNotMatter()

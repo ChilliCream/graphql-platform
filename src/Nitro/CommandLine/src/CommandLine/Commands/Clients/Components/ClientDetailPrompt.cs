@@ -26,7 +26,7 @@ internal sealed class ClientDetailPrompt
     public static ClientDetailPrompt From(IClientDetailPrompt_Client data)
         => new(data);
 
-    public class ClientDetailPromptResult
+    public sealed class ClientDetailPromptResult
     {
         public required string Id { get; init; }
 
@@ -35,7 +35,7 @@ internal sealed class ClientDetailPrompt
         public required Api? Api { get; init; }
     }
 
-    public class Api
+    public sealed class Api
     {
         public required string Name { get; init; }
     }

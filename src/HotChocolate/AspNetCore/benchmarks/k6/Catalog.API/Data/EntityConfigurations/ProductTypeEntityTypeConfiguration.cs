@@ -1,4 +1,4 @@
-﻿using eShop.Catalog.Data.Entities;
+using eShop.Catalog.Data.Entities;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace eShop.Catalog.Data.EntityConfigurations;

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterGlobalIdInputValueFormatterTests
+public sealed class FilterGlobalIdInputValueFormatterTests
 {
     [Fact]
     public async Task Format_Should_ReportNodeIdFormatError_When_IdIsInvalid()

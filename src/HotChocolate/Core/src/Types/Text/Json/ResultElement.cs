@@ -9,8 +9,6 @@ using HotChocolate.Execution.Processing;
 using HotChocolate.Types;
 using static HotChocolate.Properties.TextJsonResources;
 
-#pragma warning disable CS1574, CS1584, CS1581, CS1580
-
 namespace HotChocolate.Text.Json;
 
 public readonly partial struct ResultElement

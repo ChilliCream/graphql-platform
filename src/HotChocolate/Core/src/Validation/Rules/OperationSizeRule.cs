@@ -175,7 +175,7 @@ internal sealed class OperationSizeRule(int maxAllowedSelectionSetDepth, int max
 
 file sealed class OperationSizeFeature : ValidatorFeature
 {
-    public Dictionary<string, (int Depth, long Count)> FragmentSizes { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, (int Depth, long Count)> FragmentSizes { get; } = [with(StringComparer.Ordinal)];
 
     protected internal override void Reset() => FragmentSizes.Clear();
 }

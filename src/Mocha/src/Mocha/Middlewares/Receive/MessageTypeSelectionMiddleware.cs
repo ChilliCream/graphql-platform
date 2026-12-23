@@ -27,7 +27,7 @@ internal sealed class MessageTypeSelectionMiddleware(IMessageTypeRegistry regist
 
         // Fallback supports compatible subtypes without requiring exact identity matches.
         //
-        // TODO i dont really know how this will work with interfaces - specically with
+        // TODO I don't really know how this will work with interfaces - specifically with
         // deserialization
         if (context.MessageType is null
             && context.Envelope?.EnclosedMessageTypes is { } enclosedMessageTypes)
@@ -44,7 +44,7 @@ internal sealed class MessageTypeSelectionMiddleware(IMessageTypeRegistry regist
             }
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     public static ReceiveMiddlewareConfiguration Create()

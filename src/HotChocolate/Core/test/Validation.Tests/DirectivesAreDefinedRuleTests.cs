@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class DirectivesAreDefinedRuleTests
+public sealed class DirectivesAreDefinedRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public DirectivesAreDefinedRuleTests()
@@ -35,7 +35,7 @@ public class DirectivesAreDefinedRuleTests
             }
             """,
             t => Assert.Equal(
-                "The specified directive `foo` "
+                "The specified directive 'foo' "
                 + "is not supported by the current schema.",
                 t.Message));
     }

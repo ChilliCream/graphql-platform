@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Configuration;
 
-public class DefaultGraphQLClientConfigurationParserTests : FusionTestBase
+public sealed class DefaultGraphQLClientConfigurationParserTests : FusionTestBase
 {
     [Fact]
     public void DefaultGraphQLClientConfigurationParser_Should_Return_False_When_Http_Transport_Missing()

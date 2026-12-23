@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace HotChocolate.Types;
 
-public class DataLoaderKeyedServiceConflictAnalyzerTests
+public sealed class DataLoaderKeyedServiceConflictAnalyzerTests
 {
     [Fact]
     public async Task Analyze_Should_ReportConflict_WhenBothServiceAttributesArePresent()

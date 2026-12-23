@@ -1,5 +1,8 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using HotChocolate.Execution;
 using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -16,6 +19,9 @@ namespace HotChocolate.Fusion.Planning;
 internal sealed class PlanQueue(FusionSchemaDefinition schema)
 {
     private readonly PriorityQueue<PlanNode, double> _queue = new();
+    private PlanStateKeyBuilder? _stateKeys;
+    private Dictionary<string, double>? _bestPathCosts;
+    private bool? _hasProvides;
 
     /// <summary>
     /// The number of plan nodes currently in the queue.
@@ -37,13 +43,32 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
     /// <summary>
     /// Removes all plan nodes from the queue.
     /// </summary>
-    public void Clear() => _queue.Clear();
+    public void Clear()
+    {
+        _queue.Clear();
+        _bestPathCosts?.Clear();
+    }
 
     /// <summary>
     /// Enqueues and scores a single plan node to this queue.
     /// </summary>
     public void Enqueue(PlanNode node)
-        => _queue.Enqueue(node, PlannerCostEstimator.ScoreNode(node, schema));
+    {
+        if (node.Options is { DeduplicateStates: true, UseDependencyDepth: true }
+            && (_stateKeys ??= new PlanStateKeyBuilder(schema)).Create(node) is { } key)
+        {
+            var costs = _bestPathCosts ??= [with(StringComparer.Ordinal)];
+            var pathCost = node.PathCost;
+            if (costs.TryGetValue(key, out var bestPathCost) && bestPathCost <= pathCost)
+            {
+                return;
+            }
+
+            costs[key] = pathCost;
+        }
+
+        _queue.Enqueue(node, PlannerCostEstimator.ScoreNode(node, schema));
+    }
 
     /// <summary>
     /// Expands a plan node's next work item into all possible branches
@@ -72,7 +97,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 break;
 
             case OperationWorkItem { Kind: OperationWorkItemKind.Lookup } wi:
-                EnqueueLookupPlanNodes(planNodeTemplate, wi);
+                EnqueueLookupPlanNodes(planNodeTemplate, wi, excludedSchema: null);
                 break;
 
             case FieldRequirementWorkItem wi:
@@ -103,19 +128,28 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         }
     }
 
+    public void EnqueueOmittedLookupBranches(PlanNode split, string keptSchema)
+        => EnqueueLookupPlanNodes(split, (OperationWorkItem)split.Backlog.Peek(), keptSchema);
+
     private void EnqueueLookupPlanNodes(
         PlanNode planNodeTemplate,
-        OperationWorkItem workItem)
+        OperationWorkItem workItem,
+        string? excludedSchema)
     {
         var backlog = planNodeTemplate.Backlog.Pop(out _);
-        var allCandidateSchemas = planNodeTemplate.GetCandidateSchemas(workItem.SelectionSet.Id);
         var type = (FusionComplexTypeDefinition)workItem.SelectionSet.Type;
+        var candidates = planNodeTemplate.Options.UseDependencyDepth
+            ? planNodeTemplate.GetCandidateSteps(workItem.SelectionSet.Id).ToArray()
+            : null;
+        var allCandidateSchemas = candidates is null
+            ? planNodeTemplate.GetCandidateSchemas(workItem.SelectionSet.Id)
+            : candidates.Select(candidate => candidate.SchemaName).ToImmutableHashSet();
 
         // If this work item already carries a chosen lookup, keep it and
         // only align the node schema to the lookup schema.
         if (workItem.Lookup is not null)
         {
-            var branchBacklog = backlog.Push(workItem);
+            var branchBacklog = backlog.Push(candidates is null ? workItem : BindLookup(workItem.Lookup));
             var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
 
             Enqueue(planNodeTemplate with
@@ -144,6 +178,25 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         // share the same candidate set.
         var candidateSchemas = schema.GetPossibleSchemas(workItem.SelectionSet).ToArray();
 
+        if (excludedSchema is null
+            && candidates is not null
+            && planNodeTemplate.Options.ReduceLookupOrder
+            && candidateSchemas.Length > 1
+            && type is FusionObjectTypeDefinition objectType
+            && !workItem.AllowSourceSchemaReentry
+            && workItem.SourceSchemaNodePolicy is null
+            && workItem.Dependents.IsEmpty
+            && planNodeTemplate.EventStreamDirective is null
+            && TryGetIndependentLookup(
+                objectType, workItem, candidateSchemas, candidates, allCandidateSchemas,
+                out var independentLookup, out var independentCost))
+        {
+            EnqueueDirectLookup(
+                independentLookup, independentCost,
+                BindLookup(independentLookup) with { LookupOrderSplit = planNodeTemplate });
+            return;
+        }
+
         // True only when the sole schema able to serve this selection is also the one
         // the self-reentry rule excludes, leaving zero candidate plans otherwise.
         var onlyCandidateIsExcludedSelf = !workItem.AllowSourceSchemaReentry
@@ -155,9 +208,10 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         // for every candidate.
         foreach (var (toSchema, resolutionCost) in candidateSchemas)
         {
-            if (!workItem.AllowSourceSchemaReentry
-                && toSchema.Equals(workItem.FromSchema, StringComparison.Ordinal)
-                && !onlyCandidateIsExcludedSelf)
+            if (toSchema == excludedSchema
+                || (!workItem.AllowSourceSchemaReentry
+                    && toSchema == workItem.FromSchema
+                    && !onlyCandidateIsExcludedSelf))
             {
                 continue;
             }
@@ -168,16 +222,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 toSchema,
                 out var bestLookup))
             {
-                var lookupWorkItem = workItem with { Lookup = bestLookup };
-                var branchBacklog = backlog.Push(lookupWorkItem);
-                var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
-                Enqueue(planNodeTemplate with
-                {
-                    SchemaName = toSchema,
-                    ResolutionCost = resolutionCost,
-                    Backlog = branchBacklog,
-                    RemainingCost = branchRemainingCost
-                });
+                EnqueueDirectLookup(bestLookup, resolutionCost, BindLookup(bestLookup));
 
                 // A self-cyclic direct lookup requires, as its input key, the very fields it is
                 // asked to produce, so it cannot bootstrap that key on its own. In that case we do
@@ -194,8 +239,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             var hasEnqueuedResolvingDirectLookup = false;
             foreach (var lookup in schema.GetPossibleLookupsOrdered(workItem.SelectionSet.Type, toSchema))
             {
-                var lookupWorkItem = workItem with { Lookup = lookup };
-                var branchBacklog = backlog.Push(lookupWorkItem);
+                var branchBacklog = backlog.Push(BindLookup(lookup));
                 var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
                 Enqueue(planNodeTemplate with
                 {
@@ -221,6 +265,279 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 EnqueueParentPathLookupPlanNodes(planNodeTemplate, workItem, backlog, toSchema, resolutionCost);
             }
         }
+
+        void EnqueueDirectLookup(Lookup lookup, double resolutionCost, OperationWorkItem boundWorkItem)
+        {
+            var branchBacklog = backlog.Push(boundWorkItem);
+            Enqueue(planNodeTemplate with
+            {
+                SchemaName = lookup.SchemaName,
+                ResolutionCost = resolutionCost,
+                Backlog = branchBacklog,
+                RemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog)
+            });
+        }
+
+        OperationWorkItem BindLookup(Lookup lookup)
+        {
+            if (candidates is not null)
+            {
+                foreach (var (step, _, fromSchema) in candidates)
+                {
+                    var path = workItem.SelectionSet.Path;
+                    if ((!workItem.AllowSourceSchemaReentry && fromSchema == lookup.SchemaName)
+                        || !step.Target.IsParentOfOrSame(path))
+                    {
+                        continue;
+                    }
+
+                    if (OperationPlanner.ContainsSelectionsAtPath(
+                            step.Definition.SelectionSet, path.RelativeTo(step.Target), lookup.Requirements)
+                        || (schema.TryGetBestDirectLookup(type, fromSchema, lookup.SchemaName, out var directLookup)
+                            && ReferenceEquals(lookup, directLookup)))
+                    {
+                        return workItem with
+                        {
+                            Lookup = lookup,
+                            ParentDepth = planNodeTemplate.OperationStepDepths[step.Id],
+                            KeyProviderStepId = step.Id
+                        };
+                    }
+                }
+            }
+
+            return workItem with { Lookup = lookup };
+        }
+    }
+
+    private bool TryGetIndependentLookup(
+        FusionObjectTypeDefinition type,
+        OperationWorkItem workItem,
+        (string SchemaName, double Cost)[] candidateSchemas,
+        (OperationPlanStep Step, int Index, string SchemaName)[] keyCandidates,
+        ImmutableHashSet<string> existingSchemas,
+        [NotNullWhen(true)] out Lookup? lookup,
+        out double cost)
+    {
+        lookup = null;
+        cost = 0;
+
+        if (keyCandidates.Length == 0)
+        {
+            return false;
+        }
+
+        // A parent-path branch can serve fields outside its native ownership via @provides.
+        _hasProvides ??= schema.Types.AsEnumerable(allowInaccessibleFields: true)
+            .OfType<FusionComplexTypeDefinition>()
+            .SelectMany(type => type.Fields.AsEnumerable(allowInaccessibleFields: true))
+            .Any(field => field.Sources.Members.Any(source => source.Provides is not null));
+
+        if (_hasProvides.Value)
+        {
+            return false;
+        }
+
+        var fields = new List<(FieldNode Field, FieldResolutionInfo Resolution)>();
+        foreach (var selection in workItem.SelectionSet.Selections)
+        {
+            if (selection is not FieldNode field
+                || field.Name.Value == IntrospectionFieldNames.TypeName
+                || !schema.TryGetFieldResolution(type, field.Name.Value, out var resolution)
+                || resolution.Schemas.IsEmpty)
+            {
+                return false;
+            }
+
+            fields.Add((field, resolution));
+        }
+
+        foreach (var (candidate, candidateCost) in candidateSchemas)
+        {
+            if (candidate == workItem.FromSchema)
+            {
+                continue;
+            }
+
+            var servesField = false;
+            var independent = true;
+            foreach (var (field, resolution) in fields)
+            {
+                if (!resolution.ContainsSchema(candidate))
+                {
+                    continue;
+                }
+
+                servesField = true;
+                var definition = type.Fields.GetField(field.Name.Value, allowInaccessibleFields: true);
+                if (resolution.Schemas.Length != 1
+                    || !definition.Sources.TryGetMember(candidate, out var source)
+                    || source.IsExternal
+                    || source.IsSourceExternal
+                    || source.Requirements is not null
+                    || field.Directives.Count > 0
+                    || (field.SelectionSet is { } child
+                        && !IsIndependentSubtree(definition.Type.AsTypeDefinition(), child)))
+                {
+                    independent = false;
+                    break;
+                }
+            }
+
+            if (servesField
+                && independent
+                && schema.TryGetBestDirectLookup(type, existingSchemas.Remove(candidate), candidate, out var direct)
+                && !IsSelfCyclicLookup(workItem, direct)
+                && HasIndependentKey(type, workItem.SelectionSet.Path, direct, keyCandidates)
+                && !AddsCompetingKeyProvider(type, direct, candidateSchemas, existingSchemas))
+            {
+                lookup = direct;
+                cost = candidateCost;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool AddsCompetingKeyProvider(
+        FusionObjectTypeDefinition type,
+        Lookup entryLookup,
+        (string SchemaName, double Cost)[] candidateSchemas,
+        ImmutableHashSet<string> existingSchemas)
+    {
+        var candidate = entryLookup.SchemaName;
+        foreach (var (otherCandidate, _) in candidateSchemas)
+        {
+            if (otherCandidate == candidate
+                || !schema.TryGetBestDirectLookup(type, candidate, otherCandidate, out var direct))
+            {
+                continue;
+            }
+
+            var providers = existingSchemas.Remove(otherCandidate);
+            if (schema.TryGetBestDirectLookup(type, providers, otherCandidate, out var existingLookup))
+            {
+                if (!schema.TryGetBestDirectLookup(
+                    type, providers.Add(candidate), otherCandidate, out var updatedLookup)
+                    || !ReferenceEquals(existingLookup, updatedLookup))
+                {
+                    return true;
+                }
+
+                continue;
+            }
+
+            // A source-external field can only echo a key supplied at entry.
+            if (direct.Requirements.Selections.Any(selection => selection is FieldNode { SelectionSet: null } field
+                && !RequirementsContainField(entryLookup.Requirements, field.Name.Value)
+                && type.Fields.GetField(field.Name.Value, allowInaccessibleFields: true).Sources
+                    .TryGetMember(candidate, out var source)
+                && (source.IsExternal || source.IsSourceExternal)))
+            {
+                continue;
+            }
+
+            foreach (var source in type.Sources)
+            {
+                var otherProvider = source.SchemaName;
+                if (otherProvider != candidate
+                    && otherProvider != otherCandidate
+                    && !existingSchemas.Contains(otherProvider)
+                    && schema.TryGetBestDirectLookup(type, otherProvider, otherCandidate, out _))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private bool HasIndependentKey(
+        FusionObjectTypeDefinition type,
+        SelectionPath path,
+        Lookup lookup,
+        (OperationPlanStep Step, int Index, string SchemaName)[] keyCandidates)
+    {
+        foreach (var source in type.Sources)
+        {
+            if (source.SchemaName != lookup.SchemaName
+                && schema.TryGetBestDirectLookup(type, source.SchemaName, lookup.SchemaName, out var other)
+                && !ReferenceEquals(other, lookup))
+            {
+                return false;
+            }
+        }
+
+        foreach (var selection in lookup.Requirements.Selections)
+        {
+            if (selection is not FieldNode { SelectionSet: null, Directives.Count: 0 } field
+                || !schema.TryGetFieldResolution(type, field.Name.Value, out var resolution))
+            {
+                return false;
+            }
+
+            var served = false;
+            foreach (var (step, _, schemaName) in keyCandidates)
+            {
+                if (schemaName != lookup.SchemaName
+                    && step.Target.IsParentOfOrSame(path)
+                    && resolution.ContainsSchema(schemaName)
+                    && !resolution.HasRequirements(schemaName))
+                {
+                    served = true;
+                    break;
+                }
+            }
+
+            if (!served)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsIndependentSubtree(
+        ITypeDefinition type,
+        SelectionSetNode selectionSet)
+    {
+        if (type is not FusionObjectTypeDefinition objectType)
+        {
+            return false;
+        }
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            if (selection is not FieldNode field || field.Directives.Count > 0)
+            {
+                return false;
+            }
+
+            if (field.Name.Value == IntrospectionFieldNames.TypeName)
+            {
+                continue;
+            }
+
+            if (!schema.TryGetFieldResolution(objectType, field.Name.Value, out var resolution)
+                || resolution.Schemas.Length != 1
+                || resolution.SchemasWithRequirements.Length > 0)
+            {
+                return false;
+            }
+
+            if (field.SelectionSet is { } child
+                && !IsIndependentSubtree(
+                    objectType.Fields.GetField(field.Name.Value, allowInaccessibleFields: true)
+                        .Type.AsTypeDefinition(), child))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -396,7 +713,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             return enqueued;
         }
 
-        // Phase 2: if we do not find a single schema that can can resolve all concrete types we
+        // Phase 2: if we do not find a single schema that can resolve all concrete types we
         // try to distribute each concrete type to the best available schema.
         var crossBacklog = backlog;
         string? topSchema = null;
@@ -552,7 +869,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 continue;
             }
 
-            // If we have multiple id lookups in a single schema,
+            // If we have multiple ID lookups in a single schema,
             // we try to choose one that returns the desired type directly
             // and not an abstract type.
             var byIdLookup = SelectNodeBranchLookup(schema, type, schemaName);
@@ -590,8 +907,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         }
 
         // It could be that we didn't find a suitable source schema for the requested selections
-        // that also has a by id resolver.
-        // In this case we enqueue the best matching by id lookup of any source schema.
+        // that also has a by ID resolver.
+        // In this case we enqueue the best matching by ID lookup of any source schema.
         if (!hasEnqueuedLookup)
         {
             Lookup? byIdLookup;
@@ -669,7 +986,12 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         FieldRequirementWorkItem workItem)
     {
         var backlog = planNodeTemplate.Backlog.Pop(out _);
-        var allCandidateSchemas = planNodeTemplate.GetCandidateSchemas(workItem.Selection.SelectionSetId);
+        var candidates = planNodeTemplate.Options.UseDependencyDepth
+            ? planNodeTemplate.GetCandidateSteps(workItem.Selection.SelectionSetId).ToArray()
+            : null;
+        var allCandidateSchemas = candidates is null
+            ? planNodeTemplate.GetCandidateSchemas(workItem.Selection.SelectionSetId)
+            : candidates.Select(candidate => candidate.SchemaName).ToImmutableHashSet();
         var selectionSetType = workItem.Selection.Field.DeclaringType;
 
         // Requirement planning can fork into inline and lookup paths.
@@ -705,29 +1027,13 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                     schemaName,
                     out var bestLookup))
                 {
-                    var lookupWorkItem = workItem with { Lookup = bestLookup };
-                    var branchBacklog = backlog.Push(lookupWorkItem);
-                    var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
-                    Enqueue(planNodeTemplate with
-                    {
-                        SchemaName = schemaName,
-                        Backlog = branchBacklog,
-                        RemainingCost = branchRemainingCost
-                    });
+                    EnqueueRequirementLookup(bestLookup);
                     continue;
                 }
 
                 foreach (var lookup in schema.GetPossibleLookupsOrdered(selectionSetType, schemaName))
                 {
-                    var lookupWorkItem = workItem with { Lookup = lookup };
-                    var branchBacklog = backlog.Push(lookupWorkItem);
-                    var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
-                    Enqueue(planNodeTemplate with
-                    {
-                        SchemaName = schemaName,
-                        Backlog = branchBacklog,
-                        RemainingCost = branchRemainingCost
-                    });
+                    EnqueueRequirementLookup(lookup);
                 }
             }
             else
@@ -738,32 +1044,104 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                     schemaName,
                     out var bestLookup))
                 {
-                    var lookupWorkItem = workItem with { Lookup = bestLookup };
-                    var branchBacklog = backlog.Push(lookupWorkItem);
-                    var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
-                    Enqueue(planNodeTemplate with
-                    {
-                        SchemaName = schemaName,
-                        Backlog = branchBacklog,
-                        RemainingCost = branchRemainingCost
-                    });
+                    EnqueueRequirementLookup(bestLookup);
                     continue;
                 }
 
                 foreach (var lookup in schema.GetPossibleLookupsOrdered(selectionSetType, schemaName))
                 {
-                    var lookupWorkItem = workItem with { Lookup = lookup };
-                    var branchBacklog = backlog.Push(lookupWorkItem);
-                    var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
-                    Enqueue(planNodeTemplate with
-                    {
-                        SchemaName = schemaName,
-                        Backlog = branchBacklog,
-                        RemainingCost = branchRemainingCost
-                    });
+                    EnqueueRequirementLookup(lookup);
                 }
             }
         }
+
+        void EnqueueRequirementLookup(Lookup lookup)
+        {
+            var lookupWorkItem = workItem with { Lookup = lookup };
+            if (candidates is not null
+                && workItem.Consumer is StepConsumer consumer
+                && planNodeTemplate.Steps.ById(consumer.StepId) is OperationPlanStep consumerStep)
+            {
+                lookupWorkItem = ProjectRequirementLookupDepth(planNodeTemplate, lookupWorkItem, lookup, consumerStep, candidates);
+            }
+
+            var branchBacklog = backlog.Push(lookupWorkItem);
+            Enqueue(planNodeTemplate with
+            {
+                SchemaName = lookup.SchemaName,
+                Backlog = branchBacklog,
+                RemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog)
+            });
+        }
+    }
+
+    private FieldRequirementWorkItem ProjectRequirementLookupDepth(
+        PlanNode plan,
+        FieldRequirementWorkItem item,
+        Lookup lookup,
+        OperationPlanStep consumerStep,
+        (OperationPlanStep Step, int Index, string SchemaName)[] candidates)
+    {
+        var (id, _, field, path) = item.Selection;
+        var allowReentry = ReadsFromContext(field, lookup.SchemaName);
+        var processedSchemas = new HashSet<string>();
+        var partitioner = new SelectionSetPartitioner(schema);
+        var remainingKey = lookup.Requirements;
+        SelectionSetIndexBuilder? index = null;
+        int? providerId = null;
+        var parentDepth = 0;
+
+        foreach (var (step, _, _) in candidates)
+        {
+            if (!OperationPlanner.IsEligibleLookupKeyProvider(
+                    step, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
+            {
+                continue;
+            }
+
+            SelectionSetNode? leftover = null;
+            if (!OperationPlanner.ContainsSelectionsAtPath(
+                    step.Definition.SelectionSet, path.RelativeTo(step.Target), remainingKey))
+            {
+                if (index is null)
+                {
+                    index = plan.SelectionSetIndex.ToBuilder();
+                    index.Register(id, remainingKey);
+                    OperationPlanner.RegisterRequirementSelectionSets(remainingKey, index);
+                }
+
+                var selectionSet = new SelectionSet(id, remainingKey, field.DeclaringType, path);
+                var input = OperationPlanner.CreateLookupKeyPartitionerInput(step, selectionSet, index, item.SourceSchemaNodePolicy);
+                var result = partitioner.Partition(input);
+                if (result.Resolvable is not { Selections.Count: > 0 })
+                {
+                    continue;
+                }
+
+                if (!result.Unresolvable.IsEmpty && result.Unresolvable.Peek().SelectionSet is { } spill && spill.Id == id)
+                {
+                    leftover = spill.Node;
+                }
+            }
+
+            var stepDepth = plan.OperationStepDepths[step.Id];
+            if (stepDepth > parentDepth)
+            {
+                providerId = step.Id;
+                parentDepth = stepDepth;
+            }
+
+            if (leftover is null)
+            {
+                break;
+            }
+
+            remainingKey = leftover;
+        }
+
+        return providerId is null
+            ? item with { KeyProviderStepId = null }
+            : item with { KeyProviderStepId = providerId, ParentDepth = parentDepth };
     }
 
     private static bool ReadsFromContext(FusionOutputFieldDefinition field, string schemaName)
