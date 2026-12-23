@@ -446,7 +446,7 @@
     <value>The field '{0}' in schema '{1}' uses '@map', but a root mutation field must be resolved by a call. Resolve it with a connector call or a source schema, or declare its fields directly on '{2}'.</value>
   </data>
   <data name="LogEntryHelper_ConnectorMapOnMutationRootTranslated" xml:space="preserve">
-    <value>The '@connect' on '{0}' in schema '{1}' omits 'http', but a root mutation field must be resolved by a call. Add 'http' to it, or resolve the field with a source schema.</value>
+    <value>The Apollo connector on '{0}' in schema '{1}' omits 'http', but a root mutation field must be resolved by a call. Add 'http' to it, or resolve the field with a source schema.</value>
   </data>
   <data name="LogEntryHelper_ConnectorMutationFieldNotProvided" xml:space="preserve">
     <value>No connector provides the field '{0}.{1}' in schema '{2}'. A root mutation field must be resolved by a call. Resolve it with a connector call or a source schema.</value>

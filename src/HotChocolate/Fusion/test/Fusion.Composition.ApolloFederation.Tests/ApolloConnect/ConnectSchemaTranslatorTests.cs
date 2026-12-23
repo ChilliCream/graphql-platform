@@ -19,6 +19,16 @@ public sealed class ConnectSchemaTranslatorTests
 
         """;
 
+    private const string AliasedConnectLinks =
+        """
+        extend schema @link(url: "https://specs.apollo.dev/federation/v2.10", import: ["@key"])
+        extend schema @link(
+          url: "https://specs.apollo.dev/connect/v0.4"
+          import: [{ name: "@connect", as: "@rest" }, { name: "@source", as: "@origin" }]
+        )
+
+        """;
+
     private const string FederationLink =
         """
         extend schema @link(
@@ -2054,34 +2064,38 @@ public sealed class ConnectSchemaTranslatorTests
         return result.Value.ToString();
     }
 
-    [Fact]
-    public void Translate_Should_FailWithOneError_When_ConnectWithoutHttpIsOnMutationRoot()
+    [Theory]
+    [InlineData(Links, "@connect")]
+    [InlineData(AliasedConnectLinks, "@rest")]
+    public void Translate_Should_FailWithOneError_When_ConnectWithoutHttpIsOnMutationRoot(
+        string links,
+        string connect)
     {
         // arrange
-        const string schema =
-            """
+        var schema =
+            $$"""
             type Query {
-              ping: Int @connect(http: { GET: "https://example.com/ping" }, selection: "$")
+              ping: Int {{connect}}(http: { GET: "https://example.com/ping" }, selection: "$")
             }
             type Mutation {
-              user: UserMutations @connect(selection: "$({})")
+              user: UserMutations {{connect}}(selection: "$({})")
             }
             type UserMutations {
-              touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
+              touch: Int {{connect}}(http: { POST: "https://example.com/touch" }, selection: "$")
             }
             """;
 
         // act
-        var errors = ComposeErrors(Links + schema);
+        var errors = ComposeErrors(links + schema);
 
         // assert
         var error = Assert.Single(errors);
         Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, error.Code);
         Assert.Equal("Mutation.user", error.Coordinate?.ToString());
         Assert.Equal(
-            "The '@connect' on 'Mutation.user' in schema 'users' omits 'http', but a root mutation "
-            + "field must be resolved by a call. Add 'http' to it, or resolve the field with a "
-            + "source schema.",
+            "The Apollo connector on 'Mutation.user' in schema 'users' omits 'http', but a root "
+            + "mutation field must be resolved by a call. Add 'http' to it, or resolve the field "
+            + "with a source schema.",
             error.Message);
     }
 
