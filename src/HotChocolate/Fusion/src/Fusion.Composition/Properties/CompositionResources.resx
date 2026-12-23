@@ -1024,31 +1024,31 @@
   <data name="TagDirective_NameArgument_Invalid" xml:space="preserve">
     <value>The @tag directive must have a 'name' argument of type String.</value>
   </data>
-  <data name="ThrowHelper_AsBindingNotSupported" xml:space="preserve">
+  <data name="ThrowHelper_ApolloAsBindingNotSupported" xml:space="preserve">
     <value>The Apollo mapping as binding is not supported yet.</value>
   </data>
-  <data name="ThrowHelper_BaseUrlDisallowedVariable" xml:space="preserve">
+  <data name="ThrowHelper_ApolloBaseUrlDisallowedVariable" xml:space="preserve">
     <value>The baseURL of source '{0}' can only use $config and $env.</value>
   </data>
-  <data name="ThrowHelper_ExpressionNotSupported" xml:space="preserve">
+  <data name="ThrowHelper_ApolloExpressionNotSupported" xml:space="preserve">
     <value>The Apollo mapping expression '{0}' is not supported yet.</value>
   </data>
-  <data name="ThrowHelper_InvalidArgumentKey" xml:space="preserve">
+  <data name="ThrowHelper_ApolloInvalidArgumentKey" xml:space="preserve">
     <value>The Apollo connector argument key '{0}' is not a GraphQL name.</value>
   </data>
-  <data name="ThrowHelper_ObjectMemberNotSupported" xml:space="preserve">
+  <data name="ThrowHelper_ApolloObjectMemberNotSupported" xml:space="preserve">
     <value>The Apollo mapping object member '{0}' is not supported yet.</value>
   </data>
-  <data name="ThrowHelper_PathHeadNotSupported" xml:space="preserve">
+  <data name="ThrowHelper_ApolloPathHeadNotSupported" xml:space="preserve">
     <value>The Apollo mapping path head '{0}' is not supported yet.</value>
   </data>
-  <data name="ThrowHelper_QuotedOutputKeyNotSupported" xml:space="preserve">
+  <data name="ThrowHelper_ApolloQuotedOutputKeyNotSupported" xml:space="preserve">
     <value>The Apollo mapping quoted output key is not supported yet.</value>
   </data>
-  <data name="ThrowHelper_UnknownMethod" xml:space="preserve">
+  <data name="ThrowHelper_ApolloUnknownMethod" xml:space="preserve">
     <value>The method '->{0}' is not defined in the Apollo mapping language.</value>
   </data>
-  <data name="ThrowHelper_UnresolvedBatchGet" xml:space="preserve">
+  <data name="ThrowHelper_ApolloUnresolvedBatchGet" xml:space="preserve">
     <value>An Apollo batch connector must use a literal property name or numeric index in 'get()'.</value>
   </data>
   <data name="TypeDefinitionExtensions_TheSpecifiedTypeIsNotAnAbstractType" xml:space="preserve">

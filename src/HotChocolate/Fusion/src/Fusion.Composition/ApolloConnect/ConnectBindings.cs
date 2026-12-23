@@ -94,7 +94,7 @@ internal sealed class ConnectBindings(
                     && source is not null
                     && HasDisallowedVariable(part.Mapping))
                 {
-                    throw Mapping.ThrowHelper.BaseUrlDisallowedVariable(
+                    throw ThrowHelper.ApolloBaseUrlDisallowedVariable(
                         new ApolloMappingReader(text),
                         part.Start,
                         source);
@@ -114,7 +114,7 @@ internal sealed class ConnectBindings(
                 case "args" when keys is [var arg, ..]:
                     if (!arg.Name.IsValidGraphQLName())
                     {
-                        throw Mapping.ThrowHelper.InvalidArgumentKey(arg);
+                        throw ThrowHelper.ApolloInvalidArgumentKey(arg);
                     }
 
                     Bind($"$args.{arg.Name}", $"$args.{arg.Name}");

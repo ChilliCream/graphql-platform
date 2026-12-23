@@ -133,7 +133,7 @@ internal sealed class ApolloMappingConverter(
                     .ToImmutableArray());
 
             default:
-                throw ThrowHelper.ExpressionNotSupported(
+                throw Fusion.ThrowHelper.ApolloExpressionNotSupported(
                     expression.Location,
                     TextAt(expression.Location));
         }
@@ -146,7 +146,7 @@ internal sealed class ApolloMappingConverter(
             item => GetOutputKey(item) is { } key && !IsGraphQLName(key));
         if (quoted is not null)
         {
-            throw ThrowHelper.QuotedOutputKeyNotSupported(quoted.Location);
+            throw Fusion.ThrowHelper.ApolloQuotedOutputKeyNotSupported(quoted.Location);
         }
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
@@ -209,7 +209,7 @@ internal sealed class ApolloMappingConverter(
                 ApolloAliasedGroupNode group => Project(Root(), group.Selection, fieldType, scope),
                 ApolloAliasedValueNode aliased => ConvertExpression(aliased.Value, fieldType, scope),
                 ApolloPathSelectionNode field => ConvertPath(field.Path, fieldType, scope),
-                _ => throw ThrowHelper.ObjectMemberNotSupported(
+                _ => throw Fusion.ThrowHelper.ApolloObjectMemberNotSupported(
                     member.Location,
                     TextAt(member.Location))
             };
@@ -606,7 +606,7 @@ internal sealed class ApolloMappingConverter(
                 scope,
                 allowRootList && headIsResult),
             IApolloExpressionNode literal => ConvertExpression(literal, null, scope),
-            _ => throw ThrowHelper.PathHeadNotSupported(
+            _ => throw Fusion.ThrowHelper.ApolloPathHeadNotSupported(
                 path.Head.Location,
                 TextAt(path.Head.Location))
         };
@@ -643,7 +643,7 @@ internal sealed class ApolloMappingConverter(
             switch (path.Steps[i])
             {
                 case ApolloMethodStepNode method when !s_methods.Contains(method.Name):
-                    throw ThrowHelper.UnknownMethod(method);
+                    throw Fusion.ThrowHelper.ApolloUnknownMethod(method);
 
                 case ApolloKeyStepNode key:
                     receiver = Property(receiver, key.Key.Name, HasOptionalStep(path, i + 1));
@@ -738,7 +738,7 @@ internal sealed class ApolloMappingConverter(
                 Selection: null
             })
         {
-            throw ThrowHelper.AsBindingNotSupported(method.Location);
+            throw Fusion.ThrowHelper.ApolloAsBindingNotSupported(method.Location);
         }
 
         var local = NewParameter();
