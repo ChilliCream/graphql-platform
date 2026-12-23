@@ -8,7 +8,7 @@ namespace Mocha.Transport.Postgres.Tests.Descriptors;
 /// Verifies the identity, endpoint materialization, and convergence behavior of the
 /// unified <c>t.Queue(name)</c> API on the PostgreSQL transport.
 /// </summary>
-public class PostgresUnifiedQueueTests
+public sealed class PostgresUnifiedQueueTests
 {
     [Fact]
     public void Queue_Should_ResolveSameEndpoint_When_EndpointSharesQueueName()
@@ -91,7 +91,7 @@ public class PostgresUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -164,7 +164,7 @@ public class PostgresUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -188,7 +188,7 @@ public class PostgresUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();

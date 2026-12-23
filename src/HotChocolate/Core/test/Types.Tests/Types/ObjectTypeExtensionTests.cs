@@ -12,7 +12,7 @@ using static HotChocolate.Types.FieldBindingFlags;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeExtensionTests
+public sealed class ObjectTypeExtensionTests
 {
     [Fact]
     public async Task ObjectTypeExtension_AddField()
@@ -100,7 +100,7 @@ public class ObjectTypeExtensionTests
     [Fact]
     public async Task ObjectTypeExtension_OverrideResolver()
     {
-        ValueTask<object?> Resolver(IResolverContext ctx) => new(null!);
+        ValueTask<object?> Resolver(IResolverContext _) => new(null!);
 
         var schema = await new ServiceCollection()
             .AddGraphQL()
@@ -428,9 +428,11 @@ public class ObjectTypeExtensionTests
             .AddGraphQL()
             .AddQueryType<FooType>()
             .AddDocumentFromString(
-                @"extend type Foo {
-                        name(a: String @dummy): String
-                    }")
+                """
+                extend type Foo {
+                    name(a: String @dummy): String
+                }
+                """)
             .AddDirectiveType<DummyDirective>()
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 

@@ -3,7 +3,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.Types.Relay;
 
-internal class GlobalIdInputValueFormatter(
+internal sealed class GlobalIdInputValueFormatter(
     INodeIdSerializerAccessor serializerAccessor,
     Type runtimeType,
     Type elementType,

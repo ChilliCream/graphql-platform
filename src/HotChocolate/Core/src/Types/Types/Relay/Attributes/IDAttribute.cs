@@ -4,16 +4,16 @@ using HotChocolate.Types.Descriptors;
 namespace HotChocolate.Types.Relay;
 
 /// <summary>
-/// The <see cref="IDAttribute"/> marks a field or parameter as a Global Unique Id.
+/// The <see cref="IDAttribute"/> marks a field or parameter as a Global Unique ID.
 /// The type of the target is rewritten to <c>ID</c> and a middleware is registered that,
 /// automatically combines the value of fields annotated as ID with another value to form a
 /// global identifier.
 /// </summary>
 /// <remarks>
-/// Per default, this additional value is the name of the type the Id belongs to.
+/// Per default, this additional value is the name of the type the ID belongs to.
 /// Since type names are unique within a schema, this ensures that we are returning a unique
-/// Id within the schema. If our GraphQL server serves multiple schemas, the schema name
-/// is also included in this combined Id. The resulting Id is then Base64 encoded to make
+/// ID within the schema. If our GraphQL server serves multiple schemas, the schema name
+/// is also included in this combined ID. The resulting ID is then Base64 encoded to make
 /// it opaque.
 /// </remarks>
 /// <example>
@@ -28,8 +28,8 @@ namespace HotChocolate.Types.Relay;
 /// }
 /// </code>
 /// <para>
-/// In the resulting schema, the field `<c>User.id</c>` will be rewritten from `<c>Int</c>` to
-/// `<c>ID</c>`
+/// In the resulting schema, the field <c>User.id</c> will be rewritten from <c>Int</c> to
+/// <c>ID</c>
 /// </para>
 /// <code>
 /// type User
@@ -38,9 +38,9 @@ namespace HotChocolate.Types.Relay;
 /// }
 /// </code>
 /// <para>
-/// If `<c>User.id</c>` is requested in a query, the value is transformed to a base64 string
+/// If <c>User.id</c> is requested in a query, the value is transformed to a base64 string
 /// combined with the typename
-/// Assuming `<c>User.id</c>` has the value 1. The following string is base64 encoded
+/// Assuming <c>User.id</c> has the value 1. The following string is base64 encoded
 /// <code>
 /// User
 /// i1
@@ -67,7 +67,7 @@ public class IDAttribute : DescriptorAttribute
     /// <summary>
     /// With the <see cref="TypeName"/> property you can override the type name
     /// of the ID. This is useful to rewrite a parameter of a mutation or query, to a specific
-    /// id.
+    /// ID.
     /// </summary>
     /// <example>
     /// <para>
@@ -81,7 +81,7 @@ public class IDAttribute : DescriptorAttribute
     /// </code>
     /// <para>
     /// The argument is rewritten to <c>ID</c> and expect an ID of type User.
-    /// Assuming `<c>User.id</c>` has the value 1. The following string is base64 encoded
+    /// Assuming <c>User.id</c> has the value 1. The following string is base64 encoded
     /// </para>
     /// </example>
     public string? TypeName { get; }
@@ -111,16 +111,16 @@ public class IDAttribute : DescriptorAttribute
 }
 
 /// <summary>
-/// The <see cref="IDAttribute{T}"/> marks a field or parameter as a Global Unique Id.
+/// The <see cref="IDAttribute{T}"/> marks a field or parameter as a Global Unique ID.
 /// The type of the target is rewritten to <c>ID</c> and a middleware is registered that,
 /// automatically combines the value of fields annotated as ID with another value to form a
 /// global identifier.
 /// </summary>
 /// <remarks>
-/// Per default, this additional value is the name of the type the Id belongs to.
+/// Per default, this additional value is the name of the type the ID belongs to.
 /// Since type names are unique within a schema, this ensures that we are returning a unique
-/// Id within the schema. If our GraphQL server serves multiple schemas, the schema name
-/// is also included in this combined Id. The resulting Id is then Base64 encoded to make
+/// ID within the schema. If our GraphQL server serves multiple schemas, the schema name
+/// is also included in this combined ID. The resulting ID is then Base64 encoded to make
 /// it opaque.
 /// </remarks>
 /// <example>
@@ -135,8 +135,8 @@ public class IDAttribute : DescriptorAttribute
 /// }
 /// </code>
 /// <para>
-/// In the resulting schema, the field `<c>User.id</c>` will be rewritten from `<c>Int</c>` to
-/// `<c>ID</c>`
+/// In the resulting schema, the field <c>User.id</c> will be rewritten from <c>Int</c> to
+/// <c>ID</c>
 /// </para>
 /// <code>
 /// type User
@@ -145,9 +145,9 @@ public class IDAttribute : DescriptorAttribute
 /// }
 /// </code>
 /// <para>
-/// If `<c>User.id</c>` is requested in a query, the value is transformed to a base64 string
+/// If <c>User.id</c> is requested in a query, the value is transformed to a base64 string
 /// combined with the typename
-/// Assuming `<c>User.id</c>` has the value 1. The following string is base64 encoded
+/// Assuming <c>User.id</c> has the value 1. The following string is base64 encoded
 /// <code>
 /// User
 /// i1

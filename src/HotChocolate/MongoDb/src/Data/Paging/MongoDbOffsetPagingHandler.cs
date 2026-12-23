@@ -4,7 +4,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Paging;
 
-internal class MongoDbOffsetPagingHandler<TEntity>(PagingOptions options)
+internal sealed class MongoDbOffsetPagingHandler<TEntity>(PagingOptions options)
     : OffsetPagingHandler(options)
 {
     private readonly MongoOffsetPagination<TEntity> _pagination = new();

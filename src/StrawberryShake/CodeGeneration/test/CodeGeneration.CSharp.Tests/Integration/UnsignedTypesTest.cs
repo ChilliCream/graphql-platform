@@ -5,7 +5,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.UnsignedTypes;
 
-public class UnsignedTypesTest : ServerTestBase
+public sealed class UnsignedTypesTest : ServerTestBase
 {
     public UnsignedTypesTest(TestServerFactory serverFactory) : base(serverFactory)
     {

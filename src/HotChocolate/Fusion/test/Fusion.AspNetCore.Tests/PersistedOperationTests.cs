@@ -16,7 +16,7 @@ using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
-public class PersistedOperationTests : FusionTestBase
+public sealed class PersistedOperationTests : FusionTestBase
 {
     [Fact]
     public async Task HotChocolateStyle_MD5Hash_Success()
@@ -867,7 +867,7 @@ public class PersistedOperationTests : FusionTestBase
     private sealed class OperationStorage : IOperationDocumentStorage
     {
         private readonly Dictionary<string, OperationDocument> _cache =
-            new(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
         public ValueTask<IOperationDocument?> TryReadAsync(
             OperationDocumentId documentId,

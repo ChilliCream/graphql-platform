@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class DeprecatedMutableDirectiveDefinitionTests
+public sealed class DeprecatedMutableDirectiveDefinitionTests
 {
     [Fact]
     public void Reason_Should_BeNonNullWithTheDefaultReason()

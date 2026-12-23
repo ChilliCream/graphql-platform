@@ -3,7 +3,7 @@ using HotChocolate.Properties;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// Directs the executor to skip this field or fragment when the `if` argument is true.
+/// Directs the executor to skip this field or fragment when the <c>if</c> argument is true.
 /// </summary>
 public sealed class SkipDirectiveType : DirectiveType
 {

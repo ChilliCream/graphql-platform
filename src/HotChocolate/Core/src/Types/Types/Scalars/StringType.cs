@@ -7,11 +7,14 @@ using HotChocolate.Text.Json;
 namespace HotChocolate.Types;
 
 /// <summary>
+/// <para>
 /// The String scalar type represents textual data, represented as
 /// UTF‐8 character sequences. The String type is most often used
 /// by GraphQL to represent free‐form human‐readable text.
-///
+/// </para>
+/// <para>
 /// http://facebook.github.io/graphql/June2018/#sec-String
+/// </para>
 /// </summary>
 public class StringType : ScalarType<string, StringValueNode>
 {

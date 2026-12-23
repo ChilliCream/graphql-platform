@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Dynamic;
 using System.Numerics;
 using System.Text.Json;
-using CookieCrumble.Xunit3.Attributes;
 using HotChocolate.Execution;
 using HotChocolate.Language;
 using HotChocolate.Tests;
@@ -11,7 +10,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Types;
 
-public class AnyTypeTests
+public sealed class AnyTypeTests
 {
     [Fact]
     public async Task Output_Return_Object()
@@ -69,7 +68,7 @@ public class AnyTypeTests
 
         // assert
         Assert.Equal(
-            "Any cannot coerce the runtime value of type `HotChocolate.Types.AnyTypeTests+FooCyclic` "
+            "'Any' cannot coerce the runtime value of type 'HotChocolate.Types.AnyTypeTests+FooCyclic' "
             + "into the result value format.",
             result.Errors?.Single()?.Message);
     }
@@ -130,9 +129,9 @@ public class AnyTypeTests
 
         // assert
         Assert.Equal(
-            "Any cannot coerce the runtime value of type `System.Collections.Generic.List`1"
+            "'Any' cannot coerce the runtime value of type 'System.Collections.Generic.List`1"
             + "[[HotChocolate.Types.AnyTypeTests+FooCyclic, HotChocolate.Types.Tests, Version=0.0.0.0, "
-            + "Culture=neutral, PublicKeyToken=null]]` into the result value format.",
+            + "Culture=neutral, PublicKeyToken=null]]' into the result value format.",
             result.Errors?.Single()?.Message);
     }
 
@@ -1607,8 +1606,7 @@ public class AnyTypeTests
             """);
     }
 
-    [Theory]
-    [UseCulture("en-US")]
+    [CulturedTheory(["en-US"])]
     [InlineData(0)]
     [InlineData(-15)]
     [InlineData(-10.5)]

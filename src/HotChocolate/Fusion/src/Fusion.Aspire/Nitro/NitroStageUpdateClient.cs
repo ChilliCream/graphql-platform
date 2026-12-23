@@ -37,7 +37,7 @@ internal sealed class NitroStageUpdateClient(GraphQLHttpClient client)
         request.Accept = GraphQLHttpRequest.GraphQLOverSse;
         request.OperationKind = OperationType.Subscription;
 
-        var response = await client.SendAsync(request, cancellationToken);
+        var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode
             || !string.Equals(
                 response.ContentHeaders.ContentType?.MediaType,
@@ -80,10 +80,14 @@ internal sealed class NitroStageUpdateClient(GraphQLHttpClient client)
             apiId,
             stage);
 
-        using var response = await client.SendAsync(request, cancellationToken);
+        using var response = await client
+            .SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
-        using var result = await response.ReadAsResultAsync(cancellationToken);
+        using var result = await response
+            .ReadAsResultAsync(cancellationToken)
+            .ConfigureAwait(false);
         ThrowOnErrors(result);
 
         if (result.Data.ValueKind is not JsonValueKind.Object
@@ -194,8 +198,10 @@ internal sealed class NitroStageUpdateClient(GraphQLHttpClient client)
             [System.Runtime.CompilerServices.EnumeratorCancellation]
             CancellationToken cancellationToken)
         {
-            await foreach (var result in response.ReadAsResultStreamAsync()
-                .WithCancellation(cancellationToken))
+            await foreach (var result in response
+                .ReadAsResultStreamAsync()
+                .WithCancellation(cancellationToken)
+                .ConfigureAwait(false))
             {
                 using (result)
                 {

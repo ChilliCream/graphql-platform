@@ -3,7 +3,7 @@ using Path = HotChocolate.Path;
 
 namespace StrawberryShake.CodeGeneration.Analyzers;
 
-internal class InterfaceTypeSelectionSetAnalyzer : SelectionSetAnalyzer
+internal sealed class InterfaceTypeSelectionSetAnalyzer : SelectionSetAnalyzer
 {
     public override OutputTypeModel Analyze(
         IDocumentAnalyzerContext context,

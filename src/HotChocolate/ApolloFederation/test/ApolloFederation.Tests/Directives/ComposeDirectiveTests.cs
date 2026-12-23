@@ -7,7 +7,7 @@ using DirectiveLocation = HotChocolate.Types.DirectiveLocation;
 
 namespace HotChocolate.ApolloFederation;
 
-public class ComposeDirectiveTests
+public sealed class ComposeDirectiveTests
 {
     [Fact]
     public async Task ExportDirectiveUsingTypeCodeFirst()

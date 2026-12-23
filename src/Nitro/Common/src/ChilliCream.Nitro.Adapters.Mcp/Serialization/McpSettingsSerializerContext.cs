@@ -11,7 +11,7 @@ namespace ChilliCream.Nitro.Adapters.Mcp.Serialization;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     AllowOutOfOrderMetadataProperties = true,
     Converters = [typeof(McpAppViewVisibilityConverter)])]
-internal partial class McpSettingsSerializerContext : JsonSerializerContext;
+internal sealed partial class McpSettingsSerializerContext : JsonSerializerContext;
 
 internal sealed class McpAppViewVisibilityConverter()
     : JsonStringEnumConverter<McpAppViewVisibility>(JsonNamingPolicy.CamelCase);

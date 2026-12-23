@@ -5,7 +5,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Language;
 
-public class Utf8SyntaxFormatterTests
+public sealed class Utf8SyntaxFormatterTests
 {
     private const string IndentedSource =
         """

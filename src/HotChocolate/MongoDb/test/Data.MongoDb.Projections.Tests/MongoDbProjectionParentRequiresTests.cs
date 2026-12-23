@@ -9,7 +9,7 @@ using MongoDB.Bson.Serialization.Conventions;
 
 namespace HotChocolate.Data.MongoDb.Projections;
 
-public class MongoDbProjectionParentRequiresTests(MongoResource resource)
+public sealed class MongoDbProjectionParentRequiresTests(MongoResource resource)
     : ProjectionVisitorTestBase
 {
     [Fact]

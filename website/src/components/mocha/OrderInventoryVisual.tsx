@@ -568,7 +568,7 @@ const TX_TAG: Record<
 > = {
   open: { text: "TX OPEN", color: CYAN },
   committed: { text: "COMMITTED", color: GREEN },
-  rolledback: { text: "ROLLED BACK", color: CORAL },
+  "rolled-back": { text: "ROLLED BACK", color: CORAL },
 };
 
 interface DatabasePanelProps {
@@ -681,7 +681,7 @@ const REC_STYLE: Record<
 > = {
   pending: { stroke: CYAN, text: CYAN, dash: "4 3", fill: 0.06 },
   durable: { stroke: "rgba(203,213,225,0.45)", text: LABEL, fill: 0 },
-  rolledback: { stroke: CORAL, text: LABEL_DIM, dash: "3 3", fill: 0 },
+  "rolled-back": { stroke: CORAL, text: LABEL_DIM, dash: "3 3", fill: 0 },
   deleted: { stroke: HAIR, text: LABEL_DIM, dash: "3 3", fill: 0 },
   skip: { stroke: AMBER, text: AMBER, fill: 0.08, note: "seen, skip" },
 };
@@ -696,7 +696,7 @@ interface RecChipProps {
 
 function RecChip({ id, x, y, w, rec }: RecChipProps) {
   const s = REC_STYLE[rec.state];
-  const struck = rec.state === "rolledback" || rec.state === "deleted";
+  const struck = rec.state === "rolled-back" || rec.state === "deleted";
   const note = s.note ?? rec.detail;
   const noteFits =
     note !== undefined &&

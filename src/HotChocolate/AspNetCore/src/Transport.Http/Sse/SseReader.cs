@@ -14,7 +14,7 @@ namespace HotChocolate.Transport.Http;
 internal sealed class SseReader(HttpResponseMessage message, IMemoryArenaSource arenaSource, TimeSpan readTimeout)
     : IAsyncEnumerable<SourceResultDocument>
 #else
-internal sealed class SseReader(HttpResponseMessage message)
+internal sealed class SseReader(HttpResponseMessage message, TimeSpan readTimeout)
     : IAsyncEnumerable<OperationResult>
 #endif
 {
@@ -42,14 +42,11 @@ internal sealed class SseReader(HttpResponseMessage message)
 #endif
         CancellationToken cancellationToken = default)
     {
-#if FUSION
         var responseStream = await message.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using var stream = readTimeout == Timeout.InfiniteTimeSpan
+        var stream = readTimeout == Timeout.InfiniteTimeSpan
             ? responseStream
             : new ReadTimeoutStream(responseStream, readTimeout);
-#else
-        await using var stream = await message.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-#endif
+        await using var streamDisposal = stream.ConfigureAwait(false);
 
 #if FUSION
         // Only a "next" event produces a document: its payload bytes are filled exactly once into a

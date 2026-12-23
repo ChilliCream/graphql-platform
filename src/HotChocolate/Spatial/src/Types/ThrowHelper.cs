@@ -113,7 +113,7 @@ internal static class ThrowHelper
     public static GraphQLException Transformation_UnknownCRS(int srid) =>
         new GraphQLException(
             ErrorBuilder.New()
-                .SetMessage(Resources.Transformation_DefaultCRSNotFound, srid)
+                .SetMessage(Resources.Transformation_UnknownCRS, srid)
                 .SetCode(ErrorCodes.Spatial.UnknownCrs)
                 .Build());
 

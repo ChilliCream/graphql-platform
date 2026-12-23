@@ -7,7 +7,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Transport.InMemory.Tests.Scheduling;
 
-public class InMemorySchedulingTests
+public sealed class InMemorySchedulingTests
 {
     private static readonly TimeSpan s_deliveryTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan s_notDeliveredWindow = TimeSpan.FromMilliseconds(500);

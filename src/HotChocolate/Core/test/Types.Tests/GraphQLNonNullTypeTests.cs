@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate;
 
-public class GraphQLNonNullTypeTests
+public sealed class GraphQLNonNullTypeTests
 {
     [Fact]
     public async Task GraphQLNonNull_Should_RewriteFirstToNonNull_When_NoParametersAreSet()

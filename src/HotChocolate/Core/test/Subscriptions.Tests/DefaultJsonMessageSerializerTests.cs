@@ -1,6 +1,6 @@
 namespace HotChocolate.Subscriptions;
 
-public class DefaultJsonMessageSerializerTests
+public sealed class DefaultJsonMessageSerializerTests
 {
     [Fact]
     public void DeserializeDefaultMessage()

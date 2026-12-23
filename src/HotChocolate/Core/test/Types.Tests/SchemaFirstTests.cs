@@ -8,7 +8,7 @@ using HotChocolate.Types.Descriptors.Configurations;
 
 namespace HotChocolate;
 
-public class SchemaFirstTests
+public sealed class SchemaFirstTests
 {
     [Fact]
     public async Task DescriptionsAreCorrectlyRead()
@@ -31,23 +31,24 @@ public class SchemaFirstTests
     public async Task Interfaces_Impl_Interfaces_Are_Correctly_Exposed_Through_Introspection()
     {
         // arrange
-        const string source = @"
-                type Query {
-                    c: C
-                }
+        const string source =
+            """
+            type Query {
+                c: C
+            }
 
-                interface A {
-                    a: String
-                }
+            interface A {
+                a: String
+            }
 
-                interface B implements A {
-                    a: String
-                }
+            interface B implements A {
+                a: String
+            }
 
-                type C implements A & B {
-                    a: String
-                }
-            ";
+            type C implements A & B {
+                a: String
+            }
+            """;
         var query = FileResource.Open("IntrospectionQuery.graphql");
 
         // act
@@ -66,23 +67,24 @@ public class SchemaFirstTests
     [Fact]
     public async Task Execute_Against_Schema_With_Interface_Schema()
     {
-        const string source = @"
-                type Query {
-                    pet: Pet
-                }
+        const string source =
+            """
+            type Query {
+                pet: Pet
+            }
 
-                interface Pet {
-                    name: String
-                }
+            interface Pet {
+                name: String
+            }
 
-                type Cat implements Pet {
-                    name: String
-                }
+            type Cat implements Pet {
+                name: String
+            }
 
-                type Dog implements Pet {
-                    name: String
-                }
-            ";
+            type Dog implements Pet {
+                name: String
+            }
+            """;
 
         await new ServiceCollection()
             .AddGraphQL()
@@ -97,23 +99,24 @@ public class SchemaFirstTests
     [Fact]
     public async Task Execute_Against_Schema_With_Interface_Execute()
     {
-        const string source = @"
-                type Query {
-                    pet: Pet
-                }
+        const string source =
+            """
+            type Query {
+                pet: Pet
+            }
 
-                interface Pet {
-                    name: String
-                }
+            interface Pet {
+                name: String
+            }
 
-                type Cat implements Pet {
-                    name: String
-                }
+            type Cat implements Pet {
+                name: String
+            }
 
-                type Dog implements Pet {
-                    name: String
-                }
-            ";
+            type Dog implements Pet {
+                name: String
+            }
+            """;
 
         await new ServiceCollection()
             .AddGraphQL()
@@ -193,17 +196,19 @@ public class SchemaFirstTests
     public void BuiltInScalarsAreRecognized()
     {
         // arrange
-        const string sourceText = @"
-                type Query {
-                    string_field: String
-                    string_non_null_field: String!
-                    int_field: Int
-                    int_non_null_field: Int!
-                    float_field: Float
-                    float_non_null_field: Float!
-                    bool_field: Boolean
-                    bool_non_null_field: Boolean!
-                }";
+        const string sourceText =
+            """
+            type Query {
+                string_field: String
+                string_non_null_field: String!
+                int_field: Int
+                int_non_null_field: Int!
+                float_field: Float
+                float_non_null_field: Float!
+                bool_field: Boolean
+                bool_non_null_field: Boolean!
+            }
+            """;
 
         // act
         var schema = SchemaBuilder.New()
@@ -219,22 +224,23 @@ public class SchemaFirstTests
     public void BuiltInScalarsAreRecognized2()
     {
         // arrange
-        const string sourceText = @"
-                type Query {
-                    foo: Foo
-                }
+        const string sourceText =
+            """
+            type Query {
+                foo: Foo
+            }
 
-                type Foo {
-                    string_field: String
-                    string_non_null_field: String!
-                    int_field: Int
-                    int_non_null_field: Int!
-                    float_field: Float
-                    float_non_null_field: Float!
-                    bool_field: Boolean
-                    bool_non_null_field: Boolean!
-                }
-            ";
+            type Foo {
+                string_field: String
+                string_non_null_field: String!
+                int_field: Int
+                int_non_null_field: Int!
+                float_field: Float
+                float_non_null_field: Float!
+                bool_field: Boolean
+                bool_non_null_field: Boolean!
+            }
+            """;
 
         // act
         var schema = SchemaBuilder.New()
@@ -346,7 +352,7 @@ public class SchemaFirstTests
         var exception = Assert.Throws<SchemaException>(Action);
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
-            "The kind of the extension does not match the kind of the type `DateTime`.",
+            "The kind of the extension does not match the kind of the type 'DateTime'.",
             error.Message);
     }
 
@@ -377,7 +383,7 @@ public class SchemaFirstTests
         // assert
         var exception = await Assert.ThrowsAsync<SchemaException>(Action);
         var error = Assert.Single(exception.Errors);
-        Assert.Equal("The name `Duration` was already registered by another type.", error.Message);
+        Assert.Equal("The name 'Duration' was already registered by another type.", error.Message);
         Assert.Equal("HC0065", error.Code);
     }
 
@@ -385,20 +391,21 @@ public class SchemaFirstTests
     public void ListTypesAreRecognized()
     {
         // arrange
-        const string sourceText = @"
-                type Query {
-                    foo: Foo
-                }
+        const string sourceText =
+            """
+            type Query {
+                foo: Foo
+            }
 
-                type Foo {
-                    single_int: Int
-                    list_int: [Int]
-                    matrix_int: [[Int]]
-                    nullable_single_int: Int!
-                    nullable_list_int: [Int!]!
-                    nullable_matrix_int: [[Int!]!]!
-                }
-            ";
+            type Foo {
+                single_int: Int
+                list_int: [Int]
+                matrix_int: [[Int]]
+                nullable_single_int: Int!
+                nullable_list_int: [Int!]!
+                nullable_matrix_int: [[Int!]!]!
+            }
+            """;
 
         // act
         var schema = SchemaBuilder.New()
@@ -585,13 +592,15 @@ public class SchemaFirstTests
     {
         await new ServiceCollection()
             .AddGraphQL()
-            .AddDocumentFromString(@"
-                    type Query {
-                        book(input: TestEnumInput): TestEnum
-                    }
+            .AddDocumentFromString(
+                """
+                type Query {
+                    book(input: TestEnumInput): TestEnum
+                }
 
-                    enum TestEnumInput { FOO_BAR_INPUT }
-                    enum TestEnum { FOO_BAR }")
+                enum TestEnumInput { FOO_BAR_INPUT }
+                enum TestEnum { FOO_BAR }
+                """)
             .AddResolver<QueryEnumExample>("Query")
             .ExecuteRequestAsync(
                 "{ book(input: FOO_BAR_INPUT) }",
@@ -677,13 +686,15 @@ public class SchemaFirstTests
     {
         await new ServiceCollection()
             .AddGraphQL()
-            .AddDocumentFromString(@"
-                    type Query {
-                        book(input: TestEnumInput): TestEnum
-                    }
+            .AddDocumentFromString(
+                """
+                type Query {
+                    book(input: TestEnumInput): TestEnum
+                }
 
-                    enum TestEnumInput { FOO_BAR_INPUT }
-                    enum TestEnum { FOO_BAR }")
+                enum TestEnumInput { FOO_BAR_INPUT }
+                enum TestEnum { FOO_BAR }
+                """)
             .BindRuntimeType<QueryEnumExample>("Query")
             .ExecuteRequestAsync(
                 "{ book(input: FOO_BAR_INPUT) }",

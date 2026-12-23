@@ -4,9 +4,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-#if !NET9_0_OR_GREATER
-using System.Text.Json.Nodes;
-#endif
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Execution.Errors;
@@ -115,6 +112,60 @@ public sealed class FetchResultStoreTests : FusionTestBase
         Assert.Equal("x.a", error.Path?.Print());
     }
 
+    [Theory]
+    [InlineData("""{"data":{"byId":null}}""")]
+    [InlineData("""{"data":{"byId":null},"errors":[{"message":"boom","path":["byId"]}]}""")]
+    [InlineData("""{"data":{"byId":null},"errors":[{"message":"boom","path":["byId","value"]}]}""")]
+    public void AddPartialResult_Should_KeepAliasPending_When_LookupOnlySelectsItOnAnotherType(
+        string payload)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { content: Content }
+            interface Content { id: ID! }
+            type Article implements Content { id: ID! label: String! }
+            type Video implements Content { id: ID! duration: String! }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(
+            schema,
+            """
+            {
+              content {
+                id
+                ... on Article { value: label }
+                ... on Video { value: duration }
+              }
+            }
+            """,
+            resultArena,
+            out var rootSelections);
+        var root = CreateSourceSchemaResult(
+            sourceArena,
+            CompactPath.Root,
+            """{"data":{"content":{"__typename":"Article","id":"1"}}}""");
+        store.AddPartialResult(SelectionPath.Root, root, rootSelections, containsErrors: false);
+        var content = store.Result.Data.GetProperty("content");
+        var lookup = CreateSourceSchemaResult(sourceArena, content.CompactPath, payload);
+        var lookupSelections = ResultSelectionSet.Create(
+            Utf8GraphQLParser.Syntax.ParseSelectionSet("{ ... on Video { value: duration } }"),
+            schema);
+
+        // act
+        store.AddPartialResult(
+            SelectionPath.Root.AppendField("byId"),
+            lookup,
+            lookupSelections,
+            lookup.HasErrors);
+
+        // assert
+        Assert.Null(store.Errors);
+        Assert.Equal(JsonValueKind.Undefined, content.GetProperty("value").ValueKind);
+    }
+
     [Fact]
     public void GetResultPaths_Should_ThrowInvalidOperationException_When_TargetTraversesScalar()
     {
@@ -208,7 +259,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
                 containsErrors));
 
         // assert
-        Assert.Contains("Expected StartArray but found StartObject.", exception.Message);
+        Assert.Contains("Expected 'StartArray' but found 'StartObject'.", exception.Message);
         Assert.Contains(results[0], store.MemoryOwners);
         Assert.Contains(results[1], store.MemoryOwners);
         Assert.Contains(results[2], store.MemoryOwners);
@@ -341,7 +392,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
             // assert
             AssertDataElementStagingCleared(store, results.Length);
-            Assert.Collection(store.MemoryOwners, memory => Assert.Same(store.Result, memory));
+            var memory = Assert.Single(store.MemoryOwners);
+            Assert.Same(store.Result, memory);
         }
         finally
         {
@@ -435,6 +487,45 @@ public sealed class FetchResultStoreTests : FusionTestBase
                 RenderData(store));
             return staging;
         }
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"items":null}""")]
+    public void AddPartialResults_Should_UseFirstReportedError_When_NullHasOnlyDescendantErrors(
+        string data)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { items: [Item] }
+            type Item { name: String }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = CreateLiveStore(
+            schema,
+            "{ items { name } }",
+            $$"""
+            {
+              "data": {{data}},
+              "errors": [
+                {"message":"first","path":["items",1,"name"]},
+                {"message":"second","path":["items",0,"name"]}
+              ]
+            }
+            """,
+            resultArena,
+            sourceArena);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"items":null}""");
+        var error = Assert.Single(store.Errors!);
+        Assert.Equal("items", error.Path?.Print());
+        Assert.Equal("first", error.Message);
     }
 
     [Fact]
@@ -579,13 +670,9 @@ public sealed class FetchResultStoreTests : FusionTestBase
         // assert
         Assert.True(added);
         Assert.True(completed);
-        Assert.Collection(
-            store.Errors!,
-            error =>
-            {
-                Assert.Equal("boom", error.Message);
-                Assert.Equal("foo.value", error.Path?.Print());
-            });
+        var storedError = Assert.Single(store.Errors!);
+        Assert.Equal("boom", storedError.Message);
+        Assert.Equal("foo.value", storedError.Path?.Print());
         RenderData(store).MatchInlineSnapshot(
             """
             {"foo":{"id":"1","value":null},"sibling":"sibling"}
@@ -1058,9 +1145,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
         // assert
         Assert.True(added);
         Assert.True(completed);
-        Assert.Collection(
-            store.Errors!,
-            error => Assert.Equal("aliasedFoo.aliasedValue", error.Path?.Print()));
+        var storedError = Assert.Single(store.Errors!);
+        Assert.Equal("aliasedFoo.aliasedValue", storedError.Path?.Print());
     }
 
     [Fact]
@@ -1091,9 +1177,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
             pathSegmentLocalPoolCapacity: 16);
 
         store.AddError(ErrorBuilder.New().SetMessage("event 1").Build());
-        Assert.Collection(
-            store.Errors!,
-            static error => Assert.Equal("event 1", error.Message));
+        var firstError = Assert.Single(store.Errors!);
+        Assert.Equal("event 1", firstError.Message);
 
         // act
         store.Reset(new MemoryArena());
@@ -1102,9 +1187,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
         Assert.Empty(store.Errors!);
 
         store.AddError(ErrorBuilder.New().SetMessage("event 2").Build());
-        Assert.Collection(
-            store.Errors!,
-            static error => Assert.Equal("event 2", error.Message));
+        var secondError = Assert.Single(store.Errors!);
+        Assert.Equal("event 2", secondError.Message);
     }
 
     [Fact]
@@ -1703,7 +1787,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         var result = store.CreateVariableValueSets(
             SelectionPath.Root.AppendField("foos"),
             [],
-            [Requirement(schema, "__fusion_1_key", "{ name }", new NamedTypeNode("FooKeyInput"))]);
+            [Requirement("__fusion_1_key", "{ name }", new NamedTypeNode("FooKeyInput"))]);
 
         // assert
         Assert.Collection(
@@ -1750,7 +1834,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
                 Field("first", new IntValueNode(10)),
                 Field("filter", new ObjectValueNode(Field("name", new StringValueNode("a\"b"))))
             ],
-            [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))]);
+            [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))]);
 
         // assert
         result.Select(entry => Normalize(entry.Values)).MatchInlineSnapshots(
@@ -1799,7 +1883,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
                 Field("first", new IntValueNode(10)),
                 Field("filter", new ObjectValueNode(Field("name", new StringValueNode("a\"b"))))
             ],
-            [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))]);
+            [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))]);
 
         // assert
         var entry = Assert.Single(result);
@@ -1838,7 +1922,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         var result = store.CreateVariableValueSets(
             SelectionPath.Root.AppendField("foos"),
             [Field("first", new IntValueNode(10))],
-            [Requirement(schema, "__fusion_1_id", "id", new NonNullTypeNode(new NamedTypeNode("ID")))]);
+            [Requirement("__fusion_1_id", "id", new NonNullTypeNode(new NamedTypeNode("ID")))]);
 
         // assert
         result.Select(entry => Normalize(entry.Values)).MatchInlineSnapshots(
@@ -2135,7 +2219,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             """);
         var plan = PlanOperation(schema, "{ foos { key name } bars { key name } }");
         var node = (OperationExecutionNode)plan.RootNodes.Single();
-        var requirement = Requirement(schema, "__fusion_1_key", "key", new NamedTypeNode("String"));
+        var requirement = Requirement("__fusion_1_key", "key", new NamedTypeNode("String"));
         var foos = SelectionPath.Root.AppendField("foos");
         var bars = SelectionPath.Root.AppendField("bars");
         var candidates = new EntityReuseCandidateList([bars], ["name"], ["key"], []);
@@ -2335,7 +2419,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("nodes").AppendField("target"),
             [],
             [
-                Requirement(schema, "__fusion_1_common", "common", new NamedTypeNode("String")),
+                Requirement("__fusion_1_common", "common", new NamedTypeNode("String")),
                 aliasRequirement
             ]);
 
@@ -2408,7 +2492,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         var result = store.CreateVariableValueSets(
             SelectionPath.Root.AppendField("nodes"),
             [],
-            [Requirement(schema, "__fusion_1_only_b", "onlyB", new NamedTypeNode("String"))]);
+            [Requirement("__fusion_1_only_b", "onlyB", new NamedTypeNode("String"))]);
 
         // assert
         RenderVariableValueSets(store, result).MatchInlineSnapshot(
@@ -2459,12 +2543,11 @@ public sealed class FetchResultStoreTests : FusionTestBase
             [requirement]);
 
         // assert
-        Assert.Collection(
-            result,
-            entry => Normalize(entry.Values).MatchInlineSnapshot(
-                """
-                {"__fusion_1_id":"1"}
-                """));
+        var entry = Assert.Single(result);
+        Normalize(entry.Values).MatchInlineSnapshot(
+            """
+            {"__fusion_1_id":"1"}
+            """);
     }
 
     [Fact]
@@ -2502,7 +2585,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         var result = store.CreateVariableValueSets(
             SelectionPath.Root.AppendField("foos"),
             [],
-            [Requirement(schema, "__fusion_1_key", "{ name }", new NamedTypeNode("FooKeyInput"))]);
+            [Requirement("__fusion_1_key", "{ name }", new NamedTypeNode("FooKeyInput"))]);
 
         // assert
         var entry = Assert.Single(result);
@@ -2549,11 +2632,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(
-                    schema,
-                    "__fusion_1_bn",
-                    "brand.name",
-                    new NonNullTypeNode(new NamedTypeNode("String")))
+                Requirement("__fusion_1_bn", "brand.name", new NonNullTypeNode(new NamedTypeNode("String")))
             ]);
 
         // assert
@@ -3584,7 +3663,6 @@ public sealed class FetchResultStoreTests : FusionTestBase
             [],
             [
                 Requirement(
-                    schema,
                     "__fusion_1_tags",
                     "tags",
                     new ListTypeNode(new NonNullTypeNode(new NamedTypeNode("String"))))
@@ -3631,11 +3709,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(
-                    schema,
-                    "__fusion_1_tags",
-                    "tags",
-                    new ListTypeNode(new NamedTypeNode("String")))
+                Requirement("__fusion_1_tags", "tags", new ListTypeNode(new NamedTypeNode("String")))
             ]);
 
         // assert
@@ -3682,7 +3756,6 @@ public sealed class FetchResultStoreTests : FusionTestBase
             [],
             [
                 Requirement(
-                    schema,
                     "__fusion_1_dims",
                     "dimensions",
                     new ListTypeNode(new NonNullTypeNode(new NamedTypeNode("JSON"))))
@@ -3734,7 +3807,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         var result = store.CreateVariableValueSets(
             SelectionPath.Root.AppendField("foos"),
             [],
-            [Requirement(schema, "__fusion_1_size", "meta.size", new NamedTypeNode("JSON"))]);
+            [Requirement("__fusion_1_size", "meta.size", new NamedTypeNode("JSON"))]);
 
         // assert
         var entry = Assert.Single(result);
@@ -3773,7 +3846,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         var result = store.CreateVariableValueSets(
             SelectionPath.Root.AppendField("foos"),
             [],
-            [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))]);
+            [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))]);
 
         // assert
         RenderVariableValueSets(store, result).MatchInlineSnapshot(
@@ -3817,7 +3890,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))
+                Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))
             ]);
 
         // assert
@@ -3862,7 +3935,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(schema, "__fusion_1_key", "key", new NamedTypeNode("String"))
+                Requirement("__fusion_1_key", "key", new NamedTypeNode("String"))
             ]);
 
         // assert
@@ -3908,8 +3981,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(schema, "__fusion_1_a", "a", new NamedTypeNode("String")),
-                Requirement(schema, "__fusion_2_b", "b", new NamedTypeNode("String"))
+                Requirement("__fusion_1_a", "a", new NamedTypeNode("String")),
+                Requirement("__fusion_2_b", "b", new NamedTypeNode("String"))
             ]);
 
         // assert
@@ -3962,9 +4035,9 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(schema, "__fusion_1_a", "a", new NamedTypeNode("String")),
-                Requirement(schema, "__fusion_2_b", "b", new NamedTypeNode("String")),
-                Requirement(schema, "__fusion_3_c", "c", new NamedTypeNode("String"))
+                Requirement("__fusion_1_a", "a", new NamedTypeNode("String")),
+                Requirement("__fusion_2_b", "b", new NamedTypeNode("String")),
+                Requirement("__fusion_3_c", "c", new NamedTypeNode("String"))
             ]);
 
         // assert
@@ -4016,8 +4089,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(schema, "__fusion_1_a", "a", new NamedTypeNode("Int")),
-                Requirement(schema, "__fusion_2_b", "b", new NamedTypeNode("Int"))
+                Requirement("__fusion_1_a", "a", new NamedTypeNode("Int")),
+                Requirement("__fusion_2_b", "b", new NamedTypeNode("Int"))
             ]);
 
         // assert
@@ -4068,7 +4141,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(schema, "__fusion_1_key", "key", new NamedTypeNode("String"))
+                Requirement("__fusion_1_key", "key", new NamedTypeNode("String"))
             ]);
 
         // assert
@@ -4121,7 +4194,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             SelectionPath.Root.AppendField("foos"),
             [],
             [
-                Requirement(schema, "__fusion_1_key", "key", new NamedTypeNode("String"))
+                Requirement("__fusion_1_key", "key", new NamedTypeNode("String"))
             ]);
 
         // assert
@@ -4150,7 +4223,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             """);
         var plan = PlanOperation(schema, "{ foos { key } }");
         var node = Assert.IsType<OperationExecutionNode>(Assert.Single(plan.RootNodes));
-        var requirement = Requirement(schema, "__fusion_1_key", "key", new NamedTypeNode("String"));
+        var requirement = Requirement("__fusion_1_key", "key", new NamedTypeNode("String"));
 
         var firstArena = new MemoryArena();
         using var sourceArena = new MemoryArena();
@@ -4209,7 +4282,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             """);
         var plan = PlanOperation(schema, "{ foos { key } }");
         var node = Assert.IsType<OperationExecutionNode>(Assert.Single(plan.RootNodes));
-        var requirement = Requirement(schema, "__fusion_1_key", "key", new NamedTypeNode("String"));
+        var requirement = Requirement("__fusion_1_key", "key", new NamedTypeNode("String"));
 
         var firstArena = new MemoryArena();
         using var secondArena = new MemoryArena();
@@ -4274,7 +4347,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             """);
         var plan = PlanOperation(schema, "{ foos { key } }");
         var node = Assert.IsType<OperationExecutionNode>(Assert.Single(plan.RootNodes));
-        var requirement = Requirement(schema, "__fusion_1_key", "key", new NamedTypeNode("String"));
+        var requirement = Requirement("__fusion_1_key", "key", new NamedTypeNode("String"));
 
         using var requestArena = new MemoryArena();
         using var eventArena = new MemoryArena();
@@ -4396,7 +4469,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         var result = store.CreateVariableValueSets(
             SelectionPath.Root.AppendField("foos"),
             [],
-            [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))]);
+            [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))]);
 
         // assert
         RenderVariableValueSets(store, result).MatchInlineSnapshot(
@@ -4448,7 +4521,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             store.CreateVariableValueSets(
                 SelectionPath.Root.AppendField("foos"),
                 [],
-                [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))]));
+                [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))]));
 
         // replace the list so the collected cursors point to detached elements
         var foos = store.Result.Data.GetProperty("foos");
@@ -4874,7 +4947,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             store.CreateVariableValueSets(
                 SelectionPath.Root.AppendField("foos"),
                 [],
-                [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))]));
+                [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))]));
         store.Clean(maxCollectTargetRetainLength: 256, maxDictionaryRetainCapacity: 256);
 
         // act
@@ -4958,7 +5031,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         var entries = store.CreateVariableValueSets(
             SelectionPath.Root.AppendField("foos"),
             [],
-            [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))]);
+            [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))]);
         var resultSelectionSet = ResultSelectionSet.Create(
             Utf8GraphQLParser.Parse("{ name }")
                 .Definitions
@@ -5022,7 +5095,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             store.CreateVariableValueSets(
                 SelectionPath.Root.AppendField("foos"),
                 [],
-                [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))]));
+                [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))]));
         var resultSelectionSet = ResultSelectionSet.Create(
             Utf8GraphQLParser.Parse("{ name code }")
                 .Definitions
@@ -5252,11 +5325,12 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
         var payload = Encoding.UTF8.GetBytes(payloadJson);
         var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
+        var result = new SourceSchemaResult(CompactPath.Root, document);
         var added = store.AddPartialResults(
             SelectionPath.Root,
-            [new SourceSchemaResult(CompactPath.Root, document)],
+            [result],
             node.ResultSelectionSet,
-            containsErrors: false);
+            result.HasErrors);
         Assert.True(added);
 
         return store;
@@ -5279,7 +5353,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             """);
         var plan = PlanOperation(schema, "{ foos { key } }");
         var node = Assert.IsType<OperationExecutionNode>(Assert.Single(plan.RootNodes));
-        var requirement = Requirement(schema, "__fusion_1_key", "key", new NamedTypeNode("String"));
+        var requirement = Requirement("__fusion_1_key", "key", new NamedTypeNode("String"));
 
         // the request arena is disposed without being sealed, so its pages are left to the GC
         using var resultArena = new MemoryArena();
@@ -5479,14 +5553,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             {"text":"caf\u00E9 \u0022quoted\u0022 \\ \n \uD83D\uDE00 \u00FCber","plain":"plain","color":"GREEN","plainColor":"RED","count":42,"ratio":1.5e3}
             """);
         using var forwarded = JsonDocument.Parse(json);
-#if NET9_0_OR_GREATER
         Assert.True(JsonElement.DeepEquals(variables.RootElement, forwarded.RootElement));
-#else
-        Assert.True(
-            JsonNode.DeepEquals(
-                JsonNode.Parse(variables.RootElement.GetRawText()),
-                JsonNode.Parse(forwarded.RootElement.GetRawText())));
-#endif
     }
 
     private static FetchResultStore CreateSnapshotStore(MemoryArena arena)
@@ -5541,11 +5608,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             [],
             null);
 
-    private static OperationRequirement Requirement(
-        FusionSchemaDefinition schema,
-        string key,
-        string map,
-        ITypeNode type)
+    private static OperationRequirement Requirement(string key, string map, ITypeNode type)
         => new(
             key,
             type,

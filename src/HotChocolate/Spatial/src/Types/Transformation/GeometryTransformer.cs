@@ -4,7 +4,7 @@ using ProjNet.CoordinateSystems.Transformations;
 namespace HotChocolate.Types.Spatial.Transformation;
 
 /// <inheritdoc />
-internal class GeometryTransformer
+internal sealed class GeometryTransformer
     : IGeometryTransformer
 {
     private readonly ICoordinateTransformation _transformation;

@@ -1,8 +1,7 @@
 using HotChocolate.Types;
 using HotChocolate.Types.Pagination;
-using static HotChocolate.Types.Properties.CursorResources;
+using static HotChocolate.Types.Pagination.Properties.CursorResources;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Utilities;
 
 internal static class ThrowHelper

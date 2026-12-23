@@ -5,7 +5,7 @@ namespace ChilliCream.Nitro.CommandLine.Tui.Details;
 
 /// <summary>
 /// Renders one dependency or blocks row as a single Spectre markup line: selection prefix, status
-/// glyph, dependency type, direction arrow, target id, and title. Blocking dependency types render
+/// glyph, dependency type, direction arrow, target ID, and title. Blocking dependency types render
 /// bold.
 /// </summary>
 internal static class TaskDetailRowRenderer

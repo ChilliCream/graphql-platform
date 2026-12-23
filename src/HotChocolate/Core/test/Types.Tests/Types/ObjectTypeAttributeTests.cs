@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeAttributeTests
+public sealed class ObjectTypeAttributeTests
     : TypeTestBase
 {
     [Fact]
@@ -158,7 +158,7 @@ public class ObjectTypeAttributeTests
             MemberInfo? member)
         {
             descriptor.Extend().OnBeforeCompletion(
-                (c, d) => d.Features.Set(new CustomFeature()));
+                (_, d) => d.Features.Set(new CustomFeature()));
         }
     }
 

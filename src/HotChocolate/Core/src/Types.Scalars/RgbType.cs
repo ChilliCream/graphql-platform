@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `Rgb` scalar type represents a valid CSS RGB color
+/// The <c>Rgb</c> scalar type represents a valid CSS RGB color
 /// <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value#rgb()_and_rgba()">
 /// MDN CSS Color
 /// </a>

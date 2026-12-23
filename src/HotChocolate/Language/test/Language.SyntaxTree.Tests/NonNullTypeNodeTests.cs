@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class NonNullTypeNodeTests
+public sealed class NonNullTypeNodeTests
 {
     [Fact]
     public void Create_With_Type()

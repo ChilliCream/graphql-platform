@@ -3,7 +3,7 @@ using StrawberryShake.Transport.WebSockets.Messages;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class OperationMessagesTest
+public sealed class OperationMessagesTest
 {
     [Fact]
     public void CancelledOperationMessage_Default_IsMatch()
@@ -62,7 +62,7 @@ public class OperationMessagesTest
     public void JsonDocumentOperationMessage_FromBytes_IsMatch()
     {
         // arrange
-        var message = JsonDocument.Parse(@"{ ""Foo"": ""Bar""}");
+        var message = JsonDocument.Parse("""{ "Foo": "Bar" }""");
 
         // act
         OperationMessage operationMessage =

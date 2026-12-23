@@ -2,7 +2,7 @@ using HotChocolate.Validation.Rules;
 
 namespace HotChocolate.Validation;
 
-public class FieldsOnCorrectTypeRuleTests()
+public sealed class FieldsOnCorrectTypeRuleTests()
     : DocumentValidatorVisitorTestBase(services => services.AddRule<FieldSelectionsRule>())
 {
     [Fact]
@@ -308,9 +308,9 @@ public class FieldsOnCorrectTypeRuleTests()
                   list: [Foo!]
                 }
                 """)
-            .AddResolver("Query", "list", ctx => null)
-            .AddResolver("Bar", "baz", ctx => null)
-            .AddResolver("Baz", "baz", ctx => null)
+            .AddResolver("Query", "list", _ => null)
+            .AddResolver("Bar", "baz", _ => null)
+            .AddResolver("Baz", "baz", _ => null)
             .Create();
 
         ExpectErrors(

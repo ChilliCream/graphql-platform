@@ -4,7 +4,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Descriptors;
 
-public class RabbitMQHandlerBindingTests
+public sealed class RabbitMQHandlerBindingTests
 {
     [Fact]
     public void BindImplicitly_Should_AutoDiscoverHandlers_When_HandlersRegistered()
@@ -64,7 +64,7 @@ public class RabbitMQHandlerBindingTests
         // arrange & act
         var runtime = CreateRuntime(
             b => b.AddEventHandler<OrderCreatedHandler>(),
-            t =>
+            _ =>
             { } // no binding mode call - default should be implicit
         );
         var transport = runtime.Transports.OfType<RabbitMQMessagingTransport>().Single();

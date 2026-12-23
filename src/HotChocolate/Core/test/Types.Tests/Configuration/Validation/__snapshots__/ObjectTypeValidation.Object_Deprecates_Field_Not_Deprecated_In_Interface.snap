@@ -1,10 +1,10 @@
 {
-  "message": "Interface field Node.id is not deprecated, so implementation field Foo.id must not be deprecated.",
+  "message": "Interface field 'Node.id' is not deprecated, so implementation field 'Foo.id' must not be deprecated.",
   "type": "Foo",
   "extensions": {
     "field": "id",
     "implementedField": "id",
-    "specifiedBy": "https://spec.graphql.org/draft/#sec-Objects.Type-Validation"
+    "specifiedBy": "https://spec.graphql.org/September2025/#sec-Objects.Type-Validation"
   }
 }
 
