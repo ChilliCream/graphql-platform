@@ -4,7 +4,7 @@ using GreenDonut;
 
 namespace HotChocolate.Fetching;
 
-public class BatchDispatcherTests
+public sealed class BatchDispatcherTests
 {
     [Fact]
     public async Task BeginDispatch_Evaluates_And_Dispatches_Enqueued_Batch()
@@ -65,9 +65,8 @@ public class BatchDispatcherTests
             }
         }
 
-        Assert.Collection(
-            observer.Events,
-            t => Assert.Equal(BatchDispatchEventType.Enqueued, t));
+        var dispatchEvent = Assert.Single(observer.Events);
+        Assert.Equal(BatchDispatchEventType.Enqueued, dispatchEvent);
     }
 
     [Fact]

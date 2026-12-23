@@ -3,7 +3,7 @@ using HotChocolate.Validation.Rules;
 
 namespace HotChocolate.Validation;
 
-public class LeafFieldSelectionsRuleTests()
+public sealed class LeafFieldSelectionsRuleTests()
     : DocumentValidatorVisitorTestBase(
         builder => builder.AddRule(
             (_, _) => new LeafFieldSelectionsRule(enableEmptySelectionSets: false)))
@@ -24,10 +24,10 @@ public class LeafFieldSelectionsRuleTests()
     [Theory]
     [InlineData(
         "{ human }",
-        "Field \"human\" of type \"Human\" must have a selection of subfields. Did you mean \"human { ... }\"?")]
+        "Field 'human' of type 'Human' must have a selection of subfields. Did you mean 'human { ... }'?")]
     [InlineData(
         "{ human(id: \"1\") { name { } } }",
-        "Field \"name\" must not have a selection since type \"String!\" has no subfields.")]
+        "Field 'name' must not have a selection since type 'String!' has no subfields.")]
     public void Validate_Should_RejectInvalidSelections_WhenEnabled(
         string sourceText,
         string expectedMessage)
@@ -61,7 +61,7 @@ public class LeafFieldSelectionsRuleTests()
 
         // assert
         Assert.Equal(
-            "Field \"__typename\" must not have a selection since type \"String!\" has no subfields.",
+            "Field '__typename' must not have a selection since type 'String!' has no subfields.",
             Assert.Single(context.Errors).Message);
     }
 
@@ -124,7 +124,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"barkVolume\" must not have a selection since type \"Int\" has no "
+                "Field 'barkVolume' must not have a selection since type 'Int' has no "
                 + "subfields.",
                 t.Message));
     }
@@ -139,8 +139,8 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"human\" of type \"Human\" must have a selection of subfields. Did you "
-                + "mean \"human { ... }\"?",
+                "Field 'human' of type 'Human' must have a selection of subfields. Did you "
+                + "mean 'human { ... }'?",
                 t.Message));
     }
 
@@ -154,7 +154,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"human\" of type \"Human\" has an empty selection set. Composite fields "
+                "Field 'human' of type 'Human' has an empty selection set. Composite fields "
                 + "without selections are disallowed.",
                 t.Message));
     }
@@ -169,8 +169,8 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"pet\" of type \"Human\" must have a selection of subfields. Did you mean "
-                + "\"pet { ... }\"?",
+                "Field 'pet' of type 'Human' must have a selection of subfields. Did you mean "
+                + "'pet { ... }'?",
                 t.Message));
     }
 
@@ -184,7 +184,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"pet\" of type \"Human\" has an empty selection set. Composite fields "
+                "Field 'pet' of type 'Human' has an empty selection set. Composite fields "
                 + "without selections are disallowed.",
                 t.Message));
     }
@@ -199,8 +199,8 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"catOrDog\" of type \"CatOrDog\" must have a selection of subfields. Did "
-                + "you mean \"catOrDog { ... }\"?",
+                "Field 'catOrDog' of type 'CatOrDog' must have a selection of subfields. Did "
+                + "you mean 'catOrDog { ... }'?",
                 t.Message));
     }
 
@@ -214,7 +214,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"catOrDog\" of type \"CatOrDog\" has an empty selection set. Composite "
+                "Field 'catOrDog' of type 'CatOrDog' has an empty selection set. Composite "
                 + "fields without selections are disallowed.",
                 t.Message));
     }
@@ -229,8 +229,8 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"pets\" of type \"[Pet]\" must have a selection of subfields. Did you "
-                + "mean \"pets { ... }\"?",
+                "Field 'pets' of type '[Pet]' must have a selection of subfields. Did you "
+                + "mean 'pets { ... }'?",
                 t.Message));
     }
 
@@ -244,7 +244,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"pets\" of type \"[Pet]\" has an empty selection set. Composite fields "
+                "Field 'pets' of type '[Pet]' has an empty selection set. Composite fields "
                 + "without selections are disallowed.",
                 t.Message));
     }
@@ -257,7 +257,7 @@ public class LeafFieldSelectionsRuleTests()
             { }
             """,
             t => Assert.Equal(
-                "Operation `Unnamed` has an empty selection set. Root types without "
+                "Operation 'Unnamed' has an empty selection set. Root types without "
                 + "selections are disallowed.",
                 t.Message));
     }
@@ -270,7 +270,7 @@ public class LeafFieldSelectionsRuleTests()
             query Foo { }
             """,
             t => Assert.Equal(
-                "Operation `Foo` has an empty selection set. Root types without "
+                "Operation 'Foo' has an empty selection set. Root types without "
                 + "selections are disallowed.",
                 t.Message));
     }
@@ -283,7 +283,7 @@ public class LeafFieldSelectionsRuleTests()
             mutation { }
             """,
             t => Assert.Equal(
-                "Operation `Unnamed` has an empty selection set. Root types without "
+                "Operation 'Unnamed' has an empty selection set. Root types without "
                 + "selections are disallowed.",
                 t.Message));
     }
@@ -296,7 +296,7 @@ public class LeafFieldSelectionsRuleTests()
             mutation Foo { }
             """,
             t => Assert.Equal(
-                "Operation `Foo` has an empty selection set. Root types without "
+                "Operation 'Foo' has an empty selection set. Root types without "
                 + "selections are disallowed.",
                 t.Message));
     }
@@ -309,7 +309,7 @@ public class LeafFieldSelectionsRuleTests()
             subscription { }
             """,
             t => Assert.Equal(
-                "Operation `Unnamed` has an empty selection set. Root types without "
+                "Operation 'Unnamed' has an empty selection set. Root types without "
                 + "selections are disallowed.",
                 t.Message));
     }
@@ -322,7 +322,7 @@ public class LeafFieldSelectionsRuleTests()
             subscription Foo { }
             """,
             t => Assert.Equal(
-                "Operation `Foo` has an empty selection set. Root types without "
+                "Operation 'Foo' has an empty selection set. Root types without "
                 + "selections are disallowed.",
                 t.Message));
     }
@@ -396,7 +396,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"barks\" must not have a selection since type \"Boolean!\" has no "
+                "Field 'barks' must not have a selection since type 'Boolean!' has no "
                 + "subfields.",
                 t.Message));
     }
@@ -417,7 +417,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"furColor\" must not have a selection since type \"FurColor\" has no "
+                "Field 'furColor' must not have a selection since type 'FurColor' has no "
                 + "subfields.",
                 t.Message));
     }
@@ -434,7 +434,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"listOfScalars\" must not have a selection since type \"[String]\" has "
+                "Field 'listOfScalars' must not have a selection since type '[String]' has "
                 + "no subfields.",
                 t.Message));
     }
@@ -451,8 +451,8 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"listOfListOfScalars\" must not have a selection since type "
-                + "\"[[String]]\" has no subfields.",
+                "Field 'listOfListOfScalars' must not have a selection since type "
+                + "'[[String]]' has no subfields.",
                 t.Message));
     }
 
@@ -468,7 +468,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"doesKnowCommand\" must not have a selection since type \"Boolean!\" has "
+                "Field 'doesKnowCommand' must not have a selection since type 'Boolean!' has "
                 + "no subfields.",
                 t.Message));
     }
@@ -485,7 +485,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"name\" must not have a selection since type \"String!\" has no subfields.",
+                "Field 'name' must not have a selection since type 'String!' has no subfields.",
                 t.Message));
     }
 
@@ -501,7 +501,7 @@ public class LeafFieldSelectionsRuleTests()
             }
             """,
             t => Assert.Equal(
-                "Field \"doesKnowCommand\" must not have a selection since type \"Boolean!\" has "
+                "Field 'doesKnowCommand' must not have a selection since type 'Boolean!' has "
                 + "no subfields.",
                 t.Message));
     }

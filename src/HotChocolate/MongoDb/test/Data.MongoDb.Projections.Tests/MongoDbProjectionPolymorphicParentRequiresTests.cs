@@ -8,7 +8,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Projections;
 
-public class MongoDbProjectionPolymorphicParentRequiresTests(MongoResource resource)
+public sealed class MongoDbProjectionPolymorphicParentRequiresTests(MongoResource resource)
 {
     [Theory]
     [InlineData(false, QuerySource.Collection)]

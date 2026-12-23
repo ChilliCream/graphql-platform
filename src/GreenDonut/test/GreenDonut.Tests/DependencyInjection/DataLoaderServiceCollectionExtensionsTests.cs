@@ -1,10 +1,9 @@
 using GreenDonut;
 using static GreenDonut.TestHelpers;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
-public class DataLoaderServiceCollectionExtensionsTests
+public sealed class DataLoaderServiceCollectionExtensionsTests
 {
     [Fact]
     public void ImplFactoryIsCalledWhenServiceIsResolved()

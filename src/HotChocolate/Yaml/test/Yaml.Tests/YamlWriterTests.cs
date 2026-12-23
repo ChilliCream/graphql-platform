@@ -3,7 +3,7 @@ using System.Text;
 
 namespace HotChocolate.Text.Yaml;
 
-public class YamlWriterTests
+public sealed class YamlWriterTests
 {
     [Fact]
     public void Write_Should_WriteBlockStyle_When_ObjectsAndArraysAreNested()

@@ -1,6 +1,5 @@
 using HotChocolate.Adapters.Mcp.Directives;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate;
 
 public static class SchemaBuilderExtensions

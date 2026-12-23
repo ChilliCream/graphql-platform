@@ -33,7 +33,7 @@ internal sealed class DelayedAction(TimeSpan delay, TimeProvider timeProvider, F
 
         if (_runningTask is not null)
         {
-            await _runningTask;
+            await _runningTask.ConfigureAwait(false);
             _runningTask = null;
         }
     }
@@ -42,13 +42,13 @@ internal sealed class DelayedAction(TimeSpan delay, TimeProvider timeProvider, F
     {
         try
         {
-            await Task.Delay(delay, timeProvider, token);
+            await Task.Delay(delay, timeProvider, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             return;
         }
 
-        await onElapsed();
+        await onElapsed().ConfigureAwait(false);
     }
 }

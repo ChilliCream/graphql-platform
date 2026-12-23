@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class InputObjectTypeExtensionNodeTests
+public sealed class InputObjectTypeExtensionNodeTests
 {
     [Fact]
     public void Equals_With_Same_Location()

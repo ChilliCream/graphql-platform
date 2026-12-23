@@ -12,7 +12,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class CompositeResultDocumentTests : FusionTestBase
+public sealed class CompositeResultDocumentTests : FusionTestBase
 {
     [Fact]
     public void Initialize_Basic_Result()

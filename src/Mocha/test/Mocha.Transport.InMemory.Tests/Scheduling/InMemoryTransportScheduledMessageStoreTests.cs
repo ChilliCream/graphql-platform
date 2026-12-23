@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory.Scheduling;
 
 namespace Mocha.Transport.InMemory.Tests.Scheduling;
 
-public class InMemoryTransportScheduledMessageStoreTests
+public sealed class InMemoryTransportScheduledMessageStoreTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 

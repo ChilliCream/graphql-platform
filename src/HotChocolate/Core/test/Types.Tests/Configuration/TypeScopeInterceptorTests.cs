@@ -5,7 +5,7 @@ using HotChocolate.Types.Descriptors.Configurations;
 
 namespace HotChocolate.Configuration;
 
-public class TypeScopeInterceptorTests
+public sealed class TypeScopeInterceptorTests
 {
     [Fact]
     public void BranchTypesWithScope()

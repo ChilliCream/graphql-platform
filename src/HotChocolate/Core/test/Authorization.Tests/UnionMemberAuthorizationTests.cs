@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Authorization;
 
-public class UnionMemberAuthorizationTests
+public sealed class UnionMemberAuthorizationTests
 {
     [Fact]
     public async Task Union_Should_ApplyMemberTypeAuthorization_When_DeclaredInSchemaDocument()

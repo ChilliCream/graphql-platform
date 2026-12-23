@@ -10,7 +10,7 @@ namespace Mocha.Transport.RabbitMQ.Tests.Descriptors;
 /// Verifies the identity, endpoint materialization, convergence, saga placement, and axis-A claim
 /// behavior of the unified <c>t.Queue(name)</c> API.
 /// </summary>
-public class RabbitMQUnifiedQueueTests
+public sealed class RabbitMQUnifiedQueueTests
 {
     [Fact]
     public void Queue_Should_CreateEndpoint_When_ConsumerAttached()
@@ -91,7 +91,7 @@ public class RabbitMQUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -239,8 +239,8 @@ public class RabbitMQUnifiedQueueTests
             .ToList();
 
         // assert: handler lands on exactly one endpoint with the declared queue name
-        Assert.Single(ordersEndpoints);
-        Assert.Equal("my-orders", ordersEndpoints[0].Queue.Name);
+        var ordersEndpoint = Assert.Single(ordersEndpoints);
+        Assert.Equal("my-orders", ordersEndpoint.Queue.Name);
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public class RabbitMQUnifiedQueueTests
         // WithArgument on the Queue() descriptor stores the argument on the backing queue configuration.
         // The argument flows through the queue configuration's arguments.
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -303,7 +303,7 @@ public class RabbitMQUnifiedQueueTests
         // Temporary() on the Queue() descriptor must produce the same durable, auto-delete queue
         // with a queue expiry as a temporary receive endpoint.
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -327,7 +327,7 @@ public class RabbitMQUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();

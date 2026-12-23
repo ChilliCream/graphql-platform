@@ -26,7 +26,7 @@ internal sealed class AsyncTaskDispatcher : IAsyncDisposable
             return;
         }
 
-        await _sync.WaitAsync(cancellationToken);
+        await _sync.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -40,7 +40,8 @@ internal sealed class AsyncTaskDispatcher : IAsyncDisposable
             _event.Set();
             await _initialize.Task
                 .WaitAsync(cancellationToken) // in case the caller cancels the operation
-                .WaitAsync(_eventProcessorTask.Completion); // in case we dispose this instance
+                .WaitAsync(_eventProcessorTask.Completion) // in case we dispose this instance
+                .ConfigureAwait(false);
 
             _initialized = true;
         }
@@ -59,7 +60,7 @@ internal sealed class AsyncTaskDispatcher : IAsyncDisposable
 
     private async Task EventHandler(CancellationToken cancellationToken)
     {
-        await _event.WaitAsync(cancellationToken);
+        await _event.WaitAsync(cancellationToken).ConfigureAwait(false);
         if (cancellationToken.IsCancellationRequested)
         {
             return;
@@ -67,7 +68,7 @@ internal sealed class AsyncTaskDispatcher : IAsyncDisposable
 
         // we cannot be sure if the handler await the cancellation token and therefore we
         // chain a WaitAsync to sure we cancel on dispose
-        await _handler(cancellationToken).WaitAsync(cancellationToken);
+        await _handler(cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
         _initialize.TrySetResult(true);
     }
 
@@ -79,7 +80,7 @@ internal sealed class AsyncTaskDispatcher : IAsyncDisposable
             return;
         }
 
-        await _eventProcessorTask.DisposeAsync();
+        await _eventProcessorTask.DisposeAsync().ConfigureAwait(false);
         _event.Dispose();
 
         _disposed = true;

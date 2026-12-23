@@ -1,5 +1,5 @@
 {
-  "message": "Field \u0022doesKnowCommand\u0022 must not have a selection since type \u0022Boolean!\u0022 has no subfields.",
+  "message": "Field \u0027doesKnowCommand\u0027 must not have a selection since type \u0027Boolean!\u0027 has no subfields.",
   "locations": [
     {
       "line": 3,

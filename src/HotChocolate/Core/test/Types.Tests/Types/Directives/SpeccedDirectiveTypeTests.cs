@@ -2,13 +2,13 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.Types.Directives;
 
-public class SpeccedDirectiveTypeTests : TypeTestBase
+public sealed class SpeccedDirectiveTypeTests : TypeTestBase
 {
     [Fact]
     public void EnsureSkipDirectiveIsAvailable()
     {
         // arrange
-        var schema = CreateSchema(b => { });
+        var schema = CreateSchema(_ => { });
 
         // act
         var directive =
@@ -19,13 +19,10 @@ public class SpeccedDirectiveTypeTests : TypeTestBase
         Assert.NotNull(directive);
         Assert.IsType<SkipDirectiveType>(directive);
         Assert.Equal("skip", directive.Name);
-        Assert.Collection(directive.Arguments,
-            t =>
-            {
-                Assert.Equal("if", t.Name);
-                Assert.IsType<NonNullType>(t.Type);
-                Assert.IsType<BooleanType>(((NonNullType)t.Type).NullableType);
-            });
+        var argument = Assert.Single(directive.Arguments);
+        Assert.Equal("if", argument.Name);
+        var nonNullType = Assert.IsType<NonNullType>(argument.Type);
+        Assert.IsType<BooleanType>(nonNullType.NullableType);
         Assert.Collection(directive.Locations.AsEnumerable(),
             t => Assert.Equal(DirectiveLocation.Field, t),
             t => Assert.Equal(DirectiveLocation.FragmentSpread, t),
@@ -36,7 +33,7 @@ public class SpeccedDirectiveTypeTests : TypeTestBase
     public void EnsureIncludeDirectiveIsAvailable()
     {
         // arrange
-        var schema = CreateSchema(b => { });
+        var schema = CreateSchema(_ => { });
 
         // act
         var directive =
@@ -47,13 +44,10 @@ public class SpeccedDirectiveTypeTests : TypeTestBase
         Assert.NotNull(directive);
         Assert.IsType<IncludeDirectiveType>(directive);
         Assert.Equal("include", directive.Name);
-        Assert.Collection(directive.Arguments,
-            t =>
-            {
-                Assert.Equal("if", t.Name);
-                Assert.IsType<NonNullType>(t.Type);
-                Assert.IsType<BooleanType>(((NonNullType)t.Type).NullableType);
-            });
+        var argument = Assert.Single(directive.Arguments);
+        Assert.Equal("if", argument.Name);
+        var nonNullType = Assert.IsType<NonNullType>(argument.Type);
+        Assert.IsType<BooleanType>(nonNullType.NullableType);
         Assert.Collection(directive.Locations.AsEnumerable(),
             t => Assert.Equal(DirectiveLocation.Field, t),
             t => Assert.Equal(DirectiveLocation.FragmentSpread, t),

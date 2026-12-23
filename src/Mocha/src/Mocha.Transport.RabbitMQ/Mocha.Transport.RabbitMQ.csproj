@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>Mocha.Transport.RabbitMQ</AssemblyName>
     <RootNamespace>Mocha.Transport.RabbitMQ</RootNamespace>

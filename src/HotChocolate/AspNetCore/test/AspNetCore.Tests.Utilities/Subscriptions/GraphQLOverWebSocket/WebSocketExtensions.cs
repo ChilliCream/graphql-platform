@@ -24,7 +24,8 @@ public static class WebSocketExtensions
         using var writer = new PooledArrayWriter();
         var formatter = new DefaultWebSocketPayloadFormatter();
         MessageUtilities.SerializeMessage(writer, formatter, Utf8Messages.ConnectionInitialize, payload);
-        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken);
+        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public static async Task SendSubscribeAsync(
@@ -63,7 +64,8 @@ public static class WebSocketExtensions
         using var writer = new PooledArrayWriter();
         var formatter = new DefaultWebSocketPayloadFormatter();
         MessageUtilities.SerializeMessage(writer, formatter, Utf8Messages.Subscribe, map, subscriptionId);
-        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken);
+        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public static async Task SendCompleteAsync(
@@ -74,7 +76,8 @@ public static class WebSocketExtensions
         using var writer = new PooledArrayWriter();
         var formatter = new DefaultWebSocketPayloadFormatter();
         MessageUtilities.SerializeMessage(writer, formatter, Utf8Messages.Complete, id: subscriptionId);
-        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken);
+        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public static Task SendPingAsync(
@@ -90,7 +93,8 @@ public static class WebSocketExtensions
         using var writer = new PooledArrayWriter();
         var formatter = new DefaultWebSocketPayloadFormatter();
         MessageUtilities.SerializeMessage(writer, formatter, Utf8Messages.Ping, payload);
-        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken);
+        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public static Task SendPongAsync(
@@ -106,7 +110,8 @@ public static class WebSocketExtensions
         using var writer = new PooledArrayWriter();
         var formatter = new DefaultWebSocketPayloadFormatter();
         MessageUtilities.SerializeMessage(writer, formatter, Utf8Messages.Pong, payload);
-        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken);
+        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public static Task SendMessageAsync(
@@ -119,21 +124,26 @@ public static class WebSocketExtensions
         this WebSocket webSocket,
         ReadOnlyMemory<byte> message,
         CancellationToken cancellationToken)
-        => await webSocket.SendAsync(message, WebSocketMessageType.Text, true, cancellationToken);
+        => await webSocket
+            .SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, cancellationToken)
+            .ConfigureAwait(false);
 
     public static async Task<JsonDocument?> ReceiveServerMessageAsync(
         this WebSocket webSocket,
         CancellationToken cancellationToken)
     {
-        await using var stream = new MemoryStream();
+        var stream = new MemoryStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         WebSocketReceiveResult result;
         var buffer = new byte[SocketDefaults.BufferSize];
 
         do
         {
             var array = new ArraySegment<byte>(buffer);
-            result = await webSocket.ReceiveAsync(array, cancellationToken);
-            await stream.WriteAsync(buffer.AsMemory(0, result.Count), cancellationToken);
+            result = await webSocket.ReceiveAsync(array, cancellationToken).ConfigureAwait(false);
+            await stream
+                .WriteAsync(buffer.AsMemory(0, result.Count), cancellationToken)
+                .ConfigureAwait(false);
         }
         while (!result.EndOfMessage);
 

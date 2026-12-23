@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Configuration;
 
-public class TypeDiscoveryHandlerTests
+public sealed class TypeDiscoveryHandlerTests
 {
     // https://github.com/ChilliCream/graphql-platform/issues/5942
     [Fact]

@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `@oneOf` directive is used within the type system definition language
+/// The <c>@oneOf</c> directive is used within the type system definition language
 /// to indicate that an Input Object is a OneOf Input Object.
 ///
 /// <code>

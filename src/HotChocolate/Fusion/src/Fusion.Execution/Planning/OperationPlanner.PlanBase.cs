@@ -1,7 +1,4 @@
 using System.Collections.Frozen;
-#if !NET10_0_OR_GREATER
-using System.Collections.Immutable;
-#endif
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Language;
@@ -11,6 +8,11 @@ namespace HotChocolate.Fusion.Planning;
 
 public sealed partial class OperationPlanner
 {
+    private Backlog CreateBacklog()
+        => _options.UseExactPruneBound
+            ? Backlog.Create(new LookupOperationBoundCache(_schema))
+            : Backlog.Empty;
+
     private (PlanNode Node, SelectionSet First) CreateQueryPlanBase(
         OperationDefinitionNode operationDefinition,
         string shortHash,
@@ -26,7 +28,7 @@ public sealed partial class OperationPlanner
         var input = new RootSelectionSetPartitionerInput { SelectionSet = selectionSet, SelectionSetIndex = index };
         var result = _nodeFieldSelectionSetPartitioner.Partition(input);
 
-        var backlog = Backlog.Empty;
+        var backlog = CreateBacklog();
 
         if (result.SelectionSet is not null)
         {
@@ -45,11 +47,7 @@ public sealed partial class OperationPlanner
             PlannerCostEstimator.EstimateRemainingCost(
                 _options,
                 currentMaxDepth: 0,
-#if NET10_0_OR_GREATER
                 [],
-#else
-                ImmutableDictionary<int, int>.Empty,
-#endif
                 backlog.Cost);
 
         var node = new PlanNode
@@ -84,7 +82,7 @@ public sealed partial class OperationPlanner
         //
         // The plan will end up with separate root nodes for each mutation field, and the
         // plan executor will execute these root nodes in document order.
-        var backlog = Backlog.Empty;
+        var backlog = CreateBacklog();
         var selectionSetId = index.GetId(operationDefinition.SelectionSet);
         var indexBuilder = index.ToBuilder();
         var operationType = _schema.GetOperationType(operationDefinition.Operation);
@@ -123,11 +121,7 @@ public sealed partial class OperationPlanner
             PlannerCostEstimator.EstimateRemainingCost(
                 _options,
                 currentMaxDepth: 0,
-#if NET10_0_OR_GREATER
                 [],
-#else
-                ImmutableDictionary<int, int>.Empty,
-#endif
                 backlog.Cost);
 
         var node = new PlanNode
@@ -159,16 +153,12 @@ public sealed partial class OperationPlanner
             _schema.GetOperationType(operationDefinition.Operation),
             SelectionPath.Root);
 
-        var backlog = Backlog.Empty.Push(OperationWorkItem.CreateRoot(selectionSet));
+        var backlog = CreateBacklog().Push(OperationWorkItem.CreateRoot(selectionSet));
         var remainingCost =
             PlannerCostEstimator.EstimateRemainingCost(
                 _options,
                 currentMaxDepth: 0,
-#if NET10_0_OR_GREATER
                 [],
-#else
-                ImmutableDictionary<int, int>.Empty,
-#endif
                 backlog.Cost);
 
         var node = new PlanNode

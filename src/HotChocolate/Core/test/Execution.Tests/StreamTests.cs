@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution;
 
-public class StreamTests
+public sealed class StreamTests
 {
     /// <summary>
     /// This test shows how IAsyncEnumerable is translated to SDL
@@ -20,14 +20,16 @@ public class StreamTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 ... @defer {
                     wait(m: 300)
                 }
                 persons @stream {
                     id
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         Assert.IsType<ResponseStream>(result).MatchSnapshot();
@@ -41,7 +43,8 @@ public class StreamTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 ... @defer {
                     wait(m: 800)
                 }
@@ -52,7 +55,8 @@ public class StreamTests
                         }
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         Assert.IsType<ResponseStream>(result).MatchSnapshot();
@@ -66,14 +70,16 @@ public class StreamTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 ... @defer {
                     wait(m: 300)
                 }
                 persons @stream(initialCount: 1) {
                     id
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         Assert.IsType<ResponseStream>(result).MatchSnapshot();
@@ -87,14 +93,16 @@ public class StreamTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 ... @defer {
                     wait(m: 300)
                 }
                 persons @stream(initialCount: 7) {
                     id
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         Assert.IsType<ResponseStream>(result).MatchSnapshot();

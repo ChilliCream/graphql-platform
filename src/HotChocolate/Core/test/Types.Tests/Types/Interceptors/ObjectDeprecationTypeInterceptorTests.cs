@@ -25,8 +25,8 @@ public sealed class ObjectDeprecationTypeInterceptorTests
         // assert
         var error = Assert.Single(Assert.Throws<SchemaException>(Build).Errors);
         Assert.Equal(
-            "The specified directive `@deprecated` "
-            + "is not allowed on the current location `Object`.",
+            "The specified directive '@deprecated' "
+            + "is not allowed on the current location 'Object'.",
             error.Message);
     }
 

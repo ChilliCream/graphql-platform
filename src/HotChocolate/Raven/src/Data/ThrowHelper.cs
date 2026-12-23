@@ -60,6 +60,7 @@ internal static class ThrowHelper
             handler.GetType().Name,
             valueNode.Print(),
             expectedType.Print(),
+            field.DeclaringType.Print(),
             field.Name,
             field.Type.Print()));
 

@@ -19,8 +19,10 @@ internal sealed class TopicMonitoringTask(
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var naming = SchemaOptions;
-        await using var connection = await ConnectionManager.OpenConnectionAsync(ct);
-        await using var command = connection.CreateCommand();
+        var connection = await ConnectionManager.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText =
             $"""
@@ -30,9 +32,10 @@ internal sealed class TopicMonitoringTask(
             GROUP BY t.id, t.name;
             """;
 
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
 
-        while (await reader.ReadAsync(ct))
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
             var topicId = reader.GetInt64(0);
             var topicName = reader.GetString(1);

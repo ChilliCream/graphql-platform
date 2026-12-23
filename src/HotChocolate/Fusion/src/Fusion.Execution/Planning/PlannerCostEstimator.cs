@@ -37,7 +37,6 @@ internal static class PlannerCostEstimator
 
         if (!node.Backlog.IsEmpty)
         {
-            // The remaining cost is a cheap optimistic floor that stays safe for pruning.
             // To improve ranking without re-scoring the entire backlog on every enqueue,
             // we only apply a context-aware tweak (spillover / inline likelihood) to the
             // next item about to be processed.
@@ -189,18 +188,12 @@ internal static class PlannerCostEstimator
     /// </summary>
     public static BacklogCost AddWorkItemCost(
         BacklogCost backlogCost,
-        WorkItem workItem)
+        WorkItem workItem,
+        LookupOperationBoundCache? lookupBounds)
     {
-        // When a work item gets added to the backlog, we record the cheapest it could possibly cost.
-        // We deliberately keep this estimate low. If a work item might be inlined for free or might
-        // need a full operation, we assume the cheap case.
-        //
-        // That way the planner never accidentally throws away a plan branch that
-        // could turn out to be the best one.
-        //
-        // We also record which depth level this work item will likely produce an operation at,
-        // so we can later detect if too many operations are piling up at the same level (fan-out).
         var minimumCost = backlogCost.MinimumCost + EstimateMinimumCost(workItem);
+        var minimumOperationCount = backlogCost.MinimumOperationCount
+            + CountRequiredOperations(workItem, lookupBounds);
         var maxProjectedDepth = backlogCost.MaxProjectedDepth;
         var projectedOpsPerLevel = backlogCost.ProjectedOpsPerLevel;
 
@@ -215,7 +208,7 @@ internal static class PlannerCostEstimator
             }
         }
 
-        return new BacklogCost(minimumCost, maxProjectedDepth, projectedOpsPerLevel);
+        return new BacklogCost(minimumCost, minimumOperationCount, maxProjectedDepth, projectedOpsPerLevel);
     }
 
     /// <summary>
@@ -223,9 +216,12 @@ internal static class PlannerCostEstimator
     /// </summary>
     public static BacklogCost RemoveWorkItemCost(
         BacklogCost backlogCost,
-        WorkItem workItem)
+        WorkItem workItem,
+        LookupOperationBoundCache? lookupBounds)
     {
         var minimumCost = Math.Max(0.0, backlogCost.MinimumCost - EstimateMinimumCost(workItem));
+        var minimumOperationCount = backlogCost.MinimumOperationCount
+            - CountRequiredOperations(workItem, lookupBounds);
         var maxProjectedDepth = backlogCost.MaxProjectedDepth;
         var projectedOpsPerLevel = backlogCost.ProjectedOpsPerLevel;
 
@@ -247,7 +243,41 @@ internal static class PlannerCostEstimator
             }
         }
 
-        return new BacklogCost(minimumCost, maxProjectedDepth, projectedOpsPerLevel);
+        return new BacklogCost(minimumCost, minimumOperationCount, maxProjectedDepth, projectedOpsPerLevel);
+    }
+
+    private static int CountRequiredOperations(WorkItem workItem, LookupOperationBoundCache? lookupBounds)
+        => workItem switch
+        {
+            OperationWorkItem { Kind: OperationWorkItemKind.Lookup } wi
+                => lookupBounds?.GetMinimumOperationCount(wi.SelectionSet) ?? 1,
+            OperationWorkItem or NodeFieldWorkItem or NodeLookupWorkItem => 1,
+            _ => 0
+        };
+
+    public static double EstimatePruneCost(PlanNode node)
+    {
+        if (node.Backlog.IsEmpty)
+        {
+            return node.PathCost;
+        }
+
+        var options = node.Options;
+        if (options.DepthWeight < 0 || options.OperationWeight < 0 || options.ExcessFanoutWeight < 0)
+        {
+            return double.NegativeInfinity;
+        }
+
+        var pendingOperations = node.Backlog.Cost.MinimumOperationCount;
+        // A lookup can become a root fetch, so only the first level is guaranteed.
+        var depth = pendingOperations > 0 ? Math.Max(node.MaxDepth, 1) : node.MaxDepth;
+        // Existing operations can move to deeper levels and relieve excess fan-out.
+        var excessFanout = options.UseDependencyDepth ? 0 : node.ExcessFanout;
+
+        // Use the same arithmetic as PathCost to preserve equal-cost ties.
+        return (depth * options.DepthWeight)
+            + ((node.OperationStepCount + pendingOperations) * options.OperationWeight)
+            + (excessFanout * options.ExcessFanoutWeight);
     }
 
     private static double EstimateMinimumCost(WorkItem workItem)

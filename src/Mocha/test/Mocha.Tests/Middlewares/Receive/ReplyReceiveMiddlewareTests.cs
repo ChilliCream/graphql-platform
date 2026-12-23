@@ -4,7 +4,7 @@ namespace Mocha.Tests.Middlewares.Receive;
 /// Tests for the ReplyReceiveMiddleware which adds a ReplyConsumer to the receive pipeline,
 /// enabling request-response message patterns via the DeferredResponseManager.
 /// </summary>
-public class ReplyReceiveMiddlewareTests : ReceiveMiddlewareTestBase
+public sealed class ReplyReceiveMiddlewareTests : ReceiveMiddlewareTestBase
 {
     [Fact]
     public async Task InvokeAsync_Should_AddConsumerToFeature_When_Invoked()

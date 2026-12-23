@@ -7,63 +7,87 @@ using HotChocolate.Types;
 namespace HotChocolate.Validation.Rules;
 
 /// <summary>
+/// <para>
 /// Fragment definitions are referenced in fragment spreads by name.
 /// To avoid ambiguity, each fragment’s name must be unique within a
 /// document.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Fragment-Name-Uniqueness
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Defined fragments must be used within a document.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Fragments-Must-Be-Used
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Fragments can only be declared on unions, interfaces, and objects.
 /// They are invalid on scalars.
 /// They can only be applied on non‐leaf fields.
 /// This rule applies to both inline and named fragments.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Fragments-on-Object-Interface-or-Union-Types
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Fragments are declared on a type and will only apply when the
 /// runtime object type matches the type condition.
-///
+/// </para>
+/// <para>
 /// They also are spread within the context of a parent type.
-///
+/// </para>
+/// <para>
 /// A fragment spread is only valid if its type condition could ever
 /// apply within the parent type.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Fragment-Spread-Is-Possible
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Named fragment spreads must refer to fragments defined within the
 /// document.
-///
+/// </para>
+/// <para>
 /// It is a validation error if the target of a spread is not defined.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Fragment-Spread-Target-Defined
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// The graph of fragment spreads must not form any cycles including
 /// spreading itself. Otherwise, an operation could infinitely spread or
 /// infinitely execute on cycles in the underlying data.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Fragment-Spreads-Must-Not-Form-Cycles
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Fragments must be specified on types that exist in the schema.
 /// This applies for both named and inline fragments.
 /// If they are not defined in the schema, the query does not validate.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Fragment-Spread-Type-Existence
+/// </para>
 /// </summary>
 internal sealed class FragmentVisitor : TypeDocumentValidatorVisitor
 {

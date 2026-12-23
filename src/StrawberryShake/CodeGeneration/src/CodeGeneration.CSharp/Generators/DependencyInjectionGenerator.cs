@@ -909,28 +909,30 @@ public class DependencyInjectionGenerator : CodeGenerator<DependencyInjectionDes
     }
 
     private const string ClientServiceProvider =
-        @"private sealed class ClientServiceProvider
-                : System.IServiceProvider
-                , System.IDisposable
+        """
+        private sealed class ClientServiceProvider
+            : System.IServiceProvider
+            , System.IDisposable
+        {
+            private readonly System.IServiceProvider _provider;
+
+            public ClientServiceProvider(System.IServiceProvider provider)
             {
-                private readonly System.IServiceProvider _provider;
+                _provider = provider;
+            }
 
-                public ClientServiceProvider(System.IServiceProvider provider)
-                {
-                    _provider = provider;
-                }
+            public object? GetService(System.Type serviceType)
+            {
+                return _provider.GetService(serviceType);
+            }
 
-                public object? GetService(System.Type serviceType)
+            public void Dispose()
+            {
+                if (_provider is System.IDisposable d)
                 {
-                    return _provider.GetService(serviceType);
+                    d.Dispose();
                 }
-
-                public void Dispose()
-                {
-                    if (_provider is System.IDisposable d)
-                    {
-                        d.Dispose();
-                    }
-                }
-            }";
+            }
+        }
+        """;
 }

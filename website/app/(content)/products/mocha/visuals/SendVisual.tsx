@@ -284,11 +284,11 @@ export function SendVisual() {
         }
         setRing("ringQ", (t - 4400) / 650, 2, 8);
 
-        const dot = E.get("qdot");
+        const dot = E.get("queue-dot");
         if (dot) {
           if (t >= 4400 && t < 6900) {
             const u = easeOutCubic(ramp(t, 4400, 4900));
-            setDot("qdot", L.entry + (L.front - L.entry) * u, LANE_Y);
+            setDot("queue-dot", L.entry + (L.front - L.entry) * u, LANE_Y);
             dot.setAttribute("opacity", "0.95");
           } else {
             dot.setAttribute("opacity", "0");
@@ -427,7 +427,7 @@ export function SendVisual() {
             reserve-inventory
           </text>
           <circle
-            ref={set("qdot")}
+            ref={set("queue-dot")}
             cx={L.front}
             cy={LANE_Y}
             r={2.5}

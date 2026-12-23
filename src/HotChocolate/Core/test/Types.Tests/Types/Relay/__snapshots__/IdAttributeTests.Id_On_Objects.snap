@@ -1,4 +1,4 @@
-﻿{
+{
   "result": "{\n  \"data\": {\n    \"foo\": {\n      \"someId\": \"QmFyOjE=\",\n      \"someNullableId\": \"QmFyOjE=\",\n      \"someIds\": [\n        \"QmF6OjE=\"\n      ],\n      \"someNullableIds\": [\n        \"QmF6OjE=\"\n      ]\n    }\n  }\n}",
   "someId": "U29tZTox",
   "someIntId": "U29tZTox"

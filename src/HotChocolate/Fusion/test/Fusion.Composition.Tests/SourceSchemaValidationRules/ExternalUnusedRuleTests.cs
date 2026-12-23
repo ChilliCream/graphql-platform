@@ -91,7 +91,7 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
         ]);
     }
 
-    // From https://graphql.github.io/composite-schemas-spec/draft/#sec--provides.
+    // From https://graphql.github.io/graphql-federation-spec/draft/#sec--provides.
     [Fact]
     public void Validate_ExternalUsedInProvidesMultipleFields_Succeeds()
     {
@@ -118,7 +118,7 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
         ]);
     }
 
-    // From https://graphql.github.io/composite-schemas-spec/draft/#sec--provides.
+    // From https://graphql.github.io/graphql-federation-spec/draft/#sec--provides.
     [Fact]
     public void Validate_ExternalUsedInProvidesWithTypeConditions_Succeeds()
     {

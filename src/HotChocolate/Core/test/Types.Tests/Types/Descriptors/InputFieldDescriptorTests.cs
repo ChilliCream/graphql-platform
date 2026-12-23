@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class InputFieldDescriptorTests
+public sealed class InputFieldDescriptorTests
     : DescriptorTestBase
 {
     [Fact]
@@ -243,9 +243,8 @@ public class InputFieldDescriptorTests
 
         // assert
         var description = descriptor.CreateConfiguration();
-        Assert.IsType<StringValueNode>(description.DefaultValue);
-        Assert.Equal("123",
-            ((StringValueNode)description.DefaultValue).Value);
+        var defaultValue = Assert.IsType<StringValueNode>(description.DefaultValue);
+        Assert.Equal("123", defaultValue.Value);
         Assert.Null(description.RuntimeDefaultValue);
     }
 

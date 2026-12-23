@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace HotChocolate.Fusion.Packaging;
 
-public class FusionArchiveTests : IDisposable
+public sealed class FusionArchiveTests : IDisposable
 {
     private readonly List<Stream> _streamsToDispose = [];
     private readonly List<X509Certificate2> _certificatesToDispose = [];
@@ -234,11 +234,7 @@ public class FusionArchiveTests : IDisposable
 
         // assert
         stream.Position = 0;
-#if NET10_0_OR_GREATER
         await using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true))
-#else
-        using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true))
-#endif
         {
             var entry = Assert.IsType<ZipArchiveEntry>(zip.GetEntry("gateway/2.0.0/planning-fingerprint"));
             await using var content = entry.Open();
@@ -655,11 +651,7 @@ public class FusionArchiveTests : IDisposable
         // Arrange
         await using var stream = CreateStream();
         using var cert = CreateTestCertificate();
-#if NET9_0_OR_GREATER
         using var publicOnlyCert = X509CertificateLoader.LoadCertificate(cert.Export(X509ContentType.Cert));
-#else
-        using var publicOnlyCert = new X509Certificate2(cert.Export(X509ContentType.Cert));
-#endif
 
         // Act & Assert
         using var archive = FusionArchive.Create(stream);
@@ -675,11 +667,7 @@ public class FusionArchiveTests : IDisposable
         using var cert = CreateTestCertificate(); // Has private key
 
         // Extract public key only for verification
-#if NET9_0_OR_GREATER
         using var publicOnlyCert = X509CertificateLoader.LoadCertificate(cert.Export(X509ContentType.Cert));
-#else
-        using var publicOnlyCert = new X509Certificate2(cert.Export(X509ContentType.Cert));
-#endif
 
         // Act & Assert
         using (var archive = FusionArchive.Create(stream, leaveOpen: true))
@@ -707,11 +695,7 @@ public class FusionArchiveTests : IDisposable
         // Arrange
         await using var stream = CreateStream();
         using var cert = CreateTestCertificate();
-#if NET9_0_OR_GREATER
         using var publicOnlyCert = X509CertificateLoader.LoadCertificate(cert.Export(X509ContentType.Cert));
-#else
-        using var publicOnlyCert = new X509Certificate2(cert.Export(X509ContentType.Cert));
-#endif
 
         var schemaContent = "type User { id: ID! }"u8.ToArray();
         var extensionsContent = "extend type User { name: String! }"u8.ToArray();

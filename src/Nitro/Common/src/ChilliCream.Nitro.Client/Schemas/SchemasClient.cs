@@ -27,7 +27,9 @@ internal sealed class SchemasClient(
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.UploadSchema.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.UploadSchema
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).UploadSchema;
     }
@@ -47,7 +49,9 @@ internal sealed class SchemasClient(
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.ValidateSchemaVersion.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.ValidateSchemaVersion
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).ValidateSchema;
     }
@@ -57,20 +61,27 @@ internal sealed class SchemasClient(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.OnSchemaVersionValidationUpdated
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var update in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(update);
+            var subscription = apiClient.OnSchemaVersionValidationUpdated
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
 
-            yield return data.OnSchemaVersionValidationUpdate;
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var update in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(update);
+
+                yield return data.OnSchemaVersionValidationUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -97,7 +108,9 @@ internal sealed class SchemasClient(
             input = input with { Force = true };
         }
 
-        var result = await apiClient.PublishSchemaVersion.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.PublishSchemaVersion
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).PublishSchema;
     }
@@ -107,20 +120,27 @@ internal sealed class SchemasClient(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.OnSchemaVersionPublishUpdated
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var update in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(update);
+            var subscription = apiClient.OnSchemaVersionPublishUpdated
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
 
-            yield return data.OnSchemaVersionPublishingUpdate;
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var update in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(update);
+
+                yield return data.OnSchemaVersionPublishingUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -134,9 +154,11 @@ internal sealed class SchemasClient(
         var encodedApiId = Uri.EscapeDataString(apiId);
         var encodedStageName = Uri.EscapeDataString(stageName);
 
-        using var response = await httpClient.GetAsync(
-            $"/api/v1/apis/{encodedApiId}/schemas/latest/download?stage={encodedStageName}",
-            cancellationToken);
+        using var response = await httpClient
+            .GetAsync(
+                $"/api/v1/apis/{encodedApiId}/schemas/latest/download?stage={encodedStageName}",
+                cancellationToken)
+            .ConfigureAwait(false);
 
         if (response.StatusCode is HttpStatusCode.NotFound)
         {
@@ -155,7 +177,7 @@ internal sealed class SchemasClient(
         }
 
         var memoryStream = new MemoryStream();
-        await response.Content.CopyToAsync(memoryStream, cancellationToken);
+        await response.Content.CopyToAsync(memoryStream, cancellationToken).ConfigureAwait(false);
         memoryStream.Position = 0;
         return memoryStream;
     }

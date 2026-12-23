@@ -147,10 +147,9 @@ internal sealed class OperationExecutionMiddleware
 
         try
         {
-            await _queryExecutor.ExecuteBatchAsync(
-                operationContextBuffer,
-                resultBuffer,
-                variableSets.Length);
+            await _queryExecutor
+                .ExecuteBatchAsync(operationContextBuffer, resultBuffer, variableSets.Length)
+                .ConfigureAwait(false);
 
             // Incremental batch items return response streams that are consumed after the request
             // pipeline has completed. We transfer ownership of each streamed item's operation
@@ -163,7 +162,7 @@ internal sealed class OperationExecutionMiddleware
         catch (OperationCanceledException)
         {
             // if an operation is canceled we will abandon the rented operation contexts
-            // to ensure that that abandoned tasks do not leak into new operations.
+            // to ensure that abandoned tasks do not leak into new operations.
             AbandonContexts(ref operationContextBuffer, variableSets.Length);
 
             // we rethrow so that another middleware can deal with the cancellation.
@@ -270,7 +269,7 @@ internal sealed class OperationExecutionMiddleware
         catch (OperationCanceledException)
         {
             // if an operation is canceled we will abandon the rented operation context
-            // to ensure that that abandoned tasks do not leak into new operations.
+            // to ensure that abandoned tasks do not leak into new operations.
             operationContextOwner = null;
 
             // we rethrow so that another middleware can deal with the cancellation.

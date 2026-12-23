@@ -8,7 +8,7 @@ using HotChocolate.Fusion.Transport.Http;
 
 namespace HotChocolate.Fusion.Transport;
 
-public class GraphQLHttpResponseArenaReadTests
+public sealed class GraphQLHttpResponseArenaReadTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 
@@ -324,7 +324,7 @@ public class GraphQLHttpResponseArenaReadTests
         arena.Seal();
 
         // assert
-        Assert.IsAssignableFrom<JsonException>(exception);
+        Assert.IsType<JsonException>(exception, exactMatch: false);
         Assert.True(stream.IsDisposed);
     }
 
@@ -352,7 +352,7 @@ public class GraphQLHttpResponseArenaReadTests
         arena.Seal();
 
         // assert
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.IsType<OperationCanceledException>(exception, exactMatch: false);
         Assert.Equal(137, stream.BytesRead);
         Assert.True(stream.IsDisposed);
     }
@@ -462,7 +462,7 @@ public class GraphQLHttpResponseArenaReadTests
 
         // assert
         // The payload is read in full and cannot be parsed.
-        Assert.IsAssignableFrom<JsonException>(exception);
+        Assert.IsType<JsonException>(exception, exactMatch: false);
         Assert.Equal(capacity, stream.BytesRead);
     }
 

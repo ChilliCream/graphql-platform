@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryBindingTests
+public sealed class InMemoryBindingTests
 {
     [Fact]
     public async Task QueueBinding_Should_Send_To_Destination_Queue()

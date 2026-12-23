@@ -25,26 +25,9 @@ public readonly struct ReadOnlyMemorySegment
     /// </param>
     public ReadOnlyMemorySegment(IMemoryOwner<byte> owner, int start, int length)
     {
-#if NET8_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentOutOfRangeException.ThrowIfLessThan(start, 0);
         ArgumentOutOfRangeException.ThrowIfLessThan(length, 0);
-#else
-        if (owner is null)
-        {
-            throw new ArgumentNullException(nameof(owner));
-        }
-
-        if (start < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(start));
-        }
-
-        if (length < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(length));
-        }
-#endif
 
         _owner = owner;
         _start = start;
@@ -73,24 +56,10 @@ public readonly struct ReadOnlyMemorySegment
     /// </param>
     public ReadOnlyMemorySegment(byte[] buffer, int start, int length)
     {
-#if NET8_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentOutOfRangeException.ThrowIfLessThan(start, 0);
         ArgumentOutOfRangeException.ThrowIfLessThan(length, 0);
-#else
-        if (buffer is null)
-        {
-            throw new ArgumentNullException(nameof(buffer));
-        }
-        if (start < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(start));
-        }
-        if (length < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(length));
-        }
-#endif
+
         _owner = new ArrayMemoryOwner(buffer, start, length);
         _start = start;
         _length = length;

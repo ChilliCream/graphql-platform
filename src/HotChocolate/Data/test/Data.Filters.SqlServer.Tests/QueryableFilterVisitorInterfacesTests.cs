@@ -2,11 +2,10 @@ using System.ComponentModel.DataAnnotations;
 using HotChocolate.Execution;
 using HotChocolate.Types;
 using Microsoft.EntityFrameworkCore;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilterVisitorInterfacesTests : IClassFixture<SchemaCache>
+public sealed class QueryableFilterVisitorInterfacesTests : IClassFixture<SchemaCache>
 {
     private static readonly BarInterface[] s_barEntities =
     [
@@ -58,7 +57,7 @@ public class QueryableFilterVisitorInterfacesTests : IClassFixture<SchemaCache>
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "a")
             .AddResult(res2, "ba")
             .AddResult(res3, "null")
