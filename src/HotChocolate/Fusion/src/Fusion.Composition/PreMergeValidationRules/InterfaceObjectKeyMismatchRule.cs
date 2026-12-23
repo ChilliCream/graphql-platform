@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// same fields as a <c>@key</c> declared on the interface by at least one interface-defining schema.
 /// The comparison is structural; the order of the fields and their formatting do not matter.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Interface-Object-Key-Mismatch">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Interface-Object-Key-Mismatch">
 /// Specification
 /// </seealso>
 internal sealed class InterfaceObjectKeyMismatchRule : IEventHandler<TypeGroupEvent>

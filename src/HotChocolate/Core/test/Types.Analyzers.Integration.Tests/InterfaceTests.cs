@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class InterfaceTests
+public sealed class InterfaceTests
 {
     [Fact]
     public async Task Ensure_Interface_Resolvers_Are_ParallelExecutable()
@@ -20,5 +20,26 @@ public class InterfaceTests
                 .Fields["kind"]
                 .IsParallelExecutable,
             "Interface resolvers should be parallel executable");
+    }
+
+    [Fact]
+    public async Task InterfaceType_Should_ApplyRuntimeTypeAttributes_When_TypeClassHasAttributes()
+    {
+        // arrange
+        var schema = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddIntegrationTestTypes()
+            .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var type = schema.Types.GetType<InterfaceType>("ITaggedProbe");
+
+        // assert
+        type.ToString().MatchInlineSnapshot(
+            """
+            interface ITaggedProbe @tag(name: "generated") @tag(name: "runtime") {
+              name: String!
+            }
+            """);
     }
 }

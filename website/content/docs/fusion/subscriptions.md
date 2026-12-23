@@ -547,6 +547,11 @@ A client subscribing with `#!graphql onProductPriceChanged(productId: "1")` is w
 topic `product.price-changed.1`, so it only receives the events relevant to that
 product. This keeps fan-out at the broker rather than in the gateway.
 
+With NATS, an argument value is refused when it contains a space, an ASCII control
+character (such as a tab or a line break), `*`, or `>`: the subscription returns an error
+instead of subscribing. Wildcards in the topic itself, such as `product.price-changed.>`,
+are unaffected.
+
 > [!NOTE]
 > `{$args.<name>}` is the placeholder. To include a literal brace in a topic,
 > double it: `{{` produces `{` and `}}` produces `}`. To wrap a value in literal braces,

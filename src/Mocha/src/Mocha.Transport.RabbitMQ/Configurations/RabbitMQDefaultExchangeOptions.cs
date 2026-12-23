@@ -26,7 +26,7 @@ public sealed class RabbitMQDefaultExchangeOptions
     /// <summary>
     /// Gets or sets additional default arguments applied to all auto-provisioned exchanges.
     /// </summary>
-    public Dictionary<string, object> Arguments { get; set; } = new();
+    public Dictionary<string, object> Arguments { get; set; } = [];
 
     /// <summary>
     /// Applies these defaults to an exchange configuration, without overriding explicitly set values.

@@ -5,7 +5,7 @@ namespace HotChocolate.CostAnalysis;
 /// <summary>
 /// Tests that equivalent named and inline fragments produce identical condition trees.
 /// </summary>
-public class DocumentShapeEquivalenceTests
+public sealed class DocumentShapeEquivalenceTests
 {
     private const string ExclusiveTypesSdl =
         """

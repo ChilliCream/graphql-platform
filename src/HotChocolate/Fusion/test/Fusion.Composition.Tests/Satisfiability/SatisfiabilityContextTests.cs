@@ -1526,7 +1526,7 @@ public sealed class SatisfiabilityContextTests
         [
             """
             Unable to access the field 'Order.total' on path 'A:Query.organization<Organization> -> A:Organization.orders<Order>'.
-              The field 'Order.total' in schema 'A' needs a value for the argument 'locale', but no alternative of '$account<User>.locale' applies to the context values on this path (account: Organization).
+              The field 'Order.total' in schema 'A' needs a value for the argument 'locale', but no alternative of '$account<User>.locale' applies to the context values on this path ('account: Organization').
             """
         ]);
     }
@@ -1666,7 +1666,7 @@ public sealed class SatisfiabilityContextTests
         [
             """
             Unable to access the field 'Order.total' on path 'A:Query.account<Account> -> A:Organization.orders<Order>'.
-              The field 'Order.total' in schema 'A' needs a value for the argument 'locale', but no alternative of '$account<User>.locale' applies to the context values on this path (account: Organization).
+              The field 'Order.total' in schema 'A' needs a value for the argument 'locale', but no alternative of '$account<User>.locale' applies to the context values on this path ('account: Organization').
             """
         ]);
     }
@@ -1719,7 +1719,7 @@ public sealed class SatisfiabilityContextTests
         [
             """
             Unable to access the field 'Order.total' on path 'A:Query.organization<Organization> -> A:Organization.orders<Order>'.
-              The field 'Order.total' in schema 'A' needs a value for the argument 'input', but no alternative of '{ locale: $account<User>.locale }' applies to the context values on this path (account: Organization).
+              The field 'Order.total' in schema 'A' needs a value for the argument 'input', but no alternative of '{ locale: $account<User>.locale }' applies to the context values on this path ('account: Organization').
             """
         ]);
     }

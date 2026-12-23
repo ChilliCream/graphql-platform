@@ -160,8 +160,8 @@ public sealed class PolicyDirectiveRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The merged scopes requirement of 'Query.field' has 72 alternative groups, which exceeds the threshold of 64.",
-                    "resolution": "Reduce the number of alternative groups that the source schemas declare for the scopes requirement of 'Query.field'.",
+                    "message": "The merged 'scopes' requirement of 'Query.field' has 72 alternative groups, which exceeds the threshold of 64.",
+                    "resolution": "Reduce the number of alternative groups that the source schemas declare for the 'scopes' requirement of 'Query.field'.",
                     "code": "POLICY_GROUP_COUNT_EXCEEDED",
                     "severity": "Warning",
                     "coordinate": "Query.field",
@@ -198,8 +198,8 @@ public sealed class PolicyDirectiveRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The merged policies requirement of 'Query.field' has 72 alternative groups, which exceeds the threshold of 64.",
-                    "resolution": "Reduce the number of alternative groups that the source schemas declare for the policies requirement of 'Query.field'.",
+                    "message": "The merged 'policies' requirement of 'Query.field' has 72 alternative groups, which exceeds the threshold of 64.",
+                    "resolution": "Reduce the number of alternative groups that the source schemas declare for the 'policies' requirement of 'Query.field'.",
                     "code": "POLICY_GROUP_COUNT_EXCEEDED",
                     "severity": "Warning",
                     "coordinate": "Query.field",

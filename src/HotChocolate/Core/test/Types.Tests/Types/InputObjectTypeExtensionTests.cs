@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class InputObjectTypeExtensionTests
+public sealed class InputObjectTypeExtensionTests
 {
     [Fact]
     public void InputObjectTypeExtension_AddField()

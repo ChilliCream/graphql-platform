@@ -5,7 +5,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Types;
 
-public class FloatTypeTests
+public sealed class FloatTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()

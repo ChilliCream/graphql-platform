@@ -58,6 +58,7 @@ internal static class ContextRequirementAlternatives
         string schemaName)
     {
         if (path.ContextName is not { } contextName
+            || contextName.Value is "context"
             || path.TypeName is not { } typeName
             || !contextScopes.TryGetValue(scope, schemaName, contextName.Value, out var value))
         {

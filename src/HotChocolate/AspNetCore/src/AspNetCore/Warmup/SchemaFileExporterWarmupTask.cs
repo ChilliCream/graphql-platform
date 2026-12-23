@@ -10,11 +10,13 @@ internal sealed class SchemaFileExporterWarmupTask(
 
     public async Task WarmupAsync(IRequestExecutor executor, CancellationToken cancellationToken)
     {
-        await SchemaFileExporter.Export(
-            schemaFileName,
-            executor,
-            rewriteToSemanticNonNull,
-            specVersion: null,
-            cancellationToken);
+        await SchemaFileExporter
+            .Export(
+                schemaFileName,
+                executor,
+                rewriteToSemanticNonNull,
+                specVersion: null,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 }

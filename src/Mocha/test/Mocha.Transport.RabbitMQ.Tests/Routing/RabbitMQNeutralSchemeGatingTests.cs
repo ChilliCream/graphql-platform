@@ -3,7 +3,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Routing;
 
-public class RabbitMQNeutralSchemeGatingTests
+public sealed class RabbitMQNeutralSchemeGatingTests
 {
     [Fact]
     public void NeutralScheme_Should_BeClaimed_When_TransportIsDefault()

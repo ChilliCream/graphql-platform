@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Collections.Immutable;
 using System.Text.Json;
 using HotChocolate.Execution;
@@ -13,7 +12,6 @@ namespace HotChocolate.Fusion.Execution.Clients;
 /// </summary>
 public sealed class SourceSchemaErrors
 {
-    private static readonly ArrayPool<object> s_objectPool = ArrayPool<object>.Shared;
     /// <summary>
     /// Gets the collection of errors that are not associated with specific GraphQL field paths.
     /// </summary>
@@ -46,6 +44,7 @@ public sealed class SourceSchemaErrors
 
         ImmutableArray<IError>.Builder? rootErrors = null;
         var root = new ErrorTrie();
+        var errorIndex = 0;
 
         foreach (var jsonError in json.EnumerateArray())
         {
@@ -63,7 +62,7 @@ public sealed class SourceSchemaErrors
                 continue;
             }
 
-            AddToTrie(root, error);
+            root.AddError(error, errorIndex++);
         }
 
         return new SourceSchemaErrors
@@ -82,57 +81,12 @@ public sealed class SourceSchemaErrors
     {
         var root = new ErrorTrie();
 
-        foreach (var error in errors)
+        for (var i = 0; i < errors.Length; i++)
         {
-            AddToTrie(root, error);
+            root.AddError(errors[i], i);
         }
 
         return new SourceSchemaErrors { RootErrors = [], Trie = root };
-    }
-
-    /// <summary>
-    /// Adds an error to the trie at the position its path describes, creating the tries of the
-    /// path segments that the trie does not hold yet.
-    /// </summary>
-    /// <param name="root">The trie that the error is added to.</param>
-    /// <param name="error">The error to add. Its path must not be <c>null</c>.</param>
-    private static void AddToTrie(ErrorTrie root, IError error)
-    {
-        var currentTrie = root;
-        var path = error.Path!;
-        var rented = s_objectPool.Rent(path.Length);
-        var pathSegments = rented.AsSpan(0, path.Length);
-        path.CopyTo(pathSegments);
-        var lastPathIndex = pathSegments.Length - 1;
-
-        try
-        {
-            for (var i = 0; i < pathSegments.Length; i++)
-            {
-                var pathSegment = pathSegments[i];
-
-                if (currentTrie.TryGetValue(pathSegment, out var trieAtPath))
-                {
-                    currentTrie = trieAtPath;
-                }
-                else
-                {
-                    var newTrie = new ErrorTrie();
-                    currentTrie[pathSegment] = newTrie;
-                    currentTrie = newTrie;
-                }
-
-                if (i == lastPathIndex)
-                {
-                    currentTrie.Error = error;
-                }
-            }
-        }
-        finally
-        {
-            pathSegments.Clear();
-            s_objectPool.Return(rented);
-        }
     }
 
     /// <summary>

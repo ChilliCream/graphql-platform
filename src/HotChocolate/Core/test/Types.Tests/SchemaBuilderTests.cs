@@ -10,7 +10,7 @@ using Moq;
 
 namespace HotChocolate;
 
-public class SchemaBuilderTests
+public sealed class SchemaBuilderTests
 {
     [Fact]
     public void Create_SingleType()
@@ -771,7 +771,7 @@ public class SchemaBuilderTests
             .Field("foo")
             .Type<StringType>());
 
-        ValueTask<object?> ResolverDelegate(IResolverContext c) => new("test");
+        ValueTask<object?> ResolverDelegate(IResolverContext _) => new("test");
 
         // act
         var schema = SchemaBuilder.New()
@@ -1036,13 +1036,15 @@ public class SchemaBuilderTests
         // arrange
         // act
         Action action = () => SchemaBuilder.New()
-            .AddDocumentFromString(@"
-                    type Query {
-                        foo : Bar
-                    }
-                    interface Bar {
-                        baz: String
-                    }")
+            .AddDocumentFromString(
+                """
+                type Query {
+                    foo : Bar
+                }
+                interface Bar {
+                    baz: String
+                }
+                """)
             .AddResolver("Query", "foo", "bar")
             .Create();
 
@@ -1056,7 +1058,8 @@ public class SchemaBuilderTests
         // arrange
         // act
         var schema = SchemaBuilder.New()
-            .AddDocumentFromString(@"
+            .AddDocumentFromString(
+                """
                 type Query {
                     foo : Baz
                 }
@@ -1067,7 +1070,8 @@ public class SchemaBuilderTests
 
                 interface Bar {
                     baz: String
-                }")
+                }
+                """)
             .AddResolver("Query", "foo", "bar")
             .AddResolver("Baz", "baz", "baz")
             .Create();
@@ -1082,13 +1086,15 @@ public class SchemaBuilderTests
         // arrange
         // act
         var schema = SchemaBuilder.New()
-            .AddDocumentFromString(@"
-                    type Query {
-                        foo : Bar
-                    }
-                    interface Bar {
-                        baz: String
-                    }")
+            .AddDocumentFromString(
+                """
+                type Query {
+                    foo : Bar
+                }
+                interface Bar {
+                    baz: String
+                }
+                """)
             .AddResolver("Query", "foo", "bar")
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
@@ -1102,13 +1108,15 @@ public class SchemaBuilderTests
     {
         // arrange
         var schema = SchemaBuilder.New()
-            .AddDocumentFromString(@"
-                    type Query {
-                        foo : Bar
-                    }
-                    interface Bar {
-                        baz: String
-                    }")
+            .AddDocumentFromString(
+                """
+                type Query {
+                    foo : Bar
+                }
+                interface Bar {
+                    baz: String
+                }
+                """)
             .AddResolver("Query", "foo", "bar")
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
@@ -1402,8 +1410,8 @@ public class SchemaBuilderTests
         var testType = schema.Types.GetType<ConventionTestType>("ConventionTestType");
         var convention = testType.Context.GetConventionOrDefault<ITestConvention>(
             new TestConventionServiceDependency(dependencyOfConvention));
-        Assert.IsType<TestConventionServiceDependency>(convention);
-        Assert.Equal(dependencyOfConvention, ((TestConventionServiceDependency)convention).Dependency);
+        var conventionWithDependency = Assert.IsType<TestConventionServiceDependency>(convention);
+        Assert.Equal(dependencyOfConvention, conventionWithDependency.Dependency);
     }
 
     [Fact]
@@ -2228,7 +2236,7 @@ public class SchemaBuilderTests
                 .Field("testData")
                 .Description("Returns testDataType.")
                 .Type<TestDataType>()
-                .Resolve(c => new TestData());
+                .Resolve(_ => new TestData());
         }
     }
 

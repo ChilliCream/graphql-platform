@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.PersistedOperations.InMemory;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task ExecutePersistedOperation_Should_ReturnEmptyData_When_RootSelectionSetBypassesValidation()

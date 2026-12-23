@@ -1,9 +1,9 @@
 ---
 title: "Hosting"
-description: "Integrate Mocha with ASP.NET Core using the Mocha.Hosting package for health checks."
+description: "Add message bus health checks to ASP.NET Core with the Mocha.Hosting package, and run a host in dispatch-only mode with the Mocha package so it does not consume messages."
 ---
 
-The `Mocha.Hosting` package provides ASP.NET Core integrations for the message bus: health checks that verify end-to-end connectivity through serialization, transport, routing, and handler execution.
+The `Mocha.Hosting` package provides ASP.NET Core integrations for the message bus: health checks that verify end-to-end connectivity through serialization, transport, routing, and handler execution. Dispatch-only mode is part of the core `Mocha` package.
 
 ```shell
 dotnet add package Mocha.Hosting
@@ -107,6 +107,52 @@ app.MapHealthChecks("/health/live", new()
 ```
 
 The liveness endpoint runs only checks registered with the `"live"` tag. With none registered, it returns healthy while the application can serve the request. Broker outages and consumer recovery affect readiness without failing liveness. An unfiltered health endpoint includes the bus check and must not be used as a process liveness probe.
+
+# Dispatch-only hosts
+
+A dispatch-only host can send and publish messages and receive the replies to its own requests. Other messaging libraries call this a send-only endpoint. It does not consume from the queues it declares, so it does not compete with other instances of the service for their messages. This suits a command-line tool built on a service's host configuration.
+
+Set the mode while configuring the message bus:
+
+```csharp
+using Mocha;
+
+builder.Services
+    .AddMessageBus()
+    .RuntimeMode(MessagingRuntimeMode.DispatchOnly);
+```
+
+To choose the mode from a condition, evaluate it while configuring services:
+
+```csharp
+var mode = args.Contains("--run-command")
+    ? MessagingRuntimeMode.DispatchOnly
+    : MessagingRuntimeMode.DispatchAndReceive;
+
+builder.Services
+    .AddMessageBus()
+    .RuntimeMode(mode);
+```
+
+In `DispatchOnly` mode:
+
+- Reply receive endpoints start, so `RequestAsync` completes. This includes a reply endpoint declared on a shared queue name.
+- All other receive endpoints stay stopped.
+- The outbox and scheduler background workers keep running.
+- The host still declares its topology on the broker.
+- The transport health check does not report the stopped receive endpoints as unhealthy.
+- The bus health check from `Mocha.Hosting` sends a `HealthRequest` that a consuming instance must answer. On a dispatch-only host the response comes from another instance, or the check times out when no instance consumes the request. Do not map it on dispatch-only hosts.
+
+The mode is fixed when the message bus is built. The default is `DispatchAndReceive`.
+
+The mode set on the message bus applies to every transport. A transport can set its own mode, which takes precedence:
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .RuntimeMode(MessagingRuntimeMode.DispatchOnly)
+    .AddRabbitMQ(t => t.ModifyOptions(o => o.RuntimeMode = MessagingRuntimeMode.DispatchAndReceive));
+```
 
 # Next steps
 

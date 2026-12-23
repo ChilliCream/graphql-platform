@@ -46,7 +46,7 @@ internal sealed class DispatchSerializerMiddleware()
             context.Envelope = context.CreateEnvelope();
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     public static DispatchMiddlewareConfiguration Create()

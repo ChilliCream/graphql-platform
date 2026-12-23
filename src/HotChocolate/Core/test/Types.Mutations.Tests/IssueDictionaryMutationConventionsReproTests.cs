@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class IssueDictionaryMutationConventionsReproTests
+public sealed class IssueDictionaryMutationConventionsReproTests
 {
     [Fact]
     public async Task Mutation_Convention_Dictionary_Input_Should_Accept_Key_And_Value_When_Query_Has_Dictionary_Output()

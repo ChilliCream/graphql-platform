@@ -3,7 +3,7 @@ using System.Reflection;
 
 namespace HotChocolate.Utilities;
 
-public class ExpressionUtilsTests
+public sealed class ExpressionUtilsTests
 {
     [Fact]
     public void PublicFieldExpression_ShouldThrow()

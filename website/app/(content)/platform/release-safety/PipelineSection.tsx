@@ -25,36 +25,36 @@ const PIPELINE_CARDS: readonly PipelineCardSpec[] = [
     file: ".github/workflows/ci.yml",
     code: (
       <>
-        {tk.punc("- ")}
+        {tk.punctuation("- ")}
         {tk.kw("uses")}
-        {tk.punc(": ")}ChilliCream/nitro-schema-validate{tk.ty("@v16")}
+        {tk.punctuation(": ")}ChilliCream/nitro-schema-validate{tk.ty("@v16")}
         {"\n"}
         {"  "}
         {tk.kw("with")}
-        {tk.punc(":")}
+        {tk.punctuation(":")}
         {"\n"}
         {"    "}
         {tk.kw("api-id")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.dir("${{ vars.NITRO_API_ID }}")}
         {"\n"}
         {"    "}
         {tk.kw("api-key")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.dir("${{ secrets.NITRO_API_KEY }}")}
         {"\n"}
         {"    "}
         {tk.kw("schema-file")}
-        {tk.punc(": ")}./schema.graphql
+        {tk.punctuation(": ")}./schema.graphql
         {"\n"}
         {"    "}
         {tk.kw("stage")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.ty("production")}
         {"\n"}
         {"    "}
         {tk.kw("comment-mode")}
-        {tk.punc(": ")}review
+        {tk.punctuation(": ")}review
       </>
     ),
     status: "✓ check passed",
@@ -66,34 +66,34 @@ const PIPELINE_CARDS: readonly PipelineCardSpec[] = [
     file: "azure-pipelines.yml",
     code: (
       <>
-        {tk.punc("- ")}
+        {tk.punctuation("- ")}
         {tk.kw("task")}
-        {tk.punc(": ")}NitroSchemaValidate{tk.ty("@16")}
+        {tk.punctuation(": ")}NitroSchemaValidate{tk.ty("@16")}
         {"\n"}
         {"  "}
         {tk.kw("inputs")}
-        {tk.punc(":")}
+        {tk.punctuation(":")}
         {"\n"}
         {"    "}
         {tk.kw("authenticationType")}
-        {tk.punc(": ")}serviceConnection
+        {tk.punctuation(": ")}serviceConnection
         {"\n"}
         {"    "}
         {tk.kw("nitroServiceConnection")}
-        {tk.punc(": ")}nitro-prod
+        {tk.punctuation(": ")}nitro-prod
         {"\n"}
         {"    "}
         {tk.kw("apiId")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.dir("$(NITRO_API_ID)")}
         {"\n"}
         {"    "}
         {tk.kw("schemaFile")}
-        {tk.punc(": ")}./schema.graphql
+        {tk.punctuation(": ")}./schema.graphql
         {"\n"}
         {"    "}
         {tk.kw("stage")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.ty("production")}
       </>
     ),
@@ -106,20 +106,20 @@ const PIPELINE_CARDS: readonly PipelineCardSpec[] = [
     file: "shell",
     code: (
       <>
-        {tk.punc("$ ")}
-        {tk.fld("nitro schema validate")} {tk.punc("\\")}
+        {tk.punctuation("$ ")}
+        {tk.fld("nitro schema validate")} {tk.punctuation("\\")}
         {"\n"}
         {"    "}
-        {tk.kw("--api-id")} {tk.dir("$NITRO_API_ID")} {tk.punc("\\")}
+        {tk.kw("--api-id")} {tk.dir("$NITRO_API_ID")} {tk.punctuation("\\")}
         {"\n"}
         {"    "}
-        {tk.kw("--schema-file")} schema.graphql {tk.punc("\\")}
+        {tk.kw("--schema-file")} schema.graphql {tk.punctuation("\\")}
         {"\n"}
         {"    "}
         {tk.kw("--stage")} {tk.ty("production")}
         {"\n"}
         {"\n"}
-        {tk.punc("validating against production…")}
+        {tk.punctuation("validating against production…")}
         {"\n"}
         <span className="text-cc-success">✓ no breaking changes</span>
       </>

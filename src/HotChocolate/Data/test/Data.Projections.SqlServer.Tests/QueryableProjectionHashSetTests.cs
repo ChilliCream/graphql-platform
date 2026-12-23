@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionHashSetTests
+public sealed class QueryableProjectionHashSetTests
 {
     private static readonly Bar[] s_barEntities =
     [
@@ -45,19 +45,20 @@ public class QueryableProjectionHashSetTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    objectSet {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        root {
+                            foo {
+                                objectSet {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -78,20 +79,21 @@ public class QueryableProjectionHashSetTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    barString
-                                    objectSet {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        root {
+                            foo {
+                                barString
+                                objectSet {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class DirectiveLocationTests
+public sealed class DirectiveLocationTests
 {
     // flag values must be set correct
     [Fact]

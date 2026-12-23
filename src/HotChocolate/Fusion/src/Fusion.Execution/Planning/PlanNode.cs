@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
@@ -65,7 +66,7 @@ internal sealed record PlanNode
     public required Backlog Backlog { get; init; }
 
     /// <summary>
-    /// The optimistic lower bound for all work currently in <see cref="Backlog"/>.
+    /// The steering estimate for all work currently in <see cref="Backlog"/>.
     /// This includes operation, remaining-depth, and projected excess-fanout components.
     /// It is updated incrementally by planner transitions.
     /// </summary>
@@ -92,24 +93,19 @@ internal sealed record PlanNode
     /// <summary>
     /// Number of operation steps per depth level.
     /// </summary>
-    public ImmutableDictionary<int, int> OpsPerLevel { get; init; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<int, int>.Empty;
-#endif
+    public ImmutableDictionary<int, int> OpsPerLevel { get; init; } = [];
 
     /// <summary>
-    /// Depth lookup for operation step ids.
+    /// Depth lookup for operation step IDs.
     /// </summary>
-    public ImmutableDictionary<int, int> OperationStepDepths { get; init; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<int, int>.Empty;
-#endif
+    public ImmutableDictionary<int, int> OperationStepDepths { get; init; } = [];
 
     public uint LastRequirementId { get; init; }
+
+    /// <summary>
+    /// The requirement IDs that the operation's variable names use.
+    /// </summary>
+    public required FrozenSet<uint> ReservedRequirementIds { get; init; }
 
     /// <summary>
     /// The operation-level registry that assigns a stable internal alias to each distinct
@@ -137,12 +133,14 @@ internal sealed record PlanNode
     public double TotalCost => PathCost + RemainingCost + ResolutionCost;
 
     /// <summary>
-    /// The cheapest this plan can possibly finish at, assuming every remaining
-    /// work item resolves perfectly. Used to prune branches that can't beat
-    /// the current best complete plan.
+    /// The cost estimate compared with the best complete plan during pruning.
     /// </summary>
     public double BestCaseCost
-        => PathCost + RemainingCost;
+        => Options.PruneOnPathCostOnly
+            ? PathCost
+            : Options.UseExactPruneBound
+                ? PlannerCostEstimator.EstimatePruneCost(this)
+                : PathCost + RemainingCost;
 
     public string CreateOperationName(int stepId)
     {
@@ -187,5 +185,20 @@ internal sealed record PlanNode
         }
 
         return schemaNames.ToImmutable();
+    }
+
+    /// <summary>
+    /// Gets the first requirement ID after <paramref name="requirementId"/> that is not in
+    /// <see cref="ReservedRequirementIds"/>.
+    /// </summary>
+    public uint GetNextRequirementId(uint requirementId)
+    {
+        do
+        {
+            requirementId++;
+        }
+        while (ReservedRequirementIds.Contains(requirementId));
+
+        return requirementId;
     }
 }

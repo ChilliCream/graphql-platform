@@ -6,3152 +6,6 @@ namespace ChilliCream.Nitro.Client
 {
     // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchemaResult : global::System.IEquatable<CreateMockSchemaResult>, ICreateMockSchemaResult
-    {
-        public CreateMockSchemaResult(global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema createMockSchema)
-        {
-            CreateMockSchema = createMockSchema;
-        }
-
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema CreateMockSchema { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchemaResult? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (CreateMockSchema.Equals(other.CreateMockSchema));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchemaResult)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * CreateMockSchema.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_CreateMockSchemaPayload : global::System.IEquatable<CreateMockSchema_CreateMockSchema_CreateMockSchemaPayload>, ICreateMockSchema_CreateMockSchema_CreateMockSchemaPayload
-    {
-        public CreateMockSchema_CreateMockSchema_CreateMockSchemaPayload(global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema? mockSchema, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors>? errors)
-        {
-            MockSchema = mockSchema;
-            Errors = errors;
-        }
-
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema? MockSchema { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors>? Errors { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_CreateMockSchemaPayload? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (((MockSchema is null && other.MockSchema is null) || MockSchema != null && MockSchema.Equals(other.MockSchema))) && global::StrawberryShake.Internal.ComparisonHelper.SequenceEqual(Errors, other.Errors);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_CreateMockSchemaPayload)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                if (MockSchema != null)
-                {
-                    hash ^= 397 * MockSchema.GetHashCode();
-                }
-
-                if (Errors != null)
-                {
-                    foreach (var Errors_elm in Errors)
-                    {
-                        hash ^= 397 * Errors_elm.GetHashCode();
-                    }
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_MockSchema_MockSchema : global::System.IEquatable<CreateMockSchema_CreateMockSchema_MockSchema_MockSchema>, ICreateMockSchema_CreateMockSchema_MockSchema_MockSchema
-    {
-        public CreateMockSchema_CreateMockSchema_MockSchema_MockSchema(global::System.String id, global::System.String name, global::System.DateTimeOffset createdAt, global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy createdBy, global::System.DateTimeOffset modifiedAt, global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy modifiedBy, global::System.Uri downstreamUrl, global::System.String url)
-        {
-            Id = id;
-            Name = name;
-            CreatedAt = createdAt;
-            CreatedBy = createdBy;
-            ModifiedAt = modifiedAt;
-            ModifiedBy = modifiedBy;
-            DownstreamUrl = downstreamUrl;
-            Url = url;
-        }
-
-        public global::System.String Id { get; }
-        public global::System.String Name { get; }
-        public global::System.DateTimeOffset CreatedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy CreatedBy { get; }
-        public global::System.DateTimeOffset ModifiedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy ModifiedBy { get; }
-        public global::System.Uri DownstreamUrl { get; }
-        public global::System.String Url { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_MockSchema_MockSchema? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Id.Equals(other.Id)) && Name.Equals(other.Name) && CreatedAt.Equals(other.CreatedAt) && CreatedBy.Equals(other.CreatedBy) && ModifiedAt.Equals(other.ModifiedAt) && ModifiedBy.Equals(other.ModifiedBy) && DownstreamUrl.Equals(other.DownstreamUrl) && Url.Equals(other.Url);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_MockSchema_MockSchema)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Id.GetHashCode();
-                hash ^= 397 * Name.GetHashCode();
-                hash ^= 397 * CreatedAt.GetHashCode();
-                hash ^= 397 * CreatedBy.GetHashCode();
-                hash ^= 397 * ModifiedAt.GetHashCode();
-                hash ^= 397 * ModifiedBy.GetHashCode();
-                hash ^= 397 * DownstreamUrl.GetHashCode();
-                hash ^= 397 * Url.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_Errors_ApiNotFoundError : global::System.IEquatable<CreateMockSchema_CreateMockSchema_Errors_ApiNotFoundError>, ICreateMockSchema_CreateMockSchema_Errors_ApiNotFoundError
-    {
-        public CreateMockSchema_CreateMockSchema_Errors_ApiNotFoundError(global::System.String __typename, global::System.String message, global::System.String apiId)
-        {
-            this.__typename = __typename;
-            Message = message;
-            ApiId = apiId;
-        }
-
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Message { get; }
-        public global::System.String ApiId { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_Errors_ApiNotFoundError? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (__typename.Equals(other.__typename)) && Message.Equals(other.Message) && ApiId.Equals(other.ApiId);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_Errors_ApiNotFoundError)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * __typename.GetHashCode();
-                hash ^= 397 * Message.GetHashCode();
-                hash ^= 397 * ApiId.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_Errors_MockSchemaNonUniqueNameError : global::System.IEquatable<CreateMockSchema_CreateMockSchema_Errors_MockSchemaNonUniqueNameError>, ICreateMockSchema_CreateMockSchema_Errors_MockSchemaNonUniqueNameError
-    {
-        public CreateMockSchema_CreateMockSchema_Errors_MockSchemaNonUniqueNameError(global::System.String __typename, global::System.String message, global::System.String name)
-        {
-            this.__typename = __typename;
-            Message = message;
-            Name = name;
-        }
-
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Message { get; }
-        public global::System.String Name { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_Errors_MockSchemaNonUniqueNameError? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (__typename.Equals(other.__typename)) && Message.Equals(other.Message) && Name.Equals(other.Name);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_Errors_MockSchemaNonUniqueNameError)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * __typename.GetHashCode();
-                hash ^= 397 * Message.GetHashCode();
-                hash ^= 397 * Name.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_Errors_UnauthorizedOperation : global::System.IEquatable<CreateMockSchema_CreateMockSchema_Errors_UnauthorizedOperation>, ICreateMockSchema_CreateMockSchema_Errors_UnauthorizedOperation
-    {
-        public CreateMockSchema_CreateMockSchema_Errors_UnauthorizedOperation(global::System.String __typename, global::System.String message)
-        {
-            this.__typename = __typename;
-            Message = message;
-        }
-
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Message { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_Errors_UnauthorizedOperation? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (__typename.Equals(other.__typename)) && Message.Equals(other.Message);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_Errors_UnauthorizedOperation)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * __typename.GetHashCode();
-                hash ^= 397 * Message.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_Errors_ValidationError : global::System.IEquatable<CreateMockSchema_CreateMockSchema_Errors_ValidationError>, ICreateMockSchema_CreateMockSchema_Errors_ValidationError
-    {
-        public CreateMockSchema_CreateMockSchema_Errors_ValidationError(global::System.String __typename, global::System.String message, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> errors)
-        {
-            this.__typename = __typename;
-            Message = message;
-            Errors = errors;
-        }
-
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Message { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> Errors { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_Errors_ValidationError? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (__typename.Equals(other.__typename)) && Message.Equals(other.Message) && global::StrawberryShake.Internal.ComparisonHelper.SequenceEqual(Errors, other.Errors);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_Errors_ValidationError)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * __typename.GetHashCode();
-                hash ^= 397 * Message.GetHashCode();
-                foreach (var Errors_elm in Errors)
-                {
-                    hash ^= 397 * Errors_elm.GetHashCode();
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo : global::System.IEquatable<CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo>, ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo
-    {
-        public CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo(global::System.String username)
-        {
-            Username = username;
-        }
-
-        public global::System.String Username { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Username.Equals(other.Username));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Username.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo : global::System.IEquatable<CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo>, ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo
-    {
-        public CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo(global::System.String username)
-        {
-            Username = username;
-        }
-
-        public global::System.String Username { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Username.Equals(other.Username));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Username.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty : global::System.IEquatable<CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty>, ICreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty
-    {
-        public CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty(global::System.String message)
-        {
-            Message = message;
-        }
-
-        public global::System.String Message { get; }
-
-        public virtual global::System.Boolean Equals(CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Message.Equals(other.Message));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Message.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchemaResult
-    {
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema CreateMockSchema { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema
-    {
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema? MockSchema { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors>? Errors { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_CreateMockSchemaPayload : ICreateMockSchema_CreateMockSchema
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IMockSchemaDetailPrompt
-    {
-        public global::System.String Id { get; }
-        public global::System.String Name { get; }
-        public global::System.DateTimeOffset CreatedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy CreatedBy { get; }
-        public global::System.DateTimeOffset ModifiedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy ModifiedBy { get; }
-        public global::System.Uri DownstreamUrl { get; }
-        public global::System.String Url { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_MockSchema : IMockSchemaDetailPrompt
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_MockSchema_MockSchema : ICreateMockSchema_CreateMockSchema_MockSchema
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_Errors
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IError
-    {
-        public global::System.String Message { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IApiNotFoundError : IError
-    {
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String ApiId { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_Errors_ApiNotFoundError : ICreateMockSchema_CreateMockSchema_Errors, IApiNotFoundError
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IMockSchemaNonUniqueNameError : IError
-    {
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Name { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_Errors_MockSchemaNonUniqueNameError : ICreateMockSchema_CreateMockSchema_Errors, IMockSchemaNonUniqueNameError
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUnauthorizedOperation : IError
-    {
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_Errors_UnauthorizedOperation : ICreateMockSchema_CreateMockSchema_Errors, IUnauthorizedOperation
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IValidationError : IError
-    {
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> Errors { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_Errors_ValidationError : ICreateMockSchema_CreateMockSchema_Errors, IValidationError
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy
-    {
-        public global::System.String Username { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo : ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy
-    {
-        public global::System.String Username { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo : ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_Errors_Errors
-    {
-        public global::System.String Message { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty : ICreateMockSchema_CreateMockSchema_Errors_Errors
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchemaResult : global::System.IEquatable<UpdateMockSchemaResult>, IUpdateMockSchemaResult
-    {
-        public UpdateMockSchemaResult(global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema updateMockSchema)
-        {
-            UpdateMockSchema = updateMockSchema;
-        }
-
-        public global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema UpdateMockSchema { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchemaResult? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (UpdateMockSchema.Equals(other.UpdateMockSchema));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchemaResult)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * UpdateMockSchema.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_UpdateMockSchemaPayload : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_UpdateMockSchemaPayload>, IUpdateMockSchema_UpdateMockSchema_UpdateMockSchemaPayload
-    {
-        public UpdateMockSchema_UpdateMockSchema_UpdateMockSchemaPayload(global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_MockSchema? mockSchema, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_Errors>? errors)
-        {
-            MockSchema = mockSchema;
-            Errors = errors;
-        }
-
-        public global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_MockSchema? MockSchema { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_Errors>? Errors { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_UpdateMockSchemaPayload? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (((MockSchema is null && other.MockSchema is null) || MockSchema != null && MockSchema.Equals(other.MockSchema))) && global::StrawberryShake.Internal.ComparisonHelper.SequenceEqual(Errors, other.Errors);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_UpdateMockSchemaPayload)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                if (MockSchema != null)
-                {
-                    hash ^= 397 * MockSchema.GetHashCode();
-                }
-
-                if (Errors != null)
-                {
-                    foreach (var Errors_elm in Errors)
-                    {
-                        hash ^= 397 * Errors_elm.GetHashCode();
-                    }
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_MockSchema_MockSchema : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_MockSchema_MockSchema>, IUpdateMockSchema_UpdateMockSchema_MockSchema_MockSchema
-    {
-        public UpdateMockSchema_UpdateMockSchema_MockSchema_MockSchema(global::System.String id, global::System.String name, global::System.DateTimeOffset createdAt, global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy createdBy, global::System.DateTimeOffset modifiedAt, global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy modifiedBy, global::System.Uri downstreamUrl, global::System.String url)
-        {
-            Id = id;
-            Name = name;
-            CreatedAt = createdAt;
-            CreatedBy = createdBy;
-            ModifiedAt = modifiedAt;
-            ModifiedBy = modifiedBy;
-            DownstreamUrl = downstreamUrl;
-            Url = url;
-        }
-
-        public global::System.String Id { get; }
-        public global::System.String Name { get; }
-        public global::System.DateTimeOffset CreatedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy CreatedBy { get; }
-        public global::System.DateTimeOffset ModifiedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy ModifiedBy { get; }
-        public global::System.Uri DownstreamUrl { get; }
-        public global::System.String Url { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_MockSchema_MockSchema? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Id.Equals(other.Id)) && Name.Equals(other.Name) && CreatedAt.Equals(other.CreatedAt) && CreatedBy.Equals(other.CreatedBy) && ModifiedAt.Equals(other.ModifiedAt) && ModifiedBy.Equals(other.ModifiedBy) && DownstreamUrl.Equals(other.DownstreamUrl) && Url.Equals(other.Url);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_MockSchema_MockSchema)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Id.GetHashCode();
-                hash ^= 397 * Name.GetHashCode();
-                hash ^= 397 * CreatedAt.GetHashCode();
-                hash ^= 397 * CreatedBy.GetHashCode();
-                hash ^= 397 * ModifiedAt.GetHashCode();
-                hash ^= 397 * ModifiedBy.GetHashCode();
-                hash ^= 397 * DownstreamUrl.GetHashCode();
-                hash ^= 397 * Url.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNonUniqueNameError : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNonUniqueNameError>, IUpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNonUniqueNameError
-    {
-        public UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNonUniqueNameError(global::System.String __typename, global::System.String message, global::System.String name)
-        {
-            this.__typename = __typename;
-            Message = message;
-            Name = name;
-        }
-
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Message { get; }
-        public global::System.String Name { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNonUniqueNameError? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (__typename.Equals(other.__typename)) && Message.Equals(other.Message) && Name.Equals(other.Name);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNonUniqueNameError)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * __typename.GetHashCode();
-                hash ^= 397 * Message.GetHashCode();
-                hash ^= 397 * Name.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNotFoundError : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNotFoundError>, IUpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNotFoundError
-    {
-        public UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNotFoundError(global::System.String __typename, global::System.String message)
-        {
-            this.__typename = __typename;
-            Message = message;
-        }
-
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Message { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNotFoundError? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (__typename.Equals(other.__typename)) && Message.Equals(other.Message);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNotFoundError)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * __typename.GetHashCode();
-                hash ^= 397 * Message.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_Errors_UnauthorizedOperation : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_Errors_UnauthorizedOperation>, IUpdateMockSchema_UpdateMockSchema_Errors_UnauthorizedOperation
-    {
-        public UpdateMockSchema_UpdateMockSchema_Errors_UnauthorizedOperation(global::System.String __typename, global::System.String message)
-        {
-            this.__typename = __typename;
-            Message = message;
-        }
-
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Message { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_Errors_UnauthorizedOperation? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (__typename.Equals(other.__typename)) && Message.Equals(other.Message);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_Errors_UnauthorizedOperation)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * __typename.GetHashCode();
-                hash ^= 397 * Message.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_Errors_ValidationError : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_Errors_ValidationError>, IUpdateMockSchema_UpdateMockSchema_Errors_ValidationError
-    {
-        public UpdateMockSchema_UpdateMockSchema_Errors_ValidationError(global::System.String __typename, global::System.String message, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> errors)
-        {
-            this.__typename = __typename;
-            Message = message;
-            Errors = errors;
-        }
-
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-        public global::System.String Message { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> Errors { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_Errors_ValidationError? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (__typename.Equals(other.__typename)) && Message.Equals(other.Message) && global::StrawberryShake.Internal.ComparisonHelper.SequenceEqual(Errors, other.Errors);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_Errors_ValidationError)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * __typename.GetHashCode();
-                hash ^= 397 * Message.GetHashCode();
-                foreach (var Errors_elm in Errors)
-                {
-                    hash ^= 397 * Errors_elm.GetHashCode();
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy_UserInfo : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy_UserInfo>, IUpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy_UserInfo
-    {
-        public UpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy_UserInfo(global::System.String username)
-        {
-            Username = username;
-        }
-
-        public global::System.String Username { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy_UserInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Username.Equals(other.Username));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy_UserInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Username.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy_UserInfo : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy_UserInfo>, IUpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy_UserInfo
-    {
-        public UpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy_UserInfo(global::System.String username)
-        {
-            Username = username;
-        }
-
-        public global::System.String Username { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy_UserInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Username.Equals(other.Username));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy_UserInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Username.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchema_UpdateMockSchema_Errors_Errors_ValidationErrorProperty : global::System.IEquatable<UpdateMockSchema_UpdateMockSchema_Errors_Errors_ValidationErrorProperty>, IUpdateMockSchema_UpdateMockSchema_Errors_Errors_ValidationErrorProperty
-    {
-        public UpdateMockSchema_UpdateMockSchema_Errors_Errors_ValidationErrorProperty(global::System.String message)
-        {
-            Message = message;
-        }
-
-        public global::System.String Message { get; }
-
-        public virtual global::System.Boolean Equals(UpdateMockSchema_UpdateMockSchema_Errors_Errors_ValidationErrorProperty? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Message.Equals(other.Message));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((UpdateMockSchema_UpdateMockSchema_Errors_Errors_ValidationErrorProperty)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Message.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchemaResult
-    {
-        public global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema UpdateMockSchema { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema
-    {
-        public global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_MockSchema? MockSchema { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_Errors>? Errors { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_UpdateMockSchemaPayload : IUpdateMockSchema_UpdateMockSchema
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_MockSchema : IMockSchemaDetailPrompt
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_MockSchema_MockSchema : IUpdateMockSchema_UpdateMockSchema_MockSchema
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_Errors
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNonUniqueNameError : IUpdateMockSchema_UpdateMockSchema_Errors, IMockSchemaNonUniqueNameError
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IMockSchemaNotFoundError : IError
-    {
-        /// <summary>
-        /// The name of the current Object type at runtime.
-        /// </summary>
-        public global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNotFoundError : IUpdateMockSchema_UpdateMockSchema_Errors, IMockSchemaNotFoundError
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_Errors_UnauthorizedOperation : IUpdateMockSchema_UpdateMockSchema_Errors, IUnauthorizedOperation
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_Errors_ValidationError : IUpdateMockSchema_UpdateMockSchema_Errors, IValidationError
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy
-    {
-        public global::System.String Username { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy_UserInfo : IUpdateMockSchema_UpdateMockSchema_MockSchema_CreatedBy
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy
-    {
-        public global::System.String Username { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy_UserInfo : IUpdateMockSchema_UpdateMockSchema_MockSchema_ModifiedBy
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_Errors_Errors
-    {
-        public global::System.String Message { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchema_UpdateMockSchema_Errors_Errors_ValidationErrorProperty : IUpdateMockSchema_UpdateMockSchema_Errors_Errors
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQueryResult : global::System.IEquatable<SelectMockSchemaPromptQueryResult>, ISelectMockSchemaPromptQueryResult
-    {
-        public SelectMockSchemaPromptQueryResult(global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById? apiById)
-        {
-            ApiById = apiById;
-        }
-
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById? ApiById { get; }
-
-        public virtual global::System.Boolean Equals(SelectMockSchemaPromptQueryResult? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (((ApiById is null && other.ApiById is null) || ApiById != null && ApiById.Equals(other.ApiById)));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((SelectMockSchemaPromptQueryResult)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                if (ApiById != null)
-                {
-                    hash ^= 397 * ApiById.GetHashCode();
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQuery_ApiById_Api : global::System.IEquatable<SelectMockSchemaPromptQuery_ApiById_Api>, ISelectMockSchemaPromptQuery_ApiById_Api
-    {
-        public SelectMockSchemaPromptQuery_ApiById_Api(global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas? mockSchemas)
-        {
-            MockSchemas = mockSchemas;
-        }
-
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas? MockSchemas { get; }
-
-        public virtual global::System.Boolean Equals(SelectMockSchemaPromptQuery_ApiById_Api? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (((MockSchemas is null && other.MockSchemas is null) || MockSchemas != null && MockSchemas.Equals(other.MockSchemas)));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((SelectMockSchemaPromptQuery_ApiById_Api)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                if (MockSchemas != null)
-                {
-                    hash ^= 397 * MockSchemas.GetHashCode();
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    /// <summary>
-    /// A connection to a list of items.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQuery_ApiById_MockSchemas_MockSchemasConnection : global::System.IEquatable<SelectMockSchemaPromptQuery_ApiById_MockSchemas_MockSchemasConnection>, ISelectMockSchemaPromptQuery_ApiById_MockSchemas_MockSchemasConnection
-    {
-        public SelectMockSchemaPromptQuery_ApiById_MockSchemas_MockSchemasConnection(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges>? edges, global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo pageInfo)
-        {
-            Edges = edges;
-            PageInfo = pageInfo;
-        }
-
-        /// <summary>
-        /// A list of edges.
-        /// </summary>
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges>? Edges { get; }
-        /// <summary>
-        /// Information to aid in pagination.
-        /// </summary>
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo PageInfo { get; }
-
-        public virtual global::System.Boolean Equals(SelectMockSchemaPromptQuery_ApiById_MockSchemas_MockSchemasConnection? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (global::StrawberryShake.Internal.ComparisonHelper.SequenceEqual(Edges, other.Edges)) && PageInfo.Equals(other.PageInfo);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((SelectMockSchemaPromptQuery_ApiById_MockSchemas_MockSchemasConnection)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                if (Edges != null)
-                {
-                    foreach (var Edges_elm in Edges)
-                    {
-                        hash ^= 397 * Edges_elm.GetHashCode();
-                    }
-                }
-
-                hash ^= 397 * PageInfo.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    /// <summary>
-    /// An edge in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_MockSchemasEdge : global::System.IEquatable<SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_MockSchemasEdge>, ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_MockSchemasEdge
-    {
-        public SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_MockSchemasEdge(global::System.String cursor, global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node node)
-        {
-            Cursor = cursor;
-            Node = node;
-        }
-
-        /// <summary>
-        /// A cursor for use in pagination.
-        /// </summary>
-        public global::System.String Cursor { get; }
-        /// <summary>
-        /// The item at the end of the edge.
-        /// </summary>
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node Node { get; }
-
-        public virtual global::System.Boolean Equals(SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_MockSchemasEdge? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Cursor.Equals(other.Cursor)) && Node.Equals(other.Node);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_MockSchemasEdge)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Cursor.GetHashCode();
-                hash ^= 397 * Node.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    /// <summary>
-    /// Information about pagination in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo_PageInfo : global::System.IEquatable<SelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo_PageInfo>, ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo_PageInfo
-    {
-        public SelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo_PageInfo(global::System.Boolean hasPreviousPage, global::System.Boolean hasNextPage, global::System.String? endCursor, global::System.String? startCursor)
-        {
-            HasPreviousPage = hasPreviousPage;
-            HasNextPage = hasNextPage;
-            EndCursor = endCursor;
-            StartCursor = startCursor;
-        }
-
-        /// <summary>
-        /// Indicates whether more edges exist prior the set defined by the clients arguments.
-        /// </summary>
-        public global::System.Boolean HasPreviousPage { get; }
-        /// <summary>
-        /// Indicates whether more edges exist following the set defined by the clients arguments.
-        /// </summary>
-        public global::System.Boolean HasNextPage { get; }
-        /// <summary>
-        /// When paginating forwards, the cursor to continue.
-        /// </summary>
-        public global::System.String? EndCursor { get; }
-        /// <summary>
-        /// When paginating backwards, the cursor to continue.
-        /// </summary>
-        public global::System.String? StartCursor { get; }
-
-        public virtual global::System.Boolean Equals(SelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo_PageInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (global::System.Object.Equals(HasPreviousPage, other.HasPreviousPage)) && global::System.Object.Equals(HasNextPage, other.HasNextPage) && ((EndCursor is null && other.EndCursor is null) || EndCursor != null && EndCursor.Equals(other.EndCursor)) && ((StartCursor is null && other.StartCursor is null) || StartCursor != null && StartCursor.Equals(other.StartCursor));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((SelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo_PageInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * HasPreviousPage.GetHashCode();
-                hash ^= 397 * HasNextPage.GetHashCode();
-                if (EndCursor != null)
-                {
-                    hash ^= 397 * EndCursor.GetHashCode();
-                }
-
-                if (StartCursor != null)
-                {
-                    hash ^= 397 * StartCursor.GetHashCode();
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_MockSchema : global::System.IEquatable<SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_MockSchema>, ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_MockSchema
-    {
-        public SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_MockSchema(global::System.String id, global::System.String name, global::System.DateTimeOffset createdAt, global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy createdBy, global::System.DateTimeOffset modifiedAt, global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy modifiedBy, global::System.Uri downstreamUrl, global::System.String url)
-        {
-            Id = id;
-            Name = name;
-            CreatedAt = createdAt;
-            CreatedBy = createdBy;
-            ModifiedAt = modifiedAt;
-            ModifiedBy = modifiedBy;
-            DownstreamUrl = downstreamUrl;
-            Url = url;
-        }
-
-        public global::System.String Id { get; }
-        public global::System.String Name { get; }
-        public global::System.DateTimeOffset CreatedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy CreatedBy { get; }
-        public global::System.DateTimeOffset ModifiedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy ModifiedBy { get; }
-        public global::System.Uri DownstreamUrl { get; }
-        public global::System.String Url { get; }
-
-        public virtual global::System.Boolean Equals(SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_MockSchema? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Id.Equals(other.Id)) && Name.Equals(other.Name) && CreatedAt.Equals(other.CreatedAt) && CreatedBy.Equals(other.CreatedBy) && ModifiedAt.Equals(other.ModifiedAt) && ModifiedBy.Equals(other.ModifiedBy) && DownstreamUrl.Equals(other.DownstreamUrl) && Url.Equals(other.Url);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_MockSchema)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Id.GetHashCode();
-                hash ^= 397 * Name.GetHashCode();
-                hash ^= 397 * CreatedAt.GetHashCode();
-                hash ^= 397 * CreatedBy.GetHashCode();
-                hash ^= 397 * ModifiedAt.GetHashCode();
-                hash ^= 397 * ModifiedBy.GetHashCode();
-                hash ^= 397 * DownstreamUrl.GetHashCode();
-                hash ^= 397 * Url.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo : global::System.IEquatable<SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo>, ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo
-    {
-        public SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo(global::System.String username)
-        {
-            Username = username;
-        }
-
-        public global::System.String Username { get; }
-
-        public virtual global::System.Boolean Equals(SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Username.Equals(other.Username));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Username.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo : global::System.IEquatable<SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo>, ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo
-    {
-        public SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo(global::System.String username)
-        {
-            Username = username;
-        }
-
-        public global::System.String Username { get; }
-
-        public virtual global::System.Boolean Equals(SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Username.Equals(other.Username));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Username.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQueryResult
-    {
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById? ApiById { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById
-    {
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas? MockSchemas { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_Api : ISelectMockSchemaPromptQuery_ApiById
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// A connection to a list of items.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas
-    {
-        /// <summary>
-        /// A list of edges.
-        /// </summary>
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges>? Edges { get; }
-        /// <summary>
-        /// Information to aid in pagination.
-        /// </summary>
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo PageInfo { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// A connection to a list of items.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_MockSchemasConnection : ISelectMockSchemaPromptQuery_ApiById_MockSchemas
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// An edge in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockCommand_MockEdge
-    {
-        /// <summary>
-        /// A cursor for use in pagination.
-        /// </summary>
-        public global::System.String Cursor { get; }
-        /// <summary>
-        /// The item at the end of the edge.
-        /// </summary>
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node Node { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// An edge in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges : ISelectMockCommand_MockEdge
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// An edge in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_MockSchemasEdge : ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// Information about pagination in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IPageInfo
-    {
-        /// <summary>
-        /// Indicates whether more edges exist prior the set defined by the clients arguments.
-        /// </summary>
-        public global::System.Boolean HasPreviousPage { get; }
-        /// <summary>
-        /// Indicates whether more edges exist following the set defined by the clients arguments.
-        /// </summary>
-        public global::System.Boolean HasNextPage { get; }
-        /// <summary>
-        /// When paginating forwards, the cursor to continue.
-        /// </summary>
-        public global::System.String? EndCursor { get; }
-        /// <summary>
-        /// When paginating backwards, the cursor to continue.
-        /// </summary>
-        public global::System.String? StartCursor { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// Information about pagination in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo : IPageInfo
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// Information about pagination in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo_PageInfo : ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockCommand_Mock : IMockSchemaDetailPrompt
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node : ISelectMockCommand_Mock
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_MockSchema : ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy
-    {
-        public global::System.String Username { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo : ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_CreatedBy
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy
-    {
-        public global::System.String Username { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo : ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQueryResult : global::System.IEquatable<ListMockCommandQueryResult>, IListMockCommandQueryResult
-    {
-        public ListMockCommandQueryResult(global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById? apiById)
-        {
-            ApiById = apiById;
-        }
-
-        public global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById? ApiById { get; }
-
-        public virtual global::System.Boolean Equals(ListMockCommandQueryResult? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (((ApiById is null && other.ApiById is null) || ApiById != null && ApiById.Equals(other.ApiById)));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((ListMockCommandQueryResult)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                if (ApiById != null)
-                {
-                    hash ^= 397 * ApiById.GetHashCode();
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQuery_ApiById_Api : global::System.IEquatable<ListMockCommandQuery_ApiById_Api>, IListMockCommandQuery_ApiById_Api
-    {
-        public ListMockCommandQuery_ApiById_Api(global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas? mockSchemas)
-        {
-            MockSchemas = mockSchemas;
-        }
-
-        public global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas? MockSchemas { get; }
-
-        public virtual global::System.Boolean Equals(ListMockCommandQuery_ApiById_Api? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (((MockSchemas is null && other.MockSchemas is null) || MockSchemas != null && MockSchemas.Equals(other.MockSchemas)));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((ListMockCommandQuery_ApiById_Api)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                if (MockSchemas != null)
-                {
-                    hash ^= 397 * MockSchemas.GetHashCode();
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    /// <summary>
-    /// A connection to a list of items.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQuery_ApiById_MockSchemas_MockSchemasConnection : global::System.IEquatable<ListMockCommandQuery_ApiById_MockSchemas_MockSchemasConnection>, IListMockCommandQuery_ApiById_MockSchemas_MockSchemasConnection
-    {
-        public ListMockCommandQuery_ApiById_MockSchemas_MockSchemasConnection(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges>? edges, global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_PageInfo pageInfo)
-        {
-            Edges = edges;
-            PageInfo = pageInfo;
-        }
-
-        /// <summary>
-        /// A list of edges.
-        /// </summary>
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges>? Edges { get; }
-        /// <summary>
-        /// Information to aid in pagination.
-        /// </summary>
-        public global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_PageInfo PageInfo { get; }
-
-        public virtual global::System.Boolean Equals(ListMockCommandQuery_ApiById_MockSchemas_MockSchemasConnection? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (global::StrawberryShake.Internal.ComparisonHelper.SequenceEqual(Edges, other.Edges)) && PageInfo.Equals(other.PageInfo);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((ListMockCommandQuery_ApiById_MockSchemas_MockSchemasConnection)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                if (Edges != null)
-                {
-                    foreach (var Edges_elm in Edges)
-                    {
-                        hash ^= 397 * Edges_elm.GetHashCode();
-                    }
-                }
-
-                hash ^= 397 * PageInfo.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    /// <summary>
-    /// An edge in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQuery_ApiById_MockSchemas_Edges_MockSchemasEdge : global::System.IEquatable<ListMockCommandQuery_ApiById_MockSchemas_Edges_MockSchemasEdge>, IListMockCommandQuery_ApiById_MockSchemas_Edges_MockSchemasEdge
-    {
-        public ListMockCommandQuery_ApiById_MockSchemas_Edges_MockSchemasEdge(global::System.String cursor, global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges_Node node)
-        {
-            Cursor = cursor;
-            Node = node;
-        }
-
-        /// <summary>
-        /// A cursor for use in pagination.
-        /// </summary>
-        public global::System.String Cursor { get; }
-        /// <summary>
-        /// The item at the end of the edge.
-        /// </summary>
-        public global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges_Node Node { get; }
-
-        public virtual global::System.Boolean Equals(ListMockCommandQuery_ApiById_MockSchemas_Edges_MockSchemasEdge? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Cursor.Equals(other.Cursor)) && Node.Equals(other.Node);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((ListMockCommandQuery_ApiById_MockSchemas_Edges_MockSchemasEdge)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Cursor.GetHashCode();
-                hash ^= 397 * Node.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    /// <summary>
-    /// Information about pagination in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQuery_ApiById_MockSchemas_PageInfo_PageInfo : global::System.IEquatable<ListMockCommandQuery_ApiById_MockSchemas_PageInfo_PageInfo>, IListMockCommandQuery_ApiById_MockSchemas_PageInfo_PageInfo
-    {
-        public ListMockCommandQuery_ApiById_MockSchemas_PageInfo_PageInfo(global::System.Boolean hasPreviousPage, global::System.Boolean hasNextPage, global::System.String? endCursor, global::System.String? startCursor)
-        {
-            HasPreviousPage = hasPreviousPage;
-            HasNextPage = hasNextPage;
-            EndCursor = endCursor;
-            StartCursor = startCursor;
-        }
-
-        /// <summary>
-        /// Indicates whether more edges exist prior the set defined by the clients arguments.
-        /// </summary>
-        public global::System.Boolean HasPreviousPage { get; }
-        /// <summary>
-        /// Indicates whether more edges exist following the set defined by the clients arguments.
-        /// </summary>
-        public global::System.Boolean HasNextPage { get; }
-        /// <summary>
-        /// When paginating forwards, the cursor to continue.
-        /// </summary>
-        public global::System.String? EndCursor { get; }
-        /// <summary>
-        /// When paginating backwards, the cursor to continue.
-        /// </summary>
-        public global::System.String? StartCursor { get; }
-
-        public virtual global::System.Boolean Equals(ListMockCommandQuery_ApiById_MockSchemas_PageInfo_PageInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (global::System.Object.Equals(HasPreviousPage, other.HasPreviousPage)) && global::System.Object.Equals(HasNextPage, other.HasNextPage) && ((EndCursor is null && other.EndCursor is null) || EndCursor != null && EndCursor.Equals(other.EndCursor)) && ((StartCursor is null && other.StartCursor is null) || StartCursor != null && StartCursor.Equals(other.StartCursor));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((ListMockCommandQuery_ApiById_MockSchemas_PageInfo_PageInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * HasPreviousPage.GetHashCode();
-                hash ^= 397 * HasNextPage.GetHashCode();
-                if (EndCursor != null)
-                {
-                    hash ^= 397 * EndCursor.GetHashCode();
-                }
-
-                if (StartCursor != null)
-                {
-                    hash ^= 397 * StartCursor.GetHashCode();
-                }
-
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_MockSchema : global::System.IEquatable<ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_MockSchema>, IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_MockSchema
-    {
-        public ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_MockSchema(global::System.String id, global::System.String name, global::System.DateTimeOffset createdAt, global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy createdBy, global::System.DateTimeOffset modifiedAt, global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy modifiedBy, global::System.Uri downstreamUrl, global::System.String url)
-        {
-            Id = id;
-            Name = name;
-            CreatedAt = createdAt;
-            CreatedBy = createdBy;
-            ModifiedAt = modifiedAt;
-            ModifiedBy = modifiedBy;
-            DownstreamUrl = downstreamUrl;
-            Url = url;
-        }
-
-        public global::System.String Id { get; }
-        public global::System.String Name { get; }
-        public global::System.DateTimeOffset CreatedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy CreatedBy { get; }
-        public global::System.DateTimeOffset ModifiedAt { get; }
-        public global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy ModifiedBy { get; }
-        public global::System.Uri DownstreamUrl { get; }
-        public global::System.String Url { get; }
-
-        public virtual global::System.Boolean Equals(ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_MockSchema? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Id.Equals(other.Id)) && Name.Equals(other.Name) && CreatedAt.Equals(other.CreatedAt) && CreatedBy.Equals(other.CreatedBy) && ModifiedAt.Equals(other.ModifiedAt) && ModifiedBy.Equals(other.ModifiedBy) && DownstreamUrl.Equals(other.DownstreamUrl) && Url.Equals(other.Url);
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_MockSchema)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Id.GetHashCode();
-                hash ^= 397 * Name.GetHashCode();
-                hash ^= 397 * CreatedAt.GetHashCode();
-                hash ^= 397 * CreatedBy.GetHashCode();
-                hash ^= 397 * ModifiedAt.GetHashCode();
-                hash ^= 397 * ModifiedBy.GetHashCode();
-                hash ^= 397 * DownstreamUrl.GetHashCode();
-                hash ^= 397 * Url.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo : global::System.IEquatable<ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo>, IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo
-    {
-        public ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo(global::System.String username)
-        {
-            Username = username;
-        }
-
-        public global::System.String Username { get; }
-
-        public virtual global::System.Boolean Equals(ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Username.Equals(other.Username));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Username.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo : global::System.IEquatable<ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo>, IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo
-    {
-        public ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo(global::System.String username)
-        {
-            Username = username;
-        }
-
-        public global::System.String Username { get; }
-
-        public virtual global::System.Boolean Equals(ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo? other)
-        {
-            if (ReferenceEquals(null, other))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, other))
-            {
-                return true;
-            }
-
-            if (other.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return (Username.Equals(other.Username));
-        }
-
-        public override global::System.Boolean Equals(global::System.Object? obj)
-        {
-            if (ReferenceEquals(null, obj))
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this, obj))
-            {
-                return true;
-            }
-
-            if (obj.GetType() != GetType())
-            {
-                return false;
-            }
-
-            return Equals((ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo)obj);
-        }
-
-        public override global::System.Int32 GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 5;
-                hash ^= 397 * Username.GetHashCode();
-                return hash;
-            }
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQueryResult
-    {
-        public global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById? ApiById { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById
-    {
-        public global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas? MockSchemas { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_Api : IListMockCommandQuery_ApiById
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// A connection to a list of items.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas
-    {
-        /// <summary>
-        /// A list of edges.
-        /// </summary>
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges>? Edges { get; }
-        /// <summary>
-        /// Information to aid in pagination.
-        /// </summary>
-        public global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_PageInfo PageInfo { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// A connection to a list of items.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_MockSchemasConnection : IListMockCommandQuery_ApiById_MockSchemas
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// An edge in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommand_MockEdge
-    {
-        /// <summary>
-        /// A cursor for use in pagination.
-        /// </summary>
-        public global::System.String Cursor { get; }
-        /// <summary>
-        /// The item at the end of the edge.
-        /// </summary>
-        public global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges_Node Node { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// An edge in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_Edges : IListMockCommand_MockEdge
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// An edge in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_Edges_MockSchemasEdge : IListMockCommandQuery_ApiById_MockSchemas_Edges
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// Information about pagination in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_PageInfo : IPageInfo
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    /// <summary>
-    /// Information about pagination in a connection.
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_PageInfo_PageInfo : IListMockCommandQuery_ApiById_MockSchemas_PageInfo
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommand_Mock : IMockSchemaDetailPrompt
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_Edges_Node : IListMockCommand_Mock
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_MockSchema : IListMockCommandQuery_ApiById_MockSchemas_Edges_Node
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy
-    {
-        public global::System.String Username { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy_UserInfo : IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_CreatedBy
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy
-    {
-        public global::System.String Username { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy_UserInfo : IListMockCommandQuery_ApiById_MockSchemas_Edges_Node_ModifiedBy
-    {
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial class ListClientPublishedVersionsCommandQueryResult : global::System.IEquatable<ListClientPublishedVersionsCommandQueryResult>, IListClientPublishedVersionsCommandQueryResult
     {
         public ListClientPublishedVersionsCommandQueryResult(global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQuery_Node? node)
@@ -12224,6 +9078,13 @@ namespace ChilliCream.Nitro.Client
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
+    public partial interface IError
+    {
+        public global::System.String Message { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial interface IStageNotFoundError : IError
     {
         /// <summary>
@@ -12250,6 +9111,16 @@ namespace ChilliCream.Nitro.Client
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial interface IUnpublishClient_UnpublishClient_Errors_ClientNotFoundError : IUnpublishClient_UnpublishClient_Errors, IClientNotFoundError
     {
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
+    public partial interface IUnauthorizedOperation : IError
+    {
+        /// <summary>
+        /// The name of the current Object type at runtime.
+        /// </summary>
+        public global::System.String __typename { get; }
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
@@ -17492,6 +14363,31 @@ namespace ChilliCream.Nitro.Client
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial interface ISelectClientPromptQuery_ApiById_Clients_Edges_ClientsEdge : ISelectClientPromptQuery_ApiById_Clients_Edges
     {
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
+    /// <summary>
+    /// Information about pagination in a connection.
+    /// </summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
+    public partial interface IPageInfo
+    {
+        /// <summary>
+        /// Indicates whether more edges exist prior the set defined by the clients arguments.
+        /// </summary>
+        public global::System.Boolean HasPreviousPage { get; }
+        /// <summary>
+        /// Indicates whether more edges exist following the set defined by the clients arguments.
+        /// </summary>
+        public global::System.Boolean HasNextPage { get; }
+        /// <summary>
+        /// When paginating forwards, the cursor to continue.
+        /// </summary>
+        public global::System.String? EndCursor { get; }
+        /// <summary>
+        /// When paginating backwards, the cursor to continue.
+        /// </summary>
+        public global::System.String? StartCursor { get; }
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
@@ -36999,6 +33895,17 @@ namespace ChilliCream.Nitro.Client
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial interface ICreateClientCommandMutation_CreateClient_Errors
     {
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
+    public partial interface IApiNotFoundError : IError
+    {
+        /// <summary>
+        /// The name of the current Object type at runtime.
+        /// </summary>
+        public global::System.String __typename { get; }
+        public global::System.String ApiId { get; }
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
@@ -97597,7 +94504,7 @@ namespace ChilliCream.Nitro.Client
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial class CreateApiKeyCommandMutation_CreateApiKey_Errors_ValidationError : global::System.IEquatable<CreateApiKeyCommandMutation_CreateApiKey_Errors_ValidationError>, ICreateApiKeyCommandMutation_CreateApiKey_Errors_ValidationError
     {
-        public CreateApiKeyCommandMutation_CreateApiKey_Errors_ValidationError(global::System.String __typename, global::System.String message, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> errors)
+        public CreateApiKeyCommandMutation_CreateApiKey_Errors_ValidationError(global::System.String __typename, global::System.String message, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors> errors)
         {
             this.__typename = __typename;
             Message = message;
@@ -97609,7 +94516,7 @@ namespace ChilliCream.Nitro.Client
         /// </summary>
         public global::System.String __typename { get; }
         public global::System.String Message { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> Errors { get; }
+        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors> Errors { get; }
 
         public virtual global::System.Boolean Equals(CreateApiKeyCommandMutation_CreateApiKey_Errors_ValidationError? other)
         {
@@ -98143,6 +95050,17 @@ namespace ChilliCream.Nitro.Client
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial interface ICreateApiKeyCommandMutation_CreateApiKey_Errors_PersonalWorkspaceNotSupportedError : ICreateApiKeyCommandMutation_CreateApiKey_Errors, IPersonalWorkspaceNotSupportedError
     {
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
+    public partial interface IValidationError : IError
+    {
+        /// <summary>
+        /// The name of the current Object type at runtime.
+        /// </summary>
+        public global::System.String __typename { get; }
+        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors> Errors { get; }
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInterfaceGenerator
@@ -139464,7 +136382,7 @@ namespace ChilliCream.Nitro.Client
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial class CreateWorkspaceCommandMutation_CreateWorkspace_Errors_ValidationError : global::System.IEquatable<CreateWorkspaceCommandMutation_CreateWorkspace_Errors_ValidationError>, ICreateWorkspaceCommandMutation_CreateWorkspace_Errors_ValidationError
     {
-        public CreateWorkspaceCommandMutation_CreateWorkspace_Errors_ValidationError(global::System.String __typename, global::System.String message, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> errors)
+        public CreateWorkspaceCommandMutation_CreateWorkspace_Errors_ValidationError(global::System.String __typename, global::System.String message, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors> errors)
         {
             this.__typename = __typename;
             Message = message;
@@ -139476,7 +136394,7 @@ namespace ChilliCream.Nitro.Client
         /// </summary>
         public global::System.String __typename { get; }
         public global::System.String Message { get; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> Errors { get; }
+        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors> Errors { get; }
 
         public virtual global::System.Boolean Equals(CreateWorkspaceCommandMutation_CreateWorkspace_Errors_ValidationError? other)
         {
@@ -183797,7 +180715,7 @@ namespace ChilliCream.Nitro.Client
                 "MIN_AGE" => ClientUnpublishProtectionRuleKind.MinAge,
                 "NEWEST_VERSIONS" => ClientUnpublishProtectionRuleKind.NewestVersions,
                 "RECENT_TRAFFIC" => ClientUnpublishProtectionRuleKind.RecentTraffic,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum ClientUnpublishProtectionRuleKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum ClientUnpublishProtectionRuleKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -183807,7 +180725,7 @@ namespace ChilliCream.Nitro.Client
                 ClientUnpublishProtectionRuleKind.MinAge => "MIN_AGE",
                 ClientUnpublishProtectionRuleKind.NewestVersions => "NEWEST_VERSIONS",
                 ClientUnpublishProtectionRuleKind.RecentTraffic => "RECENT_TRAFFIC",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ClientUnpublishProtectionRuleKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ClientUnpublishProtectionRuleKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -183843,7 +180761,7 @@ namespace ChilliCream.Nitro.Client
                 "READY" => ProcessingState.Ready,
                 "SUCCESS" => ProcessingState.Success,
                 "WAITING_FOR_APPROVAL" => ProcessingState.WaitingForApproval,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum ProcessingState")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum ProcessingState")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -183858,7 +180776,7 @@ namespace ChilliCream.Nitro.Client
                 ProcessingState.Ready => "READY",
                 ProcessingState.Success => "SUCCESS",
                 ProcessingState.WaitingForApproval => "WAITING_FOR_APPROVAL",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ProcessingState value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ProcessingState value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -183884,7 +180802,7 @@ namespace ChilliCream.Nitro.Client
                 "BREAKING" => SchemaChangeSeverity.Breaking,
                 "DANGEROUS" => SchemaChangeSeverity.Dangerous,
                 "SAFE" => SchemaChangeSeverity.Safe,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum SchemaChangeSeverity")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum SchemaChangeSeverity")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -183894,7 +180812,7 @@ namespace ChilliCream.Nitro.Client
                 SchemaChangeSeverity.Breaking => "BREAKING",
                 SchemaChangeSeverity.Dangerous => "DANGEROUS",
                 SchemaChangeSeverity.Safe => "SAFE",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum SchemaChangeSeverity value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum SchemaChangeSeverity value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184019,7 +180937,7 @@ namespace ChilliCream.Nitro.Client
                 "SUBSCRIPTION" => DirectiveLocation.Subscription,
                 "UNION" => DirectiveLocation.Union,
                 "VARIABLE_DEFINITION" => DirectiveLocation.VariableDefinition,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum DirectiveLocation")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum DirectiveLocation")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184046,7 +180964,7 @@ namespace ChilliCream.Nitro.Client
                 DirectiveLocation.Subscription => "SUBSCRIPTION",
                 DirectiveLocation.Union => "UNION",
                 DirectiveLocation.VariableDefinition => "VARIABLE_DEFINITION",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum DirectiveLocation value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum DirectiveLocation value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184072,7 +180990,7 @@ namespace ChilliCream.Nitro.Client
                 "COLLECTION" => ApiKind.Collection,
                 "GATEWAY" => ApiKind.Gateway,
                 "SERVICE" => ApiKind.Service,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum ApiKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum ApiKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184082,7 +181000,7 @@ namespace ChilliCream.Nitro.Client
                 ApiKind.Collection => "COLLECTION",
                 ApiKind.Gateway => "GATEWAY",
                 ApiKind.Service => "SERVICE",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ApiKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum ApiKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184108,7 +181026,7 @@ namespace ChilliCream.Nitro.Client
                 "IGNORE" => CompositionDirectiveMergeBehavior.Ignore,
                 "INCLUDE" => CompositionDirectiveMergeBehavior.Include,
                 "INCLUDE_PRIVATE" => CompositionDirectiveMergeBehavior.IncludePrivate,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum CompositionDirectiveMergeBehavior")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum CompositionDirectiveMergeBehavior")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184118,7 +181036,7 @@ namespace ChilliCream.Nitro.Client
                 CompositionDirectiveMergeBehavior.Ignore => "IGNORE",
                 CompositionDirectiveMergeBehavior.Include => "INCLUDE",
                 CompositionDirectiveMergeBehavior.IncludePrivate => "INCLUDE_PRIVATE",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionDirectiveMergeBehavior value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionDirectiveMergeBehavior value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184144,7 +181062,7 @@ namespace ChilliCream.Nitro.Client
                 "AUTO" => CompositionEnumValuesMergeBehavior.Auto,
                 "STRICT" => CompositionEnumValuesMergeBehavior.Strict,
                 "UNION" => CompositionEnumValuesMergeBehavior.Union,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum CompositionEnumValuesMergeBehavior")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum CompositionEnumValuesMergeBehavior")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184154,7 +181072,7 @@ namespace ChilliCream.Nitro.Client
                 CompositionEnumValuesMergeBehavior.Auto => "AUTO",
                 CompositionEnumValuesMergeBehavior.Strict => "STRICT",
                 CompositionEnumValuesMergeBehavior.Union => "UNION",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionEnumValuesMergeBehavior value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionEnumValuesMergeBehavior value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184178,7 +181096,7 @@ namespace ChilliCream.Nitro.Client
             {
                 "GATEWAY" => CompositionNodeResolution.Gateway,
                 "SOURCE_SCHEMA" => CompositionNodeResolution.SourceSchema,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum CompositionNodeResolution")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum CompositionNodeResolution")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184187,7 +181105,7 @@ namespace ChilliCream.Nitro.Client
             {
                 CompositionNodeResolution.Gateway => "GATEWAY",
                 CompositionNodeResolution.SourceSchema => "SOURCE_SCHEMA",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionNodeResolution value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionNodeResolution value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184211,7 +181129,7 @@ namespace ChilliCream.Nitro.Client
             {
                 "COMMON_RUNTIME_TYPES" => CompositionShareableFieldRuntimeTypeRouting.CommonRuntimeTypes,
                 "SOURCE_LOCAL" => CompositionShareableFieldRuntimeTypeRouting.SourceLocal,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum CompositionShareableFieldRuntimeTypeRouting")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum CompositionShareableFieldRuntimeTypeRouting")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184220,7 +181138,7 @@ namespace ChilliCream.Nitro.Client
             {
                 CompositionShareableFieldRuntimeTypeRouting.CommonRuntimeTypes => "COMMON_RUNTIME_TYPES",
                 CompositionShareableFieldRuntimeTypeRouting.SourceLocal => "SOURCE_LOCAL",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionShareableFieldRuntimeTypeRouting value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum CompositionShareableFieldRuntimeTypeRouting value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184262,7 +181180,7 @@ namespace ChilliCream.Nitro.Client
                 "RESOURCE" => OpenTelemetryAttributeKind.Resource,
                 "SCOPE" => OpenTelemetryAttributeKind.Scope,
                 "SPAN" => OpenTelemetryAttributeKind.Span,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum OpenTelemetryAttributeKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum OpenTelemetryAttributeKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184278,7 +181196,7 @@ namespace ChilliCream.Nitro.Client
                 OpenTelemetryAttributeKind.Resource => "RESOURCE",
                 OpenTelemetryAttributeKind.Scope => "SCOPE",
                 OpenTelemetryAttributeKind.Span => "SPAN",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetryAttributeKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetryAttributeKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184307,7 +181225,7 @@ namespace ChilliCream.Nitro.Client
                 "LOGS" => OpenTelemetrySignalKind.Logs,
                 "METRICS" => OpenTelemetrySignalKind.Metrics,
                 "TRACES" => OpenTelemetrySignalKind.Traces,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum OpenTelemetrySignalKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum OpenTelemetrySignalKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184317,7 +181235,7 @@ namespace ChilliCream.Nitro.Client
                 OpenTelemetrySignalKind.Logs => "LOGS",
                 OpenTelemetrySignalKind.Metrics => "METRICS",
                 OpenTelemetrySignalKind.Traces => "TRACES",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetrySignalKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetrySignalKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184357,7 +181275,7 @@ namespace ChilliCream.Nitro.Client
                 "EMPTY" => OpenTelemetryLogBodyKind.Empty,
                 "STRUCTURED" => OpenTelemetryLogBodyKind.Structured,
                 "TEXT" => OpenTelemetryLogBodyKind.Text,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum OpenTelemetryLogBodyKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum OpenTelemetryLogBodyKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184367,7 +181285,7 @@ namespace ChilliCream.Nitro.Client
                 OpenTelemetryLogBodyKind.Empty => "EMPTY",
                 OpenTelemetryLogBodyKind.Structured => "STRUCTURED",
                 OpenTelemetryLogBodyKind.Text => "TEXT",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetryLogBodyKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetryLogBodyKind value '{runtimeValue}' cannot be converted to string")};
         }
     }
 
@@ -184399,7 +181317,7 @@ namespace ChilliCream.Nitro.Client
                 "PRODUCER" => OpenTelemetrySpanKind.Producer,
                 "SERVER" => OpenTelemetrySpanKind.Server,
                 "UNSPECIFIED" => OpenTelemetrySpanKind.Unspecified,
-                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' can't be converted to enum OpenTelemetrySpanKind")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"String value '{serializedValue}' cannot be converted to enum OpenTelemetrySpanKind")};
         }
 
         public global::System.Object Format(global::System.Object? runtimeValue)
@@ -184412,1539 +181330,8 @@ namespace ChilliCream.Nitro.Client
                 OpenTelemetrySpanKind.Producer => "PRODUCER",
                 OpenTelemetrySpanKind.Server => "SERVER",
                 OpenTelemetrySpanKind.Unspecified => "UNSPECIFIED",
-                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetrySpanKind value '{runtimeValue}' can't be converted to string")};
+                _ => throw new global::StrawberryShake.GraphQLClientException($"Enum OpenTelemetrySpanKind value '{runtimeValue}' cannot be converted to string")};
         }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationDocumentGenerator
-    /// <summary>
-    /// Represents the operation service of the CreateMockSchema GraphQL operation
-    /// <code>
-    /// mutation CreateMockSchema(
-    ///   $apiId: ID!
-    ///   $baseSchemaFile: Upload!
-    ///   $downstreamUrl: String!
-    ///   $extensionsSchemaFile: Upload!
-    ///   $name: String!
-    /// ) {
-    ///   createMockSchema(
-    ///     input: {
-    ///       apiId: $apiId
-    ///       baseSchemaFile: $baseSchemaFile
-    ///       downstreamUrl: $downstreamUrl
-    ///       extensionsSchemaFile: $extensionsSchemaFile
-    ///       name: $name
-    ///     }
-    ///   ) {
-    ///     __typename
-    ///     mockSchema {
-    ///       __typename
-    ///       id
-    ///       ...MockSchemaDetailPrompt
-    ///     }
-    ///     errors {
-    ///       __typename
-    ///       ...ApiNotFoundError
-    ///       ...MockSchemaNonUniqueNameError
-    ///       ...UnauthorizedOperation
-    ///       ...ValidationError
-    ///       ...Error
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment ApiNotFoundError on ApiNotFoundError {
-    ///   __typename
-    ///   message
-    ///   apiId
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment Error on Error {
-    ///   message
-    /// }
-    /// 
-    /// fragment MockSchemaNonUniqueNameError on MockSchemaNonUniqueNameError {
-    ///   __typename
-    ///   message
-    ///   name
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment UnauthorizedOperation on UnauthorizedOperation {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment ValidationError on ValidationError {
-    ///   __typename
-    ///   message
-    ///   errors {
-    ///     __typename
-    ///     message
-    ///   }
-    ///   ...Error
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchemaMutationDocument : global::StrawberryShake.IDocument
-    {
-        private CreateMockSchemaMutationDocument()
-        {
-        }
-
-        public static CreateMockSchemaMutationDocument Instance { get; } = new CreateMockSchemaMutationDocument();
-        public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Mutation;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => new global::System.Byte[0];
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("md5Hash", "9254faca3991f8a742500bc19b536f73");
-
-        public override global::System.String ToString()
-        {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationServiceGenerator
-    /// <summary>
-    /// Represents the operation service of the CreateMockSchema GraphQL operation
-    /// <code>
-    /// mutation CreateMockSchema(
-    ///   $apiId: ID!
-    ///   $baseSchemaFile: Upload!
-    ///   $downstreamUrl: String!
-    ///   $extensionsSchemaFile: Upload!
-    ///   $name: String!
-    /// ) {
-    ///   createMockSchema(
-    ///     input: {
-    ///       apiId: $apiId
-    ///       baseSchemaFile: $baseSchemaFile
-    ///       downstreamUrl: $downstreamUrl
-    ///       extensionsSchemaFile: $extensionsSchemaFile
-    ///       name: $name
-    ///     }
-    ///   ) {
-    ///     __typename
-    ///     mockSchema {
-    ///       __typename
-    ///       id
-    ///       ...MockSchemaDetailPrompt
-    ///     }
-    ///     errors {
-    ///       __typename
-    ///       ...ApiNotFoundError
-    ///       ...MockSchemaNonUniqueNameError
-    ///       ...UnauthorizedOperation
-    ///       ...ValidationError
-    ///       ...Error
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment ApiNotFoundError on ApiNotFoundError {
-    ///   __typename
-    ///   message
-    ///   apiId
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment Error on Error {
-    ///   message
-    /// }
-    /// 
-    /// fragment MockSchemaNonUniqueNameError on MockSchemaNonUniqueNameError {
-    ///   __typename
-    ///   message
-    ///   name
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment UnauthorizedOperation on UnauthorizedOperation {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment ValidationError on ValidationError {
-    ///   __typename
-    ///   message
-    ///   errors {
-    ///     __typename
-    ///     message
-    ///   }
-    ///   ...Error
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchemaMutation : global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation
-    {
-        private readonly global::StrawberryShake.IOperationExecutor<ICreateMockSchemaResult> _operationExecutor;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _iDFormatter;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _uploadFormatter;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _stringFormatter;
-        private readonly global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>> _configure = global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>>.Empty;
-        public CreateMockSchemaMutation(global::StrawberryShake.IOperationExecutor<ICreateMockSchemaResult> operationExecutor, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
-        {
-            _operationExecutor = operationExecutor ?? throw new global::System.ArgumentNullException(nameof(operationExecutor));
-            _iDFormatter = serializerResolver.GetInputValueFormatter("ID");
-            _uploadFormatter = serializerResolver.GetInputValueFormatter("Upload");
-            _stringFormatter = serializerResolver.GetInputValueFormatter("String");
-        }
-
-        private CreateMockSchemaMutation(global::StrawberryShake.IOperationExecutor<ICreateMockSchemaResult> operationExecutor, global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>> configure, global::StrawberryShake.Serialization.IInputValueFormatter iDFormatter, global::StrawberryShake.Serialization.IInputValueFormatter uploadFormatter, global::StrawberryShake.Serialization.IInputValueFormatter @stringFormatter)
-        {
-            _operationExecutor = operationExecutor;
-            _configure = configure;
-            _iDFormatter = iDFormatter;
-            _uploadFormatter = uploadFormatter;
-            _stringFormatter = @stringFormatter;
-        }
-
-        global::System.Type global::StrawberryShake.IOperationRequestFactory.ResultType => typeof(ICreateMockSchemaResult);
-
-        public global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation With(global::System.Action<global::StrawberryShake.OperationRequest> configure)
-        {
-            return new global::ChilliCream.Nitro.Client.CreateMockSchemaMutation(_operationExecutor, _configure.Add(configure), _iDFormatter, _uploadFormatter, _stringFormatter);
-        }
-
-        public global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation WithRequestUri(global::System.Uri requestUri)
-        {
-            return With(r => r.ContextData["StrawberryShake.Transport.Http.HttpConnection.RequestUri"] = requestUri);
-        }
-
-        public global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation WithHttpClient(global::System.Net.Http.HttpClient httpClient)
-        {
-            return With(r => r.ContextData["StrawberryShake.Transport.Http.HttpConnection.HttpClient"] = httpClient);
-        }
-
-        public async global::System.Threading.Tasks.Task<global::StrawberryShake.IOperationResult<ICreateMockSchemaResult>> ExecuteAsync(global::System.String apiId, global::StrawberryShake.Upload baseSchemaFile, global::System.String downstreamUrl, global::StrawberryShake.Upload extensionsSchemaFile, global::System.String name, global::System.Threading.CancellationToken cancellationToken = default)
-        {
-            var request = CreateRequest(apiId, baseSchemaFile, downstreamUrl, extensionsSchemaFile, name);
-            foreach (var configure in _configure)
-            {
-                configure(request);
-            }
-
-            return await _operationExecutor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-
-        private void MapFilesFromArgumentBaseSchemaFile(global::System.String path, global::StrawberryShake.Upload value, global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?> files)
-        {
-            files.Add(path, value is global::StrawberryShake.Upload u ? u : null);
-        }
-
-        private void MapFilesFromArgumentExtensionsSchemaFile(global::System.String path, global::StrawberryShake.Upload value, global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?> files)
-        {
-            files.Add(path, value is global::StrawberryShake.Upload u ? u : null);
-        }
-
-        public global::System.IObservable<global::StrawberryShake.IOperationResult<ICreateMockSchemaResult>> Watch(global::System.String apiId, global::StrawberryShake.Upload baseSchemaFile, global::System.String downstreamUrl, global::StrawberryShake.Upload extensionsSchemaFile, global::System.String name, global::StrawberryShake.ExecutionStrategy? strategy = null)
-        {
-            var request = CreateRequest(apiId, baseSchemaFile, downstreamUrl, extensionsSchemaFile, name);
-            return _operationExecutor.Watch(request, strategy);
-        }
-
-        private global::StrawberryShake.OperationRequest CreateRequest(global::System.String apiId, global::StrawberryShake.Upload baseSchemaFile, global::System.String downstreamUrl, global::StrawberryShake.Upload extensionsSchemaFile, global::System.String name)
-        {
-            var variables = new global::System.Collections.Generic.Dictionary<global::System.String, global::System.Object?>();
-            variables.Add("apiId", FormatApiId(apiId));
-            variables.Add("baseSchemaFile", FormatBaseSchemaFile(baseSchemaFile));
-            variables.Add("downstreamUrl", FormatDownstreamUrl(downstreamUrl));
-            variables.Add("extensionsSchemaFile", FormatExtensionsSchemaFile(extensionsSchemaFile));
-            variables.Add("name", FormatName(name));
-            var files = new global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?>();
-            MapFilesFromArgumentBaseSchemaFile("variables.baseSchemaFile", baseSchemaFile, files);
-            MapFilesFromArgumentExtensionsSchemaFile("variables.extensionsSchemaFile", extensionsSchemaFile, files);
-            return CreateRequest(variables, files);
-        }
-
-        private global::StrawberryShake.OperationRequest CreateRequest(global::System.Collections.Generic.IReadOnlyDictionary<global::System.String, global::System.Object?>? variables, global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?> files)
-        {
-            return new global::StrawberryShake.OperationRequest(id: CreateMockSchemaMutationDocument.Instance.Hash.Value, name: "CreateMockSchema", document: CreateMockSchemaMutationDocument.Instance, strategy: global::StrawberryShake.RequestStrategy.PersistedOperation, files: files, variables: variables);
-        }
-
-        private global::System.Object? FormatApiId(global::System.String value)
-        {
-            if (value is null)
-            {
-                throw new global::System.ArgumentNullException(nameof(value));
-            }
-
-            return _iDFormatter.Format(value);
-        }
-
-        private global::System.Object? FormatBaseSchemaFile(global::StrawberryShake.Upload value)
-        {
-            return _uploadFormatter.Format(value);
-        }
-
-        private global::System.Object? FormatDownstreamUrl(global::System.String value)
-        {
-            if (value is null)
-            {
-                throw new global::System.ArgumentNullException(nameof(value));
-            }
-
-            return _stringFormatter.Format(value);
-        }
-
-        private global::System.Object? FormatExtensionsSchemaFile(global::StrawberryShake.Upload value)
-        {
-            return _uploadFormatter.Format(value);
-        }
-
-        private global::System.Object? FormatName(global::System.String value)
-        {
-            if (value is null)
-            {
-                throw new global::System.ArgumentNullException(nameof(value));
-            }
-
-            return _stringFormatter.Format(value);
-        }
-
-        global::StrawberryShake.OperationRequest global::StrawberryShake.IOperationRequestFactory.Create(global::System.Collections.Generic.IReadOnlyDictionary<global::System.String, global::System.Object?>? variables)
-        {
-            return CreateRequest(variables!, new global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?>());
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationServiceInterfaceGenerator
-    /// <summary>
-    /// Represents the operation service of the CreateMockSchema GraphQL operation
-    /// <code>
-    /// mutation CreateMockSchema(
-    ///   $apiId: ID!
-    ///   $baseSchemaFile: Upload!
-    ///   $downstreamUrl: String!
-    ///   $extensionsSchemaFile: Upload!
-    ///   $name: String!
-    /// ) {
-    ///   createMockSchema(
-    ///     input: {
-    ///       apiId: $apiId
-    ///       baseSchemaFile: $baseSchemaFile
-    ///       downstreamUrl: $downstreamUrl
-    ///       extensionsSchemaFile: $extensionsSchemaFile
-    ///       name: $name
-    ///     }
-    ///   ) {
-    ///     __typename
-    ///     mockSchema {
-    ///       __typename
-    ///       id
-    ///       ...MockSchemaDetailPrompt
-    ///     }
-    ///     errors {
-    ///       __typename
-    ///       ...ApiNotFoundError
-    ///       ...MockSchemaNonUniqueNameError
-    ///       ...UnauthorizedOperation
-    ///       ...ValidationError
-    ///       ...Error
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment ApiNotFoundError on ApiNotFoundError {
-    ///   __typename
-    ///   message
-    ///   apiId
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment Error on Error {
-    ///   message
-    /// }
-    /// 
-    /// fragment MockSchemaNonUniqueNameError on MockSchemaNonUniqueNameError {
-    ///   __typename
-    ///   message
-    ///   name
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment UnauthorizedOperation on UnauthorizedOperation {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment ValidationError on ValidationError {
-    ///   __typename
-    ///   message
-    ///   errors {
-    ///     __typename
-    ///     message
-    ///   }
-    ///   ...Error
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ICreateMockSchemaMutation : global::StrawberryShake.IOperationRequestFactory
-    {
-        global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation With(global::System.Action<global::StrawberryShake.OperationRequest> configure);
-        global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation WithRequestUri(global::System.Uri requestUri);
-        global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation WithHttpClient(global::System.Net.Http.HttpClient httpClient);
-        global::System.Threading.Tasks.Task<global::StrawberryShake.IOperationResult<ICreateMockSchemaResult>> ExecuteAsync(global::System.String apiId, global::StrawberryShake.Upload baseSchemaFile, global::System.String downstreamUrl, global::StrawberryShake.Upload extensionsSchemaFile, global::System.String name, global::System.Threading.CancellationToken cancellationToken = default);
-        global::System.IObservable<global::StrawberryShake.IOperationResult<ICreateMockSchemaResult>> Watch(global::System.String apiId, global::StrawberryShake.Upload baseSchemaFile, global::System.String downstreamUrl, global::StrawberryShake.Upload extensionsSchemaFile, global::System.String name, global::StrawberryShake.ExecutionStrategy? strategy = null);
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationDocumentGenerator
-    /// <summary>
-    /// Represents the operation service of the UpdateMockSchema GraphQL operation
-    /// <code>
-    /// mutation UpdateMockSchema(
-    ///   $mockSchemaId: ID!
-    ///   $baseSchemaFile: Upload
-    ///   $downstreamUrl: String
-    ///   $extensionsSchemaFile: Upload
-    ///   $name: String
-    /// ) {
-    ///   updateMockSchema(
-    ///     input: {
-    ///       id: $mockSchemaId
-    ///       baseSchemaFile: $baseSchemaFile
-    ///       downstreamUrl: $downstreamUrl
-    ///       extensionsSchemaFile: $extensionsSchemaFile
-    ///       name: $name
-    ///     }
-    ///   ) {
-    ///     __typename
-    ///     mockSchema {
-    ///       __typename
-    ///       id
-    ///       ...MockSchemaDetailPrompt
-    ///     }
-    ///     errors {
-    ///       __typename
-    ///       ...MockSchemaNotFoundError
-    ///       ...MockSchemaNonUniqueNameError
-    ///       ...UnauthorizedOperation
-    ///       ...ValidationError
-    ///       ...Error
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment MockSchemaNotFoundError on MockSchemaNotFoundError {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment Error on Error {
-    ///   message
-    /// }
-    /// 
-    /// fragment MockSchemaNonUniqueNameError on MockSchemaNonUniqueNameError {
-    ///   __typename
-    ///   message
-    ///   name
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment UnauthorizedOperation on UnauthorizedOperation {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment ValidationError on ValidationError {
-    ///   __typename
-    ///   message
-    ///   errors {
-    ///     __typename
-    ///     message
-    ///   }
-    ///   ...Error
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchemaMutationDocument : global::StrawberryShake.IDocument
-    {
-        private UpdateMockSchemaMutationDocument()
-        {
-        }
-
-        public static UpdateMockSchemaMutationDocument Instance { get; } = new UpdateMockSchemaMutationDocument();
-        public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Mutation;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => new global::System.Byte[0];
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("md5Hash", "c3b0b7b02fba7f01d4eb4c788fbfa898");
-
-        public override global::System.String ToString()
-        {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationServiceGenerator
-    /// <summary>
-    /// Represents the operation service of the UpdateMockSchema GraphQL operation
-    /// <code>
-    /// mutation UpdateMockSchema(
-    ///   $mockSchemaId: ID!
-    ///   $baseSchemaFile: Upload
-    ///   $downstreamUrl: String
-    ///   $extensionsSchemaFile: Upload
-    ///   $name: String
-    /// ) {
-    ///   updateMockSchema(
-    ///     input: {
-    ///       id: $mockSchemaId
-    ///       baseSchemaFile: $baseSchemaFile
-    ///       downstreamUrl: $downstreamUrl
-    ///       extensionsSchemaFile: $extensionsSchemaFile
-    ///       name: $name
-    ///     }
-    ///   ) {
-    ///     __typename
-    ///     mockSchema {
-    ///       __typename
-    ///       id
-    ///       ...MockSchemaDetailPrompt
-    ///     }
-    ///     errors {
-    ///       __typename
-    ///       ...MockSchemaNotFoundError
-    ///       ...MockSchemaNonUniqueNameError
-    ///       ...UnauthorizedOperation
-    ///       ...ValidationError
-    ///       ...Error
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment MockSchemaNotFoundError on MockSchemaNotFoundError {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment Error on Error {
-    ///   message
-    /// }
-    /// 
-    /// fragment MockSchemaNonUniqueNameError on MockSchemaNonUniqueNameError {
-    ///   __typename
-    ///   message
-    ///   name
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment UnauthorizedOperation on UnauthorizedOperation {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment ValidationError on ValidationError {
-    ///   __typename
-    ///   message
-    ///   errors {
-    ///     __typename
-    ///     message
-    ///   }
-    ///   ...Error
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchemaMutation : global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation
-    {
-        private readonly global::StrawberryShake.IOperationExecutor<IUpdateMockSchemaResult> _operationExecutor;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _iDFormatter;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _uploadFormatter;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _stringFormatter;
-        private readonly global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>> _configure = global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>>.Empty;
-        public UpdateMockSchemaMutation(global::StrawberryShake.IOperationExecutor<IUpdateMockSchemaResult> operationExecutor, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
-        {
-            _operationExecutor = operationExecutor ?? throw new global::System.ArgumentNullException(nameof(operationExecutor));
-            _iDFormatter = serializerResolver.GetInputValueFormatter("ID");
-            _uploadFormatter = serializerResolver.GetInputValueFormatter("Upload");
-            _stringFormatter = serializerResolver.GetInputValueFormatter("String");
-        }
-
-        private UpdateMockSchemaMutation(global::StrawberryShake.IOperationExecutor<IUpdateMockSchemaResult> operationExecutor, global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>> configure, global::StrawberryShake.Serialization.IInputValueFormatter uploadFormatter, global::StrawberryShake.Serialization.IInputValueFormatter @stringFormatter, global::StrawberryShake.Serialization.IInputValueFormatter iDFormatter)
-        {
-            _operationExecutor = operationExecutor;
-            _configure = configure;
-            _uploadFormatter = uploadFormatter;
-            _stringFormatter = @stringFormatter;
-            _iDFormatter = iDFormatter;
-        }
-
-        global::System.Type global::StrawberryShake.IOperationRequestFactory.ResultType => typeof(IUpdateMockSchemaResult);
-
-        public global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation With(global::System.Action<global::StrawberryShake.OperationRequest> configure)
-        {
-            return new global::ChilliCream.Nitro.Client.UpdateMockSchemaMutation(_operationExecutor, _configure.Add(configure), _uploadFormatter, _stringFormatter, _iDFormatter);
-        }
-
-        public global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation WithRequestUri(global::System.Uri requestUri)
-        {
-            return With(r => r.ContextData["StrawberryShake.Transport.Http.HttpConnection.RequestUri"] = requestUri);
-        }
-
-        public global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation WithHttpClient(global::System.Net.Http.HttpClient httpClient)
-        {
-            return With(r => r.ContextData["StrawberryShake.Transport.Http.HttpConnection.HttpClient"] = httpClient);
-        }
-
-        public async global::System.Threading.Tasks.Task<global::StrawberryShake.IOperationResult<IUpdateMockSchemaResult>> ExecuteAsync(global::System.String mockSchemaId, global::StrawberryShake.Upload? baseSchemaFile, global::System.String? downstreamUrl, global::StrawberryShake.Upload? extensionsSchemaFile, global::System.String? name, global::System.Threading.CancellationToken cancellationToken = default)
-        {
-            var request = CreateRequest(mockSchemaId, baseSchemaFile, downstreamUrl, extensionsSchemaFile, name);
-            foreach (var configure in _configure)
-            {
-                configure(request);
-            }
-
-            return await _operationExecutor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-
-        private void MapFilesFromArgumentBaseSchemaFile(global::System.String path, global::StrawberryShake.Upload? value, global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?> files)
-        {
-            files.Add(path, value is global::StrawberryShake.Upload u ? u : null);
-        }
-
-        private void MapFilesFromArgumentExtensionsSchemaFile(global::System.String path, global::StrawberryShake.Upload? value, global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?> files)
-        {
-            files.Add(path, value is global::StrawberryShake.Upload u ? u : null);
-        }
-
-        public global::System.IObservable<global::StrawberryShake.IOperationResult<IUpdateMockSchemaResult>> Watch(global::System.String mockSchemaId, global::StrawberryShake.Upload? baseSchemaFile, global::System.String? downstreamUrl, global::StrawberryShake.Upload? extensionsSchemaFile, global::System.String? name, global::StrawberryShake.ExecutionStrategy? strategy = null)
-        {
-            var request = CreateRequest(mockSchemaId, baseSchemaFile, downstreamUrl, extensionsSchemaFile, name);
-            return _operationExecutor.Watch(request, strategy);
-        }
-
-        private global::StrawberryShake.OperationRequest CreateRequest(global::System.String mockSchemaId, global::StrawberryShake.Upload? baseSchemaFile, global::System.String? downstreamUrl, global::StrawberryShake.Upload? extensionsSchemaFile, global::System.String? name)
-        {
-            var variables = new global::System.Collections.Generic.Dictionary<global::System.String, global::System.Object?>();
-            variables.Add("mockSchemaId", FormatMockSchemaId(mockSchemaId));
-            variables.Add("baseSchemaFile", FormatBaseSchemaFile(baseSchemaFile));
-            variables.Add("downstreamUrl", FormatDownstreamUrl(downstreamUrl));
-            variables.Add("extensionsSchemaFile", FormatExtensionsSchemaFile(extensionsSchemaFile));
-            variables.Add("name", FormatName(name));
-            var files = new global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?>();
-            MapFilesFromArgumentBaseSchemaFile("variables.baseSchemaFile", baseSchemaFile, files);
-            MapFilesFromArgumentExtensionsSchemaFile("variables.extensionsSchemaFile", extensionsSchemaFile, files);
-            return CreateRequest(variables, files);
-        }
-
-        private global::StrawberryShake.OperationRequest CreateRequest(global::System.Collections.Generic.IReadOnlyDictionary<global::System.String, global::System.Object?>? variables, global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?> files)
-        {
-            return new global::StrawberryShake.OperationRequest(id: UpdateMockSchemaMutationDocument.Instance.Hash.Value, name: "UpdateMockSchema", document: UpdateMockSchemaMutationDocument.Instance, strategy: global::StrawberryShake.RequestStrategy.PersistedOperation, files: files, variables: variables);
-        }
-
-        private global::System.Object? FormatMockSchemaId(global::System.String value)
-        {
-            if (value is null)
-            {
-                throw new global::System.ArgumentNullException(nameof(value));
-            }
-
-            return _iDFormatter.Format(value);
-        }
-
-        private global::System.Object? FormatBaseSchemaFile(global::StrawberryShake.Upload? value)
-        {
-            if (value is null)
-            {
-                return value;
-            }
-            else
-            {
-                return _uploadFormatter.Format(value);
-            }
-        }
-
-        private global::System.Object? FormatDownstreamUrl(global::System.String? value)
-        {
-            if (value is null)
-            {
-                return value;
-            }
-            else
-            {
-                return _stringFormatter.Format(value);
-            }
-        }
-
-        private global::System.Object? FormatExtensionsSchemaFile(global::StrawberryShake.Upload? value)
-        {
-            if (value is null)
-            {
-                return value;
-            }
-            else
-            {
-                return _uploadFormatter.Format(value);
-            }
-        }
-
-        private global::System.Object? FormatName(global::System.String? value)
-        {
-            if (value is null)
-            {
-                return value;
-            }
-            else
-            {
-                return _stringFormatter.Format(value);
-            }
-        }
-
-        global::StrawberryShake.OperationRequest global::StrawberryShake.IOperationRequestFactory.Create(global::System.Collections.Generic.IReadOnlyDictionary<global::System.String, global::System.Object?>? variables)
-        {
-            return CreateRequest(variables!, new global::System.Collections.Generic.Dictionary<global::System.String, global::StrawberryShake.Upload?>());
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationServiceInterfaceGenerator
-    /// <summary>
-    /// Represents the operation service of the UpdateMockSchema GraphQL operation
-    /// <code>
-    /// mutation UpdateMockSchema(
-    ///   $mockSchemaId: ID!
-    ///   $baseSchemaFile: Upload
-    ///   $downstreamUrl: String
-    ///   $extensionsSchemaFile: Upload
-    ///   $name: String
-    /// ) {
-    ///   updateMockSchema(
-    ///     input: {
-    ///       id: $mockSchemaId
-    ///       baseSchemaFile: $baseSchemaFile
-    ///       downstreamUrl: $downstreamUrl
-    ///       extensionsSchemaFile: $extensionsSchemaFile
-    ///       name: $name
-    ///     }
-    ///   ) {
-    ///     __typename
-    ///     mockSchema {
-    ///       __typename
-    ///       id
-    ///       ...MockSchemaDetailPrompt
-    ///     }
-    ///     errors {
-    ///       __typename
-    ///       ...MockSchemaNotFoundError
-    ///       ...MockSchemaNonUniqueNameError
-    ///       ...UnauthorizedOperation
-    ///       ...ValidationError
-    ///       ...Error
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment MockSchemaNotFoundError on MockSchemaNotFoundError {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment Error on Error {
-    ///   message
-    /// }
-    /// 
-    /// fragment MockSchemaNonUniqueNameError on MockSchemaNonUniqueNameError {
-    ///   __typename
-    ///   message
-    ///   name
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment UnauthorizedOperation on UnauthorizedOperation {
-    ///   __typename
-    ///   message
-    ///   ...Error
-    /// }
-    /// 
-    /// fragment ValidationError on ValidationError {
-    ///   __typename
-    ///   message
-    ///   errors {
-    ///     __typename
-    ///     message
-    ///   }
-    ///   ...Error
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IUpdateMockSchemaMutation : global::StrawberryShake.IOperationRequestFactory
-    {
-        global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation With(global::System.Action<global::StrawberryShake.OperationRequest> configure);
-        global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation WithRequestUri(global::System.Uri requestUri);
-        global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation WithHttpClient(global::System.Net.Http.HttpClient httpClient);
-        global::System.Threading.Tasks.Task<global::StrawberryShake.IOperationResult<IUpdateMockSchemaResult>> ExecuteAsync(global::System.String mockSchemaId, global::StrawberryShake.Upload? baseSchemaFile, global::System.String? downstreamUrl, global::StrawberryShake.Upload? extensionsSchemaFile, global::System.String? name, global::System.Threading.CancellationToken cancellationToken = default);
-        global::System.IObservable<global::StrawberryShake.IOperationResult<IUpdateMockSchemaResult>> Watch(global::System.String mockSchemaId, global::StrawberryShake.Upload? baseSchemaFile, global::System.String? downstreamUrl, global::StrawberryShake.Upload? extensionsSchemaFile, global::System.String? name, global::StrawberryShake.ExecutionStrategy? strategy = null);
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationDocumentGenerator
-    /// <summary>
-    /// Represents the operation service of the SelectMockSchemaPromptQuery GraphQL operation
-    /// <code>
-    /// query SelectMockSchemaPromptQuery($apiId: ID!, $after: String, $first: Int) {
-    ///   apiById(id: $apiId) {
-    ///     __typename
-    ///     mockSchemas(after: $after, first: $first) {
-    ///       __typename
-    ///       edges {
-    ///         __typename
-    ///         ...SelectMockCommand_MockEdge
-    ///       }
-    ///       pageInfo {
-    ///         __typename
-    ///         ...PageInfo
-    ///       }
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment SelectMockCommand_MockEdge on MockSchemasEdge {
-    ///   cursor
-    ///   node {
-    ///     __typename
-    ///     ...SelectMockCommand_Mock
-    ///   }
-    /// }
-    /// 
-    /// fragment SelectMockCommand_Mock on MockSchema {
-    ///   id
-    ///   name
-    ///   ...MockSchemaDetailPrompt
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment PageInfo on PageInfo {
-    ///   hasPreviousPage
-    ///   hasNextPage
-    ///   endCursor
-    ///   startCursor
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQueryQueryDocument : global::StrawberryShake.IDocument
-    {
-        private SelectMockSchemaPromptQueryQueryDocument()
-        {
-        }
-
-        public static SelectMockSchemaPromptQueryQueryDocument Instance { get; } = new SelectMockSchemaPromptQueryQueryDocument();
-        public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => new global::System.Byte[0];
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("md5Hash", "883246456d7f688b4b338bea544263c3");
-
-        public override global::System.String ToString()
-        {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationServiceGenerator
-    /// <summary>
-    /// Represents the operation service of the SelectMockSchemaPromptQuery GraphQL operation
-    /// <code>
-    /// query SelectMockSchemaPromptQuery($apiId: ID!, $after: String, $first: Int) {
-    ///   apiById(id: $apiId) {
-    ///     __typename
-    ///     mockSchemas(after: $after, first: $first) {
-    ///       __typename
-    ///       edges {
-    ///         __typename
-    ///         ...SelectMockCommand_MockEdge
-    ///       }
-    ///       pageInfo {
-    ///         __typename
-    ///         ...PageInfo
-    ///       }
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment SelectMockCommand_MockEdge on MockSchemasEdge {
-    ///   cursor
-    ///   node {
-    ///     __typename
-    ///     ...SelectMockCommand_Mock
-    ///   }
-    /// }
-    /// 
-    /// fragment SelectMockCommand_Mock on MockSchema {
-    ///   id
-    ///   name
-    ///   ...MockSchemaDetailPrompt
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment PageInfo on PageInfo {
-    ///   hasPreviousPage
-    ///   hasNextPage
-    ///   endCursor
-    ///   startCursor
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQueryQuery : global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery
-    {
-        private readonly global::StrawberryShake.IOperationExecutor<ISelectMockSchemaPromptQueryResult> _operationExecutor;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _iDFormatter;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _stringFormatter;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _intFormatter;
-        private readonly global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>> _configure = global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>>.Empty;
-        public SelectMockSchemaPromptQueryQuery(global::StrawberryShake.IOperationExecutor<ISelectMockSchemaPromptQueryResult> operationExecutor, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
-        {
-            _operationExecutor = operationExecutor ?? throw new global::System.ArgumentNullException(nameof(operationExecutor));
-            _iDFormatter = serializerResolver.GetInputValueFormatter("ID");
-            _stringFormatter = serializerResolver.GetInputValueFormatter("String");
-            _intFormatter = serializerResolver.GetInputValueFormatter("Int");
-        }
-
-        private SelectMockSchemaPromptQueryQuery(global::StrawberryShake.IOperationExecutor<ISelectMockSchemaPromptQueryResult> operationExecutor, global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>> configure, global::StrawberryShake.Serialization.IInputValueFormatter @stringFormatter, global::StrawberryShake.Serialization.IInputValueFormatter iDFormatter, global::StrawberryShake.Serialization.IInputValueFormatter @intFormatter)
-        {
-            _operationExecutor = operationExecutor;
-            _configure = configure;
-            _stringFormatter = @stringFormatter;
-            _iDFormatter = iDFormatter;
-            _intFormatter = @intFormatter;
-        }
-
-        global::System.Type global::StrawberryShake.IOperationRequestFactory.ResultType => typeof(ISelectMockSchemaPromptQueryResult);
-
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery With(global::System.Action<global::StrawberryShake.OperationRequest> configure)
-        {
-            return new global::ChilliCream.Nitro.Client.SelectMockSchemaPromptQueryQuery(_operationExecutor, _configure.Add(configure), _stringFormatter, _iDFormatter, _intFormatter);
-        }
-
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery WithRequestUri(global::System.Uri requestUri)
-        {
-            return With(r => r.ContextData["StrawberryShake.Transport.Http.HttpConnection.RequestUri"] = requestUri);
-        }
-
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery WithHttpClient(global::System.Net.Http.HttpClient httpClient)
-        {
-            return With(r => r.ContextData["StrawberryShake.Transport.Http.HttpConnection.HttpClient"] = httpClient);
-        }
-
-        public async global::System.Threading.Tasks.Task<global::StrawberryShake.IOperationResult<ISelectMockSchemaPromptQueryResult>> ExecuteAsync(global::System.String apiId, global::System.String? after, global::System.Int32? first, global::System.Threading.CancellationToken cancellationToken = default)
-        {
-            var request = CreateRequest(apiId, after, first);
-            foreach (var configure in _configure)
-            {
-                configure(request);
-            }
-
-            return await _operationExecutor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-
-        public global::System.IObservable<global::StrawberryShake.IOperationResult<ISelectMockSchemaPromptQueryResult>> Watch(global::System.String apiId, global::System.String? after, global::System.Int32? first, global::StrawberryShake.ExecutionStrategy? strategy = null)
-        {
-            var request = CreateRequest(apiId, after, first);
-            return _operationExecutor.Watch(request, strategy);
-        }
-
-        private global::StrawberryShake.OperationRequest CreateRequest(global::System.String apiId, global::System.String? after, global::System.Int32? first)
-        {
-            var variables = new global::System.Collections.Generic.Dictionary<global::System.String, global::System.Object?>();
-            variables.Add("apiId", FormatApiId(apiId));
-            variables.Add("after", FormatAfter(after));
-            variables.Add("first", FormatFirst(first));
-            return CreateRequest(variables);
-        }
-
-        private global::StrawberryShake.OperationRequest CreateRequest(global::System.Collections.Generic.IReadOnlyDictionary<global::System.String, global::System.Object?>? variables)
-        {
-            return new global::StrawberryShake.OperationRequest(id: SelectMockSchemaPromptQueryQueryDocument.Instance.Hash.Value, name: "SelectMockSchemaPromptQuery", document: SelectMockSchemaPromptQueryQueryDocument.Instance, strategy: global::StrawberryShake.RequestStrategy.PersistedOperation, variables: variables);
-        }
-
-        private global::System.Object? FormatApiId(global::System.String value)
-        {
-            if (value is null)
-            {
-                throw new global::System.ArgumentNullException(nameof(value));
-            }
-
-            return _iDFormatter.Format(value);
-        }
-
-        private global::System.Object? FormatAfter(global::System.String? value)
-        {
-            if (value is null)
-            {
-                return value;
-            }
-            else
-            {
-                return _stringFormatter.Format(value);
-            }
-        }
-
-        private global::System.Object? FormatFirst(global::System.Int32? value)
-        {
-            if (value is null)
-            {
-                return value;
-            }
-            else
-            {
-                return _intFormatter.Format(value);
-            }
-        }
-
-        global::StrawberryShake.OperationRequest global::StrawberryShake.IOperationRequestFactory.Create(global::System.Collections.Generic.IReadOnlyDictionary<global::System.String, global::System.Object?>? variables)
-        {
-            return CreateRequest(variables!);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationServiceInterfaceGenerator
-    /// <summary>
-    /// Represents the operation service of the SelectMockSchemaPromptQuery GraphQL operation
-    /// <code>
-    /// query SelectMockSchemaPromptQuery($apiId: ID!, $after: String, $first: Int) {
-    ///   apiById(id: $apiId) {
-    ///     __typename
-    ///     mockSchemas(after: $after, first: $first) {
-    ///       __typename
-    ///       edges {
-    ///         __typename
-    ///         ...SelectMockCommand_MockEdge
-    ///       }
-    ///       pageInfo {
-    ///         __typename
-    ///         ...PageInfo
-    ///       }
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment SelectMockCommand_MockEdge on MockSchemasEdge {
-    ///   cursor
-    ///   node {
-    ///     __typename
-    ///     ...SelectMockCommand_Mock
-    ///   }
-    /// }
-    /// 
-    /// fragment SelectMockCommand_Mock on MockSchema {
-    ///   id
-    ///   name
-    ///   ...MockSchemaDetailPrompt
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment PageInfo on PageInfo {
-    ///   hasPreviousPage
-    ///   hasNextPage
-    ///   endCursor
-    ///   startCursor
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface ISelectMockSchemaPromptQueryQuery : global::StrawberryShake.IOperationRequestFactory
-    {
-        global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery With(global::System.Action<global::StrawberryShake.OperationRequest> configure);
-        global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery WithRequestUri(global::System.Uri requestUri);
-        global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery WithHttpClient(global::System.Net.Http.HttpClient httpClient);
-        global::System.Threading.Tasks.Task<global::StrawberryShake.IOperationResult<ISelectMockSchemaPromptQueryResult>> ExecuteAsync(global::System.String apiId, global::System.String? after, global::System.Int32? first, global::System.Threading.CancellationToken cancellationToken = default);
-        global::System.IObservable<global::StrawberryShake.IOperationResult<ISelectMockSchemaPromptQueryResult>> Watch(global::System.String apiId, global::System.String? after, global::System.Int32? first, global::StrawberryShake.ExecutionStrategy? strategy = null);
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationDocumentGenerator
-    /// <summary>
-    /// Represents the operation service of the ListMockCommandQuery GraphQL operation
-    /// <code>
-    /// query ListMockCommandQuery($apiId: ID!, $after: String, $first: Int) {
-    ///   apiById(id: $apiId) {
-    ///     __typename
-    ///     mockSchemas(after: $after, first: $first) {
-    ///       __typename
-    ///       edges {
-    ///         __typename
-    ///         ...ListMockCommand_MockEdge
-    ///       }
-    ///       pageInfo {
-    ///         __typename
-    ///         ...PageInfo
-    ///       }
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment ListMockCommand_MockEdge on MockSchemasEdge {
-    ///   cursor
-    ///   node {
-    ///     __typename
-    ///     ...ListMockCommand_Mock
-    ///   }
-    /// }
-    /// 
-    /// fragment ListMockCommand_Mock on MockSchema {
-    ///   id
-    ///   name
-    ///   ...MockSchemaDetailPrompt
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment PageInfo on PageInfo {
-    ///   hasPreviousPage
-    ///   hasNextPage
-    ///   endCursor
-    ///   startCursor
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQueryQueryDocument : global::StrawberryShake.IDocument
-    {
-        private ListMockCommandQueryQueryDocument()
-        {
-        }
-
-        public static ListMockCommandQueryQueryDocument Instance { get; } = new ListMockCommandQueryQueryDocument();
-        public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => new global::System.Byte[0];
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("md5Hash", "c8f2d56d7e674b50d7af8bdc7722cf3b");
-
-        public override global::System.String ToString()
-        {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationServiceGenerator
-    /// <summary>
-    /// Represents the operation service of the ListMockCommandQuery GraphQL operation
-    /// <code>
-    /// query ListMockCommandQuery($apiId: ID!, $after: String, $first: Int) {
-    ///   apiById(id: $apiId) {
-    ///     __typename
-    ///     mockSchemas(after: $after, first: $first) {
-    ///       __typename
-    ///       edges {
-    ///         __typename
-    ///         ...ListMockCommand_MockEdge
-    ///       }
-    ///       pageInfo {
-    ///         __typename
-    ///         ...PageInfo
-    ///       }
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment ListMockCommand_MockEdge on MockSchemasEdge {
-    ///   cursor
-    ///   node {
-    ///     __typename
-    ///     ...ListMockCommand_Mock
-    ///   }
-    /// }
-    /// 
-    /// fragment ListMockCommand_Mock on MockSchema {
-    ///   id
-    ///   name
-    ///   ...MockSchemaDetailPrompt
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment PageInfo on PageInfo {
-    ///   hasPreviousPage
-    ///   hasNextPage
-    ///   endCursor
-    ///   startCursor
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQueryQuery : global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery
-    {
-        private readonly global::StrawberryShake.IOperationExecutor<IListMockCommandQueryResult> _operationExecutor;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _iDFormatter;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _stringFormatter;
-        private readonly global::StrawberryShake.Serialization.IInputValueFormatter _intFormatter;
-        private readonly global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>> _configure = global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>>.Empty;
-        public ListMockCommandQueryQuery(global::StrawberryShake.IOperationExecutor<IListMockCommandQueryResult> operationExecutor, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
-        {
-            _operationExecutor = operationExecutor ?? throw new global::System.ArgumentNullException(nameof(operationExecutor));
-            _iDFormatter = serializerResolver.GetInputValueFormatter("ID");
-            _stringFormatter = serializerResolver.GetInputValueFormatter("String");
-            _intFormatter = serializerResolver.GetInputValueFormatter("Int");
-        }
-
-        private ListMockCommandQueryQuery(global::StrawberryShake.IOperationExecutor<IListMockCommandQueryResult> operationExecutor, global::System.Collections.Immutable.ImmutableArray<global::System.Action<global::StrawberryShake.OperationRequest>> configure, global::StrawberryShake.Serialization.IInputValueFormatter @stringFormatter, global::StrawberryShake.Serialization.IInputValueFormatter iDFormatter, global::StrawberryShake.Serialization.IInputValueFormatter @intFormatter)
-        {
-            _operationExecutor = operationExecutor;
-            _configure = configure;
-            _stringFormatter = @stringFormatter;
-            _iDFormatter = iDFormatter;
-            _intFormatter = @intFormatter;
-        }
-
-        global::System.Type global::StrawberryShake.IOperationRequestFactory.ResultType => typeof(IListMockCommandQueryResult);
-
-        public global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery With(global::System.Action<global::StrawberryShake.OperationRequest> configure)
-        {
-            return new global::ChilliCream.Nitro.Client.ListMockCommandQueryQuery(_operationExecutor, _configure.Add(configure), _stringFormatter, _iDFormatter, _intFormatter);
-        }
-
-        public global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery WithRequestUri(global::System.Uri requestUri)
-        {
-            return With(r => r.ContextData["StrawberryShake.Transport.Http.HttpConnection.RequestUri"] = requestUri);
-        }
-
-        public global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery WithHttpClient(global::System.Net.Http.HttpClient httpClient)
-        {
-            return With(r => r.ContextData["StrawberryShake.Transport.Http.HttpConnection.HttpClient"] = httpClient);
-        }
-
-        public async global::System.Threading.Tasks.Task<global::StrawberryShake.IOperationResult<IListMockCommandQueryResult>> ExecuteAsync(global::System.String apiId, global::System.String? after, global::System.Int32? first, global::System.Threading.CancellationToken cancellationToken = default)
-        {
-            var request = CreateRequest(apiId, after, first);
-            foreach (var configure in _configure)
-            {
-                configure(request);
-            }
-
-            return await _operationExecutor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-
-        public global::System.IObservable<global::StrawberryShake.IOperationResult<IListMockCommandQueryResult>> Watch(global::System.String apiId, global::System.String? after, global::System.Int32? first, global::StrawberryShake.ExecutionStrategy? strategy = null)
-        {
-            var request = CreateRequest(apiId, after, first);
-            return _operationExecutor.Watch(request, strategy);
-        }
-
-        private global::StrawberryShake.OperationRequest CreateRequest(global::System.String apiId, global::System.String? after, global::System.Int32? first)
-        {
-            var variables = new global::System.Collections.Generic.Dictionary<global::System.String, global::System.Object?>();
-            variables.Add("apiId", FormatApiId(apiId));
-            variables.Add("after", FormatAfter(after));
-            variables.Add("first", FormatFirst(first));
-            return CreateRequest(variables);
-        }
-
-        private global::StrawberryShake.OperationRequest CreateRequest(global::System.Collections.Generic.IReadOnlyDictionary<global::System.String, global::System.Object?>? variables)
-        {
-            return new global::StrawberryShake.OperationRequest(id: ListMockCommandQueryQueryDocument.Instance.Hash.Value, name: "ListMockCommandQuery", document: ListMockCommandQueryQueryDocument.Instance, strategy: global::StrawberryShake.RequestStrategy.PersistedOperation, variables: variables);
-        }
-
-        private global::System.Object? FormatApiId(global::System.String value)
-        {
-            if (value is null)
-            {
-                throw new global::System.ArgumentNullException(nameof(value));
-            }
-
-            return _iDFormatter.Format(value);
-        }
-
-        private global::System.Object? FormatAfter(global::System.String? value)
-        {
-            if (value is null)
-            {
-                return value;
-            }
-            else
-            {
-                return _stringFormatter.Format(value);
-            }
-        }
-
-        private global::System.Object? FormatFirst(global::System.Int32? value)
-        {
-            if (value is null)
-            {
-                return value;
-            }
-            else
-            {
-                return _intFormatter.Format(value);
-            }
-        }
-
-        global::StrawberryShake.OperationRequest global::StrawberryShake.IOperationRequestFactory.Create(global::System.Collections.Generic.IReadOnlyDictionary<global::System.String, global::System.Object?>? variables)
-        {
-            return CreateRequest(variables!);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.OperationServiceInterfaceGenerator
-    /// <summary>
-    /// Represents the operation service of the ListMockCommandQuery GraphQL operation
-    /// <code>
-    /// query ListMockCommandQuery($apiId: ID!, $after: String, $first: Int) {
-    ///   apiById(id: $apiId) {
-    ///     __typename
-    ///     mockSchemas(after: $after, first: $first) {
-    ///       __typename
-    ///       edges {
-    ///         __typename
-    ///         ...ListMockCommand_MockEdge
-    ///       }
-    ///       pageInfo {
-    ///         __typename
-    ///         ...PageInfo
-    ///       }
-    ///     }
-    ///   }
-    /// }
-    /// 
-    /// fragment ListMockCommand_MockEdge on MockSchemasEdge {
-    ///   cursor
-    ///   node {
-    ///     __typename
-    ///     ...ListMockCommand_Mock
-    ///   }
-    /// }
-    /// 
-    /// fragment ListMockCommand_Mock on MockSchema {
-    ///   id
-    ///   name
-    ///   ...MockSchemaDetailPrompt
-    /// }
-    /// 
-    /// fragment MockSchemaDetailPrompt on MockSchema {
-    ///   id
-    ///   name
-    ///   createdAt
-    ///   createdBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   modifiedAt
-    ///   modifiedBy {
-    ///     __typename
-    ///     username
-    ///   }
-    ///   downstreamUrl
-    ///   url
-    /// }
-    /// 
-    /// fragment PageInfo on PageInfo {
-    ///   hasPreviousPage
-    ///   hasNextPage
-    ///   endCursor
-    ///   startCursor
-    /// }
-    /// </code>
-    /// </summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial interface IListMockCommandQueryQuery : global::StrawberryShake.IOperationRequestFactory
-    {
-        global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery With(global::System.Action<global::StrawberryShake.OperationRequest> configure);
-        global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery WithRequestUri(global::System.Uri requestUri);
-        global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery WithHttpClient(global::System.Net.Http.HttpClient httpClient);
-        global::System.Threading.Tasks.Task<global::StrawberryShake.IOperationResult<IListMockCommandQueryResult>> ExecuteAsync(global::System.String apiId, global::System.String? after, global::System.Int32? first, global::System.Threading.CancellationToken cancellationToken = default);
-        global::System.IObservable<global::StrawberryShake.IOperationResult<IListMockCommandQueryResult>> Watch(global::System.String apiId, global::System.String? after, global::System.Int32? first, global::StrawberryShake.ExecutionStrategy? strategy = null);
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.OperationDocumentGenerator
@@ -186003,11 +181390,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -186294,11 +181677,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -186591,11 +181970,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -186910,11 +182285,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -187203,11 +182574,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -187570,11 +182937,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -187865,11 +183228,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -188166,11 +183525,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -188469,11 +183824,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -188803,11 +184154,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -189626,11 +184973,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -190969,11 +186312,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -191356,11 +186695,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -191680,11 +187015,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -191876,11 +187207,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -192074,11 +187401,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -192336,11 +187659,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -192670,11 +187989,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -193011,11 +188326,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -193340,11 +188651,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -193699,11 +189006,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -193938,11 +189241,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -194194,11 +189493,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -194433,11 +189728,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -195164,11 +190455,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -196339,11 +191626,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -197212,11 +192495,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -198599,11 +193878,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -198870,11 +194145,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -199097,11 +194368,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -199383,11 +194650,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -199741,11 +195004,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -200097,11 +195356,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -200348,11 +195603,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -200626,11 +195877,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -200840,11 +196087,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -201137,11 +196380,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -201469,11 +196708,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -201793,11 +197028,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -202048,11 +197279,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -202361,11 +197588,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -202669,11 +197892,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -203003,11 +198222,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -203335,11 +198550,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -203604,11 +198815,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -203887,11 +199094,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -204198,11 +199401,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -205023,11 +200222,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -206342,11 +201537,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -206625,11 +201816,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -206879,11 +202066,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -207134,11 +202317,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -207447,11 +202626,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -207759,11 +202934,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -208070,11 +203241,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -208895,11 +204062,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -210212,11 +205375,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -210547,11 +205706,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -210890,11 +206045,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -211168,11 +206319,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -211397,11 +206544,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -211595,11 +206738,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -211856,11 +206995,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -212129,11 +207264,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -212402,11 +207533,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -213243,11 +208370,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -214601,11 +209724,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -214907,11 +210026,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -215679,11 +210794,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -216833,11 +211944,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -217112,11 +212219,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -217499,11 +212602,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -217894,11 +212993,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -218201,11 +213296,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -218645,11 +213736,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -219098,11 +214185,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -219509,11 +214592,7 @@ namespace ChilliCream.Nitro.Client
 
         public override global::System.String ToString()
         {
-#if NETCOREAPP3_1_OR_GREATER
-        return global::System.Text.Encoding.UTF8.GetString(Body);
-#else
-            return global::System.Text.Encoding.UTF8.GetString(Body.ToArray());
-#endif
+            return global::System.Text.Encoding.UTF8.GetString(Body);
         }
     }
 
@@ -219822,10 +214901,6 @@ namespace ChilliCream.Nitro.Client
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial class ApiClient : global::ChilliCream.Nitro.Client.IApiClient
     {
-        private readonly global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation _createMockSchema;
-        private readonly global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation _updateMockSchema;
-        private readonly global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery _selectMockSchemaPromptQuery;
-        private readonly global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery _listMockCommandQuery;
         private readonly global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryQuery _listClientPublishedVersionsCommandQuery;
         private readonly global::ChilliCream.Nitro.Client.IShowClientCommandQueryQuery _showClientCommandQuery;
         private readonly global::ChilliCream.Nitro.Client.IUnpublishClientMutation _unpublishClient;
@@ -219903,12 +214978,8 @@ namespace ChilliCream.Nitro.Client
         private readonly global::ChilliCream.Nitro.Client.IShowTraceCommandQueryQuery _showTraceCommandQuery;
         private readonly global::ChilliCream.Nitro.Client.IListTraceCommandQueryQuery _listTraceCommandQuery;
         private readonly global::ChilliCream.Nitro.Client.IListAttributeKeyCommandQueryQuery _listAttributeKeyCommandQuery;
-        public ApiClient(global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation createMockSchema, global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation updateMockSchema, global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery selectMockSchemaPromptQuery, global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery listMockCommandQuery, global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryQuery listClientPublishedVersionsCommandQuery, global::ChilliCream.Nitro.Client.IShowClientCommandQueryQuery showClientCommandQuery, global::ChilliCream.Nitro.Client.IUnpublishClientMutation unpublishClient, global::ChilliCream.Nitro.Client.IPageClientVersionDetailQueryQuery pageClientVersionDetailQuery, global::ChilliCream.Nitro.Client.ISelectClientPromptQueryQuery selectClientPromptQuery, global::ChilliCream.Nitro.Client.IUploadClientMutation uploadClient, global::ChilliCream.Nitro.Client.IValidateClientVersionMutation validateClientVersion, global::ChilliCream.Nitro.Client.IOnClientVersionValidationUpdatedSubscription onClientVersionValidationUpdated, global::ChilliCream.Nitro.Client.IDeleteClientByIdCommandMutationMutation deleteClientByIdCommandMutation, global::ChilliCream.Nitro.Client.IPublishClientVersionMutation publishClientVersion, global::ChilliCream.Nitro.Client.IOnClientVersionPublishUpdatedSubscription onClientVersionPublishUpdated, global::ChilliCream.Nitro.Client.IListClientCommandQueryQuery listClientCommandQuery, global::ChilliCream.Nitro.Client.ICreateClientCommandMutationMutation createClientCommandMutation, global::ChilliCream.Nitro.Client.IShowApiCommandQueryQuery showApiCommandQuery, global::ChilliCream.Nitro.Client.IDeleteApiCommandQueryQuery deleteApiCommandQuery, global::ChilliCream.Nitro.Client.IDeleteApiCommandMutationMutation deleteApiCommandMutation, global::ChilliCream.Nitro.Client.ISelectApiPromptQueryQuery selectApiPromptQuery, global::ChilliCream.Nitro.Client.IListApiCommandQueryQuery listApiCommandQuery, global::ChilliCream.Nitro.Client.ISetApiSettingsCommandMutationMutation setApiSettingsCommandMutation, global::ChilliCream.Nitro.Client.ICreateApiCommandMutationMutation createApiCommandMutation, global::ChilliCream.Nitro.Client.ICancelFusionConfigurationPublishMutation cancelFusionConfigurationPublish, global::ChilliCream.Nitro.Client.ICommitFusionConfigurationPublishMutation commitFusionConfigurationPublish, global::ChilliCream.Nitro.Client.IStartFusionConfigurationPublishMutation startFusionConfigurationPublish, global::ChilliCream.Nitro.Client.IValidateFusionConfigurationMutation validateFusionConfiguration, global::ChilliCream.Nitro.Client.IOnFusionConfigurationValidationUpdatedSubscription onFusionConfigurationValidationUpdated, global::ChilliCream.Nitro.Client.IBeginFusionConfigurationPublishMutation beginFusionConfigurationPublish, global::ChilliCream.Nitro.Client.IOnFusionConfigurationPublishingTaskChangedSubscription onFusionConfigurationPublishingTaskChanged, global::ChilliCream.Nitro.Client.IUploadFusionSubgraphMutation uploadFusionSubgraph, global::ChilliCream.Nitro.Client.IFusionStageCompositionSettingsQuery fusionStageCompositionSettings, global::ChilliCream.Nitro.Client.IValidateFusionConfigurationPublishMutation validateFusionConfigurationPublish, global::ChilliCream.Nitro.Client.IForceDeleteStageByApiIdCommandMutationMutation forceDeleteStageByApiIdCommandMutation, global::ChilliCream.Nitro.Client.IUpdateStagesMutation updateStages, global::ChilliCream.Nitro.Client.IListStagesQueryQuery listStagesQuery, global::ChilliCream.Nitro.Client.IListEnvironmentCommandQueryQuery listEnvironmentCommandQuery, global::ChilliCream.Nitro.Client.IShowEnvironmentCommandQueryQuery showEnvironmentCommandQuery, global::ChilliCream.Nitro.Client.ICreateEnvironmentCommandMutationMutation createEnvironmentCommandMutation, global::ChilliCream.Nitro.Client.IListApiKeyCommandQueryQuery listApiKeyCommandQuery, global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutationMutation createApiKeyCommandMutation, global::ChilliCream.Nitro.Client.IDeleteApiKeyCommandMutationMutation deleteApiKeyCommandMutation, global::ChilliCream.Nitro.Client.ISelectMcpFeatureCollectionPromptQueryQuery selectMcpFeatureCollectionPromptQuery, global::ChilliCream.Nitro.Client.IUploadMcpFeatureCollectionCommandMutationMutation uploadMcpFeatureCollectionCommandMutation, global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandMutationMutation validateMcpFeatureCollectionCommandMutation, global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandSubscriptionSubscription validateMcpFeatureCollectionCommandSubscription, global::ChilliCream.Nitro.Client.IDeleteMcpFeatureCollectionByIdCommandMutationMutation deleteMcpFeatureCollectionByIdCommandMutation, global::ChilliCream.Nitro.Client.ICreateMcpFeatureCollectionCommandMutationMutation createMcpFeatureCollectionCommandMutation, global::ChilliCream.Nitro.Client.IListMcpFeatureCollectionCommandQueryQuery listMcpFeatureCollectionCommandQuery, global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandMutationMutation publishMcpFeatureCollectionCommandMutation, global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandSubscriptionSubscription publishMcpFeatureCollectionCommandSubscription, global::ChilliCream.Nitro.Client.IListPersonalAccessTokenCommandQueryQuery listPersonalAccessTokenCommandQuery, global::ChilliCream.Nitro.Client.ICreatePersonalAccessTokenCommandMutationMutation createPersonalAccessTokenCommandMutation, global::ChilliCream.Nitro.Client.IRevokePersonalAccessTokenCommandMutationMutation revokePersonalAccessTokenCommandMutation, global::ChilliCream.Nitro.Client.ISelectOpenApiCollectionPromptQueryQuery selectOpenApiCollectionPromptQuery, global::ChilliCream.Nitro.Client.IUploadOpenApiCollectionCommandMutationMutation uploadOpenApiCollectionCommandMutation, global::ChilliCream.Nitro.Client.IListOpenApiCollectionCommandQueryQuery listOpenApiCollectionCommandQuery, global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandMutationMutation publishOpenApiCollectionCommandMutation, global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandSubscriptionSubscription publishOpenApiCollectionCommandSubscription, global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandMutationMutation validateOpenApiCollectionCommandMutation, global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandSubscriptionSubscription validateOpenApiCollectionCommandSubscription, global::ChilliCream.Nitro.Client.ICreateOpenApiCollectionCommandMutationMutation createOpenApiCollectionCommandMutation, global::ChilliCream.Nitro.Client.IDeleteOpenApiCollectionByIdCommandMutationMutation deleteOpenApiCollectionByIdCommandMutation, global::ChilliCream.Nitro.Client.IShowWorkspaceCommandQueryQuery showWorkspaceCommandQuery, global::ChilliCream.Nitro.Client.ICreateWorkspaceCommandMutationMutation createWorkspaceCommandMutation, global::ChilliCream.Nitro.Client.IListWorkspaceCommandQueryQuery listWorkspaceCommandQuery, global::ChilliCream.Nitro.Client.ISetDefaultWorkspaceCommand_SelectWorkspace_QueryQuery setDefaultWorkspaceCommand_SelectWorkspace_Query, global::ChilliCream.Nitro.Client.IPublishSchemaVersionMutation publishSchemaVersion, global::ChilliCream.Nitro.Client.IOnSchemaVersionPublishUpdatedSubscription onSchemaVersionPublishUpdated, global::ChilliCream.Nitro.Client.IUploadSchemaMutation uploadSchema, global::ChilliCream.Nitro.Client.IValidateSchemaVersionMutation validateSchemaVersion, global::ChilliCream.Nitro.Client.IOnSchemaVersionValidationUpdatedSubscription onSchemaVersionValidationUpdated, global::ChilliCream.Nitro.Client.IShowServiceCommandQueryQuery showServiceCommandQuery, global::ChilliCream.Nitro.Client.IListLogCommandQueryQuery listLogCommandQuery, global::ChilliCream.Nitro.Client.IListAttributeValueCommandQueryQuery listAttributeValueCommandQuery, global::ChilliCream.Nitro.Client.IShowLogCommandQueryQuery showLogCommandQuery, global::ChilliCream.Nitro.Client.IListServiceCommandQueryQuery listServiceCommandQuery, global::ChilliCream.Nitro.Client.IShowTraceCommandQueryQuery showTraceCommandQuery, global::ChilliCream.Nitro.Client.IListTraceCommandQueryQuery listTraceCommandQuery, global::ChilliCream.Nitro.Client.IListAttributeKeyCommandQueryQuery listAttributeKeyCommandQuery)
+        public ApiClient(global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryQuery listClientPublishedVersionsCommandQuery, global::ChilliCream.Nitro.Client.IShowClientCommandQueryQuery showClientCommandQuery, global::ChilliCream.Nitro.Client.IUnpublishClientMutation unpublishClient, global::ChilliCream.Nitro.Client.IPageClientVersionDetailQueryQuery pageClientVersionDetailQuery, global::ChilliCream.Nitro.Client.ISelectClientPromptQueryQuery selectClientPromptQuery, global::ChilliCream.Nitro.Client.IUploadClientMutation uploadClient, global::ChilliCream.Nitro.Client.IValidateClientVersionMutation validateClientVersion, global::ChilliCream.Nitro.Client.IOnClientVersionValidationUpdatedSubscription onClientVersionValidationUpdated, global::ChilliCream.Nitro.Client.IDeleteClientByIdCommandMutationMutation deleteClientByIdCommandMutation, global::ChilliCream.Nitro.Client.IPublishClientVersionMutation publishClientVersion, global::ChilliCream.Nitro.Client.IOnClientVersionPublishUpdatedSubscription onClientVersionPublishUpdated, global::ChilliCream.Nitro.Client.IListClientCommandQueryQuery listClientCommandQuery, global::ChilliCream.Nitro.Client.ICreateClientCommandMutationMutation createClientCommandMutation, global::ChilliCream.Nitro.Client.IShowApiCommandQueryQuery showApiCommandQuery, global::ChilliCream.Nitro.Client.IDeleteApiCommandQueryQuery deleteApiCommandQuery, global::ChilliCream.Nitro.Client.IDeleteApiCommandMutationMutation deleteApiCommandMutation, global::ChilliCream.Nitro.Client.ISelectApiPromptQueryQuery selectApiPromptQuery, global::ChilliCream.Nitro.Client.IListApiCommandQueryQuery listApiCommandQuery, global::ChilliCream.Nitro.Client.ISetApiSettingsCommandMutationMutation setApiSettingsCommandMutation, global::ChilliCream.Nitro.Client.ICreateApiCommandMutationMutation createApiCommandMutation, global::ChilliCream.Nitro.Client.ICancelFusionConfigurationPublishMutation cancelFusionConfigurationPublish, global::ChilliCream.Nitro.Client.ICommitFusionConfigurationPublishMutation commitFusionConfigurationPublish, global::ChilliCream.Nitro.Client.IStartFusionConfigurationPublishMutation startFusionConfigurationPublish, global::ChilliCream.Nitro.Client.IValidateFusionConfigurationMutation validateFusionConfiguration, global::ChilliCream.Nitro.Client.IOnFusionConfigurationValidationUpdatedSubscription onFusionConfigurationValidationUpdated, global::ChilliCream.Nitro.Client.IBeginFusionConfigurationPublishMutation beginFusionConfigurationPublish, global::ChilliCream.Nitro.Client.IOnFusionConfigurationPublishingTaskChangedSubscription onFusionConfigurationPublishingTaskChanged, global::ChilliCream.Nitro.Client.IUploadFusionSubgraphMutation uploadFusionSubgraph, global::ChilliCream.Nitro.Client.IFusionStageCompositionSettingsQuery fusionStageCompositionSettings, global::ChilliCream.Nitro.Client.IValidateFusionConfigurationPublishMutation validateFusionConfigurationPublish, global::ChilliCream.Nitro.Client.IForceDeleteStageByApiIdCommandMutationMutation forceDeleteStageByApiIdCommandMutation, global::ChilliCream.Nitro.Client.IUpdateStagesMutation updateStages, global::ChilliCream.Nitro.Client.IListStagesQueryQuery listStagesQuery, global::ChilliCream.Nitro.Client.IListEnvironmentCommandQueryQuery listEnvironmentCommandQuery, global::ChilliCream.Nitro.Client.IShowEnvironmentCommandQueryQuery showEnvironmentCommandQuery, global::ChilliCream.Nitro.Client.ICreateEnvironmentCommandMutationMutation createEnvironmentCommandMutation, global::ChilliCream.Nitro.Client.IListApiKeyCommandQueryQuery listApiKeyCommandQuery, global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutationMutation createApiKeyCommandMutation, global::ChilliCream.Nitro.Client.IDeleteApiKeyCommandMutationMutation deleteApiKeyCommandMutation, global::ChilliCream.Nitro.Client.ISelectMcpFeatureCollectionPromptQueryQuery selectMcpFeatureCollectionPromptQuery, global::ChilliCream.Nitro.Client.IUploadMcpFeatureCollectionCommandMutationMutation uploadMcpFeatureCollectionCommandMutation, global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandMutationMutation validateMcpFeatureCollectionCommandMutation, global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandSubscriptionSubscription validateMcpFeatureCollectionCommandSubscription, global::ChilliCream.Nitro.Client.IDeleteMcpFeatureCollectionByIdCommandMutationMutation deleteMcpFeatureCollectionByIdCommandMutation, global::ChilliCream.Nitro.Client.ICreateMcpFeatureCollectionCommandMutationMutation createMcpFeatureCollectionCommandMutation, global::ChilliCream.Nitro.Client.IListMcpFeatureCollectionCommandQueryQuery listMcpFeatureCollectionCommandQuery, global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandMutationMutation publishMcpFeatureCollectionCommandMutation, global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandSubscriptionSubscription publishMcpFeatureCollectionCommandSubscription, global::ChilliCream.Nitro.Client.IListPersonalAccessTokenCommandQueryQuery listPersonalAccessTokenCommandQuery, global::ChilliCream.Nitro.Client.ICreatePersonalAccessTokenCommandMutationMutation createPersonalAccessTokenCommandMutation, global::ChilliCream.Nitro.Client.IRevokePersonalAccessTokenCommandMutationMutation revokePersonalAccessTokenCommandMutation, global::ChilliCream.Nitro.Client.ISelectOpenApiCollectionPromptQueryQuery selectOpenApiCollectionPromptQuery, global::ChilliCream.Nitro.Client.IUploadOpenApiCollectionCommandMutationMutation uploadOpenApiCollectionCommandMutation, global::ChilliCream.Nitro.Client.IListOpenApiCollectionCommandQueryQuery listOpenApiCollectionCommandQuery, global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandMutationMutation publishOpenApiCollectionCommandMutation, global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandSubscriptionSubscription publishOpenApiCollectionCommandSubscription, global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandMutationMutation validateOpenApiCollectionCommandMutation, global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandSubscriptionSubscription validateOpenApiCollectionCommandSubscription, global::ChilliCream.Nitro.Client.ICreateOpenApiCollectionCommandMutationMutation createOpenApiCollectionCommandMutation, global::ChilliCream.Nitro.Client.IDeleteOpenApiCollectionByIdCommandMutationMutation deleteOpenApiCollectionByIdCommandMutation, global::ChilliCream.Nitro.Client.IShowWorkspaceCommandQueryQuery showWorkspaceCommandQuery, global::ChilliCream.Nitro.Client.ICreateWorkspaceCommandMutationMutation createWorkspaceCommandMutation, global::ChilliCream.Nitro.Client.IListWorkspaceCommandQueryQuery listWorkspaceCommandQuery, global::ChilliCream.Nitro.Client.ISetDefaultWorkspaceCommand_SelectWorkspace_QueryQuery setDefaultWorkspaceCommand_SelectWorkspace_Query, global::ChilliCream.Nitro.Client.IPublishSchemaVersionMutation publishSchemaVersion, global::ChilliCream.Nitro.Client.IOnSchemaVersionPublishUpdatedSubscription onSchemaVersionPublishUpdated, global::ChilliCream.Nitro.Client.IUploadSchemaMutation uploadSchema, global::ChilliCream.Nitro.Client.IValidateSchemaVersionMutation validateSchemaVersion, global::ChilliCream.Nitro.Client.IOnSchemaVersionValidationUpdatedSubscription onSchemaVersionValidationUpdated, global::ChilliCream.Nitro.Client.IShowServiceCommandQueryQuery showServiceCommandQuery, global::ChilliCream.Nitro.Client.IListLogCommandQueryQuery listLogCommandQuery, global::ChilliCream.Nitro.Client.IListAttributeValueCommandQueryQuery listAttributeValueCommandQuery, global::ChilliCream.Nitro.Client.IShowLogCommandQueryQuery showLogCommandQuery, global::ChilliCream.Nitro.Client.IListServiceCommandQueryQuery listServiceCommandQuery, global::ChilliCream.Nitro.Client.IShowTraceCommandQueryQuery showTraceCommandQuery, global::ChilliCream.Nitro.Client.IListTraceCommandQueryQuery listTraceCommandQuery, global::ChilliCream.Nitro.Client.IListAttributeKeyCommandQueryQuery listAttributeKeyCommandQuery)
         {
-            _createMockSchema = createMockSchema ?? throw new global::System.ArgumentNullException(nameof(createMockSchema));
-            _updateMockSchema = updateMockSchema ?? throw new global::System.ArgumentNullException(nameof(updateMockSchema));
-            _selectMockSchemaPromptQuery = selectMockSchemaPromptQuery ?? throw new global::System.ArgumentNullException(nameof(selectMockSchemaPromptQuery));
-            _listMockCommandQuery = listMockCommandQuery ?? throw new global::System.ArgumentNullException(nameof(listMockCommandQuery));
             _listClientPublishedVersionsCommandQuery = listClientPublishedVersionsCommandQuery ?? throw new global::System.ArgumentNullException(nameof(listClientPublishedVersionsCommandQuery));
             _showClientCommandQuery = showClientCommandQuery ?? throw new global::System.ArgumentNullException(nameof(showClientCommandQuery));
             _unpublishClient = unpublishClient ?? throw new global::System.ArgumentNullException(nameof(unpublishClient));
@@ -219989,10 +215060,6 @@ namespace ChilliCream.Nitro.Client
         }
 
         public static global::System.String ClientName => "ApiClient";
-        public global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation CreateMockSchema => _createMockSchema;
-        public global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation UpdateMockSchema => _updateMockSchema;
-        public global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery SelectMockSchemaPromptQuery => _selectMockSchemaPromptQuery;
-        public global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery ListMockCommandQuery => _listMockCommandQuery;
         public global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryQuery ListClientPublishedVersionsCommandQuery => _listClientPublishedVersionsCommandQuery;
         public global::ChilliCream.Nitro.Client.IShowClientCommandQueryQuery ShowClientCommandQuery => _showClientCommandQuery;
         public global::ChilliCream.Nitro.Client.IUnpublishClientMutation UnpublishClient => _unpublishClient;
@@ -220079,14 +215146,6 @@ namespace ChilliCream.Nitro.Client
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial interface IApiClient
     {
-        global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation CreateMockSchema { get; }
-
-        global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation UpdateMockSchema { get; }
-
-        global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery SelectMockSchemaPromptQuery { get; }
-
-        global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery ListMockCommandQuery { get; }
-
         global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryQuery ListClientPublishedVersionsCommandQuery { get; }
 
         global::ChilliCream.Nitro.Client.IShowClientCommandQueryQuery ShowClientCommandQuery { get; }
@@ -220245,726 +215304,6 @@ namespace ChilliCream.Nitro.Client
 
 namespace ChilliCream.Nitro.Client.State
 {
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultDataFactoryGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchemaResultFactory : global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.CreateMockSchemaResult>
-    {
-        public CreateMockSchemaResultFactory()
-        {
-        }
-
-        global::System.Type global::StrawberryShake.IOperationResultDataFactory.ResultType => typeof(global::ChilliCream.Nitro.Client.ICreateMockSchemaResult);
-
-        public CreateMockSchemaResult Create(global::StrawberryShake.IOperationResultDataInfo dataInfo, global::StrawberryShake.IEntityStoreSnapshot? snapshot = null)
-        {
-            if (dataInfo is CreateMockSchemaResultInfo info)
-            {
-                return new CreateMockSchemaResult(MapNonNullableICreateMockSchema_CreateMockSchema(info.CreateMockSchema));
-            }
-
-            throw new global::System.ArgumentException("CreateMockSchemaResultInfo expected.");
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema MapNonNullableICreateMockSchema_CreateMockSchema(global::ChilliCream.Nitro.Client.State.CreateMockSchemaPayloadData data)
-        {
-            ICreateMockSchema_CreateMockSchema returnValue = default !;
-            if (data.__typename.Equals("CreateMockSchemaPayload", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_CreateMockSchemaPayload(MapICreateMockSchema_CreateMockSchema_MockSchema(data.MockSchema), MapICreateMockSchema_CreateMockSchema_ErrorsNonNullableArray(data.Errors));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema? MapICreateMockSchema_CreateMockSchema_MockSchema(global::ChilliCream.Nitro.Client.State.MockSchemaData? data)
-        {
-            if (data is null)
-            {
-                return null;
-            }
-
-            ICreateMockSchema_CreateMockSchema_MockSchema returnValue = default !;
-            if (data.__typename.Equals("MockSchema", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_MockSchema(data.Id ?? throw new global::System.ArgumentNullException(), data.Name ?? throw new global::System.ArgumentNullException(), data.CreatedAt ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(data.CreatedBy ?? throw new global::System.ArgumentNullException()), data.ModifiedAt ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(data.ModifiedBy ?? throw new global::System.ArgumentNullException()), data.DownstreamUrl ?? throw new global::System.ArgumentNullException(), data.Url ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::ChilliCream.Nitro.Client.State.UserInfoData data)
-        {
-            ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy returnValue = default !;
-            if (data.__typename.Equals("UserInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo(data.Username ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::ChilliCream.Nitro.Client.State.UserInfoData data)
-        {
-            ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy returnValue = default !;
-            if (data.__typename.Equals("UserInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo(data.Username ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors>? MapICreateMockSchema_CreateMockSchema_ErrorsNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ICreateMockSchemaErrorData>? list)
-        {
-            if (list is null)
-            {
-                return null;
-            }
-
-            var createMockSchemaErrors = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors>();
-            foreach (global::ChilliCream.Nitro.Client.State.ICreateMockSchemaErrorData child in list)
-            {
-                createMockSchemaErrors.Add(MapNonNullableICreateMockSchema_CreateMockSchema_Errors(child));
-            }
-
-            return createMockSchemaErrors;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors MapNonNullableICreateMockSchema_CreateMockSchema_Errors(global::ChilliCream.Nitro.Client.State.ICreateMockSchemaErrorData data)
-        {
-            ICreateMockSchema_CreateMockSchema_Errors? returnValue;
-            if (data is global::ChilliCream.Nitro.Client.State.ApiNotFoundErrorData apiNotFoundError)
-            {
-                returnValue = new global::ChilliCream.Nitro.Client.CreateMockSchema_CreateMockSchema_Errors_ApiNotFoundError(apiNotFoundError.__typename ?? throw new global::System.ArgumentNullException(), apiNotFoundError.Message ?? throw new global::System.ArgumentNullException(), apiNotFoundError.ApiId ?? throw new global::System.ArgumentNullException());
-            }
-            else if (data is global::ChilliCream.Nitro.Client.State.MockSchemaNonUniqueNameErrorData mockSchemaNonUniqueNameError)
-            {
-                returnValue = new global::ChilliCream.Nitro.Client.CreateMockSchema_CreateMockSchema_Errors_MockSchemaNonUniqueNameError(mockSchemaNonUniqueNameError.__typename ?? throw new global::System.ArgumentNullException(), mockSchemaNonUniqueNameError.Message ?? throw new global::System.ArgumentNullException(), mockSchemaNonUniqueNameError.Name ?? throw new global::System.ArgumentNullException());
-            }
-            else if (data is global::ChilliCream.Nitro.Client.State.UnauthorizedOperationData unauthorizedOperation)
-            {
-                returnValue = new global::ChilliCream.Nitro.Client.CreateMockSchema_CreateMockSchema_Errors_UnauthorizedOperation(unauthorizedOperation.__typename ?? throw new global::System.ArgumentNullException(), unauthorizedOperation.Message ?? throw new global::System.ArgumentNullException());
-            }
-            else if (data is global::ChilliCream.Nitro.Client.State.ValidationErrorData validationError)
-            {
-                returnValue = new global::ChilliCream.Nitro.Client.CreateMockSchema_CreateMockSchema_Errors_ValidationError(validationError.__typename ?? throw new global::System.ArgumentNullException(), validationError.Message ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(validationError.Errors));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> MapNonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? list)
-        {
-            if (list is null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors>();
-            foreach (global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData child in list)
-            {
-                validationErrorPropertys.Add(MapNonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(child));
-            }
-
-            return validationErrorPropertys;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors MapNonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData data)
-        {
-            ICreateMockSchema_CreateMockSchema_Errors_Errors returnValue = default !;
-            if (data.__typename.Equals("ValidationErrorProperty", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty(data.Message ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        global::System.Object global::StrawberryShake.IOperationResultDataFactory.Create(global::StrawberryShake.IOperationResultDataInfo dataInfo, global::StrawberryShake.IEntityStoreSnapshot? snapshot)
-        {
-            return Create(dataInfo, snapshot);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInfoGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchemaResultInfo : global::StrawberryShake.IOperationResultDataInfo
-    {
-        public CreateMockSchemaResultInfo(global::ChilliCream.Nitro.Client.State.CreateMockSchemaPayloadData createMockSchema)
-        {
-            CreateMockSchema = createMockSchema;
-        }
-
-        public global::ChilliCream.Nitro.Client.State.CreateMockSchemaPayloadData CreateMockSchema { get; }
-        public global::System.Collections.Generic.IReadOnlyCollection<global::StrawberryShake.EntityId> EntityIds => global::System.Array.Empty<global::StrawberryShake.EntityId>();
-        public global::System.UInt64 Version => 0;
-
-        public global::StrawberryShake.IOperationResultDataInfo WithVersion(global::System.UInt64 version)
-        {
-            return new CreateMockSchemaResultInfo(CreateMockSchema);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultDataFactoryGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchemaResultFactory : global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.UpdateMockSchemaResult>
-    {
-        public UpdateMockSchemaResultFactory()
-        {
-        }
-
-        global::System.Type global::StrawberryShake.IOperationResultDataFactory.ResultType => typeof(global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult);
-
-        public UpdateMockSchemaResult Create(global::StrawberryShake.IOperationResultDataInfo dataInfo, global::StrawberryShake.IEntityStoreSnapshot? snapshot = null)
-        {
-            if (dataInfo is UpdateMockSchemaResultInfo info)
-            {
-                return new UpdateMockSchemaResult(MapNonNullableIUpdateMockSchema_UpdateMockSchema(info.UpdateMockSchema));
-            }
-
-            throw new global::System.ArgumentException("UpdateMockSchemaResultInfo expected.");
-        }
-
-        private global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema MapNonNullableIUpdateMockSchema_UpdateMockSchema(global::ChilliCream.Nitro.Client.State.UpdateMockSchemaPayloadData data)
-        {
-            IUpdateMockSchema_UpdateMockSchema returnValue = default !;
-            if (data.__typename.Equals("UpdateMockSchemaPayload", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new UpdateMockSchema_UpdateMockSchema_UpdateMockSchemaPayload(MapIUpdateMockSchema_UpdateMockSchema_MockSchema(data.MockSchema), MapIUpdateMockSchema_UpdateMockSchema_ErrorsNonNullableArray(data.Errors));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_MockSchema? MapIUpdateMockSchema_UpdateMockSchema_MockSchema(global::ChilliCream.Nitro.Client.State.MockSchemaData? data)
-        {
-            if (data is null)
-            {
-                return null;
-            }
-
-            IUpdateMockSchema_UpdateMockSchema_MockSchema returnValue = default !;
-            if (data.__typename.Equals("MockSchema", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new UpdateMockSchema_UpdateMockSchema_MockSchema_MockSchema(data.Id ?? throw new global::System.ArgumentNullException(), data.Name ?? throw new global::System.ArgumentNullException(), data.CreatedAt ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(data.CreatedBy ?? throw new global::System.ArgumentNullException()), data.ModifiedAt ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(data.ModifiedBy ?? throw new global::System.ArgumentNullException()), data.DownstreamUrl ?? throw new global::System.ArgumentNullException(), data.Url ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::ChilliCream.Nitro.Client.State.UserInfoData data)
-        {
-            ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy returnValue = default !;
-            if (data.__typename.Equals("UserInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo(data.Username ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::ChilliCream.Nitro.Client.State.UserInfoData data)
-        {
-            ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy returnValue = default !;
-            if (data.__typename.Equals("UserInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo(data.Username ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_Errors>? MapIUpdateMockSchema_UpdateMockSchema_ErrorsNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.IUpdateMockSchemaErrorData>? list)
-        {
-            if (list is null)
-            {
-                return null;
-            }
-
-            var updateMockSchemaErrors = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_Errors>();
-            foreach (global::ChilliCream.Nitro.Client.State.IUpdateMockSchemaErrorData child in list)
-            {
-                updateMockSchemaErrors.Add(MapNonNullableIUpdateMockSchema_UpdateMockSchema_Errors(child));
-            }
-
-            return updateMockSchemaErrors;
-        }
-
-        private global::ChilliCream.Nitro.Client.IUpdateMockSchema_UpdateMockSchema_Errors MapNonNullableIUpdateMockSchema_UpdateMockSchema_Errors(global::ChilliCream.Nitro.Client.State.IUpdateMockSchemaErrorData data)
-        {
-            IUpdateMockSchema_UpdateMockSchema_Errors? returnValue;
-            if (data is global::ChilliCream.Nitro.Client.State.MockSchemaNonUniqueNameErrorData mockSchemaNonUniqueNameError)
-            {
-                returnValue = new global::ChilliCream.Nitro.Client.UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNonUniqueNameError(mockSchemaNonUniqueNameError.__typename ?? throw new global::System.ArgumentNullException(), mockSchemaNonUniqueNameError.Message ?? throw new global::System.ArgumentNullException(), mockSchemaNonUniqueNameError.Name ?? throw new global::System.ArgumentNullException());
-            }
-            else if (data is global::ChilliCream.Nitro.Client.State.MockSchemaNotFoundErrorData mockSchemaNotFoundError)
-            {
-                returnValue = new global::ChilliCream.Nitro.Client.UpdateMockSchema_UpdateMockSchema_Errors_MockSchemaNotFoundError(mockSchemaNotFoundError.__typename ?? throw new global::System.ArgumentNullException(), mockSchemaNotFoundError.Message ?? throw new global::System.ArgumentNullException());
-            }
-            else if (data is global::ChilliCream.Nitro.Client.State.UnauthorizedOperationData unauthorizedOperation)
-            {
-                returnValue = new global::ChilliCream.Nitro.Client.UpdateMockSchema_UpdateMockSchema_Errors_UnauthorizedOperation(unauthorizedOperation.__typename ?? throw new global::System.ArgumentNullException(), unauthorizedOperation.Message ?? throw new global::System.ArgumentNullException());
-            }
-            else if (data is global::ChilliCream.Nitro.Client.State.ValidationErrorData validationError)
-            {
-                returnValue = new global::ChilliCream.Nitro.Client.UpdateMockSchema_UpdateMockSchema_Errors_ValidationError(validationError.__typename ?? throw new global::System.ArgumentNullException(), validationError.Message ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(validationError.Errors));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> MapNonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? list)
-        {
-            if (list is null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors>();
-            foreach (global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData child in list)
-            {
-                validationErrorPropertys.Add(MapNonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(child));
-            }
-
-            return validationErrorPropertys;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors MapNonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData data)
-        {
-            ICreateMockSchema_CreateMockSchema_Errors_Errors returnValue = default !;
-            if (data.__typename.Equals("ValidationErrorProperty", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty(data.Message ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        global::System.Object global::StrawberryShake.IOperationResultDataFactory.Create(global::StrawberryShake.IOperationResultDataInfo dataInfo, global::StrawberryShake.IEntityStoreSnapshot? snapshot)
-        {
-            return Create(dataInfo, snapshot);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInfoGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchemaResultInfo : global::StrawberryShake.IOperationResultDataInfo
-    {
-        public UpdateMockSchemaResultInfo(global::ChilliCream.Nitro.Client.State.UpdateMockSchemaPayloadData updateMockSchema)
-        {
-            UpdateMockSchema = updateMockSchema;
-        }
-
-        public global::ChilliCream.Nitro.Client.State.UpdateMockSchemaPayloadData UpdateMockSchema { get; }
-        public global::System.Collections.Generic.IReadOnlyCollection<global::StrawberryShake.EntityId> EntityIds => global::System.Array.Empty<global::StrawberryShake.EntityId>();
-        public global::System.UInt64 Version => 0;
-
-        public global::StrawberryShake.IOperationResultDataInfo WithVersion(global::System.UInt64 version)
-        {
-            return new UpdateMockSchemaResultInfo(UpdateMockSchema);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultDataFactoryGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQueryResultFactory : global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.SelectMockSchemaPromptQueryResult>
-    {
-        public SelectMockSchemaPromptQueryResultFactory()
-        {
-        }
-
-        global::System.Type global::StrawberryShake.IOperationResultDataFactory.ResultType => typeof(global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult);
-
-        public SelectMockSchemaPromptQueryResult Create(global::StrawberryShake.IOperationResultDataInfo dataInfo, global::StrawberryShake.IEntityStoreSnapshot? snapshot = null)
-        {
-            if (dataInfo is SelectMockSchemaPromptQueryResultInfo info)
-            {
-                return new SelectMockSchemaPromptQueryResult(MapISelectMockSchemaPromptQuery_ApiById(info.ApiById));
-            }
-
-            throw new global::System.ArgumentException("SelectMockSchemaPromptQueryResultInfo expected.");
-        }
-
-        private global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById? MapISelectMockSchemaPromptQuery_ApiById(global::ChilliCream.Nitro.Client.State.ApiData? data)
-        {
-            if (data is null)
-            {
-                return null;
-            }
-
-            ISelectMockSchemaPromptQuery_ApiById returnValue = default !;
-            if (data.__typename.Equals("Api", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new SelectMockSchemaPromptQuery_ApiById_Api(MapISelectMockSchemaPromptQuery_ApiById_MockSchemas(data.MockSchemas));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas? MapISelectMockSchemaPromptQuery_ApiById_MockSchemas(global::ChilliCream.Nitro.Client.State.MockSchemasConnectionData? data)
-        {
-            if (data is null)
-            {
-                return null;
-            }
-
-            ISelectMockSchemaPromptQuery_ApiById_MockSchemas returnValue = default !;
-            if (data.__typename.Equals("MockSchemasConnection", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new SelectMockSchemaPromptQuery_ApiById_MockSchemas_MockSchemasConnection(MapISelectMockSchemaPromptQuery_ApiById_MockSchemas_EdgesNonNullableArray(data.Edges), MapNonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo(data.PageInfo ?? throw new global::System.ArgumentNullException()));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges>? MapISelectMockSchemaPromptQuery_ApiById_MockSchemas_EdgesNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData>? list)
-        {
-            if (list is null)
-            {
-                return null;
-            }
-
-            var mockSchemasEdges = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges>();
-            foreach (global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData child in list)
-            {
-                mockSchemasEdges.Add(MapNonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges(child));
-            }
-
-            return mockSchemasEdges;
-        }
-
-        private global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges MapNonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges(global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData data)
-        {
-            ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges returnValue = default !;
-            if (data.__typename.Equals("MockSchemasEdge", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_MockSchemasEdge(data.Cursor ?? throw new global::System.ArgumentNullException(), MapNonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node(data.Node ?? throw new global::System.ArgumentNullException()));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node MapNonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node(global::ChilliCream.Nitro.Client.State.MockSchemaData data)
-        {
-            ISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node returnValue = default !;
-            if (data.__typename.Equals("MockSchema", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new SelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node_MockSchema(data.Id ?? throw new global::System.ArgumentNullException(), data.Name ?? throw new global::System.ArgumentNullException(), data.CreatedAt ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(data.CreatedBy ?? throw new global::System.ArgumentNullException()), data.ModifiedAt ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(data.ModifiedBy ?? throw new global::System.ArgumentNullException()), data.DownstreamUrl ?? throw new global::System.ArgumentNullException(), data.Url ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::ChilliCream.Nitro.Client.State.UserInfoData data)
-        {
-            ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy returnValue = default !;
-            if (data.__typename.Equals("UserInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo(data.Username ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::ChilliCream.Nitro.Client.State.UserInfoData data)
-        {
-            ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy returnValue = default !;
-            if (data.__typename.Equals("UserInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo(data.Username ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo MapNonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo(global::ChilliCream.Nitro.Client.State.PageInfoData data)
-        {
-            ISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo returnValue = default !;
-            if (data.__typename.Equals("PageInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new SelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo_PageInfo(data.HasPreviousPage ?? throw new global::System.ArgumentNullException(), data.HasNextPage ?? throw new global::System.ArgumentNullException(), data.EndCursor, data.StartCursor);
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        global::System.Object global::StrawberryShake.IOperationResultDataFactory.Create(global::StrawberryShake.IOperationResultDataInfo dataInfo, global::StrawberryShake.IEntityStoreSnapshot? snapshot)
-        {
-            return Create(dataInfo, snapshot);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInfoGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQueryResultInfo : global::StrawberryShake.IOperationResultDataInfo
-    {
-        public SelectMockSchemaPromptQueryResultInfo(global::ChilliCream.Nitro.Client.State.ApiData? apiById)
-        {
-            ApiById = apiById;
-        }
-
-        public global::ChilliCream.Nitro.Client.State.ApiData? ApiById { get; }
-        public global::System.Collections.Generic.IReadOnlyCollection<global::StrawberryShake.EntityId> EntityIds => global::System.Array.Empty<global::StrawberryShake.EntityId>();
-        public global::System.UInt64 Version => 0;
-
-        public global::StrawberryShake.IOperationResultDataInfo WithVersion(global::System.UInt64 version)
-        {
-            return new SelectMockSchemaPromptQueryResultInfo(ApiById);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultDataFactoryGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQueryResultFactory : global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ListMockCommandQueryResult>
-    {
-        public ListMockCommandQueryResultFactory()
-        {
-        }
-
-        global::System.Type global::StrawberryShake.IOperationResultDataFactory.ResultType => typeof(global::ChilliCream.Nitro.Client.IListMockCommandQueryResult);
-
-        public ListMockCommandQueryResult Create(global::StrawberryShake.IOperationResultDataInfo dataInfo, global::StrawberryShake.IEntityStoreSnapshot? snapshot = null)
-        {
-            if (dataInfo is ListMockCommandQueryResultInfo info)
-            {
-                return new ListMockCommandQueryResult(MapIListMockCommandQuery_ApiById(info.ApiById));
-            }
-
-            throw new global::System.ArgumentException("ListMockCommandQueryResultInfo expected.");
-        }
-
-        private global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById? MapIListMockCommandQuery_ApiById(global::ChilliCream.Nitro.Client.State.ApiData? data)
-        {
-            if (data is null)
-            {
-                return null;
-            }
-
-            IListMockCommandQuery_ApiById returnValue = default !;
-            if (data.__typename.Equals("Api", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new ListMockCommandQuery_ApiById_Api(MapIListMockCommandQuery_ApiById_MockSchemas(data.MockSchemas));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas? MapIListMockCommandQuery_ApiById_MockSchemas(global::ChilliCream.Nitro.Client.State.MockSchemasConnectionData? data)
-        {
-            if (data is null)
-            {
-                return null;
-            }
-
-            IListMockCommandQuery_ApiById_MockSchemas returnValue = default !;
-            if (data.__typename.Equals("MockSchemasConnection", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new ListMockCommandQuery_ApiById_MockSchemas_MockSchemasConnection(MapIListMockCommandQuery_ApiById_MockSchemas_EdgesNonNullableArray(data.Edges), MapNonNullableIListMockCommandQuery_ApiById_MockSchemas_PageInfo(data.PageInfo ?? throw new global::System.ArgumentNullException()));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges>? MapIListMockCommandQuery_ApiById_MockSchemas_EdgesNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData>? list)
-        {
-            if (list is null)
-            {
-                return null;
-            }
-
-            var mockSchemasEdges = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges>();
-            foreach (global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData child in list)
-            {
-                mockSchemasEdges.Add(MapNonNullableIListMockCommandQuery_ApiById_MockSchemas_Edges(child));
-            }
-
-            return mockSchemasEdges;
-        }
-
-        private global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges MapNonNullableIListMockCommandQuery_ApiById_MockSchemas_Edges(global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData data)
-        {
-            IListMockCommandQuery_ApiById_MockSchemas_Edges returnValue = default !;
-            if (data.__typename.Equals("MockSchemasEdge", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new ListMockCommandQuery_ApiById_MockSchemas_Edges_MockSchemasEdge(data.Cursor ?? throw new global::System.ArgumentNullException(), MapNonNullableIListMockCommandQuery_ApiById_MockSchemas_Edges_Node(data.Node ?? throw new global::System.ArgumentNullException()));
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_Edges_Node MapNonNullableIListMockCommandQuery_ApiById_MockSchemas_Edges_Node(global::ChilliCream.Nitro.Client.State.MockSchemaData data)
-        {
-            IListMockCommandQuery_ApiById_MockSchemas_Edges_Node returnValue = default !;
-            if (data.__typename.Equals("MockSchema", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new ListMockCommandQuery_ApiById_MockSchemas_Edges_Node_MockSchema(data.Id ?? throw new global::System.ArgumentNullException(), data.Name ?? throw new global::System.ArgumentNullException(), data.CreatedAt ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(data.CreatedBy ?? throw new global::System.ArgumentNullException()), data.ModifiedAt ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(data.ModifiedBy ?? throw new global::System.ArgumentNullException()), data.DownstreamUrl ?? throw new global::System.ArgumentNullException(), data.Url ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::ChilliCream.Nitro.Client.State.UserInfoData data)
-        {
-            ICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy returnValue = default !;
-            if (data.__typename.Equals("UserInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_CreatedBy_UserInfo(data.Username ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy MapNonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::ChilliCream.Nitro.Client.State.UserInfoData data)
-        {
-            ICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy returnValue = default !;
-            if (data.__typename.Equals("UserInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new CreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy_UserInfo(data.Username ?? throw new global::System.ArgumentNullException());
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        private global::ChilliCream.Nitro.Client.IListMockCommandQuery_ApiById_MockSchemas_PageInfo MapNonNullableIListMockCommandQuery_ApiById_MockSchemas_PageInfo(global::ChilliCream.Nitro.Client.State.PageInfoData data)
-        {
-            IListMockCommandQuery_ApiById_MockSchemas_PageInfo returnValue = default !;
-            if (data.__typename.Equals("PageInfo", global::System.StringComparison.Ordinal))
-            {
-                returnValue = new ListMockCommandQuery_ApiById_MockSchemas_PageInfo_PageInfo(data.HasPreviousPage ?? throw new global::System.ArgumentNullException(), data.HasNextPage ?? throw new global::System.ArgumentNullException(), data.EndCursor, data.StartCursor);
-            }
-            else
-            {
-                throw new global::System.NotSupportedException();
-            }
-
-            return returnValue;
-        }
-
-        global::System.Object global::StrawberryShake.IOperationResultDataFactory.Create(global::StrawberryShake.IOperationResultDataInfo dataInfo, global::StrawberryShake.IEntityStoreSnapshot? snapshot)
-        {
-            return Create(dataInfo, snapshot);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.ResultInfoGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQueryResultInfo : global::StrawberryShake.IOperationResultDataInfo
-    {
-        public ListMockCommandQueryResultInfo(global::ChilliCream.Nitro.Client.State.ApiData? apiById)
-        {
-            ApiById = apiById;
-        }
-
-        public global::ChilliCream.Nitro.Client.State.ApiData? ApiById { get; }
-        public global::System.Collections.Generic.IReadOnlyCollection<global::StrawberryShake.EntityId> EntityIds => global::System.Array.Empty<global::StrawberryShake.EntityId>();
-        public global::System.UInt64 Version => 0;
-
-        public global::StrawberryShake.IOperationResultDataInfo WithVersion(global::System.UInt64 version)
-        {
-            return new ListMockCommandQueryResultInfo(ApiById);
-        }
-    }
-
     // StrawberryShake.CodeGeneration.CSharp.Generators.ResultDataFactoryGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial class ListClientPublishedVersionsCommandQueryResultFactory : global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ListClientPublishedVersionsCommandQueryResult>
@@ -234157,7 +228496,7 @@ namespace ChilliCream.Nitro.Client.State
             }
             else if (data is global::ChilliCream.Nitro.Client.State.ValidationErrorData validationError)
             {
-                returnValue = new global::ChilliCream.Nitro.Client.CreateApiKeyCommandMutation_CreateApiKey_Errors_ValidationError(validationError.__typename ?? throw new global::System.ArgumentNullException(), validationError.Message ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(validationError.Errors));
+                returnValue = new global::ChilliCream.Nitro.Client.CreateApiKeyCommandMutation_CreateApiKey_Errors_ValidationError(validationError.__typename ?? throw new global::System.ArgumentNullException(), validationError.Message ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_ErrorsNonNullableArray(validationError.Errors));
             }
             else if (data is global::ChilliCream.Nitro.Client.State.UnauthorizedOperationData unauthorizedOperation)
             {
@@ -234179,28 +228518,28 @@ namespace ChilliCream.Nitro.Client.State
             return returnValue;
         }
 
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> MapNonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? list)
+        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors> MapNonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_ErrorsNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? list)
         {
             if (list is null)
             {
                 throw new global::System.ArgumentNullException();
             }
 
-            var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors>();
+            var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors>();
             foreach (global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData child in list)
             {
-                validationErrorPropertys.Add(MapNonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(child));
+                validationErrorPropertys.Add(MapNonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors(child));
             }
 
             return validationErrorPropertys;
         }
 
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors MapNonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData data)
+        private global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors MapNonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors(global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData data)
         {
-            ICreateMockSchema_CreateMockSchema_Errors_Errors returnValue = default !;
+            ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors returnValue = default !;
             if (data.__typename.Equals("ValidationErrorProperty", global::System.StringComparison.Ordinal))
             {
-                returnValue = new CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty(data.Message ?? throw new global::System.ArgumentNullException());
+                returnValue = new CreateApiKeyCommandMutation_CreateApiKey_Errors_Errors_ValidationErrorProperty(data.Message ?? throw new global::System.ArgumentNullException());
             }
             else
             {
@@ -241284,7 +235623,7 @@ namespace ChilliCream.Nitro.Client.State
             }
             else if (data is global::ChilliCream.Nitro.Client.State.ValidationErrorData validationError)
             {
-                returnValue = new global::ChilliCream.Nitro.Client.CreateWorkspaceCommandMutation_CreateWorkspace_Errors_ValidationError(validationError.__typename ?? throw new global::System.ArgumentNullException(), validationError.Message ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(validationError.Errors));
+                returnValue = new global::ChilliCream.Nitro.Client.CreateWorkspaceCommandMutation_CreateWorkspace_Errors_ValidationError(validationError.__typename ?? throw new global::System.ArgumentNullException(), validationError.Message ?? throw new global::System.ArgumentNullException(), MapNonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_ErrorsNonNullableArray(validationError.Errors));
             }
             else
             {
@@ -241294,28 +235633,28 @@ namespace ChilliCream.Nitro.Client.State
             return returnValue;
         }
 
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors> MapNonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? list)
+        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors> MapNonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_ErrorsNonNullableArray(global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? list)
         {
             if (list is null)
             {
                 throw new global::System.ArgumentNullException();
             }
 
-            var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors>();
+            var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors>();
             foreach (global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData child in list)
             {
-                validationErrorPropertys.Add(MapNonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(child));
+                validationErrorPropertys.Add(MapNonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors(child));
             }
 
             return validationErrorPropertys;
         }
 
-        private global::ChilliCream.Nitro.Client.ICreateMockSchema_CreateMockSchema_Errors_Errors MapNonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData data)
+        private global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors MapNonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors(global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData data)
         {
-            ICreateMockSchema_CreateMockSchema_Errors_Errors returnValue = default !;
+            ICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors returnValue = default !;
             if (data.__typename.Equals("ValidationErrorProperty", global::System.StringComparison.Ordinal))
             {
-                returnValue = new CreateMockSchema_CreateMockSchema_Errors_Errors_ValidationErrorProperty(data.Message ?? throw new global::System.ArgumentNullException());
+                returnValue = new CreateApiKeyCommandMutation_CreateApiKey_Errors_Errors_ValidationErrorProperty(data.Message ?? throw new global::System.ArgumentNullException());
             }
             else
             {
@@ -247765,1060 +242104,6 @@ namespace ChilliCream.Nitro.Client.State
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.JsonResultBuilderGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class CreateMockSchemaBuilder : global::StrawberryShake.OperationResultBuilder<global::ChilliCream.Nitro.Client.ICreateMockSchemaResult>
-    {
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _iDParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::StrawberryShake.Upload> _uploadParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _stringParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.DateTimeOffset> _dateTimeParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.Uri> _uRIParser;
-        public CreateMockSchemaBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateMockSchemaResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
-        {
-            ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _uRIParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URI") ?? throw new global::System.ArgumentException("No serializer for type `URI` found.");
-        }
-
-        protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateMockSchemaResult> ResultDataFactory { get; }
-
-        protected override global::StrawberryShake.IOperationResultDataInfo BuildData(global::System.Text.Json.JsonElement obj)
-        {
-            return new CreateMockSchemaResultInfo(Deserialize_NonNullableICreateMockSchema_CreateMockSchema(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createMockSchema")));
-        }
-
-        private global::ChilliCream.Nitro.Client.State.CreateMockSchemaPayloadData Deserialize_NonNullableICreateMockSchema_CreateMockSchema(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("CreateMockSchemaPayload", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.CreateMockSchemaPayloadData(typename, mockSchema: Deserialize_ICreateMockSchema_CreateMockSchema_MockSchema(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "mockSchema")), errors: Deserialize_ICreateMockSchemaErrorDataNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "errors")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::ChilliCream.Nitro.Client.State.MockSchemaData? Deserialize_ICreateMockSchema_CreateMockSchema_MockSchema(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchema", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemaData(typename, id: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "id")), name: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "name")), createdAt: Deserialize_NonNullableDateTimeOffset(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createdAt")), createdBy: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createdBy")), modifiedAt: Deserialize_NonNullableDateTimeOffset(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "modifiedAt")), modifiedBy: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "modifiedBy")), downstreamUrl: Deserialize_NonNullableUri(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "downstreamUrl")), url: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "url")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.String Deserialize_NonNullableString(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _iDParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::System.DateTimeOffset Deserialize_NonNullableDateTimeOffset(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _dateTimeParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UserInfoData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UserInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UserInfoData(typename, username: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "username")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UserInfoData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UserInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UserInfoData(typename, username: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "username")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Uri Deserialize_NonNullableUri(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _uRIParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ICreateMockSchemaErrorData>? Deserialize_ICreateMockSchemaErrorDataNonNullableArray(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var createMockSchemaErrors = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.State.ICreateMockSchemaErrorData>();
-            foreach (global::System.Text.Json.JsonElement child in obj.Value.EnumerateArray())
-            {
-                createMockSchemaErrors.Add(Deserialize_NonNullableICreateMockSchemaErrorData(child));
-            }
-
-            return createMockSchemaErrors;
-        }
-
-        private global::ChilliCream.Nitro.Client.State.ICreateMockSchemaErrorData Deserialize_NonNullableICreateMockSchemaErrorData(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("ApiNotFoundError", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.ApiNotFoundErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), apiId: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "apiId")));
-            }
-
-            if (typename?.Equals("MockSchemaNonUniqueNameError", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemaNonUniqueNameErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), name: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "name")));
-            }
-
-            if (typename?.Equals("UnauthorizedOperation", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UnauthorizedOperationData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")));
-            }
-
-            if (typename?.Equals("ValidationError", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.ValidationErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), errors: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "errors")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData> Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>();
-            foreach (global::System.Text.Json.JsonElement child in obj.Value.EnumerateArray())
-            {
-                validationErrorPropertys.Add(Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(child));
-            }
-
-            return validationErrorPropertys;
-        }
-
-        private global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("ValidationErrorProperty", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.JsonResultBuilderGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class UpdateMockSchemaBuilder : global::StrawberryShake.OperationResultBuilder<global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult>
-    {
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _iDParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::StrawberryShake.Upload> _uploadParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _stringParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.DateTimeOffset> _dateTimeParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.Uri> _uRIParser;
-        public UpdateMockSchemaBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
-        {
-            ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _uRIParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URI") ?? throw new global::System.ArgumentException("No serializer for type `URI` found.");
-        }
-
-        protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult> ResultDataFactory { get; }
-
-        protected override global::StrawberryShake.IOperationResultDataInfo BuildData(global::System.Text.Json.JsonElement obj)
-        {
-            return new UpdateMockSchemaResultInfo(Deserialize_NonNullableIUpdateMockSchema_UpdateMockSchema(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "updateMockSchema")));
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UpdateMockSchemaPayloadData Deserialize_NonNullableIUpdateMockSchema_UpdateMockSchema(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UpdateMockSchemaPayload", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UpdateMockSchemaPayloadData(typename, mockSchema: Deserialize_IUpdateMockSchema_UpdateMockSchema_MockSchema(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "mockSchema")), errors: Deserialize_IUpdateMockSchemaErrorDataNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "errors")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::ChilliCream.Nitro.Client.State.MockSchemaData? Deserialize_IUpdateMockSchema_UpdateMockSchema_MockSchema(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchema", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemaData(typename, id: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "id")), name: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "name")), createdAt: Deserialize_NonNullableDateTimeOffset(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createdAt")), createdBy: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createdBy")), modifiedAt: Deserialize_NonNullableDateTimeOffset(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "modifiedAt")), modifiedBy: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "modifiedBy")), downstreamUrl: Deserialize_NonNullableUri(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "downstreamUrl")), url: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "url")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.String Deserialize_NonNullableString(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _iDParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::System.DateTimeOffset Deserialize_NonNullableDateTimeOffset(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _dateTimeParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UserInfoData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UserInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UserInfoData(typename, username: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "username")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UserInfoData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UserInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UserInfoData(typename, username: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "username")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Uri Deserialize_NonNullableUri(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _uRIParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.IUpdateMockSchemaErrorData>? Deserialize_IUpdateMockSchemaErrorDataNonNullableArray(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var updateMockSchemaErrors = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.State.IUpdateMockSchemaErrorData>();
-            foreach (global::System.Text.Json.JsonElement child in obj.Value.EnumerateArray())
-            {
-                updateMockSchemaErrors.Add(Deserialize_NonNullableIUpdateMockSchemaErrorData(child));
-            }
-
-            return updateMockSchemaErrors;
-        }
-
-        private global::ChilliCream.Nitro.Client.State.IUpdateMockSchemaErrorData Deserialize_NonNullableIUpdateMockSchemaErrorData(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchemaNonUniqueNameError", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemaNonUniqueNameErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), name: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "name")));
-            }
-
-            if (typename?.Equals("MockSchemaNotFoundError", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemaNotFoundErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")));
-            }
-
-            if (typename?.Equals("UnauthorizedOperation", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UnauthorizedOperationData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")));
-            }
-
-            if (typename?.Equals("ValidationError", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.ValidationErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), errors: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "errors")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData> Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>();
-            foreach (global::System.Text.Json.JsonElement child in obj.Value.EnumerateArray())
-            {
-                validationErrorPropertys.Add(Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(child));
-            }
-
-            return validationErrorPropertys;
-        }
-
-        private global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("ValidationErrorProperty", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.JsonResultBuilderGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class SelectMockSchemaPromptQueryBuilder : global::StrawberryShake.OperationResultBuilder<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult>
-    {
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _iDParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _stringParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.Int32, global::System.Int32> _intParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.Boolean, global::System.Boolean> _booleanParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.DateTimeOffset> _dateTimeParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.Uri> _uRIParser;
-        public SelectMockSchemaPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
-        {
-            ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _uRIParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URI") ?? throw new global::System.ArgumentException("No serializer for type `URI` found.");
-        }
-
-        protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult> ResultDataFactory { get; }
-
-        protected override global::StrawberryShake.IOperationResultDataInfo BuildData(global::System.Text.Json.JsonElement obj)
-        {
-            return new SelectMockSchemaPromptQueryResultInfo(Deserialize_ISelectMockSchemaPromptQuery_ApiById(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "apiById")));
-        }
-
-        private global::ChilliCream.Nitro.Client.State.ApiData? Deserialize_ISelectMockSchemaPromptQuery_ApiById(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("Api", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.ApiData(typename, mockSchemas: Deserialize_ISelectMockSchemaPromptQuery_ApiById_MockSchemas(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "mockSchemas")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::ChilliCream.Nitro.Client.State.MockSchemasConnectionData? Deserialize_ISelectMockSchemaPromptQuery_ApiById_MockSchemas(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchemasConnection", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemasConnectionData(typename, edges: Deserialize_ISelectMockSchemaPromptQuery_ApiById_MockSchemas_EdgesNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "edges")), pageInfo: Deserialize_NonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "pageInfo")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData>? Deserialize_ISelectMockSchemaPromptQuery_ApiById_MockSchemas_EdgesNonNullableArray(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var mockSchemasEdges = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData>();
-            foreach (global::System.Text.Json.JsonElement child in obj.Value.EnumerateArray())
-            {
-                mockSchemasEdges.Add(Deserialize_NonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges(child));
-            }
-
-            return mockSchemasEdges;
-        }
-
-        private global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData Deserialize_NonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchemasEdge", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData(typename, cursor: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "cursor")), node: Deserialize_NonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "node")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.String Deserialize_NonNullableString(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _stringParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::ChilliCream.Nitro.Client.State.MockSchemaData Deserialize_NonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_Edges_Node(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchema", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemaData(typename, id: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "id")), name: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "name")), createdAt: Deserialize_NonNullableDateTimeOffset(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createdAt")), createdBy: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createdBy")), modifiedAt: Deserialize_NonNullableDateTimeOffset(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "modifiedAt")), modifiedBy: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "modifiedBy")), downstreamUrl: Deserialize_NonNullableUri(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "downstreamUrl")), url: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "url")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.DateTimeOffset Deserialize_NonNullableDateTimeOffset(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _dateTimeParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UserInfoData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UserInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UserInfoData(typename, username: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "username")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UserInfoData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UserInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UserInfoData(typename, username: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "username")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Uri Deserialize_NonNullableUri(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _uRIParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::ChilliCream.Nitro.Client.State.PageInfoData Deserialize_NonNullableISelectMockSchemaPromptQuery_ApiById_MockSchemas_PageInfo(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("PageInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.PageInfoData(typename, hasPreviousPage: Deserialize_NonNullableBoolean(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "hasPreviousPage")), hasNextPage: Deserialize_NonNullableBoolean(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "hasNextPage")), endCursor: Deserialize_String(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "endCursor")), startCursor: Deserialize_String(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "startCursor")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Boolean Deserialize_NonNullableBoolean(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _booleanParser.Parse(obj.Value.GetBoolean()!);
-        }
-
-        private global::System.String? Deserialize_String(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            return _stringParser.Parse(obj.Value.GetString()!);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.JsonResultBuilderGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
-    public partial class ListMockCommandQueryBuilder : global::StrawberryShake.OperationResultBuilder<global::ChilliCream.Nitro.Client.IListMockCommandQueryResult>
-    {
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _iDParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _stringParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.Int32, global::System.Int32> _intParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.Boolean, global::System.Boolean> _booleanParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.DateTimeOffset> _dateTimeParser;
-        private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.Uri> _uRIParser;
-        public ListMockCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListMockCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
-        {
-            ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _uRIParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URI") ?? throw new global::System.ArgumentException("No serializer for type `URI` found.");
-        }
-
-        protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListMockCommandQueryResult> ResultDataFactory { get; }
-
-        protected override global::StrawberryShake.IOperationResultDataInfo BuildData(global::System.Text.Json.JsonElement obj)
-        {
-            return new ListMockCommandQueryResultInfo(Deserialize_IListMockCommandQuery_ApiById(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "apiById")));
-        }
-
-        private global::ChilliCream.Nitro.Client.State.ApiData? Deserialize_IListMockCommandQuery_ApiById(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("Api", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.ApiData(typename, mockSchemas: Deserialize_IListMockCommandQuery_ApiById_MockSchemas(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "mockSchemas")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::ChilliCream.Nitro.Client.State.MockSchemasConnectionData? Deserialize_IListMockCommandQuery_ApiById_MockSchemas(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchemasConnection", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemasConnectionData(typename, edges: Deserialize_IListMockCommandQuery_ApiById_MockSchemas_EdgesNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "edges")), pageInfo: Deserialize_NonNullableIListMockCommandQuery_ApiById_MockSchemas_PageInfo(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "pageInfo")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData>? Deserialize_IListMockCommandQuery_ApiById_MockSchemas_EdgesNonNullableArray(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            var mockSchemasEdges = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData>();
-            foreach (global::System.Text.Json.JsonElement child in obj.Value.EnumerateArray())
-            {
-                mockSchemasEdges.Add(Deserialize_NonNullableIListMockCommandQuery_ApiById_MockSchemas_Edges(child));
-            }
-
-            return mockSchemasEdges;
-        }
-
-        private global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData Deserialize_NonNullableIListMockCommandQuery_ApiById_MockSchemas_Edges(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchemasEdge", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData(typename, cursor: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "cursor")), node: Deserialize_NonNullableIListMockCommandQuery_ApiById_MockSchemas_Edges_Node(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "node")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.String Deserialize_NonNullableString(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _stringParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::ChilliCream.Nitro.Client.State.MockSchemaData Deserialize_NonNullableIListMockCommandQuery_ApiById_MockSchemas_Edges_Node(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("MockSchema", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.MockSchemaData(typename, id: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "id")), name: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "name")), createdAt: Deserialize_NonNullableDateTimeOffset(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createdAt")), createdBy: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "createdBy")), modifiedAt: Deserialize_NonNullableDateTimeOffset(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "modifiedAt")), modifiedBy: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "modifiedBy")), downstreamUrl: Deserialize_NonNullableUri(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "downstreamUrl")), url: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "url")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.DateTimeOffset Deserialize_NonNullableDateTimeOffset(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _dateTimeParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UserInfoData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_CreatedBy(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UserInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UserInfoData(typename, username: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "username")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::ChilliCream.Nitro.Client.State.UserInfoData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_MockSchema_ModifiedBy(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("UserInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.UserInfoData(typename, username: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "username")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Uri Deserialize_NonNullableUri(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _uRIParser.Parse(obj.Value.GetString()!);
-        }
-
-        private global::ChilliCream.Nitro.Client.State.PageInfoData Deserialize_NonNullableIListMockCommandQuery_ApiById_MockSchemas_PageInfo(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            var typename = obj.Value.GetProperty("__typename").GetString();
-            if (typename?.Equals("PageInfo", global::System.StringComparison.Ordinal) ?? false)
-            {
-                return new global::ChilliCream.Nitro.Client.State.PageInfoData(typename, hasPreviousPage: Deserialize_NonNullableBoolean(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "hasPreviousPage")), hasNextPage: Deserialize_NonNullableBoolean(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "hasNextPage")), endCursor: Deserialize_String(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "endCursor")), startCursor: Deserialize_String(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "startCursor")));
-            }
-
-            throw new global::System.NotSupportedException();
-        }
-
-        private global::System.Boolean Deserialize_NonNullableBoolean(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                throw new global::System.ArgumentNullException();
-            }
-
-            return _booleanParser.Parse(obj.Value.GetBoolean()!);
-        }
-
-        private global::System.String? Deserialize_String(global::System.Text.Json.JsonElement? obj)
-        {
-            if (!obj.HasValue)
-            {
-                return null;
-            }
-
-            if (obj.Value.ValueKind == global::System.Text.Json.JsonValueKind.Null)
-            {
-                return null;
-            }
-
-            return _stringParser.Parse(obj.Value.GetString()!);
-        }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.JsonResultBuilderGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "11.0.0")]
     public partial class ListClientPublishedVersionsCommandQueryBuilder : global::StrawberryShake.OperationResultBuilder<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryResult>
     {
         private readonly global::StrawberryShake.Serialization.ILeafValueParser<global::System.String, global::System.String> _iDParser;
@@ -248829,11 +242114,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListClientPublishedVersionsCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryResult> ResultDataFactory { get; }
@@ -249327,10 +242612,10 @@ namespace ChilliCream.Nitro.Client.State
         public ShowClientCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowClientCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowClientCommandQueryResult> ResultDataFactory { get; }
@@ -249909,11 +243194,11 @@ namespace ChilliCream.Nitro.Client.State
         public UnpublishClientBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUnpublishClientResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _clientUnpublishProtectionRuleKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ClientUnpublishProtectionRuleKind>("ClientUnpublishProtectionRuleKind") ?? throw new global::System.ArgumentException("No serializer for type `ClientUnpublishProtectionRuleKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _durationParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.TimeSpan>("Duration") ?? throw new global::System.ArgumentException("No serializer for type `Duration` found.");
+            _clientUnpublishProtectionRuleKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ClientUnpublishProtectionRuleKind>("ClientUnpublishProtectionRuleKind") ?? throw new global::System.ArgumentException("No serializer for type 'ClientUnpublishProtectionRuleKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _durationParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.TimeSpan>("Duration") ?? throw new global::System.ArgumentException("No serializer for type 'Duration' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUnpublishClientResult> ResultDataFactory { get; }
@@ -250136,10 +243421,10 @@ namespace ChilliCream.Nitro.Client.State
         public PageClientVersionDetailQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPageClientVersionDetailQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPageClientVersionDetailQueryResult> ResultDataFactory { get; }
@@ -250676,11 +243961,11 @@ namespace ChilliCream.Nitro.Client.State
         public SelectClientPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectClientPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectClientPromptQueryResult> ResultDataFactory { get; }
@@ -251099,11 +244384,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadClientBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadClientResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadClientResult> ResultDataFactory { get; }
@@ -251250,11 +244535,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateClientVersionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateClientVersionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateClientVersionResult> ResultDataFactory { get; }
@@ -251384,10 +244669,10 @@ namespace ChilliCream.Nitro.Client.State
         public OnClientVersionValidationUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnClientVersionValidationUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnClientVersionValidationUpdatedResult> ResultDataFactory { get; }
@@ -251730,10 +245015,10 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteClientByIdCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteClientByIdCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteClientByIdCommandMutationResult> ResultDataFactory { get; }
@@ -252115,11 +245400,11 @@ namespace ChilliCream.Nitro.Client.State
         public PublishClientVersionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishClientVersionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishClientVersionResult> ResultDataFactory { get; }
@@ -252256,12 +245541,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnClientVersionPublishUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnClientVersionPublishUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnClientVersionPublishUpdatedResult> ResultDataFactory { get; }
@@ -254130,11 +247415,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListClientCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientCommandQueryResult> ResultDataFactory { get; }
@@ -254817,10 +248102,10 @@ namespace ChilliCream.Nitro.Client.State
         public CreateClientCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateClientCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateClientCommandMutationResult> ResultDataFactory { get; }
@@ -255205,9 +248490,9 @@ namespace ChilliCream.Nitro.Client.State
         public ShowApiCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowApiCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowApiCommandQueryResult> ResultDataFactory { get; }
@@ -255628,9 +248913,9 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteApiCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type `Version` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type 'Version' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiCommandQueryResult> ResultDataFactory { get; }
@@ -255973,9 +249258,9 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteApiCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiCommandMutationResult> ResultDataFactory { get; }
@@ -256206,11 +249491,11 @@ namespace ChilliCream.Nitro.Client.State
         public SelectApiPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectApiPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type `Version` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type 'Version' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectApiPromptQueryResult> ResultDataFactory { get; }
@@ -256488,11 +249773,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListApiCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListApiCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type `Version` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type 'Version' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListApiCommandQueryResult> ResultDataFactory { get; }
@@ -256768,9 +250053,9 @@ namespace ChilliCream.Nitro.Client.State
         public SetApiSettingsCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISetApiSettingsCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISetApiSettingsCommandMutationResult> ResultDataFactory { get; }
@@ -256995,10 +250280,10 @@ namespace ChilliCream.Nitro.Client.State
         public CreateApiCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateApiCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _apiKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ApiKind>("ApiKind") ?? throw new global::System.ArgumentException("No serializer for type `ApiKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _apiKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ApiKind>("ApiKind") ?? throw new global::System.ArgumentException("No serializer for type 'ApiKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateApiCommandMutationResult> ResultDataFactory { get; }
@@ -257324,8 +250609,8 @@ namespace ChilliCream.Nitro.Client.State
         public CancelFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICancelFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICancelFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -257434,9 +250719,9 @@ namespace ChilliCream.Nitro.Client.State
         public CommitFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICommitFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICommitFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -257544,8 +250829,8 @@ namespace ChilliCream.Nitro.Client.State
         public StartFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IStartFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IStartFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -257656,11 +250941,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateFusionConfigurationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateFusionConfigurationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateFusionConfigurationResult> ResultDataFactory { get; }
@@ -257787,12 +251072,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnFusionConfigurationValidationUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnFusionConfigurationValidationUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnFusionConfigurationValidationUpdatedResult> ResultDataFactory { get; }
@@ -259360,11 +252645,11 @@ namespace ChilliCream.Nitro.Client.State
         public BeginFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IBeginFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IBeginFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -259506,12 +252791,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnFusionConfigurationPublishingTaskChangedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnFusionConfigurationPublishingTaskChangedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnFusionConfigurationPublishingTaskChangedResult> ResultDataFactory { get; }
@@ -261472,11 +254757,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadFusionSubgraphBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadFusionSubgraphResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadFusionSubgraphResult> ResultDataFactory { get; }
@@ -261626,14 +254911,14 @@ namespace ChilliCream.Nitro.Client.State
         public FusionStageCompositionSettingsBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IFusionStageCompositionSettingsResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _compositionDirectiveMergeBehaviorParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionDirectiveMergeBehavior>("CompositionDirectiveMergeBehavior") ?? throw new global::System.ArgumentException("No serializer for type `CompositionDirectiveMergeBehavior` found.");
-            _compositionEnumValuesMergeBehaviorParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionEnumValuesMergeBehavior>("CompositionEnumValuesMergeBehavior") ?? throw new global::System.ArgumentException("No serializer for type `CompositionEnumValuesMergeBehavior` found.");
-            _compositionNodeResolutionParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionNodeResolution>("CompositionNodeResolution") ?? throw new global::System.ArgumentException("No serializer for type `CompositionNodeResolution` found.");
-            _compositionShareableFieldRuntimeTypeRoutingParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionShareableFieldRuntimeTypeRouting>("CompositionShareableFieldRuntimeTypeRouting") ?? throw new global::System.ArgumentException("No serializer for type `CompositionShareableFieldRuntimeTypeRouting` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _compositionDirectiveMergeBehaviorParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionDirectiveMergeBehavior>("CompositionDirectiveMergeBehavior") ?? throw new global::System.ArgumentException("No serializer for type 'CompositionDirectiveMergeBehavior' found.");
+            _compositionEnumValuesMergeBehaviorParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionEnumValuesMergeBehavior>("CompositionEnumValuesMergeBehavior") ?? throw new global::System.ArgumentException("No serializer for type 'CompositionEnumValuesMergeBehavior' found.");
+            _compositionNodeResolutionParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionNodeResolution>("CompositionNodeResolution") ?? throw new global::System.ArgumentException("No serializer for type 'CompositionNodeResolution' found.");
+            _compositionShareableFieldRuntimeTypeRoutingParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.CompositionShareableFieldRuntimeTypeRouting>("CompositionShareableFieldRuntimeTypeRouting") ?? throw new global::System.ArgumentException("No serializer for type 'CompositionShareableFieldRuntimeTypeRouting' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IFusionStageCompositionSettingsResult> ResultDataFactory { get; }
@@ -262108,9 +255393,9 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateFusionConfigurationPublishBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateFusionConfigurationPublishResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateFusionConfigurationPublishResult> ResultDataFactory { get; }
@@ -262218,8 +255503,8 @@ namespace ChilliCream.Nitro.Client.State
         public ForceDeleteStageByApiIdCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IForceDeleteStageByApiIdCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IForceDeleteStageByApiIdCommandMutationResult> ResultDataFactory { get; }
@@ -262453,8 +255738,8 @@ namespace ChilliCream.Nitro.Client.State
         public UpdateStagesBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUpdateStagesResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUpdateStagesResult> ResultDataFactory { get; }
@@ -262903,8 +256188,8 @@ namespace ChilliCream.Nitro.Client.State
         public ListStagesQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListStagesQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListStagesQueryResult> ResultDataFactory { get; }
@@ -263333,11 +256618,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListEnvironmentCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListEnvironmentCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type `Version` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _versionParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("Version") ?? throw new global::System.ArgumentException("No serializer for type 'Version' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListEnvironmentCommandQueryResult> ResultDataFactory { get; }
@@ -263549,8 +256834,8 @@ namespace ChilliCream.Nitro.Client.State
         public ShowEnvironmentCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowEnvironmentCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowEnvironmentCommandQueryResult> ResultDataFactory { get; }
@@ -263892,8 +257177,8 @@ namespace ChilliCream.Nitro.Client.State
         public CreateEnvironmentCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateEnvironmentCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateEnvironmentCommandMutationResult> ResultDataFactory { get; }
@@ -264143,10 +257428,10 @@ namespace ChilliCream.Nitro.Client.State
         public ListApiKeyCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListApiKeyCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListApiKeyCommandQueryResult> ResultDataFactory { get; }
@@ -264358,8 +257643,8 @@ namespace ChilliCream.Nitro.Client.State
         public CreateApiKeyCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateApiKeyCommandMutationResult> ResultDataFactory { get; }
@@ -264519,7 +257804,7 @@ namespace ChilliCream.Nitro.Client.State
 
             if (typename?.Equals("ValidationError", global::System.StringComparison.Ordinal) ?? false)
             {
-                return new global::ChilliCream.Nitro.Client.State.ValidationErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), errors: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "errors")));
+                return new global::ChilliCream.Nitro.Client.State.ValidationErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), errors: Deserialize_NonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_ErrorsNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "errors")));
             }
 
             if (typename?.Equals("UnauthorizedOperation", global::System.StringComparison.Ordinal) ?? false)
@@ -264540,7 +257825,7 @@ namespace ChilliCream.Nitro.Client.State
             throw new global::System.NotSupportedException();
         }
 
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData> Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::System.Text.Json.JsonElement? obj)
+        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData> Deserialize_NonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_ErrorsNonNullableArray(global::System.Text.Json.JsonElement? obj)
         {
             if (!obj.HasValue)
             {
@@ -264555,13 +257840,13 @@ namespace ChilliCream.Nitro.Client.State
             var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>();
             foreach (global::System.Text.Json.JsonElement child in obj.Value.EnumerateArray())
             {
-                validationErrorPropertys.Add(Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(child));
+                validationErrorPropertys.Add(Deserialize_NonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors(child));
             }
 
             return validationErrorPropertys;
         }
 
-        private global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(global::System.Text.Json.JsonElement? obj)
+        private global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData Deserialize_NonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors(global::System.Text.Json.JsonElement? obj)
         {
             if (!obj.HasValue)
             {
@@ -264592,8 +257877,8 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteApiKeyCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiKeyCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteApiKeyCommandMutationResult> ResultDataFactory { get; }
@@ -264740,10 +258025,10 @@ namespace ChilliCream.Nitro.Client.State
         public SelectMcpFeatureCollectionPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectMcpFeatureCollectionPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectMcpFeatureCollectionPromptQueryResult> ResultDataFactory { get; }
@@ -264937,11 +258222,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadMcpFeatureCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadMcpFeatureCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadMcpFeatureCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -265088,11 +258373,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateMcpFeatureCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -265222,10 +258507,10 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateMcpFeatureCollectionCommandSubscriptionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandSubscriptionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateMcpFeatureCollectionCommandSubscriptionResult> ResultDataFactory { get; }
@@ -265602,8 +258887,8 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteMcpFeatureCollectionByIdCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteMcpFeatureCollectionByIdCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteMcpFeatureCollectionByIdCommandMutationResult> ResultDataFactory { get; }
@@ -265727,8 +259012,8 @@ namespace ChilliCream.Nitro.Client.State
         public CreateMcpFeatureCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateMcpFeatureCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateMcpFeatureCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -265859,10 +259144,10 @@ namespace ChilliCream.Nitro.Client.State
         public ListMcpFeatureCollectionCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListMcpFeatureCollectionCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListMcpFeatureCollectionCommandQueryResult> ResultDataFactory { get; }
@@ -266321,11 +259606,11 @@ namespace ChilliCream.Nitro.Client.State
         public PublishMcpFeatureCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -266462,12 +259747,12 @@ namespace ChilliCream.Nitro.Client.State
         public PublishMcpFeatureCollectionCommandSubscriptionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandSubscriptionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishMcpFeatureCollectionCommandSubscriptionResult> ResultDataFactory { get; }
@@ -268336,11 +261621,11 @@ namespace ChilliCream.Nitro.Client.State
         public ListPersonalAccessTokenCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListPersonalAccessTokenCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListPersonalAccessTokenCommandQueryResult> ResultDataFactory { get; }
@@ -268547,9 +261832,9 @@ namespace ChilliCream.Nitro.Client.State
         public CreatePersonalAccessTokenCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreatePersonalAccessTokenCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreatePersonalAccessTokenCommandMutationResult> ResultDataFactory { get; }
@@ -268710,9 +261995,9 @@ namespace ChilliCream.Nitro.Client.State
         public RevokePersonalAccessTokenCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IRevokePersonalAccessTokenCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IRevokePersonalAccessTokenCommandMutationResult> ResultDataFactory { get; }
@@ -268853,10 +262138,10 @@ namespace ChilliCream.Nitro.Client.State
         public SelectOpenApiCollectionPromptQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectOpenApiCollectionPromptQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectOpenApiCollectionPromptQueryResult> ResultDataFactory { get; }
@@ -269050,11 +262335,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadOpenApiCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadOpenApiCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadOpenApiCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -269200,10 +262485,10 @@ namespace ChilliCream.Nitro.Client.State
         public ListOpenApiCollectionCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListOpenApiCollectionCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListOpenApiCollectionCommandQueryResult> ResultDataFactory { get; }
@@ -269662,11 +262947,11 @@ namespace ChilliCream.Nitro.Client.State
         public PublishOpenApiCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -269803,12 +263088,12 @@ namespace ChilliCream.Nitro.Client.State
         public PublishOpenApiCollectionCommandSubscriptionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandSubscriptionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishOpenApiCollectionCommandSubscriptionResult> ResultDataFactory { get; }
@@ -271677,11 +264962,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateOpenApiCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -271811,10 +265096,10 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateOpenApiCollectionCommandSubscriptionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandSubscriptionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateOpenApiCollectionCommandSubscriptionResult> ResultDataFactory { get; }
@@ -272191,8 +265476,8 @@ namespace ChilliCream.Nitro.Client.State
         public CreateOpenApiCollectionCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateOpenApiCollectionCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateOpenApiCollectionCommandMutationResult> ResultDataFactory { get; }
@@ -272321,8 +265606,8 @@ namespace ChilliCream.Nitro.Client.State
         public DeleteOpenApiCollectionByIdCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteOpenApiCollectionByIdCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IDeleteOpenApiCollectionByIdCommandMutationResult> ResultDataFactory { get; }
@@ -272447,9 +265732,9 @@ namespace ChilliCream.Nitro.Client.State
         public ShowWorkspaceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowWorkspaceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowWorkspaceCommandQueryResult> ResultDataFactory { get; }
@@ -272786,9 +266071,9 @@ namespace ChilliCream.Nitro.Client.State
         public CreateWorkspaceCommandMutationBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateWorkspaceCommandMutationResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateWorkspaceCommandMutationResult> ResultDataFactory { get; }
@@ -272911,13 +266196,13 @@ namespace ChilliCream.Nitro.Client.State
 
             if (typename?.Equals("ValidationError", global::System.StringComparison.Ordinal) ?? false)
             {
-                return new global::ChilliCream.Nitro.Client.State.ValidationErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), errors: Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "errors")));
+                return new global::ChilliCream.Nitro.Client.State.ValidationErrorData(typename, message: Deserialize_NonNullableString(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "message")), errors: Deserialize_NonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_ErrorsNonNullableArray(global::StrawberryShake.Json.JsonElementExtensions.GetPropertyOrNull(obj, "errors")));
             }
 
             throw new global::System.NotSupportedException();
         }
 
-        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData> Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_ErrorsNonNullableArray(global::System.Text.Json.JsonElement? obj)
+        private global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData> Deserialize_NonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_ErrorsNonNullableArray(global::System.Text.Json.JsonElement? obj)
         {
             if (!obj.HasValue)
             {
@@ -272932,13 +266217,13 @@ namespace ChilliCream.Nitro.Client.State
             var validationErrorPropertys = new global::System.Collections.Generic.List<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>();
             foreach (global::System.Text.Json.JsonElement child in obj.Value.EnumerateArray())
             {
-                validationErrorPropertys.Add(Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(child));
+                validationErrorPropertys.Add(Deserialize_NonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors(child));
             }
 
             return validationErrorPropertys;
         }
 
-        private global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData Deserialize_NonNullableICreateMockSchema_CreateMockSchema_Errors_Errors(global::System.Text.Json.JsonElement? obj)
+        private global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData Deserialize_NonNullableICreateApiKeyCommandMutation_CreateApiKey_Errors_Errors(global::System.Text.Json.JsonElement? obj)
         {
             if (!obj.HasValue)
             {
@@ -272971,10 +266256,10 @@ namespace ChilliCream.Nitro.Client.State
         public ListWorkspaceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListWorkspaceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListWorkspaceCommandQueryResult> ResultDataFactory { get; }
@@ -273167,10 +266452,10 @@ namespace ChilliCream.Nitro.Client.State
         public SetDefaultWorkspaceCommand_SelectWorkspace_QueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISetDefaultWorkspaceCommand_SelectWorkspace_QueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISetDefaultWorkspaceCommand_SelectWorkspace_QueryResult> ResultDataFactory { get; }
@@ -273364,11 +266649,11 @@ namespace ChilliCream.Nitro.Client.State
         public PublishSchemaVersionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishSchemaVersionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IPublishSchemaVersionResult> ResultDataFactory { get; }
@@ -273505,12 +266790,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnSchemaVersionPublishUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnSchemaVersionPublishUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnSchemaVersionPublishUpdatedResult> ResultDataFactory { get; }
@@ -275409,11 +268694,11 @@ namespace ChilliCream.Nitro.Client.State
         public UploadSchemaBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadSchemaResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUploadSchemaResult> ResultDataFactory { get; }
@@ -275555,11 +268840,11 @@ namespace ChilliCream.Nitro.Client.State
         public ValidateSchemaVersionBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateSchemaVersionResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type `Upload` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type `URL` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _uploadParser = serializerResolver.GetLeafValueParser<global::System.String, global::StrawberryShake.Upload>("Upload") ?? throw new global::System.ArgumentException("No serializer for type 'Upload' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _uRLParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.Uri>("URL") ?? throw new global::System.ArgumentException("No serializer for type 'URL' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IValidateSchemaVersionResult> ResultDataFactory { get; }
@@ -275696,12 +268981,12 @@ namespace ChilliCream.Nitro.Client.State
         public OnSchemaVersionValidationUpdatedBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnSchemaVersionValidationUpdatedResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type `ProcessingState` found.");
-            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type `SchemaChangeSeverity` found.");
-            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type `DirectiveLocation` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
+            _processingStateParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.ProcessingState>("ProcessingState") ?? throw new global::System.ArgumentException("No serializer for type 'ProcessingState' found.");
+            _schemaChangeSeverityParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.SchemaChangeSeverity>("SchemaChangeSeverity") ?? throw new global::System.ArgumentException("No serializer for type 'SchemaChangeSeverity' found.");
+            _directiveLocationParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.DirectiveLocation>("DirectiveLocation") ?? throw new global::System.ArgumentException("No serializer for type 'DirectiveLocation' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IOnSchemaVersionValidationUpdatedResult> ResultDataFactory { get; }
@@ -277277,9 +270562,9 @@ namespace ChilliCream.Nitro.Client.State
         public ShowServiceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowServiceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowServiceCommandQueryResult> ResultDataFactory { get; }
@@ -277439,13 +270724,13 @@ namespace ChilliCream.Nitro.Client.State
         public ListLogCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListLogCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListLogCommandQueryResult> ResultDataFactory { get; }
@@ -277714,14 +270999,14 @@ namespace ChilliCream.Nitro.Client.State
         public ListAttributeValueCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListAttributeValueCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetrySignalKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySignalKind>("OpenTelemetrySignalKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetrySignalKind` found.");
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
+            _openTelemetrySignalKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySignalKind>("OpenTelemetrySignalKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetrySignalKind' found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListAttributeValueCommandQueryResult> ResultDataFactory { get; }
@@ -277962,13 +271247,13 @@ namespace ChilliCream.Nitro.Client.State
         public ShowLogCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowLogCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetryLogBodyKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryLogBodyKind>("OpenTelemetryLogBodyKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryLogBodyKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _longParser = serializerResolver.GetLeafValueParser<global::System.Int64, global::System.Int64>("Long") ?? throw new global::System.ArgumentException("No serializer for type `Long` found.");
+            _openTelemetryLogBodyKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryLogBodyKind>("OpenTelemetryLogBodyKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryLogBodyKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _longParser = serializerResolver.GetLeafValueParser<global::System.Int64, global::System.Int64>("Long") ?? throw new global::System.ArgumentException("No serializer for type 'Long' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowLogCommandQueryResult> ResultDataFactory { get; }
@@ -278281,13 +271566,13 @@ namespace ChilliCream.Nitro.Client.State
         public ListServiceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListServiceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListServiceCommandQueryResult> ResultDataFactory { get; }
@@ -278559,11 +271844,11 @@ namespace ChilliCream.Nitro.Client.State
         public ShowTraceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowTraceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IShowTraceCommandQueryResult> ResultDataFactory { get; }
@@ -279088,14 +272373,14 @@ namespace ChilliCream.Nitro.Client.State
         public ListTraceCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListTraceCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _openTelemetrySpanKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySpanKind>("OpenTelemetrySpanKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetrySpanKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
-            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type `Float` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _openTelemetrySpanKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySpanKind>("OpenTelemetrySpanKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetrySpanKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
+            _floatParser = serializerResolver.GetLeafValueParser<global::System.Double, global::System.Double>("Float") ?? throw new global::System.ArgumentException("No serializer for type 'Float' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListTraceCommandQueryResult> ResultDataFactory { get; }
@@ -279373,13 +272658,13 @@ namespace ChilliCream.Nitro.Client.State
         public ListAttributeKeyCommandQueryBuilder(global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListAttributeKeyCommandQueryResult> resultDataFactory, global::StrawberryShake.Serialization.ISerializerResolver serializerResolver)
         {
             ResultDataFactory = resultDataFactory ?? throw new global::System.ArgumentNullException(nameof(resultDataFactory));
-            _openTelemetrySignalKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySignalKind>("OpenTelemetrySignalKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetrySignalKind` found.");
-            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type `OpenTelemetryAttributeKind` found.");
-            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type `ID` found.");
-            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type `String` found.");
-            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type `DateTime` found.");
-            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type `Int` found.");
-            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type `Boolean` found.");
+            _openTelemetrySignalKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetrySignalKind>("OpenTelemetrySignalKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetrySignalKind' found.");
+            _openTelemetryAttributeKindParser = serializerResolver.GetLeafValueParser<global::System.String, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeKind>("OpenTelemetryAttributeKind") ?? throw new global::System.ArgumentException("No serializer for type 'OpenTelemetryAttributeKind' found.");
+            _iDParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("ID") ?? throw new global::System.ArgumentException("No serializer for type 'ID' found.");
+            _stringParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.String>("String") ?? throw new global::System.ArgumentException("No serializer for type 'String' found.");
+            _dateTimeParser = serializerResolver.GetLeafValueParser<global::System.String, global::System.DateTimeOffset>("DateTime") ?? throw new global::System.ArgumentException("No serializer for type 'DateTime' found.");
+            _intParser = serializerResolver.GetLeafValueParser<global::System.Int32, global::System.Int32>("Int") ?? throw new global::System.ArgumentException("No serializer for type 'Int' found.");
+            _booleanParser = serializerResolver.GetLeafValueParser<global::System.Boolean, global::System.Boolean>("Boolean") ?? throw new global::System.ArgumentException("No serializer for type 'Boolean' found.");
         }
 
         protected override global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListAttributeKeyCommandQueryResult> ResultDataFactory { get; }
@@ -279578,653 +272863,6 @@ namespace ChilliCream.Nitro.Client.State
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record CreateMockSchemaPayloadData
-    {
-        public CreateMockSchemaPayloadData(global::System.String __typename, global::ChilliCream.Nitro.Client.State.MockSchemaData? mockSchema = default !, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ICreateMockSchemaErrorData>? errors = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            MockSchema = mockSchema;
-            Errors = errors;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::ChilliCream.Nitro.Client.State.MockSchemaData? MockSchema { get; init; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ICreateMockSchemaErrorData>? Errors { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record MockSchemaData
-    {
-        public MockSchemaData(global::System.String __typename, global::System.String? id = default !, global::System.String? name = default !, global::System.DateTimeOffset? createdAt = default !, global::ChilliCream.Nitro.Client.State.UserInfoData? createdBy = default !, global::System.DateTimeOffset? modifiedAt = default !, global::ChilliCream.Nitro.Client.State.UserInfoData? modifiedBy = default !, global::System.Uri? downstreamUrl = default !, global::System.String? url = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Id = id;
-            Name = name;
-            CreatedAt = createdAt;
-            CreatedBy = createdBy;
-            ModifiedAt = modifiedAt;
-            ModifiedBy = modifiedBy;
-            DownstreamUrl = downstreamUrl;
-            Url = url;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::System.String? Id { get; init; }
-        public global::System.String? Name { get; init; }
-        public global::System.DateTimeOffset? CreatedAt { get; init; }
-        public global::ChilliCream.Nitro.Client.State.UserInfoData? CreatedBy { get; init; }
-        public global::System.DateTimeOffset? ModifiedAt { get; init; }
-        public global::ChilliCream.Nitro.Client.State.UserInfoData? ModifiedBy { get; init; }
-        public global::System.Uri? DownstreamUrl { get; init; }
-        public global::System.String? Url { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IAssignRoleToGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IBeginFusionConfigurationPublishErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateApiKeyErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateApiKeyForApiErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateClientErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateMcpFeatureCollectionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateMockSchemaErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateOpenApiCollectionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IDeleteApiByIdErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IForceDeleteStageByApiIdErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPublishSchemaErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateApiSettingsErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateStagesErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUploadFusionSubgraphErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUploadSchemaErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IValidateFusionConfigurationErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IValidateSchemaErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record ApiNotFoundErrorData : IAssignRoleToGroupErrorData, IBeginFusionConfigurationPublishErrorData, ICreateApiKeyErrorData, ICreateApiKeyForApiErrorData, ICreateClientErrorData, ICreateMcpFeatureCollectionErrorData, ICreateMockSchemaErrorData, ICreateOpenApiCollectionErrorData, IDeleteApiByIdErrorData, IForceDeleteStageByApiIdErrorData, IPublishSchemaErrorData, IUpdateApiSettingsErrorData, IUpdateStagesErrorData, IUploadFusionSubgraphErrorData, IUploadSchemaErrorData, IValidateFusionConfigurationErrorData, IValidateSchemaErrorData, IErrorData
-    {
-        public ApiNotFoundErrorData(global::System.String __typename, global::System.String? message = default !, global::System.String? apiId = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Message = message;
-            ApiId = apiId;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::System.String? Message { get; init; }
-        public global::System.String? ApiId { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateMockSchemaErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record MockSchemaNonUniqueNameErrorData : ICreateMockSchemaErrorData, IUpdateMockSchemaErrorData, IErrorData
-    {
-        public MockSchemaNonUniqueNameErrorData(global::System.String __typename, global::System.String? message = default !, global::System.String? name = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Message = message;
-            Name = name;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::System.String? Message { get; init; }
-        public global::System.String? Name { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IApproveDeploymentErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IAssignGroupToGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IAssignUserToGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICancelDeploymentErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICancelFusionConfigurationCompositionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICommitFusionConfigurationPublishErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateAccountErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreatePersonalAccessTokenErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ICreateWorkspaceErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IDeleteApiKeyErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IDeleteClientByIdErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IDeleteGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IDeleteMcpFeatureCollectionByIdErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IDeleteMockSchemaByIdErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IDeleteOpenApiCollectionByIdErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IEnsureTunnelSessionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPollClientVersionPublishRequestErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPollClientVersionValidationRequestErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPollSchemaVersionPublishRequestErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPollSchemaVersionValidationRequestErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPublishClientErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPublishMcpFeatureCollectionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPublishOpenApiCollectionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPushDocumentChangesErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IPushWorkspaceChangesErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IRemoveGroupFromGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IRemoveUserFromGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IRemoveWorkspaceErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IRenameWorkspaceErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IRevokePersonalAccessTokenErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface ISetActiveWorkspaceErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IStartFusionConfigurationCompositionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUnassignRoleFromGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUnpublishClientErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateClientVersionLifecycleErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateFeatureFlagsErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateGroupErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdatePreferencesErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateSchemaLintRuleSettingErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateStageCompositionSettingsErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUpdateThemeSettingsErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUploadClientErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUploadMcpFeatureCollectionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IUploadOpenApiCollectionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IValidateClientErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IValidateFusionConfigurationCompositionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IValidateMcpFeatureCollectionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IValidateOpenApiCollectionErrorData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record UnauthorizedOperationData : IApproveDeploymentErrorData, IAssignGroupToGroupErrorData, IAssignRoleToGroupErrorData, IAssignUserToGroupErrorData, IBeginFusionConfigurationPublishErrorData, ICancelDeploymentErrorData, ICancelFusionConfigurationCompositionErrorData, ICommitFusionConfigurationPublishErrorData, ICreateAccountErrorData, ICreateApiKeyErrorData, ICreateApiKeyForApiErrorData, ICreateClientErrorData, ICreateGroupErrorData, ICreateMcpFeatureCollectionErrorData, ICreateMockSchemaErrorData, ICreateOpenApiCollectionErrorData, ICreatePersonalAccessTokenErrorData, ICreateWorkspaceErrorData, IDeleteApiByIdErrorData, IDeleteApiKeyErrorData, IDeleteClientByIdErrorData, IDeleteGroupErrorData, IDeleteMcpFeatureCollectionByIdErrorData, IDeleteMockSchemaByIdErrorData, IDeleteOpenApiCollectionByIdErrorData, IEnsureTunnelSessionErrorData, IForceDeleteStageByApiIdErrorData, IPollClientVersionPublishRequestErrorData, IPollClientVersionValidationRequestErrorData, IPollSchemaVersionPublishRequestErrorData, IPollSchemaVersionValidationRequestErrorData, IPublishClientErrorData, IPublishMcpFeatureCollectionErrorData, IPublishOpenApiCollectionErrorData, IPublishSchemaErrorData, IPushDocumentChangesErrorData, IPushWorkspaceChangesErrorData, IRemoveGroupFromGroupErrorData, IRemoveUserFromGroupErrorData, IRemoveWorkspaceErrorData, IRenameWorkspaceErrorData, IRevokePersonalAccessTokenErrorData, ISetActiveWorkspaceErrorData, IStartFusionConfigurationCompositionErrorData, IUnassignRoleFromGroupErrorData, IUnpublishClientErrorData, IUpdateApiSettingsErrorData, IUpdateClientVersionLifecycleErrorData, IUpdateFeatureFlagsErrorData, IUpdateGroupErrorData, IUpdateMockSchemaErrorData, IUpdatePreferencesErrorData, IUpdateSchemaLintRuleSettingErrorData, IUpdateStageCompositionSettingsErrorData, IUpdateThemeSettingsErrorData, IUploadClientErrorData, IUploadFusionSubgraphErrorData, IUploadMcpFeatureCollectionErrorData, IUploadOpenApiCollectionErrorData, IUploadSchemaErrorData, IValidateClientErrorData, IValidateFusionConfigurationCompositionErrorData, IValidateFusionConfigurationErrorData, IValidateMcpFeatureCollectionErrorData, IValidateOpenApiCollectionErrorData, IValidateSchemaErrorData, IErrorData
-    {
-        public UnauthorizedOperationData(global::System.String __typename, global::System.String? message = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Message = message;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::System.String? Message { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record ValidationErrorData : ICreateApiKeyErrorData, ICreateApiKeyForApiErrorData, ICreateMockSchemaErrorData, ICreatePersonalAccessTokenErrorData, ICreateWorkspaceErrorData, IRemoveWorkspaceErrorData, IRenameWorkspaceErrorData, IUpdateClientVersionLifecycleErrorData, IUpdateFeatureFlagsErrorData, IUpdateMockSchemaErrorData, IUpdatePreferencesErrorData, IUpdateStageCompositionSettingsErrorData, IUpdateThemeSettingsErrorData, IErrorData
-    {
-        public ValidationErrorData(global::System.String __typename, global::System.String? message = default !, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? errors = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Message = message;
-            Errors = errors;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::System.String? Message { get; init; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? Errors { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial interface IAuthorizationEventLogPrincipalData
-    {
-        global::System.String __typename { get; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record UserInfoData : IAuthorizationEventLogPrincipalData
-    {
-        public UserInfoData(global::System.String __typename, global::System.String? username = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Username = username;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::System.String? Username { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record ValidationErrorPropertyData
-    {
-        public ValidationErrorPropertyData(global::System.String __typename, global::System.String? message = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Message = message;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::System.String? Message { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record UpdateMockSchemaPayloadData
-    {
-        public UpdateMockSchemaPayloadData(global::System.String __typename, global::ChilliCream.Nitro.Client.State.MockSchemaData? mockSchema = default !, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.IUpdateMockSchemaErrorData>? errors = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            MockSchema = mockSchema;
-            Errors = errors;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::ChilliCream.Nitro.Client.State.MockSchemaData? MockSchema { get; init; }
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.IUpdateMockSchemaErrorData>? Errors { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record MockSchemaNotFoundErrorData : IDeleteMockSchemaByIdErrorData, IUpdateMockSchemaErrorData, IErrorData
-    {
-        public MockSchemaNotFoundErrorData(global::System.String __typename, global::System.String? message = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Message = message;
-        }
-
-        public global::System.String __typename { get; init; }
-        public global::System.String? Message { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
     public partial interface IApiKeyReferenceData
     {
         global::System.String __typename { get; }
@@ -280255,10 +272893,9 @@ namespace ChilliCream.Nitro.Client.State
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
     public partial record ApiData : IApiKeyReferenceData, IAuthorizationEventLogResourceData, IWorkspaceChangeResultData, INodeData
     {
-        public ApiData(global::System.String __typename, global::ChilliCream.Nitro.Client.State.MockSchemasConnectionData? mockSchemas = default !, global::System.String? name = default !, global::System.Collections.Generic.IReadOnlyList<global::System.String>? path = default !, global::ChilliCream.Nitro.Client.State.ClientsConnectionData? clients = default !, global::System.String? id = default !, global::ChilliCream.Nitro.Client.State.WorkspaceData? workspace = default !, global::ChilliCream.Nitro.Client.State.ApiSettingsData? settings = default !, global::System.String? version = default !, global::ChilliCream.Nitro.Client.State.StageData? stage = default !, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.StageData>? stages = default !, global::ChilliCream.Nitro.Client.State.ApiMcpFeatureCollectionsConnectionData? mcpFeatureCollections = default !, global::ChilliCream.Nitro.Client.State.ApiOpenApiCollectionsConnectionData? openApiCollections = default !)
+        public ApiData(global::System.String __typename, global::System.String? name = default !, global::System.Collections.Generic.IReadOnlyList<global::System.String>? path = default !, global::ChilliCream.Nitro.Client.State.ClientsConnectionData? clients = default !, global::System.String? id = default !, global::ChilliCream.Nitro.Client.State.WorkspaceData? workspace = default !, global::ChilliCream.Nitro.Client.State.ApiSettingsData? settings = default !, global::System.String? version = default !, global::ChilliCream.Nitro.Client.State.StageData? stage = default !, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.StageData>? stages = default !, global::ChilliCream.Nitro.Client.State.ApiMcpFeatureCollectionsConnectionData? mcpFeatureCollections = default !, global::ChilliCream.Nitro.Client.State.ApiOpenApiCollectionsConnectionData? openApiCollections = default !)
         {
             this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            MockSchemas = mockSchemas;
             Name = name;
             Path = path;
             Clients = clients;
@@ -280273,7 +272910,6 @@ namespace ChilliCream.Nitro.Client.State
         }
 
         public global::System.String __typename { get; init; }
-        public global::ChilliCream.Nitro.Client.State.MockSchemasConnectionData? MockSchemas { get; init; }
         public global::System.String? Name { get; init; }
         public global::System.Collections.Generic.IReadOnlyList<global::System.String>? Path { get; init; }
         public global::ChilliCream.Nitro.Client.State.ClientsConnectionData? Clients { get; init; }
@@ -280288,69 +272924,6 @@ namespace ChilliCream.Nitro.Client.State
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    ///<summary>A connection to a list of items.</summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record MockSchemasConnectionData
-    {
-        public MockSchemasConnectionData(global::System.String __typename, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData>? edges = default !, global::ChilliCream.Nitro.Client.State.PageInfoData? pageInfo = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Edges = edges;
-            PageInfo = pageInfo;
-        }
-
-        public global::System.String __typename { get; init; }
-        ///<summary>A list of edges.</summary>
-        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.MockSchemasEdgeData>? Edges { get; init; }
-        ///<summary>Information to aid in pagination.</summary>
-        public global::ChilliCream.Nitro.Client.State.PageInfoData? PageInfo { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    ///<summary>An edge in a connection.</summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record MockSchemasEdgeData
-    {
-        public MockSchemasEdgeData(global::System.String __typename, global::System.String? cursor = default !, global::ChilliCream.Nitro.Client.State.MockSchemaData? node = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            Cursor = cursor;
-            Node = node;
-        }
-
-        public global::System.String __typename { get; init; }
-        ///<summary>A cursor for use in pagination.</summary>
-        public global::System.String? Cursor { get; init; }
-        ///<summary>The item at the end of the edge.</summary>
-        public global::ChilliCream.Nitro.Client.State.MockSchemaData? Node { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
-    ///<summary>Information about pagination in a connection.</summary>
-    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
-    public partial record PageInfoData
-    {
-        public PageInfoData(global::System.String __typename, global::System.Boolean? hasPreviousPage = default !, global::System.Boolean? hasNextPage = default !, global::System.String? endCursor = default !, global::System.String? startCursor = default !)
-        {
-            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
-            HasPreviousPage = hasPreviousPage;
-            HasNextPage = hasNextPage;
-            EndCursor = endCursor;
-            StartCursor = startCursor;
-        }
-
-        public global::System.String __typename { get; init; }
-        ///<summary>Indicates whether more edges exist prior the set defined by the clients arguments.</summary>
-        public global::System.Boolean? HasPreviousPage { get; init; }
-        ///<summary>Indicates whether more edges exist following the set defined by the clients arguments.</summary>
-        public global::System.Boolean? HasNextPage { get; init; }
-        ///<summary>When paginating forwards, the cursor to continue.</summary>
-        public global::System.String? EndCursor { get; init; }
-        ///<summary>When paginating backwards, the cursor to continue.</summary>
-        public global::System.String? StartCursor { get; init; }
-    }
-
-    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
     public partial record ApiDocumentData : IWorkspaceChangeResultData, INodeData
     {
@@ -280360,6 +272933,14 @@ namespace ChilliCream.Nitro.Client.State
         }
 
         public global::System.String __typename { get; init; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    ///<summary>API Key Details</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IAuthorizationEventLogPrincipalData
+    {
+        global::System.String __typename { get; }
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
@@ -281174,6 +273755,31 @@ namespace ChilliCream.Nitro.Client.State
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    ///<summary>Information about pagination in a connection.</summary>
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial record PageInfoData
+    {
+        public PageInfoData(global::System.String __typename, global::System.Boolean? hasNextPage = default !, global::System.String? endCursor = default !, global::System.Boolean? hasPreviousPage = default !, global::System.String? startCursor = default !)
+        {
+            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
+            HasNextPage = hasNextPage;
+            EndCursor = endCursor;
+            HasPreviousPage = hasPreviousPage;
+            StartCursor = startCursor;
+        }
+
+        public global::System.String __typename { get; init; }
+        ///<summary>Indicates whether more edges exist following the set defined by the clients arguments.</summary>
+        public global::System.Boolean? HasNextPage { get; init; }
+        ///<summary>When paginating forwards, the cursor to continue.</summary>
+        public global::System.String? EndCursor { get; init; }
+        ///<summary>Indicates whether more edges exist prior the set defined by the clients arguments.</summary>
+        public global::System.Boolean? HasPreviousPage { get; init; }
+        ///<summary>When paginating backwards, the cursor to continue.</summary>
+        public global::System.String? StartCursor { get; init; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
     ///<summary>An edge in a connection.</summary>
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
     public partial record ClientPublishedVersionsEdgeData
@@ -281266,6 +273872,104 @@ namespace ChilliCream.Nitro.Client.State
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IBeginFusionConfigurationPublishErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IForceDeleteStageByApiIdErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPublishClientErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPublishMcpFeatureCollectionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPublishOpenApiCollectionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPublishSchemaErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUnpublishClientErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdateStageCompositionSettingsErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdateStagesErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IValidateClientErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IValidateMcpFeatureCollectionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IValidateOpenApiCollectionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IValidateSchemaErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
     public partial record StageNotFoundErrorData : IBeginFusionConfigurationPublishErrorData, IForceDeleteStageByApiIdErrorData, IPublishClientErrorData, IPublishMcpFeatureCollectionErrorData, IPublishOpenApiCollectionErrorData, IPublishSchemaErrorData, IUnpublishClientErrorData, IUpdateStageCompositionSettingsErrorData, IUpdateStagesErrorData, IValidateClientErrorData, IValidateMcpFeatureCollectionErrorData, IValidateOpenApiCollectionErrorData, IValidateSchemaErrorData, IErrorData
     {
         public StageNotFoundErrorData(global::System.String __typename, global::System.String? message = default !, global::System.String? name = default !)
@@ -281282,6 +273986,27 @@ namespace ChilliCream.Nitro.Client.State
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IDeleteClientByIdErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdateClientVersionLifecycleErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUploadClientErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
     public partial record ClientNotFoundErrorData : IDeleteClientByIdErrorData, IPublishClientErrorData, IUnpublishClientErrorData, IUpdateClientVersionLifecycleErrorData, IUploadClientErrorData, IValidateClientErrorData, IErrorData
     {
         public ClientNotFoundErrorData(global::System.String __typename, global::System.String? message = default !, global::System.String? clientId = default !)
@@ -281294,6 +274019,356 @@ namespace ChilliCream.Nitro.Client.State
         public global::System.String __typename { get; init; }
         public global::System.String? Message { get; init; }
         public global::System.String? ClientId { get; init; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IApproveDeploymentErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IAssignGroupToGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IAssignRoleToGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IAssignUserToGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICancelDeploymentErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICancelFusionConfigurationCompositionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICommitFusionConfigurationPublishErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreateAccountErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreateApiKeyErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreateApiKeyForApiErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreateClientErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreateGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreateMcpFeatureCollectionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreateOpenApiCollectionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreatePersonalAccessTokenErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ICreateWorkspaceErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IDeleteApiByIdErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IDeleteApiKeyErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IDeleteGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IDeleteMcpFeatureCollectionByIdErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IDeleteOpenApiCollectionByIdErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IEnsureTunnelSessionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPollClientVersionPublishRequestErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPollClientVersionValidationRequestErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPollSchemaVersionPublishRequestErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPollSchemaVersionValidationRequestErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPushDocumentChangesErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IPushWorkspaceChangesErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IRemoveGroupFromGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IRemoveUserFromGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IRemoveWorkspaceErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IRenameWorkspaceErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IRevokePersonalAccessTokenErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface ISetActiveWorkspaceErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IStartFusionConfigurationCompositionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUnassignRoleFromGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdateApiSettingsErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdateFeatureFlagsErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdateGroupErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdatePreferencesErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdateSchemaLintRuleSettingErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUpdateThemeSettingsErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUploadFusionSubgraphErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUploadMcpFeatureCollectionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUploadOpenApiCollectionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IUploadSchemaErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IValidateFusionConfigurationCompositionErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial interface IValidateFusionConfigurationErrorData
+    {
+        global::System.String __typename { get; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial record UnauthorizedOperationData : IApproveDeploymentErrorData, IAssignGroupToGroupErrorData, IAssignRoleToGroupErrorData, IAssignUserToGroupErrorData, IBeginFusionConfigurationPublishErrorData, ICancelDeploymentErrorData, ICancelFusionConfigurationCompositionErrorData, ICommitFusionConfigurationPublishErrorData, ICreateAccountErrorData, ICreateApiKeyErrorData, ICreateApiKeyForApiErrorData, ICreateClientErrorData, ICreateGroupErrorData, ICreateMcpFeatureCollectionErrorData, ICreateOpenApiCollectionErrorData, ICreatePersonalAccessTokenErrorData, ICreateWorkspaceErrorData, IDeleteApiByIdErrorData, IDeleteApiKeyErrorData, IDeleteClientByIdErrorData, IDeleteGroupErrorData, IDeleteMcpFeatureCollectionByIdErrorData, IDeleteOpenApiCollectionByIdErrorData, IEnsureTunnelSessionErrorData, IForceDeleteStageByApiIdErrorData, IPollClientVersionPublishRequestErrorData, IPollClientVersionValidationRequestErrorData, IPollSchemaVersionPublishRequestErrorData, IPollSchemaVersionValidationRequestErrorData, IPublishClientErrorData, IPublishMcpFeatureCollectionErrorData, IPublishOpenApiCollectionErrorData, IPublishSchemaErrorData, IPushDocumentChangesErrorData, IPushWorkspaceChangesErrorData, IRemoveGroupFromGroupErrorData, IRemoveUserFromGroupErrorData, IRemoveWorkspaceErrorData, IRenameWorkspaceErrorData, IRevokePersonalAccessTokenErrorData, ISetActiveWorkspaceErrorData, IStartFusionConfigurationCompositionErrorData, IUnassignRoleFromGroupErrorData, IUnpublishClientErrorData, IUpdateApiSettingsErrorData, IUpdateClientVersionLifecycleErrorData, IUpdateFeatureFlagsErrorData, IUpdateGroupErrorData, IUpdatePreferencesErrorData, IUpdateSchemaLintRuleSettingErrorData, IUpdateStageCompositionSettingsErrorData, IUpdateThemeSettingsErrorData, IUploadClientErrorData, IUploadFusionSubgraphErrorData, IUploadMcpFeatureCollectionErrorData, IUploadOpenApiCollectionErrorData, IUploadSchemaErrorData, IValidateClientErrorData, IValidateFusionConfigurationCompositionErrorData, IValidateFusionConfigurationErrorData, IValidateMcpFeatureCollectionErrorData, IValidateOpenApiCollectionErrorData, IValidateSchemaErrorData, IErrorData
+    {
+        public UnauthorizedOperationData(global::System.String __typename, global::System.String? message = default !)
+        {
+            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
+            Message = message;
+        }
+
+        public global::System.String __typename { get; init; }
+        public global::System.String? Message { get; init; }
     }
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
@@ -282962,6 +276037,22 @@ namespace ChilliCream.Nitro.Client.State
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial record ApiNotFoundErrorData : IAssignRoleToGroupErrorData, IBeginFusionConfigurationPublishErrorData, ICreateApiKeyErrorData, ICreateApiKeyForApiErrorData, ICreateClientErrorData, ICreateMcpFeatureCollectionErrorData, ICreateOpenApiCollectionErrorData, IDeleteApiByIdErrorData, IForceDeleteStageByApiIdErrorData, IPublishSchemaErrorData, IUpdateApiSettingsErrorData, IUpdateStagesErrorData, IUploadFusionSubgraphErrorData, IUploadSchemaErrorData, IValidateFusionConfigurationErrorData, IValidateSchemaErrorData, IErrorData
+    {
+        public ApiNotFoundErrorData(global::System.String __typename, global::System.String? message = default !, global::System.String? apiId = default !)
+        {
+            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
+            Message = message;
+            ApiId = apiId;
+        }
+
+        public global::System.String __typename { get; init; }
+        public global::System.String? Message { get; init; }
+        public global::System.String? ApiId { get; init; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
     public partial record DuplicateNameErrorData : ICreateClientErrorData, ICreateMcpFeatureCollectionErrorData, ICreateOpenApiCollectionErrorData, IErrorData
     {
         public DuplicateNameErrorData(global::System.String __typename, global::System.String? message = default !)
@@ -283790,6 +276881,22 @@ namespace ChilliCream.Nitro.Client.State
 
     // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
     [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial record ValidationErrorData : ICreateApiKeyErrorData, ICreateApiKeyForApiErrorData, ICreatePersonalAccessTokenErrorData, ICreateWorkspaceErrorData, IRemoveWorkspaceErrorData, IRenameWorkspaceErrorData, IUpdateClientVersionLifecycleErrorData, IUpdateFeatureFlagsErrorData, IUpdatePreferencesErrorData, IUpdateStageCompositionSettingsErrorData, IUpdateThemeSettingsErrorData, IErrorData
+    {
+        public ValidationErrorData(global::System.String __typename, global::System.String? message = default !, global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? errors = default !)
+        {
+            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
+            Message = message;
+            Errors = errors;
+        }
+
+        public global::System.String __typename { get; init; }
+        public global::System.String? Message { get; init; }
+        public global::System.Collections.Generic.IReadOnlyList<global::ChilliCream.Nitro.Client.State.ValidationErrorPropertyData>? Errors { get; init; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
     public partial record RoleNotFoundErrorData : IAssignRoleToGroupErrorData, ICreateApiKeyErrorData, IErrorData
     {
         public RoleNotFoundErrorData(global::System.String __typename, global::System.String? message = default !, global::System.String? roleId = default !)
@@ -283810,6 +276917,20 @@ namespace ChilliCream.Nitro.Client.State
     public partial record ConditionNotSupportedForApiKeysErrorData : ICreateApiKeyErrorData, IErrorData
     {
         public ConditionNotSupportedForApiKeysErrorData(global::System.String __typename, global::System.String? message = default !)
+        {
+            this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
+            Message = message;
+        }
+
+        public global::System.String __typename { get; init; }
+        public global::System.String? Message { get; init; }
+    }
+
+    // StrawberryShake.CodeGeneration.CSharp.Generators.DataTypeGenerator
+    [global::System.CodeDom.Compiler.GeneratedCode("StrawberryShake", "0.0.0.0")]
+    public partial record ValidationErrorPropertyData
+    {
+        public ValidationErrorPropertyData(global::System.String __typename, global::System.String? message = default !)
         {
             this.__typename = __typename ?? throw new global::System.ArgumentNullException(nameof(__typename));
             Message = message;
@@ -285513,10 +278634,6 @@ namespace Microsoft.Extensions.DependencyInjection
                 return new ClientServiceProvider(global::Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(serviceCollection));
             });
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => new global::ChilliCream.Nitro.Client.State.ApiClientStoreAccessor());
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.CreateMockSchemaMutation>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.UpdateMockSchemaMutation>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.SelectMockSchemaPromptQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ListMockCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ListClientPublishedVersionsCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ShowClientCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.UnpublishClientMutation>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
@@ -285594,10 +278711,6 @@ namespace Microsoft.Extensions.DependencyInjection
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ShowTraceCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ListTraceCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ListAttributeKeyCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.IShowClientCommandQueryQuery>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.IUnpublishClientMutation>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ClientServiceProvider>(sp)));
@@ -285779,38 +278892,6 @@ namespace Microsoft.Extensions.DependencyInjection
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.Serialization.ISerializer, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeConditionInputInputValueFormatter>(services);
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.Serialization.ISerializer, global::ChilliCream.Nitro.Client.OpenTelemetryAttributeValueInputInputValueFormatter>(services);
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.Serialization.ISerializerResolver>(services, sp => new global::StrawberryShake.Serialization.SerializerResolver(global::System.Linq.Enumerable.Concat(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::System.Collections.Generic.IEnumerable<global::StrawberryShake.Serialization.ISerializer>>(parentServices), global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::System.Collections.Generic.IEnumerable<global::StrawberryShake.Serialization.ISerializer>>(sp))));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateMockSchemaResult>, global::ChilliCream.Nitro.Client.State.CreateMockSchemaResultFactory>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ICreateMockSchemaResult>>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationRequestFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultBuilder<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.ICreateMockSchemaResult>, global::ChilliCream.Nitro.Client.State.CreateMockSchemaBuilder>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationExecutor<global::ChilliCream.Nitro.Client.ICreateMockSchemaResult>>(services, sp => new global::StrawberryShake.StorelessOperationExecutor<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.ICreateMockSchemaResult>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.Transport.Http.IHttpConnection>(sp), () => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultBuilder<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.ICreateMockSchemaResult>>(sp), () => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IResultPatcher<global::System.Text.Json.JsonDocument>>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IResultPatcher<global::System.Text.Json.JsonDocument>, global::StrawberryShake.Json.JsonResultPatcher>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::ChilliCream.Nitro.Client.CreateMockSchemaMutation>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::ChilliCream.Nitro.Client.ICreateMockSchemaMutation>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.CreateMockSchemaMutation>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult>, global::ChilliCream.Nitro.Client.State.UpdateMockSchemaResultFactory>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult>>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationRequestFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultBuilder<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult>, global::ChilliCream.Nitro.Client.State.UpdateMockSchemaBuilder>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationExecutor<global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult>>(services, sp => new global::StrawberryShake.StorelessOperationExecutor<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.Transport.Http.IHttpConnection>(sp), () => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultBuilder<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.IUpdateMockSchemaResult>>(sp), () => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IResultPatcher<global::System.Text.Json.JsonDocument>>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IResultPatcher<global::System.Text.Json.JsonDocument>, global::StrawberryShake.Json.JsonResultPatcher>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::ChilliCream.Nitro.Client.UpdateMockSchemaMutation>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::ChilliCream.Nitro.Client.IUpdateMockSchemaMutation>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.UpdateMockSchemaMutation>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult>, global::ChilliCream.Nitro.Client.State.SelectMockSchemaPromptQueryResultFactory>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult>>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationRequestFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultBuilder<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult>, global::ChilliCream.Nitro.Client.State.SelectMockSchemaPromptQueryBuilder>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationExecutor<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult>>(services, sp => new global::StrawberryShake.StorelessOperationExecutor<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.Transport.Http.IHttpConnection>(sp), () => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultBuilder<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryResult>>(sp), () => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IResultPatcher<global::System.Text.Json.JsonDocument>>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IResultPatcher<global::System.Text.Json.JsonDocument>, global::StrawberryShake.Json.JsonResultPatcher>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::ChilliCream.Nitro.Client.SelectMockSchemaPromptQueryQuery>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::ChilliCream.Nitro.Client.ISelectMockSchemaPromptQueryQuery>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.SelectMockSchemaPromptQueryQuery>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListMockCommandQueryResult>, global::ChilliCream.Nitro.Client.State.ListMockCommandQueryResultFactory>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListMockCommandQueryResult>>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationRequestFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery>(sp));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultBuilder<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.IListMockCommandQueryResult>, global::ChilliCream.Nitro.Client.State.ListMockCommandQueryBuilder>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationExecutor<global::ChilliCream.Nitro.Client.IListMockCommandQueryResult>>(services, sp => new global::StrawberryShake.StorelessOperationExecutor<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.IListMockCommandQueryResult>(global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.Transport.Http.IHttpConnection>(sp), () => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultBuilder<global::System.Text.Json.JsonDocument, global::ChilliCream.Nitro.Client.IListMockCommandQueryResult>>(sp), () => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IResultPatcher<global::System.Text.Json.JsonDocument>>(sp)));
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IResultPatcher<global::System.Text.Json.JsonDocument>, global::StrawberryShake.Json.JsonResultPatcher>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::ChilliCream.Nitro.Client.ListMockCommandQueryQuery>(services);
-            global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::ChilliCream.Nitro.Client.IListMockCommandQueryQuery>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.ListMockCommandQueryQuery>(sp));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryResult>, global::ChilliCream.Nitro.Client.State.ListClientPublishedVersionsCommandQueryResultFactory>(services);
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationResultDataFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::StrawberryShake.IOperationResultDataFactory<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryResult>>(sp));
             global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::StrawberryShake.IOperationRequestFactory>(services, sp => global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::ChilliCream.Nitro.Client.IListClientPublishedVersionsCommandQueryQuery>(sp));

@@ -21,8 +21,10 @@ const {
   historySeries,
   historyTimeScale,
   historyDateIntervals,
+  historyScale,
   latestCompletedPoint,
   seriesChange,
+  subgraphChanges,
 } = await import("../../src/components/benchmarks/benchmarkView.ts");
 hooks.deregister();
 const fixture = readFileSync(
@@ -93,6 +95,34 @@ test("sorts and deduplicates dates across series without adding missing dates", 
   const scale = historyTimeScale([end, start, start + day, end, start]);
   assert.deepEqual(scale.ticks, [start, start + day, end]);
   assert.deepEqual(scale.ticks.map(scale.x), [0, 50, 100]);
+});
+test("fits the value axis to the values with a margin and rounded ticks inside", () => {
+  const { domain, ticks } = historyScale([200, 6200]);
+  assert.deepEqual(domain, [0, 6500]);
+  assert.deepEqual(ticks, [0, 2000, 4000, 6000]);
+});
+test("starts the value axis at 0 only when the values come close to 0", () => {
+  const near = historyScale([1000, 5000]);
+  const far = historyScale([3000, 5000]);
+  assert.deepEqual(near.domain, [0, 5200]);
+  assert.deepEqual(far.domain, [2900, 5100]);
+  assert.deepEqual(far.ticks, [3000, 3500, 4000, 4500, 5000]);
+});
+test("centers values that barely vary in a domain a tenth of their highest value", () => {
+  const { ticks, y } = historyScale([5000, 5100]);
+  assert.equal(Math.round(y(5050)), 50);
+  assert.deepEqual(ticks, [4800, 4900, 5000, 5100, 5200, 5300]);
+});
+test("positions a time between two charted runs in proportion to the time", () => {
+  // arrange
+  const start = Date.parse("2026-10-01T12:00:00Z");
+  const scale = historyTimeScale([start, start + day, start + 5 * day]);
+
+  // act
+  const position = scale.x(start + 2 * day);
+
+  // assert
+  assert.equal(position, 62.5);
 });
 test("retains repeated versions and all runs sorted by completion time", () => {
   const history = parseBenchmarkHistory(fixture);
@@ -433,4 +463,81 @@ test("names a preview by its major version without renaming the released series"
     series.map((item) => item.name),
     ["Apollo Router", "Apollo Router 3.x"],
   );
+});
+
+const subgraphRun = (offset, framework, runtime) => ({
+  run: {
+    number: offset,
+    completedAt: new Date(
+      Date.parse("2026-10-01T12:00:00Z") + offset * day,
+    ).toISOString(),
+  },
+  subgraphs: {
+    framework,
+    platform: {
+      language: { name: "C#" },
+      runtime: { name: ".NET", version: runtime },
+    },
+  },
+});
+const hotChocolate = (version) => ({ name: "Hot Chocolate", version });
+
+test("marks a subgraph change only when the framework or runtime moves to another minor or major version", () => {
+  // arrange
+  const scenario = {
+    variants: [
+      {
+        results: [
+          subgraphRun(0, hotChocolate("16.6.8"), "10.0.13"),
+          subgraphRun(2, hotChocolate("16.7.0"), "10.0.14"),
+          subgraphRun(4, hotChocolate("16.7.0"), "11.0.0"),
+        ],
+      },
+      {
+        results: [
+          subgraphRun(1, hotChocolate("16.6.9"), "10.0.13"),
+          subgraphRun(3, hotChocolate("16.7.1"), "10.0.15"),
+        ],
+      },
+    ],
+  };
+
+  // act
+  const changes = subgraphChanges(scenario);
+
+  // assert
+  assert.deepEqual(changes, [
+    {
+      timestamp: Date.parse("2026-10-03T12:00:00Z"),
+      components: [{ from: "Hot Chocolate 16.6.9", to: "16.7.0" }],
+    },
+    {
+      timestamp: Date.parse("2026-10-05T12:00:00Z"),
+      components: [{ from: ".NET 10.0.15", to: "11.0.0" }],
+    },
+  ]);
+});
+test("names the framework on both sides of a subgraph change that replaces it", () => {
+  // arrange
+  const scenario = {
+    variants: [
+      {
+        results: [
+          subgraphRun(0, hotChocolate("16.7.0"), "10.0.15"),
+          subgraphRun(1, { name: "Other", version: "16.7.0" }, "10.0.15"),
+        ],
+      },
+    ],
+  };
+
+  // act
+  const changes = subgraphChanges(scenario);
+
+  // assert
+  assert.deepEqual(changes, [
+    {
+      timestamp: Date.parse("2026-10-02T12:00:00Z"),
+      components: [{ from: "Hot Chocolate 16.7.0", to: "Other 16.7.0" }],
+    },
+  ]);
 });

@@ -3,7 +3,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Types.Mutable;
 
-public class ScalarSerializationTypeTests
+public sealed class ScalarSerializationTypeTests
 {
     [Fact]
     public void Custom_Scalar_Serializes_To_String()

@@ -65,7 +65,6 @@ type Mutation {
   createClient(input: CreateClientInput!): CreateClientPayload!
   createGroup(input: CreateGroupInput!): CreateGroupPayload!
   createMcpFeatureCollection(input: CreateMcpFeatureCollectionInput!): CreateMcpFeatureCollectionPayload!
-  createMockSchema(input: CreateMockSchemaInput!): CreateMockSchemaPayload!
   createOpenApiCollection(input: CreateOpenApiCollectionInput!): CreateOpenApiCollectionPayload!
   createPersonalAccessToken(input: CreatePersonalAccessTokenInput!): CreatePersonalAccessTokenPayload!
   createWorkspace(input: CreateWorkspaceInput!): CreateWorkspacePayload!
@@ -74,7 +73,6 @@ type Mutation {
   deleteClientById(input: DeleteClientByIdInput!): DeleteClientByIdPayload!
   deleteGroup(input: DeleteGroupInput!): DeleteGroupPayload!
   deleteMcpFeatureCollectionById(input: DeleteMcpFeatureCollectionByIdInput!): DeleteMcpFeatureCollectionByIdPayload!
-  deleteMockSchemaById(input: DeleteMockSchemaByIdInput!): DeleteMockSchemaByIdPayload!
   deleteOpenApiCollectionById(input: DeleteOpenApiCollectionByIdInput!): DeleteOpenApiCollectionByIdPayload!
   ensureTunnelSession: EnsureTunnelSessionPayload!
   forceDeleteStageByApiId(input: ForceDeleteStageByApiIdInput!): ForceDeleteStageByApiIdPayload!
@@ -109,7 +107,6 @@ type Mutation {
   updateClientVersionLifecycle(input: UpdateClientVersionLifecycleInput!): UpdateClientVersionLifecyclePayload!
   updateFeatureFlags(input: UpdateFeatureFlagsInput!): UpdateFeatureFlagsPayload!
   updateGroup(input: UpdateGroupInput!): UpdateGroupPayload!
-  updateMockSchema(input: UpdateMockSchemaInput!): UpdateMockSchemaPayload!
   updatePreferences(input: UpdatePreferencesInput!): UpdatePreferencesPayload!
   updateSchemaLintRuleSetting(input: UpdateSchemaLintRuleSettingInput!): UpdateSchemaLintRuleSettingPayload!
   updateStageCompositionSettings(input: UpdateStageCompositionSettingsInput!): UpdateStageCompositionSettingsPayload!
@@ -194,16 +191,6 @@ type Api implements Node {
     "Returns the first _n_ elements from the list."
     first: Int
   ): ApiMcpFeatureCollectionVersionsConnection
-  mockSchemas(
-    "Returns the elements in the list that come after the specified cursor."
-    after: String
-    "Returns the elements in the list that come before the specified cursor."
-    before: String
-    "Returns the first _n_ elements from the list."
-    first: Int
-    "Returns the last _n_ elements from the list."
-    last: Int
-  ): MockSchemasConnection
   modifiedAt: DateTime!
   modifiedBy: UserInfo!
   name: String!
@@ -1339,11 +1326,6 @@ type CreateMcpFeatureCollectionPayload {
   mcpFeatureCollection: McpFeatureCollection
 }
 
-type CreateMockSchemaPayload {
-  errors: [CreateMockSchemaError!]
-  mockSchema: MockSchema
-}
-
 type CreateOpenApiCollectionPayload {
   errors: [CreateOpenApiCollectionError!]
   openApiCollection: OpenApiCollection
@@ -1382,11 +1364,6 @@ type DeleteGroupPayload {
 type DeleteMcpFeatureCollectionByIdPayload {
   errors: [DeleteMcpFeatureCollectionByIdError!]
   mcpFeatureCollection: McpFeatureCollection
-}
-
-type DeleteMockSchemaByIdPayload {
-  errors: [DeleteMockSchemaByIdError!]
-  mockSchema: MockSchema
 }
 
 type DeleteOpenApiCollectionByIdPayload {
@@ -2684,47 +2661,6 @@ type McpToolSettingsAnnotations {
   destructiveHint: Boolean
   idempotentHint: Boolean
   openWorldHint: Boolean
-}
-
-type MockSchema {
-  baseSchemaDownloadUrl: String!
-  createdAt: DateTime!
-  createdBy: UserInfo!
-  downstreamUrl: URI!
-  extensionsSchemaDownloadUrl: String!
-  id: ID!
-  modifiedAt: DateTime!
-  modifiedBy: UserInfo!
-  name: String!
-  url: String!
-}
-
-type MockSchemaNonUniqueNameError implements Error {
-  message: String!
-  name: String!
-}
-
-type MockSchemaNotFoundError implements Error {
-  id: ID!
-  message: String!
-}
-
-"A connection to a list of items."
-type MockSchemasConnection {
-  "A list of edges."
-  edges: [MockSchemasEdge!]
-  "A flattened list of the nodes."
-  nodes: [MockSchema!]
-  "Information to aid in pagination."
-  pageInfo: PageInfo!
-}
-
-"An edge in a connection."
-type MockSchemasEdge {
-  "A cursor for use in pagination."
-  cursor: String!
-  "The item at the end of the edge."
-  node: MockSchema!
 }
 
 type OAuth2AuthenticationFlowOptions {
@@ -6472,11 +6408,6 @@ type UpdateGroupPayload {
   group: Group
 }
 
-type UpdateMockSchemaPayload {
-  errors: [UpdateMockSchemaError!]
-  mockSchema: MockSchema
-}
-
 type UpdatePreferencesPayload {
   errors: [UpdatePreferencesError!]
   preferences: Any
@@ -7520,8 +7451,6 @@ union CreateGroupError = UnauthorizedOperation | GroupNameAlreadyExistsError | G
 
 union CreateMcpFeatureCollectionError = ApiNotFoundError | UnauthorizedOperation | DuplicateNameError
 
-union CreateMockSchemaError = ApiNotFoundError | MockSchemaNonUniqueNameError | UnauthorizedOperation | ValidationError
-
 union CreateOpenApiCollectionError = ApiNotFoundError | UnauthorizedOperation | DuplicateNameError
 
 union CreatePersonalAccessTokenError = ValidationError | UnauthorizedOperation
@@ -7541,8 +7470,6 @@ union DeleteGroupError =
   | CannotRemoveLastOwnerGroupError
 
 union DeleteMcpFeatureCollectionByIdError = McpFeatureCollectionNotFoundError | UnauthorizedOperation
-
-union DeleteMockSchemaByIdError = MockSchemaNotFoundError | UnauthorizedOperation
 
 union DeleteOpenApiCollectionByIdError = OpenApiCollectionNotFoundError | UnauthorizedOperation
 
@@ -7765,12 +7692,6 @@ union UpdateGroupError =
   | GroupNameAlreadyExistsError
   | CannotModifyDefaultGroupError
   | GroupValidationError
-
-union UpdateMockSchemaError =
-  | MockSchemaNonUniqueNameError
-  | MockSchemaNotFoundError
-  | UnauthorizedOperation
-  | ValidationError
 
 union UpdatePreferencesError = UnauthorizedOperation | ValidationError
 
@@ -8144,14 +8065,6 @@ input CreateMcpFeatureCollectionInput {
   name: String!
 }
 
-input CreateMockSchemaInput {
-  apiId: ID!
-  baseSchemaFile: Upload!
-  downstreamUrl: String!
-  extensionsSchemaFile: Upload!
-  name: String!
-}
-
 input CreateOpenApiCollectionInput {
   apiId: ID!
   name: String!
@@ -8184,10 +8097,6 @@ input DeleteGroupInput {
 
 input DeleteMcpFeatureCollectionByIdInput {
   mcpFeatureCollectionId: ID!
-}
-
-input DeleteMockSchemaByIdInput {
-  mockSchemaId: ID!
 }
 
 input DeleteOpenApiCollectionByIdInput {
@@ -8644,14 +8553,6 @@ input UpdateFeatureFlagsInput {
 input UpdateGroupInput {
   description: String
   groupId: ID!
-  name: String
-}
-
-input UpdateMockSchemaInput {
-  baseSchemaFile: Upload
-  downstreamUrl: String
-  extensionsSchemaFile: Upload
-  id: ID!
   name: String
 }
 
@@ -9175,9 +9076,6 @@ scalar SDL
 
 "The `Upload` scalar type represents a file upload."
 scalar Upload
-
-"The `URI` scalar type represents a Uniform Resource Identifier (URI) as defined by RFC 3986."
-scalar URI @specifiedBy(url: "https://scalars.graphql.org/chillicream/uri.html")
 
 "The `URL` scalar type represents a Uniform Resource Locator (URL) as defined by RFC 3986."
 scalar URL @specifiedBy(url: "https://scalars.graphql.org/chillicream/url.html")

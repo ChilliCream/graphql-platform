@@ -44,12 +44,7 @@ public sealed class RabbitMQExchange : TopologyResource<RabbitMQExchangeConfigur
     /// <summary>
     /// Gets the additional exchange arguments for advanced configuration (e.g., alternate-exchange).
     /// </summary>
-    public ImmutableDictionary<string, object?> Arguments { get; private set; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<string, object?>.Empty;
-#endif
+    public ImmutableDictionary<string, object?> Arguments { get; private set; } = [];
 
     /// <summary>
     /// Gets the bindings attached to this exchange (both outgoing and incoming).
@@ -64,11 +59,7 @@ public sealed class RabbitMQExchange : TopologyResource<RabbitMQExchangeConfigur
         Type = configuration.Type ?? "fanout";
         AutoDelete = configuration.AutoDelete ?? false;
         Arguments = configuration.Arguments?.ToImmutableDictionary(kv => kv.Key, kv => (object?)kv.Value)
-#if NET10_0_OR_GREATER
             ?? [];
-#else
-            ?? ImmutableDictionary<string, object?>.Empty;
-#endif
         AutoProvision = configuration.AutoProvision;
     }
 
@@ -92,12 +83,14 @@ public sealed class RabbitMQExchange : TopologyResource<RabbitMQExchangeConfigur
     /// <param name="cancellationToken">A token to cancel the provisioning operation.</param>
     public async Task ProvisionAsync(IChannel channel, IConnection connection, CancellationToken cancellationToken)
     {
-        await channel.ExchangeDeclareAsync(
-            CachedName.Value,
-            Type,
-            Durable,
-            AutoDelete,
-            Arguments,
-            cancellationToken: cancellationToken);
+        await channel
+            .ExchangeDeclareAsync(
+                CachedName.Value,
+                Type,
+                Durable,
+                AutoDelete,
+                Arguments,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 }

@@ -13,4 +13,4 @@ public sealed class TestSagaState : SagaStateBase
 }
 
 [JsonSerializable(typeof(TestSagaState))]
-internal partial class TestSagaStateJsonContext : JsonSerializerContext;
+internal sealed partial class TestSagaStateJsonContext : JsonSerializerContext;

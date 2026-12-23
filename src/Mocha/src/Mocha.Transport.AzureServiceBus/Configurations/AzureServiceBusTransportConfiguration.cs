@@ -46,7 +46,7 @@ public class AzureServiceBusTransportConfiguration : MessagingTransportConfigura
     public string? AdministrationConnectionString { get; set; }
 
     /// <summary>
-    /// Gets or sets the fully qualified Service Bus namespace (e.g., "mynamespace.servicebus.windows.net").
+    /// Gets or sets the fully qualified Service Bus namespace (e.g., "my-namespace.servicebus.windows.net").
     /// Used together with <see cref="Credential"/> for token-based authentication.
     /// </summary>
     public string? FullyQualifiedNamespace { get; set; }

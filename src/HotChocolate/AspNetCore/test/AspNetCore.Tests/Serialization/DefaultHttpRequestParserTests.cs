@@ -38,9 +38,8 @@ public sealed class DefaultHttpRequestParserTests
             CancellationToken.None);
 
         // assert
-        Assert.Collection(
-            request.Select(r => r.DocumentId?.Value),
-            id => Assert.Equal("abc1213_5164-ABC-123", id));
+        var documentId = Assert.Single(request.Select(r => r.DocumentId?.Value));
+        Assert.Equal("abc1213_5164-ABC-123", documentId);
     }
 
     [InlineData("abc1213_5164-ABC-123/")]
@@ -119,9 +118,8 @@ public sealed class DefaultHttpRequestParserTests
         var request = parser.ParseRequest(json);
 
         // assert
-        Assert.Collection(
-            request.Select(r => r.DocumentId?.Value),
-            id => Assert.Equal("abc1213_5164-ABC-123", id));
+        var documentId = Assert.Single(request.Select(r => r.DocumentId?.Value));
+        Assert.Equal("abc1213_5164-ABC-123", documentId);
     }
 
     [InlineData("abc1213_5164-ABC-123/")]

@@ -361,7 +361,7 @@ public sealed class SourceSchemaMergerEventStreamTests : SourceSchemaMergerTestB
             """
             {
                 "message": "The output field 'Subscription.changed' has a different type shape in schema 'A' than it does in schema 'B'.",
-                "resolution": "Change the type of 'Subscription.changed' in schema 'A' (Book) or in schema 'B' (Node) so that both source schemas declare the same type.",
+                "resolution": "Change the type of 'Subscription.changed' in schema 'A' ('Book') or in schema 'B' ('Node') so that both source schemas declare the same type.",
                 "code": "OUTPUT_FIELD_TYPES_NOT_MERGEABLE",
                 "severity": "Error",
                 "coordinate": "Subscription.changed",

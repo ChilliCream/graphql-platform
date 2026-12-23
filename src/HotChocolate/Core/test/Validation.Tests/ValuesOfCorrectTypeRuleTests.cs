@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class ValuesOfCorrectTypeRuleTests
+public sealed class ValuesOfCorrectTypeRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public ValuesOfCorrectTypeRuleTests()
@@ -126,7 +126,7 @@ public class ValuesOfCorrectTypeRuleTests
             t =>
             {
                 Assert.Equal(
-                    "The specified value type of field `child` "
+                    "The specified value type of field 'child' "
                     + "does not match the field type.",
                     t.Message);
                 Assert.Equal("ComplexInput", t.Extensions!["locationType"]);
@@ -147,7 +147,7 @@ public class ValuesOfCorrectTypeRuleTests
             t =>
             {
                 Assert.Equal(
-                    "The specified value type of variable `complex` "
+                    "The specified value type of variable 'complex' "
                     + "does not match the variable type.",
                     t.Message);
                 Assert.Equal("ComplexInput", t.Extensions!["locationType"]);
@@ -274,7 +274,7 @@ public class ValuesOfCorrectTypeRuleTests
             }
             """,
             t => Assert.Equal(
-                "The specified value type of field `name` "
+                "The specified value type of field 'name' "
                 + "does not match the field type.",
                 t.Message));
     }
@@ -289,7 +289,7 @@ public class ValuesOfCorrectTypeRuleTests
             }
             """,
             t => Assert.Equal(
-                "The specified value type of field `name` "
+                "The specified value type of field 'name' "
                 + "does not match the field type.",
                 t.Message));
     }
@@ -306,8 +306,8 @@ public class ValuesOfCorrectTypeRuleTests
             }
             """,
             t => Assert.Equal(
-                "The OneOf Input Object `PetInput` requires that exactly one field must be "
-                + "supplied and that field must not be `null`.",
+                "The OneOf Input Object 'PetInput' requires that exactly one field must be "
+                + "supplied and that field must not be 'null'.",
                 t.Message));
     }
 
@@ -323,8 +323,8 @@ public class ValuesOfCorrectTypeRuleTests
             }
             """,
             t => Assert.Equal(
-                "The OneOf Input Object `PetInput` requires that exactly one field must be "
-                + "supplied and that field must not be `null`.",
+                "The OneOf Input Object 'PetInput' requires that exactly one field must be "
+                + "supplied and that field must not be 'null'.",
                 t.Message));
     }
 
@@ -340,8 +340,8 @@ public class ValuesOfCorrectTypeRuleTests
             }
             """,
             t => Assert.Equal(
-                "The variable `$dog` assigned to the field `dog` of the OneOf Input Object "
-                + "`PetInput` must be non-null.",
+                "The variable '$dog' assigned to the field 'dog' of the OneOf Input Object "
+                + "'PetInput' must be non-null.",
                 t.Message));
     }
 
@@ -355,7 +355,7 @@ public class ValuesOfCorrectTypeRuleTests
             }
             """,
             t => Assert.Equal(
-                "The specified value type of variable `search` "
+                "The specified value type of variable 'search' "
                 + "does not match the variable type.",
                 t.Message));
     }

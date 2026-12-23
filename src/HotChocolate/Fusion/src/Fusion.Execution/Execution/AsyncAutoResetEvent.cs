@@ -15,11 +15,7 @@ internal sealed class AsyncAutoResetEvent : ICriticalNotifyCompletion, IThreadPo
         Environment.GetEnvironmentVariable(SocketThreadCountVariable),
         Environment.ProcessorCount);
 
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly bool _runInlineOutsideThreadPool;
     private Action? _continuation;
     private ExecutionContext? _continuationContext;

@@ -4,10 +4,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Language;
 
-#pragma warning disable IDE0130 // Namespace does not match folder structure
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
-#pragma warning restore IDE0130 // Namespace does not match folder structure
 
 /// <summary>
 /// Represents a collection of argument value assignments.

@@ -35,7 +35,7 @@ internal sealed class PostgresBackgroundTaskScheduler : IAsyncDisposable
     {
         foreach (var task in _tasks)
         {
-            await task.StopAsync();
+            await task.StopAsync().ConfigureAwait(false);
         }
 
         _tasks.Clear();

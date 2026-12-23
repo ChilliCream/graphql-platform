@@ -4,7 +4,7 @@ using CookieCrumble;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryBuilderApiTests
+public sealed class InMemoryBuilderApiTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

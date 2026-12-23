@@ -158,22 +158,6 @@ sourceSchemas:
               {
                 "data": {
                   "authorById": {
-                    "a": "Author 1"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "authorById": {
-                    "a": "Author 2"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "authorById": {
                     "b": "Author 1 - 2"
                   }
                 }
@@ -183,6 +167,22 @@ sourceSchemas:
                 "data": {
                   "authorById": {
                     "b": "Author 2 - 2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "authorById": {
+                    "a": "Author 1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "authorById": {
+                    "a": "Author 2"
                   }
                 }
               }

@@ -10,7 +10,7 @@ using static HotChocolate.ApolloFederation.TestHelper;
 
 namespace HotChocolate.ApolloFederation;
 
-public class ExternalAbstractFieldTests
+public sealed class ExternalAbstractFieldTests
 {
     [Fact]
     public async Task ResolveReference_Should_ReconstructConcreteType_When_TypenameMatchesImplementor()

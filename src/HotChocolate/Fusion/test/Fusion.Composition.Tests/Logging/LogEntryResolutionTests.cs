@@ -81,8 +81,8 @@ public sealed class LogEntryResolutionTests
         var entry = Assert.Single(log);
         Assert.Equal("OUTPUT_FIELD_TYPES_NOT_MERGEABLE", entry.Code);
         Assert.Equal(
-            "Change the type of 'Product.price' in schema 'Catalog' (Int) or in schema 'Pricing' "
-            + "(Float) so that both source schemas declare the same type.",
+            "Change the type of 'Product.price' in schema 'Catalog' ('Int') or in schema 'Pricing' "
+            + "('Float') so that both source schemas declare the same type.",
             entry.Resolution);
     }
 

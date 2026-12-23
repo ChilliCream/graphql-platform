@@ -10,11 +10,7 @@ namespace HotChocolate.Adapters.Mcp;
 /// </summary>
 internal sealed class MultiCollectionMcpStorage : IMcpStorage
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly List<PromptDefinition> _prompts;
     private readonly List<OperationToolDefinition> _tools;
     private ImmutableList<ObserverSession<PromptStorageEventArgs>> _promptSessions = [];

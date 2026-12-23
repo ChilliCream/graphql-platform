@@ -4,7 +4,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class ProvidesTests : FusionTestBase
+public sealed class ProvidesTests : FusionTestBase
 {
     [Fact]
     public async Task Provides_Simple_Covers_Selection()
@@ -251,7 +251,7 @@ public class ProvidesTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
-    // note: The composite-schemas spec forbids @provides on fields that return a
+    // note: The GraphQL Federation spec forbids @provides on fields that return a
     // union type (ProvidesOnNonCompositeFieldRule). The planner-level
     // Provides_On_Union scenario was dropped in Step 3 for the same reason; the
     // integration counterpart is unreachable and intentionally absent here.
@@ -434,7 +434,7 @@ public class ProvidesTests : FusionTestBase
         // The query enters the 'reviews' source (which owns Query.reviews). 'reviews'
         // also declares Product.name, but as @external with no @provides on the query
         // path referencing it. The off-path productByName root field exists only to
-        // satisfy the composite-schemas-spec ExternalUnusedRule. The planner must not
+        // satisfy the graphql-federation-spec ExternalUnusedRule. The planner must not
         // trust 'reviews' for 'name' and must route it to 'products' via productById.
         using var serverReviews = CreateSourceSchema(
             "reviews",

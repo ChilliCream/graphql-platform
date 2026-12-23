@@ -4,7 +4,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.Types.Descriptors;
 
-public class DescriptorContextTests
+public sealed class DescriptorContextTests
 {
     [Fact]
     public void Create_With_Custom_NamingConventions_AsIConvention()

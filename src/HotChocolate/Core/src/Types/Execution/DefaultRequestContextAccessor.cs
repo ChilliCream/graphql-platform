@@ -25,7 +25,7 @@ internal sealed class DefaultRequestContextAccessor : IRequestContextAccessor
         }
     }
 
-    private class RequestContextHolder
+    private sealed class RequestContextHolder
     {
         public RequestContext Context = null!;
     }

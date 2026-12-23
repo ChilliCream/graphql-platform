@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using HotChocolate.Fusion.ApolloConnect.Mapping;
+using HotChocolate.Fusion.Connectors;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
@@ -39,14 +41,29 @@ internal static class LogEntryHelper
         SchemaCoordinate coordinate,
         MutableSchemaDefinition schema)
     {
-        return LogEntryBuilder.New()
-            .SetMessage(
+        var builder = LogEntryBuilder.New();
+
+        if (value is null)
+        {
+            builder.SetMessage(
+                LogEntryHelper_PolicyDirectiveArgumentMissing,
+                directiveName,
+                argumentName,
+                coordinate,
+                schema.Name);
+        }
+        else
+        {
+            builder.SetMessage(
                 LogEntryHelper_PolicyDirectiveArgumentInvalid,
                 directiveName,
                 argumentName,
                 coordinate,
                 schema.Name,
-                value?.ToString() ?? "undefined")
+                value);
+        }
+
+        return builder
             .SetCode(LogEntryCodes.PolicyDirectiveArgumentInvalid)
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(coordinate)
@@ -91,7 +108,7 @@ internal static class LogEntryHelper
             .SetMessage(
                 LogEntryHelper_PolicyInherited,
                 coordinate,
-                string.Join("; ", paths),
+                string.Join("; ", paths.Select(static p => $"'{p}'")),
                 FormatSchemaNames(schemaNames))
             .SetCode(LogEntryCodes.PolicyInherited)
             .SetSeverity(LogSeverity.Warning)
@@ -140,7 +157,7 @@ internal static class LogEntryHelper
                 dependencyCoordinate,
                 viaCoordinate,
                 schema.Name,
-                string.Join(", ", uncoveredDirectiveNames.Select(static n => $"@{n}")))
+                string.Join(", ", uncoveredDirectiveNames.Select(static n => $"'@{n}'")))
             .SetCode(LogEntryCodes.PolicyTransitiveRequirementsMissing)
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(requiringCoordinate)
@@ -155,6 +172,676 @@ internal static class LogEntryHelper
 
     private static string FormatSchemaNames(IEnumerable<string> schemaNames)
         => string.Join(", ", schemaNames.Select(static n => $"'{n}'"));
+
+    public static LogEntry BatchArgumentNotList(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_BatchArgumentNotList, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.BatchArgumentNotList)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry BatchLookupMissing(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_BatchLookupMissing, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.BatchLookupMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry BatchMaxSizeInvalid(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema,
+        bool isNonPositive)
+    {
+        var coordinate = new SchemaCoordinate(type.Name, field.Name);
+        var builder = LogEntryBuilder.New();
+
+        if (isNonPositive)
+        {
+            builder.SetMessage(LogEntryHelper_BatchMaxSizeInvalid, type.Name, field.Name, schema.Name);
+        }
+        else
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectInvalidArgument,
+                WellKnownArgumentNames.MaxSize,
+                WellKnownDirectiveNames.Batch,
+                coordinate,
+                schema.Name);
+        }
+
+        return builder
+            .SetCode(LogEntryCodes.BatchMaxSizeInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry BatchNotInConnectorSchema(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_BatchNotInConnectorSchema, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.BatchNotInConnectorSchema)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry BatchResultNotList(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_BatchResultNotList, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.BatchResultNotList)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectAuthoredBatchNotSupported(
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectAuthoredBatchNotSupported,
+            coordinate,
+            schema);
+
+    public static LogEntry ConnectBatchKeyRequired(
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectBatchKeyRequired,
+            coordinate,
+            schema);
+
+    public static LogEntry ConnectConflictingRequestVariables(
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectConflictingRequestVariables,
+            coordinate,
+            schema);
+
+    public static LogEntry ConnectContextImportNotSupported(MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectContextImportNotSupported,
+            null,
+            schema,
+            schema.Name);
+
+    public static LogEntry ConnectDuplicateId(
+        string id,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidId,
+            LogEntryHelper_ConnectDuplicateId,
+            coordinate,
+            schema,
+            id,
+            schema.Name);
+
+    public static LogEntry ConnectInvalidArgument(
+        string name,
+        string directiveName,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectInvalidArgument,
+                name,
+                directiveName,
+                location,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectInvalidArgument)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectInvalidBatchKey(
+        string key,
+        string typeName,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectInvalidBatchKey,
+            coordinate,
+            schema,
+            key,
+            typeName);
+
+    public static LogEntry ConnectInvalidBatchLocation(
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectInvalidBatchLocation,
+            coordinate,
+            schema);
+
+    public static LogEntry ConnectInvalidHttpMethod(
+        string directiveName,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectInvalidHttpMethod,
+                directiveName,
+                location,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectInvalidHttpMethod)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectInvalidId(
+        string id,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidId,
+            LogEntryHelper_ConnectInvalidId,
+            coordinate,
+            schema,
+            id);
+
+    public static LogEntry ConnectInvalidLocation(
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectInvalidLocation,
+            coordinate,
+            schema);
+
+    public static LogEntry ConnectInvalidMapping(
+        ApolloMappingSyntaxException error,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidMapping,
+            LogEntryHelper_ConnectInvalidMapping,
+            coordinate,
+            schema,
+            error.Message,
+            error.Line,
+            error.Column);
+
+    public static LogEntry ConnectInvalidParentPath(
+        string path,
+        string typeName,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectInvalidParentPath,
+            coordinate,
+            schema,
+            path,
+            typeName);
+
+    public static LogEntry ConnectInvalidTypeKind(
+        ITypeDefinition type,
+        TypeKind expectedKind,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectInvalidTypeKind,
+            type.Coordinate,
+            schema,
+            type.Name,
+            schema.Name,
+            expectedKind,
+            type.Kind);
+
+    public static LogEntry ConnectInvalidTypeLevelConnector(
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectInvalidTypeLevelConnector,
+            coordinate,
+            schema);
+
+    public static LogEntry ConnectRequiresNotFederationRequires(
+        string requiresName,
+        SchemaCoordinate coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectRequiresNotFederationRequires,
+            coordinate,
+            schema,
+            coordinate,
+            schema.Name,
+            requiresName);
+
+    public static LogEntry ConnectRouterContextCollision(
+        string fieldName,
+        string existingOwner,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectRouterContextCollision,
+            LogEntryHelper_ConnectRouterContextCollision,
+            null,
+            schema,
+            fieldName,
+            schema.Name,
+            existingOwner);
+
+    public static LogEntry ConnectSelectionRequired(
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+        => CreateConnectError(
+            LogEntryCodes.ConnectInvalidConnector,
+            LogEntryHelper_ConnectSelectionRequired,
+            coordinate,
+            schema);
+
+    public static LogEntry ConnectUnknownArgument(
+        string name,
+        string directiveName,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectUnknownArgument,
+                name,
+                directiveName,
+                location,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectUnknownArgument)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectVersionNotSupported(
+        string version,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectVersionNotSupported, version, schema.Name)
+            .SetCode(LogEntryCodes.ConnectVersionNotSupported)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    private static LogEntry CreateConnectError(
+        string code,
+        string messageFormat,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema,
+        params object[] args)
+        => LogEntryBuilder.New()
+            .SetMessage(messageFormat, args)
+            .SetCode(code)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetSchema(schema)
+            .Build();
+
+    public static LogEntry ConnectorBatchArgumentsInvalid(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorBatchArgumentsInvalid,
+                type.Name,
+                field.Name,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectorBatchArgumentsInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorBatchKeyMissing(
+        MutableInputFieldDefinition argument,
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorBatchKeyMissing,
+                type.Name,
+                field.Name,
+                schema.Name,
+                argument.Name)
+            .SetCode(LogEntryCodes.ConnectorBatchKeyMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name, argument.Name))
+            .SetTypeSystemMember(argument)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorDirectiveRedefined(
+        string directiveName,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorDirectiveRedefined,
+                schema.Name,
+                directiveName)
+            .SetCode(LogEntryCodes.ConnectorDirectiveRedefined)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorParentKeyMissing(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorParentKeyMissing, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.ConnectorParentKeyMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorTypeNameReserved(
+        ITypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorTypeNameReserved,
+                type.Name,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectorTypeNameReserved)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(type)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSchemaNameConflict(
+        string generatedSchemaName,
+        ConnectorOriginMetadata origin,
+        string existingSchemaName)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSchemaNameConflict,
+                generatedSchemaName,
+                origin.TypeName,
+                origin.FieldName,
+                origin.SchemaName,
+                existingSchemaName)
+            .SetCode(LogEntryCodes.ConflictingSourceSchemaName)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(origin.TypeName, origin.FieldName))
+            .Build();
+    }
+
+    public static LogEntry ConnectorSourceDuplicated(string sourceName, MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorSourceDuplicated, sourceName, schema.Name)
+            .SetCode(LogEntryCodes.ConnectorSourceDuplicated)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSourceNamesSchema(
+        string sourceName,
+        MutableSchemaDefinition schema,
+        MutableSchemaDefinition namedSchema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSourceNamesSchema,
+                sourceName,
+                schema.Name,
+                namedSchema.Name)
+            .SetCode(LogEntryCodes.ConnectorSourceNameConflict)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSourceDeclaredInOtherSchema(
+        string sourceName,
+        MutableSchemaDefinition schema,
+        MutableSchemaDefinition otherSchema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSourceDeclaredInOtherSchema,
+                sourceName,
+                schema.Name,
+                otherSchema.Name)
+            .SetCode(LogEntryCodes.ConnectorSourceNameConflict)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSourceUnknown(
+        Directive directive,
+        MutableOutputFieldDefinition field,
+        string sourceName,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorSourceUnknown, field.Coordinate.ToString(), schema.Name, sourceName)
+            .SetCode(LogEntryCodes.ConnectorSourceUnknown)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(field.Coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorRouteNotAbsolute(
+        Directive directive,
+        MutableOutputFieldDefinition field,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorRouteNotAbsolute, field.Coordinate.ToString(), schema.Name)
+            .SetCode(LogEntryCodes.ConnectorRouteNotAbsolute)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(field.Coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorHeaderInvalid(
+        Directive directive,
+        string headerName,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorHeaderInvalid, headerName, location, schema.Name)
+            .SetCode(LogEntryCodes.ConnectorHeaderInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorFunctionNameReserved(
+        Directive directive,
+        string functionName,
+        string mapping,
+        string? headerName,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        var builder = LogEntryBuilder.New();
+
+        if (headerName is null)
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectorFunctionNameReserved,
+                functionName,
+                mapping,
+                location,
+                schema.Name);
+        }
+        else
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectorFunctionNameReservedInHeader,
+                functionName,
+                mapping,
+                headerName,
+                location,
+                schema.Name);
+        }
+
+        return builder
+            .SetCode(LogEntryCodes.ConnectorFunctionNameReserved)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorFieldNotProvided(
+        MutableObjectTypeDefinition type,
+        MutableOutputFieldDefinition field,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorFieldNotProvided, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.ConnectorFieldNotProvided)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(field.Coordinate)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSubscriptionNotSupported(MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorSubscriptionNotSupported, schema.Name)
+            .SetCode(LogEntryCodes.ConnectorSubscriptionNotSupported)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSelectionProvidesFieldWithArguments(
+        Directive directive,
+        MutableOutputFieldDefinition field,
+        MutableOutputFieldDefinition providedField,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments,
+                field.Coordinate.ToString(),
+                schema.Name,
+                providedField.Coordinate.ToString())
+            .SetCode(LogEntryCodes.ConnectorSelectionProvidesFieldWithArguments)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(field.Coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorOverrideFromConnectorSchema(
+        Directive overrideDirective,
+        MutableOutputFieldDefinition field,
+        MutableSchemaDefinition schema,
+        string connectorSchemaName)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorOverrideFromConnectorSchema,
+                field.Coordinate.ToString(),
+                schema.Name,
+                connectorSchemaName)
+            .SetCode(LogEntryCodes.ConnectorOverrideFromConnectorSchema)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(field.Coordinate)
+            .SetTypeSystemMember(overrideDirective)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorDirectiveMisplaced(
+        Directive directive,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorDirectiveMisplaced, directive.Name, location, schema.Name)
+            .SetCode(LogEntryCodes.ConnectorDirectiveMisplaced)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
 
     public static LogEntry ContextNameInvalid(
         Directive contextDirective,
@@ -175,6 +862,24 @@ internal static class LogEntryHelper
                 LogEntryHelper_ContextNameInvalid_Resolution,
                 type.Name,
                 schema.Name)
+            .Build();
+    }
+
+    public static LogEntry ContextNameReserved(
+        Directive contextDirective,
+        ITypeDefinition type,
+        string name,
+        MutableSchemaDefinition schema)
+    {
+        var coordinate = new SchemaCoordinate(type.Name);
+
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ContextNameReserved, type.Name, schema.Name, name)
+            .SetCode(LogEntryCodes.ContextNameReserved)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(contextDirective)
+            .SetSchema(schema)
             .Build();
     }
 
@@ -2472,5 +3177,125 @@ internal static class LogEntryHelper
     {
         var errors = (IEnumerable<string>)extensions["errors"]!;
         return "- " + string.Join($"{Environment.NewLine}- ", errors);
+    }
+
+    public static LogEntry RouterContextFieldDeclaredTwice(
+        SchemaCoordinate coordinate,
+        string firstOwnerName,
+        string secondOwnerName,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_RouterContextFieldDeclaredTwice,
+                coordinate,
+                firstOwnerName,
+                secondOwnerName)
+            .SetCode(LogEntryCodes.RouterContextFieldDeclaredTwice)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextFieldMultipleBindings(
+        MutableInputFieldDefinition field,
+        IEnumerable<string> directiveNames,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_RouterContextFieldMultipleBindings,
+                field.Coordinate,
+                string.Join(", ", directiveNames.Select(static n => $"'@{n}'")))
+            .SetCode(LogEntryCodes.RouterContextFieldMultipleBindings)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextFieldUnbound(
+        MutableInputFieldDefinition field,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextFieldUnbound, field.Coordinate)
+            .SetCode(LogEntryCodes.RouterContextFieldUnbound)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextInvalidGraphQL(
+        string exceptionMessage,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextInvalidGraphQL, exceptionMessage)
+            .SetCode(LogEntryCodes.RouterContextInvalidGraphQL)
+            .SetSeverity(LogSeverity.Error)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextNestedRoot(
+        MutableInputObjectTypeDefinition type,
+        MutableInputFieldDefinition field,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextNestedRoot, type.Name, schema.Name, field.Coordinate)
+            .SetCode(LogEntryCodes.RouterContextNestedRoot)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextTypeShared(
+        MutableInputObjectTypeDefinition type,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextTypeShared, type.Name, schema.Name)
+            .SetCode(LogEntryCodes.RouterContextTypeShared)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(type)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextPathInvalid(
+        string path,
+        Directive bindingDirective,
+        MutableInputFieldDefinition field,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_RouterContextPathInvalid,
+                path,
+                bindingDirective.Name,
+                field.Coordinate)
+            .SetCode(LogEntryCodes.RouterContextPathInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextTypeClash(
+        ITypeDefinition type,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextTypeClash, type.Name)
+            .SetCode(LogEntryCodes.RouterContextTypeClash)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(type)
+            .SetSchema(schema)
+            .Build();
     }
 }

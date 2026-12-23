@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpRequestExecutorProxyTests
+public sealed class HttpRequestExecutorProxyTests
 {
     [Fact]
     public async Task GetOrCreateSessionAsync_Should_ReturnSameSession_When_ProxiesShareExecutor()

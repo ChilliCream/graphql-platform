@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class SchemaCoordinateTests
+public sealed class SchemaCoordinateTests
 {
     [Fact]
     public void CreateSchemaCoordinateWithLocation()

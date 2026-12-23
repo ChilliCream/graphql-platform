@@ -4,7 +4,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriends;
 
-public class StarWarsGetFriendsTest : ServerTestBase
+public sealed class StarWarsGetFriendsTest : ServerTestBase
 {
     public StarWarsGetFriendsTest(TestServerFactory serverFactory) : base(serverFactory)
     {
@@ -118,10 +118,10 @@ public class StarWarsGetFriendsTest : ServerTestBase
 
         // assert
         Assert.NotNull(result.Errors);
-        Assert.Collection(result.Errors,
-            error => Assert.Equal(
-                "Response status code does not indicate success: 404 (Not Found).",
-                error.Message));
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(
+            "Response status code does not indicate success: 404 (Not Found).",
+            error.Message);
     }
 
     [Fact]
@@ -161,10 +161,8 @@ public class StarWarsGetFriendsTest : ServerTestBase
             item => Assert.Equal("Han Solo", item?.Name),
             item => Assert.Equal("Leia Organa", item?.Name));
         Assert.NotNull(result.Errors);
-        Assert.Collection(result.Errors,
-            error => Assert.Equal(
-                "Some error!",
-                error.Message));
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Some error!", error.Message);
     }
 
     [Fact]
@@ -203,13 +201,10 @@ public class StarWarsGetFriendsTest : ServerTestBase
             item => Assert.Equal("Han Solo", item?.Name),
             item => Assert.Equal("Leia Organa", item?.Name));
         Assert.NotNull(result.Errors);
-        Assert.Collection(result.Errors,
-            error =>
-            {
-                Assert.Equal(
-                    "Response status code does not indicate success: 403 (Forbidden).",
-                    error.Message);
-                Assert.IsType<HttpRequestException>(error.Exception);
-            });
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(
+            "Response status code does not indicate success: 403 (Forbidden).",
+            error.Message);
+        Assert.IsType<HttpRequestException>(error.Exception);
     }
 }

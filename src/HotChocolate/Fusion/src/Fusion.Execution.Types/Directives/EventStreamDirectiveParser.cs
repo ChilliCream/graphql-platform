@@ -48,20 +48,20 @@ internal static class EventStreamDirectiveParser
 
                 default:
                     throw new DirectiveParserException(
-                        $"The argument `{argument.Name.Value}` is not supported on @eventStream.");
+                        $"The argument '{argument.Name.Value}' is not supported on @eventStream.");
             }
         }
 
         if (string.IsNullOrEmpty(schemaKey))
         {
             throw new DirectiveParserException(
-                "The `schema` argument is required on the @eventStream directive.");
+                "The 'schema' argument is required on the @eventStream directive.");
         }
 
         if (message is null)
         {
             throw new DirectiveParserException(
-                "The `message` argument is required on the @eventStream directive.");
+                "The 'message' argument is required on the @eventStream directive.");
         }
 
         return new EventStreamDirective(topics, broker, message, cursorField, cursorArgument)

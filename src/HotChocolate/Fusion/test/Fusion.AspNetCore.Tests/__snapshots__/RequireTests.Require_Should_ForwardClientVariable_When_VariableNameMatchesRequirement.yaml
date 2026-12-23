@@ -1,0 +1,182 @@
+title: Require_Should_ForwardClientVariable_When_VariableNameMatchesRequirement
+request:
+  document: |
+    query($__fusion_2_title: String!) {
+      bookById(id: 1) {
+        titleAndId
+        label(prefix: $__fusion_2_title)
+      }
+    }
+  variables: |
+    {
+      "__fusion_2_title": "Book"
+    }
+response:
+  body: |
+    {
+      "data": {
+        "bookById": {
+          "titleAndId": "Dune (1)",
+          "label": "Book 1"
+        }
+      }
+    }
+sourceSchemas:
+  - name: titles
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        bookById(id: Int!): Book @lookup
+      }
+
+      type Book @key(fields: "id") {
+        id: Int!
+        title: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_e4940e15_1 {
+              bookById(id: 1) {
+                id
+                title
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "bookById": {
+                    "id": 1,
+                    "title": "Dune"
+                  }
+                }
+              }
+  - name: labels
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        bookById(id: Int!): Book @lookup @internal
+      }
+
+      type Book @key(fields: "id") {
+        titleAndId(title: String! @require(field: "title")): String!
+        label(prefix: String!): String!
+        id: Int!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_e4940e15_2(
+              $__fusion_2_title: String!
+              $__fusion_1_id: Int!
+              $__fusion_3_title: String!
+            ) {
+              bookById(id: $__fusion_1_id) {
+                label(prefix: $__fusion_2_title)
+                titleAndId(title: $__fusion_3_title)
+              }
+            }
+          variables: |
+            {
+              "__fusion_2_title": "Book",
+              "__fusion_1_id": 1,
+              "__fusion_3_title": "Dune"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "bookById": {
+                    "label": "Book 1",
+                    "titleAndId": "Dune (1)"
+                  }
+                }
+              }
+operationPlan:
+  id: 7034f525a86abfa2e2f3e16d5bdc2e4f822ed41e509c2c8e24ee1800c9bcb3f9
+  operation:
+    - document: |
+        query($__fusion_2_title: String!) {
+          bookById(id: 1) {
+            titleAndId
+            label(prefix: $__fusion_2_title)
+            id @fusion__requirement
+            title @fusion__requirement
+          }
+        }
+      kind: Query
+      id: c22ee1fb9e8cf172b58d4dd10951cdf8
+      hash: e4940e159861b2eccf7ad8a856b8ea61
+      shortHash: e4940e15
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: titles
+      operation:
+        name: Op_e4940e15_1
+        kind: Query
+        document: |
+          query Op_e4940e15_1 {
+            bookById(id: 1) {
+              id
+              title
+            }
+          }
+        hash: 27dd7f5aa821a30bfe370fe6bbb3358b0c3934f295ccc3d1b9ebead2aa6c06aa
+        shortHash: 27dd7f5a
+        xxHash: 3161532513946642597
+      resultSelectionSet: >-
+        { bookById }
+    - id: 2
+      type: Operation
+      schema: labels
+      operation:
+        name: Op_e4940e15_2
+        kind: Query
+        document: |
+          query Op_e4940e15_2(
+            $__fusion_2_title: String!
+            $__fusion_1_id: Int!
+            $__fusion_3_title: String!
+          ) {
+            bookById(id: $__fusion_1_id) {
+              label(prefix: $__fusion_2_title)
+              titleAndId(title: $__fusion_3_title)
+            }
+          }
+        hash: c24c6d939e288b7c3b9589683eb2561dc535a06a975704d1e737f4d7a01634e4
+        shortHash: c24c6d93
+        xxHash: 17529630266369469213
+      lookupTypeName: Book
+      resultSelectionSet: >-
+        { label titleAndId }
+      source: $.bookById
+      target: $.bookById
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.bookById
+          selectionMap: >-
+            id
+        - name: __fusion_3_title
+          type: String!
+          path: $.bookById
+          selectionMap: >-
+            title
+      forwardedVariables:
+        - __fusion_2_title
+      dependencies:
+        - id: 1

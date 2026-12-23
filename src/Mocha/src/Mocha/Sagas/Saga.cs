@@ -76,8 +76,12 @@ public abstract partial class Saga : IFeatureProvider
     /// <param name="context">The consume context providing the incoming message, headers, and runtime services.</param>
     /// <returns>
     /// <see langword="true"/> if the event was handled by this saga;
-    /// <see langword="false"/> if no matching saga instance was found for the correlation identifier.
+    /// <see langword="false"/> if no saga instance exists for the correlation identifier and the event is ignored.
     /// </returns>
+    /// <exception cref="SagaInstanceNotFoundException">
+    /// Thrown when no saga instance exists for an event correlated through <see cref="ICorrelatable"/> and the saga
+    /// faults on a missing instance.
+    /// </exception>
     public abstract Task<bool> HandleEvent(IConsumeContext context);
 
     /// <summary>
@@ -172,7 +176,8 @@ public abstract partial class Saga : IFeatureProvider
         return new FluentSaga<T>(configure);
     }
 
-    internal class FluentSaga<TState>(Action<ISagaDescriptor<TState>> configure) : Saga<TState>
+    internal sealed class FluentSaga<TState>(Action<ISagaDescriptor<TState>> configure)
+        : Saga<TState>
         where TState : SagaStateBase
     {
         protected override void Configure(ISagaDescriptor<TState> descriptor)
@@ -251,17 +256,10 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         TState? state;
         if (context.TryGetSagaId(@event, out var correlationId))
         {
-            state = await LoadStateAsync(correlationId, context, ct);
+            state = await LoadStateAsync(correlationId, context, ct).ConfigureAwait(false);
             if (state is null)
             {
-                // No state means the saga has ended, for example when it sent the command on its
-                // transition into a final state. The acknowledgement is consumed with nothing to apply it to.
-                if (@event is AcknowledgedEvent)
-                {
-                    _logger!.DiscardedAcknowledgementWithoutState(Name, correlationId);
-                }
-
-                return false;
+                return HandleMissingInstance(@event, correlationId);
             }
 
             _logger!.LoadedSagaStateForCorrelationId(Name, correlationId);
@@ -282,7 +280,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
             _logger!.CreatedSagaState(Name, state.Id);
 
-            await OnEnterStateAsync(state, _initialState, context);
+            await OnEnterStateAsync(state, _initialState, context).ConfigureAwait(false);
 
             // Schedule timeout if configured
             if (Configuration.Timeout is { } timeout)
@@ -293,7 +291,9 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
                 var scheduledTime = timeProvider.GetUtcNow().Add(timeout);
 
-                var result = await bus.ScheduleSendAsync(new SagaTimedOutEvent(state.Id), scheduledTime, ct);
+                var result = await bus
+                    .ScheduleSendAsync(new SagaTimedOutEvent(state.Id), scheduledTime, ct)
+                    .ConfigureAwait(false);
 
                 if (result.Token is not null)
                 {
@@ -302,11 +302,11 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
             }
         }
 
-        await OnHandleTransitionAsync(state, @event, context);
+        await OnHandleTransitionAsync(state, @event, context).ConfigureAwait(false);
 
         if (_states.TryGetValue(state.State, out var nextState))
         {
-            await OnEnterStateAsync(state, nextState, context);
+            await OnEnterStateAsync(state, nextState, context).ConfigureAwait(false);
 
             if (nextState.IsFinal)
             {
@@ -317,7 +317,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
         using var __ = OpenTelemetry.Source.StartActivity($"{Name} persist");
 
-        await context.GetSagaFeature().Store.SaveAsync(this, state, ct);
+        await context.GetSagaFeature().Store.SaveAsync(this, state, ct).ConfigureAwait(false);
 
         return true;
     }
@@ -472,7 +472,10 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
             {
                 try
                 {
-                    await context.GetBus().CancelScheduledMessageAsync(timeoutToken, ct);
+                    await context
+                        .GetBus()
+                        .CancelScheduledMessageAsync(timeoutToken, ct)
+                        .ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -503,7 +506,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
                 context.GetSagaFeature().PendingDispatches.Add((bus, ct) => bus.ReplyAsync(response, options, ct));
             }
 
-            await context.GetSagaFeature().Store.DeleteAsync(this, state.Id, ct);
+            var store = context.GetSagaFeature().Store;
+            await store.DeleteAsync(this, state.Id, ct).ConfigureAwait(false);
 
             // TODO this needs to be done differently
             // var cleanup = context.Services.GetRequiredService<ISagaCleanup>();
@@ -544,7 +548,43 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         IConsumeContext context,
         CancellationToken ct)
     {
-        return await context.GetSagaFeature().Store.LoadAsync<TState>(this, correlationId, ct);
+        var store = context.GetSagaFeature().Store;
+        return await store.LoadAsync<TState>(this, correlationId, ct).ConfigureAwait(false);
+    }
+
+    private bool HandleMissingInstance(object @event, Guid correlationId)
+    {
+        // a timeout can race its cancellation when the saga completes
+        if (@event is SagaTimedOutEvent)
+        {
+            _logger!.IgnoredTimeoutForMissingInstance(Name, correlationId);
+            return false;
+        }
+
+        // the saga ended, for example when it sent the command on its transition into a final state
+        if (@event is AcknowledgedEvent)
+        {
+            _logger!.DiscardedAcknowledgementWithoutState(Name, correlationId);
+            return false;
+        }
+
+        var eventType = @event.GetType();
+
+        // a message correlated by the saga-id header is delivered to every saga with a matching route
+        if (@event is not ICorrelatable { CorrelationId: not null })
+        {
+            _logger!.IgnoredHeaderCorrelatedEventForMissingInstance(Name, correlationId, eventType.Name);
+            return false;
+        }
+
+        if (Configuration.MissingInstanceBehavior is SagaMissingInstanceBehavior.Ignore)
+        {
+            _logger!.IgnoredEventForMissingInstance(Name, correlationId, eventType.Name);
+            return false;
+        }
+
+        _logger!.SagaInstanceNotFound(Name, correlationId, eventType.Name);
+        throw ThrowHelper.SagaInstanceNotFound(this, eventType, correlationId);
     }
 
     private void PublishEvents(IConsumeContext context, ImmutableArray<SagaEventPublish> publish, TState state)
@@ -658,7 +698,7 @@ internal static partial class Logs
     [LoggerMessage(LogLevel.Information, "Created saga state {SagaName} {SagaId}")]
     public static partial void CreatedSagaState(this ILogger logger, string sagaName, Guid sagaId);
 
-    [LoggerMessage(LogLevel.Information, "Loaded saga state for correlation id {SagaName} {CorrelationId}")]
+    [LoggerMessage(LogLevel.Information, "Loaded saga state for correlation ID {SagaName} {CorrelationId}")]
     public static partial void LoadedSagaStateForCorrelationId(
         this ILogger logger,
         string sagaName,
@@ -692,6 +732,43 @@ internal static partial class Logs
 
     [LoggerMessage(LogLevel.Debug, "Discarded an acknowledgement for a saga without state {SagaName} {SagaId}")]
     public static partial void DiscardedAcknowledgementWithoutState(this ILogger logger, string sagaName, Guid sagaId);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "No instance of saga {SagaName} exists for correlation ID {CorrelationId}. The event {Event} faults.")]
+    public static partial void SagaInstanceNotFound(
+        this ILogger logger,
+        string sagaName,
+        Guid correlationId,
+        string @event);
+
+    [LoggerMessage(
+        LogLevel.Information,
+        "No instance of saga {SagaName} exists for correlation ID {CorrelationId}. The event {Event} is ignored.")]
+    public static partial void IgnoredEventForMissingInstance(
+        this ILogger logger,
+        string sagaName,
+        Guid correlationId,
+        string @event);
+
+    [LoggerMessage(
+        LogLevel.Debug,
+        "No instance of saga {SagaName} exists for correlation ID {CorrelationId}. "
+            + "The event {Event} is ignored because its saga-id header can belong to another saga.")]
+    public static partial void IgnoredHeaderCorrelatedEventForMissingInstance(
+        this ILogger logger,
+        string sagaName,
+        Guid correlationId,
+        string @event);
+
+    [LoggerMessage(
+        LogLevel.Debug,
+        "No instance of saga {SagaName} exists for correlation ID {CorrelationId}. "
+            + "The timeout is ignored because the saga already completed.")]
+    public static partial void IgnoredTimeoutForMissingInstance(
+        this ILogger logger,
+        string sagaName,
+        Guid correlationId);
 
     [LoggerMessage(LogLevel.Warning, "Failed to cancel scheduled message {Token} for saga {SagaName} ({SagaId})")]
     public static partial void FailedToCancelScheduledMessage(

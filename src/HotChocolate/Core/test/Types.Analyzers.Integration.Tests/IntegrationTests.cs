@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task Schema_Snapshot()
@@ -91,6 +91,29 @@ public class IntegrationTests
 
         // assert
         Assert.NotNull(renamedType);
+    }
+
+    [Fact]
+    public async Task ObjectType_Should_ApplyRuntimeTypeAttributes_When_TypeClassHasAttributes()
+    {
+        // arrange
+        var schema = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddIntegrationTestTypes()
+            .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var type = schema.Types.GetType<ObjectType>("TaggedProbe");
+
+        // assert
+        type.ToString().MatchInlineSnapshot(
+            """
+            type TaggedProbe implements ITaggedProbe
+              @tag(name: "generated")
+              @tag(name: "runtime") {
+              name: String!
+            }
+            """);
     }
 
     [Fact]

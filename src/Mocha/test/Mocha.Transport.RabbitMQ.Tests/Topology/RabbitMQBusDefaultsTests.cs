@@ -3,7 +3,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Topology;
 
-public class RabbitMQBusDefaultsTests
+public sealed class RabbitMQBusDefaultsTests
 {
     [Fact]
     public void AddQueue_Should_ApplyDefaultQueueType_When_DefaultsConfigured()
