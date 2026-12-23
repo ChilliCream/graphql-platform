@@ -1,6 +1,6 @@
 namespace HotChocolate.Utilities;
 
-public class ReflectionUtilsTests
+public sealed class ReflectionUtilsTests
 {
     [Fact]
     public void GetTypeNameFromGenericType()

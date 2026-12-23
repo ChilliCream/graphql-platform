@@ -74,8 +74,8 @@ public sealed class NotificationStrategyTests
                 .AsTask());
 
         // Handler1 ran, then the throw occurred; Handler3 was never reached
-        Assert.Single(log);
-        Assert.Equal("Handler1:fail", log[0]);
+        var entry = Assert.Single(log);
+        Assert.Equal("Handler1:fail", entry);
     }
 
     [Fact]
@@ -149,8 +149,8 @@ public sealed class NotificationStrategyTests
             () => mediator.PublishAsync(new StrategyTestNotification("throw"), TestContext.Current.CancellationToken)
                 .AsTask());
 
-        Assert.Single(ex.InnerExceptions);
-        Assert.Equal("notification handler error", ex.InnerExceptions[0].Message);
+        var innerException = Assert.Single(ex.InnerExceptions);
+        Assert.Equal("notification handler error", innerException.Message);
     }
 }
 

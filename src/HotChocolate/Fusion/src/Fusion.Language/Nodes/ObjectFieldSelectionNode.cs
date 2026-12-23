@@ -28,11 +28,22 @@ public sealed class ObjectFieldSelectionNode : IFieldSelectionMapSyntaxNode
         NameNode name,
         ImmutableArray<ArgumentNode> arguments,
         IValueSelectionNode? valueSelection)
+        : this(location, name, arguments, valueSelection, false)
+    {
+    }
+
+    public ObjectFieldSelectionNode(
+        Location? location,
+        NameNode name,
+        ImmutableArray<ArgumentNode> arguments,
+        IValueSelectionNode? valueSelection,
+        bool isNameQuoted)
     {
         ArgumentNullException.ThrowIfNull(name);
 
         Location = location;
         Name = name;
+        IsNameQuoted = isNameQuoted;
         Arguments = arguments.IsDefault ? [] : arguments;
         ValueSelection = valueSelection;
     }
@@ -41,7 +52,15 @@ public sealed class ObjectFieldSelectionNode : IFieldSelectionMapSyntaxNode
 
     public Location? Location { get; }
 
+    /// <summary>
+    /// Gets the member name, or the unquoted key when <see cref="IsNameQuoted"/> is <c>true</c>.
+    /// </summary>
     public NameNode Name { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the member name is written as a quoted key.
+    /// </summary>
+    public bool IsNameQuoted { get; }
 
     /// <summary>
     /// Gets the arguments applied to this field.

@@ -1,7 +1,7 @@
 namespace ChilliCream.Nitro.CommandLine.Services.Workspace;
 
 /// <summary>
-/// Finds a Claude-shaped harness session's metadata by the session id supplied by a hook event.
+/// Finds a Claude-shaped harness session's metadata by the session ID supplied by a hook event.
 /// </summary>
 internal interface IClaudeSessionFileReader
 {

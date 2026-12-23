@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class EnumValueNodeTests
+public sealed class EnumValueNodeTests
 {
     [Fact]
     public void Equals_With_Same_Location()

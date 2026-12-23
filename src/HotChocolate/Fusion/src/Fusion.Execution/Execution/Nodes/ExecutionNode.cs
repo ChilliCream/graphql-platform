@@ -19,7 +19,7 @@ public abstract class ExecutionNode : IOperationPlanNode, IEquatable<ExecutionNo
     private int _parentDependencyCount;
 
     /// <summary>
-    /// The unique id of this execution node.
+    /// The unique ID of this execution node.
     /// </summary>
     public abstract int Id { get; }
 

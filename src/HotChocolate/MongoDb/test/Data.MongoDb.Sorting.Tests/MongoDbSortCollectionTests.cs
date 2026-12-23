@@ -10,7 +10,7 @@ using MongoDB.Bson.Serialization.Serializers;
 
 namespace HotChocolate.Data.MongoDb.Sorting;
 
-public class MongoDbSortCollectionTests
+public sealed class MongoDbSortCollectionTests
 {
     private static readonly Foo[] s_fooEntities =
     [
@@ -138,7 +138,7 @@ public class MongoDbSortCollectionTests
                     .Field("root")
                     .Type<ListType<ObjectType<TEntity>>>()
                     .Resolve(
-                        async ctx => await new ValueTask<IExecutable<TEntity>>(resolver()))
+                        async _ => await new ValueTask<IExecutable<TEntity>>(resolver()))
                     .Use(
                         next => async context =>
                         {

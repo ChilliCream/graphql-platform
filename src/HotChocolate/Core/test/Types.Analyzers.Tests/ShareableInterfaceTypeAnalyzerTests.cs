@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ShareableInterfaceTypeAnalyzerTests
+public sealed class ShareableInterfaceTypeAnalyzerTests
 {
     [Fact]
     public async Task InterfaceType_WithShareable_RaisesError()

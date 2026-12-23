@@ -34,11 +34,15 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
     {
         if (source is IAsyncEnumerable<T> asyncEnumerable)
         {
-            await using var enumerator = asyncEnumerable.GetAsyncEnumerator(cancellationToken);
+            var enumerator = asyncEnumerable.GetAsyncEnumerator(cancellationToken);
+            await using var enumeratorDisposal = enumerator.ConfigureAwait(false);
             return await enumerator.MoveNextAsync().ConfigureAwait(false) ? enumerator.Current : default;
         }
 
-        return await Task.Run(source.FirstOrDefault, cancellationToken).WaitAsync(cancellationToken);
+        return await Task
+            .Run(source.FirstOrDefault, cancellationToken)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public override ValueTask<T?> SingleOrDefaultAsync(CancellationToken cancellationToken = default)
@@ -55,7 +59,8 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
     {
         if (source is IAsyncEnumerable<T> asyncEnumerable)
         {
-            await using var enumerator = asyncEnumerable.GetAsyncEnumerator(cancellationToken);
+            var enumerator = asyncEnumerable.GetAsyncEnumerator(cancellationToken);
+            await using var enumeratorDisposal = enumerator.ConfigureAwait(false);
             if (await enumerator.MoveNextAsync().ConfigureAwait(false))
             {
                 var result = enumerator.Current;
@@ -71,7 +76,10 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
             return default;
         }
 
-        return await Task.Run(() => SingleOrDefaultSync(source), cancellationToken).WaitAsync(cancellationToken);
+        return await Task
+            .Run(() => SingleOrDefaultSync(source), cancellationToken)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static T? SingleOrDefaultSync(IQueryable<T> query)
@@ -127,7 +135,10 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
             return result;
         }
 
-        return await Task.Run(source.ToList, cancellationToken).WaitAsync(cancellationToken);
+        return await Task
+            .Run(source.ToList, cancellationToken)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public override async IAsyncEnumerable<T> ToAsyncEnumerable(
@@ -149,7 +160,10 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
         }
         else
         {
-            var list = await Task.Run(() => source.ToList(), cancellationToken).WaitAsync(cancellationToken);
+            var list = await Task
+                .Run(() => source.ToList(), cancellationToken)
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             foreach (var element in list)
             {
@@ -170,7 +184,10 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
 
     private async ValueTask<int> CountFromDataSourceAsync(CancellationToken cancellationToken = default)
     {
-        return await Task.Run(source.Count, cancellationToken).WaitAsync(cancellationToken);
+        return await Task
+            .Run(source.Count, cancellationToken)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public override string Print() => _printer(source);

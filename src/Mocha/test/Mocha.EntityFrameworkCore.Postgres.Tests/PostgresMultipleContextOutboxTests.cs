@@ -87,7 +87,6 @@ public sealed class PostgresMultipleContextOutboxTests(PostgresFixture fixture) 
         }
     }
 
-#if NET9_0_OR_GREATER
     [Fact]
     public async Task CommitAsync_Should_SignalOnlyItsContext_When_MultipleContextsAreRegistered()
     {
@@ -185,7 +184,6 @@ public sealed class PostgresMultipleContextOutboxTests(PostgresFixture fixture) 
             }
         }
     }
-#endif
 
     [Fact]
     public async Task PublishAsync_Should_PersistToFirstRegisteredContext_When_MultipleContextsAreRegistered()

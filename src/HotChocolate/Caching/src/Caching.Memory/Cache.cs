@@ -17,9 +17,7 @@ public sealed class Cache<TValue>
     private readonly int _capacity;
     private readonly CacheEntry?[] _ring;
     private readonly ConcurrentDictionary<string, CacheEntry> _map;
-#if NET9_0_OR_GREATER
     private readonly ConcurrentDictionary<string, CacheEntry>.AlternateLookup<ReadOnlySpan<char>> _spanLookup;
-#endif
     private readonly CacheDiagnostics _diagnostics;
 
     // The clock hand is incremented atomically and is used to
@@ -49,9 +47,7 @@ public sealed class Cache<TValue>
             concurrencyLevel: Environment.ProcessorCount,
             capacity: _capacity,
             comparer: StringComparer.Ordinal);
-#if NET9_0_OR_GREATER
         _spanLookup = _map.GetAlternateLookup<ReadOnlySpan<char>>();
-#endif
         _diagnostics = diagnostics ?? NoOpCacheDiagnostics.Instance;
         _diagnostics.RegisterCapacityGauge(() => _capacity);
         _diagnostics.RegisterSizeGauge(() => _map.Count);
@@ -217,7 +213,6 @@ public sealed class Cache<TValue>
         return entry.Value;
     }
 
-#if NET9_0_OR_GREATER
     /// <summary>
     /// Tries to get a value from the cache without allocating a string on a cache hit.
     /// </summary>
@@ -347,8 +342,6 @@ public sealed class Cache<TValue>
         // so the single-race-winner invariant of GetOrAdd is preserved.
         return GetOrCreate(key.ToString(), create, state);
     }
-
-#endif
 
     private CacheEntry InsertNew(string key, TValue value)
     {

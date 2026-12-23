@@ -3,7 +3,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate.Types.Pagination;
 
-public class CustomCursorHandlerTests
+public sealed class CustomCursorHandlerTests
 {
     [Fact]
     public void Infer_Schema_Correctly_When_Connection_IsUsed()

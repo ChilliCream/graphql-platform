@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore.Subscriptions;
 
-public class WebSocketConnectionTests(TestServerFactory serverFactory)
+public sealed class WebSocketConnectionTests(TestServerFactory serverFactory)
     : ServerTestBase(serverFactory)
 {
     private static readonly Uri s_subscriptionUri = new("ws://localhost:5000/graphql");

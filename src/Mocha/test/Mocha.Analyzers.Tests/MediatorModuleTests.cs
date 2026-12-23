@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MediatorModuleTests
+public sealed class MediatorModuleTests
 {
     [Fact]
     public async Task Generate_DefaultAssemblyName_PrefixesWithLastSegment()

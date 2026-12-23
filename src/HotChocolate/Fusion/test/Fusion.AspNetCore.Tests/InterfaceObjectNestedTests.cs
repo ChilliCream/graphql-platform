@@ -8,7 +8,7 @@ namespace HotChocolate.Fusion;
 // Source schema A owns the Media interface, its Video/Article implementations, and the covering
 // interface lookup. Source schema C owns Playlist and an @interfaceObject Media stand-in; the
 // media relationship yields an opaque value whose concrete identity is recovered through A.
-public class InterfaceObjectNestedTests : FusionTestBase
+public sealed class InterfaceObjectNestedTests : FusionTestBase
 {
     private const string SchemaA =
         """

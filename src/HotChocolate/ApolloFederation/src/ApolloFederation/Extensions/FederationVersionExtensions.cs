@@ -58,7 +58,7 @@ internal static class FederationVersionExtensions
         }
 
         // TODO : resources
-        throw new ArgumentException("The federation url is not supported.", nameof(url));
+        throw new ArgumentException("The federation URL is not supported.", nameof(url));
     }
 
     public static bool TryToVersion(this Uri url, out FederationVersion version)

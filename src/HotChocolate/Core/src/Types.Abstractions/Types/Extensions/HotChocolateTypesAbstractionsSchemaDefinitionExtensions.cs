@@ -1,8 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Language;
 
-#pragma warning disable IDE0130
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 public static class HotChocolateTypesAbstractionsSchemaDefinitionExtensions

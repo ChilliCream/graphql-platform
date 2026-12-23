@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace HotChocolate.Types;
 
-public class GeneratedSourceOrderTests
+public sealed class GeneratedSourceOrderTests
 {
     [Fact]
     public void Generate_Should_AddSourcesInOrdinalOrder_When_ManyTypesAreGenerated()

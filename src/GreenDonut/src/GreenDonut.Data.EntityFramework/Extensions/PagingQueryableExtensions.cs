@@ -7,7 +7,6 @@ using GreenDonut.Data.Expressions;
 using Microsoft.EntityFrameworkCore;
 using static GreenDonut.Data.Expressions.ExpressionHelpers;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut.Data;
 
 /// <summary>
@@ -43,7 +42,12 @@ public static class PagingQueryableExtensions
         this IQueryable<T> source,
         PagingArguments arguments,
         CancellationToken cancellationToken = default)
-        => await source.ToPageAsync(arguments, includeTotalCount: arguments.IncludeTotalCount, cancellationToken);
+        => await source
+            .ToPageAsync(
+                arguments,
+                includeTotalCount: arguments.IncludeTotalCount,
+                cancellationToken)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// Executes a query with paging and returns the selected page.
@@ -96,14 +100,14 @@ public static class PagingQueryableExtensions
         if (keys.Length == 0)
         {
             throw new ArgumentException(
-                "In order to use cursor pagination, you must specify at least one key using the `OrderBy` method.",
+                "In order to use cursor pagination, you must specify at least one key using the 'OrderBy' method.",
                 nameof(source));
         }
 
         if (arguments.Last is not null && arguments.First is not null)
         {
             throw new ArgumentException(
-                "You can specify either `first` or `last`, but not both as this can lead to unpredictable results.",
+                "You can specify either 'first' or 'last', but not both as this can lead to unpredictable results.",
                 nameof(arguments));
         }
 
@@ -156,7 +160,7 @@ public static class PagingQueryableExtensions
             if (usesRelativeCursors)
             {
                 throw new ArgumentException(
-                    "You cannot use `before` and `after` with relative cursors at the same time.",
+                    "You cannot use 'before' and 'after' with relative cursors at the same time.",
                     nameof(arguments));
             }
 
@@ -181,7 +185,7 @@ public static class PagingQueryableExtensions
                 || (arguments.First is not null && cursor.Offset < 0))
             {
                 throw new ArgumentException(
-                    "Positive offsets are not allowed with `last`, and negative offsets are not allowed with `first`.",
+                    "Positive offsets are not allowed with 'last', and negative offsets are not allowed with 'first'.",
                     nameof(arguments));
             }
         }
@@ -477,14 +481,14 @@ public static class PagingQueryableExtensions
         if (keys.Length == 0)
         {
             throw new ArgumentException(
-                "In order to use cursor pagination, you must specify at least one key using the `OrderBy` method.",
+                "In order to use cursor pagination, you must specify at least one key using the 'OrderBy' method.",
                 nameof(source));
         }
 
         if (arguments.Last is not null && arguments.First is not null)
         {
             throw new ArgumentException(
-                "You can specify either `first` or `last`, but not both as this can lead to unpredictable results.",
+                "You can specify either 'first' or 'last', but not both as this can lead to unpredictable results.",
                 nameof(arguments));
         }
 
@@ -512,7 +516,8 @@ public static class PagingQueryableExtensions
         Dictionary<TKey, int>? counts = null;
         if (includeTotalCount)
         {
-            counts = await GetBatchCountsAsync(source, keySelector, cancellationToken);
+            counts = await GetBatchCountsAsync(source, keySelector, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         var forward = arguments.Last is null;
@@ -633,7 +638,9 @@ public static class PagingQueryableExtensions
 
         TryGetQueryInterceptor()?.OnBeforeExecute(query);
 
-        return await query.ToDictionaryAsync(t => t.Key, t => t.Count, cancellationToken);
+        return await query
+            .ToDictionaryAsync(t => t.Key, t => t.Count, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static Expression<Func<IGrouping<TKey, TElement>, CountResult<TKey>>> GetOrCreateCountSelector<TElement, TKey>()
@@ -670,7 +677,7 @@ public static class PagingQueryableExtensions
                 });
     }
 
-    private class CountResult<TKey>
+    private sealed class CountResult<TKey>
     {
         public TKey Key { get; set; } = default!;
         public int Count { get; set; }

@@ -37,7 +37,6 @@ public sealed class OutboxServiceRegistrationTests
         Assert.Equal(1, configureCount);
     }
 
-#if NET9_0_OR_GREATER
     [Theory]
     [InlineData("Context", true)]
     [InlineData("PooledFactory", false)]
@@ -78,9 +77,7 @@ public sealed class OutboxServiceRegistrationTests
         Assert.Single(context.ChangeTracker.Entries<OutboxMessage>());
         Assert.Equal(ConnectionString, connection.ConnectionString);
     }
-#endif
 
-#if NET9_0_OR_GREATER
     [Fact]
     public async Task AddEntityFramework_Should_AllowDifferentContext_When_ItDoesNotEnableAnOutbox()
     {
@@ -111,7 +108,6 @@ public sealed class OutboxServiceRegistrationTests
             + "dependency injection; options built by hand are not supported.",
             exception.Message);
     }
-#endif
 
     [Fact]
     public async Task UsePostgresOutbox_Should_ThrowClearError_When_ContextIsNotRegistered()
@@ -216,7 +212,6 @@ public sealed class OutboxServiceRegistrationTests
         Assert.Equal(ConnectionString, connection.ConnectionString);
     }
 
-#if NET9_0_OR_GREATER
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     private static async Task<ServiceProvider> StartAsync(ServiceCollection services)
@@ -225,7 +220,6 @@ public sealed class OutboxServiceRegistrationTests
         await ((MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>()).StartAsync(TestToken);
         return provider;
     }
-#endif
 
     private static ServiceProvider BuildProvider()
     {
@@ -245,7 +239,6 @@ public sealed class OutboxServiceRegistrationTests
         return provider;
     }
 
-#if NET9_0_OR_GREATER
     private static ServiceCollection CreateServices()
     {
         var services = new ServiceCollection();
@@ -265,17 +258,12 @@ public sealed class OutboxServiceRegistrationTests
 
             case "PooledFactory":
                 services.AddPooledDbContextFactory<TestDbContext>(o => o.UseTestNpgsql(ConnectionString));
-#if !NET10_0_OR_GREATER
-                // Before EF Core 10, AddPooledDbContextFactory does not register the context itself.
-                services.AddScoped(sp => sp.GetRequiredService<IDbContextFactory<TestDbContext>>().CreateDbContext());
-#endif
                 break;
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(registration));
         }
     }
-#endif
 
     public sealed record RegisteredEvent(int Id);
 

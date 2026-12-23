@@ -21,11 +21,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 {
     public BatchConsumer() : base(typeof(THandler)) { }
 
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly ConcurrentDictionary<ReceiveEndpoint, EndpointBatches> _endpoints = new();
     private BatchOptions _options = null!;
     private TimeProvider _timeProvider = null!;
@@ -59,7 +55,9 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
     {
         var batchContext = (IBatchConsumeContext<TEvent>)context;
         var handler = context.Services.GetRequiredService<THandler>();
-        await handler.HandleAsync(batchContext.Message, context.CancellationToken);
+        await handler
+            .HandleAsync(batchContext.Message, context.CancellationToken)
+            .ConfigureAwait(false);
     }
 
     public override async ValueTask ProcessAsync(IReceiveContext context)
@@ -79,11 +77,11 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
         var cancellationToken = context.CancellationToken;
         var collector = GetEndpointBatches(context.Endpoint).Collector;
-        var entry = await collector.Add(batchContext);
+        var entry = await collector.Add(batchContext).ConfigureAwait(false);
 
         try
         {
-            await entry.Task.WaitAsync(cancellationToken);
+            await entry.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -93,7 +91,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
             }
 
             // A dispatched batch observes the same cancellation and uses the context until it completes.
-            await entry.Task;
+            await entry.Task.ConfigureAwait(false);
         }
     }
 
@@ -131,21 +129,28 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
             // The batch has no receive scope of its own, so it gets one here, mirroring the scope
             // ReceiveEndpoint creates per receive context. Each consumer attempt then runs in a child scope.
-            await using var scope = _applicationServices.CreateAsyncScope();
+            var scope = _applicationServices.CreateAsyncScope();
 
-            var batchContext = new BatchConsumeContext<TEvent>(
-                batch,
-                scope.ServiceProvider,
-                batch.GetContext(0),
-                Guid.NewGuid().ToString(),
-                _itemMessageType,
-                batchToken);
-
-            await Pipeline(batchContext);
-
-            foreach (var entry in batch.Entries)
+            try
             {
-                entry.Complete();
+                var batchContext = new BatchConsumeContext<TEvent>(
+                    batch,
+                    scope.ServiceProvider,
+                    batch.GetContext(0),
+                    Guid.NewGuid().ToString(),
+                    _itemMessageType,
+                    batchToken);
+
+                await Pipeline(batchContext).ConfigureAwait(false);
+
+                foreach (var entry in batch.Entries)
+                {
+                    entry.Complete();
+                }
+            }
+            finally
+            {
+                await scope.DisposeAsync().ConfigureAwait(false);
             }
         }
         catch (Exception) when (batchToken.IsCancellationRequested)
@@ -198,7 +203,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
         foreach (var batches in endpoints)
         {
-            await batches.DisposeAsync();
+            await batches.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -238,10 +243,10 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
         public async ValueTask DisposeAsync()
         {
-            await Collector.DisposeAsync();
+            await Collector.DisposeAsync().ConfigureAwait(false);
 
             _channel.Writer.Complete();
-            await _processor.DisposeAsync();
+            await _processor.DisposeAsync().ConfigureAwait(false);
 
             while (_channel.Reader.TryRead(out var batch))
             {

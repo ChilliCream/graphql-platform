@@ -188,7 +188,7 @@ public sealed class AzureEventHubsEventStreamBrokerTests
                     cursor,
                     cts.Token)
                 .GetAsyncEnumerator(cts.Token);
-            bodies = await ReadBodiesAsync(enumerator, count: 2, cts.Token);
+            bodies = await ReadBodiesAsync(enumerator, count: 2);
         }
 
         // assert
@@ -288,7 +288,7 @@ public sealed class AzureEventHubsEventStreamBrokerTests
                     cursor,
                     cts.Token)
                 .GetAsyncEnumerator(cts.Token);
-            bodies = await ReadBodiesAsync(enumerator, count: 2, cts.Token);
+            bodies = await ReadBodiesAsync(enumerator, count: 2);
         }
 
         // assert
@@ -404,7 +404,7 @@ public sealed class AzureEventHubsEventStreamBrokerTests
                     cursor,
                     cts.Token)
                 .GetAsyncEnumerator(cts.Token);
-            bodies = await ReadBodiesAsync(enumerator, count: 3, cts.Token);
+            bodies = await ReadBodiesAsync(enumerator, count: 3);
         }
 
         // assert
@@ -575,10 +575,7 @@ public sealed class AzureEventHubsEventStreamBrokerTests
         }
     }
 
-    private static async Task<string[]> ReadBodiesAsync(
-        IAsyncEnumerator<EventMessage> enumerator,
-        int count,
-        CancellationToken cancellationToken)
+    private static async Task<string[]> ReadBodiesAsync(IAsyncEnumerator<EventMessage> enumerator, int count)
     {
         var bodies = new List<string>();
 

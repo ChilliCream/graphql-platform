@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - main-version-*
+      - release/v*
     paths:
       - "src/**"
 
@@ -56,8 +56,6 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: |
-            8.x
-            9.x
             10.x
           global-json-file: global.json
 
@@ -89,6 +87,7 @@ jobs:
           --verbosity q
         env:
           CI_BUILD: true
+          COOKIE_CRUMBLE_STRICT_MODE: true
 
       - name: Upload Test Results as Artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -103,7 +102,7 @@ jobs:
           path: ${{ matrix.directoryPath }}/TestResults/*.cobertura.xml
 
       - name: Upload mismatch files as Artifact
-        if: failure()
+        if: ${{ !cancelled() && steps.run-tests.outcome == 'failure' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: mismatch-files-${{ matrix.name }}

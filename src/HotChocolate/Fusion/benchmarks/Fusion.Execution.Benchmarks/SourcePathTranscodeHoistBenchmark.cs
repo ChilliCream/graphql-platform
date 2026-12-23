@@ -12,6 +12,7 @@ using HotChocolate.Fusion.Text.Json;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures the per-result source-path walk of <c>FetchResultStore.GetDataElement</c>
 /// (FetchResultStore.cs lines 1969-2023). Today every field segment calls the string
 /// overload of <c>SourceResultElement.TryGetProperty</c>, which lands in
@@ -22,13 +23,15 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// (FetchResultStore.cs lines 127-140 and 239-242) the same plan-static
 /// <c>sourcePath</c> is re-walked once per result, so the identical transcode repeats
 /// N results times path depth per merge.
-///
+/// </para>
+/// <para>
 /// The candidate transcodes each segment name to UTF-8 once per merge and walks every
 /// result with the <c>ReadOnlySpan&lt;byte&gt;</c> overload. Both overload families
 /// converge on <c>TryGetNamedPropertyValueCore</c>, so the resolved elements are
 /// identical; the byte overload skips only the per-call transcode preamble (the Core
 /// scan itself still zeroes its own 256-byte unescape buffer in both variants).
-///
+/// </para>
+/// <para>
 /// The workload parses 500 independent <see cref="SourceResultDocument"/> instances,
 /// one per simulated <c>SourceSchemaResult</c>, rather than one document with a
 /// 500-element array: in the real batch loop each result carries its own document and
@@ -36,6 +39,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// reproduce the real walk (root object row scan per document) exactly. Each document
 /// is shaped like {"data":{"productById":{...,"reviews":[...]}}} and the walked path
 /// is data -&gt; productById -&gt; reviews (3 field segments).
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

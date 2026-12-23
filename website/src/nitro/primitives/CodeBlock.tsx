@@ -273,7 +273,7 @@ export function CodeBlock({
               </span>
             )}
             <span style={{ flex: 1, minWidth: 0 }}>
-              <Line toks={tokenized[i]} vis={vis} />
+              <Line tokens={tokenized[i]} vis={vis} />
               {caret && isCurrent && shownChars < totalChars && (
                 <span
                   style={{
@@ -294,11 +294,11 @@ export function CodeBlock({
   );
 }
 
-function Line({ toks, vis }: { toks: Tok[]; vis: number }) {
+function Line({ tokens, vis }: { tokens: Tok[]; vis: number }) {
   let used = 0;
   const out: React.ReactNode[] = [];
-  for (let i = 0; i < toks.length; i++) {
-    const tk = toks[i];
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i];
     if (used >= vis) break;
     const take = Math.min(tk.t.length, vis - used);
     const text = tk.t.slice(0, take);

@@ -5,7 +5,7 @@ using Moq;
 
 namespace HotChocolate.Types.Relay;
 
-public class OptimizedNodeIdSerializerTests
+public sealed class OptimizedNodeIdSerializerTests
 {
     [Fact]
     public void Format_Empty_StringId()

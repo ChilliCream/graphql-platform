@@ -35,7 +35,7 @@ public static class ShareableDirectiveExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--shareable"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--shareable"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">The object type descriptor.</param>
@@ -82,7 +82,7 @@ public static class ShareableDirectiveExtensions
 
     private static void ApplyScoped(IDescriptor<ObjectTypeConfiguration> descriptor)
     {
-        // The @sharable directive on a type is meant as a helper to apply it to all fields within its scope.
+        // The @shareable directive on a type is meant as a helper to apply it to all fields within its scope.
         // This behavior is mainly defined to aid schema-first workflows.
         // In Hot Chocolate, we focus on code-first and implementation-first flows.
         // This means we do not typically use the `extend` keyword, and types can be split in different ways.
@@ -130,7 +130,7 @@ public static class ShareableDirectiveExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--shareable"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--shareable"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">The object field descriptor.</param>

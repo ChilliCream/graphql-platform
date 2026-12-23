@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// corresponding field defined in other source schemas. Fields with the same name must represent
 /// the same data type to maintain schema consistency.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-Type-Mismatch">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-Type-Mismatch">
 /// Specification
 /// </seealso>
 internal sealed class ExternalTypeMismatchRule : IEventHandler<OutputFieldGroupEvent>

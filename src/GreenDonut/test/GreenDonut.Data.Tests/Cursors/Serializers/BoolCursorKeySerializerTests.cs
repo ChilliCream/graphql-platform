@@ -1,6 +1,6 @@
 namespace GreenDonut.Data.Cursors.Serializers;
 
-public class BoolCursorKeySerializerTests
+public sealed class BoolCursorKeySerializerTests
 {
     private static readonly BoolCursorKeySerializer s_serializer = new();
 

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class Issue6197ReproTests
+public sealed class Issue6197ReproTests
 {
     [Fact]
     public async Task AnyType_Should_Use_Custom_Type_Converter_For_Reference_Type()

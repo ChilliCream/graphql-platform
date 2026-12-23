@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpGetMiddlewareTests : ServerTestBase
+public sealed class HttpGetMiddlewareTests : ServerTestBase
 {
     public HttpGetMiddlewareTests(TestServerFactory serverFactory)
         : base(serverFactory) { }
@@ -84,12 +84,14 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        hero {
-                            name
+                    Query =
+                        """
+                        {
+                            hero {
+                                name
+                            }
                         }
-                    }"
+                        """
                 });
 
         // assert
@@ -107,12 +109,14 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        HERO: hero {
-                            name
+                    Query =
+                        """
+                        {
+                            HERO: hero {
+                                name
+                            }
                         }
-                    }"
+                        """
                 });
 
         // assert
@@ -130,10 +134,12 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
+                    Query =
+                        """
                         query ($d: Float) {
                              double_arg(d: $d)
-                        }",
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", 1.539 } }
                 },
                 "/arguments");
@@ -153,10 +159,12 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
+                    Query =
+                        """
                         query ($d: Float) {
                              double_arg(d: $d)
-                        }",
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", double.MaxValue } }
                 },
                 "/arguments");
@@ -180,10 +188,12 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
+                    Query =
+                        """
                         query ($d: Float) {
                              double_arg(d: $d)
-                        }",
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", double.MinValue } }
                 },
                 "/arguments");
@@ -207,10 +217,12 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
+                    Query =
+                        """
                         query ($d: Decimal) {
                              decimal_arg(d: $d)
-                        }",
+                        }
+                        """,
                     Variables = new Dictionary<string, object?> { { "d", decimal.MaxValue } }
                 },
                 "/arguments");
@@ -266,12 +278,14 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    query ($episode: Episode!) {
-                        hero(episode: $episode) {
-                            name
+                    Query =
+                        """
+                        query ($episode: Episode!) {
+                            hero(episode: $episode) {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "episode", "NEW_HOPE" }
@@ -293,12 +307,14 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    query h($id: String!) {
-                        human(id: $id) {
-                            name
+                    Query =
+                        """
+                        query h($id: String!) {
+                            human(id: $id) {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "id", "1000" }
@@ -326,15 +342,17 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    mutation CreateReviewForEpisode(
-                        $ep: Episode!
-                        $review: ReviewInput!) {
-                        createReview(episode: $ep, review: $review) {
-                            stars
-                            commentary
+                    Query =
+                        """
+                        mutation CreateReviewForEpisode(
+                            $ep: Episode!
+                            $review: ReviewInput!) {
+                            createReview(episode: $ep, review: $review) {
+                                stars
+                                commentary
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "ep", "EMPIRE" },
@@ -370,15 +388,17 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    mutation CreateReviewForEpisode(
-                        $ep: Episode!
-                        $review: ReviewInput!) {
-                        createReview(episode: $ep, review: $review) {
-                            stars
-                            commentary
+                    Query =
+                        """
+                        mutation CreateReviewForEpisode(
+                            $ep: Episode!
+                            $review: ReviewInput!) {
+                            createReview(episode: $ep, review: $review) {
+                                stars
+                                commentary
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         {
@@ -413,19 +433,21 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    mutation CreateReviewForEpisode(
-                        $ep: Episode!
-                        $stars: Int!
-                        $commentary: String!) {
-                        createReview(episode: $ep, review: {
-                            stars: $stars
-                            commentary: $commentary
-                        } ) {
-                            stars
-                            commentary
+                    Query =
+                        """
+                        mutation CreateReviewForEpisode(
+                            $ep: Episode!
+                            $stars: Int!
+                            $commentary: String!) {
+                            createReview(episode: $ep, review: {
+                                stars: $stars
+                                commentary: $commentary
+                            } ) {
+                                stars
+                                commentary
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "ep", "EMPIRE" },
@@ -449,20 +471,22 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    mutation CreateReviewForEpisode(
-                        $ep: Episode!
-                        $stars: Int!
-                        $commentary: String!
-                        $foo: Float) {
-                        createReview(episode: $ep, review: {
-                            stars: $stars
-                            commentary: $commentary
-                        } ) {
-                            stars
-                            commentary
+                    Query =
+                        """
+                        mutation CreateReviewForEpisode(
+                            $ep: Episode!
+                            $stars: Int!
+                            $commentary: String!
+                            $foo: Float) {
+                            createReview(episode: $ep, review: {
+                                stars: $stars
+                                commentary: $commentary
+                            } ) {
+                                stars
+                                commentary
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "ep", "EMPIRE" },
@@ -488,18 +512,20 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    query a {
-                        a: hero {
-                            name
+                    Query =
+                        """
+                        query a {
+                            a: hero {
+                                name
+                            }
                         }
-                    }
 
-                    query b {
-                        b: hero {
-                            name
+                        query b {
+                            b: hero {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     OperationName = operationName
                 });
 
@@ -518,12 +544,14 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        hero(episode: $episode) {
-                            name
+                    Query =
+                        """
+                        {
+                            hero(episode: $episode) {
+                                name
+                            }
                         }
-                    }",
+                        """,
                     Variables = new Dictionary<string, object?> { { "episode", "NEW_HOPE" } }
                 });
 
@@ -542,12 +570,14 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        ähero {
-                            name
+                    Query =
+                        """
+                        {
+                            ähero {
+                                name
+                            }
                         }
-                    }"
+                        """
                 });
 
         // assert
@@ -565,7 +595,8 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
+                    Query =
+                        """
                         mutation CreateReviewForEpisode(
                             $ep: Episode!
                             $review: ReviewInput!) {
@@ -573,7 +604,8 @@ public class HttpGetMiddlewareTests : ServerTestBase
                                 stars
                                 commentary
                             }
-                        }",
+                        }
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "ep", "EMPIRE" },
@@ -609,7 +641,8 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
+                    Query =
+                        """
                         mutation CreateReviewForEpisode(
                             $ep: Episode!
                             $review: ReviewInput!) {
@@ -617,7 +650,8 @@ public class HttpGetMiddlewareTests : ServerTestBase
                                 stars
                                 commentary
                             }
-                        }",
+                        }
+                        """,
                     Variables = new Dictionary<string, object?>
                     {
                         { "ep", "EMPIRE" },
@@ -655,12 +689,14 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await server.GetAsync(
                 new ClientQueryRequest
                 {
-                    Query = @"
-                    {
-                        hero {
-                            name
+                    Query =
+                        """
+                        {
+                            hero {
+                                name
+                            }
                         }
-                    }"
+                        """
                 });
 
         // assert
@@ -919,7 +955,7 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    private class ErrorRequestInterceptor : DefaultHttpRequestInterceptor
+    private sealed class ErrorRequestInterceptor : DefaultHttpRequestInterceptor
     {
         public override ValueTask OnCreateAsync(
             HttpContext context,

@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class IdAttributeTests
+public sealed class IdAttributeTests
 {
     [Fact]
     public async Task Id_On_Arguments()
@@ -103,10 +103,13 @@ public class IdAttributeTests
                 .AddGlobalObjectIdentification(false)
                 .ExecuteRequestAsync(
                     OperationRequestBuilder.New()
-                        .SetDocument(@"query foo {
+                        .SetDocument(
+                            """
+                            query foo {
                                 interceptedId(id: 1)
                                 interceptedIds(ids: [1, 2])
-                            }")
+                            }
+                            """)
                         .Build(),
                     cancellationToken: TestContext.Current.CancellationToken);
 
@@ -250,19 +253,21 @@ public class IdAttributeTests
             .ExecuteAsync(
                 OperationRequestBuilder.New()
                     .SetDocument(
-                        @"query foo($someId: ID! $someIntId: ID!) {
-                                foo(input: {
-                                    someId: $someId
-                                    someIds: [$someIntId]
-                                    interceptedId: 1
-                                    interceptedIds: [1, 2] })
-                                {
-                                    someId
-                                    someIds
-                                    interceptedId
-                                    interceptedIds
-                                }
-                            }")
+                        """
+                        query foo($someId: ID! $someIntId: ID!) {
+                            foo(input: {
+                                someId: $someId
+                                someIds: [$someIntId]
+                                interceptedId: 1
+                                interceptedIds: [1, 2] })
+                            {
+                                someId
+                                someIds
+                                interceptedId
+                                interceptedIds
+                            }
+                        }
+                        """)
                     .SetVariableValues(
                         new Dictionary<string, object?>
                         {
@@ -469,7 +474,6 @@ public class IdAttributeTests
         Assert.Equal(1, inspector.Count);
     }
 
-    [SuppressMessage("Performance", "CA1822:Mark members as static")]
     [Fact]
     public async Task Bare_Id_On_Properties_With_Different_Runtime_Types()
     {
@@ -499,7 +503,7 @@ public class IdAttributeTests
             {
               "errors": [
                 {
-                  "message": "The value could not be formatted into an ID for the type `Thing`.",
+                  "message": "The value could not be formatted into an ID for the type 'Thing'.",
                   "path": [
                     "thing",
                     "anotherTypeId"

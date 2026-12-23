@@ -38,7 +38,8 @@ public static class WebSocketExtensions
         using var writer = new PooledArrayWriter();
         var formatter = new DefaultWebSocketPayloadFormatter();
         MessageUtilities.SerializeMessage(writer, formatter, Utf8Messages.ConnectionInitialize, payload);
-        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken);
+        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public static async Task SendTerminateConnectionAsync(
@@ -48,7 +49,8 @@ public static class WebSocketExtensions
         using var writer = new PooledArrayWriter();
         var formatter = new DefaultWebSocketPayloadFormatter();
         MessageUtilities.SerializeMessage(writer, formatter, Utf8Messages.ConnectionTerminate);
-        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken);
+        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public static async Task SendSubscriptionStartAsync(
@@ -58,9 +60,10 @@ public static class WebSocketExtensions
         bool largeMessage = false)
     {
         await SendMessageAsync(
-            webSocket,
-            new DataStartMessage(subscriptionId, request),
-            largeMessage);
+                webSocket,
+                new DataStartMessage(subscriptionId, request),
+                largeMessage)
+            .ConfigureAwait(false);
     }
 
     public static async Task SendSubscriptionStopAsync(
@@ -71,7 +74,8 @@ public static class WebSocketExtensions
         using var writer = new PooledArrayWriter();
         var formatter = new DefaultWebSocketPayloadFormatter();
         MessageUtilities.SerializeMessage(writer, formatter, Utf8Messages.Stop, id: subscriptionId);
-        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken);
+        await SendMessageAsync(webSocket, writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public static Task SendMessageAsync(
@@ -88,7 +92,9 @@ public static class WebSocketExtensions
         this WebSocket webSocket,
         ReadOnlyMemory<byte> message,
         CancellationToken cancellationToken)
-        => await webSocket.SendAsync(message, WebSocketMessageType.Text, true, cancellationToken);
+        => await webSocket
+            .SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, cancellationToken)
+            .ConfigureAwait(false);
 
     public static async Task SendMessageAsync(
         this WebSocket webSocket,
@@ -98,20 +104,19 @@ public static class WebSocketExtensions
     {
         var buffer = new byte[SocketDefaults.BufferSize];
 
-        await using var stream = message.CreateMessageStream(largeMessage);
+        var stream = message.CreateMessageStream(largeMessage);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         int read;
 
         do
         {
-            read = await stream.ReadAsync(buffer, cancellationToken);
+            read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             var segment = new ArraySegment<byte>(buffer, 0, read);
             var isEndOfMessage = stream.Position == stream.Length;
 
-            await webSocket.SendAsync(
-                segment,
-                WebSocketMessageType.Text,
-                isEndOfMessage,
-                cancellationToken);
+            await webSocket
+                .SendAsync(segment, WebSocketMessageType.Text, isEndOfMessage, cancellationToken)
+                .ConfigureAwait(false);
         } while (read == SocketDefaults.BufferSize);
     }
 
@@ -155,7 +160,8 @@ public static class WebSocketExtensions
         this WebSocket webSocket,
         CancellationToken cancellationToken)
     {
-        await using var stream = new MemoryStream();
+        var stream = new MemoryStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         WebSocketReceiveResult result;
         var buffer = new byte[SocketDefaults.BufferSize];
         bool skipped;
@@ -163,7 +169,7 @@ public static class WebSocketExtensions
         do
         {
             var array = new ArraySegment<byte>(buffer);
-            result = await webSocket.ReceiveAsync(array, cancellationToken);
+            result = await webSocket.ReceiveAsync(array, cancellationToken).ConfigureAwait(false);
 
             if (result.Count == 2
                 && result.EndOfMessage
@@ -173,7 +179,9 @@ public static class WebSocketExtensions
                 continue;
             }
 
-            await stream.WriteAsync(buffer.AsMemory(0, result.Count), cancellationToken);
+            await stream
+                .WriteAsync(buffer.AsMemory(0, result.Count), cancellationToken)
+                .ConfigureAwait(false);
             skipped = false;
         }
         while (!result.EndOfMessage || skipped);

@@ -3,7 +3,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresBusDefaultsTests
+public sealed class PostgresBusDefaultsTests
 {
     [Fact]
     public void Queue_AutoDelete_Should_ApplyDefault_When_NotExplicitlySet()

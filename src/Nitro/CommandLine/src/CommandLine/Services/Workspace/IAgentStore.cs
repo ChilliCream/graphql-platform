@@ -13,16 +13,16 @@ internal interface IAgentStore
 
     /// <summary>
     /// Starts or resumes a harness session. Reuses the row for a known, non-deleted
-    /// harness session id, mints a new agent for an unknown one, or returns
+    /// harness session ID, mints a new agent for an unknown one, or returns
     /// <see cref="AgentSessionStartKind.Ignored"/> without writing anything when the
-    /// harness session id belongs to a deleted agent.
+    /// harness session ID belongs to a deleted agent.
     /// </summary>
     Task<AgentSessionStartResult> StartSessionAsync(
         AgentSessionStartRequest request,
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Refreshes last-seen time for the agent bound to the given harness session id.
+    /// Refreshes last-seen time for the agent bound to the given harness session ID.
     /// Returns false, writing nothing, when no matching non-deleted row exists.
     /// </summary>
     Task<bool> TouchSessionAsync(string harness, string sessionId, CancellationToken cancellationToken);
@@ -34,7 +34,7 @@ internal interface IAgentStore
     Task<bool> TouchAsync(string name, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Marks the agent bound to the given harness session id as ended. Returns false,
+    /// Marks the agent bound to the given harness session ID as ended. Returns false,
     /// writing nothing, when no matching non-deleted row exists.
     /// </summary>
     Task<bool> EndSessionAsync(string harness, string sessionId, CancellationToken cancellationToken);
@@ -52,7 +52,7 @@ internal interface IAgentStore
     Task<AgentRow?> FindAsync(string name, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns the row bound to the given harness session id, including a deleted one,
+    /// Returns the row bound to the given harness session ID, including a deleted one,
     /// or null when it does not exist.
     /// </summary>
     Task<AgentRow?> FindBySessionAsync(string harness, string sessionId, CancellationToken cancellationToken);
@@ -97,7 +97,7 @@ internal interface IAgentStore
 
     /// <summary>
     /// Records the ping result and detail only when the agent name and its current ping
-    /// attempt id match. A stale attempt id, a missing agent, or a deleted agent changes
+    /// attempt ID match. A stale attempt ID, a missing agent, or a deleted agent changes
     /// nothing.
     /// </summary>
     Task WritePingResultAsync(

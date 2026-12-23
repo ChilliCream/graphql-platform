@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace StrawberryShake.Persistence.SQLite;
 
-public class DatabaseHelperTests
+public sealed class DatabaseHelperTests
 {
     [Fact]
     public async Task CreateDatabase()
@@ -68,14 +68,10 @@ public class DatabaseHelperTests
             entities.Add(entityDto);
         }
 
-        Assert.Collection(
-            entities,
-            entity =>
-            {
-                Assert.Equal("abc", entity.Id);
-                Assert.Equal("def", entity.Type);
-                Assert.Equal("ghi", entity.Value);
-            });
+        var entity = Assert.Single(entities);
+        Assert.Equal("abc", entity.Id);
+        Assert.Equal("def", entity.Type);
+        Assert.Equal("ghi", entity.Value);
     }
 
     [Fact]
@@ -117,14 +113,10 @@ public class DatabaseHelperTests
             entities.Add(entityDto);
         }
 
-        Assert.Collection(
-            entities,
-            entity =>
-            {
-                Assert.Equal("abc", entity.Id);
-                Assert.Equal("def1", entity.Type);
-                Assert.Equal("ghi1", entity.Value);
-            });
+        var entity = Assert.Single(entities);
+        Assert.Equal("abc", entity.Id);
+        Assert.Equal("def1", entity.Type);
+        Assert.Equal("ghi1", entity.Value);
     }
 
     [Fact]
@@ -193,15 +185,11 @@ public class DatabaseHelperTests
             collections.Add(operationDto);
         }
 
-        Assert.Collection(
-            collections,
-            operation =>
-            {
-                Assert.Equal("abc", operation.Id);
-                Assert.Equal("def", operation.Variables);
-                Assert.Equal("ghi", operation.ResultType);
-                Assert.Equal("jkl", operation.DataInfo);
-            });
+        var operation = Assert.Single(collections);
+        Assert.Equal("abc", operation.Id);
+        Assert.Equal("def", operation.Variables);
+        Assert.Equal("ghi", operation.ResultType);
+        Assert.Equal("jkl", operation.DataInfo);
     }
 
     [Fact]
@@ -247,15 +235,11 @@ public class DatabaseHelperTests
             collections.Add(operationDto);
         }
 
-        Assert.Collection(
-            collections,
-            operation =>
-            {
-                Assert.Equal("abc", operation.Id);
-                Assert.Equal("def1", operation.Variables);
-                Assert.Equal("ghi1", operation.ResultType);
-                Assert.Equal("jkl1", operation.DataInfo);
-            });
+        var operation = Assert.Single(collections);
+        Assert.Equal("abc", operation.Id);
+        Assert.Equal("def1", operation.Variables);
+        Assert.Equal("ghi1", operation.ResultType);
+        Assert.Equal("jkl1", operation.DataInfo);
     }
 
     [Fact]

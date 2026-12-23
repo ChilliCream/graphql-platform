@@ -4,7 +4,7 @@ using static HotChocolate.Caching.Properties.CacheControlResources;
 namespace HotChocolate.Caching;
 
 /// <summary>
-/// The `@cacheControl` directive may be provided for individual fields or
+/// The <c>@cacheControl</c> directive may be provided for individual fields or
 /// entire object, interface or union types to provide caching hints to
 /// the executor.
 /// </summary>

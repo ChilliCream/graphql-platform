@@ -328,7 +328,7 @@ For example:
 /graphql/schema.graphql?spec-version=october-2021
 ```
 
-An unknown, empty, or whitespace-only value returns `400 Bad Request` with a GraphQL error such as `The spec version 'invalid' is not supported. Supported values: october-2021, september-2025.` The `?types=` query parameter ignores `spec-version`. Schema responses are cached separately for each specification edition and have their own ETag values.
+An unknown, empty, or whitespace-only value returns `400 Bad Request` with a GraphQL error such as `The spec version 'invalid' is not supported. Supported values: 'october-2021', 'september-2025'.` The `?types=` query parameter ignores `spec-version`. Schema responses are cached separately for each specification edition and have their own ETag values.
 
 # MapGraphQLPersistedOperations
 

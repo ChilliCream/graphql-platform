@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class ListTypeTests
+public sealed class ListTypeTests
 {
     [Fact]
     public void EnsureElementTypeIsCorrectlySet()

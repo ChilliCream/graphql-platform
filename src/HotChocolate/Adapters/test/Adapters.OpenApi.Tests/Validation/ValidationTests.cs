@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class ValidationTests : ValidationTestBase
+public sealed class ValidationTests : ValidationTestBase
 {
     protected override void ConfigureStorage(
         IServiceCollection services,

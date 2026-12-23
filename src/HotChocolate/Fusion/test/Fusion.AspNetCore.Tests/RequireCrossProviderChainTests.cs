@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class RequireCrossProviderChainTests : FusionTestBase
+public sealed class RequireCrossProviderChainTests : FusionTestBase
 {
     [Fact]
     public async Task Feed_ByExpert_Chains_Through_ByNovice_And_Author_CrossProvider()
