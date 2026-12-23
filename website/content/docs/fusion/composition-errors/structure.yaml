@@ -6,6 +6,20 @@ items:
     title: Context Name Invalid
   - path: context-on-interface-object
     title: Context on Interface Object
+  - path: disallowed-inaccessible
+    title: Disallowed Inaccessible
+  - path: empty-merged-enum-type
+    title: Empty Merged Enum Type
+  - path: empty-merged-input-object-type
+    title: Empty Merged Input Object Type
+  - path: empty-merged-interface-type
+    title: Empty Merged Interface Type
+  - path: empty-merged-object-type
+    title: Empty Merged Object Type
+  - path: empty-merged-union-type
+    title: Empty Merged Union Type
+  - path: enum-type-default-value-inaccessible
+    title: Enum Type Default Value Inaccessible
   - path: enum-values-mismatch
     title: Enum Values Mismatch
   - path: external-argument-default-mismatch
@@ -34,6 +48,8 @@ items:
     title: Field Argument Types Not Mergeable
   - path: field-with-missing-required-argument
     title: Field with Missing Required Argument
+  - path: implemented-by-inaccessible
+    title: Implemented by Inaccessible
   - path: input-field-default-mismatch
     title: Input Field Default Mismatch
   - path: input-field-not-shared
@@ -82,6 +98,12 @@ items:
     title: Lookup Returns List
   - path: lookup-returns-non-nullable-type
     title: Lookup Returns Non-Nullable Type
+  - path: non-null-input-field-is-inaccessible
+    title: Non-Null Input Field Is Inaccessible
+  - path: no-queries
+    title: No Queries
+  - path: opt-in-feature-stability-mismatch
+    title: Opt in Feature Stability Mismatch
   - path: output-field-types-not-mergeable
     title: Output Field Types Not Mergeable
   - path: override-from-self
@@ -102,6 +124,14 @@ items:
     title: Provides Invalid Syntax
   - path: provides-on-non-composite-field
     title: Provides on Non-Composite Field
+  - path: query-root-type-inaccessible
+    title: Query Root Type Inaccessible
+  - path: reference-to-deprecated-type
+    title: Reference to Deprecated Type
+  - path: reference-to-inaccessible-type
+    title: Reference to Inaccessible Type
+  - path: reference-to-internal-type
+    title: Reference to Internal Type
   - path: require-context-default-value
     title: Require Context Default Value
   - path: require-context-not-set
