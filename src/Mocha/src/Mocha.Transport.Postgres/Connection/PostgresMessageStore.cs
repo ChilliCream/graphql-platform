@@ -546,7 +546,7 @@ public sealed class PostgresMessageStore
 
         command.CommandText = $"""
             SELECT min(
-                LEAST(
+                GREATEST(
                     m.scheduled_time,
                     m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10)))
                 )
@@ -557,10 +557,7 @@ public sealed class PostgresMessageStore
               AND m.consumer_id IS NULL
               AND m.delivery_count < m.max_delivery_count
               AND (m.expiration_time IS NULL OR m.expiration_time > now() AT TIME ZONE 'utc')
-              AND (
-                  m.scheduled_time IS NOT NULL OR
-                  (m.last_delivered IS NOT NULL AND m.last_delivered + (INTERVAL '1 second' * power(2, LEAST(m.delivery_count, 10))) > now() AT TIME ZONE 'utc')
-              );
+              AND (m.scheduled_time IS NOT NULL OR m.last_delivered IS NOT NULL);
             """;
 
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
