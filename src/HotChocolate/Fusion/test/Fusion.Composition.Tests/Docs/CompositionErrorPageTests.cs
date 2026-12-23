@@ -29,6 +29,7 @@ public sealed class CompositionErrorPageTests
     private static readonly Dictionary<string, string[]> s_accompanyingCodes = new()
     {
         [LogEntryCodes.ExternalUnused] = [LogEntryCodes.ProvidesFieldsMissingExternal],
+        [LogEntryCodes.InterfaceObjectNoInterface] = [LogEntryCodes.InterfaceObjectKeyMismatch],
         [LogEntryCodes.ReferenceToInternalType] = [LogEntryCodes.EmptyMergedObjectType]
     };
 
