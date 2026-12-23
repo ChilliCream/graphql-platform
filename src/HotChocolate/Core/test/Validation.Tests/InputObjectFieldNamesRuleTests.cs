@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class InputObjectFieldNamesRuleTests
+public sealed class InputObjectFieldNamesRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public InputObjectFieldNamesRuleTests()
@@ -33,7 +33,7 @@ public class InputObjectFieldNamesRuleTests
             """,
             t => Assert.Equal(
                 "The specified input object field "
-                + "`favoriteCookieFlavor` does not exist.",
+                + "'favoriteCookieFlavor' does not exist.",
                 t.Message));
     }
 
@@ -54,7 +54,7 @@ public class InputObjectFieldNamesRuleTests
             """,
             t => Assert.Equal(
                 "The specified input object field "
-                + "`favoriteCookieFlavor` does not exist.",
+                + "'favoriteCookieFlavor' does not exist.",
                 t.Message));
     }
 
@@ -70,7 +70,7 @@ public class InputObjectFieldNamesRuleTests
             """,
             t => Assert.Equal(
                 "The specified input object field "
-                + "`favoriteCookieFlavor` does not exist.",
+                + "'favoriteCookieFlavor' does not exist.",
                 t.Message));
     }
 }

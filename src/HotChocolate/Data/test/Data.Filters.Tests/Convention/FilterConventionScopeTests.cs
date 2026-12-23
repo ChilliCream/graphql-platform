@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterConventionScopeTests
+public sealed class FilterConventionScopeTests
 {
     [Fact]
     public void FilterConvention_Should_Work_When_ConfiguredWithAttributes()

@@ -4,7 +4,7 @@ interface SwirlProps {
 }
 
 /**
- * The little four-blade "swirl" mark from the startpage artwork (the artistic
+ * The little four-blade "swirl" mark from the start page artwork (the artistic
  * element that also reads as the header icon). Drawn with `currentColor` so it
  * can be tinted per placement; used purely as decoration on the landing hero.
  */

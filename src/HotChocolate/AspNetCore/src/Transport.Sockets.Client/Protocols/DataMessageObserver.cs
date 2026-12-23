@@ -12,7 +12,7 @@ internal sealed class DataMessageObserver(string id) : IObserver<IOperationMessa
         // WaitToReadAsync rethrows the error the channel was completed with (for example a
         // SocketClosedException) so it surfaces to the consumer, and returns false on a
         // clean completion.
-        while (await _channel.Reader.WaitToReadAsync(ct))
+        while (await _channel.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
         {
             if (_channel.Reader.TryRead(out var message))
             {

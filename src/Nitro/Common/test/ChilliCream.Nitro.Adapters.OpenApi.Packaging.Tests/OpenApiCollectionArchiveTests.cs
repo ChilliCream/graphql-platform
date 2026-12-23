@@ -7,7 +7,7 @@ using HotChocolate.Language.Utilities;
 
 namespace ChilliCream.Nitro.Adapters.OpenApi.Packaging;
 
-public class OpenApiCollectionArchiveTests : IDisposable
+public sealed class OpenApiCollectionArchiveTests : IDisposable
 {
     private readonly List<Stream> _streamsToDispose = [];
 

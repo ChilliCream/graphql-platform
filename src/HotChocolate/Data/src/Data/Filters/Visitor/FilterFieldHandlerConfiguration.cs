@@ -25,7 +25,8 @@ public readonly struct FilterFieldHandlerConfiguration
             if (_instance is not IFilterFieldHandler<TContext> handler)
             {
                 throw new InvalidOperationException(
-                    $"Expected handler to be of type IFilterFieldHandler<{typeof(TContext).Name}>");
+                    "Expected handler to be of type "
+                    + $"'IFilterFieldHandler<{typeof(TContext).Name}>'");
             }
 
             return handler;
@@ -41,7 +42,8 @@ public readonly struct FilterFieldHandlerConfiguration
         if (instance is not IFilterFieldHandler<TContext> casted)
         {
             throw new InvalidOperationException(
-                $"Expected handler to be of type IFilterFieldHandler<{typeof(TContext).Name}>");
+                "Expected handler to be of type "
+                + $"'IFilterFieldHandler<{typeof(TContext).Name}>'");
         }
 
         return casted;

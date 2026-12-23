@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace StrawberryShake;
 
-public class OperationResultBuilderTests
+public sealed class OperationResultBuilderTests
 {
     [Fact]
     public void Build_With_Extensions()
@@ -17,7 +17,8 @@ public class OperationResultBuilderTests
         // including Response.Extensions. It is therefore safe to assume that, at
         // least for now, OperationResultBuilder is the best place to actually parse
         // and extract "extensions".
-        var body = JsonDocument.Parse(@"{""data"": { }, ""extensions"": { ""a"": 1, ""b"": { ""c"": ""Strawberry"" }, ""d"": 3.14 } }");
+        var body = JsonDocument.Parse(
+            """{ "data": {}, "extensions": { "a": 1, "b": { "c": "Strawberry" }, "d": 3.14 } }""");
         var response = new Response<JsonDocument>(body, null);
 
         // act
@@ -35,9 +36,9 @@ public class OperationResultBuilderTests
         Assert.Equal(3.14, result.Extensions["d"]);
     }
 
-    internal class Document;
+    internal sealed class Document;
 
-    internal class DocumentDataInfo : IOperationResultDataInfo
+    internal sealed class DocumentDataInfo : IOperationResultDataInfo
     {
         public IReadOnlyCollection<EntityId> EntityIds { get; } = ArraySegment<EntityId>.Empty;
 
@@ -49,7 +50,7 @@ public class OperationResultBuilderTests
         }
     }
 
-    internal class DocumentDataFactory : IOperationResultDataFactory<Document>
+    internal sealed class DocumentDataFactory : IOperationResultDataFactory<Document>
     {
         public Type ResultType { get => typeof(Document); }
 
@@ -64,7 +65,7 @@ public class OperationResultBuilderTests
         }
     }
 
-    internal class DocumentOperationResultBuilder : OperationResultBuilder<Document>
+    internal sealed class DocumentOperationResultBuilder : OperationResultBuilder<Document>
     {
         public DocumentOperationResultBuilder(IOperationResultDataFactory<Document> resultDataFactory)
         {

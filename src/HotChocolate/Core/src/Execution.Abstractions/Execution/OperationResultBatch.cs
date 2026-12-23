@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HotChocolate.Properties;
 
 namespace HotChocolate.Execution;
 

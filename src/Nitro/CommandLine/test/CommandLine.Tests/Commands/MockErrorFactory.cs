@@ -13,7 +13,7 @@ internal static class MockErrorFactory
             IOnClientVersionPublishUpdated_OnClientVersionPublishingUpdate_Deployment_Errors_Errors>(
             MockBehavior.Strict);
         schemaErrorEntry.SetupGet(x => x.Message)
-            .Returns("There is no object type implementing interface `InterfaceWithoutImplementation`.");
+            .Returns("There is no object type implementing interface 'InterfaceWithoutImplementation'.");
         schemaErrorEntry.SetupGet(x => x.Code).Returns("SCHEMA_INTERFACE_NO_IMPL");
 
         mock.As<IInvalidGraphQLSchemaError>()
@@ -146,7 +146,7 @@ internal static class MockErrorFactory
             IOnClientVersionPublishUpdated_OnClientVersionPublishingUpdate_Deployment_Errors_Collections_Entities_Errors_OpenApiCollectionValidationDocumentError>(
             MockBehavior.Strict);
         docError.SetupGet(x => x.Code).Returns((string?)null);
-        docError.SetupGet(x => x.Message).Returns("The field `person` does not exist on the type `Query`.");
+        docError.SetupGet(x => x.Message).Returns("The field 'person' does not exist on the type 'Query'.");
         docError.SetupGet(x => x.Path).Returns((string?)null);
         docError.SetupGet(x => x.Locations).Returns(new[] { location.Object });
 
@@ -181,7 +181,7 @@ internal static class MockErrorFactory
 
     public static void SetupMcpFeatureCollectionValidationError<T>(Mock<T> mock) where T : class
     {
-        SetupMcpFeatureCollectionValidationError(mock, "The field `person` does not exist on the type `Query`.");
+        SetupMcpFeatureCollectionValidationError(mock, "The field 'person' does not exist on the type 'Query'.");
     }
 
     public static void SetupMcpFeatureCollectionValidationError<T>(
@@ -643,7 +643,7 @@ internal static class MockErrorFactory
 
     public static void SetupMcpFeatureCollectionDeployment<T>(
         Mock<T> mock,
-        string docErrorMessage = "The field `person` does not exist on the type `Query`.") where T : class
+        string docErrorMessage = "The field 'person' does not exist on the type 'Query'.") where T : class
     {
         var errorMock = new Mock<
             IOnClientVersionPublishUpdated_OnClientVersionPublishingUpdate_Deployment_Errors_2>(

@@ -8,6 +8,6 @@ internal sealed class McpStorageWarmupTask(McpStorageObserver storageObserver) :
 
     public async Task WarmupAsync(IRequestExecutor executor, CancellationToken cancellationToken)
     {
-        await storageObserver.StartAsync(cancellationToken);
+        await storageObserver.StartAsync(cancellationToken).ConfigureAwait(false);
     }
 }

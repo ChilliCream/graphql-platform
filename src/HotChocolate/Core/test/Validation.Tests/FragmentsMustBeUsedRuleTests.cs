@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Validation;
 
-public class FragmentsMustBeUsedRuleTests
+public sealed class FragmentsMustBeUsedRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FragmentsMustBeUsedRuleTests()
@@ -34,10 +34,11 @@ public class FragmentsMustBeUsedRuleTests
         Rule.Validate(context, document);
 
         // assert
-        Assert.Collection(context.Errors,
-            t => Assert.Equal(
-                "The specified fragment `nameFragment` "
-                + "is not used within the current document.", t.Message));
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "The specified fragment 'nameFragment' "
+            + "is not used within the current document.",
+            error.Message);
         context.Errors.MatchSnapshot();
     }
 

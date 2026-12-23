@@ -26,13 +26,15 @@ public class NatsResource : ContainerResource<NatsContainer>
     {
         var name = $"S{Guid.NewGuid():N}";
         var jetStream = new NatsJSContext(_connection.Value);
-        await jetStream.CreateStreamAsync(
-            new StreamConfig
-            {
-                Name = name,
-                Subjects = [.. subjects]
-            },
-            cancellationToken);
+        await jetStream
+            .CreateStreamAsync(
+                new StreamConfig
+                {
+                    Name = name,
+                    Subjects = [.. subjects]
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
 
         return new NatsStream(jetStream, name);
     }
@@ -46,7 +48,7 @@ public class NatsResource : ContainerResource<NatsContainer>
     {
         if (_connection.IsValueCreated)
         {
-            await _connection.Value.DisposeAsync();
+            await _connection.Value.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

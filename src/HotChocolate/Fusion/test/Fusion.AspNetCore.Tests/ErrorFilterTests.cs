@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotChocolate.Fusion;
 
-public class ErrorFilterTests : FusionTestBase
+public sealed class ErrorFilterTests : FusionTestBase
 {
     [Fact]
     public async Task AddErrorFilter_Delegate()

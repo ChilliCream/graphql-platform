@@ -9,7 +9,6 @@ using HotChocolate.AspNetCore.Subscriptions.Protocols.GraphQLOverWebSocket;
 using HotChocolate.Execution.Configuration;
 using HotChocolate.Language;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class HotChocolateAspNetCoreServiceCollectionExtensions
@@ -88,6 +87,7 @@ public static partial class HotChocolateAspNetCoreServiceCollectionExtensions
                 sp => new ApolloSubscriptionProtocolHandler(
                     sp.GetRequiredService<ISocketSessionInterceptor>(),
                     sp.GetRequiredService<IWebSocketPayloadFormatter>(),
+                    sp.GetRequiredService<ParserOptions>(),
                     sp.GetRequiredService<IServerDiagnosticEvents>())));
 
     private static IRequestExecutorBuilder AddGraphQLOverWebSocketProtocol(

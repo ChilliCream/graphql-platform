@@ -36,7 +36,7 @@ input ProductBy {
 Composition reports:
 
 ```text
-The input type 'ProductBy' in schema 'Search' must be annotated with the '@oneOf` directive, since the same type has been annotated with it in schema 'Catalog'.
+The input type 'ProductBy' in schema 'Search' must be annotated with the '@oneOf' directive, since the same type has been annotated with it in schema 'Catalog'.
 ```
 
 # Fix

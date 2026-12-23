@@ -5,7 +5,7 @@ using StrawberryShake.Transport.WebSockets.Messages;
 
 namespace StrawberryShake.Transport.WebSockets.Protocols;
 
-public class GraphQLWebSocketProtocolTests
+public sealed class GraphQLWebSocketProtocolTests
 {
     [Fact]
     public async Task Constructor_AllArgs_SubscribeToChanges()
@@ -200,7 +200,7 @@ public class GraphQLWebSocketProtocolTests
     public async Task ProcessAsync_ParseError_CloseSocket()
     {
         // arrange
-        const string message = @"{""type:""}";
+        const string message = """{ "type:" }""";
         var socketClient = new SocketClientStub { IsClosed = false };
         var protocol = new GraphQLWebSocketProtocol(socketClient);
         socketClient.MessagesReceive.Enqueue(message);
@@ -219,7 +219,7 @@ public class GraphQLWebSocketProtocolTests
     public async Task ProcessAsync_InvalidMessageType_CloseSocket()
     {
         // arrange
-        const string message = @"{""type"":""Start""}";
+        const string message = """{ "type": "Start" }""";
         var socketClient = new SocketClientStub { IsClosed = false };
         var protocol = new GraphQLWebSocketProtocol(socketClient);
         socketClient.MessagesReceive.Enqueue(message);
@@ -238,7 +238,7 @@ public class GraphQLWebSocketProtocolTests
     public async Task ProcessAsync_NotifyFailed_CloseSocket()
     {
         // arrange
-        const string message = @"{""type"":""Start""}";
+        const string message = """{ "type": "Start" }""";
         var socketClient = new SocketClientStub { IsClosed = false };
         var protocol = new GraphQLWebSocketProtocol(socketClient);
         socketClient.MessagesReceive.Enqueue(message);
@@ -261,7 +261,7 @@ public class GraphQLWebSocketProtocolTests
         SemaphoreSlim semaphoreSlim = new(0);
         string? id = null;
         string? payload = null;
-        const string message = @"{""type"":""data"", ""payload"":""Foo"", ""id"":""123""}";
+        const string message = """{ "type": "data", "payload": "Foo", "id": "123" }""";
         var socketClient = new SocketClientStub { IsClosed = false };
         var protocol = new GraphQLWebSocketProtocol(socketClient);
         protocol.Subscribe((operationId, operationMessage, _) =>
@@ -292,7 +292,7 @@ public class GraphQLWebSocketProtocolTests
         // arrange
         SemaphoreSlim semaphoreSlim = new(0);
         var received = false;
-        const string message = @"{""type"":""complete"", ""id"":""123""}";
+        const string message = """{ "type": "complete", "id": "123" }""";
         var socketClient = new SocketClientStub { IsClosed = false };
         var protocol = new GraphQLWebSocketProtocol(socketClient);
         protocol.Subscribe((_, operationMessage, _) =>
@@ -360,7 +360,7 @@ public class GraphQLWebSocketProtocolTests
         // arrange
         SemaphoreSlim semaphoreSlim = new(0);
         string? error = null;
-        const string message = @"{""type"":""connection_error"", ""id"":""123""}";
+        const string message = """{ "type": "connection_error", "id": "123" }""";
         var socketClient = new SocketClientStub { KeepOpen = true, IsClosed = false };
         var protocol = new GraphQLWebSocketProtocol(socketClient);
         protocol.Subscribe((_, operationMessage, _) =>
@@ -386,7 +386,8 @@ public class GraphQLWebSocketProtocolTests
     private sealed class GetHeroQueryDocument : IDocument
     {
         private const string BodyString =
-            @"query GetHero {
+            """
+            query GetHero {
                 hero {
                     __typename
                     id
@@ -401,7 +402,8 @@ public class GraphQLWebSocketProtocolTests
                     }
                 }
                 version
-            }";
+            }
+            """;
 
         private static readonly byte[] s_body = Encoding.UTF8.GetBytes(BodyString);
 

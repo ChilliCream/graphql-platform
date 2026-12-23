@@ -58,7 +58,7 @@ public sealed class SagaSchedulingTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new StartEvent());
+        var context = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -90,7 +90,7 @@ public sealed class SagaSchedulingTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new StartEvent());
+        var context = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -120,7 +120,7 @@ public sealed class SagaSchedulingTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new StartEvent());
+        var context = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -150,7 +150,7 @@ public sealed class SagaSchedulingTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new StartEvent());
+        var context = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -160,7 +160,7 @@ public sealed class SagaSchedulingTests
         Assert.Equal(_timeProvider.GetUtcNow().Add(delay), options.ScheduledTime);
     }
 
-    private TestConsumeContext CreateContext(Saga saga, object message)
+    private TestConsumeContext CreateContext(object message)
     {
         var context = new TestConsumeContext
         {

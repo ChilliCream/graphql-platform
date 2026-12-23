@@ -2316,7 +2316,7 @@ internal sealed partial class FetchResultStore
         public readonly Span<int> RowOffsets => _rowOffsetBuffer[.._length];
 
         /// <summary>
-        /// The id of the selection set that <see cref="RowOffsets"/> describes, or -1.
+        /// The ID of the selection set that <see cref="RowOffsets"/> describes, or -1.
         /// </summary>
         public int SelectionSetId = -1;
 

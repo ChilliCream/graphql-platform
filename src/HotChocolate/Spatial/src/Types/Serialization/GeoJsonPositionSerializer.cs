@@ -6,7 +6,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial.Serialization;
 
-internal class GeoJsonPositionSerializer : GeoJsonSerializerBase<Coordinate>
+internal sealed class GeoJsonPositionSerializer : GeoJsonSerializerBase<Coordinate>
 {
     public override bool IsValueCompatible(IType type, IValueNode valueLiteral)
     {
@@ -229,12 +229,12 @@ internal class GeoJsonPositionSerializer : GeoJsonSerializerBase<Coordinate>
 
     public override object CreateInstance(IType type, object?[] fieldValues)
     {
-        throw new NotSupportedException("Position scalars don't support CreateInstance");
+        throw new NotSupportedException("Position scalars do not support CreateInstance");
     }
 
     public override void GetFieldData(IType type, object runtimeValue, object?[] fieldValues)
     {
-        throw new NotSupportedException("Position scalars don't support GetFieldData");
+        throw new NotSupportedException("Position scalars do not support GetFieldData");
     }
 
     public static readonly GeoJsonPositionSerializer Default = new();

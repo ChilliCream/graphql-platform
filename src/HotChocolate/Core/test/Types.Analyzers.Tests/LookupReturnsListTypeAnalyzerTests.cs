@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class LookupReturnsListTypeAnalyzerTests
+public sealed class LookupReturnsListTypeAnalyzerTests
 {
     [Fact]
     public async Task Method_ListReturn_RaisesError()

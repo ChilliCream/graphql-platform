@@ -4,7 +4,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.HelloWorldCodeFirst;
 
-public class HelloWorldCodeFirstTests
+public sealed class HelloWorldCodeFirstTests
 {
     [Fact]
     public async Task ExecuteHelloWorldCodeFirstQuery()

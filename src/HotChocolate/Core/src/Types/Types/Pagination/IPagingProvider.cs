@@ -3,11 +3,14 @@ using HotChocolate.Internal;
 namespace HotChocolate.Types.Pagination;
 
 /// <summary>
+/// <para>
 /// Represents an paging provider, which can be implemented to
 /// create optimized pagination for data sources.
-///
+/// </para>
+/// <para>
 /// The paging provider will be used by the configuration to choose
 /// the right paging handler for executing the field.
+/// </para>
 /// </summary>
 public interface IPagingProvider
 {

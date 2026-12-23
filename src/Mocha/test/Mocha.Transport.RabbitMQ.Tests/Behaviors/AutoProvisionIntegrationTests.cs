@@ -6,7 +6,7 @@ using RabbitMQ.Client;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Topology)]
-public class AutoProvisionIntegrationTests
+public sealed class AutoProvisionIntegrationTests
 {
     private readonly RabbitMQFixture _fixture;
 

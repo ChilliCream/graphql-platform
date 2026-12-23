@@ -5,7 +5,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Tests.Inbox;
 
-public class ConsumeInboxMiddlewareTests
+public sealed class ConsumeInboxMiddlewareTests
 {
     [Fact]
     public async Task InvokeAsync_Should_CallNext_When_MessageIdIsNull()
@@ -86,8 +86,8 @@ public class ConsumeInboxMiddlewareTests
 
         // Assert
         Assert.True(nextCalled, "Next delegate should be called for new messages");
-        Assert.Single(inbox.RecordedEnvelopes);
-        Assert.Equal(messageId, inbox.RecordedEnvelopes.First().MessageId);
+        var recordedEnvelope = Assert.Single(inbox.RecordedEnvelopes);
+        Assert.Equal(messageId, recordedEnvelope.MessageId);
     }
 
     [Fact]
@@ -175,8 +175,8 @@ public class ConsumeInboxMiddlewareTests
 
         // Assert - exactly one consumer should have processed the message
         Assert.Equal(1, processedCount);
-        Assert.Single(inbox.RecordedEnvelopes);
-        Assert.Equal(messageId, inbox.RecordedEnvelopes.First().MessageId);
+        var recordedEnvelope = Assert.Single(inbox.RecordedEnvelopes);
+        Assert.Equal(messageId, recordedEnvelope.MessageId);
     }
 
     /// <summary>

@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Utilities;
 
-public class BaseTypesTests
+public sealed class BaseTypesTests
 {
     [InlineData(typeof(StringType), true)]
     [InlineData(typeof(ScalarType), false)]

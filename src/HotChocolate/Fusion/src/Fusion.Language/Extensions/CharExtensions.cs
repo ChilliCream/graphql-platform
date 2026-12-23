@@ -41,6 +41,10 @@ internal static class CharExtensions
         => c == Quote;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsSingleQuote(this char c)
+        => c == SingleQuote;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsControlCharacter(this char c)
         => (c < Space && c != HorizontalTab) || c == Delete;
 

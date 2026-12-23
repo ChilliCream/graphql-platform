@@ -1,5 +1,5 @@
-﻿{
-  "message": "Names starting with `__` are reserved for the GraphQL specification.",
+{
+  "message": "Names starting with '__' are reserved for the GraphQL specification.",
   "extensions": {
     "specifiedBy": "https://spec.graphql.org/September2025/#sec-Type-System.Directives.Type-Validation"
   }

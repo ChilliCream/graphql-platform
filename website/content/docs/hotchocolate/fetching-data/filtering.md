@@ -293,6 +293,58 @@ builder
         .BindRuntimeType<string, EmailAddressOperationFilterInputType>());
 ```
 
+# Filter Limits
+
+The filter convention limits how many operations a filter argument holds and how deep it nests list operations. A field whose filter argument exceeds a limit returns an error, and its value is `null`.
+
+| Limit                           | Default | Error code |
+| ------------------------------- | ------- | ---------- |
+| Operations in a filter argument | 64      | `HC0117`   |
+| Depth of nested list operations | 3       | `HC0147`   |
+
+Every operation, such as `eq`, `contains`, or `some`, counts toward the operation limit. Fields such as `orders` do not count, and neither do `and` and `or`.
+
+The list operations `some`, `all`, and `none` each add a level of depth when they hold a nested filter. This filter nests them 3 levels deep:
+
+```graphql
+query {
+  users(
+    where: {
+      orders: { some: { items: { some: { tags: { some: { eq: "gift" } } } } } }
+    }
+  ) {
+    name
+  }
+}
+```
+
+A filter that nests them 4 levels deep gets this error:
+
+```json
+{
+  "message": "The filter argument nests list operations 4 levels deep, which exceeds the maximum allowed depth of 3.",
+  "path": ["users"],
+  "extensions": {
+    "code": "HC0147",
+    "listOperationDepth": 4,
+    "maxAllowedListOperationDepth": 3
+  }
+}
+```
+
+`AddDefaults()` sets both limits. Change them after it, or set one to `null` to remove it:
+
+```csharp
+builder
+    .AddGraphQL()
+    .AddFiltering(x => x
+        .AddDefaults()
+        .MaxAllowedFilterOperations(128)
+        .MaxAllowedListOperationDepth(5));
+```
+
+A convention that does not call `AddDefaults()` has neither limit.
+
 # Next Steps
 
 - **Need to sort results?** See [Sorting](./sorting.md).

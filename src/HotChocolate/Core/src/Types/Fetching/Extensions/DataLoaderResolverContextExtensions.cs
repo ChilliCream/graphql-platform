@@ -2,7 +2,6 @@ using GreenDonut;
 using GreenDonut.DependencyInjection;
 using HotChocolate.Resolvers;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 public static class DataLoaderResolverContextExtensions

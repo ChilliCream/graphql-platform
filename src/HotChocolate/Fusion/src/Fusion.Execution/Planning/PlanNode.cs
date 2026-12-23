@@ -66,7 +66,7 @@ internal sealed record PlanNode
     public required Backlog Backlog { get; init; }
 
     /// <summary>
-    /// The optimistic lower bound for all work currently in <see cref="Backlog"/>.
+    /// The steering estimate for all work currently in <see cref="Backlog"/>.
     /// This includes operation, remaining-depth, and projected excess-fanout components.
     /// It is updated incrementally by planner transitions.
     /// </summary>
@@ -93,22 +93,12 @@ internal sealed record PlanNode
     /// <summary>
     /// Number of operation steps per depth level.
     /// </summary>
-    public ImmutableDictionary<int, int> OpsPerLevel { get; init; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<int, int>.Empty;
-#endif
+    public ImmutableDictionary<int, int> OpsPerLevel { get; init; } = [];
 
     /// <summary>
-    /// Depth lookup for operation step ids.
+    /// Depth lookup for operation step IDs.
     /// </summary>
-    public ImmutableDictionary<int, int> OperationStepDepths { get; init; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<int, int>.Empty;
-#endif
+    public ImmutableDictionary<int, int> OperationStepDepths { get; init; } = [];
 
     public uint LastRequirementId { get; init; }
 
@@ -143,12 +133,14 @@ internal sealed record PlanNode
     public double TotalCost => PathCost + RemainingCost + ResolutionCost;
 
     /// <summary>
-    /// The cheapest this plan can possibly finish at, assuming every remaining
-    /// work item resolves perfectly. Used to prune branches that can't beat
-    /// the current best complete plan.
+    /// The cost estimate compared with the best complete plan during pruning.
     /// </summary>
     public double BestCaseCost
-        => PathCost + RemainingCost;
+        => Options.PruneOnPathCostOnly
+            ? PathCost
+            : Options.UseExactPruneBound
+                ? PlannerCostEstimator.EstimatePruneCost(this)
+                : PathCost + RemainingCost;
 
     public string CreateOperationName(int stepId)
     {

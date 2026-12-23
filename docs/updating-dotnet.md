@@ -10,8 +10,6 @@ The reader was last compared with these tags, whose multipart branches are ident
 
 | Target framework | Tag                      |
 | ---------------- | ------------------------ |
-| `net8.0`         | `v8.0.31`                |
-| `net9.0`         | `v9.0.20`                |
 | `net10.0`        | `v10.0.12`               |
 | `net11.0`        | `v11.0.0`                |
 

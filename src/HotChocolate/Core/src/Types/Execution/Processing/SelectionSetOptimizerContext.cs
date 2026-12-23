@@ -81,7 +81,7 @@ public ref struct SelectionSetOptimizerContext
         => new SelectionFeatureCollection(_features, selection.Id);
 
     /// <summary>
-    /// Gets the next operation unique selection id.
+    /// Gets the next operation unique selection ID.
     /// </summary>
     public int NewSelectionId()
         => OperationCompiler.NewElementId(ref _lastSelectionId);
@@ -154,7 +154,7 @@ public ref struct SelectionSetOptimizerContext
 
         if (!_selectionMap.TryGetValue(newSelection.ResponseName, out var currentSelection))
         {
-            throw new ArgumentException($"The `{newSelection.ResponseName}` does not exist.");
+            throw new ArgumentException($"The '{newSelection.ResponseName}' does not exist.");
         }
 
         _selectionMap[newSelection.ResponseName] = newSelection;

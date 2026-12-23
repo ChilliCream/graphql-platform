@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class IssueAnyTypeDoubleEscapingReproTests
+public sealed class IssueAnyTypeDoubleEscapingReproTests
 {
     [Fact]
     public async Task AnyType_Output_Should_Not_Double_Escape_String_Escape_Sequences()

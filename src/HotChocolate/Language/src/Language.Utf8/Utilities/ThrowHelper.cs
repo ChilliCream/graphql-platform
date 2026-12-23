@@ -52,6 +52,22 @@ internal static class ThrowHelper
                 ThrowHelper_UnexpectedToken,
                 reader.Kind));
 
+    public static SyntaxException MaxAllowedNodesReached(
+        Utf8GraphQLReader reader,
+        int maxAllowedNodes)
+        => new(
+            reader,
+            string.Format(Utf8GraphQLParser_Start_MaxAllowedNodesReached, maxAllowedNodes));
+
+    public static SyntaxException MaxAllowedNodesPerBatchReached(
+        Utf8GraphQLReader reader,
+        int maxAllowedNodesPerBatch)
+        => new(
+            reader,
+            string.Format(
+                Utf8GraphQLParser_Start_MaxAllowedNodesPerBatchReached,
+                maxAllowedNodesPerBatch));
+
     public static SyntaxException Reader_UnexpectedDigitAfterDot(Utf8GraphQLReader reader)
         => new(reader, LangUtf8Resources.Reader_UnexpectedDigitAfterDot);
 

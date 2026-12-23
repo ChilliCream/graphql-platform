@@ -12,7 +12,7 @@ using EmptyServiceProvider = HotChocolate.Utilities.EmptyServiceProvider;
 
 namespace HotChocolate.Execution.Processing;
 
-public class OperationCompilerTests
+public sealed class OperationCompilerTests
 {
     [Fact]
     public void Prepare_One_Field()
@@ -59,11 +59,11 @@ public class OperationCompilerTests
 
         // assert
         Assert.Equal("Query", selectionSet.Type.Name);
-        Assert.IsAssignableFrom<IObjectTypeDefinition>(selectionSet.Type);
+        Assert.IsType<IObjectTypeDefinition>(selectionSet.Type, exactMatch: false);
 
         var selection = Assert.Single(selectionSet.GetSelections());
         Assert.Equal("Query", selection.DeclaringSelectionSet.Type.Name);
-        Assert.IsAssignableFrom<IObjectTypeDefinition>(selection.DeclaringSelectionSet.Type);
+        Assert.IsType<IObjectTypeDefinition>(selection.DeclaringSelectionSet.Type, exactMatch: false);
     }
 
     [Fact]
@@ -126,7 +126,8 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"{
+            """
+            {
                 hero(episode: EMPIRE) {
                     name
                     ... on Droid {
@@ -136,7 +137,8 @@ public class OperationCompilerTests
                         homePlanet
                     }
                 }
-            }");
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(
@@ -157,22 +159,23 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"{
-                hero(episode: EMPIRE) {
-                    name
-                    ... abc
-                    ... def
-                }
+            """
+            {
+              hero(episode: EMPIRE) {
+                  name
+                  ... abc
+                  ... def
               }
+            }
 
-              fragment abc on Droid {
-                  primaryFunction
-              }
+            fragment abc on Droid {
+                primaryFunction
+            }
 
-              fragment def on Human {
-                  homePlanet
-              }
-            ");
+            fragment def on Human {
+                homePlanet
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(
@@ -299,7 +302,7 @@ public class OperationCompilerTests
 
         // assert
         Assert.Equal(
-            "Field `bar` does not exist on type `Query`.",
+            "Field 'bar' does not exist on type 'Query'.",
             Assert.Throws<GraphQLException>(Action).Message);
     }
 
@@ -312,7 +315,8 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"query foo($v: Boolean!){
+            """
+            query foo($v: Boolean!){
                 hero(episode: EMPIRE) {
                     name
                     ... abc @include(if: $v)
@@ -321,7 +325,8 @@ public class OperationCompilerTests
 
             fragment abc on Droid {
                 name
-            }");
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(
@@ -342,7 +347,8 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"query foo($v: Boolean!){
+            """
+            query foo($v: Boolean!){
                 hero(episode: EMPIRE) {
                     name @include(if: $v)
                     ... abc
@@ -351,7 +357,8 @@ public class OperationCompilerTests
 
             fragment abc on Droid {
                 name
-            }");
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(
@@ -372,7 +379,8 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"query foo($v: Boolean!, $q: Boolean!){
+            """
+            query foo($v: Boolean!, $q: Boolean!){
                 hero(episode: EMPIRE) {
                     name @include(if: $v)
                     ... abc @include(if: $q)
@@ -381,7 +389,8 @@ public class OperationCompilerTests
 
             fragment abc on Droid {
                 name
-            }");
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(
@@ -402,7 +411,8 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"query foo($v: Boolean!){
+            """
+            query foo($v: Boolean!){
                 hero(episode: EMPIRE) {
                     name @include(if: $v)
                     ... abc
@@ -414,7 +424,8 @@ public class OperationCompilerTests
                 ... {
                     name
                 }
-            }");
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(
@@ -441,7 +452,8 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"query foo($v: Boolean!) {
+            """
+            query foo($v: Boolean!) {
                 hero(episode: EMPIRE) @include(if: $v) {
                     name
                 }
@@ -455,7 +467,8 @@ public class OperationCompilerTests
                         height
                     }
                 }
-            }");
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(
@@ -542,7 +555,8 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"query foo($v: Boolean!, $q: Boolean!) {
+            """
+            query foo($v: Boolean!, $q: Boolean!) {
                 hero(episode: EMPIRE) @include(if: $v) {
                     name @include(if: $q)
                 }
@@ -556,7 +570,8 @@ public class OperationCompilerTests
                         height
                     }
                 }
-            }");
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(
@@ -1606,7 +1621,8 @@ public class OperationCompilerTests
             .Create();
 
         var document = Utf8GraphQLParser.Parse(
-            @"query Hero($episode: Episode, $withFriends: Boolean!) {
+            """
+            query Hero($episode: Episode, $withFriends: Boolean!) {
                 hero(episode: $episode) {
                     name
                     friends @include(if: $withFriends) {
@@ -1615,7 +1631,8 @@ public class OperationCompilerTests
                         }
                     }
                 }
-            }");
+            }
+            """);
 
         // act
         var operation = OperationCompiler.Compile(

@@ -3,7 +3,6 @@ using HotChocolate.Data.Sorting;
 using HotChocolate.Execution;
 using HotChocolate.Execution.Processing;
 
-// ReSharper disable once CheckNamespace
 namespace System.Linq;
 
 /// <summary>

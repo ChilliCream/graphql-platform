@@ -7,7 +7,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class TransformationIntegrationTests
+public sealed class TransformationIntegrationTests
 {
     private const string WKT4326 =
         "GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563,"
@@ -59,19 +59,20 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(
-                        arg: {
-                            type: LineString,
-                            crs: 26918,
-                            coordinates: [[30, 10], [10, 30], [40, 40]]
-                        }) {
-                            type
-                            crs
-                            coordinates
-                    }
-                }",
+            """
+            {
+                test(
+                    arg: {
+                        type: LineString,
+                        crs: 26918,
+                        coordinates: [[30, 10], [10, 30], [40, 40]]
+                    }) {
+                        type
+                        crs
+                        coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -93,11 +94,11 @@ public class TransformationIntegrationTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        test: GeoJSONLineStringType
-                    }
-                ")
+                """
+                type Query {
+                    test: GeoJSONLineStringType
+                }
+                """)
             .AddSpatialTypes(x => x
                 .DefaultSrid(4326)
                 .AddCoordinateSystemFromString(4326, WKT4326))
@@ -109,14 +110,15 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(crs: 26918) {
-                        type
-                        crs
-                        coordinates
-                    }
-                }",
+            """
+            {
+                test(crs: 26918) {
+                    type
+                    crs
+                    coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -139,11 +141,11 @@ public class TransformationIntegrationTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                        type Query {
-                            test: GeoJSONLineStringType
-                        }
-                    ")
+                """
+                type Query {
+                    test: GeoJSONLineStringType
+                }
+                """)
             .AddSpatialTypes(x => x
                 .DefaultSrid(4326)
                 .AddCoordinateSystemFromString(4326, WKT4326)
@@ -156,14 +158,15 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(crs: 26918) {
-                        type
-                        crs
-                        coordinates
-                    }
-                }",
+            """
+            {
+                test(crs: 26918) {
+                    type
+                    crs
+                    coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -186,11 +189,11 @@ public class TransformationIntegrationTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                        type Query {
-                            test: GeoJSONLineStringType
-                        }
-                    ")
+                """
+                type Query {
+                    test: GeoJSONLineStringType
+                }
+                """)
             .AddSpatialTypes(x => x
                 .DefaultSrid(4326)
                 .AddCoordinateSystemFromString(4326, WKT4326)
@@ -203,14 +206,15 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(crs: 26918) {
-                        type
-                        crs
-                        coordinates
-                    }
-                }",
+            """
+            {
+                test(crs: 26918) {
+                    type
+                    crs
+                    coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -233,11 +237,11 @@ public class TransformationIntegrationTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                        type Query {
-                            test: GeoJSONLineStringType
-                        }
-                    ")
+                """
+                type Query {
+                    test: GeoJSONLineStringType
+                }
+                """)
             .AddSpatialTypes(x => x
                 .DefaultSrid(4326)
                 .AddCoordinateSystemFromString(4326, WKT4326)
@@ -250,14 +254,15 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(crs: 26918) {
-                        type
-                        crs
-                        coordinates
-                    }
-                }",
+            """
+            {
+                test(crs: 26918) {
+                    type
+                    crs
+                    coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -278,19 +283,20 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(
-                        arg: {
-                            type: LineString,
-                            crs: 26918,
-                            coordinates: [[30, 10], [10, 30], [40, 40]]
-                        }) {
-                            type
-                            crs
-                            coordinates
-                    }
-                }",
+            """
+            {
+                test(
+                    arg: {
+                        type: LineString,
+                        crs: 26918,
+                        coordinates: [[30, 10], [10, 30], [40, 40]]
+                    }) {
+                        type
+                        crs
+                        coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -314,19 +320,20 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(
-                        arg: {
-                            type: LineString,
-                            crs: 4326,
-                            coordinates: [[30, 10], [10, 30], [40, 40]]
-                        }) {
-                            type
-                            crs
-                            coordinates
-                    }
-                }",
+            """
+            {
+                test(
+                    arg: {
+                        type: LineString,
+                        crs: 4326,
+                        coordinates: [[30, 10], [10, 30], [40, 40]]
+                    }) {
+                        type
+                        crs
+                        coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -350,18 +357,19 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(
-                        arg: {
-                            type: LineString,
-                            coordinates: [[30, 10], [10, 30], [40, 40]]
-                        }) {
-                            type
-                            crs
-                            coordinates
-                    }
-                }",
+            """
+            {
+                test(
+                    arg: {
+                        type: LineString,
+                        coordinates: [[30, 10], [10, 30], [40, 40]]
+                    }) {
+                        type
+                        crs
+                        coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -384,19 +392,20 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(
-                        arg: {
-                            type: LineString,
-                            crs: 1234
-                            coordinates: [[30, 10], [10, 30], [40, 40]]
-                        }) {
-                            type
-                            crs
-                            coordinates
-                    }
-                }",
+            """
+            {
+                test(
+                    arg: {
+                        type: LineString,
+                        crs: 1234
+                        coordinates: [[30, 10], [10, 30], [40, 40]]
+                    }) {
+                        type
+                        crs
+                        coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -417,11 +426,11 @@ public class TransformationIntegrationTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                        type Query {
-                            test: GeoJSONLineStringType
-                        }
-                    ")
+                """
+                type Query {
+                    test: GeoJSONLineStringType
+                }
+                """)
             .AddSpatialTypes(x => x
                 .DefaultSrid(4326)
                 .AddCoordinateSystemFromString(4326, WKT4326)
@@ -434,13 +443,15 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
-                    test(crs: 26918) {
-                        type
-                        crs
-                        coordinates
-                    }
-                }",
+            """
+            {
+                test(crs: 26918) {
+                    type
+                    crs
+                    coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -464,19 +475,20 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(
-                        arg: {
-                            type: LineString,
-                            crs: 26918,
-                            coordinates: [[30, 10], [10, 30], [40, 40]]
-                        }) {
-                            type
-                            crs
-                            coordinates
-                    }
-                }",
+            """
+            {
+                test(
+                    arg: {
+                        type: LineString,
+                        crs: 26918,
+                        coordinates: [[30, 10], [10, 30], [40, 40]]
+                    }) {
+                        type
+                        crs
+                        coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -500,20 +512,21 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(
-                        arg: {
-                            type: LineString,
-                            crs: 26918,
-                            coordinates: [[30, 10], [10, 30], [40, 40]]
-                        },
-                        crs: 26918) {
-                            type
-                            crs
-                            coordinates
-                    }
-                }",
+            """
+            {
+                test(
+                    arg: {
+                        type: LineString,
+                        crs: 26918,
+                        coordinates: [[30, 10], [10, 30], [40, 40]]
+                    },
+                    crs: 26918) {
+                        type
+                        crs
+                        coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -535,11 +548,11 @@ public class TransformationIntegrationTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                        type Query {
-                            test: GeoJSONLineStringType
-                        }
-                    ")
+                """
+                type Query {
+                    test: GeoJSONLineStringType
+                }
+                """)
             .AddSpatialTypes(x => x
                 .DefaultSrid(4326)
                 .AddCoordinateSystemFromString(26918, WKT26918)
@@ -552,14 +565,15 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(crs: 26918) {
-                        type
-                        crs
-                        coordinates
-                    }
-                }",
+            """
+            {
+                test(crs: 26918) {
+                    type
+                    crs
+                    coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -581,11 +595,11 @@ public class TransformationIntegrationTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                        type Query {
-                            test: GeoJSONLineStringType
-                        }
-                    ")
+                """
+                type Query {
+                    test: GeoJSONLineStringType
+                }
+                """)
             .AddSpatialTypes(x => x
                 .DefaultSrid(4326)
                 .AddCoordinateSystemFromString(26918, WKT26918)
@@ -598,14 +612,15 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(crs: 4326) {
-                        type
-                        crs
-                        coordinates
-                    }
-                }",
+            """
+            {
+                test(crs: 4326) {
+                    type
+                    crs
+                    coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -629,19 +644,20 @@ public class TransformationIntegrationTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                    test(
-                        arg: {
-                            type: LineString,
-                            crs: 3857,
-                            coordinates: [[30, 10], [10, 30], [40, 40]]
-                        }) {
-                            type
-                            crs
-                            coordinates
-                    }
-                }",
+            """
+            {
+                test(
+                    arg: {
+                        type: LineString,
+                        crs: 3857,
+                        coordinates: [[30, 10], [10, 30], [40, 40]]
+                    }) {
+                        type
+                        crs
+                        coordinates
+                }
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

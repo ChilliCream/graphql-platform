@@ -20,7 +20,7 @@ public class SchemaCache
         where TType : FilterInputType<T>
     {
         (Type, Type, T[] entites) key = (typeof(T), typeof(TType), entities);
-        return _cache.GetOrAdd(key, _ => base.CreateSchemaAsync<T, TType>(entities));
+        return _cache.GetOrAdd(key, _ => base.CreateSchemaCoreAsync<T, TType>(entities));
     }
 
     public void Dispose()

@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class InterfaceTypeExtensionTests
+public sealed class InterfaceTypeExtensionTests
 {
     [Fact]
     public void InterfaceTypeExtension_AddField()

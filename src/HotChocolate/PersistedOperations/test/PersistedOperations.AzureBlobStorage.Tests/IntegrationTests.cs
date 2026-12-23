@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.PersistedOperations.AzureBlobStorage;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     private readonly BlobContainerClient _client;
 

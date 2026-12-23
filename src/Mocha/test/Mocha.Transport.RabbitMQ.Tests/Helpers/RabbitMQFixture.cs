@@ -248,6 +248,28 @@ public sealed class RabbitMQFixture : IAsyncLifetime
         await DeleteAsync($"vhosts/{Uri.EscapeDataString(vhostName)}");
     }
 
+    /// <summary>
+    /// Reads the permission record at the given API path, or returns <see langword="null"/> if it does not exist.
+    /// </summary>
+    internal async Task<(string? Configure, string? Write, string? Read)?> GetPermissionsAsync(string path)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var response = await _management.GetAsync(path, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        await using var content = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await JsonDocument.ParseAsync(content, cancellationToken: cancellationToken);
+        var record = document.RootElement;
+        return (
+            record.GetProperty("configure").GetString(),
+            record.GetProperty("write").GetString(),
+            record.GetProperty("read").GetString());
+    }
+
     internal async Task PutAsync(string path, object value)
     {
         using var response = await _management.PutAsJsonAsync(path, value, TestContext.Current.CancellationToken);

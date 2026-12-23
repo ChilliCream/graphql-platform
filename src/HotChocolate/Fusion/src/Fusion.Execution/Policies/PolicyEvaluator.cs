@@ -19,19 +19,9 @@ internal sealed class PolicyEvaluator
 {
     internal const string UnauthenticatedReason = "unauthenticated";
 
-    private static readonly ImmutableDictionary<string, object?> s_noArguments =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, object?>.Empty;
-#endif
+    private static readonly ImmutableDictionary<string, object?> s_noArguments = [];
 
-    private static readonly ImmutableDictionary<string, string> s_noArgumentValues =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, string>.Empty;
-#endif
+    private static readonly ImmutableDictionary<string, string> s_noArgumentValues = [];
 
     private readonly FusionPolicyOptions _options;
     private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
@@ -165,7 +155,9 @@ internal sealed class PolicyEvaluator
 
                 try
                 {
-                    await group.Policy.EvaluateAsync(policyContext, cancellationToken);
+                    await group.Policy
+                        .EvaluateAsync(policyContext, cancellationToken)
+                        .ConfigureAwait(false);
                 }
                 catch (PolicyNotResolvedException ex)
                 {
@@ -236,7 +228,7 @@ internal sealed class PolicyEvaluator
 
         try
         {
-            await scope.CommitAsync(context.RequestAborted);
+            await scope.CommitAsync(context.RequestAborted).ConfigureAwait(false);
         }
         catch (Exception commitFailure)
         {
@@ -544,11 +536,7 @@ internal sealed class PolicyEvaluator
 
     private static FrozenSet<PolicyDescriptor> Freeze(HashSet<PolicyDescriptor> deniedDescriptors)
         => deniedDescriptors.Count == 0
-#if NET9_0_OR_GREATER
             ? []
-#else
-            ? FrozenSet<PolicyDescriptor>.Empty
-#endif
             : deniedDescriptors.ToFrozenSet();
 
     private static void CollectDenied(
@@ -685,7 +673,7 @@ internal sealed class PolicyEvaluator
 
                     if (fields is null)
                     {
-                        fields = new List<ObjectFieldNode>(objectValue.Fields.Count);
+                        fields = [with(objectValue.Fields.Count)];
 
                         for (var j = 0; j < i; j++)
                         {
@@ -721,7 +709,7 @@ internal sealed class PolicyEvaluator
 
                     if (items is null)
                     {
-                        items = new List<IValueNode>(listValue.Items.Count);
+                        items = [with(listValue.Items.Count)];
 
                         for (var j = 0; j < i; j++)
                         {
