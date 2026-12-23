@@ -77,6 +77,10 @@
             {
               "Key": "exception.message",
               "Value": "Response status code does not indicate success: 500 (Internal Server Error)."
+            },
+            {
+              "Key": "exception.stacktrace",
+              "Value": "System.Net.Http.HttpRequestException: Response status code does not indicate success: 500 (Internal Server Error)."
             }
           ]
         }
@@ -232,6 +236,10 @@
                     {
                       "Key": "exception.message",
                       "Value": "Response status code does not indicate success: 500 (Internal Server Error)."
+                    },
+                    {
+                      "Key": "exception.stacktrace",
+                      "Value": "System.Net.Http.HttpRequestException: Response status code does not indicate success: 500 (Internal Server Error)."
                     },
                     {
                       "Key": "graphql.operation.type",

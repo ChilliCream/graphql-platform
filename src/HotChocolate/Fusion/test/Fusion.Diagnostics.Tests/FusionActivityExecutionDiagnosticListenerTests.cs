@@ -271,7 +271,7 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
             await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
 
             // assert
-            MatchSnapshotWithoutStackTraces(activities);
+            MatchSnapshotWithoutStackFrames(activities);
         }
     }
 
@@ -1352,10 +1352,11 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
         return planner.CreatePlan("123456789101112", "123456789101112", "123456789101112", operation);
     }
 
-    private static void MatchSnapshotWithoutStackTraces(Capture activities)
+    private static void MatchSnapshotWithoutStackFrames(Capture activities)
     {
-        // The frames of an exception stack trace depend on whether the test runs with code
-        // coverage instrumentation, so the snapshot keeps the exception type and message only.
+        // The frames of an exception stack trace depend on the build configuration, on runtime
+        // async (net11.0 only) and on code coverage instrumentation. The snapshot keeps the
+        // first line of each stack trace, which is the exception type and message.
         var serializer = Newtonsoft.Json.JsonSerializer.Create(
             new JsonSerializerSettings { Converters = { new StringEnumConverter() } });
         var capture = JObject.FromObject(activities, serializer);
@@ -1364,7 +1365,8 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
             .SelectTokens("$..Tags[?(@.Key == 'exception.stacktrace')]")
             .ToList())
         {
-            tag.Remove();
+            var stackTrace = (string)tag["Value"]!;
+            tag["Value"] = stackTrace.Split(Environment.NewLine)[0];
         }
 
         capture.ToString(Formatting.Indented).MatchSnapshot();
