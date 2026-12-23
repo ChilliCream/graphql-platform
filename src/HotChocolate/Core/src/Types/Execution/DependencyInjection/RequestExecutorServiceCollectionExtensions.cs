@@ -68,23 +68,18 @@ public static class RequestExecutorServiceCollectionExtensions
         services.TryAddSingleton(
             sp =>
             {
-                var modifiers = sp.GetService<IEnumerable<Action<RequestParserOptions>>?>();
-
-                if (modifiers is null)
-                {
-                    return ParserOptions.Default;
-                }
-
                 var options = new RequestParserOptions();
 
-                foreach (var configure in modifiers)
+                foreach (var configure in sp.GetServices<Action<RequestParserOptions>>())
                 {
                     configure(options);
                 }
 
                 return new ParserOptions(
+                    new ParserOptionsExperimental(),
                     noLocations: !options.IncludeLocations,
                     maxAllowedNodes: options.MaxAllowedNodes,
+                    maxAllowedNodesPerBatch: options.MaxAllowedNodesPerBatch,
                     maxAllowedTokens: options.MaxAllowedTokens,
                     maxAllowedFields: options.MaxAllowedFields,
                     maxAllowedDirectives: options.MaxAllowedDirectives,

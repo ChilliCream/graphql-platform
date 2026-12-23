@@ -12,11 +12,13 @@ public ref partial struct Utf8GraphQLParser
     private readonly bool _allowFragmentArgs;
     private readonly bool _allowFragmentVars;
     private readonly int _maxAllowedNodes;
+    private readonly int _maxAllowedNodesPerBatch;
     private readonly int _maxAllowedFields;
     private readonly int _maxAllowedDirectives;
     private readonly int _maxAllowedRecursionDepth;
     private Utf8GraphQLReader _reader;
     private StringValueNode? _description;
+    private int _nodeLimit;
     private int _parsedNodes;
     private int _parsedFields;
     private int _recursionDepth;
@@ -36,11 +38,13 @@ public ref partial struct Utf8GraphQLParser
         _allowFragmentArgs = options.Experimental.AllowFragmentArguments;
         _allowFragmentVars = _allowFragmentArgs || options.Experimental.AllowFragmentVariables;
         _maxAllowedNodes = options.MaxAllowedNodes;
+        _maxAllowedNodesPerBatch = options.MaxAllowedNodesPerBatch;
         _maxAllowedFields = options.MaxAllowedFields;
         _maxAllowedDirectives = options.MaxAllowedDirectives;
         _maxAllowedRecursionDepth = options.MaxAllowedRecursionDepth;
         _reader = new Utf8GraphQLReader(sourceText, options.MaxAllowedTokens);
         _description = null;
+        _nodeLimit = options.MaxAllowedNodes;
     }
 
     public Utf8GraphQLParser(
@@ -57,11 +61,13 @@ public ref partial struct Utf8GraphQLParser
         _allowFragmentArgs = options.Experimental.AllowFragmentArguments;
         _allowFragmentVars = _allowFragmentArgs || options.Experimental.AllowFragmentVariables;
         _maxAllowedNodes = options.MaxAllowedNodes;
+        _maxAllowedNodesPerBatch = options.MaxAllowedNodesPerBatch;
         _maxAllowedFields = options.MaxAllowedFields;
         _maxAllowedDirectives = options.MaxAllowedDirectives;
         _maxAllowedRecursionDepth = options.MaxAllowedRecursionDepth;
         _reader = new Utf8GraphQLReader(sourceText, options.MaxAllowedTokens);
         _description = null;
+        _nodeLimit = options.MaxAllowedNodes;
     }
 
     internal Utf8GraphQLParser(
@@ -78,11 +84,13 @@ public ref partial struct Utf8GraphQLParser
         _allowFragmentArgs = options.Experimental.AllowFragmentArguments;
         _allowFragmentVars = _allowFragmentArgs || options.Experimental.AllowFragmentVariables;
         _maxAllowedNodes = options.MaxAllowedNodes;
+        _maxAllowedNodesPerBatch = options.MaxAllowedNodesPerBatch;
         _maxAllowedFields = options.MaxAllowedFields;
         _maxAllowedDirectives = options.MaxAllowedDirectives;
         _maxAllowedRecursionDepth = options.MaxAllowedRecursionDepth;
         _reader = reader;
         _description = null;
+        _nodeLimit = options.MaxAllowedNodes;
     }
 
     /// <summary>
@@ -127,6 +135,14 @@ public ref partial struct Utf8GraphQLParser
             _memory?.Seal();
             _memory = null;
         }
+    }
+
+    private DocumentNode Parse(ref int remainingBatchNodes)
+    {
+        _nodeLimit = Math.Min(_maxAllowedNodes, remainingBatchNodes);
+        var document = Parse();
+        remainingBatchNodes -= _parsedNodes;
+        return document;
     }
 
     private IDefinitionNode ParseDefinition()
@@ -255,6 +271,23 @@ public ref partial struct Utf8GraphQLParser
         return new Utf8GraphQLParser(sourceText, options).Parse();
     }
 
+    /// <summary>
+    /// Parses a document and subtracts its nodes from <paramref name="remainingBatchNodes"/>,
+    /// the number of nodes that the documents of its request batch can still have.
+    /// </summary>
+    internal static DocumentNode Parse(
+        ReadOnlySpan<byte> sourceText,
+        ParserOptions? options,
+        ref int remainingBatchNodes)
+    {
+        if (sourceText.Length == 0)
+        {
+            return new DocumentNode([]);
+        }
+
+        return new Utf8GraphQLParser(sourceText, options).Parse(ref remainingBatchNodes);
+    }
+
     public static DocumentNode Parse(
         ReadOnlySequence<byte> sourceText)
     {
@@ -287,6 +320,28 @@ public ref partial struct Utf8GraphQLParser
         try
         {
             return parser.Parse();
+        }
+        finally
+        {
+            parser._reader.Dispose();
+        }
+    }
+
+    /// <inheritdoc cref="Parse(ReadOnlySpan{byte}, ParserOptions?, ref int)"/>
+    internal static DocumentNode Parse(
+        ReadOnlySequence<byte> sourceText,
+        ParserOptions? options,
+        ref int remainingBatchNodes)
+    {
+        if (sourceText.Length == 0)
+        {
+            return new DocumentNode([]);
+        }
+
+        var parser = new Utf8GraphQLParser(sourceText, options);
+        try
+        {
+            return parser.Parse(ref remainingBatchNodes);
         }
         finally
         {
