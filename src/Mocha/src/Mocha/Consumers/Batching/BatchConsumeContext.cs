@@ -26,6 +26,7 @@ internal sealed class BatchConsumeContext<TMessage> : IBatchConsumeContext<TMess
         Host = firstContext.Host;
         BatchId = batchId;
         ItemMessageType = itemMessageType;
+        ConversationId = GetSharedConversationId(message);
         CancellationToken = cancellationToken;
     }
 
@@ -112,4 +113,19 @@ internal sealed class BatchConsumeContext<TMessage> : IBatchConsumeContext<TMess
 
     public IConsumeContext Clone(IServiceProvider services)
         => new BatchConsumeContext<TMessage>(this, services);
+
+    private static string? GetSharedConversationId(MessageBatch<TMessage> batch)
+    {
+        var conversationId = batch.GetContext(0).ConversationId;
+
+        for (var i = 1; i < batch.Count; i++)
+        {
+            if (!string.Equals(batch.GetContext(i).ConversationId, conversationId, StringComparison.Ordinal))
+            {
+                return null;
+            }
+        }
+
+        return conversationId;
+    }
 }
