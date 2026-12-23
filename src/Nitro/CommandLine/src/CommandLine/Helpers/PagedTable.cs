@@ -1,6 +1,6 @@
 namespace ChilliCream.Nitro.CommandLine.Helpers;
 
-internal class PagedTable<TEdge> : SelectableTable<TEdge>
+internal sealed class PagedTable<TEdge> : SelectableTable<TEdge>
 {
     private readonly IPaginationContainer<TEdge> _container;
 
@@ -44,6 +44,7 @@ internal class PagedTable<TEdge> : SelectableTable<TEdge>
     {
         if (_container.HasPrevious())
         {
+            // spell-checker:ignore revious
             return new CustomMarkup
             {
                 SelectedContent = new Markup("[green bold underline](p)revious page[/]"),

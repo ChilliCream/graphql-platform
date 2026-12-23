@@ -8,7 +8,7 @@ using Moq;
 
 namespace HotChocolate.Data;
 
-public class FilterProviderExtensionsTests
+public sealed class FilterProviderExtensionsTests
 {
     [Fact]
     public void Merge_Should_Merge_HandlersAndPrependExtensionHandlers()

@@ -208,9 +208,8 @@ public sealed class ConsumerRecoveryTests(RabbitMQFixture fixture)
             // act
             // the consumer cannot reconnect while access is revoked, so the handler completes before the
             // broker redelivers its message
-            await using (await vhost.Faults.RevokeAccessAsync())
+            await using (await vhost.Faults.RestrictAndCloseAsync("orders", configure: null))
             {
-                await vhost.Faults.CloseConsumerConnectionAsync("orders");
                 await gate.Cancelled.Task.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
                 gate.Release.TrySetResult();
                 Assert.True(await orders.WaitAsync(TestTimeouts.Signal));
@@ -244,9 +243,8 @@ public sealed class ConsumerRecoveryTests(RabbitMQFixture fixture)
 
         // act
         // the reconnect cannot attach while the queue is missing
-        await using (await vhost.Faults.RevokeAccessAsync())
+        await using (await vhost.Faults.RestrictAndCloseAsync(queueName: null, configure: null))
         {
-            await vhost.Faults.CloseConnectionsAsync();
             await vhost.Faults.DeleteQueueAsync("orders");
         }
 

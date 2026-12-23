@@ -9,14 +9,14 @@ namespace Mocha.Transport.RabbitMQ.Tests.Descriptors;
 /// Verifies the unified Queue() API build-time behavior and that a configuration
 /// that uses no Queue() API is left byte-identical.
 /// </summary>
-public class RabbitMQQueueLoweringTests
+public sealed class RabbitMQQueueLoweringTests
 {
     [Fact]
     public void Queue_Should_ConfigureFaultEndpoint_When_NoConsumerAttached()
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -40,7 +40,7 @@ public class RabbitMQQueueLoweringTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -63,7 +63,7 @@ public class RabbitMQQueueLoweringTests
         // arrange
         // The Queue() descriptor's Quorum() shape verb sets x-queue-type on the declared queue.
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();

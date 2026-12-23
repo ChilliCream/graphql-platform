@@ -125,7 +125,7 @@ internal sealed class NitroSeedUpdateService
             return CommandResults.Failure("Nitro stage update monitoring is not ready.");
         }
 
-        await monitor.SetAutoUpdateAsync(enabled, cancellationToken);
+        await monitor.SetAutoUpdateAsync(enabled, cancellationToken).ConfigureAwait(false);
 
         return CommandResults.Success(
             enabled ? "Automatic Nitro updates enabled" : "Automatic Nitro updates disabled");
@@ -199,7 +199,7 @@ internal sealed class NitroSeedUpdateService
     {
         if (!_notifiedVersions.TryGetValue(gatewayName, out var identities))
         {
-            identities = new HashSet<string>(StringComparer.Ordinal);
+            identities = [with(StringComparer.Ordinal)];
             _notifiedVersions.Add(gatewayName, identities);
         }
 

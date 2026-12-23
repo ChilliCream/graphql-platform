@@ -1,23 +1,9 @@
 using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using Microsoft.AspNetCore.OpenApi;
-#if NET10_0_OR_GREATER
-using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
-using OpenApiSchemaAbstraction = Microsoft.OpenApi.IOpenApiSchema;
-#else
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Models;
-using OpenApiSchemaAbstraction = Microsoft.OpenApi.Models.OpenApiSchema;
-using OperationType = Microsoft.OpenApi.Models.OperationType;
-#endif
-
-// Under non-NET10 targets, OpenApiSchemaAbstraction aliases the same concrete type
-// as OpenApiSchema, causing IDE0001 to flag every direct OpenApiSchema reference as
-// "simplifiable" to the alias. The two-name distinction is required for cross-target
-// abstraction (interface vs class), so the diagnostic is suppressed file-wide.
-#pragma warning disable IDE0001
 
 namespace HotChocolate.Adapters.OpenApi;
 
@@ -72,10 +58,10 @@ internal sealed class DynamicOpenApiDocumentTransformer
     private static void AddComponent(
         OpenApiDocument document,
         string schemaName,
-        OpenApiSchemaAbstraction schema)
+        IOpenApiSchema schema)
     {
         document.Components ??= new OpenApiComponents();
-        document.Components.Schemas ??= new Dictionary<string, OpenApiSchemaAbstraction>();
+        document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
 
         document.Components.Schemas.TryAdd(schemaName, schema);
     }
@@ -86,12 +72,9 @@ internal sealed class DynamicOpenApiDocumentTransformer
         string httpMethod,
         OpenApiOperation operation)
     {
-#if NET10_0_OR_GREATER
         if (!document.Paths.TryGetValue(path, out var pathItem))
         {
-            var concretePathItem = new OpenApiPathItem { Operations = [] };
-
-            pathItem = concretePathItem;
+            pathItem = new OpenApiPathItem { Operations = [] };
 
             document.Paths.Add(path, pathItem);
         }
@@ -104,20 +87,8 @@ internal sealed class DynamicOpenApiDocumentTransformer
         var method = GetHttpMethod(httpMethod);
 
         pathItem.Operations[method] = operation;
-#else
-        if (!document.Paths.TryGetValue(path, out var pathItem))
-        {
-            pathItem = new OpenApiPathItem();
-            document.Paths.Add(path, pathItem);
-        }
-
-        var operationType = GetOperationType(httpMethod);
-
-        document.Paths[path].Operations[operationType] = operation;
-#endif
     }
 
-#if NET10_0_OR_GREATER
     private static HttpMethod GetHttpMethod(string httpMethod)
     {
         return httpMethod.ToUpperInvariant() switch
@@ -127,27 +98,13 @@ internal sealed class DynamicOpenApiDocumentTransformer
             "PUT" => HttpMethod.Put,
             "DELETE" => HttpMethod.Delete,
             "PATCH" => HttpMethod.Patch,
-            _ => throw new NotSupportedException($"HTTP method {httpMethod} is not supported.")
+            _ => throw new NotSupportedException($"HTTP method '{httpMethod}' is not supported.")
         };
     }
-#else
-    private static OperationType GetOperationType(string httpMethod)
-    {
-        return httpMethod.ToUpperInvariant() switch
-        {
-            "GET" => OperationType.Get,
-            "POST" => OperationType.Post,
-            "PUT" => OperationType.Put,
-            "DELETE" => OperationType.Delete,
-            "PATCH" => OperationType.Patch,
-            _ => throw new NotSupportedException($"HTTP method {httpMethod} is not supported.")
-        };
-    }
-#endif
 
     private sealed record EndpointDescriptor(string Path, string HttpMethod, OpenApiOperation Operation);
 
-    private sealed record ComponentDescriptor(string SchemaName, OpenApiSchemaAbstraction Schema);
+    private sealed record ComponentDescriptor(string SchemaName, IOpenApiSchema Schema);
 
     private sealed class InputObjectPathTrie : Dictionary<string, InputObjectPathTrie>
     {
@@ -188,7 +145,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
         private readonly IDictionary<string, OpenApiModelDefinition> _modelsByName = modelsByName;
         private readonly IOpenApiDiagnosticEvents _events = events;
         private readonly Dictionary<string, int> _operationIdUsages = [];
-        private readonly Dictionary<string, OpenApiSchemaAbstraction> _inputComponents = [];
+        private readonly Dictionary<string, IOpenApiSchema> _inputComponents = [];
         private readonly HashSet<string> _registeredInputNames = [];
 
         public (List<EndpointDescriptor> Endpoints, List<ComponentDescriptor> Models, List<ComponentDescriptor> InputComponents)
@@ -285,7 +242,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
 
                 // Expanded inline (not a $ref) so RemovePropertiesFromSchema can strip fields
                 // bound to route or query parameters; a $ref has no inline properties to remove.
-                OpenApiSchemaAbstraction requestBodyType;
+                IOpenApiSchema requestBodyType;
 
                 if (graphqlType.NamedType() is IInputObjectTypeDefinition bodyInputObject
                     && !graphqlType.IsListType())
@@ -367,7 +324,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
             return new ComponentDescriptor(model.Name, componentSchema);
         }
 
-        private OpenApiSchemaAbstraction CreateOpenApiSchemaForType(
+        private IOpenApiSchema CreateOpenApiSchemaForType(
             IType type,
             IValueNode? defaultValue = null)
         {
@@ -426,7 +383,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
             if (namedType is IInterfaceTypeDefinition interfaceType)
             {
                 var possibleTypes = _schema.GetPossibleTypes(interfaceType);
-                var items = new List<OpenApiSchemaAbstraction>();
+                var items = new List<IOpenApiSchema>();
 
                 foreach (var possibleType in possibleTypes)
                 {
@@ -443,7 +400,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
 
             if (namedType is IUnionTypeDefinition unionType)
             {
-                var items = new List<OpenApiSchemaAbstraction>();
+                var items = new List<IOpenApiSchema>();
 
                 foreach (var possibleType in unionType.Types)
                 {
@@ -461,15 +418,14 @@ internal sealed class DynamicOpenApiDocumentTransformer
             throw new NotSupportedException();
         }
 
-        private OpenApiSchemaAbstraction RegisterInputType(IInputObjectTypeDefinition inputObject)
+        private IOpenApiSchema RegisterInputType(IInputObjectTypeDefinition inputObject)
         {
             var name = inputObject.Name;
 
             // Register the name before building so a self- or mutual-reference resolves to a $ref.
             if (_registeredInputNames.Add(name))
             {
-                var componentSchema = BuildInputObjectSchema(inputObject, trie: null);
-                _inputComponents[name] = componentSchema;
+                _inputComponents[name] = BuildInputObjectSchema(inputObject, trie: null);
             }
 
             return CreateSchemaReference(name);
@@ -493,7 +449,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
                     GetRequired(schema).Add(field.Name);
                 }
 
-                OpenApiSchemaAbstraction fieldTypeSchema;
+                IOpenApiSchema fieldTypeSchema;
 
                 if (trie is not null
                     && trie.TryGetValue(field.Name, out var childTrie)
@@ -520,7 +476,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
             return schema;
         }
 
-        private OpenApiSchemaAbstraction CreateOpenApiSchemaForSelectionSet(
+        private IOpenApiSchema CreateOpenApiSchemaForSelectionSet(
             SelectionSetNode selectionSet,
             IOutputType typeDefinition,
             IDictionary<string, FragmentDefinitionNode> localFragmentLookup,
@@ -543,7 +499,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
             var namedType = typeDefinition.NamedType();
 
             OpenApiSchema? fieldSchema = null;
-            Dictionary<string, List<OpenApiSchemaAbstraction>>? fragmentSchemasByType = null;
+            Dictionary<string, List<IOpenApiSchema>>? fragmentSchemasByType = null;
 
             foreach (var selection in selectionSet.Selections)
             {
@@ -571,7 +527,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
                             $"Expected to find field '{fieldName}' on type '{namedType.Name}'.");
                     }
 
-                    OpenApiSchemaAbstraction typeSchema;
+                    IOpenApiSchema typeSchema;
                     if (field.SelectionSet is not null)
                     {
                         typeSchema = CreateOpenApiSchemaForSelectionSet(
@@ -635,20 +591,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
                             fragmentSchemasByType[typeName] = schemaList;
                         }
 
-#if NET10_0_OR_GREATER
                         schemaList.Add(new OpenApiSchemaReference(fragmentName));
-#else
-                        var externalReference = new OpenApiSchema
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.Schema,
-                                Id = fragmentName
-                            }
-                        };
-
-                        schemaList.Add(externalReference);
-#endif
                     }
                     else
                     {
@@ -830,8 +773,8 @@ internal sealed class DynamicOpenApiDocumentTransformer
             return $"{operationId}_{usage}";
         }
 
-        private static OpenApiSchemaAbstraction ApplyFieldMetadata(
-            OpenApiSchemaAbstraction schema,
+        private static IOpenApiSchema ApplyFieldMetadata(
+            IOpenApiSchema schema,
             string? description,
             bool isDeprecated)
         {
@@ -840,15 +783,9 @@ internal sealed class DynamicOpenApiDocumentTransformer
                 return schema;
             }
 
-#if NET10_0_OR_GREATER
             var target = schema is OpenApiSchema concreteSchema
                 ? concreteSchema
                 : CreateAllOfSchema([schema]);
-#else
-            var target = schema.Reference is null
-                ? schema
-                : CreateAllOfSchema([schema]);
-#endif
 
             target.Deprecated = isDeprecated;
 
@@ -860,43 +797,29 @@ internal sealed class DynamicOpenApiDocumentTransformer
             return target;
         }
 
-        private static OpenApiSchemaAbstraction CreateSchemaReference(string name)
+        private static IOpenApiSchema CreateSchemaReference(string name)
         {
-#if NET10_0_OR_GREATER
             return new OpenApiSchemaReference(name);
-#else
-            return new OpenApiSchema
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.Schema,
-                    Id = name
-                }
-            };
-#endif
         }
 
-        private static OpenApiSchema CreateOneOfSchema(IList<OpenApiSchemaAbstraction> schemas)
+        private static OpenApiSchema CreateOneOfSchema(IList<IOpenApiSchema> schemas)
         {
             return new OpenApiSchema { OneOf = schemas };
         }
 
-        private static OpenApiSchema CreateAllOfSchema(IList<OpenApiSchemaAbstraction> schemas)
+        private static OpenApiSchema CreateAllOfSchema(IList<IOpenApiSchema> schemas)
         {
             return new OpenApiSchema { AllOf = schemas };
         }
 
         private static OpenApiSchema CreateObjectSchema(IValueNode? defaultValue = null)
         {
-            var schema = new OpenApiSchema();
-
-#if NET10_0_OR_GREATER
-            schema.Type = JsonSchemaType.Object;
-#else
-            schema.Type = "object";
-#endif
-            schema.Properties = new Dictionary<string, OpenApiSchemaAbstraction>();
-            schema.Required = new HashSet<string>();
+            var schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>(),
+                Required = new HashSet<string>()
+            };
 
             if (defaultValue is not null)
             {
@@ -908,22 +831,22 @@ internal sealed class DynamicOpenApiDocumentTransformer
 
         // OpenApiSchema declares Properties and Required as nullable; these accessors
         // return the collections CreateObjectSchema initializes.
-        private static IDictionary<string, OpenApiSchemaAbstraction> GetProperties(
+        private static IDictionary<string, IOpenApiSchema> GetProperties(
             OpenApiSchema schema)
-            => schema.Properties ??= new Dictionary<string, OpenApiSchemaAbstraction>();
+            => schema.Properties ??= new Dictionary<string, IOpenApiSchema>();
 
         private static ISet<string> GetRequired(OpenApiSchema schema)
             => schema.Required ??= new HashSet<string>();
 
-        private static OpenApiSchema CreateArraySchema(OpenApiSchemaAbstraction itemSchema, IValueNode? defaultValue)
+        private static OpenApiSchema CreateArraySchema(
+            IOpenApiSchema itemSchema,
+            IValueNode? defaultValue)
         {
-            var schema = new OpenApiSchema();
-#if NET10_0_OR_GREATER
-            schema.Type = JsonSchemaType.Array;
-#else
-            schema.Type = "array";
-#endif
-            schema.Items = itemSchema;
+            var schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Array,
+                Items = itemSchema
+            };
 
             if (defaultValue is not null)
             {
@@ -935,15 +858,12 @@ internal sealed class DynamicOpenApiDocumentTransformer
 
         private static OpenApiSchema CreateEnumSchema(IEnumTypeDefinition enumType, IValueNode? defaultValue)
         {
-            var schema = new OpenApiSchema { Description = enumType.Description };
-
-#if NET10_0_OR_GREATER
-            schema.Type = JsonSchemaType.String;
-            schema.Enum = enumType.Values.Select(JsonNode (v) => JsonValue.Create(v.Name)).ToList();
-#else
-            schema.Type = "string";
-            schema.Enum = enumType.Values.Select(IOpenApiAny (v) => new OpenApiString(v.Name)).ToList();
-#endif
+            var schema = new OpenApiSchema
+            {
+                Description = enumType.Description,
+                Type = JsonSchemaType.String,
+                Enum = enumType.Values.Select(JsonNode (v) => JsonValue.Create(v.Name)).ToList()
+            };
 
             if (defaultValue is not null)
             {
@@ -962,7 +882,6 @@ internal sealed class DynamicOpenApiDocumentTransformer
                 schema.Description = scalarType.Description;
             }
 
-#if NET10_0_OR_GREATER
             var jsonSchemaTypes = GetJsonSchemaTypes(scalarType);
 
             if (jsonSchemaTypes.Count == 1)
@@ -977,27 +896,8 @@ internal sealed class DynamicOpenApiDocumentTransformer
             else
             {
                 schema.OneOf = jsonSchemaTypes
-                    .ConvertAll(OpenApiSchemaAbstraction (t) => new OpenApiSchema { Type = t });
+                    .ConvertAll(IOpenApiSchema (t) => new OpenApiSchema { Type = t });
             }
-#else
-            var jsonSchemaTypes = GetJsonSchemaTypes(scalarType);
-
-            if (jsonSchemaTypes.Count == 1)
-            {
-                schema.Type = jsonSchemaTypes[0];
-
-                if (schema.Type == "string" && !string.IsNullOrEmpty(scalarType.Pattern))
-                {
-                    schema.Pattern = scalarType.Pattern;
-                }
-            }
-            else
-            {
-                schema.OneOf = jsonSchemaTypes
-                    .Select(t => new OpenApiSchema { Type = t })
-                    .ToList();
-            }
-#endif
 
             schema.Format = GetJsonSchemaFormat(scalarType);
             schema.Pattern = GetJsonSchemaPattern(scalarType);
@@ -1065,7 +965,6 @@ internal sealed class DynamicOpenApiDocumentTransformer
             return pattern ?? scalarType.Pattern;
         }
 
-#if NET10_0_OR_GREATER
         private static List<JsonSchemaType> GetJsonSchemaTypes(IScalarTypeDefinition scalarType)
         {
             var serializationType = scalarType.GetScalarSerializationType();
@@ -1109,53 +1008,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
 
             return [JsonSchemaType.String];
         }
-#else
-        private static List<string> GetJsonSchemaTypes(IScalarTypeDefinition scalarType)
-        {
-            var serializationType = scalarType.GetScalarSerializationType();
 
-            var possibleTypes = new List<string>();
-
-            if (serializationType.HasFlag(ScalarSerializationType.String))
-            {
-                possibleTypes.Add("string");
-            }
-
-            if (serializationType.HasFlag(ScalarSerializationType.Boolean))
-            {
-                possibleTypes.Add("boolean");
-            }
-
-            if (serializationType.HasFlag(ScalarSerializationType.Int))
-            {
-                possibleTypes.Add("integer");
-            }
-
-            if (serializationType.HasFlag(ScalarSerializationType.Float))
-            {
-                possibleTypes.Add("number");
-            }
-
-            if (serializationType.HasFlag(ScalarSerializationType.Object))
-            {
-                possibleTypes.Add("object");
-            }
-
-            if (serializationType.HasFlag(ScalarSerializationType.List))
-            {
-                possibleTypes.Add("array");
-            }
-
-            if (possibleTypes.Count > 0)
-            {
-                return possibleTypes;
-            }
-
-            return ["string"];
-        }
-#endif
-
-#if NET10_0_OR_GREATER
         private static JsonNode? GetOpenApiValue(IValueNode value)
         {
             return value switch
@@ -1173,57 +1026,11 @@ internal sealed class DynamicOpenApiDocumentTransformer
                 _ => null
             };
         }
-#else
-        private static IOpenApiAny? GetOpenApiValue(IValueNode value)
-        {
-            return value switch
-            {
-                StringValueNode stringValue => new OpenApiString(stringValue.Value),
-                IntValueNode intValue => new OpenApiLong(intValue.ToInt64()),
-                FloatValueNode floatValue => new OpenApiDouble(floatValue.ToDouble()),
-                BooleanValueNode boolValue => new OpenApiBoolean(boolValue.Value),
-                EnumValueNode enumValue => new OpenApiString(enumValue.Value),
-                NullValueNode => new OpenApiNull(),
-                ListValueNode listValue => ToOpenApiArray(listValue),
-                ObjectValueNode objectValue => ToOpenApiObject(objectValue),
-                _ => null
-            };
-        }
 
-        private static OpenApiArray ToOpenApiArray(ListValueNode listValue)
-        {
-            var array = new OpenApiArray();
-            foreach (var item in listValue.Items)
-            {
-                var value = GetOpenApiValue(item);
-                if (value is not null)
-                {
-                    array.Add(value);
-                }
-            }
-            return array;
-        }
-
-        private static OpenApiObject ToOpenApiObject(ObjectValueNode objectValue)
-        {
-            var obj = new OpenApiObject();
-            foreach (var field in objectValue.Fields)
-            {
-                var value = GetOpenApiValue(field.Value);
-                if (value is not null)
-                {
-                    obj[field.Name.Value] = value;
-                }
-            }
-            return obj;
-        }
-#endif
-
-        private static OpenApiSchemaAbstraction ApplyNullability(OpenApiSchemaAbstraction schema, IType type)
+        private static IOpenApiSchema ApplyNullability(IOpenApiSchema schema, IType type)
         {
             if (!type.IsNonNullType())
             {
-#if NET10_0_OR_GREATER
                 if (schema is OpenApiSchemaReference schemaReference)
                 {
                     return CreateAllOfSchema([
@@ -1236,17 +1043,6 @@ internal sealed class DynamicOpenApiDocumentTransformer
                 {
                     objectSchema.Type |= JsonSchemaType.Null;
                 }
-#else
-                if (schema.Reference is not null)
-                {
-                    return CreateAllOfSchema([
-                        schema,
-                        new OpenApiSchema { Type = "null" }
-                    ]);
-                }
-
-                schema.Nullable = true;
-#endif
             }
 
             return schema;
@@ -1286,7 +1082,7 @@ internal sealed class DynamicOpenApiDocumentTransformer
         }
 
         private static void RemovePropertiesFromSchema(
-            OpenApiSchemaAbstraction schema,
+            IOpenApiSchema schema,
             InputObjectPathTrie trie)
         {
             if (schema.Properties == null || schema.Properties.Count == 0)

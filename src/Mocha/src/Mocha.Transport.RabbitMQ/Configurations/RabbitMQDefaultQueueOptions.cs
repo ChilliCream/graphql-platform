@@ -26,7 +26,7 @@ public sealed class RabbitMQDefaultQueueOptions
     /// <summary>
     /// Gets or sets additional default arguments applied to all auto-provisioned queues.
     /// </summary>
-    public Dictionary<string, object> Arguments { get; set; } = new();
+    public Dictionary<string, object> Arguments { get; set; } = [];
 
     /// <summary>
     /// Applies queue defaults without overriding explicitly configured values.

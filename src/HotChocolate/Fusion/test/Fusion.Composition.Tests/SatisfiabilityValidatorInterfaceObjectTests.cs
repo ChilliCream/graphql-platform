@@ -8,7 +8,7 @@ namespace HotChocolate.Fusion;
 public sealed class SatisfiabilityValidatorInterfaceObjectTests
 {
     // Tests from the specification "Validate Satisfiability" additions for @interfaceObject.
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-Validate-Satisfiability
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-Validate-Satisfiability
 
     [Fact]
     public void Validate_Should_Succeed_When_CoveringLookupResolvesOpaqueValue()

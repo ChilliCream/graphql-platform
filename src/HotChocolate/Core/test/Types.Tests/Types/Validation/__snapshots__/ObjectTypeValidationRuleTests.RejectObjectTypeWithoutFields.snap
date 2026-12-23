@@ -1,5 +1,5 @@
-﻿{
-  "message": "The object type `Foo` has to at least define one field in order to be valid.",
+{
+  "message": "The object type 'Foo' has to at least define one field in order to be valid.",
   "type": "Foo",
   "extensions": {
     "specifiedBy": "https://spec.graphql.org/September2025/#sec-Objects.Type-Validation"

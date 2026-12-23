@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class MessagingRuntimeTests
+public sealed class MessagingRuntimeTests
 {
     [Fact]
     public void Runtime_Should_NotBeStarted_When_JustBuilt()

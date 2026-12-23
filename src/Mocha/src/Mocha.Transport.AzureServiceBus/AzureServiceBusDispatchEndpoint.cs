@@ -41,15 +41,16 @@ public sealed class AzureServiceBusDispatchEndpoint(AzureServiceBusMessagingTran
             throw ThrowHelper.DispatchEndpointEnvelopeNotSet();
         }
 
-        await EnsureProvisionedAsync(context.CancellationToken);
+        await EnsureProvisionedAsync(context.CancellationToken).ConfigureAwait(false);
 
         var now = context.Services.GetTimeProvider().GetUtcNow();
 
         await EnqueueOrScheduleMessage(
-            envelope,
-            expectedEnqueueTime: now,
-            scheduledTime: null,
-            cancellationToken: context.CancellationToken);
+                envelope,
+                expectedEnqueueTime: now,
+                scheduledTime: null,
+                cancellationToken: context.CancellationToken)
+            .ConfigureAwait(false);
     }
 
     internal async ValueTask<ScheduledDispatch> ScheduleEnvelopeAsync(
@@ -59,10 +60,11 @@ public sealed class AzureServiceBusDispatchEndpoint(AzureServiceBusMessagingTran
         CancellationToken cancellationToken)
     {
         (var entityPath, var sequenceNumber) = await EnqueueOrScheduleMessage(
-            envelope,
-            expectedEnqueueTime,
-            scheduledTime,
-            cancellationToken);
+                envelope,
+                expectedEnqueueTime,
+                scheduledTime,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         return new ScheduledDispatch(entityPath, sequenceNumber);
     }
@@ -73,7 +75,7 @@ public sealed class AzureServiceBusDispatchEndpoint(AzureServiceBusMessagingTran
         DateTimeOffset? scheduledTime,
         CancellationToken cancellationToken)
     {
-        await EnsureProvisionedAsync(cancellationToken);
+        await EnsureProvisionedAsync(cancellationToken).ConfigureAwait(false);
 
         var entityPath = ResolveEntityPath(envelope);
         var message = AzureServiceBusMessageFactory.Create(envelope, expectedEnqueueTime);
@@ -84,13 +86,17 @@ public sealed class AzureServiceBusDispatchEndpoint(AzureServiceBusMessagingTran
         {
             if (scheduledTime is null)
             {
-                await senderLease.Sender.SendMessageAsync(message, cancellationToken);
+                await senderLease.Sender
+                    .SendMessageAsync(message, cancellationToken)
+                    .ConfigureAwait(false);
                 return (entityPath, 0);
             }
 
             return (
                 entityPath,
-                await senderLease.Sender.ScheduleMessageAsync(message, scheduledTime.Value, cancellationToken));
+                await senderLease.Sender
+                    .ScheduleMessageAsync(message, scheduledTime.Value, cancellationToken)
+                    .ConfigureAwait(false));
         }
         catch (ServiceBusException ex) when (ex.Reason == ServiceBusFailureReason.MessagingEntityNotFound)
         {
@@ -102,20 +108,26 @@ public sealed class AzureServiceBusDispatchEndpoint(AzureServiceBusMessagingTran
         }
 
         InvalidateProvisioning();
-        await transport.ClientManager.InvalidateSenderAsync(entityPath, senderEntry);
-        await EnsureProvisionedAsync(cancellationToken);
+        await transport.ClientManager
+            .InvalidateSenderAsync(entityPath, senderEntry)
+            .ConfigureAwait(false);
+        await EnsureProvisionedAsync(cancellationToken).ConfigureAwait(false);
 
         using var retryLease = transport.ClientManager.AcquireSender(entityPath);
 
         if (scheduledTime is null)
         {
-            await retryLease.Sender.SendMessageAsync(message, cancellationToken);
+            await retryLease.Sender
+                .SendMessageAsync(message, cancellationToken)
+                .ConfigureAwait(false);
             return (entityPath, 0);
         }
 
         return (
             entityPath,
-            await retryLease.Sender.ScheduleMessageAsync(message, scheduledTime.Value, cancellationToken));
+            await retryLease.Sender
+                .ScheduleMessageAsync(message, scheduledTime.Value, cancellationToken)
+                .ConfigureAwait(false));
     }
 
     protected override void OnComplete(

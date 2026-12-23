@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion.Aspire.Nitro;
 internal sealed class NitroCompositionOptions
 {
     /// <summary>
-    /// Gets or sets the coordinator that provides the fusion configurations, or <c>null</c> when
+    /// Gets or sets the coordinator that provides the Fusion configurations, or <c>null</c> when
     /// the distributed application does not add Nitro.
     /// </summary>
     public NitroSeedCoordinator? Coordinator { get; set; }

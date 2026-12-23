@@ -1,8 +1,8 @@
-﻿namespace HotChocolate.Types;
+namespace HotChocolate.Types;
 
 //// Ported tests from XmlDocumentationProviderTests to ensure identical behavior between both documentation providers.
 
-public partial class ObjectTypeXmlDocInferenceTests
+public sealed partial class ObjectTypeXmlDocInferenceTests
 {
     [Fact]
     public void When_xml_doc_is_missing_then_description_is_empty()

@@ -4,7 +4,7 @@ using GreenDonut.Data.Cursors.Serializers;
 
 namespace GreenDonut.Data.Cursors;
 
-public class CursorFormatterTests
+public sealed class CursorFormatterTests
 {
     [Fact]
     public void Format_Single_Key()

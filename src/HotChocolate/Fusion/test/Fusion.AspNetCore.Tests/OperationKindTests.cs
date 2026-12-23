@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion;
 
 // The gateway enforces the request flags the HTTP layer derives from the method and the Accept
 // header, so an operation kind the method does not serve is refused before execution.
-public class OperationKindTests : FusionTestBase
+public sealed class OperationKindTests : FusionTestBase
 {
     private static readonly HttpMethod s_queryMethod = new("QUERY");
 

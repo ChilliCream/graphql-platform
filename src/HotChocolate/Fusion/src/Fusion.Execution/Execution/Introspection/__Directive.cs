@@ -163,7 +163,8 @@ internal sealed class __Directive : ITypeResolverInterceptor
                     list.Current.SetStringValue(__DirectiveLocation.DirectiveDefinition);
                     break;
                 default:
-                    throw new NotSupportedException($"Directive location {directiveDef.Locations} is not supported.");
+                    throw new NotSupportedException(
+                        $"Directive location '{location}' is not supported.");
             }
         }
     }

@@ -6,7 +6,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Text.Json;
 
-public class ResultDocumentObjectTests
+public sealed class ResultDocumentObjectTests
 {
     [Fact]
     public void SetObjectValue_Should_KeepEveryObjectIntact_When_ObjectsFillSeveralRowChunks()

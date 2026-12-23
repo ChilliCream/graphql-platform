@@ -80,11 +80,7 @@ public sealed class PooledArrayWriter : IWritableMemory
     /// A <see cref="ReadOnlyMemory{T}"/> of the written portion of the buffer.
     /// </returns>
     public ReadOnlyMemory<byte> WrittenMemory
-#if NETSTANDARD2_0
-        => _buffer.AsMemory().Slice(0, _start);
-#else
         => _buffer.AsMemory()[.._start];
-#endif
 
     /// <summary>
     /// Gets the part of the buffer that has been written to.
@@ -93,11 +89,7 @@ public sealed class PooledArrayWriter : IWritableMemory
     /// A <see cref="ReadOnlySpan{T}"/> of the written portion of the buffer.
     /// </returns>
     public ReadOnlySpan<byte> WrittenSpan
-#if NETSTANDARD2_0
-        => _buffer.AsSpan(0, _start);
-#else
         => MemoryMarshal.CreateSpan(ref _buffer[0], _start);
-#endif
 
     /// <summary>
     /// Gets the buffer as an <see cref="ArraySegment{T}"/>
@@ -134,20 +126,8 @@ public sealed class PooledArrayWriter : IWritableMemory
     /// </exception>
     public void Advance(int count)
     {
-#if NETSTANDARD2_0
-        if (_disposed)
-        {
-            throw new ObjectDisposedException(typeof(PooledArrayWriter).FullName!);
-        }
-
-        if (count < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(count));
-        }
-#else
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-#endif
 
         if (count > _capacity)
         {
@@ -175,23 +155,10 @@ public sealed class PooledArrayWriter : IWritableMemory
     /// </exception>
     public Memory<byte> GetMemory(int sizeHint = 0)
     {
-#if NETSTANDARD2_0
-        if (_disposed)
-        {
-            throw new ObjectDisposedException(typeof(PooledArrayWriter).FullName!);
-        }
-
-        if (sizeHint < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(sizeHint));
-        }
-#else
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
-#endif
 
         var size = sizeHint < 1 ? InitialBufferSize : sizeHint;
-        var resizeRequired = _capacity < size;
 
         EnsureBufferCapacity(size);
 
@@ -212,31 +179,14 @@ public sealed class PooledArrayWriter : IWritableMemory
     /// </exception>
     public Span<byte> GetSpan(int sizeHint = 0)
     {
-#if NETSTANDARD2_0
-        if (_disposed)
-        {
-            throw new ObjectDisposedException(typeof(PooledArrayWriter).FullName!);
-        }
-
-        if (sizeHint < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(sizeHint));
-        }
-#else
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
-#endif
 
         var size = sizeHint < 1 ? InitialBufferSize : sizeHint;
-        var resizeRequired = _capacity < size;
 
         EnsureBufferCapacity(size);
 
-#if NETSTANDARD2_0
-        return _buffer.AsSpan(_start, size);
-#else
         return MemoryMarshal.CreateSpan(ref _buffer[_start], size);
-#endif
     }
 
     /// <summary>

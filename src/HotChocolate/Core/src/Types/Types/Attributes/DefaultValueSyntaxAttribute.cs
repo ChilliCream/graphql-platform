@@ -24,8 +24,8 @@ namespace HotChocolate.Types;
 ///     public string? WithoutDefault { get; set; }
 /// }
 /// </code>
-/// In the schema, the `WithComplexDefault` field will default to a list with a single user object
-/// having `enabled` field set to true, if no value is provided.
+/// In the schema, the <c>WithComplexDefault</c> field will default to a list with a single user object
+/// having <c>enabled</c> field set to true, if no value is provided.
 /// </example>
 [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property)]
 public sealed class DefaultValueSyntaxAttribute : DescriptorAttribute

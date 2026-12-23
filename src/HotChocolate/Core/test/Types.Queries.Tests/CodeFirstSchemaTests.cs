@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class CodeFirstSchemaTests
+public sealed class CodeFirstSchemaTests
 {
     [Fact]
     public async Task Schema_Query_With_FieldResult()
@@ -359,8 +359,8 @@ public class CodeFirstSchemaTests
                 .BuildSchemaAsync();
 
         var exception = await Assert.ThrowsAsync<SchemaException>(Error);
-        Assert.Single(exception.Errors);
-        exception.Errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(exception.Errors);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -374,8 +374,8 @@ public class CodeFirstSchemaTests
                 .BuildSchemaAsync();
 
         var exception = await Assert.ThrowsAsync<SchemaException>(Error);
-        Assert.Single(exception.Errors);
-        exception.Errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(exception.Errors);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -388,8 +388,8 @@ public class CodeFirstSchemaTests
                 .BuildSchemaAsync();
 
         var exception = await Assert.ThrowsAsync<SchemaException>(Error);
-        Assert.Single(exception.Errors);
-        exception.Errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(exception.Errors);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -403,8 +403,8 @@ public class CodeFirstSchemaTests
                 .BuildSchemaAsync();
 
         var exception = await Assert.ThrowsAsync<SchemaException>(Error);
-        Assert.Single(exception.Errors);
-        exception.Errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(exception.Errors);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -418,8 +418,8 @@ public class CodeFirstSchemaTests
                 .BuildSchemaAsync();
 
         var exception = await Assert.ThrowsAsync<SchemaException>(Error);
-        Assert.Single(exception.Errors);
-        exception.Errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(exception.Errors);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]

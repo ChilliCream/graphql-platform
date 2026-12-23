@@ -23,7 +23,7 @@ function normalizeText(value) {
 /**
  * Returns a SHA-256 hex digest of a rendered page's title, meta description,
  * canonical URL and `<main>` text (`<body>` text without header and footer when
- * there is no `<main>`). Scripts, styles, asset URLs and build ids never reach
+ * there is no `<main>`). Scripts, styles, asset URLs and build IDs never reach
  * the digest.
  */
 export function hashPageContent(html) {

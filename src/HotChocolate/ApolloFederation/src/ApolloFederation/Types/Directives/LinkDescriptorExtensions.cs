@@ -6,18 +6,21 @@ namespace HotChocolate.ApolloFederation.Types;
 public static class LinkDescriptorExtensions
 {
     /// <summary>
+    /// <para>
     /// Applies @link directive definitions to link the document to external schemas.
-    /// External schemas are identified by their url, which optionally ends with a name and version with
-    /// the following format: `{NAME}/v{MAJOR}.{MINOR}`
-    ///
+    /// External schemas are identified by their URL, which optionally ends with a name and version
+    /// with the following format: <c>{NAME}/v{MAJOR}.{MINOR}</c>
+    /// </para>
+    /// <para>
     /// By default, external types should be namespaced (prefixed with namespace__, e.g. key directive
     /// should be namespaced as federation__key) unless they are explicitly imported. We automatically
     /// import ALL federation directives to avoid the need for namespacing.
-    ///
+    /// </para>
+    /// <para>
     /// NOTE: We currently DO NOT support full @link directive capability as it requires support for
     /// namespacing and renaming imports. This functionality may be added in the future releases.
     /// See @link specification for details.
-    ///
+    /// </para>
     /// <example>
     /// extend schema @link(url: "https://specs.apollo.dev/federation/v2.5", import: ["@composeDirective"])
     ///
@@ -35,7 +38,7 @@ public static class LinkDescriptorExtensions
     /// The GraphQL request executor builder.
     /// </param>
     /// <param name="url">
-    /// Url of specification to be imported
+    /// URL of specification to be imported
     /// </param>
     /// <param name="imports">
     /// Optional list of imported elements.
@@ -60,18 +63,21 @@ public static class LinkDescriptorExtensions
     }
 
     /// <summary>
+    /// <para>
     /// Applies @link directive definitions to link the document to external schemas.
-    /// External schemas are identified by their url, which optionally ends with a name and version with
-    /// the following format: `{NAME}/v{MAJOR}.{MINOR}`
-    ///
+    /// External schemas are identified by their URL, which optionally ends with a name and version
+    /// with the following format: <c>{NAME}/v{MAJOR}.{MINOR}</c>
+    /// </para>
+    /// <para>
     /// By default, external types should be namespaced (prefixed with namespace__, e.g. key directive
     /// should be namespaced as federation__key) unless they are explicitly imported. We automatically
     /// import ALL federation directives to avoid the need for namespacing.
-    ///
+    /// </para>
+    /// <para>
     /// NOTE: We currently DO NOT support full @link directive capability as it requires support for
     /// namespacing and renaming imports. This functionality may be added in the future releases.
     /// See @link specification for details.
-    ///
+    /// </para>
     /// <example>
     /// extend schema @link(url: "https://specs.apollo.dev/federation/v2.5", import: ["@composeDirective"])
     ///
@@ -89,7 +95,7 @@ public static class LinkDescriptorExtensions
     /// The GraphQL request executor builder.
     /// </param>
     /// <param name="url">
-    /// Url of specification to be imported
+    /// URL of specification to be imported
     /// </param>
     /// <param name="imports">
     /// Optional list of imported elements.

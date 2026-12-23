@@ -6,7 +6,6 @@ using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Utilities;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class SchemaRequestExecutorBuilderExtensions
@@ -80,7 +79,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Add a GraphQL query type with the name `Query`.
+    /// Add a GraphQL query type with the name <c>Query</c>.
     /// </summary>
     /// <param name="builder">
     /// The GraphQL configuration builder.
@@ -99,7 +98,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         AddQueryType(builder, d => d.Name(OperationTypeNames.Query));
 
     /// <summary>
-    /// Add a GraphQL query type with the name `Query` and applies the
+    /// Add a GraphQL query type with the name <c>Query</c> and applies the
     /// <paramref name="configure"/> delegate.
     /// </summary>
     /// <param name="builder">
@@ -132,7 +131,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Add a GraphQL query type with the name `Query` and applies the
+    /// Add a GraphQL query type with the name <c>Query</c> and applies the
     /// <paramref name="configure"/> delegate.
     /// </summary>
     /// <typeparam name="T">
@@ -256,7 +255,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Add a GraphQL mutation type with the name `Mutation`.
+    /// Add a GraphQL mutation type with the name <c>Mutation</c>.
     /// </summary>
     /// <param name="builder">
     /// The GraphQL configuration builder.
@@ -275,7 +274,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         AddMutationType(builder, d => d.Name(OperationTypeNames.Mutation));
 
     /// <summary>
-    /// Add a GraphQL mutation type with the name `Mutation` and applies the
+    /// Add a GraphQL mutation type with the name <c>Mutation</c> and applies the
     /// <paramref name="configure"/> delegate.
     /// </summary>
     /// <param name="builder">
@@ -308,7 +307,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Add a GraphQL mutation type with the name `Mutation` and applies the
+    /// Add a GraphQL mutation type with the name <c>Mutation</c> and applies the
     /// <paramref name="configure"/> delegate.
     /// </summary>
     /// <typeparam name="T">
@@ -432,7 +431,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Add a GraphQL subscription type with the name `Subscription`.
+    /// Add a GraphQL subscription type with the name <c>Subscription</c>.
     /// </summary>
     /// <param name="builder">
     /// The GraphQL configuration builder.
@@ -451,7 +450,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         AddSubscriptionType(builder, d => d.Name(OperationTypeNames.Subscription));
 
     /// <summary>
-    /// Add a GraphQL subscription type with the name `Subscription` and applies the
+    /// Add a GraphQL subscription type with the name <c>Subscription</c> and applies the
     /// <paramref name="configure"/> delegate.
     /// </summary>
     /// <param name="builder">
@@ -484,7 +483,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Add a GraphQL subscription type with the name `Subscription` and applies the
+    /// Add a GraphQL subscription type with the name <c>Subscription</c> and applies the
     /// <paramref name="configure"/> delegate.
     /// </summary>
     /// <typeparam name="T">

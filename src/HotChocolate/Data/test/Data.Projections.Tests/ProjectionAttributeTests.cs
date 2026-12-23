@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data;
 
-public class ProjectionAttributeTests
+public sealed class ProjectionAttributeTests
 {
     [Fact]
     public void FirstOrDefault_Attribute()

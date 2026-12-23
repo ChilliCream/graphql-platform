@@ -10,7 +10,7 @@ using static HotChocolate.Fusion.Types.ThrowHelper;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Represents a GraphQL input object type definition in a fusion schema.
+/// Represents a GraphQL input object type definition in a Fusion schema.
 /// </summary>
 public sealed class FusionInputObjectTypeDefinition : IInputObjectTypeDefinition, IFusionTypeDefinition
 {

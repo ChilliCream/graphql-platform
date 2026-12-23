@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class AnyScalarTests : FusionTestBase
+public sealed class AnyScalarTests : FusionTestBase
 {
     [Fact]
     public async Task Handle_Any_Scalar_Object()

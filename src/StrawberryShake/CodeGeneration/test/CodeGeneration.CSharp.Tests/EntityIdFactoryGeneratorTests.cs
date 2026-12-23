@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class EntityIdFactoryGeneratorTests
+public sealed class EntityIdFactoryGeneratorTests
 {
     [Fact]
     public void Simple_NoEntity() =>

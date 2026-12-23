@@ -8,7 +8,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace HotChocolate.Execution;
 
-public class RequestExecutorManagerTests
+public sealed class RequestExecutorManagerTests
 {
     [Fact]
     public async Task GetExecutorAsync_Throws_If_Schema_Does_Not_Exist()
@@ -428,7 +428,7 @@ public class RequestExecutorManagerTests
         public Task WarmupAsync(IRequestExecutor executor, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private class SomeService;
+    private sealed class SomeService;
 
     private sealed class TriggerableTypeModule : TypeModule
     {

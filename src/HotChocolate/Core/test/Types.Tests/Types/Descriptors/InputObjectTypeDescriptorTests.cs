@@ -2,7 +2,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class InputObjectTypeDescriptorTests
+public sealed class InputObjectTypeDescriptorTests
     : DescriptorTestBase
 {
     [Fact]
@@ -19,8 +19,8 @@ public class InputObjectTypeDescriptorTests
         var description =
             descriptor.CreateConfiguration();
 
-        Assert.Collection(description.Fields,
-            t => Assert.Equal("name", t.Name));
+        var field = Assert.Single(description.Fields);
+        Assert.Equal("name", field.Name);
     }
 
     [Fact]

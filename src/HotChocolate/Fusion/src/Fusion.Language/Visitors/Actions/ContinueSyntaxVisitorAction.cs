@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Language;
 
-internal class ContinueSyntaxVisitorAction : ISyntaxVisitorAction
+internal sealed class ContinueSyntaxVisitorAction : ISyntaxVisitorAction
 {
     public SyntaxVisitorActionKind Kind => SyntaxVisitorActionKind.Continue;
 }

@@ -96,7 +96,7 @@ public sealed class PublishSchemaCommandTests(NitroCommandFixture fixture) : Sch
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -399,7 +399,7 @@ public sealed class PublishSchemaCommandTests(NitroCommandFixture fixture) : Sch
             ├── Publication request created. (ID: request-id)
             ├── ! Failed validation.
             │   ├── Invalid GraphQL schema
-            │   │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │   │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │   ├── GraphQL schema changes
             │   │   ├── ✕ Directive foo was modified
             │   │   │   ├── ✓ Directive location FieldDefinition added
@@ -417,10 +417,10 @@ public sealed class PublishSchemaCommandTests(NitroCommandFixture fixture) : Sch
             │   │       └── foo (10:10)
             │   ├── OpenAPI collection 'petstore' (ID: collection-1)
             │   │   └── Endpoint 'GET /fail'
-            │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │   │   └── Tool 'Fail'
-            │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── There was a syntax error in your schema document.
             │   └── Operations are not allowed in a schema document.
             ├── ⏳ Waiting for approval. Approve in Nitro to continue.
@@ -461,7 +461,7 @@ public sealed class PublishSchemaCommandTests(NitroCommandFixture fixture) : Sch
             ├── Publication request created. (ID: request-id)
             ├── ! Failed validation.
             │   ├── Invalid GraphQL schema
-            │   │   └── There is no object type implementing interface `InterfaceWithoutImplementation`. (SCHEMA_INTERFACE_NO_IMPL)
+            │   │   └── There is no object type implementing interface 'InterfaceWithoutImplementation'. (SCHEMA_INTERFACE_NO_IMPL)
             │   ├── GraphQL schema changes
             │   │   ├── ✕ Directive foo was modified
             │   │   │   ├── ✓ Directive location FieldDefinition added
@@ -479,10 +479,10 @@ public sealed class PublishSchemaCommandTests(NitroCommandFixture fixture) : Sch
             │   │       └── foo (10:10)
             │   ├── OpenAPI collection 'petstore' (ID: collection-1)
             │   │   └── Endpoint 'GET /fail'
-            │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │   │   └── Tool 'Fail'
-            │   │       └── The field `person` does not exist on the type `Query`. (1:14)
+            │   │       └── The field 'person' does not exist on the type 'Query'. (1:14)
             │   ├── There was a syntax error in your schema document.
             │   └── Operations are not allowed in a schema document.
             ├── ⏳ Waiting for approval. Approve in Nitro to continue.

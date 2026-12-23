@@ -137,15 +137,15 @@ internal static class LogEntryDocumentation
     internal static IReadOnlyDictionary<string, string> ConceptPaths => s_conceptPaths;
 
     /// <summary>
-    /// Gets the URL of the docs page of the composition code, or <c>null</c> when the code is not a
-    /// composition code.
+    /// Gets the URL of the docs page of the composition code, or <c>null</c> when the code has no
+    /// docs page.
     /// </summary>
     public static string? GetDocumentationUrl(string code)
         => s_urls.TryGetValue(code, out var urls) ? urls.DocumentationUrl : null;
 
     /// <summary>
     /// Gets the URL of the docs for the concept behind the composition code, or <c>null</c> when the
-    /// code is not a composition code.
+    /// code has no concept page.
     /// </summary>
     public static string? GetConceptUrl(string code)
         => s_urls.TryGetValue(code, out var urls) ? urls.ConceptUrl : null;

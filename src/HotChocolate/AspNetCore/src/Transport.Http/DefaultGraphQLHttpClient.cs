@@ -275,7 +275,7 @@ public sealed class DefaultGraphQLHttpClient : GraphQLHttpClient
         }
         else
         {
-            throw new NotSupportedException($"The HTTP method `{method}` is not supported.");
+            throw new NotSupportedException($"The HTTP method '{method}' is not supported.");
         }
 
         if (request.OperationKind.HasValue)

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class ExternalDirectiveTests : FederationTypesTestBase
+public sealed class ExternalDirectiveTests : FederationTypesTestBase
 {
     [Fact]
     public async Task AnnotateExternalToTypeFieldCodeFirst()
@@ -57,15 +57,12 @@ public class ExternalDirectiveTests : FederationTypesTestBase
         var address = schema.Types.GetType<ObjectType>("Address");
 
         // assert
-        Assert.Collection(
-            query.Fields["idCode"].Directives,
-            item => Assert.Equal(FederationTypeNames.ExternalDirective_Name, item.Type.Name));
-        Assert.Collection(
-            query.Fields["address"].Directives,
-            item => Assert.Equal(FederationTypeNames.ExternalDirective_Name, item.Type.Name));
-        Assert.Collection(
-            address.Directives,
-            item => Assert.Equal(FederationTypeNames.ExternalDirective_Name, item.Type.Name));
+        var idCodeDirective = Assert.Single(query.Fields["idCode"].Directives);
+        Assert.Equal(FederationTypeNames.ExternalDirective_Name, idCodeDirective.Type.Name);
+        var addressFieldDirective = Assert.Single(query.Fields["address"].Directives);
+        Assert.Equal(FederationTypeNames.ExternalDirective_Name, addressFieldDirective.Type.Name);
+        var addressTypeDirective = Assert.Single(address.Directives);
+        Assert.Equal(FederationTypeNames.ExternalDirective_Name, addressTypeDirective.Type.Name);
         schema.MatchSnapshot();
     }
 
@@ -84,15 +81,12 @@ public class ExternalDirectiveTests : FederationTypesTestBase
         var address = schema.Types.GetType<ObjectType>("Address");
 
         // assert
-        Assert.Collection(
-            query.Fields["idCode"].Directives,
-            item => Assert.Equal(FederationTypeNames.ExternalDirective_Name, item.Type.Name));
-        Assert.Collection(
-            query.Fields["address"].Directives,
-            item => Assert.Equal(FederationTypeNames.ExternalDirective_Name, item.Type.Name));
-        Assert.Collection(
-            address.Directives,
-            item => Assert.Equal(FederationTypeNames.ExternalDirective_Name, item.Type.Name));
+        var idCodeDirective = Assert.Single(query.Fields["idCode"].Directives);
+        Assert.Equal(FederationTypeNames.ExternalDirective_Name, idCodeDirective.Type.Name);
+        var addressFieldDirective = Assert.Single(query.Fields["address"].Directives);
+        Assert.Equal(FederationTypeNames.ExternalDirective_Name, addressFieldDirective.Type.Name);
+        var addressTypeDirective = Assert.Single(address.Directives);
+        Assert.Equal(FederationTypeNames.ExternalDirective_Name, addressTypeDirective.Type.Name);
         schema.MatchSnapshot();
     }
 }

@@ -4,25 +4,28 @@ using static HotChocolate.Language.Utilities.ThrowHelper;
 namespace HotChocolate.Language;
 
 /// <summary>
+/// <para>
 /// A <see cref="SchemaCoordinateNode"/> is a human readable string that uniquely identifies a
 /// schema element within a GraphQL Schema.
 /// A schema element is a specific instance of a named type, field, input field, enum value,
 /// field argument, directive, or directive argument.
 /// A <see cref="SchemaCoordinateNode"/> is always unique. Each schema element may be referenced
 /// by exactly one possible schema coordinate.
-///
+/// </para>
+/// <para>
 /// A <see cref="SchemaCoordinateNode"/> may refer to either a defined or built-in schema element.
-/// For example, `String` and `@deprecated(reason:)` are both valid schema coordinates which refer
+/// For example, <c>String</c> and <c>@deprecated(reason:)</c> are both valid schema coordinates which refer
 /// to built-in schema elements. However it must not refer to a meta-field.
-/// For example, `Business.__typename` is <b>not</b> a valid schema coordinate.
-///
+/// For example, <c>Business.__typename</c> is <b>not</b> a valid schema coordinate.
+/// </para>
+/// <para>
 /// SchemaCoordinate :
 ///  - Name
 ///  - Name . Name
 ///  - Name . Name ( Name : )
 ///  - @ Name
 ///  - @ Name ( Name : )
-///
+/// </para>
 /// <remarks>
 /// Note: A <see cref="SchemaCoordinateNode"/> is not a definition within a GraphQL
 /// <see cref="DocumentNode"/>, but a separate standalone grammar, intended to be used by tools

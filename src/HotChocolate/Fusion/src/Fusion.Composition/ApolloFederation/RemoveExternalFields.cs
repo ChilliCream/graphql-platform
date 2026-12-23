@@ -43,7 +43,7 @@ internal static class RemoveExternalFields
     /// Removes unreferenced <c>@external</c> fields from the schema.
     /// External fields that are the target of a <c>@provides</c> selection or a
     /// <c>@require</c> field-selection map on the same subgraph are kept with
-    /// <c>@external</c> intact so the downstream Composite Schema Spec validator and
+    /// <c>@external</c> intact so the downstream GraphQL Federation spec validator and
     /// planner can see them as non-resolvable contributions. External fields that are
     /// part of a <c>@key</c> selection are retained with <c>@external</c> removed so
     /// they become full contributions.

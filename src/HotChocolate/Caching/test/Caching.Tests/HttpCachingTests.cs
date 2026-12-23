@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Caching.Http.Tests;
 
-public class HttpCachingTests : ServerTestBase
+public sealed class HttpCachingTests : ServerTestBase
 {
     public HttpCachingTests(TestServerFactory serverFactory)
         : base(serverFactory)

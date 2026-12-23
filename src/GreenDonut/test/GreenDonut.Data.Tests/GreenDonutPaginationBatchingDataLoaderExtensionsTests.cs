@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace GreenDonut.Data;
 
-public class GreenDonutPaginationBatchingDataLoaderExtensionsTests
+public sealed class GreenDonutPaginationBatchingDataLoaderExtensionsTests
 {
     [Fact]
     public void With_Should_ReturnSameBranch_When_PagingArgumentsAreEqual()

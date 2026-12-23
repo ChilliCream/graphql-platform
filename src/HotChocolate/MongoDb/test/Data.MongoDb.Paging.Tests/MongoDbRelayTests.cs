@@ -6,7 +6,7 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace HotChocolate.Data.MongoDb.Paging;
 
-public class MongoDbRelayTests
+public sealed class MongoDbRelayTests
 {
     [Fact]
     public async Task Return_BsonId()

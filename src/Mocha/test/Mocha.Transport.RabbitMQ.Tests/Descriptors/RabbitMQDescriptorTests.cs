@@ -4,7 +4,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Descriptors;
 
-public class RabbitMQDescriptorTests
+public sealed class RabbitMQDescriptorTests
 {
     [Theory]
     [InlineData(-2L)]
@@ -71,8 +71,7 @@ public class RabbitMQDescriptorTests
 
         // assert
         var endpoint = transport.DispatchEndpoints.OfType<RabbitMQDispatchEndpoint>().Single(e => e.Name == "ep");
-        Assert.IsType<RabbitMQQueue>(endpoint.Destination);
-        Assert.Equal("my-q", ((RabbitMQQueue)endpoint.Destination).Name);
+        Assert.Equal("my-q", Assert.IsType<RabbitMQQueue>(endpoint.Destination).Name);
         Assert.NotNull(endpoint.Queue);
         Assert.Equal("my-q", endpoint.Queue.Name);
     }
@@ -90,8 +89,7 @@ public class RabbitMQDescriptorTests
 
         // assert
         var endpoint = transport.DispatchEndpoints.OfType<RabbitMQDispatchEndpoint>().Single(e => e.Name == "ep");
-        Assert.IsType<RabbitMQExchange>(endpoint.Destination);
-        Assert.Equal("my-ex", ((RabbitMQExchange)endpoint.Destination).Name);
+        Assert.Equal("my-ex", Assert.IsType<RabbitMQExchange>(endpoint.Destination).Name);
         Assert.NotNull(endpoint.Exchange);
         Assert.Equal("my-ex", endpoint.Exchange.Name);
     }
@@ -312,7 +310,7 @@ public class RabbitMQDescriptorTests
     public void Transport_Should_DefaultBindModeImplicit_When_NotConfigured()
     {
         // arrange & act
-        var runtime = CreateRuntime(t => { });
+        var runtime = CreateRuntime(_ => { });
         var transport = runtime.Transports.OfType<RabbitMQMessagingTransport>().Single();
 
         // assert

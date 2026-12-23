@@ -46,12 +46,7 @@ public sealed record LogEntry
     /// <summary>
     /// Gets the extensions associated with this log entry.
     /// </summary>
-    public ImmutableDictionary<string, object?> Extensions { get; set; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<string, object?>.Empty;
-#endif
+    public ImmutableDictionary<string, object?> Extensions { get; set; } = [];
 
     /// <summary>
     /// Gets a function that formats the extensions dictionary into a string.
@@ -59,14 +54,14 @@ public sealed record LogEntry
     public Func<ImmutableDictionary<string, object?>, string>? ExtensionsFormatter { get; set; }
 
     /// <summary>
-    /// Gets the URL of the documentation page of the code of this log entry, or <c>null</c> when
-    /// the code has no page.
+    /// Gets the URL of the docs page of the code of this log entry, or <c>null</c> when the code
+    /// has no docs page.
     /// </summary>
     public string? DocumentationUrl => LogEntryDocumentation.GetDocumentationUrl(Code);
 
     /// <summary>
-    /// Gets the URL of the documentation of the concept or directive that the code of this log
-    /// entry relates to, or <c>null</c> when the code has none.
+    /// Gets the URL of the docs for the concept behind the code of this log entry, or <c>null</c>
+    /// when the code has no concept page.
     /// </summary>
     public string? ConceptUrl => LogEntryDocumentation.GetConceptUrl(Code);
 

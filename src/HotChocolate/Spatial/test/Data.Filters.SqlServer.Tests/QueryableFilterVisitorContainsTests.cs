@@ -1,12 +1,11 @@
 using HotChocolate.Data.Filters;
 using HotChocolate.Execution;
 using NetTopologySuite.Geometries;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorContainsTests : SchemaCache
+public sealed class QueryableFilterVisitorContainsTests : SchemaCache
 {
     private static readonly Polygon s_truePolygon = new(
         new LinearRing(
@@ -49,45 +48,49 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
-                            root(where: {
-                                bar: {
-                                    contains: {
-                                        geometry: {
-                                            type: Point,
-                                            coordinates: [1, 1]
-                                        }
+                    """
+                    {
+                        root(where: {
+                            bar: {
+                                contains: {
+                                    geometry: {
+                                        type: Point,
+                                        coordinates: [1, 1]
                                     }
                                 }
-                            }){
-                                id
                             }
-                        }")
+                        }){
+                            id
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
-                        root(where: {
-                            bar: {
-                                contains: {
-                                    geometry: {
-                                        type: Point,
-                                        coordinates: [-1, -1]
-                                    }
+                    """
+                    {
+                    root(where: {
+                        bar: {
+                            contains: {
+                                geometry: {
+                                    type: Point,
+                                    coordinates: [-1, -1]
                                 }
-                            }}){
-                                id
                             }
-                        }")
+                        }}){
+                            id
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "1")
             .AddResult(res2, "2")
             .MatchAsync(TestContext.Current.CancellationToken);
@@ -103,7 +106,8 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 ncontains: {
@@ -116,14 +120,16 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 ncontains: {
@@ -136,13 +142,14 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "2")
             .AddResult(res2, "1")
             .MatchAsync(TestContext.Current.CancellationToken);

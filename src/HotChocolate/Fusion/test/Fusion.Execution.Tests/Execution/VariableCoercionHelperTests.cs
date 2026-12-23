@@ -5,7 +5,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class VariableCoercionHelperTests : FusionTestBase
+public sealed class VariableCoercionHelperTests : FusionTestBase
 {
     [Fact]
     public void Coerce_String_WithEscapedQuotes_IsUnescaped()
@@ -236,7 +236,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                 """
                 "errors": [
                   {
-                    "message": "The value `\"xyz\"` is not a valid value for the scalar type `Int`.",
+                    "message": "The value '\"xyz\"' is not a valid value for the scalar type 'Int'.",
                     "extensions": {
                       "variable": "abc"
                     }
@@ -284,7 +284,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                 """
                 "errors": [
                   {
-                    "message": "The value `\"xyz\"` is not a valid value for the scalar type `Int`.",
+                    "message": "The value '\"xyz\"' is not a valid value for the scalar type 'Int'.",
                     "extensions": {
                       "variable": "abc[1]"
                     }
@@ -379,19 +379,19 @@ public class VariableCoercionHelperTests : FusionTestBase
                 """
                 "errors": [
                   {
-                    "message": "The value `\"wrong\"` is not a valid value for the scalar type `Int`.",
+                    "message": "The value '\"wrong\"' is not a valid value for the scalar type 'Int'.",
                     "extensions": {
                       "variable": "input.items[1].id"
                     }
                   },
                   {
-                    "message": "The field `unknown` is not defined on the input object type `ItemInput`.",
+                    "message": "The field 'unknown' is not defined on the input object type 'ItemInput'.",
                     "extensions": {
                       "variable": "input.items[0]"
                     }
                   },
                   {
-                    "message": "The required input field `id` is missing.",
+                    "message": "The required input field 'id' is missing.",
                     "path": [
                       "input",
                       "items",
@@ -467,7 +467,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                 """
                 "errors": [
                   {
-                    "message": "The OneOf Input Object `Choice` requires that exactly one field is supplied and that field must not be `null`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
+                    "message": "The OneOf Input Object 'Choice' requires that exactly one field is supplied and that field must not be 'null'. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
                     "path": [
                       "input",
                       "choice"
@@ -477,7 +477,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                     }
                   },
                   {
-                    "message": "More than one field of the OneOf Input Object `Choice` is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
+                    "message": "More than one field of the OneOf Input Object 'Choice' is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
                     "path": [
                       "input",
                       "choice"
@@ -487,7 +487,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                     }
                   },
                   {
-                    "message": "More than one field of the OneOf Input Object `Choice` is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
+                    "message": "More than one field of the OneOf Input Object 'Choice' is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
                     "path": [
                       "input",
                       "choice"
@@ -497,7 +497,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                     }
                   },
                   {
-                    "message": "More than one field of the OneOf Input Object `Choice` is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
+                    "message": "More than one field of the OneOf Input Object 'Choice' is set. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
                     "path": [
                       "input",
                       "choice"
@@ -507,7 +507,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                     }
                   },
                   {
-                    "message": "`null` was set to the field `left` of the OneOf Input Object `Choice`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
+                    "message": "'null' was set to the field 'left' of the OneOf Input Object 'Choice'. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
                     "path": [
                       "input",
                       "choice"
@@ -796,7 +796,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                 """
                 "errors": [
                   {
-                    "message": "The required input field `id` is missing.",
+                    "message": "The required input field 'id' is missing.",
                     "path": [
                       "input",
                       "id"
@@ -845,7 +845,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                 """
                 "errors": [
                   {
-                    "message": "The required input field `id` is missing.",
+                    "message": "The required input field 'id' is missing.",
                     "path": [
                       "input",
                       "items",
@@ -913,7 +913,7 @@ public class VariableCoercionHelperTests : FusionTestBase
                 """
                 "errors": [
                   {
-                    "message": "The OneOf Input Object `Choice` requires that exactly one field is supplied and that field must not be `null`. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
+                    "message": "The OneOf Input Object 'Choice' requires that exactly one field is supplied and that field must not be 'null'. OneOf Input Objects are a special variant of Input Objects where the type system asserts that exactly one of the fields must be set and non-null.",
                     "path": [
                       "input",
                       "choice"
@@ -1030,7 +1030,7 @@ public class VariableCoercionHelperTests : FusionTestBase
 
         Assert.False(success);
         Assert.Null(coercedVariableValues);
-        return Assert.IsAssignableFrom<IError>(error);
+        return Assert.IsType<IError>(error, exactMatch: false);
     }
 
     private const string OneOfSchema =
