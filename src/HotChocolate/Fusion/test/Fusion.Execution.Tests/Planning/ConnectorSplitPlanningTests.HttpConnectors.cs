@@ -1004,4 +1004,41 @@ public sealed partial class ConnectorSplitPlanningTests
         // assert
         MatchSnapshot(plan);
     }
+
+    [Fact]
+    public void Plan_Should_QueryChildConnector_When_QueryFieldReturnsMutationRoot()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: crm
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                last: Mutation @map(selection: "{}")
+            }
+
+            type Mutation {
+                ping: Int
+                    @http(source: "crm", method: POST, route: "/ping", selection: "value")
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              last {
+                ping
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
 }

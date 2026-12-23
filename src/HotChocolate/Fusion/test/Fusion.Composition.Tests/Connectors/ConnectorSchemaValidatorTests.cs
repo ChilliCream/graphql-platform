@@ -955,6 +955,35 @@ public sealed class ConnectorSchemaValidatorTests
         const string types =
             """
             type Mutation {
+                me: Profile @map(selection: "{ bio: $('x') }")
+            }
+
+            type Profile {
+                bio: String
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Mutation.me", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Mutation.me' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_NotAdviseDeclaringFields_When_MapOnMutationRootReturnsEntity()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
                 me: User @map(selection: "{ id name }")
             }
             """;
