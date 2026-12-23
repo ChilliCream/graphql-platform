@@ -3,7 +3,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 
 namespace Mocha.Transport.AzureServiceBus.Tests.Routing;
 
-public class AzureServiceBusReceiveTopologyTests
+public sealed class AzureServiceBusReceiveTopologyTests
 {
     [Fact]
     public void DiscoverTopology_Should_SubscribePublishTopicToConsumerQueue_When_BindingIsImplicit()
@@ -180,7 +180,7 @@ public class AzureServiceBusReceiveTopologyTests
 
         // assert
         Assert.Equal(
-            "No transport can handle address: " + destination,
+            "No transport can handle address: '" + destination + "'",
             Assert.IsType<InvalidOperationException>(exception).Message);
     }
 

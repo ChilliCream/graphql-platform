@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableFirstOrDefaultTests
+public sealed class QueryableFirstOrDefaultTests
 {
     private static readonly Bar[] s_barEntities =
     [
@@ -93,7 +93,8 @@ public class QueryableFirstOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             foo {
                                 objectArray {
@@ -104,7 +105,8 @@ public class QueryableFirstOrDefaultTests
                                 }
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -125,7 +127,8 @@ public class QueryableFirstOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             foo {
                                 barString
@@ -137,7 +140,8 @@ public class QueryableFirstOrDefaultTests
                                 }
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -158,7 +162,8 @@ public class QueryableFirstOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             foo {
                                 objectArray {
@@ -169,7 +174,8 @@ public class QueryableFirstOrDefaultTests
                                 }
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -190,7 +196,8 @@ public class QueryableFirstOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             foo {
                                 barString
@@ -202,7 +209,8 @@ public class QueryableFirstOrDefaultTests
                                 }
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -223,7 +231,8 @@ public class QueryableFirstOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         rootExecutable {
                             foo {
                                 objectArray {
@@ -234,7 +243,8 @@ public class QueryableFirstOrDefaultTests
                                 }
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

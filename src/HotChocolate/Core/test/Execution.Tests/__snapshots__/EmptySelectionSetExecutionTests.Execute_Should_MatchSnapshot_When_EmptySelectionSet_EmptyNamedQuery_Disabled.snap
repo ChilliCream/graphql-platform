@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Operation `Q` has an empty selection set. Root types without selections are disallowed.",
+      "message": "Operation 'Q' has an empty selection set. Root types without selections are disallowed.",
       "locations": [
         {
           "line": 1,

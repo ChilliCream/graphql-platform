@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Data.Tests;
 
-public class TypeInspectorTests
+public sealed class TypeInspectorTests
 {
     [Fact]
     public void FilterInputType_Should_BeASchemaType_When_Inferred()

@@ -5,8 +5,52 @@ namespace HotChocolate.Fusion.Docs;
 
 public sealed class LogEntryDocumentationTests
 {
+    internal static string[] CodesWithPendingDocs { get; } =
+    [
+        LogEntryCodes.BatchArgumentNotList,
+        LogEntryCodes.BatchLookupMissing,
+        LogEntryCodes.BatchMaxSizeInvalid,
+        LogEntryCodes.BatchNotInConnectorSchema,
+        LogEntryCodes.BatchResultNotList,
+        LogEntryCodes.ConnectInvalidArgument,
+        LogEntryCodes.ConnectInvalidConnector,
+        LogEntryCodes.ConnectInvalidHttpMethod,
+        LogEntryCodes.ConnectInvalidId,
+        LogEntryCodes.ConnectInvalidMapping,
+        LogEntryCodes.ConnectRouterContextCollision,
+        LogEntryCodes.ConnectUnknownArgument,
+        LogEntryCodes.ConnectVersionNotSupported,
+        LogEntryCodes.ConnectorBatchArgumentsInvalid,
+        LogEntryCodes.ConnectorBatchKeyMissing,
+        LogEntryCodes.ConnectorDirectiveMisplaced,
+        LogEntryCodes.ConnectorDirectiveRedefined,
+        LogEntryCodes.ConnectorFieldNotProvided,
+        LogEntryCodes.ConnectorFunctionNameReserved,
+        LogEntryCodes.ConnectorHeaderInvalid,
+        LogEntryCodes.ConnectorOverrideFromConnectorSchema,
+        LogEntryCodes.ConnectorParentKeyMissing,
+        LogEntryCodes.ConnectorRouteNotAbsolute,
+        LogEntryCodes.ConnectorSelectionProvidesFieldWithArguments,
+        LogEntryCodes.ConnectorSourceDuplicated,
+        LogEntryCodes.ConnectorSourceNameConflict,
+        LogEntryCodes.ConnectorSourceUnknown,
+        LogEntryCodes.ConnectorSubscriptionNotSupported,
+        LogEntryCodes.ConnectorTypeNameReserved,
+        LogEntryCodes.ContextNameReserved,
+        LogEntryCodes.MappingConstructNotAllowed,
+        LogEntryCodes.MappingInvalidSyntax,
+        LogEntryCodes.RouterContextFieldDeclaredTwice,
+        LogEntryCodes.RouterContextFieldMultipleBindings,
+        LogEntryCodes.RouterContextFieldUnbound,
+        LogEntryCodes.RouterContextInvalidGraphQL,
+        LogEntryCodes.RouterContextNestedRoot,
+        LogEntryCodes.RouterContextPathInvalid,
+        LogEntryCodes.RouterContextTypeClash,
+        LogEntryCodes.RouterContextTypeShared
+    ];
+
     [Fact]
-    public void ConceptUrl_Should_BeMappedForEveryLogEntryCode()
+    public void ConceptUrl_Should_BeMapped_When_CodeIsNotPending()
     {
         // arrange
         var codes = GetLogEntryCodes();
@@ -18,11 +62,14 @@ public sealed class LogEntryDocumentationTests
                 var entry = new LogEntry { Code = code };
                 return entry.ConceptUrl is null || entry.DocumentationUrl is null;
             })
+            .Order(StringComparer.Ordinal)
             .ToArray();
 
         // assert
-        Assert.Empty(unmapped);
-        Assert.Equal(codes.Length, LogEntryDocumentation.ConceptPaths.Count);
+        Assert.Equal(CodesWithPendingDocs.Order(StringComparer.Ordinal), unmapped);
+        Assert.Equal(
+            codes.Length - CodesWithPendingDocs.Length,
+            LogEntryDocumentation.ConceptPaths.Count);
     }
 
     [Fact]

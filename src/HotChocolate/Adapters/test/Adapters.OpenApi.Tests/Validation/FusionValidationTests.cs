@@ -9,7 +9,7 @@ using Xunit.Sdk;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class FusionValidationTests : ValidationTestBase
+public sealed class FusionValidationTests : ValidationTestBase
 {
     private DocumentNode _compositeSchema = null!;
 

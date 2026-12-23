@@ -63,7 +63,7 @@ type User @key(fields: "id") {
 Composition reports:
 
 ```text
-The merged scopes requirement of 'User.email' has 72 alternative groups, which exceeds the threshold of 64.
+The merged 'scopes' requirement of 'User.email' has 72 alternative groups, which exceeds the threshold of 64.
 ```
 
 # Fix

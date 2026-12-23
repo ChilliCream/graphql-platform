@@ -2,7 +2,7 @@ using System.Text;
 
 namespace StrawberryShake.Transport.WebSockets.Protocols;
 
-public class GraphQLWebSocketWriterExtensionTests
+public sealed class GraphQLWebSocketWriterExtensionTests
 {
     [Fact]
     public async Task WriteStartOperationMessage_WithOperation_IsMatch()
@@ -149,7 +149,8 @@ public class GraphQLWebSocketWriterExtensionTests
     private sealed class GetHeroQueryDocument : IDocument
     {
         private const string BodyString =
-            @"query GetHero {
+            """
+            query GetHero {
                 hero {
                     __typename
                     id
@@ -164,7 +165,8 @@ public class GraphQLWebSocketWriterExtensionTests
                     }
                 }
                 version
-            }";
+            }
+            """;
 
         private static readonly byte[] s_body = Encoding.UTF8.GetBytes(BodyString);
 

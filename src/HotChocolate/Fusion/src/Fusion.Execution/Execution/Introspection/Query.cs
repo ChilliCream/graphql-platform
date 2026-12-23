@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution.Introspection;
 
-internal class Query : ITypeResolverInterceptor
+internal sealed class Query : ITypeResolverInterceptor
 {
     private readonly bool _enableSemanticIntrospection;
 
@@ -71,7 +71,7 @@ internal class Query : ITypeResolverInterceptor
         {
             throw new GraphQLException(
                 ErrorBuilder.New()
-                    .SetMessage("The `first` argument must be greater than zero.")
+                    .SetMessage("The 'first' argument must be greater than zero.")
                     .Build());
         }
 
@@ -79,7 +79,7 @@ internal class Query : ITypeResolverInterceptor
         {
             throw new GraphQLException(
                 ErrorBuilder.New()
-                    .SetMessage($"The `first` argument must not exceed {MaxFirstLimit}.")
+                    .SetMessage($"The 'first' argument must not exceed {MaxFirstLimit}.")
                     .Build());
         }
 
@@ -118,7 +118,7 @@ internal class Query : ITypeResolverInterceptor
         {
             throw new GraphQLException(
                 ErrorBuilder.New()
-                    .SetMessage("The value of `after` is not a valid cursor.")
+                    .SetMessage("The value of 'after' is not a valid cursor.")
                     .Build());
         }
         catch (SearchQueryTooLargeException)
@@ -148,7 +148,7 @@ internal class Query : ITypeResolverInterceptor
             throw new GraphQLException(
                 ErrorBuilder.New()
                     .SetMessage(
-                        $"The `coordinates` argument must not exceed {MaxFirstLimit} items.")
+                        $"The 'coordinates' argument must not exceed {MaxFirstLimit} items.")
                     .Build());
         }
 
@@ -161,7 +161,7 @@ internal class Query : ITypeResolverInterceptor
                 throw new GraphQLException(
                     ErrorBuilder.New()
                         .SetMessage(
-                            "Each entry in the `coordinates` argument must be a string value.")
+                            "Each entry in the 'coordinates' argument must be a string value.")
                         .Build());
             }
 

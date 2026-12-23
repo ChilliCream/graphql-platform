@@ -98,7 +98,7 @@ public sealed class DataLoaderModuleGenerator : ISyntaxGenerator
 
         if (groups is not null)
         {
-            foreach (var (interfaceName, className) in groups.OrderBy(t => t.ClassName))
+            foreach (var (interfaceName, className) in groups.OrderBy(t => t.ClassName, StringComparer.Ordinal))
             {
                 generator.WriteAddDataLoaderGroup(className, interfaceName);
             }

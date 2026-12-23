@@ -11,7 +11,7 @@ using Snapshot = CookieCrumble.Snapshot;
 
 namespace HotChocolate.Execution.Integration.DataLoader;
 
-public class DataLoaderTests
+public sealed class DataLoaderTests
 {
     [Fact]
     public async Task ClassDataLoader()

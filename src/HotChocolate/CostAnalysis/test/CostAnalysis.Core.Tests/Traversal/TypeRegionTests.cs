@@ -1,6 +1,6 @@
 namespace HotChocolate.CostAnalysis;
 
-public class TypeRegionTests
+public sealed class TypeRegionTests
 {
     private const string Sdl =
         """

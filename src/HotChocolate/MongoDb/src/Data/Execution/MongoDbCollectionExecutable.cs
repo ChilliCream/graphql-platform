@@ -122,7 +122,7 @@ public class MongoDbCollectionExecutable<T> : MongoDbExecutable<T>
             .ConfigureAwait(false);
 
     public override async ValueTask<int> CountAsync(CancellationToken cancellationToken)
-        => (int)await BuildPipeline().CountDocumentsAsync(cancellationToken);
+        => (int)await BuildPipeline().CountDocumentsAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public override string Print() => BuildPipeline().ToString() ?? "";

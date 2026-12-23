@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate;
 
-public class GenericTypeNamingTests
+public sealed class GenericTypeNamingTests
 {
     [Fact]
     public async Task NamingResolution()

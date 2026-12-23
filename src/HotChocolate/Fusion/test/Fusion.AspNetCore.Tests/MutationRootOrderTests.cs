@@ -266,11 +266,7 @@ public sealed class MutationRootOrderTests : FusionTestBase
     // Holds the counter both source schemas add to and records every effect in order.
     public sealed class SharedCounter
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private readonly Dictionary<string, int> _counters = [];
         private readonly List<string> _effects = [];
 

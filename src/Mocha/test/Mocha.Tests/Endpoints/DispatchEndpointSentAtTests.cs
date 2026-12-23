@@ -5,7 +5,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class DispatchEndpointSentAtTests
+public sealed class DispatchEndpointSentAtTests
 {
     [Fact]
     public async Task ExecuteAsync_Should_SetSentAtAtTransport_When_MiddlewareAdvancesTime()

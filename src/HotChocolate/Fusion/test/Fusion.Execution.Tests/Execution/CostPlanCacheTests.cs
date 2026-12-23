@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion.Execution;
 /// Verifies the capacity and warmup behavior of the dedicated <see cref="Cache{TValue}"/>
 /// for <see cref="CostPlan"/> instances.
 /// </summary>
-public class CostPlanCacheTests : FusionTestBase
+public sealed class CostPlanCacheTests : FusionTestBase
 {
     [Fact]
     public async Task CostPlanCache_Should_HaveConfiguredCapacity_When_OptionIsSet()

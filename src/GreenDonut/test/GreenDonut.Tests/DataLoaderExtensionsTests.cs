@@ -2,7 +2,7 @@
 
 namespace GreenDonut;
 
-public class DataLoaderExtensionsTests
+public sealed class DataLoaderExtensionsTests
 {
     [Fact(DisplayName = "SetCacheEntry: Should throw an argument null exception for dataLoader")]
     public void SetCacheEntryDataLoaderNull()

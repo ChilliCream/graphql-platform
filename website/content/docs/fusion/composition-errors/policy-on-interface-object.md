@@ -41,9 +41,9 @@ type Media
 Composition reports:
 
 ```text
-The @interfaceObject type 'Media' in schema 'Reviews' cannot be annotated with @authenticated. Annotate its fields instead.
-The @interfaceObject type 'Media' in schema 'Reviews' cannot be annotated with @requiresScopes. Annotate its fields instead.
-The @interfaceObject type 'Media' in schema 'Reviews' cannot be annotated with @policy. Annotate its fields instead.
+The @interfaceObject type 'Media' in schema 'Reviews' cannot be annotated with '@authenticated'. Annotate its fields instead.
+The @interfaceObject type 'Media' in schema 'Reviews' cannot be annotated with '@requiresScopes'. Annotate its fields instead.
+The @interfaceObject type 'Media' in schema 'Reviews' cannot be annotated with '@policy'. Annotate its fields instead.
 ```
 
 # Fix

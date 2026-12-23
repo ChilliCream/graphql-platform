@@ -17,7 +17,7 @@ public sealed class TuiEffectQueueTests
         var release = new TaskCompletionSource();
         var stopwatch = Stopwatch.StartNew();
 
-        async Task<string> SlowEffect(TuiOperationId id, CancellationToken ct)
+        async Task<string> SlowEffect(TuiOperationId _, CancellationToken ct)
         {
             await release.Task.WaitAsync(s_testTimeout, ct);
             return "done";
@@ -45,7 +45,7 @@ public sealed class TuiEffectQueueTests
         var queue = new TuiEffectQueue<string>();
         var release = new TaskCompletionSource();
 
-        async Task<string> Effect(TuiOperationId id, CancellationToken ct)
+        async Task<string> Effect(TuiOperationId _, CancellationToken ct)
         {
             await release.Task.WaitAsync(s_testTimeout, ct);
             return "done";
@@ -74,7 +74,7 @@ public sealed class TuiEffectQueueTests
         using var gate = new ManualResetEventSlim(false);
         var stopwatch = Stopwatch.StartNew();
 
-        Task<string> BlockingEffect(TuiOperationId id, CancellationToken ct)
+        Task<string> BlockingEffect(TuiOperationId _, CancellationToken __)
         {
             gate.Wait(s_testTimeout);
             return Task.FromResult("done");
@@ -173,7 +173,7 @@ public sealed class TuiEffectQueueTests
         var queue = new TuiEffectQueue<string>();
         var thrown = new InvalidOperationException("boom");
 
-        Task<string> ThrowingEffect(TuiOperationId id, CancellationToken ct) => throw thrown;
+        Task<string> ThrowingEffect(TuiOperationId _, CancellationToken __) => throw thrown;
 
         queue.TrySubmit("compose", ThrowingEffect, testToken, out var operationId);
 
@@ -195,7 +195,7 @@ public sealed class TuiEffectQueueTests
         var queue = new TuiEffectQueue<string>();
         using var effectCts = new CancellationTokenSource();
 
-        async Task<string> CancellingEffect(TuiOperationId id, CancellationToken ct)
+        async Task<string> CancellingEffect(TuiOperationId _, CancellationToken ct)
         {
             await Task.Delay(s_testTimeout, ct);
             return "unreachable";
@@ -250,7 +250,7 @@ public sealed class TuiEffectQueueTests
         var queue = new TuiEffectQueue<string>();
         var release = new TaskCompletionSource();
 
-        async Task<string> Effect(TuiOperationId id, CancellationToken ct)
+        async Task<string> Effect(TuiOperationId _, CancellationToken ct)
         {
             await release.Task.WaitAsync(s_testTimeout, ct);
             return "done";
@@ -293,7 +293,7 @@ public sealed class TuiEffectQueueTests
         var effectEntered = new TaskCompletionSource();
         var release = new TaskCompletionSource();
 
-        async Task<string> Effect(TuiOperationId id, CancellationToken ct)
+        async Task<string> Effect(TuiOperationId _, CancellationToken ct)
         {
             effectEntered.SetResult();
             await release.Task.WaitAsync(s_testTimeout, ct);
@@ -325,7 +325,7 @@ public sealed class TuiEffectQueueTests
         var queue = new TuiEffectQueue<string>();
         var release = new TaskCompletionSource();
 
-        async Task<string> NeverCooperatesWithTheBound(TuiOperationId id, CancellationToken ct)
+        async Task<string> NeverCooperatesWithTheBound(TuiOperationId _, CancellationToken __)
         {
             // Deliberately ignores the bound; only completes when released below.
             await release.Task;

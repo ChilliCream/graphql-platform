@@ -1,12 +1,11 @@
 using HotChocolate.Data.Filters;
 using HotChocolate.Execution;
 using NetTopologySuite.Geometries;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorOverlapsTests : SchemaCache
+public sealed class QueryableFilterVisitorOverlapsTests : SchemaCache
 {
     private static readonly Polygon s_truePolygon =
         new(new LinearRing(
@@ -51,7 +50,8 @@ public class QueryableFilterVisitorOverlapsTests : SchemaCache
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 overlaps: {
@@ -74,14 +74,16 @@ public class QueryableFilterVisitorOverlapsTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 noverlaps: {
@@ -104,13 +106,14 @@ public class QueryableFilterVisitorOverlapsTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "true")
             .AddResult(res2, "false")
             .MatchAsync(TestContext.Current.CancellationToken);

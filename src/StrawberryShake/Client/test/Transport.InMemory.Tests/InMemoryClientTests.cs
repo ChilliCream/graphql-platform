@@ -10,7 +10,7 @@ using Moq;
 
 namespace StrawberryShake.Transport.InMemory;
 
-public class InMemoryClientTests
+public sealed class InMemoryClientTests
 {
     [Fact]
     public void Constructor_AllArgs_NoException()
@@ -155,12 +155,12 @@ public class InMemoryClientTests
         public static IServiceProvider RootServiceProvider { get; } =
             new ServiceCollection().BuildServiceProvider();
 
-        private class StubRootServiceProviderAccessor : IRootServiceProviderAccessor
+        private sealed class StubRootServiceProviderAccessor : IRootServiceProviderAccessor
         {
             public required IServiceProvider ServiceProvider { get; set; }
         }
 
-        private class StubSchema(IServiceProvider services) : ISchemaDefinition
+        private sealed class StubSchema(IServiceProvider services) : ISchemaDefinition
         {
             public string Name => null!;
             public string? Description => null;

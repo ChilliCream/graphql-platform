@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The field `foo` does not exist on the type `UserInput`.",
+      "message": "The field 'foo' does not exist on the type 'UserInput'.",
       "extensions": {
         "inputPath": [
           "user"

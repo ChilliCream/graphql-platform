@@ -18,7 +18,7 @@ public ref struct Utf8GraphQLRequestParser
     private readonly IDocumentHashProvider? _hashProvider;
     private readonly IDocumentCache? _cache;
     private readonly bool _useCache;
-    private readonly ParserOptions _options;
+    private readonly ParserOptions? _options;
     private readonly bool _skipDocumentBody;
     private readonly DocumentHashCache? _hashCache;
 
@@ -158,6 +158,7 @@ public ref struct Utf8GraphQLRequestParser
         const int initialCapacity = 16;
         var rentedArray = s_requestPool.Rent(initialCapacity);
         var count = 0;
+        var remainingBatchNodes = (_options ?? ParserOptions.Default).MaxAllowedNodesPerBatch;
 
         try
         {
@@ -174,7 +175,10 @@ public ref struct Utf8GraphQLRequestParser
                         rentedArray = newArray;
                     }
 
-                    rentedArray[count] = ParseRequest(ref reader, OperationDocumentId.Empty);
+                    rentedArray[count] = ParseRequest(
+                        ref reader,
+                        OperationDocumentId.Empty,
+                        ref remainingBatchNodes);
                     count++;
                 }
             }
@@ -205,6 +209,15 @@ public ref struct Utf8GraphQLRequestParser
 
     private readonly GraphQLRequest ParseRequest(ref Utf8JsonReader reader, OperationDocumentId documentId = default)
     {
+        var remainingBatchNodes = int.MaxValue;
+        return ParseRequest(ref reader, documentId, ref remainingBatchNodes);
+    }
+
+    private readonly GraphQLRequest ParseRequest(
+        ref Utf8JsonReader reader,
+        OperationDocumentId documentId,
+        ref int remainingBatchNodes)
+    {
         DocumentNode? document = null;
         OperationDocumentHash documentHash = default;
         string? operationName = null;
@@ -223,7 +236,7 @@ public ref struct Utf8GraphQLRequestParser
                 if (reader.TokenType is not JsonTokenType.PropertyName)
                 {
                     throw new InvalidGraphQLRequestException(
-                        $"Unexpected token type {reader.TokenType}. Expected PropertyName.");
+                        $"Unexpected token type '{reader.TokenType}'. Expected PropertyName.");
                 }
 
                 if (reader.ValueTextEquals("query"u8))
@@ -405,7 +418,8 @@ public ref struct Utf8GraphQLRequestParser
                     isDocumentEscaped,
                     ref document,
                     ref documentHash,
-                    ref documentId);
+                    ref documentId,
+                    ref remainingBatchNodes);
             }
             else if (!documentSequence.IsEmpty)
             {
@@ -414,14 +428,15 @@ public ref struct Utf8GraphQLRequestParser
                     isDocumentEscaped,
                     ref document,
                     ref documentHash,
-                    ref documentId);
+                    ref documentId,
+                    ref remainingBatchNodes);
             }
 
             // Validation
             if (document is null && documentId.IsEmpty && !hasDocumentBody)
             {
                 throw new InvalidGraphQLRequestException(
-                    "Request must contain either a query or a document id.");
+                    "Request must contain either a query or a document ID.");
             }
 
             return new GraphQLRequest(
@@ -447,7 +462,8 @@ public ref struct Utf8GraphQLRequestParser
         bool isEscaped,
         ref DocumentNode? document,
         ref OperationDocumentHash documentHash,
-        ref OperationDocumentId documentId)
+        ref OperationDocumentId documentId,
+        ref int remainingBatchNodes)
     {
         byte[]? rentedBuffer = null;
 
@@ -504,7 +520,10 @@ public ref struct Utf8GraphQLRequestParser
                             documentBody = rentedBuffer.AsSpan(0, Unescape(documentBody, rentedBuffer));
                         }
 
-                        document = Utf8GraphQLParser.Parse(documentBody, _options);
+                        document = Utf8GraphQLParser.Parse(
+                            documentBody,
+                            _options,
+                            ref remainingBatchNodes);
                     }
 
                     if (documentId.IsEmpty)
@@ -515,7 +534,7 @@ public ref struct Utf8GraphQLRequestParser
             }
             else
             {
-                document = Utf8GraphQLParser.Parse(documentBody, _options);
+                document = Utf8GraphQLParser.Parse(documentBody, _options, ref remainingBatchNodes);
             }
         }
         finally
@@ -539,7 +558,8 @@ public ref struct Utf8GraphQLRequestParser
         bool isEscaped,
         ref DocumentNode? document,
         ref OperationDocumentHash documentHash,
-        ref OperationDocumentId documentId)
+        ref OperationDocumentId documentId,
+        ref int remainingBatchNodes)
     {
         // When we need to unescape, escape sequences can span segment boundaries,
         // so we must work with contiguous memory. Delegate to the span-based overload
@@ -552,7 +572,13 @@ public ref struct Utf8GraphQLRequestParser
             try
             {
                 documentBody.CopyTo(rented);
-                ParseDocument(rented.AsSpan(0, length), isEscaped, ref document, ref documentHash, ref documentId);
+                ParseDocument(
+                    rented.AsSpan(0, length),
+                    isEscaped,
+                    ref document,
+                    ref documentHash,
+                    ref documentId,
+                    ref remainingBatchNodes);
             }
             finally
             {
@@ -576,7 +602,7 @@ public ref struct Utf8GraphQLRequestParser
 
                 document = _cache!.TryGetDocument(hash.Value, out cachedDocument)
                     ? cachedDocument.Body
-                    : Utf8GraphQLParser.Parse(documentBody, _options);
+                    : Utf8GraphQLParser.Parse(documentBody, _options, ref remainingBatchNodes);
 
                 if (documentId.IsEmpty)
                 {
@@ -586,7 +612,7 @@ public ref struct Utf8GraphQLRequestParser
         }
         else
         {
-            document = Utf8GraphQLParser.Parse(documentBody, _options);
+            document = Utf8GraphQLParser.Parse(documentBody, _options, ref remainingBatchNodes);
         }
     }
 
@@ -598,7 +624,7 @@ public ref struct Utf8GraphQLRequestParser
         IDocumentHashProvider documentHashProvider,
         out string hash)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(documentHashProvider);
 #else
         if (documentHashProvider is null)

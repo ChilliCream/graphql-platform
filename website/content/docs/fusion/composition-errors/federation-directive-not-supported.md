@@ -35,7 +35,7 @@ type User @key(fields: "id") {
 Composition reports:
 
 ```text
-The @composeDirective directive is not supported.
+The '@composeDirective' directive is not supported.
 ```
 
 # Fix

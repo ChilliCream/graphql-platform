@@ -56,7 +56,9 @@ public sealed class HttpUnsupportedRequestMiddleware : MiddlewareBase
                 return;
             }
 
-            var session = await Executor.GetOrCreateSessionAsync(context.RequestAborted);
+            var session = await Executor
+                .GetOrCreateSessionAsync(context.RequestAborted)
+                .ConfigureAwait(false);
 
             if (session.ReportsUnsupportedMethodOrMediaType)
             {

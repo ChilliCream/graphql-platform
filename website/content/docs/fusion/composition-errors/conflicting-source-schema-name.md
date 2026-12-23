@@ -36,7 +36,7 @@ A source schema with these settings is composed into the archive. Its name is wr
 Composition reports:
 
 ```text
-'ProductCatalog' conflicts with the existing source schema name 'product-catalog'. Either rename 'ProductCatalog' to 'product-catalog' if they're the same, or rename 'ProductCatalog' to something else if they're different.
+'ProductCatalog' conflicts with the existing source schema name 'product-catalog'. Either rename 'ProductCatalog' to 'product-catalog' if they are the same, or rename 'ProductCatalog' to something else if they are different.
 ```
 
 # Fix

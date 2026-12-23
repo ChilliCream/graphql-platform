@@ -12,7 +12,9 @@ internal sealed class PingPongJob(ISocketSession session, GraphQLSocketOptions o
         try
         {
             // first, we will wait for a connection to be established
-            await Task.Delay(options.ConnectionInitializationTimeout, cancellationToken);
+            await Task
+                .Delay(options.ConnectionInitializationTimeout, cancellationToken)
+                .ConfigureAwait(false);
 
             // if after the timeout no connection initialization was sent by the client, we will
             // close the connection. We check that the init message was received rather than that
@@ -20,7 +22,9 @@ internal sealed class PingPongJob(ISocketSession session, GraphQLSocketOptions o
             // spurious timeout for a client that initialized in time.
             if (!connection.ConnectionInitReceived)
             {
-                await session.Protocol.OnConnectionInitTimeoutAsync(session, cancellationToken);
+                await session.Protocol
+                    .OnConnectionInitTimeoutAsync(session, cancellationToken)
+                    .ConfigureAwait(false);
                 return;
             }
 
@@ -32,11 +36,13 @@ internal sealed class PingPongJob(ISocketSession session, GraphQLSocketOptions o
 
                 while (!connection.IsClosed && !cancellationToken.IsCancellationRequested)
                 {
-                    await Task.Delay(interval, cancellationToken);
+                    await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
 
                     if (!connection.IsClosed)
                     {
-                        await protocolHandler.SendKeepAliveMessageAsync(session, cancellationToken);
+                        await protocolHandler
+                            .SendKeepAliveMessageAsync(session, cancellationToken)
+                            .ConfigureAwait(false);
                     }
                 }
             }

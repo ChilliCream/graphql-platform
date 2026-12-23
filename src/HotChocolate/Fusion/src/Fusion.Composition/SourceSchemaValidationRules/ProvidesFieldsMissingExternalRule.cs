@@ -22,7 +22,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// <c>@provide</c>.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Provides-Fields-Missing-External">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Provides-Fields-Missing-External">
 /// Specification
 /// </seealso>
 internal sealed class ProvidesFieldsMissingExternalRule : IEventHandler<OutputFieldEvent>
@@ -36,7 +36,7 @@ internal sealed class ProvidesFieldsMissingExternalRule : IEventHandler<OutputFi
             return;
         }
 
-        if (schema.Features.Get<ConnectorKindMetadata>()?.Kind == "ApolloFederation"
+        if (schema.Features.Get<ConnectorKindMetadata>()?.Kind is "ApolloFederation" or "Http" or "Map"
             && providesInfo.SelectionSet is { } selectionSet)
         {
             ValidateApolloFederationSelections(

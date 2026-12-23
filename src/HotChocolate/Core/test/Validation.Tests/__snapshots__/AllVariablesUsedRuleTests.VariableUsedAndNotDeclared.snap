@@ -1,5 +1,5 @@
 {
-  "message": "The following variables were not declared: atOtherHomes.",
+  "message": "The following variables were not declared: \u0027atOtherHomes\u0027.",
   "locations": [
     {
       "line": 1,

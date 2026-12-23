@@ -35,11 +35,13 @@ internal sealed class NitroSeedUpdateNotifier(
     {
         try
         {
-            await interactionService.PromptNotificationAsync(
-                "Nitro:",
-                message,
-                new NotificationInteractionOptions { Intent = MessageIntent.Information },
-                lifetime.ApplicationStopping);
+            await interactionService
+                .PromptNotificationAsync(
+                    "Nitro:",
+                    message,
+                    new NotificationInteractionOptions { Intent = MessageIntent.Information },
+                    lifetime.ApplicationStopping)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
         {

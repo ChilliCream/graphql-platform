@@ -1,10 +1,12 @@
 using CookieCrumble.Resources;
-using Microsoft.Extensions.DependencyInjection;
+using HotChocolate.Execution;
 using HotChocolate.Execution.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Subscriptions.RabbitMQ;
 
-public class RabbitMQIntegrationTests : SubscriptionIntegrationTestBase, IClassFixture<RabbitMQResource>
+public sealed class RabbitMQIntegrationTests
+    : SubscriptionIntegrationTestBase, IClassFixture<RabbitMQResource>
 {
     private readonly RabbitMQResource _rabbitMQResource;
 
@@ -44,6 +46,46 @@ public class RabbitMQIntegrationTests : SubscriptionIntegrationTestBase, IClassF
     [Fact]
     public override Task Subscribe_And_Complete_Topic_With_ValueTypeMessage()
         => base.Subscribe_And_Complete_Topic_With_ValueTypeMessage();
+
+    [Fact]
+    public async Task Send_Should_NotBreakActiveSubscriptions_When_TopicHasNoSubscribers()
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(Timeout);
+        await using var services = CreateServer<Subscription3>();
+        var sender = services.GetRequiredService<ITopicEventSender>();
+        var activeArg = $"a_{Guid.NewGuid():N}";
+        var unsubscribedTopic = $"OnMessage_unsubscribed_{Guid.NewGuid():N}";
+
+        var result = await services.ExecuteRequestAsync(
+            $$"""subscription { onMessage(arg: "{{activeArg}}") }""",
+            cancellationToken: cts.Token);
+
+        await using var responseStream = result.ExpectResponseStream();
+        var results = responseStream.ReadResultsAsync().ConfigureAwait(false);
+
+        // act
+        await sender.SendAsync(unsubscribedTopic, "ignored", cts.Token);
+        await sender.SendAsync($"OnMessage_{activeArg}", "abc", cts.Token);
+        await sender.CompleteAsync($"OnMessage_{activeArg}");
+
+        // assert
+        var snapshot = new Snapshot();
+
+        await foreach (var response in results.WithCancellation(cts.Token).ConfigureAwait(false))
+        {
+            snapshot.Add(response);
+        }
+
+        snapshot.MatchInline(
+            """
+            {
+              "data": {
+                "onMessage": "abc"
+              }
+            }
+            """);
+    }
 
     protected override void ConfigurePubSub(IRequestExecutorBuilder graphqlBuilder)
     {

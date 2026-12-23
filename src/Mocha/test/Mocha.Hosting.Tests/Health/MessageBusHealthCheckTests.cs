@@ -129,7 +129,7 @@ public sealed class MessageBusHealthCheckTests
             () => healthCheck.CheckHealthAsync(CreateContext(), caller.Token));
 
         // assert
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.IsType<OperationCanceledException>(exception, exactMatch: false);
     }
 
     [Fact]

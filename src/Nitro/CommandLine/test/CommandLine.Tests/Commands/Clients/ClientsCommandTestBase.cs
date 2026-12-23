@@ -708,7 +708,7 @@ public abstract class ClientsCommandTestBase(NitroCommandFixture fixture) : Comm
     }
 
     protected static IPublishClientVersion_PublishClient_Errors
-        CreatePublishClientVersionNotFoundError(string tag = Tag)
+        CreatePublishClientVersionNotFoundError()
     {
         var mock = new Mock<IPublishClientVersion_PublishClient_Errors_ClientVersionNotFoundError>(MockBehavior.Strict);
         mock.SetupGet(x => x.Message).Returns("Client version not found.");
@@ -784,7 +784,7 @@ public abstract class ClientsCommandTestBase(NitroCommandFixture fixture) : Comm
     }
 
     protected static IUnpublishClient_UnpublishClient_Errors
-        CreateUnpublishClientVersionNotFoundError(string tag = Tag)
+        CreateUnpublishClientVersionNotFoundError()
     {
         var mock = new Mock<IUnpublishClient_UnpublishClient_Errors_ClientVersionNotFoundError>(MockBehavior.Strict);
         mock.SetupGet(x => x.Message).Returns("Client version not found.");

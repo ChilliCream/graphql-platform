@@ -1,8 +1,7 @@
 {
-  "message": "Required argument @deprecatedNonNull(obsoleteWithReason:) cannot be deprecated.",
+  "message": "Required argument '@deprecatedNonNull(obsoleteWithReason:)' cannot be deprecated.",
   "extensions": {
     "argument": "obsoleteWithReason",
-    "rfc": "https://github.com/graphql/graphql-spec/pull/805",
     "specifiedBy": "https://spec.graphql.org/September2025/#sec-Type-System.Directives.Type-Validation"
   }
 }

@@ -101,7 +101,7 @@ internal static class IntrospectionFields
             {
                 throw new GraphQLException(
                     ErrorBuilder.New()
-                        .SetMessage("The `first` argument must be greater than zero.")
+                        .SetMessage("The 'first' argument must be greater than zero.")
                         .Build());
             }
 
@@ -109,24 +109,26 @@ internal static class IntrospectionFields
             {
                 throw new GraphQLException(
                     ErrorBuilder.New()
-                        .SetMessage($"The `first` argument must not exceed {MaxFirstLimit}.")
+                        .SetMessage($"The 'first' argument must not exceed {MaxFirstLimit}.")
                         .Build());
             }
 
             try
             {
-                return await provider.SearchAsync(
-                    query,
-                    first,
-                    after.HasValue ? after.Value : null,
-                    minScore.HasValue ? minScore.Value : null,
-                    ctx.RequestAborted);
+                return await provider
+                    .SearchAsync(
+                        query,
+                        first,
+                        after.HasValue ? after.Value : null,
+                        minScore.HasValue ? minScore.Value : null,
+                        ctx.RequestAborted)
+                    .ConfigureAwait(false);
             }
             catch (InvalidSearchCursorException)
             {
                 throw new GraphQLException(
                     ErrorBuilder.New()
-                        .SetMessage("The value of `after` is not a valid cursor.")
+                        .SetMessage("The value of 'after' is not a valid cursor.")
                         .Build());
             }
             catch (SearchQueryTooLargeException)
@@ -161,7 +163,7 @@ internal static class IntrospectionFields
             {
                 throw new GraphQLException(
                     ErrorBuilder.New()
-                        .SetMessage($"The `coordinates` argument must not exceed {MaxFirstLimit} items.")
+                        .SetMessage($"The 'coordinates' argument must not exceed {MaxFirstLimit} items.")
                         .Build());
             }
 

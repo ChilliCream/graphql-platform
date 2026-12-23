@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class RequestExecutorBuilderExtensionsSchemaOptionsTests
+public sealed class RequestExecutorBuilderExtensionsSchemaOptionsTests
 {
     [Fact]
     public async Task ModifyOptions_ValidatePipelineOrder_False()
@@ -75,7 +75,7 @@ public class RequestExecutorBuilderExtensionsSchemaOptionsTests
             {
               "errors": [
                 {
-                  "message": "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+                  "message": "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
                   "locations": [
                     {
                       "line": 1,
@@ -115,7 +115,7 @@ public class RequestExecutorBuilderExtensionsSchemaOptionsTests
             {
               "errors": [
                 {
-                  "message": "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+                  "message": "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
                   "locations": [
                     {
                       "line": 1,
@@ -155,7 +155,7 @@ public class RequestExecutorBuilderExtensionsSchemaOptionsTests
             {
               "errors": [
                 {
-                  "message": "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+                  "message": "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
                   "locations": [
                     {
                       "line": 1,
@@ -195,7 +195,7 @@ public class RequestExecutorBuilderExtensionsSchemaOptionsTests
             {
               "errors": [
                 {
-                  "message": "Operation `Unnamed` has an empty selection set. Root types without selections are disallowed.",
+                  "message": "Operation 'Unnamed' has an empty selection set. Root types without selections are disallowed.",
                   "locations": [
                     {
                       "line": 1,

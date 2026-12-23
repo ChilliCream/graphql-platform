@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class InterfaceFieldProjectionTests
+public sealed class InterfaceFieldProjectionTests
 {
     [Fact]
     public async Task Projection_Should_ProjectInterfaceBoundFields_When_BindingIsExplicit()
