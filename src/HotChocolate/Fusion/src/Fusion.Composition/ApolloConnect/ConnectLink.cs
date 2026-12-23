@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -11,7 +12,7 @@ namespace HotChocolate.Fusion.ApolloConnect;
 /// The Apollo connect specification a schema links, with the names under which the schema spells
 /// the <c>@connect</c> and <c>@source</c> directives and the connect input types and scalars.
 /// </summary>
-internal sealed class ConnectLink
+internal sealed partial class ConnectLink
 {
     internal const string UrlMarker = "specs.apollo.dev/connect/";
 
@@ -19,21 +20,22 @@ internal sealed class ConnectLink
     private const string ConnectDirectiveName = "connect";
     private const string SourceDirectiveName = "source";
 
-    private static readonly string[] s_typeNames =
+    private static readonly (string Name, TypeKind Kind)[] s_typeKinds =
     [
-        "ConnectHTTP",
-        "SourceHTTP",
-        "HTTPHeaderMapping",
-        "ConnectBatch",
-        "ConnectorErrors",
-        "JSONSelection",
-        "URLTemplate",
-        "URLPathTemplate"
+        ("ConnectHTTP", TypeKind.InputObject),
+        ("SourceHTTP", TypeKind.InputObject),
+        ("HTTPHeaderMapping", TypeKind.InputObject),
+        ("ConnectBatch", TypeKind.InputObject),
+        ("ConnectorErrors", TypeKind.InputObject),
+        ("JSONSelection", TypeKind.Scalar),
+        ("URLTemplate", TypeKind.Scalar),
+        ("URLPathTemplate", TypeKind.Scalar)
     ];
 
     private readonly HashSet<string> _connectNames = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _sourceNames = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _typeNames = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, string> _linkedTypeNames = [with(StringComparer.Ordinal)];
 
     private ConnectLink(ConnectVersion version, string @namespace)
     {
@@ -42,10 +44,11 @@ internal sealed class ConnectLink
         _connectNames.Add(@namespace);
         _sourceNames.Add($"{@namespace}__{SourceDirectiveName}");
 
-        foreach (var name in s_typeNames)
+        foreach (var (name, _) in s_typeKinds)
         {
             _typeNames.Add(name);
             _typeNames.Add($"{@namespace}__{name}");
+            _linkedTypeNames.Add(name, $"{@namespace}__{name}");
         }
     }
 
@@ -66,7 +69,7 @@ internal sealed class ConnectLink
 
     /// <summary>
     /// Reads the connect <c>@link</c> of the schema. A link to an unsupported version writes an
-    /// error to the log.
+    /// error to the log when the schema applies <c>@connect</c> or <c>@source</c>.
     /// </summary>
     /// <param name="schema">
     /// The schema whose <c>@link</c> directives are read.
@@ -107,12 +110,7 @@ internal sealed class ConnectLink
             }
 
             var versionText = url.Value[(markerIndex + UrlMarker.Length)..];
-
-            if (!TryParseVersion(versionText, out var version))
-            {
-                log.Write(ConnectLogEntryHelper.VersionNotSupported(versionText, schema));
-                return false;
-            }
+            var isSupported = TryParseVersion(versionText, out var version);
 
             var @namespace =
                 directive.Arguments.TryGetValue("as", out var asValue)
@@ -120,17 +118,29 @@ internal sealed class ConnectLink
                     ? alias.Value
                     : DefaultNamespace;
 
-            link = new ConnectLink(version, @namespace);
+            var candidate = new ConnectLink(version, @namespace);
 
             if (directive.Arguments.TryGetValue("import", out var importValue)
                 && importValue is ListValueNode imports)
             {
                 foreach (var import in imports.Items)
                 {
-                    link.AddImport(import);
+                    candidate.AddImport(import);
                 }
             }
 
+            if (!isSupported)
+            {
+                // A link that is never applied leaves the schema to the federation path.
+                if (candidate.IsApplied(schema))
+                {
+                    log.Write(LogEntryHelper.ConnectVersionNotSupported(versionText, schema));
+                }
+
+                return false;
+            }
+
+            link = candidate;
             return true;
         }
 
@@ -178,6 +188,81 @@ internal sealed class ConnectLink
                     or MissingType)
             {
                 schema.Types.Remove(name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Determines whether the schema applies the <c>@connect</c> or the <c>@source</c> directive.
+    /// </summary>
+    /// <param name="schema">
+    /// The schema whose directive applications are checked.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when the schema applies <c>@connect</c> to a type or field, or <c>@source</c>
+    /// to the schema; otherwise, <c>false</c>.
+    /// </returns>
+    public bool IsApplied(MutableSchemaDefinition schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+
+        if (Contains(schema.Directives, IsSourceName))
+        {
+            return true;
+        }
+
+        foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
+        {
+            if (Contains(type.Directives, IsConnectName))
+            {
+                return true;
+            }
+
+            foreach (var field in type.Fields)
+            {
+                if (Contains(field.Directives, IsConnectName))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
+        static bool Contains(DirectiveCollection directives, Predicate<string> matches)
+        {
+            foreach (var directive in directives)
+            {
+                if (matches(directive.Name))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    public void RemoveApplications(MutableSchemaDefinition schema)
+    {
+        Remove(schema.Directives, IsSourceName);
+        foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
+        {
+            Remove(type.Directives, IsConnectName);
+            foreach (var field in type.Fields)
+            {
+                Remove(field.Directives, IsConnectName);
+            }
+        }
+
+        static void Remove(DirectiveCollection directives, Predicate<string> matches)
+        {
+            for (var i = directives.Count - 1; i >= 0; i--)
+            {
+                if (matches(directives[i].Name))
+                {
+                    directives.RemoveAt(i);
+                }
             }
         }
     }
@@ -262,9 +347,10 @@ internal sealed class ConnectLink
             return;
         }
 
-        if (Array.IndexOf(s_typeNames, name) >= 0)
+        if (Array.Exists(s_typeKinds, typeKind => typeKind.Name == name))
         {
             _typeNames.Add(alias ?? name);
+            _linkedTypeNames[name] = alias ?? name;
         }
     }
 }

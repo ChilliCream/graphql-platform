@@ -44,6 +44,12 @@ internal sealed class RouterContextDefinition
     /// </summary>
     public RouterContextType Root => Types[0];
 
+    /// <summary>
+    /// Gets the root fields the Apollo connect translation generated for the mappings it emits.
+    /// </summary>
+    public IReadOnlySet<RouterContextField> GeneratedFields { get; init; } =
+        ImmutableHashSet<RouterContextField>.Empty;
+
     public bool TryGetType(string name, [NotNullWhen(true)] out RouterContextType? type)
         => _typesByName.TryGetValue(name, out type);
 }

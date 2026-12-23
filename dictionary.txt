@@ -15,6 +15,7 @@ annotatable
 anthropics
 Antiforgery
 apollofederation
+apollographql
 apphost
 Arda
 ardatan
