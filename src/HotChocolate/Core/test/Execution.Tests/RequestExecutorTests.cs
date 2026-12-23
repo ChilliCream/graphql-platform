@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class RequestExecutorTests
+public sealed class RequestExecutorTests
 {
     [Theory]
     [InlineData(0)]
@@ -142,19 +142,21 @@ public class RequestExecutorTests
             .AddGraphQL()
             .AddQueryType(d => d.Name("abc").Field("a").Resolve("a"))
             .AddMutationType<Mutation>()
-            .ExecuteRequestAsync(@"
-                    mutation
+            .ExecuteRequestAsync(
+                """
+                mutation
+                {
+                    test
                     {
                         test
                         {
-                            test
-                            {
-                                bar
-                                __typename
-                            }
+                            bar
                             __typename
                         }
-                    }",
+                        __typename
+                    }
+                }
+                """,
                 cancellationToken: TestContext.Current.CancellationToken)
             .MatchSnapshotAsync();
     }

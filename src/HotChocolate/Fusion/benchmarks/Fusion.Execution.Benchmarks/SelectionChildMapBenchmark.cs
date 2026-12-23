@@ -16,6 +16,7 @@ using SelectionSet = HotChocolate.Fusion.Execution.Nodes.SelectionSet;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures the per-property child selection set resolution of the merge completion
 /// loops. Today ValueCompletion resolves the child <see cref="ResultSelectionSet"/>
 /// by response name for every property that misses the scalar fast path:
@@ -28,13 +29,14 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// fragment bodies. For a batch of N rows with k such properties the identical
 /// (response name to child) answers are recomputed N times k times per merge, and
 /// leaf selections always resolve to null yet pay the full lookup.
-///
+/// </para>
+/// <para>
 /// The optimized variant is the reconciled two-stage design. Stage 1 is a leaf
 /// gate on the cached <c>Selection.IsLeaf</c> flag (Selection.cs line 85): leaf
 /// named types never have a child set, so the lookup is skipped. Stage 2 is a
 /// lazily built copy-on-write memo mapping a <see cref="SelectionSet"/> to an
 /// array of child <see cref="ResultSelectionSet"/> references indexed by
-/// <c>selection.Id - selectionSet.Id - 1</c>, the dense id invariant that
+/// <c>selection.Id - selectionSet.Id - 1</c>, the dense ID invariant that
 /// CompositeObjectContext.cs line 48 already relies on. Memo entries are built by
 /// calling the existing TryGetChild once per selection, so lookup semantics are
 /// identical by construction, and the type-aware map is only used when the runtime
@@ -42,7 +44,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// excludes the @interfaceObject divergence case). In the product the memo would
 /// live on the plan-lifetime ResultSelectionSet itself; the benchmark keeps it in
 /// a local wrapper because product code stays unchanged.
-///
+/// </para>
+/// <para>
 /// Shapes: Small (5 direct fields, linear scan) and Large (9 direct fields,
 /// dictionary) exercise the type-unaware BuildResult sites; Fragment (3 direct
 /// fields plus 2 type-conditioned inline fragments) exercises the type-aware
@@ -52,6 +55,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// missing the scalar fast path, matching null-heavy or error-carrying rows; fast
 /// path properties never reach this lookup in either variant. The cold variant
 /// rebuilds the memo per invocation to expose the first-use build cost.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]
@@ -76,7 +80,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
     private const string OperationId = "123456789101112";
 
     // The composite operation. Its compiled SelectionSets provide the real
-    // Selection/SelectionSet ids that feed the indexed map math.
+    // Selection/SelectionSet IDs that feed the indexed map math.
     private const string QuerySource =
         """
         {
@@ -343,7 +347,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
     /// <summary>
     /// Candidate optimization in steady state: the leaf gate skips leaf selections
     /// entirely and the remaining properties read a prebuilt child array indexed by
-    /// selection id, fetched once per row from the plan-lifetime memo.
+    /// selection ID, fetched once per row from the plan-lifetime memo.
     /// </summary>
     [Benchmark]
     public int IndexedChildMap_Warm()
@@ -558,7 +562,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
             var set = workload.SelectionSet;
             var selections = set.Selections;
 
-            // The indexed map relies on the dense id invariant that
+            // The indexed map relies on the dense ID invariant that
             // CompositeObjectContext.cs line 48 already uses in production.
             for (var i = 0; i < selections.Length; i++)
             {

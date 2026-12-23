@@ -6,7 +6,7 @@ using Moq;
 
 namespace HotChocolate.Execution;
 
-public class WarmupRequestTests
+public sealed class WarmupRequestTests
 {
     [Fact]
     public async Task Warmup_Request_Warms_Up_Caches()

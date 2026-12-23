@@ -6,9 +6,7 @@ using HotChocolate.Types;
 using Marten;
 using Marten.Linq;
 using Microsoft.Extensions.DependencyInjection;
-#if NET9_0_OR_GREATER
 using Weasel.Core;
-#endif
 
 namespace HotChocolate.Data;
 
@@ -22,9 +20,8 @@ public abstract class FilterVisitorTestBase : IAsyncLifetime
 
     protected T[] CreateEntity<T>(params T[] entities) => entities;
 
-    protected async Task<IRequestExecutor> CreateSchemaAsync<TEntity, T>(
+    protected async Task<IRequestExecutor> CreateSchemaCoreAsync<TEntity, T>(
         TEntity[] entities,
-        FilterConvention? convention = null,
         bool withPaging = false,
         Action<IRequestExecutorBuilder>? configure = null)
         where TEntity : class
@@ -36,16 +33,11 @@ public abstract class FilterVisitorTestBase : IAsyncLifetime
         {
             options.Connection(Container.Resource.GetConnectionString(dbName));
 
-#if NET8_0
-            // The STJ option "AllowOutOfOrderMetadataProperties" is not supported in .NET 8.
-            options.UseNewtonsoftForSerialization();
-#else
             options.UseSystemTextJsonForSerialization(
                 enumStorage: EnumStorage.AsInteger,
                 casing: Casing.Default,
                 // See https://github.com/dotnet/runtime/issues/72604.
                 configure: jsonOptions => jsonOptions.AllowOutOfOrderMetadataProperties = true);
-#endif
         });
 
         var resolver = await BuildResolverAsync(store, entities);

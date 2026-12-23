@@ -1,6 +1,6 @@
 namespace ChilliCream.Nitro.CommandLine.Helpers;
 
-internal class PagedSelectionPrompt<TEdge>
+internal sealed class PagedSelectionPrompt<TEdge>
 {
     private readonly IPaginationContainer<TEdge> _container;
 

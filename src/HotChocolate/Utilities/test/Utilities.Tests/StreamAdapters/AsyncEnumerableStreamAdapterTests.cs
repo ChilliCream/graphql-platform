@@ -1,6 +1,6 @@
 namespace HotChocolate.Utilities.StreamAdapters;
 
-public class AsyncEnumerableStreamAdapterTests
+public sealed class AsyncEnumerableStreamAdapterTests
 {
     private readonly string[] _strings = ["a", "b", "c", "d", "e"];
 
@@ -42,7 +42,8 @@ public class AsyncEnumerableStreamAdapterTests
         }
 
         // assert
-        Assert.Collection(list, s => Assert.Equal(_strings[0], s));
+        var value = Assert.Single(list);
+        Assert.Equal(_strings[0], value);
     }
 
     [Fact]

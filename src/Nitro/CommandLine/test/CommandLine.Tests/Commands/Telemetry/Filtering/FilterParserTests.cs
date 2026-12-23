@@ -6,8 +6,8 @@ namespace ChilliCream.Nitro.CommandLine.Tests.Commands.Telemetry.Filtering;
 public sealed class FilterParserTests
 {
     [Theory]
-    [InlineData("a:1 )", "Expected whitespace but \")\" found", 5)]
-    [InlineData("status:errorhttp.status_code:500", "Expected whitespace but \":\" found", 29)]
+    [InlineData("a:1 )", "Expected whitespace but ')' found", 5)]
+    [InlineData("status:errorhttp.status_code:500", "Expected whitespace but ':' found", 29)]
     [InlineData("a:1 OR", "Missing right side of OR expression", 5)]
     [InlineData("a:1 AND", "Missing right side of AND expression", 5)]
     [InlineData(":", "Unexpected ':'", 1)]
@@ -178,7 +178,7 @@ public sealed class FilterParserTests
         var error = Assert.Throws<FilterParseException>(() => FilterParser.Parse(filter, TelemetryFilterSignal.Traces));
 
         // assert
-        Assert.Equal($"Expected whitespace but \"{adjacentToken}\" found", error.Message);
+        Assert.Equal($"Expected whitespace but '{adjacentToken}' found", error.Message);
         Assert.Equal(filter.IndexOf(adjacentToken, StringComparison.Ordinal) + 1, error.Column);
     }
 

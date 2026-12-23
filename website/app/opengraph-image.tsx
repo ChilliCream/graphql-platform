@@ -3,7 +3,7 @@ import { loadShareCardFonts } from "@/src/og/fonts";
 import { enableSatoriHooks } from "@/src/og/satoriHooks";
 import { ShareCard } from "@/src/og/ShareCard";
 
-// Required under `output: export` for this paramless metadata route, which has
+// Required under `output: export` for this parameterless metadata route, which has
 // no `generateStaticParams` to imply prerendering (unlike the per-doc card).
 export const dynamic = "force-static";
 

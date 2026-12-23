@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class SharedRootListTests : FusionTestBase
+public sealed class SharedRootListTests : FusionTestBase
 {
     [Fact]
     public async Task Shared_Root_List_Composes_Fields_From_Three_Subgraphs()

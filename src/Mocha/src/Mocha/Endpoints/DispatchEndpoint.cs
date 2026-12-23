@@ -68,8 +68,8 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
         var completed = _completed.Task;
         _pipeline = async context =>
         {
-            await completed.WaitAsync(context.CancellationToken);
-            await Volatile.Read(ref _pipeline!)(context);
+            await completed.WaitAsync(context.CancellationToken).ConfigureAwait(false);
+            await Volatile.Read(ref _pipeline!)(context).ConfigureAwait(false);
         };
         Transport = transport;
     }
@@ -273,7 +273,7 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
         return DispatchAsync(context);
     }
 
-    // TODO complete lifecyle
+    // TODO complete lifecycle
     private void AssertUninitialized()
     {
         Debug.Assert(!IsInitialized, "The endpoint must be uninitialized.");

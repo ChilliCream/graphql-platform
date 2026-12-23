@@ -12,7 +12,7 @@ using Raven.Client.Documents.Session;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class RavenAsyncDocumentQueryTests
+public sealed class RavenAsyncDocumentQueryTests
 {
     private readonly List<Foo> _foos =
     [
@@ -38,7 +38,8 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     edges {
                         node {
@@ -57,7 +58,8 @@ public class RavenAsyncDocumentQueryTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -72,7 +74,8 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(first: 2) {
                     edges {
                         node {
@@ -91,7 +94,8 @@ public class RavenAsyncDocumentQueryTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -142,7 +146,8 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     edges {
                         node {
@@ -160,7 +165,8 @@ public class RavenAsyncDocumentQueryTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -175,11 +181,13 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -194,14 +202,16 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(first:1) {
                     nodes {
                         bar
                     }
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -216,7 +226,8 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foosOffset {
                     items {
                         bar
@@ -227,7 +238,8 @@ public class RavenAsyncDocumentQueryTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -242,7 +254,8 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foosOffset(take: 2) {
                     items {
                         bar
@@ -253,7 +266,8 @@ public class RavenAsyncDocumentQueryTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -296,7 +310,8 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foosOffset {
                     items {
                         bar
@@ -306,7 +321,8 @@ public class RavenAsyncDocumentQueryTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -321,11 +337,13 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foosOffset {
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -340,11 +358,13 @@ public class RavenAsyncDocumentQueryTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foosOffset(take:1) {
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

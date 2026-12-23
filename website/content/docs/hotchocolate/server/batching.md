@@ -47,7 +47,9 @@ builder
     .ModifyServerOptions(o => o.MaxBatchSize = 2048);
 ```
 
-A value of `0` means unlimited.
+A `MaxBatchSize` of `0` means unlimited.
+
+The documents of a request batch can have **500,000** syntax nodes together. Change this limit with the [parser option](../security/request-limits.md#parser-limits) `MaxAllowedNodesPerBatch`.
 
 See [Cost Analysis](../security/cost-analysis.md#rejections-and-http-status) for how cost limits apply to a batch.
 

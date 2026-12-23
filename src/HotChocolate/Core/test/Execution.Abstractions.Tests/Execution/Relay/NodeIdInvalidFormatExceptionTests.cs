@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution.Relay;
 
-public class NodeIdInvalidFormatExceptionTests
+public sealed class NodeIdInvalidFormatExceptionTests
 {
     [Fact]
     public void Constructor_Should_ReportWholeValue_When_ValueHas128Characters()

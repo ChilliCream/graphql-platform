@@ -37,7 +37,7 @@ internal static class DeferAndStreamTestSchema
             .BuildServiceProvider();
     }
 
-    public class Query
+    public sealed class Query
     {
         private readonly List<Person> _persons =
         [
@@ -86,7 +86,7 @@ internal static class DeferAndStreamTestSchema
         }
     }
 
-    public class Person
+    public sealed class Person
     {
         private readonly string _name;
 
@@ -105,7 +105,7 @@ internal static class DeferAndStreamTestSchema
         }
     }
 
-    public class Stateful
+    public sealed class Stateful
     {
         public async Task<string> GetState([GlobalState] string requestState)
         {
@@ -122,7 +122,7 @@ internal static class DeferAndStreamTestSchema
         }
     }
 
-    public class MoreState
+    public sealed class MoreState
     {
         public async Task<string> GetStuff([GlobalState] string requestState)
         {

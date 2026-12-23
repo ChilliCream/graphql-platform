@@ -43,6 +43,14 @@ public class InterfaceTypeInfoInspector : ISyntaxInspector
                     Location.Create(possibleType.SyntaxTree, possibleType.Span)));
         }
 
+        if (classSymbol.ContainingType is not null)
+        {
+            diagnostics = diagnostics.Add(
+                Diagnostic.Create(
+                    Errors.TypeClassNested,
+                    Location.Create(possibleType.SyntaxTree, possibleType.Span)));
+        }
+
         var members = classSymbol.GetMembers();
         var resolvers = new Resolver[members.Length];
         var i = 0;

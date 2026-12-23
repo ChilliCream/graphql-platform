@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class InaccessibleTests : FusionTestBase
+public sealed class InaccessibleTests : FusionTestBase
 {
     [Fact]
     public async Task Inaccessible_Fields_Cannot_Be_Queried_Via_Introspection()

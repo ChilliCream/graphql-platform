@@ -2,27 +2,29 @@ using HotChocolate.Configuration.Validation;
 
 namespace HotChocolate.Types.Validation;
 
-public class InterfaceHasAtLeastOneImplementationRuleTests : TypeValidationTestBase
+public sealed class InterfaceHasAtLeastOneImplementationRuleTests : TypeValidationTestBase
 {
     [Fact]
     public void RejectInterfaceWithNoImplementor()
     {
-        ExpectError(@"
-          type Query { stub: Foo }
+        ExpectError(
+            """
+            type Query { stub: Foo }
 
-          interface Foo {string: String}
-        ");
+            interface Foo {string: String}
+            """);
     }
 
     [Fact]
     public void AcceptInterfaceWithOneImplementor()
     {
-        ExpectValid(@"
-          type Query { stub: Foo }
+        ExpectValid(
+            """
+            type Query { stub: Foo }
 
-          type Bar implements Foo { string: String }
+            type Bar implements Foo { string: String }
 
-          interface Foo { string: String }
-        ");
+            interface Foo { string: String }
+            """);
     }
 }

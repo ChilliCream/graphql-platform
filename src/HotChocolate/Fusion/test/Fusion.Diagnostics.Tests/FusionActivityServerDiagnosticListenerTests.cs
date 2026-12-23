@@ -29,7 +29,7 @@ using OperationRequest = HotChocolate.Transport.OperationRequest;
 namespace HotChocolate.Fusion.Diagnostics;
 
 [Collection("Instrumentation")]
-public class FusionActivityServerDiagnosticListenerTests : FusionTestBase
+public sealed class FusionActivityServerDiagnosticListenerTests : FusionTestBase
 {
     private static readonly Uri s_url = new("http://localhost:5000/graphql");
     private static readonly Uri s_webSocketUrl = new("ws://localhost:5000/graphql");
@@ -1394,7 +1394,7 @@ public class FusionActivityServerDiagnosticListenerTests : FusionTestBase
 
     private sealed class OperationStorage : IOperationDocumentStorage
     {
-        private readonly Dictionary<string, OperationDocument> _cache = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, OperationDocument> _cache = [with(StringComparer.Ordinal)];
 
         public ValueTask<IOperationDocument?> TryReadAsync(
             OperationDocumentId documentId,

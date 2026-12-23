@@ -3,7 +3,6 @@ using HotChocolate.Fusion.DirectiveMergers;
 using HotChocolate.Fusion.Directives;
 using HotChocolate.Fusion.Extensions;
 using HotChocolate.Fusion.Features;
-using HotChocolate.Fusion.Options;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using DirectiveNames = HotChocolate.Fusion.WellKnownDirectiveNames;

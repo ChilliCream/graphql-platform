@@ -1,145 +1,92 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
     <xsd:element name="root" msdata:IsDataSet="true">
-
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
     </xsd:element>
   </xsd:schema>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
   <resheader name="version">
-    <value>1.3</value>
+    <value>2.0</value>
   </resheader>
   <resheader name="reader">
-    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <resheader name="writer">
-    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AuditScope_AlreadyCommitted" xml:space="preserve">
+    <value>The audit scope is already committed and cannot be changed or committed again.</value>
+  </data>
   <data name="CompositeResultElement_GetBoolean_JsonElementHasWrongType" xml:space="preserve">
     <value>The requested operation requires an element of type '{0}', but the target element has type '{1}'.</value>
-  </data>
-  <data name="SourceResultElement_GetBoolean_JsonElementHasWrongType" xml:space="preserve">
-    <value>The requested operation requires an element of type '{0}', but the target element has type '{1}'.</value>
-  </data>
-  <data name="Rethrowable" xml:space="preserve">
-    <value>HotChocolate.Text.Json.Rethrowable</value>
-  </data>
-  <data name="JsonReaderHelper_TranscodeHelper_CannotTranscodeInvalidUtf8" xml:space="preserve">
-    <value>Cannot transcode invalid UTF-8 JSON text to UTF-16 string.</value>
-  </data>
-  <data name="ThrowHelper_ReadInvalidUTF16" xml:space="preserve">
-    <value>Cannot read invalid UTF-16 JSON text as string. Invalid surrogate value: '{0}'.</value>
-  </data>
-  <data name="ThrowHelper_ReadIncompleteUTF16" xml:space="preserve">
-    <value>Cannot read incomplete UTF-16 JSON text as string with missing low surrogate.</value>
-  </data>
-  <data name="FixedSizeArrayPool_Return_InvalidArraySize" xml:space="preserve">
-    <value>Buffer size {0} does not match expected chunk size {1}</value>
-  </data>
-  <data name="OperationPlannerGuardrailException_GuardrailExceeded" xml:space="preserve">
-    <value>Planner guardrail exceeded for operation '{0}': {1} (Limit={2}, Observed={3}).</value>
   </data>
   <data name="DeferredMutationLookupRequiredException_NoLookupAvailable" xml:space="preserve">
     <value>The @defer fragment at path '{0}' cannot be planned: its anchor type '{1}' has no lookup in the composite schema, so the deferred fields could only be sourced by re-running the mutation root field a second time, which would duplicate its side effects.</value>
   </data>
-  <data name="SourceSchemaRequestDispatcher_NodeNotRegisteredInGroup" xml:space="preserve">
-    <value>The execution node with id '{0}' is registered to be part of batching group '{1}', but no request was submitted for that node.</value>
-  </data>
-  <data name="HttpSourceSchemaClient_SubscriptionBatchNotSupported" xml:space="preserve">
-    <value>Subscription requests are not supported by batch execution.</value>
-  </data>
-  <data name="SourceSchemaClient_SubscriptionsNotSupportedByExecute" xml:space="preserve">
-    <value>Subscription requests must be executed through SubscribeAsync.</value>
-  </data>
-  <data name="SourceSchemaClient_SubscriptionsNotSupported" xml:space="preserve">
-    <value>The source schema client does not support subscription requests.</value>
-  </data>
-  <data name="HttpSourceSchemaClient_InvalidAliasBatchResponse" xml:space="preserve">
-    <value>The batched response does not follow the shape of the batched request that was sent to the source schema '{0}'.</value>
-  </data>
-  <data name="HttpSourceSchemaClient_InvalidRequestIndex" xml:space="preserve">
-    <value>The batch response contains an invalid requestIndex '{0}'.</value>
-  </data>
-  <data name="HttpSourceSchemaClient_NoResponseChannelForNode" xml:space="preserve">
-    <value>No response channel exists for node '{0}'.</value>
-  </data>
-  <data name="HttpSourceSchemaClient_InvalidVariableIndex" xml:space="preserve">
-    <value>The batch response contains an invalid variableIndex '{0}' for node '{1}'.</value>
-  </data>
-  <data name="HttpSourceSchemaClient_VariableIndexOutOfRange" xml:space="preserve">
-    <value>The batch response contains an out-of-range variableIndex '{0}'.</value>
-  </data>
-  <data name="HttpSourceSchemaClient_NoResultForNode" xml:space="preserve">
-    <value>The batch response does not contain any result for node '{0}'.</value>
-  </data>
-  <data name="FetchResultStore_InvalidRepresentationResultKind" xml:space="preserve">
-    <value>The representation result at '{0}' must be an array but was '{1}'.</value>
-  </data>
-  <data name="FetchResultStore_RepresentationResultCountMismatch" xml:space="preserve">
-    <value>The representation result at '{0}' contains {1} entries, but {2} were expected.</value>
-  </data>
-  <data name="SourceSchemaRequestDispatcher_DuplicateNodeSubmission" xml:space="preserve">
-    <value>Node '{0}' was already submitted to its batching group.</value>
-  </data>
-  <data name="SourceSchemaRequestDispatcher_RegisterGroupEmptyNodeIds" xml:space="preserve">
-    <value>At least one node ID must be provided.</value>
-  </data>
-  <data name="SourceSchemaRequestDispatcher_OperationAborted" xml:space="preserve">
-    <value>The operation execution was aborted.</value>
-  </data>
-  <data name="OperationPlan_NodeNotFound" xml:space="preserve">
-    <value>No execution node with id '{0}' exists in this plan.</value>
-  </data>
-  <data name="OperationPlan_IncrementalPlanParentNotFound" xml:space="preserve">
-    <value>Could not resolve parent execution node for incremental plan at path '{0}'.</value>
-  </data>
-  <data name="OperationBatchExecutionNode_MissingBatchResult" xml:space="preserve">
-    <value>The batch response does not contain any result for operation '{0}'.</value>
-  </data>
-  <data name="ExecutionNode_MissingBooleanVariable" xml:space="preserve">
-    <value>Expected to have a boolean value for variable '${0}'.</value>
-  </data>
-  <data name="PlanQueue_NodeLookupNotFound" xml:space="preserve">
-    <value>Expected to have at least one lookup with just an 'id' argument for type '{0}'.</value>
-  </data>
-  <data name="JsonOperationPlanParser_SingleOperationRequired" xml:space="preserve">
-    <value>There must be exactly one operation definition in the operation document of the operation plan.</value>
-  </data>
-  <data name="NodeFieldExecutionNode_InvalidNodeIdFormat" xml:space="preserve">
-    <value>The node ID string has an invalid format.</value>
-  </data>
-  <data name="FetchResultStore_InvalidTargetValueKind" xml:space="preserve">
-    <value>Expected the value at result path '{1}' for selection path '{0}' to be an object or list, but found '{2}'.</value>
+  <data name="DeliveryGroup_InvalidIfVariable" xml:space="preserve">
+    <value>The variable '{0}' has an invalid value.</value>
   </data>
   <data name="DocumentRewriter_FieldDoesNotExistOnType" xml:space="preserve">
     <value>The field '{0}' does not exist on the type '{1}'.</value>
   </data>
-  <data name="DocumentRewriter_InvalidTypeConditionOnInlineFragment" xml:space="preserve">
-    <value>An inline fragment on type '{0}' has an invalid type condition. The type '{1}' does not exist.</value>
+  <data name="DocumentRewriter_FragmentDoesNotExist" xml:space="preserve">
+    <value>A fragment with the name '{0}' does not exist.</value>
   </data>
   <data name="DocumentRewriter_InvalidTypeConditionOnFragment" xml:space="preserve">
     <value>The fragment '{0}' has an invalid type condition. The type '{1}' does not exist.</value>
   </data>
-  <data name="DocumentRewriter_FragmentDoesNotExist" xml:space="preserve">
-    <value>A fragment with the name '{0}' does not exist.</value>
+  <data name="DocumentRewriter_InvalidTypeConditionOnInlineFragment" xml:space="preserve">
+    <value>An inline fragment on type '{0}' has an invalid type condition. The type '{1}' does not exist.</value>
   </data>
   <data name="DocumentRewriter_MutationFieldHasTooManyConditionVariants" xml:space="preserve">
     <value>The repeated mutation field '{0}' needs more than {1} @skip and @include conditions to run once in document order.</value>
   </data>
-  <data name="ErrorHelper_MaxFieldCostReached" xml:space="preserve">
-    <value>The maximum allowed field cost was exceeded.</value>
-  </data>
-  <data name="ErrorHelper_MaxTypeCostReached" xml:space="preserve">
-    <value>The maximum allowed type cost was exceeded.</value>
-  </data>
-  <data name="ErrorHelper_MaxResponseSizeReached" xml:space="preserve">
-    <value>The maximum allowed response size was exceeded.</value>
-  </data>
-  <data name="ErrorHelper_ResponseSizeAnalysisNotEnabled" xml:space="preserve">
-    <value>The request cost options set MaxResponseSize, but the schema does not enable the response-size analysis.</value>
+  <data name="ErrorHelper_AuthorizationFailed" xml:space="preserve">
+    <value>The authorization of the request could not be evaluated.</value>
   </data>
   <data name="ErrorHelper_EmptyVariableBatch" xml:space="preserve">
     <value>A variable batch request must contain at least one variable set.</value>
@@ -147,41 +94,17 @@
   <data name="ErrorHelper_IncrementalDeliveryNotAcceptable" xml:space="preserve">
     <value>The client does not accept a response content type that supports incremental delivery.</value>
   </data>
-  <data name="ErrorHelper_OperationKindNotAllowed" xml:space="preserve">
-    <value>The specified operation kind is not allowed.</value>
+  <data name="ErrorHelper_MaxFieldCostReached" xml:space="preserve">
+    <value>The maximum allowed field cost was exceeded.</value>
   </data>
-  <data name="PolicyEvaluationContext_EntryNotPartOfContext" xml:space="preserve">
-    <value>The policy entry is not part of this evaluation context.</value>
+  <data name="ErrorHelper_MaxResponseSizeReached" xml:space="preserve">
+    <value>The maximum allowed response size was exceeded.</value>
   </data>
-  <data name="PolicyResolver_PolicyNotResolved" xml:space="preserve">
-    <value>No policy provider knows the policy '{0}' of the directive '@{1}'.</value>
+  <data name="ErrorHelper_MaxTypeCostReached" xml:space="preserve">
+    <value>The maximum allowed type cost was exceeded.</value>
   </data>
-  <data name="FusionPolicyOptions_ReadOnly" xml:space="preserve">
-    <value>The policy options are read-only.</value>
-  </data>
-  <data name="FusionPolicyOptions_SchemeChallengeEmpty" xml:space="preserve">
-    <value>The WWW-Authenticate challenge of the authentication scheme '{0}' must not be null, empty or whitespace.</value>
-  </data>
-  <data name="PolicyValidation_SchemeNotRegistered" xml:space="preserve">
-    <value>The authentication scheme '{0}' of the policy options is not registered. Register it, remove it from the schemes, or disable the policy validation.</value>
-  </data>
-  <data name="PolicyValidation_NoSchemeRegistered" xml:space="preserve">
-    <value>The schema uses policy directives but no authentication scheme is registered. Register an authentication scheme, or disable the policy validation.</value>
-  </data>
-  <data name="PolicyValidation_NoSchemeLookup" xml:space="preserve">
-    <value>The schema uses policy directives but the host exposes no authentication schemes. Add the gateway through HotChocolate.Fusion.AspNetCore, or set DisablePolicyValidation.</value>
-  </data>
-  <data name="PolicyValidation_SchemesEmpty" xml:space="preserve">
-    <value>The Schemes list is empty; omit it to use every registered scheme or list at least one.</value>
-  </data>
-  <data name="PolicyValidation_SchemesWithoutLookup" xml:space="preserve">
-    <value>The Schemes option lists authentication schemes but the host exposes no authentication schemes. Register the authentication scheme lookup through HotChocolate.Fusion.AspNetCore, or do not set Schemes.</value>
-  </data>
-  <data name="PolicyEvaluationContext_EntryAlreadyAnswered" xml:space="preserve">
-    <value>The policy '{1}' already answered the entry of the field '{0}'. An entry takes exactly one verdict.</value>
-  </data>
-  <data name="OperationPolicy_OperationPlanMissing" xml:space="preserve">
-    <value>The operation policy middleware requires an operation plan.</value>
+  <data name="ErrorHelper_NonNullViolation" xml:space="preserve">
+    <value>Cannot return null for non-nullable field.</value>
   </data>
   <data name="ErrorHelper_NotAuthenticated" xml:space="preserve">
     <value>The current user is not authenticated.</value>
@@ -189,41 +112,11 @@
   <data name="ErrorHelper_NotAuthorized" xml:space="preserve">
     <value>The current user is not authorized to access this resource.</value>
   </data>
-  <data name="ErrorHelper_NonNullViolation" xml:space="preserve">
-    <value>Cannot return null for non-nullable field.</value>
+  <data name="ErrorHelper_OperationKindNotAllowed" xml:space="preserve">
+    <value>The specified operation kind is not allowed.</value>
   </data>
-  <data name="ErrorHelper_AuthorizationFailed" xml:space="preserve">
-    <value>The authorization of the request could not be evaluated.</value>
-  </data>
-  <data name="OperationPolicy_BooleanTypeMissing" xml:space="preserve">
-    <value>The schema does not define the Boolean type that the policy variables require.</value>
-  </data>
-  <data name="VariableValueCollection_VariableAlreadyExists" xml:space="preserve">
-    <value>The variable {0} already exists in the variable value collection.</value>
-  </data>
-  <data name="DeliveryGroup_InvalidIfVariable" xml:space="preserve">
-    <value>The variable {0} has an invalid value.</value>
-  </data>
-  <data name="PolicyPlan_SelectionNotInPlan" xml:space="preserve">
-    <value>The policy plan refers to a selection that belongs neither to the operation of the plan nor to one of its incremental plans.</value>
-  </data>
-  <data name="PolicyPlan_IncrementalPlanNotFound" xml:space="preserve">
-    <value>The policy plan refers to the incremental plan {0}, which the operation plan does not contain.</value>
-  </data>
-  <data name="PolicyPlan_SelectionNotFound" xml:space="preserve">
-    <value>The policy plan refers to the selection '{0}', which the operation does not contain.</value>
-  </data>
-  <data name="PolicyPlan_OperandNotFound" xml:space="preserve">
-    <value>The policy variable '{0}' combines the variable '{1}', which is not defined before it.</value>
-  </data>
-  <data name="AuditScope_AlreadyCommitted" xml:space="preserve">
-    <value>The audit scope is already committed and cannot be changed or committed again.</value>
-  </data>
-  <data name="OperationPolicy_EvaluationFaulted" xml:space="preserve">
-    <value>The policy evaluation of the request faulted without the request being canceled.</value>
-  </data>
-  <data name="FetchResultStore_DeferredRequirementNotImported" xml:space="preserve">
-    <value>A deferred incremental plan fetch references a requirement that was not imported.</value>
+  <data name="ErrorHelper_ResponseSizeAnalysisNotEnabled" xml:space="preserve">
+    <value>The request cost options set MaxResponseSize, but the schema does not enable the response-size analysis.</value>
   </data>
   <data name="EventStreamExecutionNode_InvalidTopicValue" xml:space="preserve">
     <value>The value of the argument '{0}' cannot be used in an event stream topic.</value>
@@ -231,7 +124,136 @@
   <data name="EventStreamExecutionNode_SubscriptionDisposalFailed" xml:space="preserve">
     <value>One or more resources of the event stream subscription could not be disposed.</value>
   </data>
+  <data name="ExecutionNode_MissingBooleanVariable" xml:space="preserve">
+    <value>Expected to have a boolean value for variable '${0}'.</value>
+  </data>
+  <data name="FetchResultStore_DeferredRequirementNotImported" xml:space="preserve">
+    <value>A deferred incremental plan fetch references a requirement that was not imported.</value>
+  </data>
+  <data name="FetchResultStore_InvalidRepresentationResultKind" xml:space="preserve">
+    <value>The representation result at '{0}' must be an array but was '{1}'.</value>
+  </data>
+  <data name="FetchResultStore_InvalidTargetValueKind" xml:space="preserve">
+    <value>Expected the value at result path '{1}' for selection path '{0}' to be an object or list, but found '{2}'.</value>
+  </data>
+  <data name="FetchResultStore_RepresentationResultCountMismatch" xml:space="preserve">
+    <value>The representation result at '{0}' contains {1} entries, but {2} were expected.</value>
+  </data>
+  <data name="FusionPolicyOptions_ReadOnly" xml:space="preserve">
+    <value>The policy options are read-only.</value>
+  </data>
+  <data name="FusionPolicyOptions_SchemeChallengeEmpty" xml:space="preserve">
+    <value>The WWW-Authenticate challenge of the authentication scheme '{0}' must not be null, empty or whitespace.</value>
+  </data>
+  <data name="GatewayConfigurationValidator_ConnectorRequiresNitroRouter" xml:space="preserve">
+    <value>The source schema '{0}' uses HTTP connectors, which require Nitro Router. This gateway cannot execute the configuration.</value>
+  </data>
+  <data name="GatewayConfigurationValidator_RequirementRequiresNitroRouter" xml:space="preserve">
+    <value>The requirement on '{0}.{1}' in source schema '{2}' uses mapping functions or the router context, which require Nitro Router. This gateway cannot execute the configuration.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_InvalidAliasBatchResponse" xml:space="preserve">
+    <value>The batched response does not follow the shape of the batched request that was sent to the source schema '{0}'.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_InvalidRequestIndex" xml:space="preserve">
+    <value>The batch response contains an invalid requestIndex '{0}'.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_InvalidVariableIndex" xml:space="preserve">
+    <value>The batch response contains an invalid variableIndex '{0}' for node '{1}'.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_SubscriptionBatchNotSupported" xml:space="preserve">
+    <value>Subscription requests are not supported by batch execution.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_VariableIndexOutOfRange" xml:space="preserve">
+    <value>The batch response contains an out-of-range variableIndex '{0}'.</value>
+  </data>
+  <data name="JsonOperationPlanParser_SingleOperationRequired" xml:space="preserve">
+    <value>There must be exactly one operation definition in the operation document of the operation plan.</value>
+  </data>
+  <data name="JsonReaderHelper_TranscodeHelper_CannotTranscodeInvalidUtf8" xml:space="preserve">
+    <value>Cannot transcode invalid UTF-8 JSON text to UTF-16 string.</value>
+  </data>
   <data name="LookupEntityQueryRewriter_RepresentationsVariableMissing" xml:space="preserve">
     <value>The Apollo entities operation does not read its representations from a variable.</value>
+  </data>
+  <data name="NodeFieldExecutionNode_InvalidNodeIdFormat" xml:space="preserve">
+    <value>The node ID string has an invalid format.</value>
+  </data>
+  <data name="OperationBatchExecutionNode_MissingBatchResult" xml:space="preserve">
+    <value>The batch response does not contain any result for operation '{0}'.</value>
+  </data>
+  <data name="OperationPlannerGuardrailException_GuardrailExceeded" xml:space="preserve">
+    <value>Planner guardrail exceeded for operation '{0}': '{1}' (Limit={2}, Observed={3}).</value>
+  </data>
+  <data name="OperationPlan_IncrementalPlanParentNotFound" xml:space="preserve">
+    <value>Could not resolve parent execution node for incremental plan at path '{0}'.</value>
+  </data>
+  <data name="OperationPlan_NodeNotFound" xml:space="preserve">
+    <value>No execution node with ID '{0}' exists in this plan.</value>
+  </data>
+  <data name="OperationPolicy_BooleanTypeMissing" xml:space="preserve">
+    <value>The schema does not define the Boolean type that the policy variables require.</value>
+  </data>
+  <data name="OperationPolicy_EvaluationFaulted" xml:space="preserve">
+    <value>The policy evaluation of the request faulted without the request being canceled.</value>
+  </data>
+  <data name="OperationPolicy_OperationPlanMissing" xml:space="preserve">
+    <value>The operation policy middleware requires an operation plan.</value>
+  </data>
+  <data name="PlanQueue_NodeLookupNotFound" xml:space="preserve">
+    <value>Expected to have at least one lookup with just an 'id' argument for type '{0}'.</value>
+  </data>
+  <data name="PolicyEvaluationContext_EntryAlreadyAnswered" xml:space="preserve">
+    <value>The policy '{1}' already answered the entry of the field '{0}'. An entry takes exactly one verdict.</value>
+  </data>
+  <data name="PolicyEvaluationContext_EntryNotPartOfContext" xml:space="preserve">
+    <value>The policy entry is not part of this evaluation context.</value>
+  </data>
+  <data name="PolicyPlan_IncrementalPlanNotFound" xml:space="preserve">
+    <value>The policy plan refers to the incremental plan '{0}', which the operation plan does not contain.</value>
+  </data>
+  <data name="PolicyPlan_OperandNotFound" xml:space="preserve">
+    <value>The policy variable '{0}' combines the variable '{1}', which is not defined before it.</value>
+  </data>
+  <data name="PolicyPlan_SelectionNotFound" xml:space="preserve">
+    <value>The policy plan refers to the selection '{0}', which the operation does not contain.</value>
+  </data>
+  <data name="PolicyPlan_SelectionNotInPlan" xml:space="preserve">
+    <value>The policy plan refers to a selection that belongs neither to the operation of the plan nor to one of its incremental plans.</value>
+  </data>
+  <data name="PolicyResolver_PolicyNotResolved" xml:space="preserve">
+    <value>No policy provider knows the policy '{0}' of the directive '@{1}'.</value>
+  </data>
+  <data name="PolicyValidation_NoSchemeLookup" xml:space="preserve">
+    <value>The schema uses policy directives but the host exposes no authentication schemes. Add the gateway through HotChocolate.Fusion.AspNetCore, or set DisablePolicyValidation.</value>
+  </data>
+  <data name="PolicyValidation_NoSchemeRegistered" xml:space="preserve">
+    <value>The schema uses policy directives but no authentication scheme is registered. Register an authentication scheme, or disable the policy validation.</value>
+  </data>
+  <data name="PolicyValidation_SchemeNotRegistered" xml:space="preserve">
+    <value>The authentication scheme '{0}' of the policy options is not registered. Register it, remove it from the schemes, or disable the policy validation.</value>
+  </data>
+  <data name="PolicyValidation_SchemesEmpty" xml:space="preserve">
+    <value>The Schemes list is empty; omit it to use every registered scheme or list at least one.</value>
+  </data>
+  <data name="PolicyValidation_SchemesWithoutLookup" xml:space="preserve">
+    <value>The Schemes option lists authentication schemes but the host exposes no authentication schemes. Register the authentication scheme lookup through HotChocolate.Fusion.AspNetCore, or do not set Schemes.</value>
+  </data>
+  <data name="Rethrowable" xml:space="preserve">
+    <value>HotChocolate.Text.Json.Rethrowable</value>
+  </data>
+  <data name="SourceResultElement_GetBoolean_JsonElementHasWrongType" xml:space="preserve">
+    <value>The requested operation requires an element of type '{0}', but the target element has type '{1}'.</value>
+  </data>
+  <data name="SourceSchemaClient_SubscriptionsNotSupportedByExecute" xml:space="preserve">
+    <value>Subscription requests must be executed through SubscribeAsync.</value>
+  </data>
+  <data name="ThrowHelper_ReadIncompleteUTF16" xml:space="preserve">
+    <value>Cannot read incomplete UTF-16 JSON text as string with missing low surrogate.</value>
+  </data>
+  <data name="ThrowHelper_ReadInvalidUTF16" xml:space="preserve">
+    <value>Cannot read invalid UTF-16 JSON text as string. Invalid surrogate value: '{0}'.</value>
+  </data>
+  <data name="VariableValueCollection_VariableAlreadyExists" xml:space="preserve">
+    <value>The variable '{0}' already exists in the variable value collection.</value>
   </data>
 </root>

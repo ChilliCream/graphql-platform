@@ -2,7 +2,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Tests;
 
-public class DefaultNamingConventionsTests
+public sealed class DefaultNamingConventionsTests
 {
     private static readonly HostInfo s_hostWithService = new()
     {
@@ -353,7 +353,7 @@ public class DefaultNamingConventionsTests
         public bool IsServerGC => false;
         public int ProcessorCount => 4;
         public DateTimeOffset? ProcessStartTime => null;
-        public bool? IsAotCompiled => false;
+        public bool IsAotCompiled => false;
         public bool DebuggerAttached => false;
     }
 }

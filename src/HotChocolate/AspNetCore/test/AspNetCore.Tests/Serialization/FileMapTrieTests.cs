@@ -47,7 +47,7 @@ public sealed class FileMapTrieTests
     public void Parse_Should_ReturnEmptyTrie_When_MapIsEmpty()
     {
         // arrange
-        Dictionary<string, string[]> map = new();
+        Dictionary<string, string[]> map = [];
 
         // act
         var trie = FileMapTrie.Parse(map);
@@ -152,7 +152,7 @@ public sealed class FileMapTrieTests
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
             "The variable paths must either all start with an operation index "
-            + "or all start with `variables`.",
+            + "or all start with 'variables'.",
             error.Message);
         Assert.Equal("HC0141", error.Code);
     }

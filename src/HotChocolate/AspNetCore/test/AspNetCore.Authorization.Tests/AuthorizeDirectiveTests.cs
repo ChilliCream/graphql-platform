@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore.Authorization;
 
-public class AuthorizeDirectiveTests
+public sealed class AuthorizeDirectiveTests
 {
     [Fact]
     public void CreateInstance_PolicyRoles_PolicyIsNullRolesHasItems()

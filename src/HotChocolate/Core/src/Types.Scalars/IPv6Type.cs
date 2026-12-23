@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `IPv6` scalar type represents a valid IPv6 address as defined in
+/// The <c>IPv6</c> scalar type represents a valid IPv6 address as defined in
 /// <a href="https://tools.ietf.org/html/rfc8064">RFC8064</a>
 /// </summary>
 public partial class IPv6Type : RegexType

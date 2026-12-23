@@ -75,14 +75,16 @@ public sealed class InMemoryDispatchEndpoint(InMemoryMessagingTransport transpor
                 else
                 {
                     throw new InvalidOperationException(
-                        $"Cannot determine topic or queue name from destination address {destinationAddress}");
+                        "Cannot determine topic or queue name from destination address "
+                        + $"'{destinationAddress}'");
                 }
             }
 
             if (resource is null)
             {
                 throw new InvalidOperationException(
-                    $"Cannot determine topic or queue name from destination address {destinationAddress}");
+                    "Cannot determine topic or queue name from destination address "
+                    + $"'{destinationAddress}'");
             }
         }
         else
@@ -102,7 +104,7 @@ public sealed class InMemoryDispatchEndpoint(InMemoryMessagingTransport transpor
             throw new InvalidOperationException("Resource not found");
         }
 
-        await resource.SendAsync(envelope, cancellationToken);
+        await resource.SendAsync(envelope, cancellationToken).ConfigureAwait(false);
     }
 
     protected override void OnComplete(

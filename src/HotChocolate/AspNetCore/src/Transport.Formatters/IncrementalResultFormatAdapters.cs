@@ -17,7 +17,7 @@ internal static class IncrementalRfc1ResultFormatAdapter
         JsonSerializerOptions options,
         OperationResultFormatterContext context)
     {
-        // We capture the defragmentized document from the first result that carries it.
+        // We capture the defragmented document from the first result that carries it.
         // In a stream of incremental results, the document is the same on every result.
         context.InitializeDocument(result.Document);
         var deferLookup = context.DeferSelectionLookup;
@@ -53,7 +53,7 @@ internal static class IncrementalRfc1ResultFormatAdapter
                 if (!pending.TryGetValue(item.Id, out var pendingResult))
                 {
                     throw new InvalidOperationException(
-                        $"Received incremental result for unannounced id '{item.Id}'.");
+                        $"Received incremental result for unannounced ID '{item.Id}'.");
                 }
 
                 if (item is IncrementalObjectResult objectResult)
@@ -138,7 +138,7 @@ internal static class IncrementalRfc1ResultFormatAdapter
                     if (!pending.TryGetValue(completed.Id, out var pendingResult))
                     {
                         throw new InvalidOperationException(
-                            $"Received completed result for unannounced id '{completed.Id}'.");
+                            $"Received completed result for unannounced ID '{completed.Id}'.");
                     }
 
                     (entries ??= []).Add(
@@ -996,7 +996,7 @@ internal sealed class DeferSelectionLookup
 
 internal sealed class DeferSelectionTree
 {
-    private readonly Dictionary<string, DeferSelectionTree> _fieldsByName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DeferSelectionTree> _fieldsByName = [with(StringComparer.Ordinal)];
     private readonly List<DeferSelectionField> _fields = [];
 
     public IReadOnlyList<DeferSelectionField> Fields => _fields;

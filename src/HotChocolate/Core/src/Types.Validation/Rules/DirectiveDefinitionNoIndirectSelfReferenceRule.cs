@@ -180,7 +180,7 @@ public sealed class DirectiveDefinitionNoIndirectSelfReferenceRule
         public Dictionary<ITypeSystemMember, List<Reference>> ReferencesByMember { get; } = [];
 
         public HashSet<HashSet<ITypeSystemMember>> ReportedCycles { get; }
-            = new(HashSet<ITypeSystemMember>.CreateSetComparer());
+            = [with(HashSet<ITypeSystemMember>.CreateSetComparer())];
 
         public List<LogEntry> LogEntries { get; } = [];
     }

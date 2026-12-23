@@ -1,5 +1,4 @@
 using System.Text.Json;
-using CookieCrumble.Xunit3.Attributes;
 using HotChocolate.Execution;
 using HotChocolate.Features;
 using HotChocolate.Language;
@@ -9,10 +8,10 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class LatitudeTypeTests : ScalarTypeTestBase
+public sealed class LatitudeTypeTests : ScalarTypeTestBase
 {
     [Fact]
-    protected void Schema_WithScalar_IsMatch()
+    public void Schema_WithScalar_IsMatch()
     {
         // arrange
         var schema = BuildSchema<LatitudeType>();
@@ -34,7 +33,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectIsStringInstanceToMatch()
+    public void Latitude_ExpectIsStringInstanceToMatch()
     {
         // arrange
         var scalar = CreateType<LatitudeType>();
@@ -48,7 +47,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToThrowOnInvalidString()
+    public void Latitude_ExpectValueToLiteralToThrowOnInvalidString()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -62,7 +61,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToMatchInt()
+    public void Latitude_ExpectValueToLiteralToMatchInt()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -76,7 +75,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToThrowOnInvalidInt()
+    public void Latitude_ExpectValueToLiteralToThrowOnInvalidInt()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -90,7 +89,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToMatchDouble()
+    public void Latitude_ExpectValueToLiteralToMatchDouble()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -104,7 +103,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToThrowOnInvalidDouble()
+    public void Latitude_ExpectValueToLiteralToThrowOnInvalidDouble()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -118,7 +117,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToThrowOnInvalidType()
+    public void Latitude_ExpectValueToLiteralToThrowOnInvalidType()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -131,14 +130,16 @@ public class LatitudeTypeTests : ScalarTypeTestBase
         Assert.IsType<LeafCoercionException>(result);
     }
 
-    [Theory]
-    [UseCulture("en-US")]
+    [CulturedTheory(["en-US", "de-DE"])]
     [InlineData("38° 36' 0.000\" S", -38.6, 1)]
+    [InlineData("38° 36' 0.000\" s", -38.6, 1)]
     [InlineData("66° 54' 0.000\" S", -66.9, 1)]
     [InlineData("39° 51' 21.600\" N", 39.86, 2)]
+    [InlineData("39° 51' 21.600\" n", 39.86, 2)]
     [InlineData("52° 19' 48.000\" N", 52.33, 2)]
     [InlineData("51° 30' 28.800\" N", 51.508, 3)]
     [InlineData("64° 45' 18.000\" N", 64.755, 3)]
+    [InlineData("39° 51.36' N", 39.856, 3)]
     [InlineData("36° 16' 57.360\" N", 36.2826, 4)]
     [InlineData("6° 10' 50.160\" S", -6.1806, 4)]
     [InlineData("41° 53' 30.95\" N", 41.89193, 5)]
@@ -149,7 +150,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     [InlineData("23° 19' 19.453\" S", -23.3220703, 7)]
     [InlineData("66° 0' 21.983\" N", 66.00610639, 8)]
     [InlineData("76° 49' 14.845\" N", 76.82079028, 8)]
-    protected void Latitude_ExpectParseLiteralToMatch(
+    public void Latitude_ExpectParseLiteralToMatch(
         string literal,
         double runtime,
         int precision)
@@ -166,7 +167,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectParseLiteralToThrowSerializationException()
+    public void Latitude_ExpectParseLiteralToThrowSerializationException()
     {
         // arrange
         var scalar = CreateType<LatitudeType>();
@@ -180,7 +181,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToMatchType()
+    public void Latitude_ExpectValueToLiteralToMatchType()
     {
         // arrange
         var scalar = CreateType<LatitudeType>();
@@ -193,15 +194,19 @@ public class LatitudeTypeTests : ScalarTypeTestBase
         Assert.Equal(typeof(StringValueNode), result.GetType());
     }
 
-    [Theory]
-    [UseCulture("en-US")]
+    [CulturedTheory(["en-US", "de-DE"])]
+    [InlineData(90d, "90° 0' 0\" N")]
+    [InlineData(-90d, "90° 0' 0\" S")]
     [InlineData(-38.6, "38° 36' 0\" S")]
     [InlineData(-66.9, "66° 54' 0\" S")]
+    [InlineData(-0.0, "0° 0' 0\" N")]
     [InlineData(52.33, "52° 19' 48\" N")]
     [InlineData(51.508, "51° 30' 28.8\" N")]
     [InlineData(64.755, "64° 45' 18\" N")]
+    [InlineData(-0.005, "0° 0' 18\" S")]
     [InlineData(36.2826, "36° 16' 57.36\" N")]
     [InlineData(-6.1806, "6° 10' 50.16\" S")]
+    [InlineData(-0.1807, "0° 10' 50.52\" S")]
     [InlineData(41.89193, "41° 53' 30.948\" N")]
     [InlineData(40.71427, "40° 42' 51.372\" N")]
     [InlineData(42.833013, "42° 49' 58.8468\" N")]
@@ -210,7 +215,10 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     [InlineData(-23.3220703, "23° 19' 19.45308\" S")]
     [InlineData(66.00610639, "66° 0' 21.983004\" N")]
     [InlineData(76.82079028, "76° 49' 14.845008\" N")]
-    protected void Latitude_ExpectValueToLiteralToMatch(double runtime, string literal)
+    [InlineData(-45.00000001, "45° 0' 0.000036\" S")]
+    [InlineData(10.1, "10° 6' 0\" N")]
+    [InlineData(-9.999999999999, "10° 0' 0\" S")]
+    public void Latitude_ExpectValueToLiteralToMatch(double runtime, string literal)
     {
         // arrange
         var scalar = CreateType<LatitudeType>();
@@ -223,8 +231,49 @@ public class LatitudeTypeTests : ScalarTypeTestBase
         Assert.Equal(expected, result, SyntaxComparer.BySyntax);
     }
 
+    [CulturedTheory(["en-US", "de-DE"])]
+    [InlineData(-23.1066658)]
+    [InlineData(-0.1807)]
+    [InlineData(-45.00000001)]
+    [InlineData(-0.005)]
+    [InlineData(-0.0)]
+    [InlineData(0.189)]
+    [InlineData(51.508)]
+    [InlineData(89.999999999999)]
+    [InlineData(90d)]
+    [InlineData(-90d)]
+    public void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
+        double runtimeValue)
+    {
+        // arrange
+        var scalar = CreateType<LatitudeType>();
+        var literal = scalar.ValueToLiteral(runtimeValue);
+
+        // act
+        var result = (double)scalar.CoerceInputLiteral(literal)!;
+
+        // assert
+        Assert.Equal(runtimeValue, result, tolerance: 1e-9);
+    }
+
+    [Theory]
+    [InlineData("90° 0' 1\" N")]
+    [InlineData("90° 0' 1\" S")]
+    public void CoerceInputLiteral_Should_Throw_When_ValueIsPastLimit(string literal)
+    {
+        // arrange
+        var scalar = CreateType<LatitudeType>();
+        StringValueNode valueSyntax = new(literal);
+
+        // act
+        var result = Record.Exception(() => scalar.CoerceInputLiteral(valueSyntax));
+
+        // assert
+        Assert.IsType<LeafCoercionException>(result);
+    }
+
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToThrowSerializationException_GreaterThanMax()
+    public void Latitude_ExpectValueToLiteralToThrowSerializationException_GreaterThanMax()
     {
         // arrange
         var scalar = CreateType<LatitudeType>();
@@ -238,7 +287,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectValueToLiteralToThrowSerializationException_LessThanMin()
+    public void Latitude_ExpectValueToLiteralToThrowSerializationException_LessThanMin()
     {
         // arrange
         var scalar = CreateType<LatitudeType>();
@@ -252,7 +301,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectCoerceInputValueToMatch()
+    public void Latitude_ExpectCoerceInputValueToMatch()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -270,7 +319,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectCoerceInputValueToThrowSerializationException_LessThanMin()
+    public void Latitude_ExpectCoerceInputValueToThrowSerializationException_LessThanMin()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -287,7 +336,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectCoerceInputValueToThrowSerializationException_GreaterThanMax()
+    public void Latitude_ExpectCoerceInputValueToThrowSerializationException_GreaterThanMax()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -321,7 +370,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectCoerceOutputValueIntToThrowSerializationException_LessThanMin()
+    public void Latitude_ExpectCoerceOutputValueIntToThrowSerializationException_LessThanMin()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -338,7 +387,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectCoerceOutputValueIntToThrowSerializationException_GreaterThanMax()
+    public void Latitude_ExpectCoerceOutputValueIntToThrowSerializationException_GreaterThanMax()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -372,7 +421,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectCoerceOutputValueDoubleToThrowSerializationException_LessThanMin()
+    public void Latitude_ExpectCoerceOutputValueDoubleToThrowSerializationException_LessThanMin()
     {
         // arrange
         ScalarType scalar = new LatitudeType();
@@ -389,7 +438,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Latitude_ExpectCoerceOutputValueDoubleToThrowSerializationException_GreaterThanMax()
+    public void Latitude_ExpectCoerceOutputValueDoubleToThrowSerializationException_GreaterThanMax()
     {
         // arrange
         ScalarType scalar = new LatitudeType();

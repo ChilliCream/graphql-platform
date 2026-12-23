@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeDescriptorTests : DescriptorTestBase
+public sealed class ObjectTypeDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void InferNameFromType()
@@ -161,9 +161,8 @@ public class ObjectTypeDescriptorTests : DescriptorTestBase
         desc.BindFields(BindingBehavior.Explicit);
 
         // assert
-        Assert.Collection(
-            descriptor.CreateConfiguration().Fields.Select(t => t.Name),
-            t => Assert.Equal("a", t));
+        var fieldName = Assert.Single(descriptor.CreateConfiguration().Fields.Select(t => t.Name));
+        Assert.Equal("a", fieldName);
     }
 
     [Fact]
@@ -212,8 +211,8 @@ public class ObjectTypeDescriptorTests : DescriptorTestBase
         var exception = Assert.Throws<SchemaException>(Action);
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
-            "The object type `Foo` cannot be deprecated because "
-            + "`SchemaOptions.EnableObjectDeprecation` is not enabled.",
+            "The object type 'Foo' cannot be deprecated because "
+            + "'SchemaOptions.EnableObjectDeprecation' is not enabled.",
             error.Message);
     }
 

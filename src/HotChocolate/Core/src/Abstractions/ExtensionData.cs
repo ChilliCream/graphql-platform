@@ -20,7 +20,7 @@ public sealed class ExtensionData
 
     public ExtensionData(IReadOnlyDictionary<string, object?> extensionData)
     {
-        _dict = new Dictionary<string, object?>(extensionData);
+        _dict = [with(extensionData)];
     }
 
     public object? this[string key]
@@ -29,7 +29,7 @@ public sealed class ExtensionData
         {
             if (_dict is null)
             {
-                throw new KeyNotFoundException($"The key {key} does not exist.");
+                throw new KeyNotFoundException($"The key '{key}' does not exist.");
             }
 
             return _dict[key];

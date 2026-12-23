@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Execution.Clients;
 
-public class HttpSourceSchemaClientConfigurationTests
+public sealed class HttpSourceSchemaClientConfigurationTests
 {
     private static readonly Uri s_baseAddress = new("http://localhost:5000/graphql");
 

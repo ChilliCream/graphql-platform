@@ -19,14 +19,14 @@ public sealed class McpSetupTests
         services
             .AddGraphQL()
             .AddMcp(
-                options => optionsCalls.Add("first"),
-                builder => builderCalls.Add("first"));
+                _ => optionsCalls.Add("first"),
+                _ => builderCalls.Add("first"));
 
         services
             .AddGraphQL()
             .AddMcp(
-                options => optionsCalls.Add("second"),
-                builder => builderCalls.Add("second"));
+                _ => optionsCalls.Add("second"),
+                _ => builderCalls.Add("second"));
 
         var setup = services
             .BuildServiceProvider()
@@ -78,7 +78,7 @@ public sealed class McpSetupTests
         // assert
         Assert.Equal(
             $"No IMcpStorage is registered for schema '{ISchemaDefinition.DefaultName}'. "
-            + "Call `AddMcpStorage(...)` when configuring the GraphQL server.",
+            + "Call 'AddMcpStorage(...)' when configuring the GraphQL server.",
             exception.Message);
     }
 }

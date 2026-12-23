@@ -1,6 +1,6 @@
 namespace Mocha.Sagas.Tests;
 
-public class SagaValidationTests
+public sealed class SagaValidationTests
 {
     private readonly IMessagingSetupContext _context = TestMessagingSetupContext.Instance;
 
@@ -32,7 +32,7 @@ public class SagaValidationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Success")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Success"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Success"));
                 descriptor.Finally("Success");
             });
 
@@ -55,7 +55,7 @@ public class SagaValidationTests
                             .Initially()
                             .OnEvent<StartEvent>()
                             .TransitionTo("Success")
-                            .StateFactory(s => new TestState(Guid.NewGuid(), "Success"));
+                            .StateFactory(_ => new TestState(Guid.NewGuid(), "Success"));
                         descriptor.During("Success").OnEvent<TriggerEvent>().TransitionTo("Success");
                     });
                 saga.Initialize(_context);
@@ -98,7 +98,7 @@ public class SagaValidationTests
                             .Initially()
                             .OnEvent<StartEvent>()
                             .TransitionTo("Undefined")
-                            .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                            .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                         descriptor.Finally("Success");
                     });
                 saga.Initialize(_context);
@@ -123,7 +123,7 @@ public class SagaValidationTests
                             .Initially()
                             .OnEvent<StartEvent>()
                             .TransitionTo("Started")
-                            .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                            .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                         descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Processing");
                         descriptor.During("Processing").OnEvent<TriggerEvent>().TransitionTo("Started");
                         descriptor.Finally("Success");
@@ -133,7 +133,7 @@ public class SagaValidationTests
 
         // Assert
         Assert.Equal(
-            "The following states cannot reach a final state: __Initial, Started, Processing",
+            "The following states cannot reach a final state: '__Initial', 'Started', 'Processing'",
             exception.Message);
     }
 
@@ -152,7 +152,7 @@ public class SagaValidationTests
                             .Initially()
                             .OnEvent<StartEvent>()
                             .TransitionTo("Started")
-                            .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                            .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                         descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Processing");
                         descriptor.During("Processing").OnEvent<TriggerEvent>().TransitionTo("Success");
                         descriptor.During("Processing").OnEvent<StartEvent>().TransitionTo("Cycle");
@@ -164,7 +164,7 @@ public class SagaValidationTests
             });
 
         // Assert
-        Assert.Equal("The following states cannot reach a final state: Cycle", exception.Message);
+        Assert.Equal("The following states cannot reach a final state: 'Cycle'", exception.Message);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class SagaValidationTests
         saga.Initialize(_context);
     }
 
-    private class TestState(Guid id, string state) : SagaStateBase(id, state);
+    private sealed class TestState(Guid id, string state) : SagaStateBase(id, state);
 
     private sealed class StartEvent;
 

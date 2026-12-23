@@ -288,7 +288,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var target = SelectionPath.Root.AppendField("users").AppendField("transactions");
         var requirements = new[]
         {
-            Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID")),
+            Requirement("__fusion_1_id", "id", new NamedTypeNode("ID")),
             ContextRequirement("__fusion_2_currency", "$userContext.currency", target)
         };
         var lookupField = ParseLookupField(
@@ -366,7 +366,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var target = SelectionPath.Root.AppendField("users").AppendField("transactions");
         var requirements = new[]
         {
-            Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID")),
+            Requirement("__fusion_1_id", "id", new NamedTypeNode("ID")),
             ContextRequirement("__fusion_2_currency", "$userContext.currency", target)
         };
         var lookupField = ParseLookupField(
@@ -447,7 +447,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var target = SelectionPath.Root.AppendField("users").AppendField("transactions");
         var requirements = new[]
         {
-            Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID")),
+            Requirement("__fusion_1_id", "id", new NamedTypeNode("ID")),
             ContextRequirement("__fusion_2_currency", "$userContext.currency", target)
         };
         var lookupField = ParseLookupField(
@@ -560,7 +560,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var target = SelectionPath.Root.AppendField("orphans");
         var requirements = new[]
         {
-            Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID")),
+            Requirement("__fusion_1_id", "id", new NamedTypeNode("ID")),
             ContextRequirement("__fusion_2_currency", "$userContext.currency", target)
         };
         var lookupField = ParseLookupField(
@@ -816,7 +816,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             schema,
             SelectionPath.Root.AppendField("foos"),
             [],
-            [Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID"))],
+            [Requirement("__fusion_1_id", "id", new NamedTypeNode("ID"))],
             "Foo",
             ParseLookupField("{ fooById(id: $__fusion_1_id) { id } }"));
 
@@ -1175,48 +1175,41 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var shape = RepresentationShapeBuilder.Build(lookupField, requirements, s_schema, "Foo");
 
         // assert
+        var node = Assert.Single(shape);
+        node.Name.MatchInlineSnapshot(
+            """
+            data
+            """);
+        var child = Assert.Single(node.Nodes);
+        $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
+            """
+            foo:True
+            """);
         Assert.Collection(
-            shape,
-            node =>
+            node.Branches,
+            branch =>
             {
-                node.Name.MatchInlineSnapshot(
+                branch.TypeCondition.MatchInlineSnapshot(
                     """
-                    data
+                    Bar
                     """);
-                Assert.Collection(
-                    node.Nodes,
-                    child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                        """
-                        foo:True
-                        """));
-                Assert.Collection(
-                    node.Branches,
-                    branch =>
-                    {
-                        branch.TypeCondition.MatchInlineSnapshot(
-                            """
-                            Bar
-                            """);
-                        Assert.Collection(
-                            branch.Nodes,
-                            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                                """
-                                bar:True
-                                """));
-                    },
-                    branch =>
-                    {
-                        branch.TypeCondition.MatchInlineSnapshot(
-                            """
-                            Qux
-                            """);
-                        Assert.Collection(
-                            branch.Nodes,
-                            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                                """
-                                qux:True
-                                """));
-                    });
+                var barChild = Assert.Single(branch.Nodes);
+                $"{barChild.Name}:{barChild.Nodes.IsDefault}".MatchInlineSnapshot(
+                    """
+                    bar:True
+                    """);
+            },
+            branch =>
+            {
+                branch.TypeCondition.MatchInlineSnapshot(
+                    """
+                    Qux
+                    """);
+                var quxChild = Assert.Single(branch.Nodes);
+                $"{quxChild.Name}:{quxChild.Nodes.IsDefault}".MatchInlineSnapshot(
+                    """
+                    qux:True
+                    """);
             });
     }
 
@@ -1234,36 +1227,28 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var shape = RepresentationShapeBuilder.Build(lookupField, requirements, s_schema, "Foo");
 
         // assert
+        var node = Assert.Single(shape);
+        node.Name.MatchInlineSnapshot(
+            """
+            data
+            """);
+        Assert.False(node.Nodes.IsDefault);
+        Assert.Empty(node.Nodes);
+        var branch = Assert.Single(node.Branches);
+        branch.TypeCondition.MatchInlineSnapshot(
+            """
+            Bar
+            """);
         Assert.Collection(
-            shape,
-            node =>
-            {
-                node.Name.MatchInlineSnapshot(
-                    """
-                    data
-                    """);
-                Assert.False(node.Nodes.IsDefault);
-                Assert.Empty(node.Nodes);
-                Assert.Collection(
-                    node.Branches,
-                    branch =>
-                    {
-                        branch.TypeCondition.MatchInlineSnapshot(
-                            """
-                            Bar
-                            """);
-                        Assert.Collection(
-                            branch.Nodes,
-                            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                                """
-                                bar:True
-                                """),
-                            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                                """
-                                baz:True
-                                """));
-                    });
-            });
+            branch.Nodes,
+            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
+                """
+                bar:True
+                """),
+            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
+                """
+                baz:True
+                """));
     }
 
     [Fact]
@@ -1727,7 +1712,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             store, schema, SelectionPath.Root.AppendField("entities"), [], requirements, "Entity", lookupField));
 
         // assert
-        exception.Message.MatchInlineSnapshot("""A type with the name `Q\u0075x` does not exist.""");
+        exception.Message.MatchInlineSnapshot("""A type with the name 'Q\u0075x' does not exist.""");
     }
 
     [Fact]
@@ -1813,7 +1798,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             store, schema, SelectionPath.Root.AppendField("entities"), [], requirements, "Entity", lookupField));
 
         // assert
-        exception.Message.MatchInlineSnapshot("A type with the name `Missing` does not exist.");
+        exception.Message.MatchInlineSnapshot("A type with the name 'Missing' does not exist.");
     }
 
     [Fact]
@@ -2406,7 +2391,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var requirements = new[]
         {
             Requirement("__fusion_1_id", "id"),
-            Requirement(schema, "__fusion_2_y", "y", new NonNullTypeNode(new NamedTypeNode("String")))
+            Requirement("__fusion_2_y", "y", new NonNullTypeNode(new NamedTypeNode("String")))
         };
 
         using var snapshotArena = new MemoryArena();
@@ -2474,7 +2459,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var requirements = new[]
         {
             Requirement("__fusion_1_id", "id"),
-            Requirement(schema, "__fusion_2_y", "y", new NonNullTypeNode(new NamedTypeNode("String")))
+            Requirement("__fusion_2_y", "y", new NonNullTypeNode(new NamedTypeNode("String")))
         };
 
         using var snapshotArena = new MemoryArena();
@@ -2550,7 +2535,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         {
             Requirement("__fusion_1_id", "id"),
             Requirement(
-                schema,
                 "__fusion_2_bn",
                 "brand.name",
                 new NonNullTypeNode(new NamedTypeNode("String")))
@@ -2627,7 +2611,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         {
             Requirement("__fusion_1_id", "id"),
             Requirement(
-                schema,
                 "__fusion_2_similar",
                 "similar[{ id: id }]",
                 new ListTypeNode(new NonNullTypeNode(new NamedTypeNode("ProductKeyInput"))))
@@ -2699,7 +2682,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         {
             Requirement("__fusion_1_id", "id"),
             Requirement(
-                schema,
                 "__fusion_2_tags",
                 "tags",
                 new ListTypeNode(new NonNullTypeNode(new NamedTypeNode("String"))))
@@ -2771,7 +2753,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         {
             Requirement("__fusion_1_id", "id"),
             Requirement(
-                schema,
                 "__fusion_2_tags",
                 "tags",
                 new ListTypeNode(new NamedTypeNode("String")))
@@ -2850,7 +2831,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         {
             Requirement("__fusion_1_id", "id"),
             Requirement(
-                schema,
                 "__fusion_2_similar",
                 "similar[{ id: id }]",
                 new ListTypeNode(new NamedTypeNode("ProductKeyInput")))
@@ -2926,7 +2906,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         {
             Requirement("__fusion_1_id", "id"),
             Requirement(
-                schema,
                 "__fusion_2_dims",
                 "dimensions",
                 new ListTypeNode(new NonNullTypeNode(new NamedTypeNode("JSON"))))
@@ -3001,7 +2980,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var requirements = new[]
         {
             Requirement("__fusion_1_id", "id"),
-            Requirement(schema, "__fusion_2_size", "size", new NamedTypeNode("JSON"))
+            Requirement("__fusion_2_size", "size", new NamedTypeNode("JSON"))
         };
 
         using var snapshotArena = new MemoryArena();
@@ -3905,13 +3884,9 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         => new(name, value);
 
     private static OperationRequirement Requirement(string key, string map)
-        => Requirement(s_schema, key, map, new NamedTypeNode("String"));
+        => Requirement(key, map, new NamedTypeNode("String"));
 
-    private static OperationRequirement Requirement(
-        FusionSchemaDefinition schema,
-        string key,
-        string map,
-        ITypeNode type)
+    private static OperationRequirement Requirement(string key, string map, ITypeNode type)
         => new(
             key,
             type,

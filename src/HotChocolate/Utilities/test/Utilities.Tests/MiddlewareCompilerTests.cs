@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 
 namespace HotChocolate.Utilities;
 
-public class MiddlewareCompilerTests
+public sealed class MiddlewareCompilerTests
 {
     [Fact]
     public void CompileFactory()

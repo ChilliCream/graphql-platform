@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Types;
 
-public class FieldCollectionTests
+public sealed class FieldCollectionTests
 {
     [Fact]
     public void TryGetField_Should_ReturnField_When_SmallCollectionContainsUtf8Name()
@@ -95,7 +95,7 @@ public class FieldCollectionTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(sdl.ToString())
-            .Use(next => context => default)
+            .Use(_ => _ => default)
             .Create();
 
         return schema.Types.GetType<InputObjectType>("Test").Fields;

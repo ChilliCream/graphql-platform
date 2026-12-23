@@ -44,8 +44,20 @@ public sealed class DispatchOutboxMiddleware
         var outbox = context.Features.Get<IMessageOutbox>()
             ?? context.Services.GetRequiredService<IMessageOutbox>();
 
+        if (GetOrderingKey(context) is { } orderingKey)
+        {
+            envelope.Headers?.Set(MessageHeaders.OrderingKey, orderingKey);
+        }
+
         return outbox.PersistAsync(envelope, context.CancellationToken);
     }
+
+    private static string? GetOrderingKey(IDispatchContext context)
+        => context.Message is { } message
+            && context.MessageType is { } messageType
+            && messageType.Features.TryGet<OutboxOrderingKeyExtractor>(out var extractor)
+                ? extractor.Extract(message)
+                : null;
 
     /// <summary>
     /// Creates the middleware configuration that wires the outbox middleware into the dispatch pipeline.

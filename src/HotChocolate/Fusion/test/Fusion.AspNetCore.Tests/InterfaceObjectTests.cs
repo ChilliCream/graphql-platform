@@ -4,7 +4,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class InterfaceObjectTests : FusionTestBase
+public sealed class InterfaceObjectTests : FusionTestBase
 {
     // Source schema A defines the Media interface, its implementing types, and the covering
     // interface lookup. Source schema B is an @interfaceObject stand-in contributing "views" and

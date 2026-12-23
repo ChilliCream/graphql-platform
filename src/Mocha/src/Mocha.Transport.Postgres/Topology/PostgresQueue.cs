@@ -78,8 +78,12 @@ public sealed class PostgresQueue : TopologyResource<PostgresQueueConfiguration>
         }
 
         var naming = schemaOptions;
-        await using var connection = await connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         if (AutoDelete == true && consumerManager is not null)
         {
@@ -109,6 +113,6 @@ public sealed class PostgresQueue : TopologyResource<PostgresQueueConfiguration>
             command.Parameters.AddWithValue("name", Name);
         }
 
-        await command.ExecuteScalarAsync(cancellationToken);
+        await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
     }
 }

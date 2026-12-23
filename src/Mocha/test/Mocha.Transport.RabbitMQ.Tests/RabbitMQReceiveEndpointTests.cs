@@ -4,7 +4,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQReceiveEndpointTests
+public sealed class RabbitMQReceiveEndpointTests
 {
     [Fact]
     public void ReceiveEndpoint_Should_ResolveQueue_When_QueueNameConfigured()

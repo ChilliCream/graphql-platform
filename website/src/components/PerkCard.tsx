@@ -39,7 +39,7 @@ interface PerkCardProps {
 }
 
 /**
- * A perk/offer card: an optional tagged + iconed header, a lead paragraph, a
+ * A perk/offer card: an optional header with a tag and an icon, a lead paragraph, a
  * labelled checklist that fills the card, and an optional call to action. Used
  * for level cards and corporate-offer cards; `highlight` marks the popular one.
  *

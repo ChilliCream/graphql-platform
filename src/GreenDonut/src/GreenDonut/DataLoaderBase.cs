@@ -7,7 +7,7 @@ namespace GreenDonut;
 /// <summary>
 /// <para>
 /// A <c>DataLoader</c> creates a public API for loading data from a
-/// particular data back-end with unique keys such as the `id` column of a
+/// particular data back-end with unique keys such as the <c>id</c> column of a
 /// SQL table or document name in a MongoDB database, given a batch loading
 /// function. -- facebook
 /// </para>
@@ -25,20 +25,11 @@ public abstract partial class DataLoaderBase<TKey, TValue>
     : IDataLoader<TKey, TValue>
     where TKey : notnull
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly IBatchScheduler _batchScheduler;
     private readonly int _maxBatchSize;
     private readonly IDataLoaderDiagnosticEvents _diagnosticEvents;
-    private ImmutableDictionary<string, IDataLoader> _branches =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<string, IDataLoader>.Empty;
-#endif
+    private ImmutableDictionary<string, IDataLoader> _branches = [];
     private Batch<TKey>? _currentBatch;
 
     /// <summary>

@@ -8,10 +8,10 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// This rule enforces that, for any source schema, if a root subscription type is defined, it must
 /// be named <c>Subscription</c>. Defining a root subscription type with a name other than
 /// <c>Subscription</c> or using a differently named type alongside a type explicitly named
-/// <c>Subscription</c> creates inconsistencies in schema design and violates the composite schema
-/// specification.
+/// <c>Subscription</c> creates inconsistencies in schema design and violates the GraphQL
+/// Federation specification.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Root-Subscription-Used">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Root-Subscription-Used">
 /// Specification
 /// </seealso>
 internal sealed class RootSubscriptionUsedRule : IEventHandler<SchemaEvent>
