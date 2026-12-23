@@ -204,12 +204,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     /// Gets the execution traces collected during plan execution.
     /// Only populated when <see cref="CollectTelemetry"/> is <c>true</c>.
     /// </summary>
-    public ImmutableDictionary<int, ExecutionNodeTrace> Traces { get; internal set; } =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<int, ExecutionNodeTrace>.Empty;
-#endif
+    public ImmutableDictionary<int, ExecutionNodeTrace> Traces { get; internal set; } = [];
 
     /// <summary>
     /// Gets the diagnostic events handler for the Fusion execution pipeline.
@@ -546,7 +541,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         ArgumentNullException.ThrowIfNull(selectionSet);
 
@@ -563,7 +559,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         var importedMatchCount = CountImportedRequirementKeys(requirements);
@@ -576,7 +573,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         if (importedMatchCount != requirements.Length)
@@ -595,7 +593,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             variableValuesFromSnapshot,
             requirements,
             requiredShape,
-            entityTypeName);
+            entityTypeName,
+            representationsVariableName);
     }
 
     internal RepresentationValue CreateRepresentationVariableValue(
@@ -603,7 +602,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         if (requirements.Length == 0)
         {
@@ -620,7 +620,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         if (importedMatchCount != requirements.Length)
@@ -636,7 +637,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             variableValuesFromSnapshot,
             requirements,
             requiredShape,
-            entityTypeName);
+            entityTypeName,
+            representationsVariableName);
     }
 
     /// <summary>
@@ -649,6 +651,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
+        string representationsVariableName,
         EntityReuseCandidateList? candidates,
         out int reusedCount)
     {
@@ -664,7 +667,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 forwardedVariables,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         return _resultStore.CreateRepresentationVariableValue(
@@ -673,6 +677,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             requirements,
             requiredShape,
             entityTypeName,
+            representationsVariableName,
             candidates,
             out reusedCount);
     }
@@ -687,7 +692,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         if (requirements.Length == 0)
         {
@@ -703,7 +709,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 GetPathThroughVariables(forwardedVariables),
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         if (importedMatchCount != requirements.Length)
@@ -718,7 +725,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             GetPathThroughVariables(forwardedVariables),
             requirements,
             requiredShape,
-            entityTypeName);
+            entityTypeName,
+            representationsVariableName);
     }
 
     private InvalidOperationException CreateMixedScopeException(
@@ -743,9 +751,9 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             "A deferred incremental plan fetch references a mix of imported parent-sourced and local "
             + "requirement keys. The planner is expected to keep these scopes separate so that "
             + "each fetch sources its requirements from a single scope. Imported parent keys: ["
-            + string.Join(", ", imported)
+            + string.Join(", ", imported.Select(static k => $"'{k}'"))
             + "]. Local requested keys: ["
-            + string.Join(", ", local)
+            + string.Join(", ", local.Select(static k => $"'{k}'"))
             + "].");
     }
 
@@ -1140,11 +1148,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
 
     private sealed class NodeCompletionSet(int bitsetWordCount) : IDisposable
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private ExecutionNode[] _dependents = [];
         private ulong[]? _seenDependents;
         private int _count;

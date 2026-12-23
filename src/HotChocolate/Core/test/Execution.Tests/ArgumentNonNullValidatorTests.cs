@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution;
 
-public class ArgumentNonNullValidatorTests
+public sealed class ArgumentNonNullValidatorTests
 {
     [Fact]
     public void Validate_Input_With_Non_Null_Props_That_Have_No_Value_But_A_DefaultValue()
@@ -41,15 +41,16 @@ public class ArgumentNonNullValidatorTests
     {
         // arrange
         var schema = SchemaBuilder.New()
-            .AddDocumentFromString(@"
-                    type Query {
-                        test(bar: Bar): String
-                    }
+            .AddDocumentFromString(
+                """
+                type Query {
+                    test(bar: Bar): String
+                }
 
-                    input Bar {
-                        a: String!
-                    }
-                ")
+                input Bar {
+                    a: String!
+                }
+                """)
             .Use(_ => _ => default)
             .Create();
 

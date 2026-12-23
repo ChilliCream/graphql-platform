@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class RgbaTypeTests : ScalarTypeTestBase
+public sealed class RgbaTypeTests : ScalarTypeTestBase
 {
     [Fact]
     public void Schema_WithScalar_IsMatch()

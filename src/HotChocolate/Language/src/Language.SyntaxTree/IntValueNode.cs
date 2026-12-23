@@ -55,7 +55,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
         Location = location;
         _value = new byte[9];
         _value[0] = IntValueKind.Byte;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -87,7 +87,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
         Location = location;
         _value = new byte[9];
         _value[0] = IntValueKind.Short;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -119,7 +119,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
         Location = location;
         _value = new byte[9];
         _value[0] = IntValueKind.Int;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -151,7 +151,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
         Location = location;
         _value = new byte[9];
         _value[0] = IntValueKind.Long;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -183,7 +183,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
         Location = location;
         _value = new byte[9];
         _value[0] = IntValueKind.SByte;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -215,7 +215,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
         Location = location;
         _value = new byte[9];
         _value[0] = IntValueKind.UShort;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -247,7 +247,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
         Location = location;
         _value = new byte[9];
         _value[0] = IntValueKind.UInt;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -279,7 +279,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
         Location = location;
         _value = new byte[9];
         _value[0] = IntValueKind.ULong;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         MemoryMarshal.Write(_value.AsSpan(1), in value);
 #else
         MemoryMarshal.Write(_value.AsSpan(1), ref value);
@@ -333,7 +333,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
     /// <summary>
     /// The raw parsed string representation of the parsed value node.
     /// </summary>
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     public string Value
 #else
     public unsafe string Value
@@ -353,7 +353,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
 
             Span<byte> buffer = stackalloc byte[32];
             var written = FormatValue(_value, buffer);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             var value = buffer[..written];
 #else
             var value = buffer.Slice(0, written);
@@ -405,12 +405,12 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out byte value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid byte.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid byte.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
             buffer[0] = IntValueKind.Byte;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -460,12 +460,12 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out short value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid short.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid short.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
             buffer[0] = IntValueKind.Short;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -515,12 +515,12 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out int value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid int.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid int.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
             buffer[0] = IntValueKind.Int;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -570,12 +570,12 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out long value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid long.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid long.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
             buffer[0] = IntValueKind.Long;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -625,12 +625,12 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out sbyte value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid sbyte.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid sbyte.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
             buffer[0] = IntValueKind.SByte;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -680,12 +680,12 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out ushort value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid ushort.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid ushort.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
             buffer[0] = IntValueKind.UShort;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -735,12 +735,12 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out uint value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid uint.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid uint.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
             buffer[0] = IntValueKind.UInt;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -790,12 +790,12 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
             if (!Utf8Parser.TryParse(_memorySegment.Span, out ulong value, out _))
             {
                 throw new InvalidFormatException(
-                    $"The value `{Encoding.UTF8.GetString(_memorySegment.Span)}` is not a valid ulong.");
+                    $"The value '{Encoding.UTF8.GetString(_memorySegment.Span)}' is not a valid ulong.");
             }
 
             Span<byte> buffer = stackalloc byte[9];
             buffer[0] = IntValueKind.ULong;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
             MemoryMarshal.Write(buffer[1..], in value);
 #else
             MemoryMarshal.Write(buffer.Slice(1), ref value);
@@ -846,7 +846,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
 
         Span<byte> buffer = stackalloc byte[32];
         var written = FormatValue(_value, buffer);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return ParseSingle(buffer[..written]);
 #else
         return ParseSingle(buffer.Slice(0, written));
@@ -880,7 +880,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
 
         Span<byte> buffer = stackalloc byte[32];
         var written = FormatValue(_value, buffer);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return ParseDouble(buffer[..written]);
 #else
         return ParseDouble(buffer.Slice(0, written));
@@ -914,7 +914,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
 
         Span<byte> buffer = stackalloc byte[32];
         var written = FormatValue(_value, buffer);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return ParseDecimal(buffer[..written]);
 #else
         return ParseDecimal(buffer.Slice(0, written));
@@ -945,7 +945,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
 
         Span<byte> buffer = stackalloc byte[32];
         var written = FormatValue(_value, buffer);
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         _memorySegment = new ReadOnlyMemorySegment(buffer[..written].ToArray());
 #else
         _memorySegment = new ReadOnlyMemorySegment(buffer.Slice(0, written).ToArray());
@@ -1042,7 +1042,7 @@ public sealed class IntValueNode : IValueNode<string>, IIntValueLiteral
     {
         int written;
         var kind = value[0];
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         value = value[1..];
 #else
         value = value.Slice(1);

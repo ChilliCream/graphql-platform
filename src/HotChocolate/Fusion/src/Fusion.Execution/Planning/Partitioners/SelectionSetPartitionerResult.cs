@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning.Partitioners;
 
-internal record SelectionSetPartitionerResult(
+internal sealed record SelectionSetPartitionerResult(
     SelectionSetNode? Resolvable,
     ImmutableStack<ConditionedSelectionSet> Unresolvable,
     ImmutableStack<ConditionedFieldSelection> FieldsWithRequirements,

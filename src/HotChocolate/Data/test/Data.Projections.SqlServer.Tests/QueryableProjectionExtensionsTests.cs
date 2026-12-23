@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionExtensionsTests
+public sealed class QueryableProjectionExtensionsTests
 {
     private static readonly Foo[] s_fooEntities =
     [
@@ -142,6 +142,6 @@ public class QueryableProjectionExtensionsTests
         }
 
         private static ApplyProjection CreateApplicatorAsync<TEntityType>() =>
-            (context, input) => new object();
+            (_, _) => new object();
     }
 }

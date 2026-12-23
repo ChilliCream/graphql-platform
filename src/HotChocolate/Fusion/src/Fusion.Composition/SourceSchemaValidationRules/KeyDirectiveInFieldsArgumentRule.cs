@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// <c>fields</c> argument must consist of a valid GraphQL selection set that does not include any
 /// directive applications. Directives in the <c>fields</c> argument are not supported.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Key-Directive-in-Fields-Argument">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Key-Directive-in-Fields-Argument">
 /// Specification
 /// </seealso>
 internal sealed class KeyDirectiveInFieldsArgumentRule : IEventHandler<ComplexTypeEvent>

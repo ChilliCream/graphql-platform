@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class IPv4TypeTests : ScalarTypeTestBase
+public sealed class IPv4TypeTests : ScalarTypeTestBase
 {
     [Fact]
     public void Schema_WithScalar_IsMatch()

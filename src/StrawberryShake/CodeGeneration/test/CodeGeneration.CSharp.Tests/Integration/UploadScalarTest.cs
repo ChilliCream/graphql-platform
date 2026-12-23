@@ -6,7 +6,7 @@ using static StrawberryShake.CodeGeneration.CSharp.Integration.UploadScalar.Uplo
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.UploadScalar;
 
-public class UploadScalarTest : ServerTestBase
+public sealed class UploadScalarTest : ServerTestBase
 {
     public UploadScalarTest(TestServerFactory serverFactory) : base(serverFactory)
     {

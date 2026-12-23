@@ -1,4 +1,4 @@
-﻿{
+{
   "errors": [
     {
       "message": "The GraphQL document has an execution depth of 6 which exceeds the max allowed execution depth of 3.",

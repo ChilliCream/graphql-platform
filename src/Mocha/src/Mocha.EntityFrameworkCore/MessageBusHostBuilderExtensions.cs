@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -102,47 +102,71 @@ internal sealed class EntityFrameworkConsumerExecutionStrategy(Type contextType)
 {
     public async ValueTask ExecuteAsync(IConsumeContext context, Func<CancellationToken, ValueTask> executeAttempt)
     {
-        await using var scope = context.Services.CreateAsyncScope();
-        var dbContext = (DbContext)scope.ServiceProvider.GetRequiredService(contextType);
-        var strategy = dbContext.Database.CreateExecutionStrategy();
-
-        if (!strategy.RetriesOnFailure)
-        {
-            await executeAttempt(context.CancellationToken);
-            return;
-        }
+        var scope = context.Services.CreateAsyncScope();
 
         try
         {
-            await strategy.ExecuteAsync(
-                executeAttemptToken => executeAttempt(executeAttemptToken).AsTask(),
-                context.CancellationToken);
+            var dbContext = (DbContext)scope.ServiceProvider.GetRequiredService(contextType);
+            var strategy = dbContext.Database.CreateExecutionStrategy();
+
+            if (!strategy.RetriesOnFailure)
+            {
+                await executeAttempt(context.CancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            try
+            {
+                await strategy
+                    .ExecuteAsync(
+                        executeAttemptToken => executeAttempt(executeAttemptToken).AsTask(),
+                        context.CancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (RetryLimitExceededException exception)
+                when (exception.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+                throw;
+            }
         }
-        catch (RetryLimitExceededException exception) when (exception.InnerException is not null)
+        finally
         {
-            ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
-            throw;
+            await scope.DisposeAsync().ConfigureAwait(false);
         }
     }
 }
 
 internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextType)
 {
+    private readonly OutboxSendAfterCommit _sendAfterCommit = new(contextType);
+
     public async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
     {
         var dbContext = (DbContext)context.Services.GetRequiredService(contextType);
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(context.CancellationToken);
+        var transaction = await dbContext.Database
+            .BeginTransactionAsync(context.CancellationToken)
+            .ConfigureAwait(false);
+        await using var transactionDisposal = transaction.ConfigureAwait(false);
 
+        await _sendAfterCommit.CommitAsync(context, next, dbContext, transaction, CommitAsync).ConfigureAwait(false);
+    }
+
+    private static async ValueTask CommitAsync(
+        IConsumeContext context,
+        ConsumerDelegate next,
+        IDbContextTransaction transaction)
+    {
         try
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
 
-            await transaction.CommitAsync(context.CancellationToken);
+            await transaction.CommitAsync(context.CancellationToken).ConfigureAwait(false);
         }
         catch (Exception)
         {
-            await transaction.RollbackAsync(context.CancellationToken);
+            await transaction.RollbackAsync(context.CancellationToken).ConfigureAwait(false);
             throw;
         }
     }

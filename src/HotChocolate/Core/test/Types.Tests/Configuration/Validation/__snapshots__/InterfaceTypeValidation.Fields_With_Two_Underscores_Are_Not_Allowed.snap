@@ -1,5 +1,5 @@
-﻿{
-  "message": "Field names starting with `__` are reserved for the GraphQL specification.",
+{
+  "message": "Field names starting with '__' are reserved for the GraphQL specification.",
   "type": "Foo",
   "extensions": {
     "field": "__foo",
@@ -8,7 +8,7 @@
 }
 
 {
-  "message": "Field names starting with `__` are reserved for the GraphQL specification.",
+  "message": "Field names starting with '__' are reserved for the GraphQL specification.",
   "type": "FooInterface",
   "extensions": {
     "field": "__foo",

@@ -1,6 +1,6 @@
 namespace HotChocolate.Text.Json;
 
-public class ResultDocumentDataClaimTests
+public sealed class ResultDocumentDataClaimTests
 {
     // The data store is a single linear byte space. Chunk byte sizes follow the geometric schedule:
     // chunk 0 holds 1024 bytes, chunk 1 holds 2048, doubling up to 131072 from chunk 7 onward. The

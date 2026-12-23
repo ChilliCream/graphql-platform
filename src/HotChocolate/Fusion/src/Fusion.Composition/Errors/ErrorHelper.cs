@@ -4,6 +4,9 @@ namespace HotChocolate.Fusion.Errors;
 
 internal static class ErrorHelper
 {
+    public static CompositionError RouterContextCompositionFailed()
+        => new(ErrorHelper_RouterContextCompositionFailed);
+
     public static CompositionError SatisfiabilityValidationFailed()
         => new(ErrorHelper_SatisfiabilityValidationFailed);
 

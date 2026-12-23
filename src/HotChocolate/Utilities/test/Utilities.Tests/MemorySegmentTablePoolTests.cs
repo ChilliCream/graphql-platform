@@ -1,7 +1,7 @@
 namespace HotChocolate.Buffers;
 
 [Collection(MemorySegmentTablePoolCollection.Name)]
-public class MemorySegmentTablePoolTests
+public sealed class MemorySegmentTablePoolTests
 {
     [Fact]
     public void Rent_Should_RoundUpToBucketLength_When_BelowSmallestBucket()

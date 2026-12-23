@@ -265,11 +265,13 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                     {
                         if (TryGetResultPath(request, vi, out var vp, out var vap))
                         {
-                            var vssr = vap.IsDefaultOrEmpty
+                            var variableSetResult = vap.IsDefaultOrEmpty
                                 ? new SourceSchemaResult(vp, document)
                                 : new SourceSchemaResult(vp, document, additionalPaths: vap);
 
-                            yield return new SourceSchemaBatchResult(requestIndex, vssr);
+                            yield return new SourceSchemaBatchResult(
+                                requestIndex,
+                                variableSetResult);
                         }
                     }
 
@@ -279,7 +281,7 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                 if (!TryGetResultPath(request, variableIndex, out var path, out var additionalPaths))
                 {
                     throw new InvalidOperationException(
-                        $"Invalid variable index {variableIndex} for request {requestIndex}.");
+                        $"Invalid variable index '{variableIndex}' for request {requestIndex}.");
                 }
 
                 var resultDocument = SerializeToDocument(context.Memory, operationResult, _formatter);

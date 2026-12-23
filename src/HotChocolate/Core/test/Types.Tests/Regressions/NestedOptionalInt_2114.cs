@@ -4,7 +4,7 @@ using HotChocolate.Types;
 namespace HotChocolate.Regressions;
 
 // Relates to issue https://github.com/ChilliCream/graphql-platform/issues/2114
-public class NestedOptionalInt_2114
+public sealed class NestedOptionalInt_2114
 {
     [Fact]
     public async Task ShouldNotFailWithExplicitValues()
@@ -17,15 +17,17 @@ public class NestedOptionalInt_2114
             return true;
         });
 
-        const string query = @"
-                mutation {
-                    eat(topping: {
-                        pickles: [{
-                            butterPickle: {
-                                size: 5,
-                                complexAssigned: { value: 3 },
-                                complexAssignedNull: null, complexList: [{ value: 2 }] } }] })
-                }";
+        const string query =
+            """
+            mutation {
+                eat(topping: {
+                    pickles: [{
+                        butterPickle: {
+                            size: 5,
+                            complexAssigned: { value: 3 },
+                            complexAssignedNull: null, complexList: [{ value: 2 }] } }] })
+            }
+            """;
         // act
         var result = await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -45,14 +47,16 @@ public class NestedOptionalInt_2114
             return true;
         });
 
-        const string query = @"
-                mutation a($input: ButterPickleInput!)
-                {
-                    eat(topping: {
-                        pickles: [
-                            { butterPickle: $input }
-                        ] } )
-                }";
+        const string query =
+            """
+            mutation a($input: ButterPickleInput!)
+            {
+                eat(topping: {
+                    pickles: [
+                        { butterPickle: $input }
+                    ] } )
+            }
+            """;
 
         // act
         var result = await executor.ExecuteAsync(

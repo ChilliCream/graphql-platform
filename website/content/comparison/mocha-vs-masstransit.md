@@ -468,12 +468,11 @@ For persisting outbox messages, inbox state, scheduled messages, and sagas, Moch
 
 One of Mocha's biggest differences is its use of source generation. Rather than relying on assembly scanning at runtime, Mocha discovers and registers handlers during compilation. Both frameworks support OpenTelemetry, and a dedicated Mocha test harness is planned.
 
-| Feature              | Mocha                                                                                                  | MassTransit                                           |
-| -------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| Handler registration | Source generator at build time                                                                         | Assembly scanning or explicit                         |
-| OpenTelemetry        | Yes                                                                                                    | Yes                                                   |
-| Test harness         | <FeatureStatus status="planned" href="https://github.com/ChilliCream/graphql-platform/issues/11038" /> | Yes                                                   |
-| Target frameworks    | .NET 8 to 11                                                                                           | .NET 8 to 10, .NET Standard 2.0, .NET Framework 4.7.2 |
+| Feature              | Mocha                                                                                                  | MassTransit                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| Handler registration | Source generator at build time                                                                         | Assembly scanning or explicit |
+| OpenTelemetry        | Yes                                                                                                    | Yes                           |
+| Test harness         | <FeatureStatus status="planned" href="https://github.com/ChilliCream/graphql-platform/issues/11038" /> | Yes                           |
 
 # A different approach to messaging in .NET
 

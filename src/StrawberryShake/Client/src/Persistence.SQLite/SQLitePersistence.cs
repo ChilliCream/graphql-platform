@@ -42,7 +42,8 @@ public class SQLitePersistence : IDisposable
 
     public async Task InitializeAsync()
     {
-        await using var connection = new SqliteConnection(_connectionString);
+        var connection = new SqliteConnection(_connectionString);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
         var database = new DatabaseHelper();
 
         await connection.OpenAsync().ConfigureAwait(false);
@@ -135,8 +136,9 @@ public class SQLitePersistence : IDisposable
             while (!cancellationToken.IsCancellationRequested
                 || !_queue.Reader.Completion.IsCompleted)
             {
-                var update = await _queue.Reader.ReadAsync(cancellationToken);
-                await using var connection = new SqliteConnection(_connectionString);
+                var update = await _queue.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                var connection = new SqliteConnection(_connectionString);
+                await using var connectionDisposal = connection.ConfigureAwait(false);
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
                 if (update is EntityUpdate entityUpdate)

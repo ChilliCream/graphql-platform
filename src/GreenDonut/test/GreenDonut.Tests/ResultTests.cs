@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class ResultTests
+public sealed class ResultTests
 {
     [Fact(DisplayName = "Equals: Should return false if comparing error with value")]
     public void EqualsErrorValue()

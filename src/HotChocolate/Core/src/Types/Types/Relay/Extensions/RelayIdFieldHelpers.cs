@@ -19,7 +19,7 @@ internal static class RelayIdFieldHelpers
     /// descriptor
     /// </summary>
     /// <remarks>
-    /// You most likely want to call `<c>.ID()</c>` directly and do not use this helper
+    /// You most likely want to call <c>.ID()</c> directly and do not use this helper
     /// </remarks>
     public static void ApplyIdToField(
         IDescriptor<ArgumentConfiguration> descriptor,
@@ -39,7 +39,7 @@ internal static class RelayIdFieldHelpers
     /// descriptor
     /// </summary>
     /// <remarks>
-    /// You most likely want to call `<c>.ID()</c>` directly and do not use this helper
+    /// You most likely want to call <c>.ID()</c> directly and do not use this helper
     /// </remarks>
     public static void ApplyIdToField(
         IDescriptor<OutputFieldConfiguration> descriptor,
@@ -59,7 +59,7 @@ internal static class RelayIdFieldHelpers
     /// descriptor
     /// </summary>
     /// <remarks>
-    /// You most likely want to call `<c>.ID()</c>` directly and do not use this helper
+    /// You most likely want to call <c>.ID()</c> directly and do not use this helper
     /// </remarks>
     internal static void ApplyIdToField(
         ObjectFieldConfiguration configuration,

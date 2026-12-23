@@ -1,6 +1,6 @@
 namespace Mocha.Transport.Postgres.Tests.Topology;
 
-public class PostgresMessageTypeExtensionTests
+public sealed class PostgresMessageTypeExtensionTests
 {
     [Fact]
     public void ToPostgresQueue_Should_CreateQueueUri_When_DefaultSchema()

@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class AuditTrailTests : PolicyExecutionTestBase
+public sealed class AuditTrailTests : PolicyExecutionTestBase
 {
     private const string Schema =
         """

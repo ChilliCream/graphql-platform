@@ -5,7 +5,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 namespace Mocha.Transport.AzureServiceBus.Tests.Behaviors;
 
 [Collection("AzureServiceBus")]
-public class EndpointMiddlewareTests
+public sealed class EndpointMiddlewareTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
     private readonly AzureServiceBusFixture _fixture;
@@ -243,7 +243,7 @@ public class EndpointMiddlewareTests
                     .Publish<ProcessPayment>()
                     .UseDispatch(
                         new DispatchMiddlewareConfiguration(
-                            (ctx, next) =>
+                            (_, next) =>
                                 async context =>
                                 {
                                     tracker.Add("prepend-dispatch-mw");

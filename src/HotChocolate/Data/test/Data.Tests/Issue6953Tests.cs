@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class Issue6953Tests
+public sealed class Issue6953Tests
 {
     [Fact]
     public async Task UseProjection_Should_ProjectUnionMembers_When_FieldTypeIsExplicitUnion()

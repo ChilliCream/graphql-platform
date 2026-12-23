@@ -4,7 +4,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Tests;
 
-public class MessageEnvelopeReaderTests
+public sealed class MessageEnvelopeReaderTests
 {
     private static ReadOnlyMemory<byte> ToBytes(string json) => Encoding.UTF8.GetBytes(json);
 
@@ -115,8 +115,8 @@ public class MessageEnvelopeReaderTests
         var envelope = MessageEnvelopeReader.Parse(ToBytes(json));
 
         Assert.NotNull(envelope.EnclosedMessageTypes);
-        Assert.Single(envelope.EnclosedMessageTypes.Value);
-        Assert.Equal("urn:message:Foo", envelope.EnclosedMessageTypes.Value[0]);
+        var messageType = Assert.Single(envelope.EnclosedMessageTypes.Value);
+        Assert.Equal("urn:message:Foo", messageType);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ExtendObjectTypeAttributeTests
+public sealed class ExtendObjectTypeAttributeTests
 {
     [Fact]
     public void NonGeneric_ImplicitlyExtends()

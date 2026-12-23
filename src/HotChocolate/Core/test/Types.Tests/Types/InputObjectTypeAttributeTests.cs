@@ -5,7 +5,7 @@ using OperationRequestBuilder = HotChocolate.Execution.OperationRequestBuilder;
 
 namespace HotChocolate.Types;
 
-public class InputObjectTypeAttributeTests
+public sealed class InputObjectTypeAttributeTests
 {
     [Fact]
     public void Change_Field_Name_With_Attribute()
@@ -108,12 +108,14 @@ public class InputObjectTypeAttributeTests
             .MakeExecutable()
             .ExecuteAsync(
                 OperationRequestBuilder.New()
-                    .SetDocument(@"
-                            query($q: InputWithDefaultsInput) {
-                                foo(a: $q) {
-                                    foo bar baz qux quux
-                                }
-                            }")
+                    .SetDocument(
+                        """
+                        query($q: InputWithDefaultsInput) {
+                            foo(a: $q) {
+                                foo bar baz qux quux
+                            }
+                        }
+                        """)
                     .SetVariableValues(new Dictionary<string, object?> { { "q", new Dictionary<string, object>() } })
                     .Build(),
                 TestContext.Current.CancellationToken)

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `HSLA` scalar type represents a valid a CSS HSLA color as defined
+/// The <c>HSLA</c> scalar type represents a valid CSS HSLA color as defined
 /// in <a href="https://www.w3.org/TR/css-color-3/#hsla-color">W3 HSLA Color</a>
 /// </summary>
 public partial class HslaType : RegexType

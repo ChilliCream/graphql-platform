@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class SagaIntegrationTests
+public sealed class SagaIntegrationTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

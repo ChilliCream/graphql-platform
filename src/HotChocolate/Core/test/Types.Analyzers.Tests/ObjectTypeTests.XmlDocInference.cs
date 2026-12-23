@@ -1,8 +1,8 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 
 namespace HotChocolate.Types;
 
-public partial class ObjectTypeXmlDocInferenceTests
+public sealed partial class ObjectTypeXmlDocInferenceTests
 {
     private static readonly Regex s_description = DescriptionExtractorRegex();
     private static readonly Regex s_paramDescription = ParameterDescriptionExtractorRegex();
@@ -462,7 +462,7 @@ public partial class ObjectTypeXmlDocInferenceTests
     }
 
     [Fact]
-    public void XmlDocumentation_ForMethod_Is_Overriden_By_DescriptionAttribute()
+    public void XmlDocumentation_ForMethod_Is_Overridden_By_DescriptionAttribute()
     {
         var snapshot =
             TestHelper.GetGeneratedSourceSnapshot(
@@ -630,7 +630,7 @@ public partial class ObjectTypeXmlDocInferenceTests
     }
 
     [Fact]
-    public void XmlDocumentation_ForParameter_Is_Overriden_By_DescriptionAttribute()
+    public void XmlDocumentation_ForParameter_Is_Overridden_By_DescriptionAttribute()
     {
         var snapshot =
             TestHelper.GetGeneratedSourceSnapshot(
@@ -657,7 +657,7 @@ public partial class ObjectTypeXmlDocInferenceTests
     }
 
     [Fact]
-    public void XmlDocumentation_ForParameter_WithInheritdoc_Is_Overriden_By_DescriptionAttribute()
+    public void XmlDocumentation_ForParameter_WithInheritdoc_Is_Overridden_By_DescriptionAttribute()
     {
         var snapshot =
             TestHelper.GetGeneratedSourceSnapshot(
@@ -690,7 +690,7 @@ public partial class ObjectTypeXmlDocInferenceTests
     }
 
     [Fact]
-    public void XmlDocumentation_ForParameter_WithInheritdoc_Is_Overriden_By_ExplicitParamComment()
+    public void XmlDocumentation_ForParameter_WithInheritdoc_Is_Overridden_By_ExplicitParamComment()
     {
         var snapshot =
             TestHelper.GetGeneratedSourceSnapshot(

@@ -4,7 +4,7 @@ using static HotChocolate.AzureFunctions.Tests.Helpers.AzFuncTestHelper;
 
 namespace HotChocolate.AzureFunctions.Tests;
 
-public class CustomBindingTests
+public sealed class CustomBindingTests
 {
     [Fact]
     public void AzFuncGraphQLCustomBindings_RegisterBindingConfigProvider()

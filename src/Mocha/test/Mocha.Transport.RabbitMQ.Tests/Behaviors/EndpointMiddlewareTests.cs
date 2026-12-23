@@ -5,7 +5,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Topology)]
-public class EndpointMiddlewareTests
+public sealed class EndpointMiddlewareTests
 {
     private readonly RabbitMQFixture _fixture;
 
@@ -236,7 +236,7 @@ public class EndpointMiddlewareTests
                     .Publish<ProcessPayment>()
                     .UseDispatch(
                         new DispatchMiddlewareConfiguration(
-                            (ctx, next) =>
+                            (_, next) =>
                                 async context =>
                                 {
                                     tracker.Add("prepend-dispatch-mw");

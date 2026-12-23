@@ -3,7 +3,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class TransportErrorTests : FusionTestBase
+public sealed class TransportErrorTests : FusionTestBase
 {
     #region Resolve (node)
 

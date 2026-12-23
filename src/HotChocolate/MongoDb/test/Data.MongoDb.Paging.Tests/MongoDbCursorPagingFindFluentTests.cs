@@ -10,7 +10,7 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace HotChocolate.Data.MongoDb.Paging;
 
-public class MongoDbCursorPagingFindFluentTests
+public sealed class MongoDbCursorPagingFindFluentTests
 {
     private readonly List<Foo> _foos =
     [
@@ -36,7 +36,8 @@ public class MongoDbCursorPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     edges {
                         node {
@@ -54,7 +55,8 @@ public class MongoDbCursorPagingFindFluentTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -72,7 +74,8 @@ public class MongoDbCursorPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(first: 2) {
                     edges {
                         node {
@@ -90,7 +93,8 @@ public class MongoDbCursorPagingFindFluentTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -184,7 +188,8 @@ public class MongoDbCursorPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     edges {
                         node {
@@ -202,7 +207,8 @@ public class MongoDbCursorPagingFindFluentTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -220,11 +226,13 @@ public class MongoDbCursorPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -242,14 +250,16 @@ public class MongoDbCursorPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(first:1) {
                     nodes {
                         bar
                     }
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -278,7 +288,7 @@ public class MongoDbCursorPagingFindFluentTests
 
         collection.InsertMany(results);
 
-        return ctx => collection.AsExecutable();
+        return _ => collection.AsExecutable();
     }
 
     private ValueTask<IRequestExecutor> CreateSchemaAsync(bool requiresPagingBoundaries = true)

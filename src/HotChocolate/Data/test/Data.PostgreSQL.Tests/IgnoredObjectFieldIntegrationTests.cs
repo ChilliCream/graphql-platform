@@ -60,14 +60,14 @@ public sealed class IgnoredObjectFieldIntegrationTests(PostgreSqlResource resour
 
         Assert.Equal(ids.OrderByDescending(t => t).ToArray(), ids);
 
-        var sortType = Assert.IsAssignableFrom<InputObjectType>(executor.Schema.Types["ProductTypeSortInput"]);
+        var sortType = Assert.IsType<InputObjectType>(executor.Schema.Types["ProductTypeSortInput"], exactMatch: false);
         Assert.DoesNotContain(sortType.Fields, field => field.Name == "name");
 
         Assert.DoesNotContain(
             interceptor.Queries,
             query => query.Contains("\"Name\"", StringComparison.Ordinal));
 
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0]));
+        MatchSnapshot(result, interceptor, postfix: null);
     }
 
     [Fact]
@@ -113,14 +113,16 @@ public sealed class IgnoredObjectFieldIntegrationTests(PostgreSqlResource resour
 
         Assert.Contains(1, ids);
 
-        var filterType = Assert.IsAssignableFrom<InputObjectType>(executor.Schema.Types["ProductTypeFilterInput"]);
+        var filterType = Assert.IsType<InputObjectType>(
+            executor.Schema.Types["ProductTypeFilterInput"],
+            exactMatch: false);
         Assert.DoesNotContain(filterType.Fields, field => field.Name == "name");
 
         Assert.DoesNotContain(
             interceptor.Queries,
             query => query.Contains("\"Name\"", StringComparison.Ordinal));
 
-        MatchSnapshot(result, interceptor, Postfix([NET8_0, NET9_0], [NET10_0]));
+        MatchSnapshot(result, interceptor, Postfix([NET10_0]));
     }
 
     private static ServiceProvider CreateServer(string connectionString)

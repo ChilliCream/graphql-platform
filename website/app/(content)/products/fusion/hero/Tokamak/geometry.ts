@@ -2,7 +2,7 @@
  * Minimal 3D projection for the chamber and the plasma torus: a point in
  * world space, a camera with a pitch tilt, and a perspective projection to
  * screen space. Every elliptical ring in this hero (chamber rows, the
- * plasma band, the helical filament, the service-colour spirals) is built
+ * plasma band, the helical filament, the service-color spirals) is built
  * as real points in this 3D space and projected through the same `project`
  * function, so the ellipses, the foreshortening and the near/far density
  * fall out of the projection instead of being drawn as flat 2D shapes.
@@ -26,7 +26,7 @@ export interface Camera {
   readonly dist: number;
   readonly cosTilt: number;
   readonly sinTilt: number;
-  /** `focal / dist`: the projection scale of a point at the camera's aim, used to normalise near/far. */
+  /** `focal / dist`: the projection scale of a point at the camera's aim, used to normalize near/far. */
   readonly baseScale: number;
 }
 

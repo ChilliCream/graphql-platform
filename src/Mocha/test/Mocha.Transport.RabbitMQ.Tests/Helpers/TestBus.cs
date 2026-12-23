@@ -11,6 +11,12 @@ public sealed class TestBus(ServiceProvider provider, MessagingRuntime runtime) 
     /// </summary>
     public RabbitMQMessagingTransport Transport => runtime.Transports.OfType<RabbitMQMessagingTransport>().Single();
 
+    /// <summary>
+    /// Gets the kinds of the receive endpoints of the transport that are started.
+    /// </summary>
+    public ReceiveEndpointKind[] GetStartedEndpointKinds()
+        => Transport.ReceiveEndpoints.Where(endpoint => endpoint.IsStarted).Select(endpoint => endpoint.Kind).ToArray();
+
     public async ValueTask DisposeAsync()
     {
         // A host stops with a shutdown timeout, after which handlers that still run are cancelled.

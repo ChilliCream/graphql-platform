@@ -22,10 +22,7 @@ public class SortVisitorTestBase
         return _ => collection.AsExecutable();
     }
 
-    protected IRequestExecutor CreateSchema<TEntity, T>(
-        TEntity[] entities,
-        MongoResource mongoResource,
-        bool withPaging = false)
+    protected IRequestExecutor CreateSchema<TEntity, T>(TEntity[] entities, MongoResource mongoResource)
         where TEntity : class
         where T : SortInputType<TEntity>
     {

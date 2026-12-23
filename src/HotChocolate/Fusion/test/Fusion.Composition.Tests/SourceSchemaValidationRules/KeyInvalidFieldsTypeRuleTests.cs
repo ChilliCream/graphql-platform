@@ -42,7 +42,7 @@ public sealed class KeyInvalidFieldsTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' must specify a string value for the 'fields' argument.",
-                    "resolution": "Pass the 'fields' argument of @key on type 'User' in schema 'A' as a string, for example @key(fields: \"id\").",
+                    "resolution": "Pass the 'fields' argument of @key on type 'User' in schema 'A' as a string, for example '@key(fields: \"id\")'.",
                     "code": "KEY_INVALID_FIELDS_TYPE",
                     "severity": "Error",
                     "coordinate": "User",
@@ -70,7 +70,7 @@ public sealed class KeyInvalidFieldsTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' must specify a string value for the 'fields' argument.",
-                    "resolution": "Pass the 'fields' argument of @key on type 'User' in schema 'A' as a string, for example @key(fields: \"id\").",
+                    "resolution": "Pass the 'fields' argument of @key on type 'User' in schema 'A' as a string, for example '@key(fields: \"id\")'.",
                     "code": "KEY_INVALID_FIELDS_TYPE",
                     "severity": "Error",
                     "coordinate": "User",
@@ -82,7 +82,7 @@ public sealed class KeyInvalidFieldsTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' must specify a string value for the 'fields' argument.",
-                    "resolution": "Pass the 'fields' argument of @key on type 'User' in schema 'A' as a string, for example @key(fields: \"id\").",
+                    "resolution": "Pass the 'fields' argument of @key on type 'User' in schema 'A' as a string, for example '@key(fields: \"id\")'.",
                     "code": "KEY_INVALID_FIELDS_TYPE",
                     "severity": "Error",
                     "coordinate": "User",

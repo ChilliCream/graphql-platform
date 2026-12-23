@@ -15,7 +15,7 @@ response:
     {
       "errors": [
         {
-          "message": "The required input field \u0060name\u0060 is missing.",
+          "message": "The required input field \u0027name\u0027 is missing.",
           "path": [
             "cat",
             "name"

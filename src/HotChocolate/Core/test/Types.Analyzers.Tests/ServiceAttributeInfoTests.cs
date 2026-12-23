@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace HotChocolate.Types;
 
-public class ServiceAttributeInfoTests
+public sealed class ServiceAttributeInfoTests
 {
     [Fact]
     public void GetServiceAttributeInfo_Should_ReturnDirectServiceKey()

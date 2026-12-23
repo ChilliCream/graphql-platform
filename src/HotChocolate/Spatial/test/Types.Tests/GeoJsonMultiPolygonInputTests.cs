@@ -6,7 +6,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonMultiPolygonInputTests
+public sealed class GeoJsonMultiPolygonInputTests
 {
     private readonly ListValueNode _multiPolygon = new(
         new ListValueNode(
@@ -195,19 +195,19 @@ public class GeoJsonMultiPolygonInputTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
-                {
-                  test(
-                    arg: {
-                      type: MultiPolygon
-                      coordinates: [
-                        [[[30, 20], [45, 40], [10, 40], [30, 20]]]
-                        [[[15, 5], [40, 10], [10, 20], [5, 10], [15, 5]]]
-                      ]
-                    }
-                  )
+            """
+            {
+              test(
+                arg: {
+                  type: MultiPolygon
+                  coordinates: [
+                    [[[30, 20], [45, 40], [10, 40], [30, 20]]]
+                    [[[15, 5], [40, 10], [10, 20], [5, 10], [15, 5]]]
+                  ]
                 }
-                ",
+              )
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

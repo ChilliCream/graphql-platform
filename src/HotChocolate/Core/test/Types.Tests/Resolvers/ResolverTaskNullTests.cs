@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Resolvers;
 
-public class ResolverTaskNullTests
+public sealed class ResolverTaskNullTests
 {
     [InlineData("case1", "abc")]
     [InlineData("case1", null)]

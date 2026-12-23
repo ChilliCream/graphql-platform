@@ -130,8 +130,10 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
         var sourceResult = await ExecuteNodeAsync(fixture, source, CancellationToken.None);
 
         Assert.Equal(ExecutionStatus.Success, sourceResult.Status);
-        Assert.Collection(sourceResult.DependentsToExecute, node => Assert.Same(selected, node));
-        Assert.Collection(sourceResult.SkippedDefinitions, node => Assert.Same(skipped, node));
+        var dependent = Assert.Single(sourceResult.DependentsToExecute);
+        Assert.Same(selected, dependent);
+        var definition = Assert.Single(sourceResult.SkippedDefinitions);
+        Assert.Same(skipped, definition);
 
         fixture.State.CompleteNode(fixture.Plan, source, sourceResult);
 

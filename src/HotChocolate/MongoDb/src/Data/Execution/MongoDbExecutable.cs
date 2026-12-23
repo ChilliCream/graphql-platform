@@ -49,7 +49,7 @@ public abstract class MongoDbExecutable<T> : IExecutable<T>, IMongoDbExecutable
 
     /// <inheritdoc />
     async ValueTask<IList> IExecutable.ToListAsync(CancellationToken cancellationToken)
-        => await ToListAsync(cancellationToken);
+        => await ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public abstract ValueTask<List<T>> ToListAsync(CancellationToken cancellationToken);
@@ -57,7 +57,7 @@ public abstract class MongoDbExecutable<T> : IExecutable<T>, IMongoDbExecutable
     async IAsyncEnumerable<object?> IExecutable.ToAsyncEnumerable(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var item in ToAsyncEnumerable(cancellationToken))
+        await foreach (var item in ToAsyncEnumerable(cancellationToken).ConfigureAwait(false))
         {
             yield return item;
         }
@@ -68,14 +68,14 @@ public abstract class MongoDbExecutable<T> : IExecutable<T>, IMongoDbExecutable
 
     /// <inheritdoc />
     async ValueTask<object?> IExecutable.FirstOrDefaultAsync(CancellationToken cancellationToken)
-        => await FirstOrDefaultAsync(cancellationToken);
+        => await FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public abstract ValueTask<T?> FirstOrDefaultAsync(CancellationToken cancellationToken);
 
     /// <inheritdoc />
     async ValueTask<object?> IExecutable.SingleOrDefaultAsync(CancellationToken cancellationToken)
-        => await SingleOrDefaultAsync(cancellationToken);
+        => await SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public abstract ValueTask<T?> SingleOrDefaultAsync(CancellationToken cancellationToken);

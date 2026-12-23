@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class CustomConnectionTest
+public sealed class CustomConnectionTest
 {
     [Fact]
     public async Task Ensure_That_Custom_Connections_Work_With_Legacy_Middleware()

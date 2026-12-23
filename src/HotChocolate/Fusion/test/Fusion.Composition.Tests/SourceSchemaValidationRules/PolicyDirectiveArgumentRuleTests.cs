@@ -52,8 +52,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value 1.",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'scopes' argument.",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '1'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'scopes' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -85,8 +85,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [].",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'scopes' argument.",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[]'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'scopes' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -96,8 +96,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [].",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'policies' argument.",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[]'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'policies' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Foo",
@@ -129,8 +129,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[\"read\"], []].",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'scopes' argument.",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[\"read\"], []]'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'scopes' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -140,8 +140,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[]].",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'policies' argument.",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[]]'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'policies' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Foo",
@@ -173,8 +173,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[\"read\", \" \"]].",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'scopes' argument.",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[\"read\", \" \"]]'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'scopes' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -184,8 +184,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value \"\".",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'policies' argument.",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '\"\"'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'policies' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Foo",
@@ -219,8 +219,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
             [
                 """
                 {
-                    "message": "The 'scopes' argument of the @requiresScopes directive on 'Query' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value undefined.",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'scopes' argument.",
+                    "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'scopes' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query",
@@ -230,8 +230,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value null.",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'policies' argument.",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Foo' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value 'null'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'policies' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Foo",
@@ -241,8 +241,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
                 """,
                 """
                 {
-                    "message": "The 'policies' argument of the @policy directive on 'Bar' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value [[1]].",
-                    "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'policies' argument.",
+                    "message": "The 'policies' argument of the '@policy' directive on 'Bar' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value '[[1]]'.",
+                    "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'policies' argument.",
                     "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Bar",
@@ -282,8 +282,8 @@ public sealed class PolicyDirectiveArgumentRuleTests : RuleTestBase
         [
             """
             {
-                "message": "The 'scopes' argument of the @requiresScopes directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value undefined.",
-                "resolution": "Pass a string such as \"read\", a list of alternatives such as [\"read\", \"write\"], or a list of groups such as [[\"read\", \"write\"]] to the 'scopes' argument.",
+                "message": "The 'scopes' argument of the '@requiresScopes' directive on 'Query.field' in schema 'A' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but is missing.",
+                "resolution": "Pass a string such as '\"read\"', a list of alternatives such as '[\"read\", \"write\"]', or a list of groups such as '[[\"read\", \"write\"]]' to the 'scopes' argument.",
                 "code": "INVALID_POLICY_DIRECTIVE_ARGUMENT",
                 "severity": "Error",
                 "coordinate": "Query.field",

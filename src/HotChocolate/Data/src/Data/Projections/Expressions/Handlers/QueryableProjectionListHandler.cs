@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using HotChocolate.Execution.Processing;
 using HotChocolate.Types;
+using static HotChocolate.Data.Projections.Expressions.ProjectionExpressionBuilder;
 
 namespace HotChocolate.Data.Projections.Expressions.Handlers;
 
@@ -98,6 +99,14 @@ public class QueryableProjectionListHandler
         var type = field.Member.GetReturnType();
 
         var select = queryableScope.CreateSelection(context.PopInstance(), type);
+
+        // LINQ to Objects enumerates the collection as it is, and a collection that is null
+        // would throw. The projected member is null in that case, like the source member.
+        if (context.IsLinqToObjects && !type.IsValueType && field.Member is PropertyInfo property)
+        {
+            var collection = Expression.Property(context.GetInstance(), property);
+            select = Expression.Condition(NotNull(collection), select, Expression.Default(type), type);
+        }
 
         parentScope.Level.Peek().Enqueue(Expression.Bind(field.Member, select));
 

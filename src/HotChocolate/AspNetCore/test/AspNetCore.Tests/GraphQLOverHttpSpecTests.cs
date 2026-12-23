@@ -24,7 +24,8 @@ using WellKnownRequestMiddleware = HotChocolate.Execution.WellKnownRequestMiddle
 
 namespace HotChocolate.AspNetCore;
 
-public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class GraphQLOverHttpSpecTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     private static readonly Uri s_url = new("http://localhost:5000/graphql");
     private static readonly HttpMethod s_queryMethod = new("QUERY");
@@ -112,15 +113,16 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
             .Create()
             .Add(response)
             .MatchInline(
-                @$"Headers:
+                $$$"""
+                Headers:
                 Vary: Accept
-                Content-Type: {expectedContentType}
+                Content-Type: {{{expectedContentType}}}
                 Content-Length: 31
                 -------------------------->
                 Status Code: OK
                 -------------------------->
-                "
-                + @"{""data"":{""__typename"":""Query""}}");
+                {"data":{"__typename":"Query"}}
+                """);
     }
 
     [Theory]
@@ -285,17 +287,19 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
             .Create()
             .Add(response)
             .MatchInline(
-                @$"Headers:
+                $"""
+                Headers:
                 Vary: Accept
                 Content-Type: {expectedContentType}
                 Content-Length: 146
                 -------------------------->
                 Status Code: {expectedStatusCode}
                 -------------------------->
-                "
-                + @"{""errors"":[{""message"":""Expected a `Name`-token, but found a "
-                + @"`Dollar`-token."",""locations"":[{""line"":1,""column"":8}],"
-                + @"""extensions"":{""code"":""HC0011""}}]}");
+
+                """
+                + """{"errors":[{"message":"Expected a 'Name'-token, but found a """
+                + """'Dollar'-token.","locations":[{"line":1,"column":8}],"extensions":"""
+                + """{"code":"HC0011"}}]}""");
     }
 
     [Theory]
@@ -360,7 +364,7 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
                 -------------------------->
                 Status Code: BadRequest
                 -------------------------->
-                {"errors":[{"message":"Unable to parse the accept header value `unsupported`.","extensions":{"code":"HC0064","headerValue":"unsupported"}}]}
+                {"errors":[{"message":"Unable to parse the accept header value 'unsupported'.","extensions":{"code":"HC0064","headerValue":"unsupported"}}]}
                 """);
     }
 
@@ -1392,7 +1396,7 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
                 .AddGraphQLServer("test")
                 .AddQueryType(d => d.Name("Query").Field("foo").Resolve("bar"))
                 .UseRequest(
-                    _ => context => throw new InvalidOperationException("Unexpected."),
+                    _ => _ => throw new InvalidOperationException("Unexpected."),
                     key: "ThrowingMiddleware",
                     after: WellKnownRequestMiddleware.ExceptionMiddleware)
                 .AddHttpResponseFormatter(
@@ -1451,7 +1455,7 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
                 -------------------------->
                 Status Code: InternalServerError
                 -------------------------->
-                {"errors":[{"message":"The query request contains no document or no document id.","extensions":{"code":"HC0015"}}]}
+                {"errors":[{"message":"The query request contains no document or no document ID.","extensions":{"code":"HC0015"}}]}
                 """);
     }
 
@@ -1506,7 +1510,7 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
                 -------------------------->
                 Status Code: InternalServerError
                 -------------------------->
-                {"errors":[{"message":"The query request contains no document or no document id.","extensions":{"code":"HC0015"}}]}
+                {"errors":[{"message":"The query request contains no document or no document ID.","extensions":{"code":"HC0015"}}]}
                 """);
     }
 
@@ -1552,7 +1556,7 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
                 -------------------------->
                 Status Code: {{{expectedStatusCode}}}
                 -------------------------->
-                {"errors":[{"message":"The query request contains no document or no document id.","extensions":{"code":"HC0015"}}]}
+                {"errors":[{"message":"The query request contains no document or no document ID.","extensions":{"code":"HC0015"}}]}
                 """);
     }
 

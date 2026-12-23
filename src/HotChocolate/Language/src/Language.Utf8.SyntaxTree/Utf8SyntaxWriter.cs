@@ -12,7 +12,7 @@ namespace HotChocolate.Language;
 /// </summary>
 internal readonly struct Utf8SyntaxWriter
 {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private static readonly SearchValues<byte> s_escapedBytes = CreateEscapedBytes();
     private static readonly SearchValues<char> s_escapedChars = CreateEscapedChars();
 #endif
@@ -128,7 +128,7 @@ internal readonly struct Utf8SyntaxWriter
 
     private void WriteUtf8(string value, int start, int length)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         var segment = value.AsSpan(start, length);
         var byteCount = s_utf8.GetByteCount(segment);
         var destination = _writer.GetSpan(byteCount);
@@ -185,7 +185,7 @@ internal readonly struct Utf8SyntaxWriter
 
     private static ReadOnlySpan<byte> HexDigits => "0123456789ABCDEF"u8;
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private static int IndexOfEscaped(ReadOnlySpan<byte> value)
         => value.IndexOfAny(s_escapedBytes);
 

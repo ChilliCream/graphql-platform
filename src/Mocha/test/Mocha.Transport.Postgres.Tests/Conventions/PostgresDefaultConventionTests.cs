@@ -5,7 +5,7 @@ using Mocha.Features;
 
 namespace Mocha.Transport.Postgres.Tests.Conventions;
 
-public class PostgresDefaultConventionTests
+public sealed class PostgresDefaultConventionTests
 {
     [Fact]
     public void Convention_Should_SetErrorEndpoint_When_DefaultEndpointCreated()
@@ -64,8 +64,7 @@ public class PostgresDefaultConventionTests
         var errorEndpoint = receiveEndpoint.Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint;
         Assert.NotNull(errorEndpoint);
         var errorDest = errorEndpoint.Destination;
-        Assert.IsType<PostgresQueue>(errorDest);
-        Assert.EndsWith("_error", ((PostgresQueue)errorDest).Name);
+        Assert.EndsWith("_error", Assert.IsType<PostgresQueue>(errorDest).Name);
     }
 
     [Fact]
@@ -80,8 +79,7 @@ public class PostgresDefaultConventionTests
         var skippedEndpoint = receiveEndpoint.Features.Get<ReceiveSkippedEndpointFeature>()?.Endpoint;
         Assert.NotNull(skippedEndpoint);
         var skippedDest = skippedEndpoint.Destination;
-        Assert.IsType<PostgresQueue>(skippedDest);
-        Assert.EndsWith("_skipped", ((PostgresQueue)skippedDest).Name);
+        Assert.EndsWith("_skipped", Assert.IsType<PostgresQueue>(skippedDest).Name);
     }
 
     [Fact]
@@ -108,8 +106,7 @@ public class PostgresDefaultConventionTests
         // assert
         var errorEndpoint = receiveEndpoint.Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint;
         Assert.NotNull(errorEndpoint);
-        Assert.IsType<PostgresQueue>(errorEndpoint.Destination);
-        Assert.Equal("custom-error-q", ((PostgresQueue)errorEndpoint.Destination).Name);
+        Assert.Equal("custom-error-q", Assert.IsType<PostgresQueue>(errorEndpoint.Destination).Name);
     }
 
     private static MessagingRuntime CreateRuntime(Action<IMessageBusHostBuilder> configure)

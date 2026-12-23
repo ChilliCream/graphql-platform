@@ -5,7 +5,7 @@ using HotChocolate.Fusion.Logging;
 
 namespace HotChocolate.Fusion;
 
-public class SettingsComposerTests
+public sealed class SettingsComposerTests
 {
     private readonly SettingsComposer _composer = new();
 

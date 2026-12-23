@@ -71,7 +71,7 @@ internal static class PropertyTreeBuilder
                     throw new SchemaException(
                         SchemaErrorBuilder.New()
                             .SetMessage(
-                                "The field requirement `{0}` does not exist on `{1}`.",
+                                "The field requirement '{0}' does not exist on '{1}'.",
                                 fieldPath.ToString(),
                                 fieldCoordinate.ToString())
                             .Build());

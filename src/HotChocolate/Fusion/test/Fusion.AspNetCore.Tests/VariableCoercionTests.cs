@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class VariableCoercionTests : FusionTestBase
+public sealed class VariableCoercionTests : FusionTestBase
 {
     [Fact]
     public async Task String_With_Quotes()

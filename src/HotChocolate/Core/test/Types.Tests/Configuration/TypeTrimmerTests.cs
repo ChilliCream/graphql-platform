@@ -4,7 +4,7 @@ using DirectiveLocation = HotChocolate.Types.DirectiveLocation;
 
 namespace HotChocolate.Configuration;
 
-public class TypeTrimmerTests
+public sealed class TypeTrimmerTests
 {
     [Fact]
     public void RemoveUnusedTypes()
