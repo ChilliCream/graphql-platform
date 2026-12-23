@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 
@@ -31,6 +32,8 @@ public sealed class OutboxEntityConfigurationTests
                 ("created_at", "timestamp with time zone", false),
                 ("envelope", "json", false),
                 ("id", "uuid", false),
+                ("ordering_key", "text", true),
+                ("sequence_number", "bigint", false),
                 ("times_sent", "integer", false),
                 ("transaction_id", "uuid", true)
             ],
@@ -38,6 +41,7 @@ public sealed class OutboxEntityConfigurationTests
         Assert.Equal(
             [
                 ("ix_outbox_messages_created_at", false),
+                ("ix_outbox_messages_ordering_key", false),
                 ("ix_outbox_messages_times_sent", false),
                 ("ix_outbox_messages_transaction_id", false)
             ],
@@ -131,6 +135,35 @@ public sealed class OutboxEntityConfigurationTests
         Assert.Equal("ix_outbox_messages_transaction_id", index.GetDatabaseName());
     }
 
+    [Fact]
+    public void Configure_Should_CreateOrderingKeyIndexForKeyedRows_When_Applied()
+    {
+        var entityType = GetOutboxMessageEntityType();
+        var orderingKeyProp = entityType.FindProperty(nameof(OutboxMessage.OrderingKey))!;
+        var sequenceNumberProp = entityType.FindProperty(nameof(OutboxMessage.SequenceNumber))!;
+        var index = entityType.FindIndex([orderingKeyProp, sequenceNumberProp])!;
+
+        Assert.Equal("ix_outbox_messages_ordering_key", index.GetDatabaseName());
+        Assert.Equal("\"ordering_key\" IS NOT NULL", index.GetFilter());
+    }
+
+    [Fact]
+    public void Model_Should_AssignSequenceNumberInDatabase_When_OutboxMessageIsMappedByDbSetOnly()
+    {
+        // arrange
+        var options = new DbContextOptionsBuilder<DbSetOnlyContext>().UseTestNpgsql("Host=localhost").Options;
+        using var context = new DbSetOnlyContext(options);
+
+        // act
+        var property = context.GetService<IDesignTimeModel>().Model
+            .FindEntityType(typeof(OutboxMessage))!
+            .FindProperty(nameof(OutboxMessage.SequenceNumber))!;
+
+        // assert
+        Assert.Equal(ValueGenerated.OnAdd, property.ValueGenerated);
+        Assert.Equal(NpgsqlValueGenerationStrategy.IdentityByDefaultColumn, property.GetValueGenerationStrategy());
+    }
+
     private static IEntityType GetOutboxMessageEntityType()
     {
         var model = CreateModel();
@@ -142,5 +175,10 @@ public sealed class OutboxEntityConfigurationTests
         var options = new DbContextOptionsBuilder<TestDbContext>().UseTestNpgsql("Host=localhost").Options;
         using var context = new TestDbContext(options);
         return context.GetService<IDesignTimeModel>().Model;
+    }
+
+    private sealed class DbSetOnlyContext(DbContextOptions<DbSetOnlyContext> options) : DbContext(options)
+    {
+        public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     }
 }
