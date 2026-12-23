@@ -17,10 +17,10 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 
 /// <summary>
 /// Validates that the selection map of <c>@require(field: "…")</c> selects existing fields of the
-/// composed schema and that the source schema declaring the requirement does not serve any field
-/// at the first level of the selection map, reporting a <c>REQUIRE_INVALID_FIELDS</c> error otherwise.
-/// A context path is validated against the types that set the context in the declaring source
-/// schema and is not part of the first level check.
+/// composed schema and that every field path of the selection map contains a field that the source
+/// schema declaring the requirement does not serve, reporting a <c>REQUIRE_INVALID_FIELDS</c> error
+/// otherwise. A context path is validated against the types that set the context in the declaring
+/// source schema and is not part of the path check.
 /// </summary>
 /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Require-Invalid-Fields">
 /// Specification
@@ -60,22 +60,32 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
             var contextTypes = sourceArgument.GetContextTypes(sourceSchema, schema);
             var errors = validator.Validate(fieldSelectionMap, inputType, outputType, contextTypes);
 
-            // A first-level field of the selection map must not be served by the requiring schema.
+            // Every field path of the selection map must contain a field that the requiring schema
+            // does not serve.
             if (outputTypeDefinition is MutableComplexTypeDefinition complexType)
             {
                 var requiringSchemaName = StringUtilities.ToConstantCase(sourceSchema.Name);
+                var selectionSet =
+                    ValueSelectionToSelectionSetRewriter.Rewrite([fieldSelectionMap]);
+                var servedPaths = new List<string>();
 
-                foreach (var field in GetFirstLevelFields(fieldSelectionMap, complexType))
+                CollectServedPaths(
+                    selectionSet,
+                    complexType,
+                    complexType.Name,
+                    allServed: true,
+                    schema,
+                    requiringSchemaName,
+                    servedPaths);
+
+                foreach (var servedPath in servedPaths)
                 {
-                    if (IsServedBy(field, requiringSchemaName))
-                    {
-                        errors =
-                            errors.Add(
-                                string.Format(
-                                    RequireInvalidFieldsRule_RequiredFieldServedByRequiringSchema,
-                                    field.Coordinate.ToString(),
-                                    sourceSchema.Name));
-                    }
+                    errors =
+                        errors.Add(
+                            string.Format(
+                                RequireInvalidFieldsRule_RequiredPathServedByRequiringSchema,
+                                servedPath,
+                                sourceSchema.Name));
                 }
             }
 
@@ -92,41 +102,100 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
     }
 
     /// <summary>
-    /// Gets the distinct fields of <paramref name="type"/> that the selection map selects at its
-    /// first level, in selection order.
+    /// Adds the distinct field paths of <paramref name="selectionSet"/>, selected on
+    /// <paramref name="type"/> below <paramref name="path"/>, on which the requiring schema serves
+    /// every field to <paramref name="servedPaths"/>, in selection order.
     /// </summary>
-    private static List<MutableOutputFieldDefinition> GetFirstLevelFields(
-        IValueSelectionNode fieldSelectionMap,
-        MutableComplexTypeDefinition type)
-    {
-        var fields = new List<MutableOutputFieldDefinition>();
-        var selectionSet = ValueSelectionToSelectionSetRewriter.Rewrite([fieldSelectionMap]);
-
-        CollectFirstLevelFields(selectionSet, type, fields);
-
-        return fields;
-    }
-
-    private static void CollectFirstLevelFields(
+    private static void CollectServedPaths(
         SelectionSetNode selectionSet,
-        MutableComplexTypeDefinition type,
-        List<MutableOutputFieldDefinition> fields)
+        ITypeDefinition type,
+        string path,
+        bool allServed,
+        MutableSchemaDefinition schema,
+        string requiringSchemaName,
+        List<string> servedPaths)
     {
         foreach (var selection in selectionSet.Selections)
         {
             switch (selection)
             {
                 case FieldNode fieldNode
-                    when type.Fields.TryGetField(fieldNode.Name.Value, out var field)
-                        && !fields.Contains(field):
-                    fields.Add(field);
+                    when type is MutableComplexTypeDefinition complexType
+                        && complexType.Fields.TryGetField(fieldNode.Name.Value, out var field):
+                    var fieldPath = $"{path}.{field.Name}";
+                    var fieldServed =
+                        allServed
+                        && IsServedOnPath(complexType, field, schema, requiringSchemaName);
+
+                    if (fieldNode.SelectionSet is not null)
+                    {
+                        CollectServedPaths(
+                            fieldNode.SelectionSet,
+                            field.Type.AsTypeDefinition(),
+                            fieldPath,
+                            fieldServed,
+                            schema,
+                            requiringSchemaName,
+                            servedPaths);
+                    }
+                    else if (fieldServed && !servedPaths.Contains(fieldPath))
+                    {
+                        servedPaths.Add(fieldPath);
+                    }
+
                     break;
 
                 case InlineFragmentNode inlineFragment:
-                    CollectFirstLevelFields(inlineFragment.SelectionSet, type, fields);
+                    var typeInScope =
+                        inlineFragment.TypeCondition is { } typeCondition
+                        && schema.Types.TryGetType(typeCondition.Name.Value, out var conditionType)
+                            ? conditionType
+                            : type;
+
+                    CollectServedPaths(
+                        inlineFragment.SelectionSet,
+                        typeInScope,
+                        path,
+                        allServed,
+                        schema,
+                        requiringSchemaName,
+                        servedPaths);
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Determines whether the requiring schema serves <paramref name="field"/> of
+    /// <paramref name="type"/>. A field of an interface is not served when an object type that
+    /// implements the interface declares the field as external in the requiring schema.
+    /// </summary>
+    private static bool IsServedOnPath(
+        MutableComplexTypeDefinition type,
+        MutableOutputFieldDefinition field,
+        MutableSchemaDefinition schema,
+        string requiringSchemaName)
+    {
+        if (!IsServedBy(field, requiringSchemaName))
+        {
+            return false;
+        }
+
+        if (type is not MutableInterfaceTypeDefinition)
+        {
+            return true;
+        }
+
+        foreach (var possibleType in schema.GetPossibleTypes(type))
+        {
+            if (possibleType.Fields.TryGetField(field.Name, out var implementingField)
+                && implementingField.IsPartial(requiringSchemaName))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

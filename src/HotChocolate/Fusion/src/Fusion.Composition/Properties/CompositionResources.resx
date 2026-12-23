@@ -889,8 +889,8 @@
   <data name="ProvidesMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @provides directive indicates that a field can provide certain subfields of its return type from the same source schema, without requiring an additional resolution step elsewhere.</value>
   </data>
-  <data name="RequireInvalidFieldsRule_RequiredFieldServedByRequiringSchema" xml:space="preserve">
-    <value>The required field '{0}' must not be served by the requiring source schema '{1}'.</value>
+  <data name="RequireInvalidFieldsRule_RequiredPathServedByRequiringSchema" xml:space="preserve">
+    <value>The required path '{0}' selects only fields that the requiring source schema '{1}' serves.</value>
   </data>
   <data name="RequirementsValidator_CycleDetected" xml:space="preserve">
     <value>Cycle detected in requirement: '{0} -&gt; {1}'.</value>

@@ -31,7 +31,8 @@ public sealed class ListSelectionCompositionTests
         Assert.Equal(
             [
                 "The field 'items' must have a list type but has type 'Item'.",
-                "The required field 'User.items' must not be served by the requiring source schema 'A'."
+                "The required path 'User.items.id' selects only fields that the requiring source schema 'A' "
+                    + "serves."
             ],
             (IEnumerable<string>)entry.Extensions["errors"]!);
     }
@@ -63,7 +64,8 @@ public sealed class ListSelectionCompositionTests
         Assert.Equal(
             [
                 "Expected a list input type but found 'ItemInput'.",
-                "The required field 'User.items' must not be served by the requiring source schema 'A'."
+                "The required path 'User.items.id' selects only fields that the requiring source schema 'A' "
+                    + "serves."
             ],
             (IEnumerable<string>)entry.Extensions["errors"]!);
     }

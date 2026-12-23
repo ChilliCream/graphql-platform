@@ -194,7 +194,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                     "schema": "A",
                     "extensions": {
                         "errors": [
-                            "The required field 'Book.size' must not be served by the requiring source schema 'A'."
+                            "The required path 'Book.size' selects only fields that the requiring source schema 'A' serves."
                         ]
                     }
                 }
@@ -303,7 +303,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                     "schema": "A",
                     "extensions": {
                         "errors": [
-                            "The required field 'Book.size' must not be served by the requiring source schema 'A'."
+                            "The required path 'Book.size' selects only fields that the requiring source schema 'A' serves."
                         ]
                     }
                 }
@@ -392,7 +392,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
     }
 
     [Fact]
-    public void Validate_Should_Fail_When_RequiringSchemaServesFirstLevelIntermediateAndNestedField()
+    public void Validate_Should_Fail_When_RequiringSchemaServesIntermediateAndLeaf()
     {
         AssertInvalid(
             [
@@ -426,7 +426,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                     "schema": "A",
                     "extensions": {
                         "errors": [
-                            "The required field 'Order.customer' must not be served by the requiring source schema 'A'."
+                            "The required path 'Order.customer.discount' selects only fields that the requiring source schema 'A' serves."
                         ]
                     }
                 }
@@ -435,49 +435,32 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
     }
 
     [Fact]
-    public void Validate_Should_Fail_When_RequiringSchemaServesFirstLevelIntermediateOnly()
+    public void Validate_Should_Succeed_When_RequiringSchemaServesIntermediateAndOtherSchemaServesLeaf()
     {
-        AssertInvalid(
-            [
-                """
-                type Order {
-                    id: ID!
-                    customer: Customer
-                    price(discount: Int @require(field: "customer.discount")): Int
-                }
+        AssertValid(
+        [
+            """
+            type Order {
+                id: ID!
+                customer: Customer
+                price(discount: Int @require(field: "customer.discount")): Int
+            }
 
-                type Customer {
-                    id: ID!
-                }
-                """,
-                """
-                type Customer {
-                    id: ID!
-                    discount: Int
-                }
-                """
-            ],
-            [
-                """
-                {
-                    "message": "The @require directive on argument 'Order.price(discount:)' in schema 'A' specifies an invalid field selection against the composed schema.",
-                    "code": "REQUIRE_INVALID_FIELDS",
-                    "severity": "Error",
-                    "coordinate": "Order.price(discount:)",
-                    "member": "require",
-                    "schema": "A",
-                    "extensions": {
-                        "errors": [
-                            "The required field 'Order.customer' must not be served by the requiring source schema 'A'."
-                        ]
-                    }
-                }
-                """
-            ]);
+            type Customer {
+                id: ID!
+            }
+            """,
+            """
+            type Customer {
+                id: ID!
+                discount: Int
+            }
+            """
+        ]);
     }
 
     [Fact]
-    public void Validate_Should_Fail_When_FirstLevelIntermediateIsServedByRequiringAndOtherSchema()
+    public void Validate_Should_Fail_When_IntermediateIsSharedAndRequiringSchemaServesLeaf()
     {
         AssertInvalid(
             [
@@ -515,7 +498,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                     "schema": "A",
                     "extensions": {
                         "errors": [
-                            "The required field 'Order.customer' must not be served by the requiring source schema 'A'."
+                            "The required path 'Order.customer.discount' selects only fields that the requiring source schema 'A' serves."
                         ]
                     }
                 }
@@ -524,7 +507,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
     }
 
     [Fact]
-    public void Validate_Should_ReportFirstLevelFieldsInSelectionOrder_When_RequiringSchemaServesSeveral()
+    public void Validate_Should_ReportServedPathsInSelectionOrder_When_RequiringSchemaServesSeveral()
     {
         AssertInvalid(
             [
@@ -571,8 +554,8 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                     "schema": "A",
                     "extensions": {
                         "errors": [
-                            "The required field 'Product.weight' must not be served by the requiring source schema 'A'.",
-                            "The required field 'Product.dimension' must not be served by the requiring source schema 'A'."
+                            "The required path 'Product.weight' selects only fields that the requiring source schema 'A' serves.",
+                            "The required path 'Product.dimension.size' selects only fields that the requiring source schema 'A' serves."
                         ]
                     }
                 }
@@ -580,11 +563,274 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
             ]);
     }
 
+    [Fact]
+    public void Validate_Should_Succeed_When_IntermediateIsSharedAndOtherSchemaServesLeaf()
+    {
+        AssertValid(
+        [
+            """
+            type Order {
+                id: ID!
+                customer: Customer
+                price(discount: Int @require(field: "customer.discount")): Int
+            }
+
+            type Customer {
+                id: ID!
+            }
+            """,
+            """
+            type Order {
+                id: ID!
+                customer: Customer
+            }
+
+            type Customer {
+                id: ID!
+                discount: Int
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportOnlyServedPath_When_OtherPathTakesLeafFromOtherSchema()
+    {
+        AssertInvalid(
+            [
+                """
+                type Product {
+                    id: ID!
+                    weight: Int
+                    dimension: Dimension
+                    shippingCost(
+                        input: ShippingInput
+                            @require(field: "{ weight: weight, size: dimension.size }")
+                    ): Int
+                }
+
+                type Dimension {
+                    id: ID!
+                }
+
+                input ShippingInput {
+                    weight: Int
+                    size: Int
+                }
+                """,
+                """
+                type Product {
+                    id: ID!
+                    dimension: Dimension
+                }
+
+                type Dimension {
+                    id: ID!
+                    size: Int
+                }
+                """
+            ],
+            [
+                """
+                {
+                    "message": "The @require directive on argument 'Product.shippingCost(input:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "code": "REQUIRE_INVALID_FIELDS",
+                    "severity": "Error",
+                    "coordinate": "Product.shippingCost(input:)",
+                    "member": "require",
+                    "schema": "A",
+                    "extensions": {
+                        "errors": [
+                            "The required path 'Product.weight' selects only fields that the requiring source schema 'A' serves."
+                        ]
+                    }
+                }
+                """
+            ]);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_InterfaceFieldIsExternalInImplementingTypeOfRequiringSchema()
+    {
+        AssertValid(
+        [
+            """
+            type Order {
+                id: ID!
+                item: Item
+                price(itemPrice: Int @require(field: "item.price")): Int
+            }
+
+            interface Item {
+                id: ID!
+                price: Int
+            }
+
+            type Book implements Item {
+                id: ID!
+                price: Int @external
+            }
+            """,
+            """
+            interface Item {
+                id: ID!
+                price: Int
+            }
+
+            type Book implements Item {
+                id: ID!
+                price: Int
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_ImplementingTypesOfRequiringSchemaServeInterfaceField()
+    {
+        AssertInvalid(
+            [
+                """
+                type Order {
+                    id: ID!
+                    item: Item
+                    price(itemPrice: Int @require(field: "item.price")): Int
+                }
+
+                interface Item {
+                    id: ID!
+                    price: Int
+                }
+
+                type Book implements Item {
+                    id: ID!
+                    price: Int
+                }
+                """,
+                """
+                interface Item {
+                    id: ID!
+                    price: Int
+                }
+
+                type Book implements Item {
+                    id: ID!
+                    price: Int
+                }
+                """
+            ],
+            [
+                """
+                {
+                    "message": "The @require directive on argument 'Order.price(itemPrice:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "code": "REQUIRE_INVALID_FIELDS",
+                    "severity": "Error",
+                    "coordinate": "Order.price(itemPrice:)",
+                    "member": "require",
+                    "schema": "A",
+                    "extensions": {
+                        "errors": [
+                            "The required path 'Order.item.price' selects only fields that the requiring source schema 'A' serves."
+                        ]
+                    }
+                }
+                """
+            ]);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportPathWithoutTypeCondition_When_TypeConditionedPathIsServed()
+    {
+        AssertInvalid(
+            [
+                """
+                type Order {
+                    id: ID!
+                    item: Item
+                    label(title: String @require(field: "item<Book>.title")): String
+                }
+
+                interface Item {
+                    id: ID!
+                }
+
+                type Book implements Item {
+                    id: ID!
+                    title: String
+                }
+                """,
+                """
+                type Order {
+                    id: ID!
+                    item: Item
+                }
+
+                interface Item {
+                    id: ID!
+                }
+
+                type Book implements Item {
+                    id: ID!
+                }
+                """
+            ],
+            [
+                """
+                {
+                    "message": "The @require directive on argument 'Order.label(title:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "code": "REQUIRE_INVALID_FIELDS",
+                    "severity": "Error",
+                    "coordinate": "Order.label(title:)",
+                    "member": "require",
+                    "schema": "A",
+                    "extensions": {
+                        "errors": [
+                            "The required path 'Order.item.title' selects only fields that the requiring source schema 'A' serves."
+                        ]
+                    }
+                }
+                """
+            ]);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_TypeConditionedLeafIsServedByOtherSchema()
+    {
+        AssertValid(
+        [
+            """
+            type Order {
+                id: ID!
+                item: Item
+                label(title: String @require(field: "item<Book>.title")): String
+            }
+
+            interface Item {
+                id: ID!
+            }
+
+            type Book implements Item {
+                id: ID!
+            }
+            """,
+            """
+            interface Item {
+                id: ID!
+            }
+
+            type Book implements Item {
+                id: ID!
+                title: String
+            }
+            """
+        ]);
+    }
+
     [Theory]
     [InlineData("a", "b")]
     [InlineData("A", "B")]
     [InlineData("orderService", "customerService")]
-    public void Compose_Should_ReportRequiredField_When_RequiringSchemaServesIt(
+    public void Compose_Should_ReportRequiredPath_When_RequiringSchemaServesIt(
         string requiringSchemaName,
         string otherSchemaName)
     {
@@ -628,8 +874,8 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
         Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
         Assert.Equal(
             [
-                "The required field 'Item.weight' must not be served by the requiring source schema "
-                + $"'{requiringSchemaName}'."
+                "The required path 'Item.weight' selects only fields that the requiring source schema "
+                + $"'{requiringSchemaName}' serves."
             ],
             (IEnumerable<string>)entry.Extensions["errors"]!);
     }
@@ -682,7 +928,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
     }
 
     [Fact]
-    public void Compose_Should_ReportFirstLevelIntermediate_When_RequiringSchemaServesItAndNestedField()
+    public void Compose_Should_ReportServedPath_When_RequiringSchemaServesIntermediateAndLeaf()
     {
         // arrange
         SourceSchemaText[] sourceSchemas =
@@ -736,7 +982,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 "schema": "a",
                 "extensions": {
                     "errors": [
-                        "The required field 'Order.customer' must not be served by the requiring source schema 'a'."
+                        "The required path 'Order.customer.discount' selects only fields that the requiring source schema 'a' serves."
                     ]
                 }
             }
@@ -745,7 +991,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
     }
 
     [Fact]
-    public void Compose_Should_ReportFirstLevelIntermediate_When_RequiringSchemaServesItAndOtherSchemaServesNestedField()
+    public void Compose_Should_Succeed_When_RequiringSchemaServesIntermediateAndOtherSchemaServesLeaf()
     {
         // arrange
         SourceSchemaText[] sourceSchemas =
@@ -790,29 +1036,12 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
         var (result, log) = ComposeSourceSchemas(sourceSchemas);
 
         // assert
-        Assert.True(result.IsFailure);
-        log.Select(e => e.ToString()).MatchInlineSnapshots(
-        [
-            """
-            {
-                "message": "The @require directive on argument 'Order.price(discount:)' in schema 'a' specifies an invalid field selection against the composed schema.",
-                "code": "REQUIRE_INVALID_FIELDS",
-                "severity": "Error",
-                "coordinate": "Order.price(discount:)",
-                "member": "require",
-                "schema": "a",
-                "extensions": {
-                    "errors": [
-                        "The required field 'Order.customer' must not be served by the requiring source schema 'a'."
-                    ]
-                }
-            }
-            """
-        ]);
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
     }
 
     [Fact]
-    public void Compose_Should_ReportFirstLevelIntermediate_When_RequiringAndOtherSchemaServeIt()
+    public void Compose_Should_ReportServedPath_When_IntermediateIsSharedAndRequiringSchemaServesLeaf()
     {
         // arrange
         SourceSchemaText[] sourceSchemas =
@@ -871,7 +1100,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 "schema": "a",
                 "extensions": {
                     "errors": [
-                        "The required field 'Order.customer' must not be served by the requiring source schema 'a'."
+                        "The required path 'Order.customer.discount' selects only fields that the requiring source schema 'a' serves."
                     ]
                 }
             }

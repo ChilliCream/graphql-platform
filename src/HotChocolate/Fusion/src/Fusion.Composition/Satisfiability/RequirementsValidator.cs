@@ -42,8 +42,9 @@ internal sealed class RequirementsValidator(
     /// The schema that must not resolve the requirement, or null to allow every schema.
     /// </param>
     /// <param name="budget">The budget for the explanation entries of the search.</param>
-    /// <param name="allowNestedFieldsFromExcludedSchema">
-    /// Whether the excluded schema may resolve the fields below the first level of the requirement.
+    /// <param name="allowPathsThroughExcludedSchema">
+    /// Whether the excluded schema may resolve fields of the requirement as long as every field path
+    /// takes at least one field from another schema.
     /// </param>
     /// <param name="cycleDetectionPath">The shared cycle detection path, or null to start a new one.</param>
     /// <param name="unavailableSchemaNames">
@@ -59,7 +60,7 @@ internal sealed class RequirementsValidator(
         RequirementScope scope,
         string? excludeSchemaName,
         SatisfiabilityExplanationBudget budget,
-        bool allowNestedFieldsFromExcludedSchema = false,
+        bool allowPathsThroughExcludedSchema = false,
         SatisfiabilityPath? cycleDetectionPath = null,
         ImmutableHashSet<string>? unavailableSchemaNames = null)
         => Validate(
@@ -70,7 +71,7 @@ internal sealed class RequirementsValidator(
             scope,
             excludeSchemaName,
             budget,
-            allowNestedFieldsFromExcludedSchema,
+            allowPathsThroughExcludedSchema,
             cycleDetectionPath,
             unavailableSchemaNames ?? [],
             readsArrivalData: false,
@@ -93,7 +94,7 @@ internal sealed class RequirementsValidator(
         RequirementScope scope,
         string? excludeSchemaName,
         SatisfiabilityExplanationBudget budget,
-        bool allowNestedFieldsFromExcludedSchema,
+        bool allowPathsThroughExcludedSchema,
         SatisfiabilityPath? cycleDetectionPath,
         ImmutableHashSet<string> unavailableSchemaNames,
         bool readsArrivalData,
@@ -106,7 +107,7 @@ internal sealed class RequirementsValidator(
             ancestors,
             scope,
             excludeSchemaName,
-            allowNestedFieldsFromExcludedSchema,
+            allowPathsThroughExcludedSchema,
             cycleDetectionPath,
             unavailableSchemaNames,
             readsArrivalData,
@@ -228,16 +229,22 @@ internal sealed class RequirementsValidator(
         var previousPathItem = context.Path.TryPeek(out var item) ? item : null;
         var previousSchemaName = previousPathItem?.SchemaName;
 
-        // The excluded schema never resolves a first-level field of the requirement, and resolves a
-        // nested field only when the context allows it.
-        var excludeSchemaName =
-            context.Depth == 0 || !context.AllowNestedFieldsFromExcludedSchema
+        // When the context allows the excluded schema to resolve fields of the requirement, every
+        // path still takes one field from another schema: the excluded schema does not resolve a
+        // leaf when it resolved every field above it. The exclusion below the field is in the key.
+        var pathExclusion =
+            !context.AllowPathsThroughExcludedSchema || context.ExcludedSchemaResolvesPath
                 ? context.ExcludeSchemaName
+                : null;
+        var excludeSchemaName =
+            !context.AllowPathsThroughExcludedSchema || fieldNode.SelectionSet is null
+                ? pathExclusion
                 : null;
         // The cache tells an access path item, whose holding call may depend on unavailable data, apart
         // from an item that the walk created.
         var previousIsArrival = previousPathItem is not null && IsArrivalItem(previousPathItem, context);
-        var cacheKey = new FieldAccessCacheKey(field, type, previousSchemaName, excludeSchemaName, previousIsArrival);
+        var cacheKey =
+            new FieldAccessCacheKey(field, type, previousSchemaName, pathExclusion, previousIsArrival);
 
         if (context.FieldAccessCache.Contains(cacheKey))
         {
@@ -401,7 +408,7 @@ internal sealed class RequirementsValidator(
                         context.Scope,
                         excludeSchemaName: schemaName,
                         context.Budget,
-                        allowNestedFieldsFromExcludedSchema: true,
+                        allowPathsThroughExcludedSchema: true,
                         cycleDetectionPath: context.CycleDetectionPath,
                         unavailableSchemaNames: context.UnavailableSchemaNames);
 
@@ -454,8 +461,11 @@ internal sealed class RequirementsValidator(
 
             var possibleTypes = fieldType.GetPossibleTypes(schemaName, schema);
             var childErrors = new List<SatisfiabilityError>();
+            var excludedSchemaResolvesPath = context.ExcludedSchemaResolvesPath;
 
             context.Depth++;
+            context.ExcludedSchemaResolvesPath =
+                excludedSchemaResolvesPath && schemaName == context.ExcludeSchemaName;
 
             foreach (var possibleType in possibleTypes)
             {
@@ -480,6 +490,7 @@ internal sealed class RequirementsValidator(
             }
 
             context.Depth--;
+            context.ExcludedSchemaResolvesPath = excludedSchemaResolvesPath;
 
             if (childErrors.Count == 0)
             {
@@ -1014,7 +1025,7 @@ internal sealed class RequirementsValidator(
                 scope,
                 excludeSchemaName: schemaName,
                 budget,
-                allowNestedFieldsFromExcludedSchema: false,
+                allowPathsThroughExcludedSchema: false,
                 cycleDetectionPath,
                 unavailableSchemaNames,
                 readsArrivalData: true,
@@ -1040,7 +1051,7 @@ internal sealed class RequirementsValidator(
                     scope,
                     excludeSchemaName: schemaName,
                     budget,
-                    allowNestedFieldsFromExcludedSchema: false,
+                    allowPathsThroughExcludedSchema: false,
                     cycleDetectionPath,
                     unavailableSchemaNames,
                     readsArrivalData: true,
@@ -1065,7 +1076,7 @@ internal sealed class RequirementsValidatorContext
         IReadOnlyList<SatisfiabilityPathItem> ancestors,
         RequirementScope scope,
         string? excludeSchemaName,
-        bool allowNestedFieldsFromExcludedSchema,
+        bool allowPathsThroughExcludedSchema,
         SatisfiabilityPath? cycleDetectionPath,
         ImmutableHashSet<string> unavailableSchemaNames,
         bool readsArrivalData,
@@ -1082,7 +1093,7 @@ internal sealed class RequirementsValidatorContext
         Ancestors = ancestors;
         Scope = scope;
         ExcludeSchemaName = excludeSchemaName;
-        AllowNestedFieldsFromExcludedSchema = allowNestedFieldsFromExcludedSchema;
+        AllowPathsThroughExcludedSchema = allowPathsThroughExcludedSchema;
         CycleDetectionPath = cycleDetectionPath ?? [];
         UnavailableSchemaNames = unavailableSchemaNames;
         ReadsArrivalData = readsArrivalData;
@@ -1125,10 +1136,16 @@ internal sealed class RequirementsValidatorContext
     public string? ExcludeSchemaName { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the excluded schema may resolve the fields below the first
-    /// level of the requirement.
+    /// Gets a value indicating whether the excluded schema may resolve fields of the requirement as
+    /// long as every field path takes at least one field from another schema.
     /// </summary>
-    public bool AllowNestedFieldsFromExcludedSchema { get; }
+    public bool AllowPathsThroughExcludedSchema { get; }
+
+    /// <summary>
+    /// Gets or sets whether the excluded schema resolved every requirement field above the field
+    /// being visited, which holds for a first-level field.
+    /// </summary>
+    public bool ExcludedSchemaResolvesPath { get; set; } = true;
 
     /// <summary>
     /// Gets or sets the number of requirement fields above the field being visited, which is zero
