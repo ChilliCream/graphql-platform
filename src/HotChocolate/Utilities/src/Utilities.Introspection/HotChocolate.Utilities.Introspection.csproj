@@ -31,19 +31,4 @@
     <ProjectReference Include="..\Utilities\HotChocolate.Utilities.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Update="Properties\IntroResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>IntroResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\IntroResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>IntroResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
 </Project>

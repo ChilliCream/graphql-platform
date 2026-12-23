@@ -5,7 +5,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Internal;
 
-public class ExtendedTypeTests
+public sealed class ExtendedTypeTests
 {
     private readonly TypeCache _cache = new TypeCache();
 
@@ -18,9 +18,8 @@ public class ExtendedTypeTests
 
         // assert
         Assert.True(extendedType.IsArray);
-        Assert.Collection(
-            extendedType.TypeArguments.Select(t => t.Type),
-            t => Assert.Equal(typeof(byte), t));
+        var typeArgument = Assert.Single(extendedType.TypeArguments.Select(t => t.Type));
+        Assert.Equal(typeof(byte), typeArgument);
     }
 
     [Fact]
@@ -71,8 +70,8 @@ public class ExtendedTypeTests
         // assert
         Assert.True(extendedType.IsSchemaType);
         Assert.True(extendedType.IsGeneric);
-        Assert.Collection(extendedType.TypeArguments.Select(t => t.Type),
-            t => Assert.Equal(typeof(StringType), t));
+        var typeArgument = Assert.Single(extendedType.TypeArguments.Select(t => t.Type));
+        Assert.Equal(typeof(StringType), typeArgument);
     }
 
     [Fact]

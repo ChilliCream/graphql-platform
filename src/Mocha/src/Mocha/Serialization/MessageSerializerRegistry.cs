@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 namespace Mocha;
 
-internal class MessageSerializerRegistry : IMessageSerializerRegistry
+internal sealed class MessageSerializerRegistry : IMessageSerializerRegistry
 {
     private readonly FrozenDictionary<MessageContentType, IMessageSerializerFactory> _factories;
 

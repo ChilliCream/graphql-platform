@@ -115,7 +115,7 @@ public sealed class AddTaskDependencyCommandTests(NitroCommandFixture fixture)
         var result = await ExecuteCommandAsync("agent", "tasks", "dep", "add", b, a);
 
         // assert
-        result.AssertError($"Adding this dependency would create a cycle: {b} -> {a} -> {b}.");
+        result.AssertError($"Adding this dependency would create a cycle: '{b} -> {a} -> {b}'.");
         Assert.Equal(
             "0",
             await QueryScalarAsync(
@@ -180,7 +180,7 @@ public sealed class AddTaskDependencyCommandTests(NitroCommandFixture fixture)
         var result = await ExecuteCommandAsync("agent", "tasks", "dep", "add", b, a);
 
         // assert
-        result.AssertError($"Adding this dependency would create a cycle: {b} -> {a} -> {b}.");
+        result.AssertError($"Adding this dependency would create a cycle: '{b} -> {a} -> {b}'.");
         Assert.Equal(
             "0",
             await QueryScalarAsync(

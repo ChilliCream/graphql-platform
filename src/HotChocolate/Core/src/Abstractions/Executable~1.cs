@@ -18,19 +18,19 @@ public abstract class Executable<T> : IExecutable<T>
     public abstract ValueTask<T?> FirstOrDefaultAsync(CancellationToken cancellationToken = default);
 
     async ValueTask<object?> IExecutable.FirstOrDefaultAsync(CancellationToken cancellationToken)
-        => await FirstOrDefaultAsync(cancellationToken);
+        => await FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public abstract ValueTask<T?> SingleOrDefaultAsync(CancellationToken cancellationToken = default);
 
     async ValueTask<object?> IExecutable.SingleOrDefaultAsync(CancellationToken cancellationToken)
-        => await SingleOrDefaultAsync(cancellationToken);
+        => await SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public abstract ValueTask<List<T>> ToListAsync(CancellationToken cancellationToken = default);
 
     async ValueTask<IList> IExecutable.ToListAsync(CancellationToken cancellationToken)
-        => await ToListAsync(cancellationToken);
+        => await ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public abstract ValueTask<int> CountAsync(CancellationToken cancellationToken = default);

@@ -1,6 +1,6 @@
 namespace HotChocolate.Resolvers;
 
-public class FieldResolverTests
+public sealed class FieldResolverTests
 {
     [Fact]
     public void Create()
@@ -308,13 +308,13 @@ public class FieldResolverTests
     private FieldResolverDelegate GetResolverA()
     {
         return new FieldResolverDelegate(
-            a => new ValueTask<object?>());
+            _ => new ValueTask<object?>());
     }
 
     private FieldResolverDelegate GetResolverB()
     {
         return new FieldResolverDelegate(
-            a => new ValueTask<object?>());
+            _ => new ValueTask<object?>());
     }
 
     private sealed class Foo(string barA, string barB)

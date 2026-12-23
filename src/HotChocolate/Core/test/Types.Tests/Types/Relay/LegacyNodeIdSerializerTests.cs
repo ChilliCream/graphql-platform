@@ -3,7 +3,7 @@ using Moq;
 
 namespace HotChocolate.Types.Relay;
 
-public class LegacyNodeIdSerializerTests
+public sealed class LegacyNodeIdSerializerTests
 {
     [Fact]
     public void Format_Empty_StringId()
@@ -211,7 +211,7 @@ public class LegacyNodeIdSerializerTests
 
         // assert
         var error = Assert.Single(exception.Errors);
-        Assert.Equal("Unable to decode the id string.", error.Message);
+        Assert.Equal("Unable to decode the ID string.", error.Message);
         Assert.Equal(OperationStatus.InvalidData, error.Extensions!["operationStatus"]);
         Assert.Equal(new string('A', 128) + "...", error.Extensions["originalValue"]);
     }

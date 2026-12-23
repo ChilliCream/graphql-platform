@@ -1,6 +1,5 @@
 using HotChocolate.Types.Descriptors;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 public interface IObjectTypeNameDependencyDescriptor

@@ -6,28 +6,38 @@ using HotChocolate.Types;
 namespace HotChocolate.Validation.Rules;
 
 /// <summary>
+/// <para>
 /// Every argument provided to a field or directive must be defined
 /// in the set of possible arguments of that field or directive.
-///
+/// </para>
+/// <para>
 /// http://facebook.github.io/graphql/June2018/#sec-Argument-Names
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Fields and directives treat arguments as a mapping of argument name
 /// to value.
-///
+/// </para>
+/// <para>
 /// More than one argument with the same name in an argument set
 /// is ambiguous and invalid.
-///
+/// </para>
+/// <para>
 /// http://facebook.github.io/graphql/June2018/#sec-Argument-Uniqueness
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Arguments can be required. An argument is required if the argument
 /// type is non‐null and does not have a default value. Otherwise,
 /// the argument is optional.
-///
+/// </para>
+/// <para>
 /// http://facebook.github.io/graphql/June2018/#sec-Required-Arguments
+/// </para>
 /// </summary>
 internal sealed class ArgumentVisitor()
     : TypeDocumentValidatorVisitor(new SyntaxVisitorOptions { VisitDirectives = true })

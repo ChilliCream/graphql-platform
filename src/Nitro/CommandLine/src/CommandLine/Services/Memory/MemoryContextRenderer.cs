@@ -4,7 +4,7 @@ namespace ChilliCream.Nitro.CommandLine.Services.Memory;
 
 /// <summary>
 /// Renders curated memories as text blocks joined by <see cref="Separator"/>.
-/// Each block contains the id, type, any tags, and the body.
+/// Each block contains the ID, type, any tags, and the body.
 /// </summary>
 internal static class MemoryContextRenderer
 {

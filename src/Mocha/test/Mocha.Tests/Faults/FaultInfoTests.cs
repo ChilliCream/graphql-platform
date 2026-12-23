@@ -2,7 +2,7 @@ using Mocha.Configuration.Faults;
 
 namespace Mocha.Tests;
 
-public class FaultInfoTests
+public sealed class FaultInfoTests
 {
     [Fact]
     public void FaultInfo_From_Should_CreateFromExceptionWithValidGuid_When_ExceptionProvided()
@@ -51,7 +51,7 @@ public class FaultInfoTests
 
         // assert
         Assert.NotNull(fault);
-        Assert.Single(fault.Exceptions);
-        Assert.Equal("System.InvalidOperationException", fault.Exceptions[0].ExceptionType);
+        var exception = Assert.Single(fault.Exceptions);
+        Assert.Equal("System.InvalidOperationException", exception.ExceptionType);
     }
 }

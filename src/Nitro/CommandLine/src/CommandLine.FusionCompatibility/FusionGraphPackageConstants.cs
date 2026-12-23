@@ -26,12 +26,12 @@ public static class FusionGraphPackageConstants
     public const string FusionSettingsFileName = "fusion-settings.json";
 
     /// <summary>
-    /// Gets relationship id of the Fusion graph document.
+    /// Gets relationship ID of the Fusion graph document.
     /// </summary>
     public const string FusionId = "fusion";
 
     /// <summary>
-    /// Gets relationship id of the Fusion graph settings document.
+    /// Gets relationship ID of the Fusion graph settings document.
     /// </summary>
     public const string FusionSettingsId = "fusion-settings";
 
@@ -46,7 +46,7 @@ public static class FusionGraphPackageConstants
     public const string SchemaFileName = "schema.graphql";
 
     /// <summary>
-    /// Gets the relationship id of the root GraphQL schema document in a package.
+    /// Gets the relationship ID of the root GraphQL schema document in a package.
     /// </summary>
     public const string SchemaId = "schema";
 

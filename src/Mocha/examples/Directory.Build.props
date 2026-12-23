@@ -3,7 +3,8 @@
 
   <PropertyGroup>
     <TargetFramework>$(DemoTargetFramework)</TargetFramework>
-    <TargetFrameworks>$(DemoTargetFramework)</TargetFrameworks>
+    <!-- Clears the inherited TargetFrameworks list so the project is single-target. -->
+    <TargetFrameworks />
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

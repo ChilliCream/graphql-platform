@@ -4,7 +4,7 @@ using System.Text;
 namespace ChilliCream.Nitro.CommandLine.Services.Memory;
 
 /// <summary>
-/// Derives a curated memory id deterministically from its source journal entry id.
+/// Derives a curated memory ID deterministically from its source journal entry ID.
 /// </summary>
 internal static class MemoryPromotedId
 {

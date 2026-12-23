@@ -5,7 +5,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Scheduling;
 
-public class CancelScheduledMessageTests
+public sealed class CancelScheduledMessageTests
 {
     [Fact]
     public async Task CancelScheduledMessageAsync_Should_ReturnFalse_When_TokenIsNull()

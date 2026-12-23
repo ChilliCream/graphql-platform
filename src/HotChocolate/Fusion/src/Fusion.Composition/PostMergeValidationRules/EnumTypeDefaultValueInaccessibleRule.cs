@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// default values. Output field arguments and input fields must only use enum values as their
 /// default value when not annotated with the <c>@inaccessible</c> directive.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Enum-Type-Default-Value-Inaccessible">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Enum-Type-Default-Value-Inaccessible">
 /// Specification
 /// </seealso>
 internal sealed class EnumTypeDefaultValueInaccessibleRule

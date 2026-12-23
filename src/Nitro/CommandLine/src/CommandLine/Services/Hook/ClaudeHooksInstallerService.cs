@@ -29,7 +29,7 @@ internal sealed class ClaudeHooksInstallerService(
         await WriteIfUnchangedSinceReadAsync(path, hashAtRead, result.SettingsJson, cancellationToken);
 
         await UpdateSidecarAsync(
-            s => s.Files[path] = new Dictionary<string, ClaudeHooksSidecarEntry>(result.Sidecar),
+            s => s.Files[path] = [with(result.Sidecar)],
             cancellationToken);
 
         return new ClaudeHooksInstallReport(path, result.Outcomes, allHooksDisabledIn);

@@ -6,7 +6,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Outbox;
 
-public class OutboxIntegrationTests
+public sealed class OutboxIntegrationTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 
@@ -177,6 +177,105 @@ public class OutboxIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task PublishAsync_Should_PersistToCarriedOutbox_When_DispatchCarriesOutbox()
+    {
+        // arrange
+        var registered = new InMemoryMessageOutbox();
+        var carried = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(registered, _ => { });
+        using var scope = provider.CreateScope();
+        var bus = (DefaultMessageBus)scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(
+            new OutboxTestEvent { Payload = "carried" },
+            carried,
+            static (context, outbox) => context.Features.Set<IMessageOutbox>(outbox),
+            CancellationToken.None);
+
+        // assert
+        Assert.Single(carried.Envelopes);
+        Assert.Empty(registered.Envelopes);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_PersistToRegisteredOutbox_When_PreviousDispatchCarriedOutbox()
+    {
+        // arrange
+        var registered = new InMemoryMessageOutbox();
+        var carried = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(registered, _ => { });
+        using var scope = provider.CreateScope();
+        var bus = (DefaultMessageBus)scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(
+            new OutboxTestEvent { Payload = "carried" },
+            carried,
+            static (context, outbox) => context.Features.Set<IMessageOutbox>(outbox),
+            CancellationToken.None);
+
+        // act
+        await bus.PublishAsync(new OutboxTestEvent { Payload = "ordinary" }, CancellationToken.None);
+
+        // assert
+        Assert.Single(carried.Envelopes);
+        Assert.Single(registered.Envelopes);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_SetOrderingKeyHeader_When_KeyIsConfiguredOrPassed()
+    {
+        // arrange
+        var outbox = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(
+            outbox,
+            static builder => builder.AddMessage<OutboxTestEvent>(m => m
+                .UseOutboxOrderingKey<OutboxTestEvent>(e => e.Payload == "none" ? null : $"type:{e.Payload}")));
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var options = new PublishOptions { Headers = new() { ["x-ordering-key"] = "header" } };
+
+        // act
+        await bus.PublishAsync(new OutboxTestEvent { Payload = "1" }, CancellationToken.None);
+        await bus.PublishAsync(new OutboxTestEvent { Payload = "2" }, options, CancellationToken.None);
+        await bus.PublishAsync(new OutboxTestEvent { Payload = "none" }, CancellationToken.None);
+        await bus.PublishAsync(new OutboxBatchInputEvent { Payload = "3" }, options, CancellationToken.None);
+
+        // assert
+        Assert.Equal(
+            ["type:1", "type:2", null, "header"],
+            outbox.Headers.Select(h => h.Get(MessageHeaders.OrderingKey)));
+    }
+
+    [Fact]
+    public async Task Reply_Should_NotInheritOrderingKey_When_RequestHasOrderingKeyHeader()
+    {
+        // arrange
+        var outbox = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(
+            outbox,
+            static builder => builder.AddRequestHandler<OutboxTestRequestHandler>());
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var options = new SendOptions
+        {
+            Headers = new() { ["x-ordering-key"] = "request", ["x-tenant"] = "a" }
+        };
+        using var cancellation = new CancellationTokenSource();
+
+        // act
+        // The outbox keeps the reply, so the request does not complete.
+        var request = bus.RequestAsync(new OutboxTestRequest(), options, cancellation.Token).AsTask();
+        await WaitUntilAsync(() => !outbox.Headers.IsEmpty, s_timeout);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+
+        // assert
+        var reply = Assert.Single(outbox.Headers);
+        Assert.Equal("a", reply.GetValue("x-tenant"));
+        Assert.False(reply.ContainsKey("x-ordering-key"));
+    }
+
     private static ValueTask SendToTransportAsync(IDispatchContext context)
         => context.Endpoint.DispatchInternalAsync(context);
 
@@ -243,6 +342,18 @@ public class OutboxIntegrationTests
         public required string Payload { get; init; }
     }
 
+    public sealed record OutboxTestRequest : IEventRequest<OutboxTestResponse>;
+
+    public sealed record OutboxTestResponse;
+
+    public sealed class OutboxTestRequestHandler : IEventRequestHandler<OutboxTestRequest, OutboxTestResponse>
+    {
+        public ValueTask<OutboxTestResponse> HandleAsync(
+            OutboxTestRequest request,
+            CancellationToken cancellationToken)
+            => new(new OutboxTestResponse());
+    }
+
     public sealed class OutboxTestEventHandler(MessageRecorder recorder) : IEventHandler<OutboxTestEvent>
     {
         public ValueTask HandleAsync(OutboxTestEvent message, CancellationToken cancellationToken)
@@ -300,8 +411,14 @@ public class OutboxIntegrationTests
     {
         public ConcurrentBag<MessageEnvelope> Envelopes { get; } = [];
 
+        /// <summary>
+        /// The headers of every envelope in the order they were persisted, copied before the dispatch ends.
+        /// </summary>
+        public ConcurrentQueue<IHeaders> Headers { get; } = new();
+
         public ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
         {
+            Headers.Enqueue(new Headers(envelope.Headers ?? Mocha.Headers.Empty()));
             Envelopes.Add(envelope);
             signal?.Set();
             return ValueTask.CompletedTask;

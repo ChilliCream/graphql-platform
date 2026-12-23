@@ -4,7 +4,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Types;
 
-public class BooleanTypeTests
+public sealed class BooleanTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()
@@ -28,8 +28,8 @@ public class BooleanTypeTests
         var result = type.CoerceInputLiteral(literal);
 
         // assert
-        Assert.IsType<bool>(result);
-        Assert.True((bool)result);
+        var booleanResult = Assert.IsType<bool>(result);
+        Assert.True(booleanResult);
     }
 
     [Fact]

@@ -2,7 +2,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Utilities;
 
-public class PooledArrayWriterTests
+public sealed class PooledArrayWriterTests
 {
     [Fact]
     public void Constructor_ShouldInitializeProperly()

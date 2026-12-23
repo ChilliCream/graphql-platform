@@ -29,6 +29,7 @@ public static class SchemaHelper
         builder.ModifyOptions(o => o.StrictValidation = strictValidation);
 
         var leafTypes = new Dictionary<string, LeafTypeInfo>(StringComparer.Ordinal);
+        var nonScalarTypeNames = new HashSet<string>(StringComparer.Ordinal);
         var globalEntityPatterns = new List<SelectionSetNode>();
         var typeEntityPatterns = new Dictionary<string, SelectionSetNode>(StringComparer.Ordinal);
 
@@ -77,11 +78,19 @@ public static class SchemaHelper
                     }
                 }
 
+                foreach (var type in document.Definitions.OfType<ITypeDefinitionNode>())
+                {
+                    if (type is not ScalarTypeDefinitionNode)
+                    {
+                        nonScalarTypeNames.Add(type.Name.Value);
+                    }
+                }
+
                 builder.AddDocument(document);
             }
         }
 
-        AddDefaultScalarInfos(builder, leafTypes);
+        AddDefaultScalarInfos(builder, leafTypes, nonScalarTypeNames);
 
         return builder
             .ModifyOptions(
@@ -219,7 +228,8 @@ public static class SchemaHelper
 
     private static void AddDefaultScalarInfos(
         ISchemaBuilder schemaBuilder,
-        Dictionary<string, LeafTypeInfo> leafTypes)
+        Dictionary<string, LeafTypeInfo> leafTypes,
+        HashSet<string> nonScalarTypeNames)
     {
         TryAddLeafType(
             leafTypes,
@@ -375,15 +385,26 @@ public static class SchemaHelper
             serializationType: TypeNames.String);
 
         // register aliases
-        schemaBuilder.AddType(new DurationType());
-        schemaBuilder.AddType(new DurationType("TimeSpan"));
-        schemaBuilder.AddType(new UriType());
-        schemaBuilder.AddType(new UriType("Uri"));
-        schemaBuilder.AddType(new UrlType());
-        schemaBuilder.AddType(new UrlType("Url"));
-        schemaBuilder.AddType(new UuidType());
-        schemaBuilder.AddType(new UuidType("Guid"));
-        schemaBuilder.AddType(new UuidType("Uuid"));
+        ScalarType[] scalarTypes =
+        [
+            new DurationType(),
+            new DurationType("TimeSpan"),
+            new UriType(),
+            new UriType("Uri"),
+            new UrlType(),
+            new UrlType("Url"),
+            new UuidType(),
+            new UuidType("Guid"),
+            new UuidType("Uuid")
+        ];
+
+        foreach (var scalarType in scalarTypes)
+        {
+            if (!nonScalarTypeNames.Contains(scalarType.Name))
+            {
+                schemaBuilder.AddType(scalarType);
+            }
+        }
     }
 
     private static bool TryGetKeys(

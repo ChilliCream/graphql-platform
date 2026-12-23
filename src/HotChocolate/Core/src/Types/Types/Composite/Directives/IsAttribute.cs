@@ -22,7 +22,7 @@ namespace HotChocolate.Types.Composite;
 /// </code>
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--is"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--is"/>
 /// </para>
 /// </summary>
 public sealed class IsAttribute : ArgumentDescriptorAttribute

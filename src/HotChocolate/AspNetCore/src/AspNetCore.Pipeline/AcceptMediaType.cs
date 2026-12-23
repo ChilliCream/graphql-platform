@@ -19,7 +19,7 @@ public readonly struct AcceptMediaType
     /// The subtype of the media type header entry.
     /// </param>
     /// <param name="quality">
-    /// The value of the quality parameter `q`.
+    /// The value of the quality parameter <c>q</c>.
     /// </param>
     /// <param name="charset">
     /// The charset.

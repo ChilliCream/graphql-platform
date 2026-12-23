@@ -1,6 +1,6 @@
+using static HotChocolate.ApolloFederation.FederationDescriptions;
 using static HotChocolate.ApolloFederation.FederationVersionUrls;
 using static HotChocolate.ApolloFederation.FederationTypeNames;
-using static HotChocolate.ApolloFederation.Properties.FederationResources;
 
 namespace HotChocolate.ApolloFederation.Types;
 
@@ -8,10 +8,10 @@ namespace HotChocolate.ApolloFederation.Types;
 /// <code>
 /// directive @composeDirective(name: String!) repeatable on SCHEMA
 /// </code>
-///
+/// <para>
 /// By default, Supergraph schema excludes all custom directives. The @composeDirective is used to specify
 /// custom directives that should be exposed in the Supergraph schema.
-///
+/// </para>
 /// <example>
 /// extend schema @composeDirective(name: "@custom")
 ///   @link(url: "https://specs.apollo.dev/federation/v2.1", import: ["@composeDirective"])

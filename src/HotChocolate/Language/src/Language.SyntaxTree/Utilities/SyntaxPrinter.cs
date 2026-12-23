@@ -11,7 +11,7 @@ public static class SyntaxPrinter
     private static readonly SyntaxSerializer s_serializerNoIndent = new(new() { Indented = false });
 
     /// <summary>
-    /// Prints a GraphQL syntax node`s string representation.
+    /// Prints a GraphQL syntax node's string representation.
     /// </summary>
     /// <param name="node">The syntax node that shall be printed.</param>
     /// <param name="indented">Specified if the printed string shall have indentations.</param>
@@ -42,7 +42,7 @@ public static class SyntaxPrinter
     }
 
     /// <summary>
-    /// Prints a GraphQL syntax node`s string representation into a stream.
+    /// Prints a GraphQL syntax node's string representation into a stream.
     /// </summary>
     /// <param name="node">The syntax node that shall be printed.</param>
     /// <param name="stream">The stream to which the printed node shall be written to.</param>
@@ -66,10 +66,11 @@ public static class SyntaxPrinter
             -1,
             leaveOpen: true);
 #else
-        await using var streamWriter = new StreamWriter(
+        var streamWriter = new StreamWriter(
             stream,
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
             leaveOpen: true);
+        await using var streamWriterDisposal = streamWriter.ConfigureAwait(false);
 #endif
 
         var syntaxWriter = StringSyntaxWriter.Rent();

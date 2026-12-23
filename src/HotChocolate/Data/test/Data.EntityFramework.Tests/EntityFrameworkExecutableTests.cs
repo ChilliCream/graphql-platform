@@ -1,8 +1,6 @@
-using static CookieCrumble.TestEnvironment;
-
 namespace HotChocolate.Data;
 
-public class EntityFrameworkExecutableTests(AuthorFixture authorFixture)
+public sealed class EntityFrameworkExecutableTests(AuthorFixture authorFixture)
     : IClassFixture<AuthorFixture>
 {
     private readonly BookContext _context = authorFixture.Context;
@@ -59,7 +57,7 @@ public class EntityFrameworkExecutableTests(AuthorFixture authorFixture)
         var result = await executable.SingleOrDefaultAsync(CancellationToken.None);
 
         // assert
-        new { result, executable = executable.Print() }.MatchSnapshot(Postfix([NET8_0, NET9_0]));
+        new { result, executable = executable.Print() }.MatchSnapshot();
     }
 
     [Fact]

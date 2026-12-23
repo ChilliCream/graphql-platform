@@ -33,8 +33,15 @@ internal sealed class SyntaxTypeReferenceHandler : ITypeRegistrarHandler
                 if (Scalars.IsSpec(typeRef.Name))
                 {
                     throw new InvalidOperationException(
-                        $"Type {typeRef.Name} is a spec scalar and cannot be overriden.");
+                        $"Type '{typeRef.Name}' is a spec scalar and cannot be overridden.");
                 }
+            }
+            else if (!Scalars.IsSpec(typeRef.Name)
+                && typeRegistrar.TypeDefinitionNames.Contains(typeRef.Name))
+            {
+                // A type definition already registered under this name takes precedence
+                // over a built-in scalar, except for the spec scalars.
+                return;
             }
 
             if (scalarType is not null

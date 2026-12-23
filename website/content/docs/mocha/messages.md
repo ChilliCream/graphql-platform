@@ -214,6 +214,29 @@ builder.Services
     .AddInMemory();
 ```
 
+To set the identity of all your message types in one place, register a message type convention with `AddConvention`. Your conventions run before the convention that assigns the URN, so a type keeps the URN only when your convention leaves its `Identity` unset. Conventions also run after the configuration from `AddMessage<T>()`, so check for a null `Identity` to keep identities set there.
+
+```csharp
+public sealed class FullNameIdentityConvention : IMessageTypeConfigurationConvention
+{
+    public void Configure(IMessagingConfigurationContext context, MessageTypeConfiguration configuration)
+    {
+        if (configuration is { Identity: null, RuntimeType: { } type }
+            && type.Assembly != typeof(IMessageBus).Assembly)
+        {
+            configuration.Identity = type.FullName;
+        }
+    }
+}
+
+builder.Services
+    .AddMessageBus()
+    .AddConvention(new FullNameIdentityConvention())
+    .AddInMemory();
+```
+
+The assembly check keeps the URNs of Mocha's own message types, such as acknowledgements and saga timeouts. Every service that exchanges a message must assign it the same identity.
+
 **Polymorphic messages.** If a message class implements interfaces or extends base classes that are also registered as message types, the envelope carries all of those identities in the `EnclosedMessageTypes` array. This allows a handler registered for an interface to receive messages that implement it.
 
 # Message versioning

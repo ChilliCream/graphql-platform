@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace StrawberryShake.CodeGeneration.Utilities;
 
-public class QueryDocumentRewriterTests
+public sealed class QueryDocumentRewriterTests
 {
     [Fact]
     public async Task GetReturnTypeName()

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation;
 
-public class EntityTypeTests
+public sealed class EntityTypeTests
 {
     [Fact]
     public async Task TestEntityTypeCodeFirstNoEntities_ShouldOmitEntityField()
@@ -34,7 +34,8 @@ public class EntityTypeTests
         var entityType = schema.Types.GetType<_EntityType>("_Entity");
 
         // assert
-        Assert.Collection(entityType.Types, t => Assert.Equal("Review", t.Name));
+        var type = Assert.Single(entityType.Types);
+        Assert.Equal("Review", type.Name);
     }
 
     [Fact]
@@ -71,9 +72,8 @@ public class EntityTypeTests
         var entityType = schema.Types.GetType<_EntityType>("_Entity");
 
         // assert
-        Assert.Collection(
-            entityType.Types,
-            t => Assert.Equal("UserWithPropertyAttributes", t.Name));
+        var type = Assert.Single(entityType.Types);
+        Assert.Equal("UserWithPropertyAttributes", type.Name);
     }
 
     [Fact]
@@ -90,8 +90,8 @@ public class EntityTypeTests
         var entityType = schema.Types.GetType<_EntityType>("_Entity");
 
         // assert
-        Assert.Collection(entityType.Types,
-            t => Assert.Equal("UserWithNestedKeyClassAttribute", t.Name));
+        var type = Assert.Single(entityType.Types);
+        Assert.Equal("UserWithNestedKeyClassAttribute", type.Name);
     }
 
     public sealed class Query<T>

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class NodeIdSerializerTests
+public sealed class NodeIdSerializerTests
 {
     [Fact]
     public void Registered_NodeIdSerializer_Should_Not_Be_Overwritten_By_AddGlobalObjectIdentification()
@@ -59,7 +59,7 @@ public class NodeIdSerializerTests
 
         // assert
         var error = Assert.Single(exception.Errors);
-        Assert.Equal("Unable to decode the id string.", error.Message);
+        Assert.Equal("Unable to decode the ID string.", error.Message);
     }
 
     [Fact]

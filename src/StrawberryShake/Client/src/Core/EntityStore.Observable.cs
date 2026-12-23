@@ -22,7 +22,7 @@ public partial class EntityStore
             while (!_cts.Token.IsCancellationRequested
                 || !_updates.Reader.Completion.IsCompleted)
             {
-                var update = await _updates.Reader.ReadAsync(_cts.Token);
+                var update = await _updates.Reader.ReadAsync(_cts.Token).ConfigureAwait(false);
                 _entityUpdateObservable.OnUpdated(update);
             }
         }
@@ -48,11 +48,7 @@ public partial class EntityStore
 
     private sealed class EntityUpdateObservable : IObservable<EntityUpdate>
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private ImmutableList<IObserver<EntityUpdate>> _observers = [];
 
         public IDisposable Subscribe(IObserver<EntityUpdate> observer)

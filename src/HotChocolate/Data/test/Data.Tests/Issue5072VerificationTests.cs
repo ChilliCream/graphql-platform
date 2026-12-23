@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class Issue5072VerificationTests
+public sealed class Issue5072VerificationTests
 {
     [Fact]
     public async Task Extended_Field_Resolver_Does_Not_Project_Original_Field()

@@ -24,12 +24,7 @@ public sealed partial class ResultDocument : IDisposable
     private int _rentedDataChunks;
     private MemorySegment[] _data;
     private List<MemorySegment[]>? _previousData;
-
-#if NET10_0_OR_GREATER
     private readonly Lock _dataChunkLock = new();
-#else
-    private readonly object _dataChunkLock = new();
-#endif
     private int _disposed;
 
     public ResultDocument(
@@ -102,8 +97,8 @@ public sealed partial class ResultDocument : IDisposable
     public ResultElement Data { get; }
 
     // A data location packs the chunk index in the high 12 bits and the byte offset within the
-    // chunk in the low 17 bits, fitting the 29-bit location field of a metadb row. The chunk size
-    // follows the same geometric schedule as the metadb, so it is derived from the chunk index.
+    // chunk in the low 17 bits, fitting the 29-bit location field of a MetaDb row. The chunk size
+    // follows the same geometric schedule as the MetaDb, so it is derived from the chunk index.
     private const int DataOffsetBits = 17;
     private const int DataChunkBits = 12;
     private const int DataOffsetMask = (1 << DataOffsetBits) - 1;
@@ -509,40 +504,66 @@ public sealed partial class ResultDocument : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ReadOnlySpan<byte> ReadLocalData(int location, int size)
     {
+        if (TryGetLocalData(location, size, out var data))
+        {
+            return data;
+        }
+
+        var buffer = new byte[size];
+        CopyLocalData(location, buffer);
+        return buffer;
+    }
+
+    /// <summary>
+    /// Gets local data as a slice over its data chunk.
+    /// Returns <c>false</c> if the data spans chunk boundaries.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetLocalData(int location, int size, out ReadOnlySpan<byte> data)
+    {
         if (size == 0)
         {
-            return [];
+            data = [];
+            return true;
         }
 
-        var startChunkIndex = location >>> DataOffsetBits;
-        var offsetInStartChunk = location & DataOffsetMask;
+        var chunkIndex = location >>> DataOffsetBits;
+        var offsetInChunk = location & DataOffsetMask;
 
-        // Fast path: data fits in a single chunk
-        if (offsetInStartChunk + size <= GetDataChunkSize(startChunkIndex))
+        if (offsetInChunk + size <= GetDataChunkSize(chunkIndex))
         {
-            var seg = _data[startChunkIndex];
-            return seg.Buffer.AsSpan(seg.Offset + offsetInStartChunk, size);
+            var seg = _data[chunkIndex];
+            data = seg.Buffer.AsSpan(seg.Offset + offsetInChunk, size);
+            return true;
         }
 
-        Span<byte> buffer = new byte[size];
-        var bytesRead = 0;
-        var chunkIndex = startChunkIndex;
-        var offsetInChunk = offsetInStartChunk;
+        data = default;
+        return false;
+    }
 
-        while (bytesRead < size)
+    /// <summary>
+    /// Copies the local data that starts at <paramref name="location"/> into
+    /// <paramref name="destination"/>, following the data across chunk boundaries.
+    /// </summary>
+    private void CopyLocalData(int location, Span<byte> destination)
+    {
+        var bytesRead = 0;
+        var chunkIndex = location >>> DataOffsetBits;
+        var offsetInChunk = location & DataOffsetMask;
+
+        while (bytesRead < destination.Length)
         {
             var chunk = _data[chunkIndex];
 
-            var bytesToCopyFromThisChunk = Math.Min(size - bytesRead, GetDataChunkSize(chunkIndex) - offsetInChunk);
+            var bytesToCopyFromThisChunk =
+                Math.Min(destination.Length - bytesRead, GetDataChunkSize(chunkIndex) - offsetInChunk);
             var chunkSpan = chunk.Buffer.AsSpan(chunk.Offset + offsetInChunk, bytesToCopyFromThisChunk);
 
-            chunkSpan.CopyTo(buffer[bytesRead..]);
+            chunkSpan.CopyTo(destination[bytesRead..]);
             bytesRead += bytesToCopyFromThisChunk;
             chunkIndex++;
             offsetInChunk = 0;
         }
-
-        return buffer;
     }
 
     internal ResultElement CreateObject(Cursor parent, SelectionSet selectionSet)
@@ -689,6 +710,52 @@ public sealed partial class ResultDocument : IDisposable
             sizeOrLength: totalSize,
             parent: _metaDb.GetParent(target.Cursor),
             flags: isEncoded ? ElementFlags.IsEncoded : ElementFlags.None);
+    }
+
+    internal void AssignStringValue(ResultElement target, ReadOnlySpan<char> value, bool isEncoded)
+    {
+        var size = s_utf8Encoding.GetByteCount(value);
+        var totalSize = size + 2;
+        var position = ClaimDataSpace(totalSize);
+        var chunk = position >>> DataOffsetBits;
+        var offset = position & DataOffsetMask;
+
+        if (totalSize <= GetDataChunkSize(chunk) - offset)
+        {
+            // The value fits into the chunk it starts in, so it is transcoded in place.
+            var segment = _data[chunk];
+            var destination = segment.Buffer.AsSpan(segment.Offset + offset, totalSize);
+            destination[0] = JsonConstants.Quote;
+            s_utf8Encoding.GetBytes(value, destination[1..^1]);
+            destination[^1] = JsonConstants.Quote;
+        }
+        else
+        {
+            WriteStringAcrossChunks(position, value, size);
+        }
+
+        _metaDb.Replace(
+            cursor: target.Cursor,
+            tokenType: ElementTokenType.String,
+            location: position,
+            sizeOrLength: totalSize,
+            parent: _metaDb.GetParent(target.Cursor),
+            flags: isEncoded ? ElementFlags.IsEncoded : ElementFlags.None);
+    }
+
+    private void WriteStringAcrossChunks(int position, ReadOnlySpan<char> value, int size)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(size);
+
+        try
+        {
+            var written = s_utf8Encoding.GetBytes(value, buffer);
+            WriteData(position, buffer.AsSpan(0, written), withQuotes: true);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1101,7 +1168,7 @@ public sealed partial class ResultDocument : IDisposable
     {
         if (expected != actual)
         {
-            throw new ArgumentOutOfRangeException($"Expected {expected} but found {actual}.");
+            throw new ArgumentOutOfRangeException($"Expected '{expected}' but found '{actual}'.");
         }
     }
 
@@ -1113,7 +1180,7 @@ public sealed partial class ResultDocument : IDisposable
         }
 
         // The arena owns the chunk memory and frees it as a whole when it is disposed, so the
-        // data segments are simply dropped here. The metadb only releases its pooled tracking
+        // data segments are simply dropped here. The MetaDb only releases its pooled tracking
         // arrays, not the chunk memory.
         _metaDb.Dispose();
 

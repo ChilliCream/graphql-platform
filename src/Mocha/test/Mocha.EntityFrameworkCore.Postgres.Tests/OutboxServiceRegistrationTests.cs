@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -33,6 +35,78 @@ public sealed class OutboxServiceRegistrationTests
             .Get(typeof(TestDbContext).FullName);
         Assert.False(options.RequireTransaction);
         Assert.Equal(1, configureCount);
+    }
+
+    [Theory]
+    [InlineData("Context", true)]
+    [InlineData("PooledFactory", false)]
+    public async Task UsePostgresOutbox_Should_ResolveContext_When_RegistrationOrderVaries(
+        string registration,
+        bool messagingFirst)
+    {
+        // arrange
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var builder = services.AddMessageBus();
+        builder.AddInMemory();
+
+        if (messagingFirst)
+        {
+            builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());
+        }
+
+        RegisterContext(services, registration);
+
+        if (!messagingFirst)
+        {
+            builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());
+        }
+
+        await using var provider = await StartAsync(services);
+        await using var scope = provider.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var options = provider.GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>()
+            .Get(typeof(TestDbContext).FullName);
+
+        // act
+        await context.Outbox(bus).PublishAsync(new RegisteredEvent(1), TestToken);
+        await using var connection = options.CreateConnection(scope.ServiceProvider);
+
+        // assert
+        Assert.Single(context.ChangeTracker.Entries<OutboxMessage>());
+        Assert.Equal(ConnectionString, connection.ConnectionString);
+    }
+
+    [Fact]
+    public async Task AddEntityFramework_Should_AllowDifferentContext_When_ItDoesNotEnableAnOutbox()
+    {
+        // arrange
+        var services = CreateServices();
+        services.AddDbContext<OtherDbContext>(o => o.UseTestNpgsql(ConnectionString));
+        var builder = services.AddMessageBus();
+        builder.AddInMemory();
+        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());
+        builder.AddEntityFramework<OtherDbContext>(_ => { });
+        await using var provider = await StartAsync(services);
+        await using var scope = provider.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+        var otherContext = scope.ServiceProvider.GetRequiredService<OtherDbContext>();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await context.Outbox(bus).PublishAsync(new RegisteredEvent(1), TestToken);
+        var exception = Assert.Throws<InvalidOperationException>(() => otherContext.Outbox(bus));
+
+        // assert
+        Assert.Single(context.ChangeTracker.Entries<OutboxMessage>());
+        Assert.Equal(
+            $"The DbContext '{typeof(OtherDbContext).FullName}' has no outbox. "
+            + $"Register one with AddEntityFramework<{nameof(OtherDbContext)}>(x => x.UsePostgresOutbox()) "
+            + "and create the context through dependency injection (AddDbContext, AddDbContextFactory, "
+            + "AddDbContextPool or AddPooledDbContextFactory), or construct it with options resolved from "
+            + "dependency injection; options built by hand are not supported.",
+            exception.Message);
     }
 
     [Fact]
@@ -138,6 +212,15 @@ public sealed class OutboxServiceRegistrationTests
         Assert.Equal(ConnectionString, connection.ConnectionString);
     }
 
+    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    private static async Task<ServiceProvider> StartAsync(ServiceCollection services)
+    {
+        var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        await ((MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>()).StartAsync(TestToken);
+        return provider;
+    }
+
     private static ServiceProvider BuildProvider()
     {
         var services = new ServiceCollection();
@@ -154,5 +237,39 @@ public sealed class OutboxServiceRegistrationTests
         _ = provider.GetRequiredService<IMessagingRuntime>();
 
         return provider;
+    }
+
+    private static ServiceCollection CreateServices()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(ConnectionString));
+
+        return services;
+    }
+
+    private static void RegisterContext(ServiceCollection services, string registration)
+    {
+        switch (registration)
+        {
+            case "Context":
+                services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(ConnectionString));
+                break;
+
+            case "PooledFactory":
+                services.AddPooledDbContextFactory<TestDbContext>(o => o.UseTestNpgsql(ConnectionString));
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(registration));
+        }
+    }
+
+    public sealed record RegisteredEvent(int Id);
+
+    private sealed class OtherDbContext(DbContextOptions<OtherDbContext> options) : DbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+            => modelBuilder.AddPostgresOutbox();
     }
 }
