@@ -13,7 +13,7 @@ public readonly struct OperationDocumentId : IEquatable<OperationDocumentId>
     /// Initializes a new instance of <see cref="OperationDocumentId"/>.
     /// </summary>
     /// <param name="value">
-    /// The GraphQL operation document id.
+    /// The GraphQL operation document ID.
     /// </param>
     public OperationDocumentId(string value)
     {
@@ -31,17 +31,17 @@ public readonly struct OperationDocumentId : IEquatable<OperationDocumentId>
     }
 
     /// <summary>
-    /// Gets a value indicating whether the GraphQL operation document id is empty.
+    /// Gets a value indicating whether the GraphQL operation document ID is empty.
     /// </summary>
     public bool IsEmpty => string.IsNullOrEmpty(Value);
 
     /// <summary>
-    /// Gets a value indicating whether the GraphQL operation document id has a non-empty value.
+    /// Gets a value indicating whether the GraphQL operation document ID has a non-empty value.
     /// </summary>
     public bool HasValue => !string.IsNullOrEmpty(Value);
 
     /// <summary>
-    /// Gets the GraphQL operation document id.
+    /// Gets the GraphQL operation document ID.
     /// </summary>
     public string Value { get; }
 
@@ -124,7 +124,7 @@ public readonly struct OperationDocumentId : IEquatable<OperationDocumentId>
     /// Implicitly converts the specified <paramref name="value"/> to a <see cref="OperationDocumentId"/>.
     /// </summary>
     /// <param name="value">
-    /// The GraphQL operation document id string representation.
+    /// The GraphQL operation document ID string representation.
     /// </param>
     /// <returns>
     /// A new instance of <see cref="OperationDocumentId"/> representing the specified <paramref name="value"/>.
@@ -133,20 +133,20 @@ public readonly struct OperationDocumentId : IEquatable<OperationDocumentId>
         => value is null ? null : new OperationDocumentId(value);
 
     /// <summary>
-    /// Ensures that the specified GraphQL operation document id is valid.
+    /// Ensures that the specified GraphQL operation document ID is valid.
     /// </summary>
     /// <param name="operationId">
-    /// The GraphQL operation document id.
+    /// The GraphQL operation document ID.
     /// </param>
     /// <exception cref="ArgumentException">
-    /// The specified GraphQL operation document id is invalid.
+    /// The specified GraphQL operation document ID is invalid.
     /// </exception>
     public static void EnsureValidId(string operationId)
     {
         if (!IsValidId(operationId))
         {
             throw new ArgumentException(
-                "Invalid operation id format.",
+                "Invalid operation ID format.",
                 nameof(operationId));
         }
     }
@@ -156,7 +156,7 @@ public readonly struct OperationDocumentId : IEquatable<OperationDocumentId>
     /// string is valid input for an <see cref="OperationDocumentId"/>.
     /// </summary>
     /// <param name="operationId">
-    /// The GraphQL operation document id.
+    /// The GraphQL operation document ID.
     /// </param>
     /// <returns>
     /// <c>true</c> if the specified <paramref name="operationId"/> is valid;
@@ -242,7 +242,7 @@ public readonly struct OperationDocumentId : IEquatable<OperationDocumentId>
     /// Tries to parse the specified <paramref name="value"/> to a <see cref="OperationDocumentId"/>.
     /// </summary>
     /// <param name="value">
-    /// The GraphQL operation document id string representation.
+    /// The GraphQL operation document ID string representation.
     /// </param>
     /// <param name="id">
     /// The parsed <see cref="OperationDocumentId"/>.
@@ -264,7 +264,7 @@ public readonly struct OperationDocumentId : IEquatable<OperationDocumentId>
     }
 
     /// <summary>
-    /// Gets an empty operation document id.
+    /// Gets an empty operation document ID.
     /// </summary>
     public static OperationDocumentId Empty => default;
 }

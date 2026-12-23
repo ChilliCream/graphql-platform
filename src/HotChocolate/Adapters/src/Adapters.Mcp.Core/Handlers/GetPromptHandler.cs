@@ -48,7 +48,7 @@ internal static partial class GetPromptHandler
                 throw new McpProtocolException(
                     string.Format(
                         GetPromptHandler_MissingRequiredArguments,
-                        string.Join(", ", missingRequiredArguments)),
+                        string.Join(", ", missingRequiredArguments.Select(a => $"'{a}'"))),
                     McpErrorCode.InvalidParams)
                 {
                     Data =

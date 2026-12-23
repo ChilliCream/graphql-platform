@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Field \"error13\" of type \"Foo\" must have a selection of subfields. Did you mean \"error13 { ... }\"?",
+      "message": "Field 'error13' of type 'Foo' must have a selection of subfields. Did you mean 'error13 { ... }'?",
       "locations": [
         {
           "line": 1,

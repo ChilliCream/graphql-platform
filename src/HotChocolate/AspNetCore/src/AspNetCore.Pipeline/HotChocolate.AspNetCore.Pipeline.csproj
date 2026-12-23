@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <PackageId>HotChocolate.AspNetCore.Pipeline</PackageId>
@@ -41,21 +41,6 @@
     <Using Include="HotChocolate" />
     <Using Include="HotChocolate.Types" />
     <Using Include="HotChocolate.Execution" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\AspNetCorePipelineResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>AspNetCorePipelineResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\AspNetCorePipelineResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>AspNetCorePipelineResources.resx</DependentUpon>
-    </Compile>
   </ItemGroup>
 
 </Project>

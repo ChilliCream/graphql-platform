@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.Utilities;
 
-public class SyntaxPrinterTests
+public sealed class SyntaxPrinterTests
 {
     [Fact]
     public void Serialize_ShortHandQueryNoIndentation_InOutShouldBeTheSame()

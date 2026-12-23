@@ -1,9 +1,6 @@
 using HotChocolate.Fusion.Execution;
 
-// ReSharper disable once CheckNamespace
-#pragma warning disable IDE0130 // Namespace does not match folder structure
 namespace HotChocolate.Execution;
-#pragma warning restore IDE0130 // Namespace does not match folder structure
 
 /// <summary>
 /// Cost analyzer extensions for <see cref="OperationRequestBuilder"/> and <see cref="RequestContext"/>.

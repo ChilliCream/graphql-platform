@@ -2,7 +2,7 @@ using System.Collections;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class ListValueNodeTests
+public sealed class ListValueNodeTests
 {
     [Fact]
     public void Equals_With_Same_Location()

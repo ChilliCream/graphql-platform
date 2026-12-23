@@ -1,21 +1,19 @@
-﻿{
-  "message": "Required argument Bar.field(arg:) cannot be deprecated.",
+{
+  "message": "Required argument 'Bar.field(arg:)' cannot be deprecated.",
   "type": "Bar",
   "extensions": {
     "argument": "arg",
     "field": "field",
-    "rfc": "https://github.com/graphql/graphql-spec/pull/805",
     "specifiedBy": "https://spec.graphql.org/September2025/#sec-Objects.Type-Validation"
   }
 }
 
 {
-  "message": "Required argument Foo.field(arg:) cannot be deprecated.",
+  "message": "Required argument 'Foo.field(arg:)' cannot be deprecated.",
   "type": "Foo",
   "extensions": {
     "argument": "arg",
     "field": "field",
-    "rfc": "https://github.com/graphql/graphql-spec/pull/805",
     "specifiedBy": "https://spec.graphql.org/September2025/#sec-Interfaces.Type-Validation"
   }
 }

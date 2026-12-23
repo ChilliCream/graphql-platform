@@ -1,6 +1,6 @@
 namespace HotChocolate.Serialization;
 
-public class GraphQLSpecVersionsTests
+public sealed class GraphQLSpecVersionsTests
 {
     [Theory]
     [InlineData("  OcToBeR-2021  ", GraphQLSpecVersion.October2021)]

@@ -4,7 +4,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate.Types.SDL;
 
-public class EnumTypeSchemaFirstTests
+public sealed class EnumTypeSchemaFirstTests
 {
     [Fact]
     public void Declare_EnumType_With_Explicit_Value_Binding()
@@ -39,13 +39,15 @@ public class EnumTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(greetings: Greetings): Greetings
-                }
+            """
+            type Query {
+                hello(greetings: Greetings): Greetings
+            }
 
-                enum Greetings {
-                    GOOD_MORNING
-                }";
+            enum Greetings {
+                GOOD_MORNING
+            }
+            """;
 
         // act
         // assert
@@ -64,17 +66,19 @@ public class EnumTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(greetings: Greetings): Greetings
-                }
+            """
+            type Query {
+                hello(greetings: Greetings): Greetings
+            }
 
-                enum Greetings {
-                    GOOD_MORNING
-                }
+            enum Greetings {
+                GOOD_MORNING
+            }
 
-                extend enum Greetings {
-                    GOOD_EVENING
-                }";
+            extend enum Greetings {
+                GOOD_EVENING
+            }
+            """;
 
         // act
         // assert
@@ -121,13 +125,15 @@ public class EnumTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(greetings: Greetings): Greetings
-                }
+            """
+            type Query {
+                hello(greetings: Greetings): Greetings
+            }
 
-                enum Greetings {
-                    GOOD_MORNING
-                }";
+            enum Greetings {
+                GOOD_MORNING
+            }
+            """;
 
         // act
         // assert
@@ -146,17 +152,19 @@ public class EnumTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(greetings: Greetings): Greetings
-                }
+            """
+            type Query {
+                hello(greetings: Greetings): Greetings
+            }
 
-                enum Greetings {
-                    GOOD_MORNING
-                }
+            enum Greetings {
+                GOOD_MORNING
+            }
 
-                extend enum Greetings {
-                    GOOD_EVENING
-                }";
+            extend enum Greetings {
+                GOOD_EVENING
+            }
+            """;
 
         // act
         // assert
@@ -178,13 +186,15 @@ public class EnumTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(greetings: Greetings): Greetings
-                }
+            """
+            type Query {
+                hello(greetings: Greetings): Greetings
+            }
 
-                enum Greetings {
-                    GOOD_MORNING
-                }";
+            enum Greetings {
+                GOOD_MORNING
+            }
+            """;
 
         // act
         // assert

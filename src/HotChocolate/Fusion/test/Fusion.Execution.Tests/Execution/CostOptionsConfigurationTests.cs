@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class CostOptionsConfigurationTests : FusionTestBase
+public sealed class CostOptionsConfigurationTests : FusionTestBase
 {
     [Fact]
     public async Task Cost_Options_Should_Be_Configurable_Through_ModifyCostOptions()

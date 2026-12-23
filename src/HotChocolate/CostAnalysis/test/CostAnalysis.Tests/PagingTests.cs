@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.CostAnalysis;
 
-public class PagingTests
+public sealed class PagingTests
 {
     [Fact]
     public async Task Ensure_Paging_Defaults_Are_Applied()
@@ -188,13 +188,9 @@ public class PagingTests
         // assert
         var error = Assert.Single(result.Errors);
         Assert.Equal("HC0082", error.Code);
-        Assert.Collection(
-            error.Locations!,
-            location =>
-            {
-                Assert.Equal(2, location.Line);
-                Assert.Equal(5, location.Column);
-            });
+        var location = Assert.Single(error.Locations!);
+        Assert.Equal(2, location.Line);
+        Assert.Equal(5, location.Column);
         await snapshot
             .Add(operation, "Operation")
             .Add(response, "Response")

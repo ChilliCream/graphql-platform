@@ -24,7 +24,11 @@ namespace HotChocolate.Fusion.Execution.Nodes.Serialization;
 /// Optional <see cref="JsonWriterOptions"/> to control JSON formatting.
 /// Defaults to compact (non-indented) output with relaxed encoding.
 /// </param>
+#if NITRO
+public sealed partial class JsonOperationPlanFormatter(JsonWriterOptions? options = null) : OperationPlanFormatter
+#else
 public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null) : OperationPlanFormatter
+#endif
 {
     /// <summary>
     /// The version of the operation plan JSON format written by this formatter.
@@ -150,6 +154,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WriteEndObject();
     }
 
+#if !NITRO
     private static void WriteNodes(
         JsonWriter jsonWriter,
         Operation operation,
@@ -197,6 +202,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
 
         jsonWriter.WriteEndArray();
     }
+#endif
 
     private static void WriteDeliveryGroups(
         JsonWriter jsonWriter,
@@ -733,7 +739,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WriteEndObject();
     }
 
-    // Optional dependencies are written with the required ones, ordered by id, because the
+    // Optional dependencies are written with the required ones, ordered by ID, because the
     // parser infers which of them are optional.
     private static void WriteDependencyIds(
         JsonWriter jsonWriter,

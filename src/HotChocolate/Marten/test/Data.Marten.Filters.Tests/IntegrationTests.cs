@@ -5,9 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IntegrationTests : IAsyncLifetime
+public sealed class IntegrationTests : IAsyncLifetime
 {
-    protected static ResourceContainer Container { get; } = new();
+    private static ResourceContainer Container { get; } = new();
 
     [Fact]
     public async Task Ensure_Marten_Works()

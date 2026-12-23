@@ -1,7 +1,6 @@
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types.Descriptors;
 
-public class DefaultNamingConventionsTests
+public sealed class DefaultNamingConventionsTests
 {
     [InlineData("f", "f")]
     [InlineData("IOFile", "ioFile")]

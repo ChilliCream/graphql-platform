@@ -3,7 +3,7 @@ using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Rewriters;
 using HotChocolate.Language;
 using HotChocolate.Types;
-using static HotChocolate.Fusion.FusionUtilitiesResources;
+using static HotChocolate.Fusion.Properties.FusionUtilitiesResources;
 
 namespace HotChocolate.Fusion.Types.Rewriters;
 
@@ -730,9 +730,9 @@ public sealed class InlineFragmentOperationRewriter(
         public ImmutableArray<ISelectionNode>.Builder Selections { get; } =
             ImmutableArray.CreateBuilder<ISelectionNode>();
 
-        public HashSet<ISelectionNode> Visited { get; } = new(SyntaxComparer.BySyntax);
+        public HashSet<ISelectionNode> Visited { get; } = [with(SyntaxComparer.BySyntax)];
 
-        public Dictionary<string, List<FieldNode>> Fields { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<FieldNode>> Fields { get; } = [with(StringComparer.Ordinal)];
 
         public FragmentDefinitionNode GetFragmentDefinition(string name)
         {

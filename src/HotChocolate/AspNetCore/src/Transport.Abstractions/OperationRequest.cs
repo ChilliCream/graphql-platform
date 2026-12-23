@@ -85,7 +85,7 @@ public sealed class OperationRequest : IEquatable<OperationRequest>, IOperationR
     /// A dictionary containing extension values to include with the operation.
     /// </param>
     /// <exception cref="ArgumentException">
-    /// Thrown if the `query`, `id`, and `extensions` parameters are all null.
+    /// Thrown if the <c>query</c>, <c>id</c>, and <c>extensions</c> parameters are all null.
     /// </exception>
     public OperationRequest(
         string? query,
@@ -125,7 +125,7 @@ public sealed class OperationRequest : IEquatable<OperationRequest>, IOperationR
     /// A dictionary containing extension values to include with the operation.
     /// </param>
     /// <exception cref="ArgumentException">
-    /// Thrown if the `query`, `id`, and `extensions` parameters are all null.
+    /// Thrown if the <c>query</c>, <c>id</c>, and <c>extensions</c> parameters are all null.
     /// </exception>
     public OperationRequest(
         string? query = null,

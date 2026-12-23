@@ -6,7 +6,8 @@ namespace StrawberryShake.Integration
     public class GetHeroQueryDocument : IDocument
     {
         private const string BodyString =
-            @"query GetHero {
+            """
+            query GetHero {
                 hero {
                     __typename
                     id
@@ -21,7 +22,8 @@ namespace StrawberryShake.Integration
                     }
                 }
                 version
-            }";
+            }
+            """;
 
         private static readonly byte[] s_body = Encoding.UTF8.GetBytes(BodyString);
 

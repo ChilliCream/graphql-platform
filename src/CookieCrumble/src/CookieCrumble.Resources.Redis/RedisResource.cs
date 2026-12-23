@@ -28,7 +28,7 @@ public class RedisResource : ContainerResource<RedisContainer>
     {
         if (_connection.IsValueCreated)
         {
-            await _connection.Value.DisposeAsync();
+            await _connection.Value.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

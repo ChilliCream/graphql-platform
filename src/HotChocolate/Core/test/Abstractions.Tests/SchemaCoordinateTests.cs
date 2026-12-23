@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate;
 
-public class SchemaCoordinateTests
+public sealed class SchemaCoordinateTests
 {
     [Fact]
     public void Create_Type_SchemaCoordinate()

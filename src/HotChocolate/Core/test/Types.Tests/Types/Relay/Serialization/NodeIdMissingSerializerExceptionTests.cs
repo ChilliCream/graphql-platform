@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Relay;
 
-public class NodeIdMissingSerializerExceptionTests
+public sealed class NodeIdMissingSerializerExceptionTests
 {
     [Fact]
     public void Constructor_Should_ReportFirst128TypeNameCharacters_When_TypeNameIsLonger()
@@ -11,7 +11,7 @@ public class NodeIdMissingSerializerExceptionTests
         // assert
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
-            "No serializer registered for type `" + new string('a', 128) + "...`.",
+            "No serializer registered for type '" + new string('a', 128) + "...'.",
             error.Message);
         Assert.Equal(new string('a', 128) + "...", error.Extensions!["typeName"]);
     }

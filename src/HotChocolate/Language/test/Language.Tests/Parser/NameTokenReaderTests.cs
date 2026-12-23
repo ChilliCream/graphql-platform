@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class NameTokenReaderTests
+public sealed class NameTokenReaderTests
 {
     [InlineData("    \nhelloWorld_123")]
     [InlineData("    \nhelloWorld_123\n     ")]

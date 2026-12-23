@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilteringExtensionsTests
+public sealed class QueryableFilteringExtensionsTests
 {
     private static readonly Foo[] s_fooEntities =
     [
@@ -173,6 +173,6 @@ public class QueryableFilteringExtensionsTests
         }
 
         private static ApplyFiltering CreateApplicatorAsync<TEntityType>() =>
-            (context, input) => new object();
+            (_, _) => new object();
     }
 }

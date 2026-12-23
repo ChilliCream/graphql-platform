@@ -4,7 +4,7 @@ using HotChocolate.Execution;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableSortVisitorObjectTests(SchemaCache cache)
+public sealed class QueryableSortVisitorObjectTests(SchemaCache cache)
 {
     private static readonly Bar[] s_barEntities =
     [
@@ -408,18 +408,18 @@ public class QueryableSortVisitorObjectTests(SchemaCache cache)
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root(order: [
-                                { foo: { barBool: ASC } },
-                                { foo: { barShort: ASC } }]) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    {
+                        root(order: [
+                            { foo: { barBool: ASC } },
+                            { foo: { barShort: ASC } }]) {
+                            foo {
+                                barBool
+                                barShort
                             }
                         }
-                        ")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -434,18 +434,18 @@ public class QueryableSortVisitorObjectTests(SchemaCache cache)
         var res4 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root(order: [
-                                { foo: { barBool: DESC } },
-                                { foo: { barShort: DESC } }]) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    {
+                        root(order: [
+                            { foo: { barBool: DESC } },
+                            { foo: { barShort: DESC } }]) {
+                            foo {
+                                barBool
+                                barShort
                             }
                         }
-                        ")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

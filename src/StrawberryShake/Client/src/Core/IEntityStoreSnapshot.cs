@@ -16,7 +16,7 @@ public interface IEntityStoreSnapshot
     /// Gets an entity object that is tracked by the store.
     /// </summary>
     /// <param name="id">
-    /// The entity id.
+    /// The entity ID.
     /// </param>
     /// <typeparam name="TEntity">
     /// The entity type.
@@ -31,7 +31,7 @@ public interface IEntityStoreSnapshot
     /// Tries to get an entity object that is tracked by the store.
     /// </summary>
     /// <param name="id">
-    /// The entity id.
+    /// The entity ID.
     /// </param>
     /// <param name="entity">
     /// The retrieved entity or <c>null</c>.
@@ -49,7 +49,7 @@ public interface IEntityStoreSnapshot
     /// Get entity object which are tracked by this store.
     /// </summary>
     /// <param name="ids">
-    /// Entity ids.
+    /// Entity IDs.
     /// </param>
     /// <typeparam name="TEntity">
     /// The entity type.
@@ -66,7 +66,7 @@ public interface IEntityStoreSnapshot
     IEnumerable<EntityInfo> GetEntities(string? typeName = null);
 
     /// <summary>
-    /// Gets all the entity ids that are currently managed by the store.
+    /// Gets all the entity IDs that are currently managed by the store.
     /// </summary>
     IReadOnlyCollection<EntityId> GetEntityIds();
 }

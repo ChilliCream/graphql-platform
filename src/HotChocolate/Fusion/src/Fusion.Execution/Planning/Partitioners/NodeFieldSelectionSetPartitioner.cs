@@ -5,7 +5,7 @@ using HotChocolate.Types;
 namespace HotChocolate.Fusion.Planning.Partitioners;
 
 /// <summary>
-/// Partitions a root selection set by separating `node` fields from regular fields.
+/// Partitions a root selection set by separating <c>node</c> fields from regular fields.
 /// This enables the operation planner to handle node-based queries separately from
 /// the standard field resolution, which is essential for proper operation planning.
 /// Node fields are collected with their associated fragment directives preserved
@@ -100,7 +100,7 @@ internal sealed class NodeFieldSelectionSetPartitioner(FusionSchemaDefinition sc
         return new SelectionSetNode(selections);
     }
 
-    private class Context
+    private sealed class Context
     {
         public List<NodeField>? NodeFields { get; set; }
 

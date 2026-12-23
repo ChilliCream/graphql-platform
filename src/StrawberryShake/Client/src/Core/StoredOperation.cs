@@ -2,16 +2,12 @@ using System.Collections.Immutable;
 
 namespace StrawberryShake;
 
-internal class StoredOperation<T>
+internal sealed class StoredOperation<T>
     : IStoredOperation
     , IObservable<IOperationResult<T>>
     where T : class
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private ImmutableList<Subscription> _subscriptions = [];
     private bool _disposed;
     private IOperationResult<T>? _lastResult;

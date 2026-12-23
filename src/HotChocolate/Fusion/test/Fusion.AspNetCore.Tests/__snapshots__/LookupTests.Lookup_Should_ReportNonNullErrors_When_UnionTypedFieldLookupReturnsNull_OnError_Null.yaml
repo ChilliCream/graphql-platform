@@ -1,0 +1,206 @@
+title: Lookup_Should_ReportNonNullErrors_When_UnionTypedFieldLookupReturnsNull
+request:
+  onError: "Null"
+  document: |
+    {
+      content {
+        ... on Article {
+          id
+          title
+          subtitle
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "content": {
+          "id": "QXJ0aWNsZToyMDU4MzI3Nzg=",
+          "title": null,
+          "subtitle": null
+        }
+      },
+      "errors": [
+        {
+          "message": "Cannot return null for non-nullable field.",
+          "path": [
+            "content",
+            "subtitle"
+          ],
+          "extensions": {
+            "code": "HC0018"
+          }
+        },
+        {
+          "message": "Cannot return null for non-nullable field.",
+          "path": [
+            "content",
+            "title"
+          ],
+          "extensions": {
+            "code": "HC0018"
+          }
+        }
+      ]
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        content: Content
+      }
+
+      type Article @key(fields: "id") {
+        id: ID! @shareable
+      }
+
+      union Content = Article
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_5533ab2a_1 {
+              content {
+                __typename
+                ... on Article {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "content": {
+                    "__typename": "Article",
+                    "id": "QXJ0aWNsZToyMDU4MzI3Nzg="
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable @null
+        otherContent: Content
+      }
+
+      type Article implements Node @key(fields: "id") {
+        id: ID! @shareable
+        title: String!
+        subtitle: String!
+      }
+
+      interface Node {
+        id: ID!
+      }
+
+      union Content = Article
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_5533ab2a_2($__fusion_1_id: ID!) {
+              node(id: $__fusion_1_id) {
+                __typename
+                ... on Article {
+                  title
+                  subtitle
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "QXJ0aWNsZToyMDU4MzI3Nzg="
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": null
+                }
+              }
+operationPlan:
+  id: b7b3dd248edb5ff1e8947b08d071e6a07b5f67bb7a73be85221244543ce7d5b7
+  operation:
+    - document: |
+        {
+          content {
+            __typename @fusion__requirement
+            ... on Article {
+              id
+              id @fusion__requirement
+              title
+              subtitle
+            }
+          }
+        }
+      kind: Query
+      id: 7e0175bae35d176e1132918249f65dbf
+      hash: 5533ab2a7b32a2971df8a6bf903d5f4e
+      shortHash: 5533ab2a
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_5533ab2a_1
+        kind: Query
+        document: |
+          query Op_5533ab2a_1 {
+            content {
+              __typename
+              ... on Article {
+                id
+              }
+            }
+          }
+        hash: 642cea526ba6b77bb9ecd809d0142663b28b5864613eeaedb16d5567555bff72
+        shortHash: 642cea52
+        xxHash: 9855945764400953376
+      resultSelectionSet: >-
+        { content { __typename ... on Article { id } } }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_5533ab2a_2
+        kind: Query
+        document: |
+          query Op_5533ab2a_2($__fusion_1_id: ID!) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on Article {
+                title
+                subtitle
+              }
+            }
+          }
+        hash: cea3f214b6c192d8e359dc6641d33dc8d7571ecb982205af954edf27b1905e3a
+        shortHash: cea3f214
+        xxHash: 1293216307439717778
+      lookupTypeName: Article
+      resultSelectionSet: >-
+        { title subtitle }
+      source: $.node<Article>
+      target: $.content<Article>
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.content<Article>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

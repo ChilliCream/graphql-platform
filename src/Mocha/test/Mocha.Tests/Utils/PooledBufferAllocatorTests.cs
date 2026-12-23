@@ -3,7 +3,7 @@ using Mocha.Utils;
 
 namespace Mocha.Tests;
 
-public class PooledBufferAllocatorTests
+public sealed class PooledBufferAllocatorTests
 {
     [Fact]
     public void GetMemory_Should_ReturnMemoryOfRequestedSize()

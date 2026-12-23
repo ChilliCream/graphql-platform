@@ -217,7 +217,7 @@ internal sealed partial class FetchResultStore
             _leafValues = [];
         }
 
-        // clear dictionaries/hashsets; drop oversized ones.
+        // clear dictionaries/hash sets; drop oversized ones.
         TrimOrClear(ref _seenPaths, maxDictionaryRetainCapacity, ReferenceEqualityComparer.Instance);
 
         // null out per-request references
@@ -279,7 +279,7 @@ internal sealed partial class FetchResultStore
     {
         if (set.Count > maxRetainCapacity)
         {
-            set = new HashSet<TKey>(comparer);
+            set = [with(comparer)];
         }
         else
         {
@@ -296,8 +296,8 @@ internal sealed partial class FetchResultStore
         if (dict.Count > maxRetainCapacity)
         {
             dict = comparer is null
-                ? new Dictionary<TKey, TValue>()
-                : new Dictionary<TKey, TValue>(comparer);
+                ? []
+                : [with(comparer)];
         }
         else
         {

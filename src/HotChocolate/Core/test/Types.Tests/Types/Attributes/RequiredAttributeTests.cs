@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class RequiredAttributeTests
+public sealed class RequiredAttributeTests
 {
     [Fact]
     public void Infer_RequiredAttribute_As_NonNull()

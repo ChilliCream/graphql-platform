@@ -7,29 +7,41 @@ using static HotChocolate.Validation.ErrorHelper;
 namespace HotChocolate.Validation.Rules;
 
 /// <summary>
+/// <para>
 /// GraphQL allows a short‐hand form for defining query operations
 /// when only that one operation exists in the document.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Lone-Anonymous-Operation
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Each named operation definition must be unique within a document
 /// when referred to by its name.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Operation-Name-Uniqueness
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Subscription operations must have exactly one root field, including an empty selection set.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Single-Root-Field
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Defer and Stream Directives Are Used On Valid Root Field
-///
-/// https://spec.graphql.org/draft/#sec-Defer-And-Stream-Directives-Are-Used-On-Valid-Root-Field
+/// </para>
+/// <para>
+/// DRAFT: https://github.com/graphql/graphql-spec/pull/1110
+/// </para>
 /// </summary>
 /// <remarks>
 /// https://spec.graphql.org/draft/#sec-Validation.Operations

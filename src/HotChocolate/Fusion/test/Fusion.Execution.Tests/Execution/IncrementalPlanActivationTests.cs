@@ -7,7 +7,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class IncrementalPlanActivationTests : FusionTestBase
+public sealed class IncrementalPlanActivationTests : FusionTestBase
 {
     [Fact]
     public void GetRunningPlans_Should_MarkOnlyPlansOfActiveGroups_When_PlanHasMoreThan64IncrementalPlans()

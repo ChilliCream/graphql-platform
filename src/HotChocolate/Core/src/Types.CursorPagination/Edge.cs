@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using static HotChocolate.Types.Properties.CursorResources;
+using static HotChocolate.Types.Pagination.Properties.CursorResources;
 
 namespace HotChocolate.Types.Pagination;
 

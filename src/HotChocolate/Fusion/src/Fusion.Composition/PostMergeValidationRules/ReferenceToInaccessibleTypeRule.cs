@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// requirement guarantees that public types do not reference inaccessible structures which are
 /// intended for internal use.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Reference-To-Inaccessible-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Reference-To-Inaccessible-Type">
 /// Specification
 /// </seealso>
 internal sealed class ReferenceToInaccessibleTypeRule

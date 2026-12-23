@@ -1,6 +1,6 @@
 namespace HotChocolate.Utilities.StreamAdapters;
 
-public class EnumerableStreamAdapterTests
+public sealed class EnumerableStreamAdapterTests
 {
     private readonly string[] _strings = ["a", "b", "c", "d", "e"];
     private readonly object[] _objects = ["a", "b", "c", "d", "e"];
@@ -61,7 +61,8 @@ public class EnumerableStreamAdapterTests
         }
 
         // assert
-        Assert.Collection(list, s => Assert.Equal(_strings[0], s));
+        var value = Assert.Single(list);
+        Assert.Equal(_strings[0], value);
     }
 
     [Fact]
@@ -80,7 +81,8 @@ public class EnumerableStreamAdapterTests
         }
 
         // assert
-        Assert.Collection(list, s => Assert.Equal(_strings[0], s));
+        var value = Assert.Single(list);
+        Assert.Equal(_strings[0], value);
     }
 
     [Fact]

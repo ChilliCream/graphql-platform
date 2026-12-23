@@ -4,7 +4,7 @@ using HotChocolate.Fusion.Transport.Http;
 
 namespace HotChocolate.Fusion.Transport;
 
-public class JsonRootEndScannerTests
+public sealed class JsonRootEndScannerTests
 {
     private const string TrickyDocument =
         "{\"data\":{\"a\":\"}{][\",\"b\":\"\\\"}\",\"c\":[1,{\"d\":\"\\\\\"},[]],\"e\":\"\\\\\\\"]\"}}";
@@ -312,8 +312,8 @@ public class JsonRootEndScannerTests
 
     public static TheoryData<string> LongDocumentsWithoutRootEndData()
     {
-        return new TheoryData<string>
-        {
+        return
+        [
             // unterminated string
             "{\"data\":\"" + new string('a', 150),
             // escaped quote across the first block boundary, so the closing brackets stay inside the string
@@ -334,7 +334,7 @@ public class JsonRootEndScannerTests
             "\"" + new string('a', 150) + "{}[]" + new string('a', 150) + "\"",
             // number root
             "1234567890123456789012345678901234567890123456789012345678901234567890"
-        };
+        ];
     }
 
     [Fact]

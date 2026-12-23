@@ -10,7 +10,7 @@ namespace Mocha.EntityFrameworkCore;
 /// </summary>
 /// <param name="options">The messaging options containing service configuration delegates to apply.</param>
 /// <param name="services">The application services that the messaging interceptors and outbox of the context use.</param>
-internal class MessagingDbContextOptionsExtension(
+internal sealed class MessagingDbContextOptionsExtension(
     MessagingDbContextOptions options,
     MessagingDbContextServices services) : IDbContextOptionsExtension
 {
@@ -48,7 +48,7 @@ internal class MessagingDbContextOptionsExtension(
     /// <summary>
     /// Provides metadata about the messaging extension for EF Core service provider caching and diagnostics.
     /// </summary>
-    private class ExtensionInfo : DbContextOptionsExtensionInfo
+    private sealed class ExtensionInfo : DbContextOptionsExtensionInfo
     {
         /// <summary>
         /// Creates a new instance of <see cref="ExtensionInfo"/> for the specified extension.

@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// single object and not a list. This validation rule enforces that any field annotated with
 /// <c>@lookup</c> must have a return type that is <b>NOT</b> a list.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Lookup-Returns-List">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Lookup-Returns-List">
 /// Specification
 /// </seealso>
 internal sealed class LookupReturnsListRule : IEventHandler<OutputFieldEvent>

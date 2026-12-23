@@ -10,7 +10,7 @@ using IOPath = System.IO.Path;
 
 namespace HotChocolate.Data;
 
-public class IsProjectedSelectorTests : IDisposable
+public sealed class IsProjectedSelectorTests : IDisposable
 {
     private readonly string _fileName = IOPath.Combine(
         IOPath.GetTempPath(),
@@ -155,24 +155,12 @@ public class IsProjectedSelectorTests : IDisposable
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
-#if NET10_0_OR_GREATER
         Assert.Single(queries).MatchInlineSnapshot(
             """
             SELECT "p"."AlwaysFetched", "p"."Name", "p"."Id"
             FROM "Products" AS "p"
             WHERE "p"."Id" = @keys1
             """);
-#else
-        Assert.Single(queries).MatchInlineSnapshot(
-            """
-            SELECT "p"."AlwaysFetched", "p"."Name", "p"."Id"
-            FROM "Products" AS "p"
-            WHERE "p"."Id" IN (
-                SELECT "k"."value"
-                FROM json_each(@__keys_0) AS "k"
-            )
-            """);
-#endif
         result.MatchInlineSnapshot(
             """
             {
