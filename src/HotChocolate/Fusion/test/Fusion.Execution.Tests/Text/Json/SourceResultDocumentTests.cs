@@ -1181,6 +1181,40 @@ public sealed class SourceResultDocumentTests
         Assert.Equal($"[1,{value}]", Encoding.UTF8.GetString(output.WrittenSpan));
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[ null ]")]
+    public void WriteRawValueTo_Should_WriteNull_When_WriterIgnoresNulls(string value)
+    {
+        // arrange
+        var json = Encoding.UTF8.GetBytes("{\"value\": " + value + " }");
+        using var document = SourceResultDocument.Parse(
+            CommonTestExtensions.CreateArena(),
+            json,
+            json.Length);
+        var element = document.Root.GetProperty("value");
+        var output = new ArrayBufferWriter<byte>();
+        var writer = new JsonWriter(
+            output,
+            new JsonWriterOptions(),
+            JsonNullIgnoreCondition.Fields | JsonNullIgnoreCondition.Lists);
+
+        // act
+        writer.WriteStartObject();
+        writer.WritePropertyName("a"u8);
+        element.WriteRawValueTo(writer);
+        writer.WritePropertyName("b"u8);
+        writer.WriteStartArray();
+        element.WriteRawValueTo(writer);
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+
+        // assert
+        Assert.Equal(
+            "{\"a\":" + value + ",\"b\":[" + value + "]}",
+            Encoding.UTF8.GetString(output.WrittenSpan));
+    }
+
     // Parses a document into the geometric chunks of an arena with the number property value
     // whose bytes start at valueStart.
     private static SourceResultDocument ParseWithValueAt(int valueStart, string value)
