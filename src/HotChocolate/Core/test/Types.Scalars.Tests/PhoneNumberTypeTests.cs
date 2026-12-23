@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class PhoneNumberTypeTests : ScalarTypeTestBase
+public sealed class PhoneNumberTypeTests : ScalarTypeTestBase
 {
     [Fact]
     public void Schema_WithScalar_IsMatch()

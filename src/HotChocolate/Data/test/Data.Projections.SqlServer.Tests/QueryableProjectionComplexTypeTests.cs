@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionComplexTypeTests
+public sealed class QueryableProjectionComplexTypeTests
 {
     private static readonly Foo[] s_fooEntities =
     [

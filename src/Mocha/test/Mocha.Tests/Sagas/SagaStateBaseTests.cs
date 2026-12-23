@@ -2,7 +2,7 @@ using Mocha.Sagas;
 
 namespace Mocha.Tests;
 
-public class SagaStateBaseTests
+public sealed class SagaStateBaseTests
 {
     [Fact]
     public void SagaStateBase_DefaultConstructor_Should_InitializeWithDefaultValues_When_Created()
@@ -41,7 +41,7 @@ public class SagaStateBaseTests
 
         // assert
         Assert.NotNull(state.Metadata);
-        Assert.IsAssignableFrom<IHeaders>(state.Metadata);
+        Assert.IsType<IHeaders>(state.Metadata, exactMatch: false);
     }
 
     [Fact]
@@ -66,8 +66,8 @@ public class SagaStateBaseTests
         state.Errors.Add(error);
 
         // assert
-        Assert.Single(state.Errors);
-        Assert.Equal("Processing", state.Errors[0].CurrentState);
-        Assert.Equal("Error occurred", state.Errors[0].Message);
+        var recordedError = Assert.Single(state.Errors);
+        Assert.Equal("Processing", recordedError.CurrentState);
+        Assert.Equal("Error occurred", recordedError.Message);
     }
 }

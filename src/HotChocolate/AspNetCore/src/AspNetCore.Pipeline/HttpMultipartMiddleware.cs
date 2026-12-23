@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using HotChocolate.AspNetCore.Instrumentation;
 using HotChocolate.AspNetCore.Parsers;
 using HotChocolate.Buffers;
@@ -26,7 +25,8 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
     private static readonly JsonReaderOptions s_variablesReaderOptions =
         new()
         {
-            CommentHandling = JsonCommentHandling.Skip
+            CommentHandling = JsonCommentHandling.Skip,
+            MaxDepth = VariablePath.MaxSegments
         };
     private static readonly JsonWriterOptions s_variableWriterOptions =
         new()
@@ -53,12 +53,14 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         if (HttpMethods.IsPost(context.Request.Method)
             && context.ParseContentType() == RequestContentType.Form)
         {
-            var session = await Executor.GetOrCreateSessionAsync(context.RequestAborted);
+            var session = await Executor
+                .GetOrCreateSessionAsync(context.RequestAborted)
+                .ConfigureAwait(false);
             var options = GetOptions(context);
 
             if (!options.EnableMultipartRequests)
             {
-                await NextAsync(context);
+                await NextAsync(context).ConfigureAwait(false);
                 return;
             }
 
@@ -69,24 +71,27 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                 // negotiation, so the status stays 400. The client's media types still travel
                 // with it so the formatter can tell whether the error body would be readable.
                 var headerResult = HeaderUtilities.GetAcceptHeader(context.Request);
-                await session.WriteResultAsync(
-                    context,
-                    _multipartRequestError,
-                    headerResult.AcceptMediaTypes,
-                    BadRequest);
+                await session
+                    .WriteResultAsync(
+                        context,
+                        _multipartRequestError,
+                        headerResult.AcceptMediaTypes,
+                        BadRequest)
+                    .ConfigureAwait(false);
                 return;
             }
 
             using (session.DiagnosticEvents.ExecuteHttpRequest(context, HttpRequestKind.HttpMultiPart))
             {
-                await HandleRequestAsync(context, session, context.RequestAborted);
+                await HandleRequestAsync(context, session, context.RequestAborted)
+                    .ConfigureAwait(false);
             }
         }
         else
         {
             // if the request is not a post multipart request or multipart requests are not enabled
             // we will just invoke the next middleware and do nothing:
-            await NextAsync(context);
+            await NextAsync(context).ConfigureAwait(false);
         }
     }
 
@@ -98,11 +103,13 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
 
         try
         {
-            form = await MultipartFormReader.ReadAsync(
-                context.Request,
-                _formOptions,
-                session.MaxRequestSize,
-                context.RequestAborted);
+            form = await MultipartFormReader
+                .ReadAsync(
+                    context.Request,
+                    _formOptions,
+                    session.MaxRequestSize,
+                    context.RequestAborted)
+                .ConfigureAwait(false);
         }
         catch (GraphQLRequestException)
         {
@@ -121,7 +128,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         var options = GetOptions(context);
 
         // Parse the string values of interest from the IFormCollection
-        var multipartRequest = ParseMultipartRequest(form);
+        var multipartRequest = ParseMultipartRequest(form, maxFileKeys: _formOptions.ValueCountLimit);
         var fileMap = multipartRequest.FileMap;
         var requests = session.ParseRequest(multipartRequest.Operations);
 
@@ -174,7 +181,8 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
             var expectedBufferSize = json.Length + (json.Length / 5);
             var bufferWriter = new PooledArrayWriter(expectedBufferSize);
             var variablesReader = new Utf8JsonReader(json, s_variablesReaderOptions);
-            await using var variablesWriter = new Utf8JsonWriter(bufferWriter, s_variableWriterOptions);
+            var variablesWriter = new Utf8JsonWriter(bufferWriter, s_variableWriterOptions);
+            await using var variablesWriterDisposal = variablesWriter.ConfigureAwait(false);
 
             try
             {
@@ -183,7 +191,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                     variablesWriter,
                     operationRoot,
                     options.EnforceNullVariableValuesForMultipartFileUpload);
-                await variablesWriter.FlushAsync();
+                await variablesWriter.FlushAsync().ConfigureAwait(false);
 
                 current = current with
                 {
@@ -211,7 +219,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         return requests;
     }
 
-    private static HttpMultipartRequest ParseMultipartRequest(IFormCollection form)
+    private static HttpMultipartRequest ParseMultipartRequest(IFormCollection form, int maxFileKeys)
     {
         string? operations = null;
         Dictionary<string, string[]>? map = null;
@@ -233,15 +241,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                 }
 
                 field.Value.TryPeek(out var mapString);
-
-                try
-                {
-                    map = JsonSerializer.Deserialize(mapString!, FormsMapJsonContext.Default.Map);
-                }
-                catch
-                {
-                    throw ThrowHelper.HttpMultipartMiddleware_InvalidMapJson();
-                }
+                map = FileMapReader.Read(mapString!, maxFileKeys);
             }
         }
 
@@ -301,22 +301,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                     // If we have a file key, replace it
                     if (hasChildNode && childNode!.FileKey is not null)
                     {
-                        if (reader.TokenType is not JsonTokenType.Null)
-                        {
-                            if (enforceNullValues)
-                            {
-                                throw ThrowHelper.HttpMultipartMiddleware_FileVariableValueNotNull(
-                                    childNode.FileKey);
-                            }
-
-                            // lenient: discard the structured placeholder the client sent
-                            if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
-                            {
-                                reader.Skip();
-                            }
-                        }
-
-                        writer.WriteStringValue(childNode.FileKey);
+                        WriteFileKey(ref reader, writer, childNode, enforceNullValues);
                     }
                     else if (hasChildNode)
                     {
@@ -344,22 +329,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                     // If we have a file key, replace it
                     if (hasChildNode && childNode!.FileKey is not null)
                     {
-                        if (reader.TokenType is not JsonTokenType.Null)
-                        {
-                            if (enforceNullValues)
-                            {
-                                throw ThrowHelper.HttpMultipartMiddleware_FileVariableValueNotNull(
-                                    childNode.FileKey);
-                            }
-
-                            // lenient: discard the structured placeholder the client sent
-                            if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
-                            {
-                                reader.Skip();
-                            }
-                        }
-
-                        writer.WriteStringValue(childNode.FileKey);
+                        WriteFileKey(ref reader, writer, childNode, enforceNullValues);
                     }
                     else if (hasChildNode)
                     {
@@ -382,6 +352,34 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                 CopyCurrentValue(ref reader, writer);
                 break;
         }
+    }
+
+    private static void WriteFileKey(
+        ref Utf8JsonReader reader,
+        Utf8JsonWriter writer,
+        FileMapTrieNode node,
+        bool enforceNullValues)
+    {
+        if (reader.TokenType is not JsonTokenType.Null)
+        {
+            if (enforceNullValues)
+            {
+                throw ThrowHelper.HttpMultipartMiddleware_FileVariableValueNotNull(node.FileKey!);
+            }
+
+            // lenient: discard the structured placeholder the client sent
+            if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            {
+                reader.Skip();
+            }
+        }
+
+        if (!node.TryBind())
+        {
+            throw ThrowHelper.HttpMultipartMiddleware_VariableStructureInvalid();
+        }
+
+        writer.WriteStringValue(node.FileKey);
     }
 
     private static void CopyCurrentValue(ref Utf8JsonReader reader, Utf8JsonWriter writer)
@@ -459,6 +457,3 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         }
     }
 }
-
-[JsonSerializable(typeof(Dictionary<string, string[]>), TypeInfoPropertyName = "Map")]
-internal partial class FormsMapJsonContext : JsonSerializerContext;

@@ -7,7 +7,7 @@ namespace Mocha.Sagas.Tests;
 /// <summary>
 /// Verifies that faults from events published by a saga are routed back to that saga.
 /// </summary>
-public class SagaPublishFaultTests
+public sealed class SagaPublishFaultTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

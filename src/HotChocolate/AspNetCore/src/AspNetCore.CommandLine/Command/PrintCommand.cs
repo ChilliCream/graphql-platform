@@ -45,7 +45,7 @@ internal sealed class PrintCommand : Command
 
             if (schemaNames.IsEmpty)
             {
-                await output.WriteLineAsync("No schemas registered.");
+                await output.WriteLineAsync("No schemas registered.").ConfigureAwait(false);
                 return;
             }
 
@@ -54,7 +54,9 @@ internal sealed class PrintCommand : Command
                 : schemaNames[0];
         }
 
-        var executor = await provider.GetExecutorAsync(schemaName, cancellationToken);
-        await output.WriteLineAsync(executor.Schema.ToString());
+        var executor = await provider
+            .GetExecutorAsync(schemaName, cancellationToken)
+            .ConfigureAwait(false);
+        await output.WriteLineAsync(executor.Schema.ToString()).ConfigureAwait(false);
     }
 }

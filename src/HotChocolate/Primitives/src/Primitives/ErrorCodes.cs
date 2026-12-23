@@ -49,6 +49,7 @@ public static class ErrorCodes
         public const string DataLoaderKeyedServiceAttributeIgnored = "HC0131";
         public const string DataLoaderKeyedServiceOnConstructorParameter = "HC0132";
         public const string DataLoaderKeyedServiceKeyNotDeterminable = "HC0133";
+        public const string TypeClassNested = "HC0146";
     }
 
     public static class Authentication
@@ -129,21 +130,21 @@ public static class ErrorCodes
         public const string CannotCastParent = "HC0053";
 
         /// <summary>
-        /// The OneOf Input Objects `{0}` require that exactly one field must be supplied and that
-        /// field must not be `null`. OneOf Input Objects are a special variant of Input Objects
+        /// The OneOf Input Objects <c>{0}</c> require that exactly one field must be supplied and that
+        /// field must not be <c>null</c>. OneOf Input Objects are a special variant of Input Objects
         /// where the type system asserts that exactly one of the fields must be set and non-null.
         /// </summary>
         public const string OneOfNoFieldSet = "HC0054";
 
         /// <summary>
-        /// More than one field of the OneOf Input Object `{0}` is set. OneOf Input Objects
+        /// More than one field of the OneOf Input Object <c>{0}</c> is set. OneOf Input Objects
         /// are a special variant of Input Objects where the type system asserts that exactly
         /// one of the fields must be set and non-null.
         /// </summary>
         public const string OneOfMoreThanOneFieldSet = "HC0055";
 
         /// <summary>
-        /// `null` was set to the field `{0}`of the OneOf Input Object `{1}`. OneOf Input Objects
+        /// <c>null</c> was set to the field <c>{0}</c> of the OneOf Input Object <c>{1}</c>. OneOf Input Objects
         /// are a special variant of Input Objects where the type system asserts that exactly
         /// one of the fields must be set and non-null.
         /// </summary>
@@ -223,23 +224,23 @@ public static class ErrorCodes
         public const string MultiPartVariableStructureInvalid = "HC0040";
 
         /// <summary>
-        /// Invalid variable path in `map`.
+        /// Invalid variable path in <c>map</c>.
         /// </summary>
         public const string MultiPartInvalidPath = "HC0041";
 
         /// <summary>
-        /// The variable path must start with `variables`.
+        /// The variable path must start with <c>variables</c>.
         /// </summary>
         public const string MultiPartPathMustStartWithVariable = "HC0042";
 
         /// <summary>
-        /// Invalid JSON in the `map` multipart field; Expected type of
+        /// Invalid JSON in the <c>map</c> multipart field; Expected type of
         /// <see cref="Dictionary{TKey,TValue}" />.
         /// </summary>
         public const string MultiPartInvalidMapJson = "HC0043";
 
         /// <summary>
-        /// No `map` specified.
+        /// No <c>map</c> specified.
         /// </summary>
         public const string MultiPartMapNotSpecified = "HC0044";
 
@@ -342,7 +343,7 @@ public static class ErrorCodes
         public const string MutationPayloadMustBeObject = "HC0069";
 
         /// <summary>
-        /// The schema building directive `@mutation`
+        /// The schema building directive <c>@mutation</c>
         /// can only be applied on object fields.
         /// </summary>
         public const string MutationConventionDirectiveWrongLocation = "HC0070";
@@ -410,9 +411,10 @@ public static class ErrorCodes
         public const string SortingProjectionFailed = "HC0024";
         public const string NoPaginationProviderFound = "HC0025";
         public const string MaxFilterOperationsExceeded = "HC0117";
+        public const string MaxListOperationDepthExceeded = "HC0147";
 
         /// <summary>
-        /// Type does not contain a valid node field. Only `items` and `nodes` are supported
+        /// Type does not contain a valid node field. Only <c>items</c> and <c>nodes</c> are supported
         /// </summary>
         public const string NodeFieldWasNotFound = "HC0028";
     }
@@ -504,12 +506,12 @@ public static class ErrorCodes
         public const string MaxPaginationItems = "HC0051";
 
         /// <summary>
-        /// You must provide a `first` or `last` value to properly paginate the connection.
+        /// You must provide a <c>first</c> or <c>last</c> value to properly paginate the connection.
         /// </summary>
         public const string NoPagingBoundaries = "HC0052";
 
         /// <summary>
-        /// You must provide a `first` value to properly paginate the connection.
+        /// You must provide a <c>first</c> value to properly paginate the connection.
         /// </summary>
         public const string FirstValueNotSet = "HC0090";
 

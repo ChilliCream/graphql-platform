@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class DirectiveArgumentDescriptorTests : DescriptorTestBase
+public sealed class DirectiveArgumentDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void Type_Syntax_Type_Null()

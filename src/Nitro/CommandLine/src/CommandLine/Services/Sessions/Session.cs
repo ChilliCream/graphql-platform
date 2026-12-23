@@ -3,7 +3,7 @@ using ChilliCream.Nitro.CommandLine.Services.Configuration;
 
 namespace ChilliCream.Nitro.CommandLine.Services.Sessions;
 
-internal class Session(
+internal sealed class Session(
     string sessionId,
     string subjectId,
     string tenant,

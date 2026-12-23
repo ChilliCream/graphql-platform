@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// In a composed schema, fields must not reference internal types. This requirement guarantees that
 /// public types do not reference internal structures which are intended for internal use.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Reference-To-Internal-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Reference-To-Internal-Type">
 /// Specification
 /// </seealso>
 internal sealed class ReferenceToInternalTypeRule : IEventHandler<OutputFieldEvent>

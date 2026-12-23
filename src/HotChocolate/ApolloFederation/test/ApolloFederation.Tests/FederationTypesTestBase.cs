@@ -24,13 +24,8 @@ public abstract class FederationTypesTestBase
 
     protected void AssertDirectiveHasFieldsArgument(IEnumerable<DirectiveArgument> directiveArguments)
     {
-        Assert.Collection(
-            directiveArguments,
-            t =>
-            {
-                Assert.Equal("fields", t.Name);
-                Assert.IsType<FieldSetType>(Assert.IsType<NonNullType>(t.Type).NullableType);
-            }
-        );
+        var argument = Assert.Single(directiveArguments);
+        Assert.Equal("fields", argument.Name);
+        Assert.IsType<FieldSetType>(Assert.IsType<NonNullType>(argument.Type).NullableType);
     }
 }

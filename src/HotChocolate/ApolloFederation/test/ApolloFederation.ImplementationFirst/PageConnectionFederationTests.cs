@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation;
 
-public class PageConnectionFederationTests
+public sealed class PageConnectionFederationTests
 {
     [Fact]
     public async Task PageConnection_Field_With_ApolloFederation_Builds_Schema()

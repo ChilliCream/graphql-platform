@@ -3,7 +3,6 @@ using HotChocolate.Execution;
 using HotChocolate.Execution.Configuration;
 using HotChocolate.Execution.Pipeline;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class RequestExecutorBuilderExtensions
@@ -87,7 +86,7 @@ public static partial class RequestExecutorBuilderExtensions
                     if (index == -1)
                     {
                         throw new InvalidOperationException(
-                            $"The middleware with the key `{anchor}` was not found.");
+                            $"The middleware with the key '{anchor}' was not found.");
                     }
 
                     pipeline.Insert(before is not null ? index : index + 1, configuration);
@@ -171,7 +170,7 @@ public static partial class RequestExecutorBuilderExtensions
                     if (index == -1)
                     {
                         throw new InvalidOperationException(
-                            $"The middleware with the key `{anchor}` was not found.");
+                            $"The middleware with the key '{anchor}' was not found.");
                     }
 
                     pipeline.Insert(before is not null ? index : index + 1, configuration);
@@ -247,7 +246,7 @@ public static partial class RequestExecutorBuilderExtensions
                     if (index == -1)
                     {
                         throw new InvalidOperationException(
-                            $"The middleware with the key `{anchor}` was not found.");
+                            $"The middleware with the key '{anchor}' was not found.");
                     }
 
                     pipeline.Insert(before is not null ? index : index + 1, configuration);
@@ -338,7 +337,7 @@ public static partial class RequestExecutorBuilderExtensions
                     if (index == -1)
                     {
                         throw new InvalidOperationException(
-                            $"The middleware with the key `{anchor}` was not found.");
+                            $"The middleware with the key '{anchor}' was not found.");
                     }
 
                     pipeline.Insert(before is not null ? index : index + 1, configuration);

@@ -1,6 +1,6 @@
 namespace HotChocolate.Language;
 
-public class GraphQLCharactersTests
+public sealed class GraphQLCharactersTests
 {
     [Fact]
     public void IsLetterOrUnderscore()

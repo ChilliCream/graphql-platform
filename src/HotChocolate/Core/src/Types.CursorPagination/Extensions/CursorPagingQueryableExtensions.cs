@@ -1,6 +1,5 @@
 using HotChocolate.Resolvers;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types.Pagination;
 
 /// <summary>

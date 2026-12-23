@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class BlockStringHelperTests
+public sealed class BlockStringHelperTests
 {
     [Fact]
     public void TrimLeadingEmptyLines()

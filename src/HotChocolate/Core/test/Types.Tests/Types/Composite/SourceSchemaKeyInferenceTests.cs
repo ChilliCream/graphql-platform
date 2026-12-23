@@ -279,7 +279,7 @@ public static class SourceSchemaKeyInferenceTests
     public static async Task InferKey_Should_AddThreeDistinctKeys_When_ChoiceIsHasNestedPath()
     {
         // arrange & act
-        // composite-schemas spec example #4214e
+        // GraphQL Federation spec example #4214e
         var schema =
             await new ServiceCollection()
                 .AddGraphQL()
@@ -362,7 +362,7 @@ public static class SourceSchemaKeyInferenceTests
         // assert
         var person = schema.Types.GetType<IObjectTypeDefinition>("Person");
         var keys = person.Directives.Where(d => d.Name == "key").ToArray();
-        Assert.Equal(@"@key(fields: ""address { id }"")", Assert.Single(keys).ToString());
+        Assert.Equal("""@key(fields: "address { id }")""", Assert.Single(keys).ToString());
     }
 
     [Fact]
@@ -379,7 +379,7 @@ public static class SourceSchemaKeyInferenceTests
         // assert
         var product = schema.Types.GetType<IObjectTypeDefinition>("Product");
         var keys = product.Directives.Where(d => d.Name == "key").ToArray();
-        Assert.Equal(@"@key(fields: ""id categoryId"")", Assert.Single(keys).ToString());
+        Assert.Equal("""@key(fields: "id categoryId")""", Assert.Single(keys).ToString());
     }
 
     [Fact]
@@ -396,7 +396,7 @@ public static class SourceSchemaKeyInferenceTests
         // assert
         var part = schema.Types.GetType<IObjectTypeDefinition>("Part");
         var keys = part.Directives.Where(d => d.Name == "key").ToArray();
-        Assert.Equal(@"@key(fields: ""sku id"")", Assert.Single(keys).ToString());
+        Assert.Equal("""@key(fields: "sku id")""", Assert.Single(keys).ToString());
     }
 
     [Fact]
@@ -417,7 +417,7 @@ public static class SourceSchemaKeyInferenceTests
             .Select(d => d.ToString())
             .OrderBy(s => s, StringComparer.Ordinal)
             .ToArray();
-        string[] expected = [@"@key(fields: ""id"")", @"@key(fields: ""isbn"")"];
+        string[] expected = ["""@key(fields: "id")""", """@key(fields: "isbn")"""];
         Assert.Equal(expected, keys);
     }
 
@@ -435,7 +435,7 @@ public static class SourceSchemaKeyInferenceTests
         // assert
         var product = schema.Types.GetType<IObjectTypeDefinition>("Product");
         var keys = product.Directives.Where(d => d.Name == "key").ToArray();
-        Assert.Equal(@"@key(fields: ""id"")", Assert.Single(keys).ToString());
+        Assert.Equal("""@key(fields: "id")""", Assert.Single(keys).ToString());
     }
 
     [Fact]
@@ -467,7 +467,7 @@ public static class SourceSchemaKeyInferenceTests
         // assert
         var product = schema.Types.GetType<IObjectTypeDefinition>("Product");
         var keys = product.Directives.Where(d => d.Name == "key").ToArray();
-        Assert.Equal(@"@key(fields: ""a b"")", Assert.Single(keys).ToString());
+        Assert.Equal("""@key(fields: "a b")""", Assert.Single(keys).ToString());
     }
 
     [Fact]
@@ -484,7 +484,7 @@ public static class SourceSchemaKeyInferenceTests
         // assert
         var product = schema.Types.GetType<IObjectTypeDefinition>("Product");
         var keys = product.Directives.Where(d => d.Name == "key").ToArray();
-        Assert.Equal(@"@key(fields: ""a c"")", Assert.Single(keys).ToString());
+        Assert.Equal("""@key(fields: "a c")""", Assert.Single(keys).ToString());
     }
 
     [Fact]
@@ -504,7 +504,7 @@ public static class SourceSchemaKeyInferenceTests
             .Where(d => d.Name == "key")
             .Select(d => d.ToString())
             .ToArray();
-        string[] expected = [@"@key(fields: ""tenant id"")", @"@key(fields: ""tenant email"")"];
+        string[] expected = ["""@key(fields: "tenant id")""", """@key(fields: "tenant email")"""];
         Assert.Equal(expected, keys);
     }
 

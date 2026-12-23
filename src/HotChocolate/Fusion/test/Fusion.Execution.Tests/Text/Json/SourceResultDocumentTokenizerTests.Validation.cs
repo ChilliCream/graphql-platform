@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public partial class SourceResultDocumentTokenizerTests
+public sealed partial class SourceResultDocumentTokenizerTests
 {
     [Theory]
     [InlineData("", "{}", " \t\r\n")]

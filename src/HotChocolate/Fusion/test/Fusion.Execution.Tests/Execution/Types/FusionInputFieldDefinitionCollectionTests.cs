@@ -4,7 +4,7 @@ using HotChocolate.Fusion.Types.Collections;
 
 namespace HotChocolate.Fusion.Execution.Types;
 
-public class FusionInputFieldDefinitionCollectionTests
+public sealed class FusionInputFieldDefinitionCollectionTests
 {
     [Fact]
     public void TryGetField_Should_ReturnMatchingField_When_SmallCollectionContainsName()

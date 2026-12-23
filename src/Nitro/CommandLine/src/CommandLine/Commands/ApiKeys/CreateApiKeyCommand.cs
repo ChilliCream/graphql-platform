@@ -66,12 +66,12 @@ internal sealed class CreateApiKeyCommand : Command
 
             var choice = await console.PromptAsync(
                 Prompts.CreateApiKeyScope,
-                ["Api", "Workspace"],
+                ["API", "Workspace"],
                 cancellationToken);
 
             workspaceId = parseResult.GetWorkspaceId(sessionService);
 
-            if (choice == "Api")
+            if (choice == "API")
             {
                 apiId = await console.PromptForApiIdAsync(
                     apisClient,
@@ -135,7 +135,7 @@ internal sealed class CreateApiKeyCommand : Command
         }
     }
 
-    public class CreateApiKeyResult
+    public sealed class CreateApiKeyResult
     {
         public required string Secret { get; init; }
 

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class VariableUniquenessRuleTests
+public sealed class VariableUniquenessRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public VariableUniquenessRuleTests()
@@ -29,12 +29,12 @@ public class VariableUniquenessRuleTests
         Rule.Validate(context, query);
 
         // assert
-        Assert.Single(context.Errors);
-        Assert.Collection(context.Errors,
-            t => Assert.Equal(
-                "A document containing operations that "
-                + "define more than one variable with the same "
-                + "name is invalid for execution.", t.Message));
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "A document containing operations that "
+            + "define more than one variable with the same "
+            + "name is invalid for execution.",
+            error.Message);
     }
 
     [Fact]

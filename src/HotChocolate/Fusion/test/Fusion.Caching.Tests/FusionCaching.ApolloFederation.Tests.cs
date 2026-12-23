@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Caching;
 
-public partial class FusionCachingTests
+public sealed partial class FusionCachingTests
 {
     [Fact]
     public async Task Query_Should_UseDefaultMaxAge_When_EntityFetchBringsInUnannotatedField()

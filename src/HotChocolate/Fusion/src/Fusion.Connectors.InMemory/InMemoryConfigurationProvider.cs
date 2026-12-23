@@ -13,16 +13,12 @@ using HotChocolate.Utilities;
 namespace HotChocolate.Fusion.Connectors.InMemory;
 
 /// <summary>
-/// A fusion configuration provider that composes schemas from in-memory
+/// A Fusion configuration provider that composes schemas from in-memory
 /// request executors and recomposes whenever any of the source schemas change.
 /// </summary>
 public sealed class InMemoryConfigurationProvider : IFusionConfigurationProvider
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _syncRoot = new();
-#else
-    private readonly object _syncRoot = new();
-#endif
     private readonly string[] _schemaNames;
     private readonly RequestExecutorProxy[] _proxies;
     private readonly SchemaComposerOptions _schemaComposerOptions;
@@ -144,7 +140,7 @@ public sealed class InMemoryConfigurationProvider : IFusionConfigurationProvider
     {
         var defaultSettings = JsonDocument.Parse("{ }");
 
-        await foreach (var _ in _channel.Reader.ReadAllAsync(ct))
+        await foreach (var _ in _channel.Reader.ReadAllAsync(ct).ConfigureAwait(false))
         {
             try
             {

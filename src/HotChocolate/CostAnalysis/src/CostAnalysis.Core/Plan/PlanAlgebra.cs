@@ -15,10 +15,10 @@ internal sealed class PlanAlgebra :
     private readonly CostAnalyses _analyses;
     private readonly CostAlgebra? _costAlgebra;
     private readonly ResponseSizeAlgebra? _responseSizeAlgebra;
-    private readonly Dictionary<ConstantPlanKey, ConstantPlanNode> _constants = new(32);
+    private readonly Dictionary<ConstantPlanKey, ConstantPlanNode> _constants = [with(32)];
     private readonly Dictionary<StaticFieldPlanKey, ConstantPlanNode> _staticFields =
         new(32, StaticFieldPlanKeyComparer.Instance);
-    private readonly Dictionary<int, BatchedConstantField> _batchedFields = new(32);
+    private readonly Dictionary<int, BatchedConstantField> _batchedFields = [with(32)];
 
     public PlanAlgebra(CostSchemaIndex schemaIndex, CostAnalyses analyses)
     {

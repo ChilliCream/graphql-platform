@@ -21,7 +21,7 @@ public sealed class SchemaCache : VisitorTestBase
 
         return _cache.GetOrAdd(
             key,
-            _ => base.CreateSchema<T, TType>(
+            _ => base.CreateSchemaCore<T, TType>(
                 entities,
                 withPaging: withPaging,
                 configure: configure));

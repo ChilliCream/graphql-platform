@@ -24,16 +24,4 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\CodeGenerationResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>CodeGenerationResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-    <Compile Update="Properties\CodeGenerationResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>CodeGenerationResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
 </Project>

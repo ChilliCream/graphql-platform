@@ -4,7 +4,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.StarWarsCodeFirst;
 
-public class StarWarsCodeFirstTests(ITestOutputHelper output)
+public sealed class StarWarsCodeFirstTests(ITestOutputHelper output)
 {
     [Fact]
     public async Task Schema()

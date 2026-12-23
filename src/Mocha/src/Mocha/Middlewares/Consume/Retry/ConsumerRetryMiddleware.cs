@@ -31,16 +31,24 @@ internal sealed class ConsumerRetryMiddleware(
         retryState.DelayedRetryCount = delayedRetryCount;
         retryState.ImmediateRetryCount = 0;
 
-        await RetryExecutor.ExecuteAsync(
-            exceptionPolicyRules,
-            (next, context, retryState, consumer, executionStrategy, logger),
-            static (s) => s.executionStrategy.ExecuteAsync(
-                s.context,
-                ct => ExecuteAttemptAsync(s.next, s.context, s.retryState, s.consumer, ct)),
-            onRetry: static (s, exception, attempt, delay)
-                => s.logger.RetryingMessage(exception, s.context.MessageId, s.consumer.Name, attempt, delay),
-            onDiscard: static (s, exception) => s.logger.MessageDiscarded(exception, s.context.MessageId),
-            context.CancellationToken);
+        await RetryExecutor
+            .ExecuteAsync(
+                exceptionPolicyRules,
+                (next, context, retryState, consumer, executionStrategy, logger),
+                static (s) => s.executionStrategy.ExecuteAsync(
+                    s.context,
+                    ct => ExecuteAttemptAsync(s.next, s.context, s.retryState, s.consumer, ct)),
+                onRetry: static (s, exception, attempt, delay)
+                    => s.logger.RetryingMessage(
+                        exception,
+                        s.context.MessageId,
+                        s.consumer.Name,
+                        attempt,
+                        delay),
+                onDiscard: static (s, exception)
+                    => s.logger.MessageDiscarded(exception, s.context.MessageId),
+                context.CancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -53,45 +61,54 @@ internal sealed class ConsumerRetryMiddleware(
         Consumer consumer,
         CancellationToken cancellationToken)
     {
-        await using var scope = context.Services.CreateAsyncScope();
-        var accessor = scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>();
-        var pool = scope.ServiceProvider.GetRequiredService<IMessagingPools>().ReceiveContext;
-        ReceiveContext? pooledContext = null;
-        var attempt = context is ReceiveContext receiveContext
-            ? pooledContext = receiveContext.CopyTo(pool.Get(), scope.ServiceProvider)
-            : context.Clone(scope.ServiceProvider);
+        var scope = context.Services.CreateAsyncScope();
 
         try
         {
-            // The receive pipeline sets CurrentConsumer on the receive context's consumer feature,
-            // which the attempt reads through its clone. A batch context has no consumer feature,
-            // so the attempt gets one of its own. Set() initializes pooled features, which clears
-            // CurrentConsumer, so it is assigned after the feature is added.
-            if (attempt.Features.Get<ReceiveConsumerFeature>() is null)
-            {
-                var consumerFeature = new ReceiveConsumerFeature();
-                attempt.Features.Set(consumerFeature);
-                consumerFeature.CurrentConsumer = consumer;
-            }
+            var accessor = scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>();
+            var pool = scope.ServiceProvider.GetRequiredService<IMessagingPools>().ReceiveContext;
+            ReceiveContext? pooledContext = null;
+            var attempt = context is ReceiveContext receiveContext
+                ? pooledContext = receiveContext.CopyTo(pool.Get(), scope.ServiceProvider)
+                : context.Clone(scope.ServiceProvider);
 
-            attempt.CancellationToken = cancellationToken;
-            accessor.Context = attempt;
-            await next(attempt);
-        }
-        catch
-        {
-            // Counts every failed attempt, including the ones the execution strategy repeats.
-            retryState.ImmediateRetryCount++;
-            throw;
+            try
+            {
+                // The receive pipeline sets CurrentConsumer on the receive context's consumer
+                // feature, which the attempt reads through its clone. A batch context has no
+                // consumer feature, so the attempt gets one of its own. Set() initializes pooled
+                // features, which clears CurrentConsumer, so it is assigned after the feature is
+                // added.
+                if (attempt.Features.Get<ReceiveConsumerFeature>() is null)
+                {
+                    var consumerFeature = new ReceiveConsumerFeature();
+                    attempt.Features.Set(consumerFeature);
+                    consumerFeature.CurrentConsumer = consumer;
+                }
+
+                attempt.CancellationToken = cancellationToken;
+                accessor.Context = attempt;
+                await next(attempt).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Counts every failed attempt, including the ones the execution strategy repeats.
+                retryState.ImmediateRetryCount++;
+                throw;
+            }
+            finally
+            {
+                accessor.Context = null;
+
+                if (pooledContext is not null)
+                {
+                    pool.Return(pooledContext);
+                }
+            }
         }
         finally
         {
-            accessor.Context = null;
-
-            if (pooledContext is not null)
-            {
-                pool.Return(pooledContext);
-            }
+            await scope.DisposeAsync().ConfigureAwait(false);
         }
     }
 

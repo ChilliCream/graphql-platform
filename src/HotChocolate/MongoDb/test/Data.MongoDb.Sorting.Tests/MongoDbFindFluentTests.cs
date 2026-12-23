@@ -11,7 +11,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Sorting;
 
-public class MongoDbFindFluentTests
+public sealed class MongoDbFindFluentTests
 {
     private static readonly Foo[] s_fooEntities =
     [
@@ -196,7 +196,7 @@ public class MongoDbFindFluentTests
                     .Field("root")
                     .Type<ListType<ObjectType<TEntity>>>()
                     .Resolve(
-                        async ctx => await new ValueTask<IExecutable<TEntity>>(resolver()))
+                        async _ => await new ValueTask<IExecutable<TEntity>>(resolver()))
                     .Use(
                         next => async context =>
                         {

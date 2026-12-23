@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The OneOf Input Object `ExampleInput` requires that exactly one field must be supplied and that field must not be `null`.",
+      "message": "The OneOf Input Object 'ExampleInput' requires that exactly one field must be supplied and that field must not be 'null'.",
       "locations": [
         {
           "line": 2,
@@ -17,7 +17,7 @@
       }
     },
     {
-      "message": "The specified value type of field `b` does not match the field type.",
+      "message": "The specified value type of field 'b' does not match the field type.",
       "locations": [
         {
           "line": 2,

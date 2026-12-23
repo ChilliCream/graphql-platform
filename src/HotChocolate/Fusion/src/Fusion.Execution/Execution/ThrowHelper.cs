@@ -1,5 +1,8 @@
 using System.Text.Json;
 using HotChocolate.Execution;
+#if !NITRO
+using HotChocolate.Fusion.Configuration;
+#endif
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
@@ -132,6 +135,9 @@ internal static class ThrowHelper
             FusionExecutionResources.OperationBatchExecutionNode_MissingBatchResult,
             operationId));
 
+    public static InvalidOperationException NodeFieldPlanStepExpected(int stepId)
+        => new($"Expected a node field plan step with ID '{stepId}'.");
+
     public static InvalidOperationException NodeLookupNotFound(string typeName)
         => new(string.Format(
             FusionExecutionResources.PlanQueue_NodeLookupNotFound,
@@ -168,7 +174,9 @@ internal static class ThrowHelper
         => new($"Expected client configuration of type '{expected.Name}' but received '{actual.Name}'.");
 
     public static InvalidOperationException ClientConfigurationNotFound(string schemaName, OperationType operationType)
-        => new($"No client configuration found for schema '{schemaName}' and operation type {operationType}.");
+        => new(
+            $"No client configuration found for schema '{schemaName}' "
+            + $"and operation type '{operationType}'.");
 
     public static InvalidOperationException CostOptionsAreReadOnly()
         => new("The cost options are read-only.");
@@ -189,7 +197,8 @@ internal static class ThrowHelper
         => new("The operation plan task completed without a result.");
 
     public static InvalidOperationException ApolloLookupOperationMissing(int stepId)
-        => new($"The original Apollo lookup operation for execution step {stepId} is missing.");
+        => new(
+            $"The original Apollo lookup operation for execution step '{stepId}' is missing.");
 
     public static InvalidOperationException ApolloEntityFetchProducedMultipleResults()
         => new("Apollo entity fetches must produce a single source schema result.");
@@ -198,10 +207,10 @@ internal static class ThrowHelper
         => new(FusionExecutionResources.LookupEntityQueryRewriter_RepresentationsVariableMissing);
 
     public static InvalidOperationException UnknownOperationDefinition(Type definitionType)
-        => new($"Unknown operation definition type: {definitionType.Name}");
+        => new($"Unknown operation definition type: '{definitionType.Name}'");
 
     public static NotSupportedException ValueCompletionTypeNotSupported(IType type)
-        => new($"The type {type} is not supported.");
+        => new($"The type '{type}' is not supported.");
 
     public static NotSupportedException ValueCompletionDepthNotAllowed(int depth)
         => new($"The depth {depth} is not allowed.");
@@ -246,7 +255,7 @@ internal static class ThrowHelper
         string variableName) =>
         new(ErrorBuilder.New()
             .SetMessage(
-                "The variable with the name `{0}` does not exist.",
+                "The variable with the name '{0}' does not exist.",
                 variableName)
             .Build());
 
@@ -255,7 +264,7 @@ internal static class ThrowHelper
         Type type) =>
         new(ErrorBuilder.New()
             .SetMessage(
-                "The variable with the name `{0}` is not of the requested type `{1}`.",
+                "The variable with the name '{0}' is not of the requested type '{1}'.",
                 variableName,
                 type.FullName ?? string.Empty)
             .Build());
@@ -266,7 +275,7 @@ internal static class ThrowHelper
         return new(
             ErrorBuilder.New()
                 .SetMessage(
-                    "Variable `{0}` is required.",
+                    "Variable '{0}' is required.",
                     variableDefinition.Variable.Name.Value)
                 .SetCode(ErrorCodes.Execution.NonNullViolation)
                 .SetExtension("variable", variableDefinition.Variable.Name.Value)
@@ -280,7 +289,7 @@ internal static class ThrowHelper
         return new(
             ErrorBuilder.New()
                 .SetMessage(
-                    "Variable `{0}` is not an input type.",
+                    "Variable '{0}' is not an input type.",
                     variableDefinition.Variable.Name.Value)
                 .SetCode(ErrorCodes.Execution.MustBeInputType)
                 .SetExtension("variable", variableDefinition.Variable.Name.Value)
@@ -389,4 +398,22 @@ internal static class ThrowHelper
         => new(string.Format(
             FusionExecutionResources.EventStreamExecutionNode_InvalidTopicValue,
             argumentName));
+
+#if !NITRO
+    public static UnsupportedGatewayConfigurationException ConnectorRequiresNitroRouter(
+        string origin)
+        => new(string.Format(
+            FusionExecutionResources.GatewayConfigurationValidator_ConnectorRequiresNitroRouter,
+            origin));
+
+    public static UnsupportedGatewayConfigurationException RequirementRequiresNitroRouter(
+        string typeName,
+        string fieldName,
+        string schemaName)
+        => new(string.Format(
+            FusionExecutionResources.GatewayConfigurationValidator_RequirementRequiresNitroRouter,
+            typeName,
+            fieldName,
+            schemaName));
+#endif
 }

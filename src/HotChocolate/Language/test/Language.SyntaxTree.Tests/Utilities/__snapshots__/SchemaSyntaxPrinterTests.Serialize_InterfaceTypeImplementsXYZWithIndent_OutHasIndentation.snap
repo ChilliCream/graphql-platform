@@ -1,4 +1,4 @@
-﻿interface Foo implements X & Y & Z {
+interface Foo implements X & Y & Z {
   bar: String
   baz: [Int]
 }

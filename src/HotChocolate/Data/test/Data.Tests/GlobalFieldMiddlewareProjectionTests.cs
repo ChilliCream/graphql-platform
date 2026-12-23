@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class GlobalFieldMiddlewareProjectionTests
+public sealed class GlobalFieldMiddlewareProjectionTests
 {
     [Fact]
     public async Task AsSelector_Should_ProjectMemberFields_When_GlobalFieldMiddlewareIsApplied()
@@ -75,9 +75,8 @@ public class GlobalFieldMiddlewareProjectionTests
         // assert
         var selector = Assert.Single(captured);
         var memberInit = Assert.IsType<MemberInitExpression>(selector.Body);
-        Assert.Collection(
-            memberInit.Bindings,
-            binding => Assert.Equal(nameof(Item.Id), binding.Member.Name));
+        var binding = Assert.Single(memberInit.Bindings);
+        Assert.Equal(nameof(Item.Id), binding.Member.Name);
         result.MatchInlineSnapshot(
             """
             {

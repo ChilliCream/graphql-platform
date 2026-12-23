@@ -36,7 +36,7 @@ type Product @key(fields: "id") {
 Composition reports:
 
 ```text
-The field 'Product.deliveryCost' depends on 'Product.weight' through 'Product.deliveryCost(weight:)' in schema 'Shipping', but does not declare all policy requirements of 'Product.weight'. Not covered: @requiresScopes.
+The field 'Product.deliveryCost' depends on 'Product.weight' through 'Product.deliveryCost(weight:)' in schema 'Shipping', but does not declare all policy requirements of 'Product.weight'. Not covered: '@requiresScopes'.
 ```
 
 # Fix
@@ -84,7 +84,7 @@ type User @key(fields: "id") {
 ```
 
 ```text
-The field 'User.reviewCount' depends on 'User.id' through 'Query.userById' in schema 'Reviews', but does not declare all policy requirements of 'User.id'. Not covered: @requiresScopes.
+The field 'User.reviewCount' depends on 'User.id' through 'Query.userById' in schema 'Reviews', but does not declare all policy requirements of 'User.id'. Not covered: '@requiresScopes'.
 ```
 
 Declare the scopes of `User.id` on `reviewCount`.

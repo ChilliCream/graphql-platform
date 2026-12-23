@@ -5,17 +5,26 @@ namespace HotChocolate.Fusion.Language;
 /// </summary>
 internal enum FieldSelectionMapTokenKind
 {
+    /// <summary>-&gt;</summary>
+    Arrow,
+
     /// <summary>A block string value token.</summary>
     BlockStringValue,
 
     /// <summary>:</summary>
     Colon,
 
+    /// <summary>,</summary>
+    Comma,
+
     /// <summary>$</summary>
     Dollar,
 
     /// <summary>The end of file token.</summary>
     EndOfFile,
+
+    /// <summary>=&gt;</summary>
+    FatArrow,
 
     /// <summary>A float value token.</summary>
     FloatValue,
@@ -43,6 +52,9 @@ internal enum FieldSelectionMapTokenKind
 
     /// <summary>|</summary>
     Pipe,
+
+    /// <summary>??</summary>
+    QuestionQuestion,
 
     /// <summary>&gt;</summary>
     RightAngleBracket,

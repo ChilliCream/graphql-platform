@@ -3,7 +3,7 @@ using HotChocolate.Language.Utilities;
 
 namespace HotChocolate.Execution;
 
-public class OperationDocumentTests
+public sealed class OperationDocumentTests
 {
     [Fact]
     public void Create_Document_IsNull()

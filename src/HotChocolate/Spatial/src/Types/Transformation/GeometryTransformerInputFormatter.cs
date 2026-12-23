@@ -6,7 +6,7 @@ namespace HotChocolate.Types.Spatial.Transformation;
 /// <summary>
 /// Transforms a Geometry to the default SRID provided by the convention
 /// </summary>
-internal class GeometryTransformerInputFormatter : IInputValueFormatter
+internal sealed class GeometryTransformerInputFormatter : IInputValueFormatter
 {
     private readonly IGeometryTransformerFactory _factory;
     private readonly int _targetCrs;

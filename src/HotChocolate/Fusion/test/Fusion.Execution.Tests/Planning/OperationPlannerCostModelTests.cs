@@ -1,6 +1,3 @@
-#if !NET9_0_OR_GREATER
-using System.Collections.Frozen;
-#endif
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Execution;
@@ -13,7 +10,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class OperationPlannerCostModelTests : FusionTestBase
+public sealed class OperationPlannerCostModelTests : FusionTestBase
 {
     [Fact]
     public void PathCost_Defaults_Prefer_ModerateFanout_To_SequentialChain()
@@ -41,6 +38,27 @@ public class OperationPlannerCostModelTests : FusionTestBase
         Assert.True(moderateFanout.PathCost < excessiveFanout.PathCost);
         Assert.Equal(43.5, moderateFanout.PathCost, 6);
         Assert.Equal(97.5, excessiveFanout.PathCost, 6);
+    }
+
+    [Theory]
+    [InlineData(2, 5, 0, 37.5)]
+    [InlineData(5, 5, 0, 82.5)]
+    [InlineData(3, 6, 0, 54)]
+    [InlineData(3, 6, 1, 57)]
+    public void PathCost_Should_ApplyDefaultWeights_When_NodeHasExplicitCostInputs(
+        int depth,
+        int operations,
+        int excessFanout,
+        double expectedCost)
+    {
+        // arrange
+        var node = CreateNode(depth, operations, excessFanout);
+
+        // act
+        var cost = node.PathCost;
+
+        // assert
+        Assert.Equal(expectedCost, cost);
     }
 
     [Fact]
@@ -116,21 +134,13 @@ public class OperationPlannerCostModelTests : FusionTestBase
         var moderateFanoutCost = PlannerCostEstimator.EstimateRemainingCost(
             OperationPlannerOptions.Default,
             currentMaxDepth: 3,
-#if NET10_0_OR_GREATER
             [],
-#else
-            ImmutableDictionary<int, int>.Empty,
-#endif
             moderateFanout);
 
         var excessiveFanoutCost = PlannerCostEstimator.EstimateRemainingCost(
             OperationPlannerOptions.Default,
             currentMaxDepth: 3,
-#if NET10_0_OR_GREATER
             [],
-#else
-            ImmutableDictionary<int, int>.Empty,
-#endif
             excessiveFanout);
 
         Assert.Equal(100.0, moderateFanoutCost, 6);
@@ -139,39 +149,24 @@ public class OperationPlannerCostModelTests : FusionTestBase
     }
 
     [Theory]
-    [InlineData(
-        1.5,
-        Skip = "Requires the admissible pruning bound, which lands together with the search-space reduction.")]
+    [InlineData(1.5)]
     [InlineData(10.0)]
-    public void RemainingCost_Should_NotExceedCompletionCost_When_OneOperationRemains(
-        double operationWeight)
+    public void PruneCost_Should_MatchCompletionCost_When_OneOperationRemains(double operationWeight)
     {
         // arrange
-        var options = new OperationPlannerOptions { OperationWeight = operationWeight };
-        var backlogCost = CreateBacklogCost(1);
+        var options = new OperationPlannerOptions { OperationWeight = operationWeight, UseExactPruneBound = true };
+        var pending = CreateNode(0, 0, 0, options) with { Backlog = CreateBacklog(1) };
         var completed = CreateNode(1, 1, 0, options);
 
         // act
-        var remainingCost = PlannerCostEstimator.EstimateRemainingCost(
-            options,
-            currentMaxDepth: 0,
-#if NET10_0_OR_GREATER
-            [],
-#else
-            ImmutableDictionary<int, int>.Empty,
-#endif
-            backlogCost);
+        var lowerBound = pending.BestCaseCost;
 
         // assert
-        Assert.True(
-            remainingCost <= completed.PathCost,
-            $"Remaining cost {remainingCost} exceeds completion cost {completed.PathCost}.");
+        Assert.Equal(completed.PathCost, lowerBound);
     }
 
     [Theory]
-    [InlineData(
-        1.5,
-        Skip = "Requires the admissible pruning bound, which lands together with the search-space reduction.")]
+    [InlineData(1.5)]
     [InlineData(10.0)]
     public void CreatePlan_Should_ChooseTwoRootFetches_When_GreedyCoverNeedsThree(
         double operationWeight)
@@ -203,7 +198,7 @@ public class OperationPlannerCostModelTests : FusionTestBase
                 f6: Int
             }
             """);
-        var options = new OperationPlannerOptions { OperationWeight = operationWeight };
+        var options = new OperationPlannerOptions { OperationWeight = operationWeight, UseExactPruneBound = operationWeight == 1.5 };
 
         // act
         var plan = PlanOperation(schema, "{ f1 f2 f3 f4 f5 f6 }", options);
@@ -470,15 +465,14 @@ public class OperationPlannerCostModelTests : FusionTestBase
             OperationStepCount = operationStepCount,
             MaxDepth = maxDepth,
             ExcessFanout = excessFanout,
-#if NET9_0_OR_GREATER
             ReservedRequirementIds = []
-#else
-            ReservedRequirementIds = FrozenSet<uint>.Empty
-#endif
         };
     }
 
     private BacklogCost CreateBacklogCost(params int[] projectedDepths)
+        => CreateBacklog(projectedDepths).Cost;
+
+    private Backlog CreateBacklog(params int[] projectedDepths)
     {
         var schema = CreateCompositeSchema();
         var operationDefinition = Utf8GraphQLParser
@@ -493,7 +487,7 @@ public class OperationPlannerCostModelTests : FusionTestBase
             schema.QueryType,
             SelectionPath.Root);
 
-        var backlogCost = BacklogCost.Empty;
+        var backlog = Backlog.Empty;
 
         foreach (var depth in projectedDepths)
         {
@@ -510,9 +504,9 @@ public class OperationPlannerCostModelTests : FusionTestBase
                 ParentDepth = depth - 1
             };
 
-            backlogCost = PlannerCostEstimator.AddWorkItemCost(backlogCost, workItem);
+            backlog = backlog.Push(workItem);
         }
 
-        return backlogCost;
+        return backlog;
     }
 }

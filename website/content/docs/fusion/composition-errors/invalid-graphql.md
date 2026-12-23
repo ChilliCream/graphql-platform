@@ -18,7 +18,7 @@ type Review { id: ID! }
 Composition reports:
 
 ```text
-Invalid GraphQL in source schema. Exception message: Expected a `Name`-token, but found a `Colon`-token..
+Invalid GraphQL in source schema. Exception message: Expected a 'Name'-token, but found a 'Colon'-token..
 ```
 
 # Fix
