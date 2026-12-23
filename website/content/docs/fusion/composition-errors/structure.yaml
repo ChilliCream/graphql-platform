@@ -4,6 +4,10 @@ items:
     title: Overview
   - path: authenticated-mismatch
     title: Authenticated Mismatch
+  - path: conflicting-apollo-federation-version
+    title: Conflicting Apollo Federation Version
+  - path: conflicting-source-schema-name
+    title: Conflicting Source Schema Name
   - path: context-name-invalid
     title: Context Name Invalid
   - path: context-on-interface-object
@@ -58,6 +62,14 @@ items:
     title: External Type Mismatch
   - path: external-unused
     title: External Unused
+  - path: federation-directive-not-supported
+    title: Federation Directive Not Supported
+  - path: federation-from-context-invalid
+    title: Federation from Context Invalid
+  - path: federation-v1-directive-not-supported
+    title: Federation V1 Directive Not Supported
+  - path: federation-v1-not-supported
+    title: Federation V1 Not Supported
   - path: field-argument-not-shared
     title: Field Argument Not Shared
   - path: field-argument-types-not-mergeable
@@ -88,10 +100,14 @@ items:
     title: Interface Object Key Missing
   - path: interface-object-no-interface
     title: Interface Object No Interface
+  - path: invalid-apollo-federation-support-settings
+    title: Invalid Apollo Federation Support Settings
   - path: invalid-cost-plan-cache-size-setting
     title: Invalid Cost Plan Cache Size Setting
   - path: invalid-default-list-size-setting
     title: Invalid Default List Size Setting
+  - path: invalid-enum-values-merge-behavior
+    title: Invalid Enum Values Merge Behavior
   - path: invalid-field-sharing
     title: Invalid Field Sharing
   - path: invalid-graphql
@@ -104,10 +120,14 @@ items:
     title: Invalid Max Type Cost Setting
   - path: invalid-merged-graphql
     title: Invalid Merged GraphQL
+  - path: invalid-node-resolution
+    title: Invalid Node Resolution
   - path: invalid-policy-directive-argument
     title: Invalid Policy Directive Argument
   - path: invalid-projected-field-sharing
     title: Invalid Projected Field Sharing
+  - path: invalid-shareable-field-runtime-type-routing
+    title: Invalid Shareable Field Runtime Type Routing
   - path: invalid-shareable-usage
     title: Invalid Shareable Usage
   - path: is-fields-has-context-path
@@ -204,6 +224,10 @@ items:
     title: Root Query Used
   - path: root-subscription-used
     title: Root Subscription Used
+  - path: source-schema-dev-url-missing
+    title: Source Schema Dev URL Missing
+  - path: source-schema-url-variable-unresolved
+    title: Source Schema URL Variable Unresolved
   - path: specified-by-url-mismatch
     title: Specified by URL Mismatch
   - path: type-kind-mismatch
