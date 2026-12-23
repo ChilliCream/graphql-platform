@@ -24,9 +24,9 @@ If you utilize SSE (Server-Sent Events) subscriptions, the SSE Subscription Endp
 The Subscription Protocol setting allows you to choose the protocol for handling subscriptions. Nitro supports the following options:
 
 - **Auto**: Nitro negotiates the protocol with the server automatically based on server capabilities.
-- **GraphQL Websocket**: Nitro uses the [graphql-ws](https://github.com/enisdenjo/graphql-ws) protocol for handling subscriptions.
+- **GraphQL WebSocket**: Nitro uses `graphql-transport-ws`, the modern protocol of the [graphql-ws](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md) library, for handling subscriptions.
 - **GraphQL SSE**: Nitro uses the [graphql-sse](https://github.com/enisdenjo/graphql-sse) protocol for handling subscriptions.
-- **Apollo Websocket**: Nitro uses the deprecated [subscriptions-transport-ws](https://github.com/apollographql/subscriptions-transport-ws) protocol from Apollo.
+- **Apollo WebSocket**: Nitro uses `graphql-ws`, the deprecated protocol of Apollo's [subscriptions-transport-ws](https://github.com/apollographql/subscriptions-transport-ws/blob/master/PROTOCOL.md) library, for handling subscriptions.
 
 # Use HTTP GET
 
