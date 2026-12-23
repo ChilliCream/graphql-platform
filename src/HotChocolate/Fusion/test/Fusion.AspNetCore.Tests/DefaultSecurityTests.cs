@@ -5,6 +5,7 @@ using HotChocolate.AspNetCore;
 using HotChocolate.Execution;
 using HotChocolate.Transport.Http;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -289,6 +290,56 @@ public sealed class DefaultSecurityTests : FusionTestBase
         // assert
         using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
         response.MatchSnapshot(postFix: environment);
+    }
+
+    [CulturedFact(["en-US"])]
+    public async Task Post_Should_ReturnSyntaxError_When_DocumentHasMoreNodesThanTheDefaultLimit()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "A",
+            """
+            type Query {
+              field(values: [Int!]): String
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("A", server1)],
+            configureServices: services => services.Configure<TestServerOptions>(
+                options => options.PreserveExecutionContext = true));
+
+        var values = string.Join(" ", Enumerable.Repeat("1", count: 50_000));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        using var result = await client.PostAsync(
+            $"{{ field(values: [{values}]) }}",
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Document contains more than 50,000 nodes. Parsing aborted.",
+                  "locations": [
+                    {
+                      "line": 1,
+                      "column": 100002
+                    }
+                  ],
+                  "extensions": {
+                    "code": "HC0011"
+                  }
+                }
+              ]
+            }
+            """);
     }
 
     [Fact]

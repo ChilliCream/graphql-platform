@@ -214,7 +214,7 @@ builder
 
 | Property           | Type   | Default        | Description                                                                                                                                   |
 | ------------------ | ------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MaxAllowedNodes`  | `int`  | `int.MaxValue` | Maximum number of syntax nodes allowed in a document. Prevents excessive memory and CPU usage during parsing.                                 |
+| `MaxAllowedNodes`  | `int`  | `50_000`       | Maximum number of syntax nodes allowed in a document. Prevents excessive memory and CPU usage during parsing.                                 |
 | `MaxAllowedTokens` | `int`  | `int.MaxValue` | Maximum number of tokens allowed in a document. Prevents excessive memory and CPU usage during lexing.                                        |
 | `MaxAllowedFields` | `int`  | `2048`         | Maximum number of fields allowed in a document. Provides a convenient way to limit query size since fields are an intuitive measure of scope. |
 | `IncludeLocations` | `bool` | `true`         | Preserves location information in syntax nodes so that errors can reference positions in the original source. Disabling reduces memory usage. |

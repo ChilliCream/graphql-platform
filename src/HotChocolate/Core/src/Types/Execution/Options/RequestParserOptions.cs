@@ -26,8 +26,9 @@ public sealed class RequestParserOptions
     /// </para>
     /// <para>To prevent this you can set a maximum number of nodes allowed within a document.</para>
     /// <para>This limitation affects the <see cref="Utf8GraphQLParser"/>.</para>
+    /// <para>Default: <c>50,000</c></para>
     /// </summary>
-    public int MaxAllowedNodes { get; set; } = int.MaxValue;
+    public int MaxAllowedNodes { get; set; } = 50_000;
 
     /// <summary>
     /// <para>

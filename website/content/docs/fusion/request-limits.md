@@ -32,7 +32,7 @@ builder
 | `MaxAllowedFields`         | 2048           | Maximum number of fields allowed in a query document. When you raise it, also raise [`MaxAllowedSelections`](#selection-count).                                                                   |
 | `MaxAllowedDirectives`     | 4 per location | Maximum number of directives allowed on a single location (field, operation, or fragment definition).                                                                                             |
 | `MaxAllowedRecursionDepth` | 200            | Maximum nesting depth the parser allows for selection sets, list values, object values, and type references. When you raise it, also raise [`MaxAllowedSelectionSetDepth`](#selection-set-depth). |
-| `MaxAllowedNodes`          | Unlimited      | Maximum number of AST nodes the parser produces from a document. Defaults to unlimited.                                                                                                           |
+| `MaxAllowedNodes`          | 50,000         | Maximum number of AST nodes the parser produces from a document.                                                                                                                                  |
 | `MaxAllowedTokens`         | Unlimited      | Maximum number of tokens the lexer processes. Defaults to unlimited.                                                                                                                              |
 
 # Validation Limits

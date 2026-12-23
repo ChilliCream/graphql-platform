@@ -73,6 +73,44 @@ public sealed class HttpPostMiddlewareTests(TestServerFactory serverFactory)
         result.MatchSnapshot();
     }
 
+    [CulturedFact(["en-US"])]
+    public async Task Post_Should_ReturnBadRequest_When_DocumentHasMoreNodesThanTheDefaultLimit()
+    {
+        // arrange
+        var server = CreateStarWarsServer();
+        server.PreserveExecutionContext = true;
+        var episodes = string.Join(" ", Enumerable.Repeat("JEDI", count: 50_000));
+
+        // act
+        var result = await server.PostAsync(
+            new ClientQueryRequest { Query = $"{{ heroes(episodes: [{episodes}]) {{ name }} }}" });
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "ContentType": "application/graphql-response+json; charset=utf-8",
+              "StatusCode": "BadRequest",
+              "Data": null,
+              "Errors": [
+                {
+                  "message": "Document contains more than 50,000 nodes. Parsing aborted.",
+                  "locations": [
+                    {
+                      "line": 1,
+                      "column": 249981
+                    }
+                  ],
+                  "extensions": {
+                    "code": "HC0011"
+                  }
+                }
+              ],
+              "Extensions": null
+            }
+            """);
+    }
+
     [Fact]
     public async Task MapGraphQLHttp_Simple_IsAlive_Test()
     {
