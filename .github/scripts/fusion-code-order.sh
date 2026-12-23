@@ -59,7 +59,7 @@ done
 WORK_DIR="$(mktemp -d)"
 RECORDER_PID=""
 
-# listeners: prints the ids of the processes that listen on the benchmark ports.
+# listeners: prints the IDs of the processes that listen on the benchmark ports.
 listeners() {
   local port
   for port in "${PORTS[@]}"; do

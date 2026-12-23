@@ -11,7 +11,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Paging;
 
-public class MongoDbOffsetPagingAggregateTests
+public sealed class MongoDbOffsetPagingAggregateTests
 {
     private readonly List<Foo> _foos =
     [
@@ -37,7 +37,8 @@ public class MongoDbOffsetPagingAggregateTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     items {
                         bar
@@ -48,7 +49,8 @@ public class MongoDbOffsetPagingAggregateTests
                     }
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -66,7 +68,8 @@ public class MongoDbOffsetPagingAggregateTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(take: 2) {
                     items {
                         bar
@@ -76,7 +79,8 @@ public class MongoDbOffsetPagingAggregateTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -94,7 +98,8 @@ public class MongoDbOffsetPagingAggregateTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(take: 2 skip: 2) {
                     items {
                         bar
@@ -104,7 +109,8 @@ public class MongoDbOffsetPagingAggregateTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -122,7 +128,8 @@ public class MongoDbOffsetPagingAggregateTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     items {
                         bar
@@ -132,7 +139,8 @@ public class MongoDbOffsetPagingAggregateTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -150,11 +158,13 @@ public class MongoDbOffsetPagingAggregateTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

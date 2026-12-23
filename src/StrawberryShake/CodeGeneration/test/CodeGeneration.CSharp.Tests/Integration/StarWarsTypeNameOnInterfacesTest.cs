@@ -4,7 +4,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsTypeNameOnInterfaces;
 
-public class StarWarsTypeNameOnInterfacesTest : ServerTestBase
+public sealed class StarWarsTypeNameOnInterfacesTest : ServerTestBase
 {
     public StarWarsTypeNameOnInterfacesTest(TestServerFactory serverFactory)
         : base(serverFactory)

@@ -1,6 +1,5 @@
 using HotChocolate.Execution.Processing;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Execution;
 
 internal static class OperationContextExtensions

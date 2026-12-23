@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class SortConventionExtensionsTests
+public sealed class SortConventionExtensionsTests
 {
     [Fact]
     public void Merge_Should_Merge_ArgumentName()

@@ -7,7 +7,6 @@ using HotChocolate.Types.Descriptors.Configurations;
 using static HotChocolate.Fetching.Utilities.ThrowHelper;
 using static HotChocolate.WellKnownMiddleware;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 public static class DataLoaderObjectFieldExtensions

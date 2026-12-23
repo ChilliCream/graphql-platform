@@ -69,7 +69,6 @@ namespace TestNamespace
                 descriptor,
                 typeof(global::TestNamespace.ProductQueries),
                 new global::HotChocolate.Types.QueryTypeAttribute());
-            configuration.ConfigurationsAreApplied = true;
 
             var naming = descriptor.Extend().Context.Naming;
 
@@ -128,8 +127,8 @@ namespace TestNamespace
     "Severity": "Error",
     "WarningLevel": 0,
     "Location": ": (9,5)-(9,14)",
-    "MessageFormat": "Use HotChocolate.Authorization.{0} instead",
-    "Message": "Use HotChocolate.Authorization.AuthorizeAttribute instead",
+    "MessageFormat": "Use 'HotChocolate.Authorization.{0}' instead",
+    "Message": "Use 'HotChocolate.Authorization.AuthorizeAttribute' instead",
     "Category": "TypeSystem",
     "CustomTags": []
   }

@@ -1,6 +1,6 @@
 namespace Mocha.Tests.Descriptions;
 
-public class DescriptionHelpersTests
+public sealed class DescriptionHelpersTests
 {
     [Fact]
     public void GetTypeName_Should_Return_Simple_Name_When_Non_Generic_Type()

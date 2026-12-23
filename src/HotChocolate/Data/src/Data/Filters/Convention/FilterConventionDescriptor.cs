@@ -168,6 +168,21 @@ public class FilterConventionDescriptor : IFilterConventionDescriptor
         return this;
     }
 
+    /// <inheritdoc />
+    public IFilterConventionDescriptor MaxAllowedListOperationDepth(
+        int? maxAllowedListOperationDepth)
+    {
+        if (maxAllowedListOperationDepth is < 1)
+        {
+            throw ThrowHelper.FilterConventionDescriptor_MaxAllowedListOperationDepth_LessThanOne(
+                maxAllowedListOperationDepth);
+        }
+
+        Configuration.MaxAllowedListOperationDepth = maxAllowedListOperationDepth;
+
+        return this;
+    }
+
     public IFilterConventionDescriptor AddProviderExtension<TExtension>()
         where TExtension : class, IFilterProviderExtension
     {

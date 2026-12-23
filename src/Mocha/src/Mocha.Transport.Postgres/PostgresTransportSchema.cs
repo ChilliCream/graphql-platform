@@ -36,20 +36,23 @@ public static class PostgresTransportSchema
         NpgsqlTransaction transaction;
         try
         {
-            transaction = await connection.BeginTransactionAsync(cancellationToken);
+            transaction = await connection
+                .BeginTransactionAsync(cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (InvalidOperationException exception)
         {
             throw ThrowHelper.MigrationTransactionNotSupported(exception);
         }
 
-        await using (transaction)
+        await using (transaction.ConfigureAwait(false))
         {
-            await using var command = connection.CreateCommand();
+            var command = connection.CreateCommand();
+            await using var commandDisposal = command.ConfigureAwait(false);
             command.Transaction = transaction;
             command.CommandText = sql;
-            await command.ExecuteNonQueryAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 

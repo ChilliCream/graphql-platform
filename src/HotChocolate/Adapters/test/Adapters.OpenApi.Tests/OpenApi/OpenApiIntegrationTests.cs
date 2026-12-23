@@ -5,7 +5,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class OpenApiIntegrationTests : OpenApiIntegrationTestBase
+public sealed class OpenApiIntegrationTests : OpenApiIntegrationTestBase
 {
     protected override void ConfigureStorage(
         IServiceCollection services,

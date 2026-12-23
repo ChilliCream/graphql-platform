@@ -10,7 +10,7 @@ namespace HotChocolate.Types.Composite;
 /// composite schema.
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--internal"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--internal"/>
 /// </para>
 /// <code>
 /// type User @internal {

@@ -10,7 +10,8 @@ namespace Mocha.Outbox;
 /// <remarks>
 /// Messages of kind Publish, Send, Reply, or Fault replace the pipeline terminal with a persist step of
 /// <see cref="IMessageOutbox"/> unless another terminal is already set. The remaining middleware still
-/// runs. All other message kinds pass through unchanged.
+/// runs. All other message kinds pass through unchanged. A dispatch that carries an
+/// <see cref="IMessageOutbox"/> feature is persisted in that outbox.
 /// </remarks>
 public sealed class DispatchOutboxMiddleware
 {
@@ -40,10 +41,23 @@ public sealed class DispatchOutboxMiddleware
     private static ValueTask PersistAsync(IDispatchContext context)
     {
         var envelope = context.Envelope ?? throw ThrowHelper.EnvelopeNotSet();
-        var outbox = context.Services.GetRequiredService<IMessageOutbox>();
+        var outbox = context.Features.Get<IMessageOutbox>()
+            ?? context.Services.GetRequiredService<IMessageOutbox>();
+
+        if (GetOrderingKey(context) is { } orderingKey)
+        {
+            envelope.Headers?.Set(MessageHeaders.OrderingKey, orderingKey);
+        }
 
         return outbox.PersistAsync(envelope, context.CancellationToken);
     }
+
+    private static string? GetOrderingKey(IDispatchContext context)
+        => context.Message is { } message
+            && context.MessageType is { } messageType
+            && messageType.Features.TryGet<OutboxOrderingKeyExtractor>(out var extractor)
+                ? extractor.Extract(message)
+                : null;
 
     /// <summary>
     /// Creates the middleware configuration that wires the outbox middleware into the dispatch pipeline.

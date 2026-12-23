@@ -7,7 +7,7 @@ using static HotChocolate.StarWars.Types.Subscriptions;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsOnReviewSubNoStore;
 
-public class StarWarsOnReviewSubNoStoreTest : ServerTestBase
+public sealed class StarWarsOnReviewSubNoStoreTest : ServerTestBase
 {
     public StarWarsOnReviewSubNoStoreTest(TestServerFactory serverFactory) : base(serverFactory)
     {

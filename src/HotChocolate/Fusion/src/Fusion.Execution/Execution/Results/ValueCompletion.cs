@@ -338,35 +338,27 @@ internal sealed class ValueCompletion
         IError error,
         CompactPath path)
     {
-        var operation = target.Operation;
-        var errorPath = path.ToPath(operation);
+        if (target.IsNullOrInvalidated)
+        {
+            return true;
+        }
 
+        var errorPath = path.ToPath(target.Operation);
+
+        // Every field of the failed fetch reports the error before any null
+        // propagation runs, since a propagation can null the target and leave
+        // the remaining fields nowhere to land.
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
-            // A prior field's error may have propagated a null up to this target
-            // (a non-null field on a nullable parent nulls the parent). Once the
-            // target is itself null or invalidated, the remaining field results
-            // have nowhere to land, so stop applying them.
-            if (target.IsNullOrInvalidated)
+            if (target.TryGetProperty(responseName, out var fieldResult)
+                && !fieldResult.IsInternal
+                && !fieldResult.IsExcluded)
             {
-                return true;
-            }
-
-            if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal)
-            {
-                continue;
-            }
-
-            var selection = fieldResult.AssertSelection();
-
-            if (!ApplyFieldError(fieldResult, selection, error, errorPath.Append(responseName)))
-            {
-                return false;
+                ForwardError(error, errorPath.Append(responseName));
             }
         }
 
-        return true;
+        return CompleteErrorResult(target, resultSelectionSet);
     }
 
     public bool BuildErrorResult(Path path, IError error)
@@ -402,6 +394,7 @@ internal sealed class ValueCompletion
 
             if (!target.TryGetProperty(responseName, out var fieldResult)
                 || fieldResult.IsInternal
+                || fieldResult.IsExcluded
                 || fieldResult.Selection is not { IsNonNull: true })
             {
                 continue;
@@ -646,9 +639,9 @@ internal sealed class ValueCompletion
     {
         var sourceValueKind = source.ValueKind;
 
-        if (sourceValueKind is JsonValueKind.Null && target.Type?.NamedType().IsSharedValueType() == true)
+        if (sourceValueKind is JsonValueKind.Null && IsSharedValueTypeWithoutLookup(target))
         {
-            if (errorTrie?.FindFirstError() is { } sharedError)
+            if (errorTrie?.FindFieldError() is { } sharedError)
             {
                 PocketErrors(target.Path, resultSelectionSet, sharedError);
             }
@@ -675,7 +668,7 @@ internal sealed class ValueCompletion
             return CompleteFailedLookup(errorTrie, target, objectContext, resultSelectionSet);
         }
 
-        var fallbackError = errorTrie?.FindFirstError() ??
+        var fallbackError = errorTrie?.FindFirstReportedError() ??
             ErrorBuilder.New()
                 .SetMessage("Unexpected Execution Error")
                 .Build();
@@ -692,6 +685,28 @@ internal sealed class ValueCompletion
         return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath);
     }
 
+    /// <summary>
+    /// Determines whether <paramref name="target"/> is a shared value type whose <c>null</c>
+    /// fetch result leaves the target to the other fetches. An object type that a lookup
+    /// resolves is completed like an entity instead.
+    /// </summary>
+    private bool IsSharedValueTypeWithoutLookup(CompositeResultElement target)
+    {
+        var type = target.Type?.NamedType();
+        if (type is null || !type.IsSharedValueType())
+        {
+            return false;
+        }
+
+        if (type.IsAbstractType()
+            && target.SelectionSet?.Type is FusionObjectTypeDefinition runtimeType)
+        {
+            type = runtimeType;
+        }
+
+        return type is not FusionObjectTypeDefinition || _schema.GetPossibleLookups(type).IsEmpty;
+    }
+
     private bool CompleteFailedLookup(
         ErrorTrie errorTrie,
         CompositeResultElement target,
@@ -706,7 +721,7 @@ internal sealed class ValueCompletion
             {
                 if (!TryGetFieldErrorTrie(responseName, out var fieldErrorTrie)
                     || !objectContext.TryGetVisibleProperty(responseName, out _, out var selection)
-                    || selection.Field.IsIntrospectionField)
+                    || !IsLookupField(resultSelectionSet, selection))
                 {
                     continue;
                 }
@@ -733,14 +748,14 @@ internal sealed class ValueCompletion
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             if (!objectContext.TryGetVisibleProperty(responseName, out var field, out var selection)
-                || selection.Field.IsIntrospectionField
+                || !IsLookupField(resultSelectionSet, selection)
                 || field.ValueKind is not JsonValueKind.Undefined
                 || (errorTrie.Count > 0 && TryGetFieldErrorTrie(responseName, out _)))
             {
                 continue;
             }
 
-            lookupError ??= errorTrie.FindFirstError();
+            lookupError ??= errorTrie.FindFirstReportedError();
             ForwardError(lookupError, path.Append(responseName));
             if (_errorHandlingMode is ErrorHandlingMode.Propagate && selection.IsNonNull)
             {
@@ -779,13 +794,19 @@ internal sealed class ValueCompletion
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal)
+                || fieldResult.IsInternal
+                || fieldResult.IsExcluded)
             {
                 continue;
             }
 
             var selection = fieldResult.AssertSelection();
             var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
+
+            if (!IsLookupField(resultSelectionSet, selection))
+            {
+                continue;
+            }
 
             if (!TryCompleteValue(
                     source,
@@ -812,6 +833,37 @@ internal sealed class ValueCompletion
         return ApplyPocketedErrors(target);
     }
 
+    private static bool IsLookupField(ResultSelectionSet selections, Selection selection)
+        => !selection.Field.IsIntrospectionField
+            && (selections.Fragments.IsEmpty
+                || selection.DeclaringSelectionSet.Type is not FusionObjectTypeDefinition runtimeType
+                || AppliesToType(selections, selection.ResponseName, runtimeType));
+
+    private static bool AppliesToType(
+        ResultSelectionSet selections,
+        string responseName,
+        FusionObjectTypeDefinition runtimeType)
+    {
+        foreach (var field in selections.Selections)
+        {
+            if (field.ResponseName == responseName)
+            {
+                return true;
+            }
+        }
+
+        foreach (var fragment in selections.Fragments)
+        {
+            if (fragment.TypeCondition?.IsPossibleType(runtimeType) != false
+                && AppliesToType(fragment.Body, responseName, runtimeType))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool TryInitializeTargetObject(CompositeResultElement target)
     {
         if (!TryGetSelectionContext(target, out var selection, out var type)
@@ -836,7 +888,7 @@ internal sealed class ValueCompletion
     {
         // Fast path: a direct-field target carries its own selection on the
         // preceding property row. Reading that selection once lets us derive
-        // the type from it, avoiding a second metadb read via the Type getter.
+        // the type from it, avoiding a second MetaDb read via the Type getter.
         selection = target.Selection;
 
         if (selection is not null)
@@ -1067,7 +1119,7 @@ internal sealed class ValueCompletion
         if (selection.IsNonNull)
         {
             IError error;
-            if (errorTrie?.FindFirstError() is { } errorFromPath)
+            if (errorTrie?.FindFieldError() is { } errorFromPath)
             {
                 var path = target.CompactPath.ToPath(target.Operation);
                 error = errorFromPath.WithPath(path);
@@ -1091,7 +1143,7 @@ internal sealed class ValueCompletion
 
         if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
         {
-            if (errorTrie?.FindFirstError() is { } error
+            if (errorTrie?.FindFieldError() is { } error
                 && resultSelectionSet is not null)
             {
                 PocketErrors(target.Path, resultSelectionSet, error);
@@ -1106,7 +1158,7 @@ internal sealed class ValueCompletion
         // down-stream null propagation.
         // So we try to get an error that is associated with this field
         // or with a path below it.
-        if (errorTrie?.FindFirstError() is { } nullErrorFromPath)
+        if (errorTrie?.FindFieldError() is { } nullErrorFromPath)
         {
             ForwardError(nullErrorFromPath, target.Path);
         }

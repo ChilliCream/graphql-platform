@@ -54,7 +54,8 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
     {
         try
         {
-            var result = await ReadFullBodyAsync(requestBody, cancellationToken);
+            var result = await ReadFullBodyAsync(requestBody, cancellationToken)
+                .ConfigureAwait(false);
 
             // After the loop, the final ReadAsync has not yet been advanced. The pipe
             // contract requires every successful ReadAsync to be followed by an AdvanceTo,
@@ -114,7 +115,8 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
 
         try
         {
-            var result = await ReadFullBodyAsync(requestBody, cancellationToken);
+            var result = await ReadFullBodyAsync(requestBody, cancellationToken)
+                .ConfigureAwait(false);
 
             // After the loop, the final ReadAsync has not yet been advanced. The pipe
             // contract requires every successful ReadAsync to be followed by an AdvanceTo,
@@ -168,7 +170,7 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
 
             try
             {
-                result = await requestBody.ReadAsync(cancellationToken);
+                result = await requestBody.ReadAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (BadHttpRequestException exception)
                 when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
@@ -227,7 +229,7 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
             // if we have no query or document ID, we cannot execute anything.
             if (string.IsNullOrWhiteSpace(query) && string.IsNullOrWhiteSpace(documentId))
             {
-                // so, if we do not find a top-level query or top-level id, we will try to parse
+                // so, if we do not find a top-level query or top-level ID, we will try to parse
                 // the extensions and look in the extensions for Apollo's active persisted
                 // query extensions.
                 if ((string?)parameters[ExtensionsKey] is { Length: > 0 } se)

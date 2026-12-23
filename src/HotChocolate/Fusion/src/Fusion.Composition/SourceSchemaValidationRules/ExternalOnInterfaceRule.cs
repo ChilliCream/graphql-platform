@@ -14,7 +14,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// nonsensical, as there is no actual field resolution in the interface itself to “borrow” from
 /// another schema. Such usage raises an <c>EXTERNAL_ON_INTERFACE</c> error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-on-Interface">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-on-Interface">
 /// Specification
 /// </seealso>
 internal sealed class ExternalOnInterfaceRule : IEventHandler<OutputFieldEvent>

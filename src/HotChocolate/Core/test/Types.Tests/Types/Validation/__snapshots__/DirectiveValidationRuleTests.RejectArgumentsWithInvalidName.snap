@@ -1,5 +1,5 @@
-﻿{
-  "message": "Argument names starting with `__` are reserved for the GraphQL specification.",
+{
+  "message": "Argument names starting with '__' are reserved for the GraphQL specification.",
   "extensions": {
     "argument": "__badArg",
     "specifiedBy": "https://spec.graphql.org/September2025/#sec-Type-System.Directives.Type-Validation"

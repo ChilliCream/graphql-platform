@@ -405,7 +405,7 @@ public static partial class TransactionNode
 
 - The gateway uses the nearest value above the field that provides the context. If several types on the path provide the same context, the one closest to the field wins.
 - The value the field is selected on does not provide the context for that field. A field reads only from values above it.
-- Every query path that reaches the field must pass through a value that provides the context. A path without one raises `UNSATISFIABLE_QUERY_PATH`.
+- Every query path that reaches the field must pass through a value that provides the context, unless another source schema can resolve the field without it. Otherwise composition raises `UNSATISFIABLE_QUERY_PATH`.
 - A context name starts with an ASCII letter and contains only ASCII letters and digits. Violations raise `CONTEXT_NAME_INVALID`.
 - The context must be provided by a type in the same source schema as the field that reads it. Otherwise composition raises `REQUIRE_CONTEXT_NOT_SET`. The fields that the path selects can be served by any source schema.
 - The source schema that declares the field needs a lookup for the field's parent type. Without one, composition raises `UNSATISFIABLE_QUERY_PATH`.

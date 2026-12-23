@@ -5,7 +5,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Topology)]
-public class BusDefaultsIntegrationTests
+public sealed class BusDefaultsIntegrationTests
 {
     private readonly RabbitMQFixture _fixture;
     private readonly ITestOutputHelper _output;

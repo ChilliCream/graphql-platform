@@ -15,7 +15,7 @@ using static HotChocolate.WellKnownContextData;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeTests : TypeTestBase
+public sealed class ObjectTypeTests : TypeTestBase
 {
     [Fact]
     public void ObjectType_DynamicName()
@@ -261,15 +261,19 @@ public class ObjectTypeTests : TypeTestBase
     }
 
     /// <summary>
+    /// <para>
     /// For the type detection the order of the resolver or type descriptor function should not matter.
-    ///
+    /// </para>
+    /// <para>
     /// descriptor.Field("test")
     ///   .Resolver{List{string}}(() => new List{string}())
     ///   .Type{ListType{StringType}}();
-    ///
+    /// </para>
+    /// <para>
     /// descriptor.Field("test")
     ///   .Type{ListType{StringType}}();
     ///   .Resolver{List{string}}(() => new List{string}())
+    /// </para>
     /// </summary>
     [Fact]
     public void ObjectTypeWithDynamicField_TypeDeclareOrderShouldNotMatter()
@@ -279,8 +283,8 @@ public class ObjectTypeTests : TypeTestBase
 
         // assert
         Assert.True(fooType.Fields.TryGetField("test", out var field));
-        Assert.IsType<ListType>(field.Type);
-        Assert.IsType<StringType>(((ListType)field.Type).ElementType);
+        var listType = Assert.IsType<ListType>(field.Type);
+        Assert.IsType<StringType>(listType.ElementType);
     }
 
     [Fact]
@@ -327,18 +331,20 @@ public class ObjectTypeTests : TypeTestBase
     public void TwoInterfacesProvideFieldAWithDifferentOutputType()
     {
         // arrange
-        const string source = @"
-                interface A {
-                    a: String
-                }
+        const string source =
+            """
+            interface A {
+                a: String
+            }
 
-                interface B {
-                    a: Int
-                }
+            interface B {
+                a: Int
+            }
 
-                type C implements A & B {
-                    a: String
-                }";
+            type C implements A & B {
+                a: String
+            }
+            """;
 
         // act
         try
@@ -361,18 +367,20 @@ public class ObjectTypeTests : TypeTestBase
     public void TwoInterfacesProvideFieldAWithDifferentArguments1()
     {
         // arrange
-        const string source = @"
-                interface A {
-                    a(a: String): String
-                }
+        const string source =
+            """
+            interface A {
+                a(a: String): String
+            }
 
-                interface B {
-                    a(b: String): String
-                }
+            interface B {
+                a(b: String): String
+            }
 
-                type C implements A & B {
-                    a(a: String): String
-                }";
+            type C implements A & B {
+                a(a: String): String
+            }
+            """;
 
         // act
         try
@@ -395,18 +403,20 @@ public class ObjectTypeTests : TypeTestBase
     public void TwoInterfacesProvideFieldAWithDifferentArguments2()
     {
         // arrange
-        const string source = @"
-                interface A {
-                    a(a: String): String
-                }
+        const string source =
+            """
+            interface A {
+                a(a: String): String
+            }
 
-                interface B {
-                    a(a: Int): String
-                }
+            interface B {
+                a(a: Int): String
+            }
 
-                type C implements A & B {
-                    a(a: String): String
-                }";
+            type C implements A & B {
+                a(a: String): String
+            }
+            """;
 
         // act
         try
@@ -429,18 +439,20 @@ public class ObjectTypeTests : TypeTestBase
     public void TwoInterfacesProvideFieldAWithDifferentArguments3()
     {
         // arrange
-        const string source = @"
-                interface A {
-                    a(a: String): String
-                }
+        const string source =
+            """
+            interface A {
+                a(a: String): String
+            }
 
-                interface B {
-                    a(a: String, b: String): String
-                }
+            interface B {
+                a(a: String, b: String): String
+            }
 
-                type C implements A & B {
-                    a(a: String): String
-                }";
+            type C implements A & B {
+                a(a: String): String
+            }
+            """;
 
         // act
         try
@@ -463,17 +475,18 @@ public class ObjectTypeTests : TypeTestBase
     public void SpecifyQueryTypeNameInSchemaFirst()
     {
         // arrange
-        const string source = @"
-                type A { field: String }
-                type B { field: String }
-                type C { field: String }
+        const string source =
+            """
+            type A { field: String }
+            type B { field: String }
+            type C { field: String }
 
-                schema {
-                  query: A
-                  mutation: B
-                  subscription: C
-                }
-            ";
+            schema {
+              query: A
+              mutation: B
+              subscription: C
+            }
+            """;
 
         // act
         var schema = SchemaBuilder.New()
@@ -490,10 +503,12 @@ public class ObjectTypeTests : TypeTestBase
     public void SpecifyQueryTypeNameInSchemaFirstWithOptions()
     {
         // arrange
-        const string source = @"
-                type A { field: String }
-                type B { field: String }
-                type C { field: String }";
+        const string source =
+            """
+            type A { field: String }
+            type B { field: String }
+            type C { field: String }
+            """;
 
         // act
         var schema = SchemaBuilder.New()
@@ -533,18 +548,20 @@ public class ObjectTypeTests : TypeTestBase
     public void ObjectFieldDoesNotMatchInterfaceDefinitionArgTypeInvalid()
     {
         // arrange
-        const string source = @"
-                interface A {
-                    a(a: String): String
-                }
+        const string source =
+            """
+            interface A {
+                a(a: String): String
+            }
 
-                interface B {
-                    a(a: String): String
-                }
+            interface B {
+                a(a: String): String
+            }
 
-                type C implements A & B {
-                    a(a: [String]): String
-                }";
+            type C implements A & B {
+                a(a: [String]): String
+            }
+            """;
 
         // act
         try
@@ -567,18 +584,20 @@ public class ObjectTypeTests : TypeTestBase
     public void ObjectFieldDoesNotMatchInterfaceDefinitionReturnTypeInvalid()
     {
         // arrange
-        const string source = @"
-                interface A {
-                    a(a: String): String
-                }
+        const string source =
+            """
+            interface A {
+                a(a: String): String
+            }
 
-                interface B {
-                    a(a: String): String
-                }
+            interface B {
+                a(a: String): String
+            }
 
-                type C implements A & B {
-                    a(a: String): Int
-                }";
+            type C implements A & B {
+                a(a: String): Int
+            }
+            """;
 
         // act
         try
@@ -601,23 +620,24 @@ public class ObjectTypeTests : TypeTestBase
     public void ObjectTypeImplementsAllFields()
     {
         // arrange
-        const string source = @"
-                interface A {
-                    a(a: String): String
-                }
+        const string source =
+            """
+            interface A {
+                a(a: String): String
+            }
 
-                interface B {
-                    a(a: String): String
-                }
+            interface B {
+                a(a: String): String
+            }
 
-                type C implements A & B {
-                    a(a: String): String
-                }
+            type C implements A & B {
+                a(a: String): String
+            }
 
-                schema {
-                  query: C
-                }
-            ";
+            schema {
+              query: C
+            }
+            """;
 
         // act
         var schema = SchemaBuilder.New()
@@ -634,23 +654,24 @@ public class ObjectTypeTests : TypeTestBase
     public void ObjectTypeImplementsAllFieldsWithWrappedTypes()
     {
         // arrange
-        const string source = @"
-                interface A {
-                    a(a: String!): String!
-                }
+        const string source =
+            """
+            interface A {
+                a(a: String!): String!
+            }
 
-                interface B {
-                    a(a: String!): String!
-                }
+            interface B {
+                a(a: String!): String!
+            }
 
-                type C implements A & B {
-                    a(a: String!): String!
-                }
+            type C implements A & B {
+                a(a: String!): String!
+            }
 
-                schema {
-                  query: C
-                }
-            ";
+            schema {
+              query: C
+            }
+            """;
 
         // act
         var schema = SchemaBuilder.New()
@@ -1203,9 +1224,8 @@ public class ObjectTypeTests : TypeTestBase
                 }));
 
         // assert
-        Assert.Collection(
-            fooType.Fields.Where(t => !t.IsIntrospectionField),
-            t => Assert.Equal("foo", t.Name));
+        var field = Assert.Single(fooType.Fields, candidate => !candidate.IsIntrospectionField);
+        Assert.Equal("foo", field.Name);
     }
 
     [Fact]
@@ -1956,7 +1976,7 @@ public class ObjectTypeTests : TypeTestBase
         await new ServiceCollection()
             .AddGraphQL()
             .ModifyOptions(
-                o => o.DefaultIsOfTypeCheck = (objectType, context, value) =>
+                o => o.DefaultIsOfTypeCheck = (_, _, _) =>
                 {
                     globalCheck = true;
                     return true;
@@ -2054,7 +2074,7 @@ public class ObjectTypeTests : TypeTestBase
                     foo(bar: String @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Query", "foo", x => 1)
+            .AddResolver("Query", "foo", _ => 1)
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // assert
@@ -2074,7 +2094,7 @@ public class ObjectTypeTests : TypeTestBase
                     foo(bar: String! @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Query", "foo", x => 1)
+            .AddResolver("Query", "foo", _ => 1)
             .BuildRequestExecutorAsync();
 
         // assert

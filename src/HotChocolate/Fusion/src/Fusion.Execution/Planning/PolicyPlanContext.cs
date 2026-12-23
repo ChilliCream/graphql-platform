@@ -1,7 +1,6 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using HotChocolate.Fusion.Policies;
-using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
@@ -15,7 +14,7 @@ internal sealed class PolicyPlanContext
     private const string VariableNamePrefix = "__fusion_policy_";
 
     private readonly IPolicyResolver _resolver;
-    private readonly HashSet<string> _reservedNames = new(StringComparer.Ordinal);
+    private readonly FrozenSet<string> _reservedVariableNames;
     private readonly Dictionary<(string DirectiveName, string? PolicyName), IPolicy> _policies = [];
     private readonly List<PolicyMarker> _incrementalMarkers = [];
     private PolicyMarker? _rootMarker;
@@ -24,19 +23,15 @@ internal sealed class PolicyPlanContext
     public PolicyPlanContext(
         IPolicyResolver resolver,
         FrozenSet<string> protectedFieldNames,
-        OperationDefinitionNode operationDefinition)
+        FrozenSet<string> reservedVariableNames)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(protectedFieldNames);
-        ArgumentNullException.ThrowIfNull(operationDefinition);
+        ArgumentNullException.ThrowIfNull(reservedVariableNames);
 
         _resolver = resolver;
         ProtectedFieldNames = protectedFieldNames;
-
-        foreach (var variableDefinition in operationDefinition.VariableDefinitions)
-        {
-            _reservedNames.Add(variableDefinition.Variable.Name.Value);
-        }
+        _reservedVariableNames = reservedVariableNames;
     }
 
     /// <summary>
@@ -64,7 +59,7 @@ internal sealed class PolicyPlanContext
         {
             name = VariableNamePrefix + ++_lastVariableId;
         }
-        while (_reservedNames.Contains(name));
+        while (_reservedVariableNames.Contains(name));
 
         return name;
     }

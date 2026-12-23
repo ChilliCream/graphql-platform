@@ -220,7 +220,7 @@ public sealed class KafkaEventStreamBrokerInternalsTests
         // longer be honored.
         var resumeState = new KafkaResumeState
         {
-            Offsets = new Dictionary<TopicPartition, long>(),
+            Offsets = [],
             MintedPartitionCounts = new Dictionary<string, int> { ["topic-a"] = 3 }
         };
         var assigned = new List<TopicPartition>
@@ -243,7 +243,7 @@ public sealed class KafkaEventStreamBrokerInternalsTests
         // The topic the cursor minted has no live partitions at all, meaning it was deleted.
         var resumeState = new KafkaResumeState
         {
-            Offsets = new Dictionary<TopicPartition, long>(),
+            Offsets = [],
             MintedPartitionCounts = new Dictionary<string, int> { ["topic-a"] = 2 }
         };
         var assigned = new List<TopicPartition>
@@ -266,7 +266,7 @@ public sealed class KafkaEventStreamBrokerInternalsTests
         // More live partitions than the cursor minted is a growth, which is honored, not rejected.
         var resumeState = new KafkaResumeState
         {
-            Offsets = new Dictionary<TopicPartition, long>(),
+            Offsets = [],
             MintedPartitionCounts = new Dictionary<string, int> { ["topic-a"] = 1 }
         };
         var assigned = new List<TopicPartition>

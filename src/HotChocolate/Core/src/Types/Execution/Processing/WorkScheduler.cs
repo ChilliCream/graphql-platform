@@ -158,11 +158,7 @@ internal sealed partial class WorkScheduler
     [Conditional("DEBUG")]
     private void AssertLockHeld()
     {
-#if NET9_0_OR_GREATER
         Debug.Assert(_sync.IsHeldByCurrentThread);
-#else
-        Debug.Assert(Monitor.IsEntered(_sync));
-#endif
     }
 
     private void RegisterBranchTaskUnsafe(int branchId)
@@ -217,9 +213,17 @@ internal sealed partial class WorkScheduler
 
         public async ValueTask WaitForCompletionAsync(CancellationToken cancellationToken)
         {
-            await using var registration = cancellationToken.Register(_signal.Set);
-            await _signal;
-            cancellationToken.ThrowIfCancellationRequested();
+            var registration = cancellationToken.Register(_signal.Set);
+
+            try
+            {
+                await _signal;
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            finally
+            {
+                await registration.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 }

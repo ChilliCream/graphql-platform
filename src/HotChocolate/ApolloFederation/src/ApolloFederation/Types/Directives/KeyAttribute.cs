@@ -13,15 +13,17 @@ namespace HotChocolate.ApolloFederation.Types;
 /// # federation v2 definition
 /// directive @key(fields: FieldSet!, resolvable: Boolean = true) repeatable on OBJECT | INTERFACE
 /// </code>
-///
+/// <para>
 /// The @key directive is used to indicate a combination of fields that can be used to uniquely
 /// identify and fetch an object or interface. The specified field set can represent single field (e.g. "id"),
 /// multiple fields (e.g. "id name") or nested selection sets (e.g. "id user { name }"). Multiple keys can
 /// be specified on a target type.
-///
+/// </para>
+/// <para>
 /// Keys can also be marked as non-resolvable which indicates to router that given entity should never be
 /// resolved within given subgraph. This allows your subgraph to still reference target entity without
 /// contributing any fields to it.
+/// </para>
 /// <example>
 /// type Foo @key(fields: "id") {
 ///   id: ID!

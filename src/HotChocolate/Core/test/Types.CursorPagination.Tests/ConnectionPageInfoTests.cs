@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Pagination;
 
-public class ConnectionPageInfoTests
+public sealed class ConnectionPageInfoTests
 {
     [InlineData(true, true, "a", "b")]
     [InlineData(true, false, "a", "b")]

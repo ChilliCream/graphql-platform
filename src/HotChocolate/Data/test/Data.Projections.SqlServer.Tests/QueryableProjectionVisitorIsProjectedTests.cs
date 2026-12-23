@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionVisitorIsProjectedTests
+public sealed class QueryableProjectionVisitorIsProjectedTests
 {
     private static readonly Foo[] s_fooEntities =
     [

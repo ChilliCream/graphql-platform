@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class OverrideDirectiveTests
+public sealed class OverrideDirectiveTests
 {
     [Fact]
     public async Task OverrideDirective_Annotation()

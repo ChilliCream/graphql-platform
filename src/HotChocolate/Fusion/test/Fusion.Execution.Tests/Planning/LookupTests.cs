@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Planning;
 
-public class LookupTests : FusionTestBase
+public sealed class LookupTests : FusionTestBase
 {
     [Fact]
     public void Nested_Lookup()

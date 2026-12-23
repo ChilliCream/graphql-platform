@@ -4,28 +4,15 @@ using HotChocolate.Adapters.OpenApi.Configuration;
 using HotChocolate.AspNetCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-#if !NET9_0_OR_GREATER
-using System.Diagnostics.CodeAnalysis;
-#endif
 
 namespace HotChocolate.Adapters.OpenApi;
 
-#if !NET9_0_OR_GREATER
-[RequiresDynamicCode(
-    "JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
-[RequiresUnreferencedCode(
-    "JSON serialization and deserialization might require types that cannot be statically analyzed. Use the overload that takes a JsonTypeInfo or JsonSerializerContext, or make sure all of the required types are preserved.")]
-#endif
 internal sealed class OpenApiManager : IDisposable
 {
     private readonly IOptionsMonitor<OpenApiSetup> _setupMonitor;
     private readonly IServiceProvider _applicationServices;
     private readonly ConcurrentDictionary<string, Lazy<OpenApiRegistration>> _registrations = new();
-#if NET9_0_OR_GREATER
     private readonly Lock _stopLock = new();
-#else
-    private readonly object _stopLock = new();
-#endif
     private readonly List<OpenApiDefinitionRegistry> _runningRegistries = [];
     private bool _disposed;
     private bool _stopped;
@@ -104,7 +91,7 @@ internal sealed class OpenApiManager : IDisposable
             setup.StorageFactory
             ?? throw new InvalidOperationException(
                 $"No {nameof(IOpenApiDefinitionStorage)} is registered for schema '{name}'. "
-                    + "Call `AddOpenApiDefinitionStorage(...)` when configuring the GraphQL server.");
+                    + "Call 'AddOpenApiDefinitionStorage(...)' when configuring the GraphQL server.");
 
         var storage = storageFactory(_applicationServices);
         var endpointDataSource = _applicationServices.GetRequiredService<IDynamicEndpointDataSource>();

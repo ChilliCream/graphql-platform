@@ -2,7 +2,7 @@ using System.Text;
 
 namespace GreenDonut.Data.Cursors.Serializers;
 
-public class EnumCursorKeySerializerTests
+public sealed class EnumCursorKeySerializerTests
 {
     private static readonly EnumCursorKeySerializer<int> s_serializer = new();
 

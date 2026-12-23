@@ -20,7 +20,7 @@ public class CharacterType : InterfaceType<ICharacter>
             .UsePaging<CharacterType>()
             .Resolve(async ctx =>
             {
-                await Task.Delay(250);
+                await Task.Delay(250).ConfigureAwait(false);
                 return ctx.Parent<ICharacter>().Friends;
             });
 

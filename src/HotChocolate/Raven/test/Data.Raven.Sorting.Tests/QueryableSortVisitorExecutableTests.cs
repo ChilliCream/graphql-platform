@@ -3,7 +3,7 @@ using HotChocolate.Execution;
 namespace HotChocolate.Data.Sorting;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableSortVisitorExecutableTests
+public sealed class QueryableSortVisitorExecutableTests
 {
     private static readonly Foo[] s_fooEntities = [new() { Bar = true }, new() { Bar = false }];
 

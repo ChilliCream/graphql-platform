@@ -64,7 +64,6 @@ namespace TestNamespace
                 descriptor,
                 typeof(global::TestNamespace.ProductQueries),
                 new global::HotChocolate.Authorization.AuthorizeAttribute());
-            configuration.ConfigurationsAreApplied = true;
 
             var naming = descriptor.Extend().Context.Naming;
 

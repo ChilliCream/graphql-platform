@@ -4,10 +4,10 @@ using Microsoft.Extensions.Logging;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Downloads the latest fusion archive of a Nitro api for a stage.
+/// Downloads the latest Fusion archive of a Nitro API for a stage.
 /// </summary>
 /// <remarks>
-/// Rejected credentials, unknown apis and missing configurations are terminal and are never
+/// Rejected credentials, unknown APIs and missing configurations are terminal and are never
 /// retried. Server errors and connection level errors are retried within the configured budget.
 /// </remarks>
 internal sealed class NitroFusionConfigurationDownloader
@@ -43,20 +43,20 @@ internal sealed class NitroFusionConfigurationDownloader
     }
 
     /// <summary>
-    /// Downloads the latest fusion archive of an api for a stage into
+    /// Downloads the latest Fusion archive of an API for a stage into
     /// <paramref name="destination"/>.
     /// </summary>
     /// <param name="connection">
     /// The connection to the Nitro API.
     /// </param>
     /// <param name="apiId">
-    /// The id of the api that carries the fusion configuration.
+    /// The ID of the API that carries the Fusion configuration.
     /// </param>
     /// <param name="stage">
-    /// The name of the stage whose fusion configuration is downloaded.
+    /// The name of the stage whose Fusion configuration is downloaded.
     /// </param>
     /// <param name="hasCachedSeed">
-    /// Whether a cached fusion configuration exists, which selects the retry budget.
+    /// Whether a cached Fusion configuration exists, which selects the retry budget.
     /// </param>
     /// <param name="destination">
     /// The stream that the archive is written to. It is truncated before every attempt, so it
@@ -96,7 +96,8 @@ internal sealed class NitroFusionConfigurationDownloader
         for (var attempt = 1; attempt <= attempts; attempt++)
         {
             var (status, statusCode, message) =
-                await SendAsync(requestUri, connection, destination, cancellationToken);
+                await SendAsync(requestUri, connection, destination, cancellationToken)
+                    .ConfigureAwait(false);
 
             result = new NitroDownloadResult(status, statusCode, attempt, message);
 
@@ -106,8 +107,8 @@ internal sealed class NitroFusionConfigurationDownloader
             }
 
             logger.LogWarning(
-                "Attempt {Attempt} of {Attempts} to download the fusion configuration for the "
-                + "api {ApiId} and the stage {Stage} from {RequestUri} failed. {Message}",
+                "Attempt {Attempt} of {Attempts} to download the Fusion configuration for the "
+                + "API {ApiId} and the stage {Stage} from {RequestUri} failed. {Message}",
                 attempt,
                 attempts,
                 apiId,
@@ -117,7 +118,9 @@ internal sealed class NitroFusionConfigurationDownloader
 
             if (attempt < attempts)
             {
-                await Task.Delay(_retryPolicy.Delay, _timeProvider, cancellationToken);
+                await Task
+                    .Delay(_retryPolicy.Delay, _timeProvider, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -135,10 +138,9 @@ internal sealed class NitroFusionConfigurationDownloader
 
         try
         {
-            using var response = await _httpClient.SendAsync(
-                request,
-                HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
+            using var response = await _httpClient
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
@@ -174,8 +176,10 @@ internal sealed class NitroFusionConfigurationDownloader
 
             Truncate(destination);
 
-            await response.Content.CopyToAsync(destination, cancellationToken);
-            await destination.FlushAsync(cancellationToken);
+            await response.Content
+                .CopyToAsync(destination, cancellationToken)
+                .ConfigureAwait(false);
+            await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
 
             return new AttemptResult(
                 NitroDownloadStatus.Success,

@@ -5,7 +5,7 @@ using RabbitMQ.Client;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Messaging)]
-public class ConcurrencyTests
+public sealed class ConcurrencyTests
 {
     private readonly RabbitMQFixture _fixture;
 
@@ -115,9 +115,10 @@ public class ConcurrencyTests
         Assert.True(await recorder.WaitAsync(timeout));
 
         // act
-        await using (await vhost.Faults.DenyDeclaresAsync())
+        // The dispatcher must still be able to provision topology when it reconnects.
+        await using (await vhost.Faults.RestrictAndCloseAsync(
+            "recovery-orders", configure: ".*", read: "^(?!recovery-orders$).*"))
         {
-            await vhost.Faults.CloseConsumerConnectionAsync("recovery-orders");
             await vhost.Broker.WaitForNoConsumerAsync("recovery-orders");
             for (var i = 0; i < messageCount; i++)
             {
