@@ -78,9 +78,23 @@ internal sealed class EntityIdRewriter : SyntaxRewriter<EntityIdRewriter.Context
 
         if (context.Nodes.Peek() is FieldNode or OperationDefinitionNode)
         {
+            var type = context.Types.Peek();
+            var possibleTypes = context.Schema.GetPossibleTypes(type);
+            if (type is IInterfaceTypeDefinition interfaceType
+                && GetSharedKey(interfaceType, possibleTypes) is { } key)
+            {
+                if (current.Selections.OfType<FieldNode>().Any(
+                    f => IsSimpleField(f) && f.Name.Value == key.Name.Value))
+                {
+                    return current;
+                }
+
+                return current.WithSelections([.. current.Selections, key]);
+            }
+
             var selections = current.Selections.ToList();
 
-            foreach (var objectType in context.Schema.GetPossibleTypes(context.Types.Peek()))
+            foreach (var objectType in possibleTypes)
             {
                 if (objectType.IsEntity())
                 {
@@ -105,6 +119,45 @@ internal sealed class EntityIdRewriter : SyntaxRewriter<EntityIdRewriter.Context
 
         return current;
     }
+
+    private static FieldNode? GetSharedKey(
+        IInterfaceTypeDefinition interfaceType,
+        IEnumerable<IObjectTypeDefinition> possibleTypes)
+    {
+        FieldNode? key = null;
+        IOutputFieldDefinition? interfaceField = null;
+        foreach (var type in possibleTypes)
+        {
+            if (!type.IsEntity()
+                || type.GetEntityDefinition().Selections is not [FieldNode field]
+                || !IsSimpleField(field)
+                || (key is not null && field.Name.Value != key.Name.Value))
+            {
+                return null;
+            }
+
+            if (interfaceField is null
+                && (!interfaceType.Fields.TryGetField(field.Name.Value, out interfaceField)
+                    || interfaceField.Arguments.Count != 0
+                    || !interfaceField.Type.NamedType().IsLeafType()))
+            {
+                return null;
+            }
+
+            if (!type.Fields.TryGetField(field.Name.Value, out var concreteField)
+                || !concreteField.Type.Equals(interfaceField.Type, TypeComparison.Structural))
+            {
+                return null;
+            }
+
+            key = field;
+        }
+
+        return key;
+    }
+
+    private static bool IsSimpleField(FieldNode field)
+        => field is { Alias: null, Arguments.Count: 0, Directives.Count: 0, SelectionSet: null };
 
     public static DocumentNode Rewrite(DocumentNode document, ISchemaDefinition schema)
     {

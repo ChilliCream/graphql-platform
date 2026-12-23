@@ -551,12 +551,7 @@ namespace Foo.Bar
     ///   hero(episode: NEW_HOPE) {
     ///     __typename
     ///     ...Hero
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 
@@ -569,12 +564,7 @@ namespace Foo.Bar
     ///     nodes {
     ///       __typename
     ///       name
-    ///       ... on Droid {
-    ///         id
-    ///       }
-    ///       ... on Human {
-    ///         id
-    ///       }
+    ///       id
     ///     }
     ///   }
     /// }
@@ -597,8 +587,8 @@ namespace Foo.Bar
 
         public static GetHeroQueryDocument Instance { get; } = new GetHeroQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename ...Hero ... on Droid { id } ... on Human { id } } } fragment Hero on Character { name ...Human ...Droid friends { __typename nodes { __typename name ... on Droid { id } ... on Human { id } } } } fragment Human on Human { homePlanet } fragment Droid on Droid { primaryFunction }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "762edd0f61d0ce53f2af84137b3f9f6d7c07bc61");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename ...Hero id } } fragment Hero on Character { name ...Human ...Droid friends { __typename nodes { __typename name id } } } fragment Human on Human { homePlanet } fragment Droid on Droid { primaryFunction }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "d7835af41413ac6de7397c4ddbb717aef35d5983");
 
         public override global::System.String ToString()
         {
@@ -614,12 +604,7 @@ namespace Foo.Bar
     ///   hero(episode: NEW_HOPE) {
     ///     __typename
     ///     ...Hero
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 
@@ -632,12 +617,7 @@ namespace Foo.Bar
     ///     nodes {
     ///       __typename
     ///       name
-    ///       ... on Droid {
-    ///         id
-    ///       }
-    ///       ... on Human {
-    ///         id
-    ///       }
+    ///       id
     ///     }
     ///   }
     /// }
@@ -725,12 +705,7 @@ namespace Foo.Bar
     ///   hero(episode: NEW_HOPE) {
     ///     __typename
     ///     ...Hero
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 
@@ -743,12 +718,7 @@ namespace Foo.Bar
     ///     nodes {
     ///       __typename
     ///       name
-    ///       ... on Droid {
-    ///         id
-    ///       }
-    ///       ... on Human {
-    ///         id
-    ///       }
+    ///       id
     ///     }
     ///   }
     /// }
