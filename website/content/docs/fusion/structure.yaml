@@ -22,6 +22,8 @@ items:
     title: Schema Exposure and Evolution
   - path: composition
     title: Composition
+  - path: composition-errors
+    title: Composition Errors
   - path: authentication-and-authorization
     title: Authentication and Authorization
   - path: request-limits
