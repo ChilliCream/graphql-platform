@@ -9,7 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Utilities.Introspection;
 
-public class IntrospectionClientTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class IntrospectionClientTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task InspectServer()
@@ -205,7 +206,8 @@ public class IntrospectionClientTests(TestServerFactory serverFactory) : ServerT
         public string? Field { get; set; }
     }
 
-    private class CustomHttpClientHandler(HttpStatusCode? httpStatusCode = null) : HttpClientHandler
+    private sealed class CustomHttpClientHandler(HttpStatusCode? httpStatusCode = null)
+        : HttpClientHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,

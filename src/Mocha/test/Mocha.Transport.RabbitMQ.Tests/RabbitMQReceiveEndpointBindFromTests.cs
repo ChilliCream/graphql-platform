@@ -8,7 +8,7 @@ namespace Mocha.Transport.RabbitMQ.Tests;
 /// Verifies that BindFrom intents declared at queue level and per-type level are materialized
 /// into topology entities with declared origin during OnDiscoverTopology.
 /// </summary>
-public class RabbitMQReceiveEndpointBindFromTests
+public sealed class RabbitMQReceiveEndpointBindFromTests
 {
     [Fact]
     public void OnDiscoverTopology_Should_AddDeclaredBinding_When_QueueBindFromDeclared()

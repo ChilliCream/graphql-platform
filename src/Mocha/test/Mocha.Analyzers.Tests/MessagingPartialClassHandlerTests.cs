@@ -2,7 +2,7 @@ using Microsoft.CodeAnalysis;
 
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingPartialClassHandlerTests
+public sealed class MessagingPartialClassHandlerTests
 {
     private static readonly string[] s_partialHandlerRestatesInterfaceSources =
     [

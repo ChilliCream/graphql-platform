@@ -30,8 +30,10 @@ internal sealed class GraphQLOverWebSocketProtocolHandler : IProtocolHandler
             context.Socket,
             cancellationToken);
         using var subscription = context.Messages.Subscribe(observer);
-        await context.Socket.SendConnectionInitMessage(payload, cancellationToken);
-        await observer.Accepted;
+        await context.Socket
+            .SendConnectionInitMessage(payload, cancellationToken)
+            .ConfigureAwait(false);
+        await observer.Accepted.ConfigureAwait(false);
     }
 
     public async ValueTask<SocketResult> ExecuteAsync(
@@ -46,7 +48,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler : IProtocolHandler
 
         try
         {
-            await context.Socket.SendSubscribeMessageAsync(id, request, cancellationToken);
+            await context.Socket
+                .SendSubscribeMessageAsync(id, request, cancellationToken)
+                .ConfigureAwait(false);
 
             // if the user cancels this stream, we send the server a complete request so that we
             // no longer receive new result messages, and we complete the local observer so that a
@@ -83,7 +87,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler : IProtocolHandler
 
         try
         {
-            await context.Socket.SendSubscribeMessageAsync(id, request, cancellationToken);
+            await context.Socket
+                .SendSubscribeMessageAsync(id, request, cancellationToken)
+                .ConfigureAwait(false);
 
             // if the user cancels this stream, we send the server a complete request so that we
             // no longer receive new result messages, and we complete the local observer so that a
@@ -162,7 +168,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler : IProtocolHandler
             // immediately, then close the socket. Channel completion is idempotent, so a
             // later close-triggered SocketClosedException is a harmless no-op.
             context.Messages.OnError(new SocketClosedException(reason, InvalidMessage));
-            await context.Socket.CloseAsync(InvalidMessage, reason, cancellationToken);
+            await context.Socket
+                .CloseAsync(InvalidMessage, reason, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
@@ -244,7 +252,7 @@ internal sealed class GraphQLOverWebSocketProtocolHandler : IProtocolHandler
         {
             if (socket.IsOpen())
             {
-                await socket.SendCompleteMessageAsync(id, cts.Token);
+                await socket.SendCompleteMessageAsync(id, cts.Token).ConfigureAwait(false);
             }
         }
         catch

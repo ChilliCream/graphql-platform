@@ -43,7 +43,14 @@ internal static class RemoveFederationInfrastructure
     /// <param name="schema">
     /// The mutable schema definition to transform in place.
     /// </param>
-    public static void Apply(MutableSchemaDefinition schema)
+    /// <param name="contextVocabulary">
+    /// The names of the <c>@context</c> and <c>@fromContext</c> directives and of the
+    /// <c>ContextFieldValue</c> scalar, as returned by
+    /// <see cref="TransformFromContextToRequire.ResolveVocabulary"/>.
+    /// </param>
+    public static void Apply(
+        MutableSchemaDefinition schema,
+        FederationVocabulary contextVocabulary)
     {
         // Remove federation directive definitions.
         foreach (var name in s_federationDirectiveNames)
@@ -90,6 +97,9 @@ internal static class RemoveFederationInfrastructure
                 schema.Types.Remove(name);
             }
         }
+
+        // Remove the renamed and namespaced definitions of the context directives and scalar.
+        contextVocabulary.RemoveDefinitions(schema);
 
         // Remove the _Service type and _Entity union when no longer referenced.
         if (!referencedTypeNames.Contains(FederationTypeNames.Service))

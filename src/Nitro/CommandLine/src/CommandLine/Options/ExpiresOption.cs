@@ -1,6 +1,6 @@
 namespace ChilliCream.Nitro.CommandLine;
 
-internal class ExpiresOption : Option<int>
+internal sealed class ExpiresOption : Option<int>
 {
     public ExpiresOption() : base("--expires")
     {

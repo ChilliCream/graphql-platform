@@ -4,7 +4,7 @@ using Mocha.Outbox;
 
 namespace Mocha.Tests.Outbox;
 
-public class DispatchOutboxMiddlewareTests
+public sealed class DispatchOutboxMiddlewareTests
 {
     [Fact]
     public async Task InvokeAsync_Should_CallNextWithoutTarget_When_MessageKindIsNotStorable()

@@ -23,7 +23,7 @@ internal sealed class PostgresParsingMiddleware
 
         context.SetEnvelope(envelope);
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     private static readonly PostgresParsingMiddleware s_instance = new();

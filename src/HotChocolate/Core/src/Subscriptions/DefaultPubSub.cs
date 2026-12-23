@@ -63,7 +63,7 @@ public abstract class DefaultPubSub : ITopicEventReceiver, ITopicEventSender, ID
 
             if (attempt > 1)
             {
-                await Task.Delay(5 * attempt, cancellationToken);
+                await Task.Delay(5 * attempt, cancellationToken).ConfigureAwait(false);
             }
 
             _diagnosticEvents.TrySubscribe(formattedTopic, attempt);

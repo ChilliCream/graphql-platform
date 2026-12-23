@@ -52,7 +52,7 @@ internal sealed class RavenPagingContainer<TEntity>(IAsyncDocumentQuery<TEntity>
                 if (originalTotalCount is not null)
                 {
                     totalCountCompletionSource = null;
-                    await originalTotalCount.Execute();
+                    await originalTotalCount.Execute().ConfigureAwait(false);
                 }
             }
 
@@ -104,7 +104,7 @@ internal sealed class RavenPagingContainer<TEntity>(IAsyncDocumentQuery<TEntity>
 
     public async ValueTask<List<TEntity>> ToListAsync(CancellationToken cancellationToken)
     {
-        return await _query.ToListAsync(cancellationToken);
+        return await _query.ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public RavenPagingContainer<TEntity> Skip(int skip)
@@ -121,11 +121,7 @@ internal sealed class RavenPagingContainer<TEntity>(IAsyncDocumentQuery<TEntity>
 
     private sealed class TaskHolder
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _lock = new();
-#else
-        private readonly object _lock = new();
-#endif
         private Task<int>? _task;
         private readonly Func<Task<int>> _factory;
 

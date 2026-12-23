@@ -63,7 +63,7 @@ public sealed class TypeModuleSyntaxGenerator : ISyntaxGenerator
             generator.WriteAddSourceSchemaDefaults();
         }
 
-        foreach (var syntaxInfo in syntaxInfos.OrderBy(s => s.OrderByKey))
+        foreach (var syntaxInfo in syntaxInfos.OrderBy(s => s.OrderByKey, StringComparer.Ordinal))
         {
             if (syntaxInfo.Diagnostics.Length > 0)
             {
@@ -238,7 +238,7 @@ public sealed class TypeModuleSyntaxGenerator : ISyntaxGenerator
 
         if (groups is not null)
         {
-            foreach (var (interfaceName, className) in groups.OrderBy(t => t.ClassName))
+            foreach (var (interfaceName, className) in groups.OrderBy(t => t.ClassName, StringComparer.Ordinal))
             {
                 generator.WriteRegisterDataLoaderGroup(className, interfaceName);
             }

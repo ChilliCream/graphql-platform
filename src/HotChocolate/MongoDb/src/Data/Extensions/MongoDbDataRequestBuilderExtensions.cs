@@ -72,7 +72,7 @@ public static class MongoDbDataRequestBuilderExtensions
     /// The <see cref="IRequestExecutorBuilder"/>.
     /// </param>
     /// <param name="compressGlobalIds">
-    /// Compresses the global ids.
+    /// Compresses the global IDs.
     /// </param>
     /// <returns>
     /// Returns the <see cref="IRequestExecutorBuilder"/>.

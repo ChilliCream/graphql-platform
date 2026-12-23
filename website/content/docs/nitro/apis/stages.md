@@ -15,7 +15,7 @@ Stages in your development workflow can be arranged sequentially to represent pr
 
 ## Managing Stages
 
-If you do not have stages yet, you can go the the `Stages` tab and click on `Use Default Setup`. This will add a stage `Development` and a stage `Production` to your service.
+If you do not have stages yet, you can go to the `Stages` tab and click on `Use Default Setup`. This will add a stage `Development` and a stage `Production` to your service.
 
 ![Screenshot of the Stages overview](../../../../public/images/nitro-docs/apis/stages-1.webp)
 You can always edit these stages or add new ones by clicking the `Edit Stages` button.

@@ -1,6 +1,6 @@
 namespace Mocha.Mediator.Benchmarks.Messaging;
 
-// SwitchMediator partial classsource generator populates the dispatch logic
+// SwitchMediator partial class: the source generator populates the dispatch logic
 [global::Mediator.Switch.SwitchMediator]
 public partial class BenchmarkSwitchMediator;
 

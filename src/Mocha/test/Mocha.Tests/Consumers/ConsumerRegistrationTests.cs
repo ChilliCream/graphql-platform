@@ -330,8 +330,8 @@ public sealed class ConsumerRegistrationTests
         // assert
         var consumer = runtime.Consumers.First(c => c.Name == nameof(OrderCreatedHandler));
         var routes = runtime.Router.GetInboundByConsumer(consumer);
-        Assert.Single(routes);
-        Assert.Equal(typeof(OrderCreated), routes.First().MessageType!.RuntimeType);
+        var route = Assert.Single(routes);
+        Assert.Equal(typeof(OrderCreated), route.MessageType!.RuntimeType);
     }
 
     [Fact]

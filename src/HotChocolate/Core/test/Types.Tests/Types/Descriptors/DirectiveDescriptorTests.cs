@@ -2,7 +2,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class DirectiveDescriptorTests
+public sealed class DirectiveDescriptorTests
     : DescriptorTestBase
 {
     [Fact]
@@ -128,8 +128,8 @@ public class DirectiveDescriptorTests
         // assert
         var description =
             descriptor.CreateConfiguration();
-        Assert.Collection(description.Arguments,
-            t => Assert.Equal("fieldA", t.Name));
+        var argument = Assert.Single(description.Arguments);
+        Assert.Equal("fieldA", argument.Name);
     }
 
     [Fact]
@@ -185,8 +185,8 @@ public class DirectiveDescriptorTests
         // assert
         var description =
             descriptor.CreateConfiguration();
-        Assert.Collection(description.Arguments,
-            t => Assert.Equal("fieldB", t.Name));
+        var argument = Assert.Single(description.Arguments);
+        Assert.Equal("fieldB", argument.Name);
     }
 
     [Fact]

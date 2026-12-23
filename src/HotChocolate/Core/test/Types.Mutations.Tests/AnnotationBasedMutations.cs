@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public partial class AnnotationBasedMutations
+public sealed partial class AnnotationBasedMutations
 {
     [Fact]
     public async Task SimpleMutation_Inferred()
@@ -1463,7 +1463,7 @@ public partial class AnnotationBasedMutations
             (SchemaException?)(await Assert.ThrowsAsync<SchemaException>(Act)).Errors[0].Exception;
 
         Assert.Equal(
-            "Adding an error type `CustomException` to field `doSomething` failed as query or "
+            "Adding an error type 'CustomException' to field 'doSomething' failed as query or "
             + "mutation conventions were not enabled.",
             exception?.Errors[0].Message);
     }
@@ -1572,7 +1572,7 @@ public partial class AnnotationBasedMutations
         public string MyResult2 { get; set; } = null!;
     }
 
-    internal class SimpleMutation_ErrorViaTypeInterceptor : TypeInterceptor
+    internal sealed class SimpleMutation_ErrorViaTypeInterceptor : TypeInterceptor
     {
         public override void OnBeforeCompleteType(
             ITypeCompletionContext completionContext,

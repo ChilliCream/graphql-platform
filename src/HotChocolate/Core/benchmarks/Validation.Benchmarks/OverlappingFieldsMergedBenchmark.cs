@@ -165,7 +165,7 @@ public class OverlappingFieldsMergedBenchmark
     }
 }
 
-internal class BenchCharacterType : InterfaceType
+internal sealed class BenchCharacterType : InterfaceType
 {
     protected override void Configure(IInterfaceTypeDescriptor descriptor)
     {
@@ -175,7 +175,7 @@ internal class BenchCharacterType : InterfaceType
     }
 }
 
-internal class BenchHumanType : ObjectType
+internal sealed class BenchHumanType : ObjectType
 {
     protected override void Configure(IObjectTypeDescriptor descriptor)
     {
@@ -188,7 +188,7 @@ internal class BenchHumanType : ObjectType
     }
 }
 
-internal class BenchDroidType : ObjectType
+internal sealed class BenchDroidType : ObjectType
 {
     protected override void Configure(IObjectTypeDescriptor descriptor)
     {
@@ -200,7 +200,7 @@ internal class BenchDroidType : ObjectType
     }
 }
 
-internal class BenchSearchResultType : UnionType
+internal sealed class BenchSearchResultType : UnionType
 {
     protected override void Configure(IUnionTypeDescriptor descriptor)
     {
@@ -210,7 +210,7 @@ internal class BenchSearchResultType : UnionType
     }
 }
 
-internal class BenchQueryType : ObjectType
+internal sealed class BenchQueryType : ObjectType
 {
     protected override void Configure(IObjectTypeDescriptor descriptor)
     {

@@ -129,7 +129,7 @@ internal static class ErrorHelper
             .SetType(type)
             .SetField(field)
             .SetImplementedField(implementedField)
-            .SetSpecifiedBy(type.Kind, isDraft: true)
+            .SetSpecifiedBy(type.Kind)
             .Build();
 
     public static ISchemaError FieldNotImplemented(
@@ -205,9 +205,9 @@ internal static class ErrorHelper
                 ErrorHelper_OneOfInputObjectMustHaveNullableFieldsWithoutDefaults,
                 type.Name,
                 fieldNames.Length is 1 ? string.Empty : "s",
-                string.Join(", ", fieldNames))
+                string.Join(", ", fieldNames.Select(n => $"'{n}'")))
             .SetType(type)
-            .SetSpecifiedBy(type.Kind, rfc: 825)
+            .SetSpecifiedBy(type.Kind)
             .Build();
 
     public static ISchemaError InputObjectMustNotHaveUnbreakableCycle(
@@ -233,7 +233,7 @@ internal static class ErrorHelper
             .SetType(type)
             .SetField(field)
             .SetArgument(argument)
-            .SetSpecifiedBy(type.Kind, rfc: 805)
+            .SetSpecifiedBy(type.Kind)
             .Build();
 
     public static ISchemaError RequiredArgumentCannotBeDeprecated(
@@ -245,7 +245,7 @@ internal static class ErrorHelper
                 argument.Coordinate.ToString())
             .SetDirective(directive)
             .SetArgument(argument)
-            .SetSpecifiedBy(TypeKind.Directive, rfc: 805)
+            .SetSpecifiedBy(TypeKind.Directive)
             .Build();
 
     public static ISchemaError RequiredFieldCannotBeDeprecated(
@@ -257,7 +257,7 @@ internal static class ErrorHelper
                 field.Coordinate.ToString())
             .SetType(type)
             .SetField(field)
-            .SetSpecifiedBy(TypeKind.InputObject, rfc: 805)
+            .SetSpecifiedBy(TypeKind.InputObject)
             .Build();
 
     public static ISchemaError InvalidObjectDeprecation(
@@ -671,7 +671,7 @@ internal static class ErrorHelper
             .SetMessage(
                 ErrorHelper_DuplicateDataMiddlewareDetected_Message,
                 field.ToString(),
-                string.Join(", ", duplicateMiddleware))
+                string.Join(", ", duplicateMiddleware.Select(m => $"'{m}'")))
             .SetCode(ErrorCodes.Schema.MiddlewareOrderInvalid)
             .SetTypeSystemObject(type)
             .SetExtension(nameof(field), field)
@@ -783,7 +783,7 @@ internal static class ErrorHelper
                 ErrorHelper_DuplicateFieldName_Message,
                 field,
                 s,
-                string.Join(", ", duplicateFieldNames),
+                string.Join(", ", duplicateFieldNames.Select(n => $"'{n}'")),
                 @is,
                 coordinate.ToString())
             .SetCode(ErrorCodes.Schema.DuplicateFieldNames)

@@ -477,7 +477,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
                     batch.ForwardedVariables,
                     batch.Requirements),
             _ => throw new InvalidOperationException(
-                $"Unknown operation definition type: {operation.GetType().Name}")
+                $"Unknown operation definition type: '{operation.GetType().Name}'")
         };
 
     /// <summary>

@@ -7,7 +7,7 @@ using Npgsql;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class ReconnectionResilienceTests
+public sealed class ReconnectionResilienceTests
 {
     private readonly PostgresFixture _fixture;
 
@@ -286,8 +286,8 @@ public class ReconnectionResilienceTests
             "test-queue",
             newConsumerId,
             CancellationToken.None);
-        Assert.Single(afterBatch.Messages);
-        Assert.Equal(new byte[] { 42 }, afterBatch.Messages[0].Body.ToArray());
+        var message = Assert.Single(afterBatch.Messages);
+        Assert.Equal(new byte[] { 42 }, message.Body.ToArray());
 
         await connectionManager.DisposeAsync();
     }

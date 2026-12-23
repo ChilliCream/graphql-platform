@@ -4,14 +4,14 @@ using StrawberryShake.CodeGeneration.Extensions;
 
 namespace StrawberryShake.CodeGeneration.Utilities;
 
-public class SchemaHelperTests
+public sealed class SchemaHelperTests
 {
     [Fact]
     public void LoadGitHubSchema()
     {
         // arrange
         var schemaSdl = FileResource.Open("GitHub.graphql");
-        const string extensionsSdl = @"extend schema @key(fields: ""id"")";
+        const string extensionsSdl = """extend schema @key(fields: "id")""";
 
         // act
         var schema =

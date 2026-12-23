@@ -4,7 +4,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsNoStore;
 
-public class StarWarsGetFriendsNoStoreTest : ServerTestBase
+public sealed class StarWarsGetFriendsNoStoreTest : ServerTestBase
 {
     public StarWarsGetFriendsNoStoreTest(TestServerFactory serverFactory)
         : base(serverFactory)

@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut;
 
 /// <summary>
@@ -43,7 +42,7 @@ public static class DataLoaderExtensions
 
         if (value is null)
         {
-            throw new KeyNotFoundException($"The key {key} could not be resolved.");
+            throw new KeyNotFoundException($"The key '{key}' could not be resolved.");
         }
 
         return value;
@@ -105,7 +104,9 @@ public static class DataLoaderExtensions
                     buffer.Append(", ");
                 }
 
+                buffer.Append('\'');
                 buffer.Append(key);
+                buffer.Append('\'');
                 first = false;
             }
 
@@ -114,14 +115,14 @@ public static class DataLoaderExtensions
 
         if (multipleMissing)
         {
-            buffer.Insert(0, "The keys `");
+            buffer.Insert(0, "The keys ");
         }
         else
         {
-            buffer.Insert(0, "The key `");
+            buffer.Insert(0, "The key ");
         }
 
-        buffer.Append("` could not be resolved.");
+        buffer.Append(" could not be resolved.");
 
         return buffer.ToString();
     }

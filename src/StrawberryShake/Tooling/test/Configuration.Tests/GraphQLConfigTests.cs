@@ -1,6 +1,6 @@
 namespace StrawberryShake.Tools.Configuration;
 
-public class GraphQLConfigTests
+public sealed class GraphQLConfigTests
 {
     [Fact]
     public void Save_Default_Config()

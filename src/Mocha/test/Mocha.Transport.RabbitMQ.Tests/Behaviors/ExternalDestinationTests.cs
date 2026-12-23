@@ -11,7 +11,7 @@ namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 /// never declares the queue, and still has to reach it on the broker.
 /// </summary>
 [Collection(RabbitMQCollections.Topology)]
-public class ExternalDestinationTests(RabbitMQFixture fixture)
+public sealed class ExternalDestinationTests(RabbitMQFixture fixture)
 {
     [Fact]
     public async Task SendAsync_Should_DeliverToForeignQueue_When_QueueNotDeclaredUnderExplicitBinding()
@@ -30,8 +30,11 @@ public class ExternalDestinationTests(RabbitMQFixture fixture)
             autoDelete: false,
             cancellationToken: cancellationToken);
 
+        var sender = CreateSender(vhost);
+        await using var user = await vhost.Faults.AddUserAsync(sender.UserName, sender.Password);
+        await vhost.Faults.SetPermissionsAsync(sender.UserName, "^response-[0-9a-f]{32}$", ".*", ".*");
         await using var bus = await new ServiceCollection()
-            .AddSingleton(vhost.ConnectionFactory)
+            .AddSingleton<IConnectionFactory>(sender)
             .AddMessageBus()
             .AddRabbitMQ(t => t.BindExplicitly())
             .BuildTestBusAsync();
@@ -40,13 +43,10 @@ public class ExternalDestinationTests(RabbitMQFixture fixture)
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await using (await vhost.Faults.DenyDeclaresAsync())
-        {
-            await messageBus.SendAsync(
-                new OrderCreated { OrderId = "EXTERNAL-1" },
-                new SendOptions { Endpoint = new Uri($"rabbitmq:q/{queueName}") },
-                cancellationToken);
-        }
+        await messageBus.SendAsync(
+            new OrderCreated { OrderId = "EXTERNAL-1" },
+            new SendOptions { Endpoint = new Uri($"rabbitmq:q/{queueName}") },
+            cancellationToken);
 
         // assert
         var delivery = await GetMessageAsync(channel, queueName, cancellationToken);
@@ -109,8 +109,11 @@ public class ExternalDestinationTests(RabbitMQFixture fixture)
             autoDelete: false,
             cancellationToken: cancellationToken);
         await channel.QueueBindAsync("reports", "reporting", "", cancellationToken: cancellationToken);
+        var sender = CreateSender(vhost);
+        await using var user = await vhost.Faults.AddUserAsync(sender.UserName, sender.Password);
+        await vhost.Faults.SetPermissionsAsync(sender.UserName, "^response-[0-9a-f]{32}$", ".*", ".*");
         await using var bus = await new ServiceCollection()
-            .AddSingleton(vhost.ConnectionFactory)
+            .AddSingleton<IConnectionFactory>(sender)
             .AddMessageBus()
             .AddRabbitMQ(t => t.BindExplicitly())
             .BuildTestBusAsync();
@@ -118,13 +121,10 @@ public class ExternalDestinationTests(RabbitMQFixture fixture)
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await using (await vhost.Faults.DenyDeclaresAsync())
-        {
-            await messageBus.SendAsync(
-                new OrderCreated { OrderId = "EXTERNAL-3" },
-                new SendOptions { Endpoint = new Uri("rabbitmq:e/reporting") },
-                cancellationToken);
-        }
+        await messageBus.SendAsync(
+            new OrderCreated { OrderId = "EXTERNAL-3" },
+            new SendOptions { Endpoint = new Uri("rabbitmq:e/reporting") },
+            cancellationToken);
 
         // assert
         var delivery = await GetMessageAsync(channel, "reports", cancellationToken);
@@ -135,6 +135,14 @@ public class ExternalDestinationTests(RabbitMQFixture fixture)
         Assert.Equal("EXTERNAL-3", order?.OrderId);
         Assert.Equal("reporting", delivery.Exchange);
     }
+
+    private static ConnectionFactory CreateSender(VhostContext vhost) => new()
+    {
+        Uri = vhost.ConnectionSettings.Uri,
+        VirtualHost = vhost.VhostName,
+        UserName = $"{vhost.VhostName}-sender",
+        Password = "password"
+    };
 
     private static async Task<BasicGetResult?> GetMessageAsync(
         IChannel channel,

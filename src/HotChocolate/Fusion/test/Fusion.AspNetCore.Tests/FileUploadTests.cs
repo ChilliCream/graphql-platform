@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class FileUploadTests : FusionTestBase
+public sealed class FileUploadTests : FusionTestBase
 {
     [Fact]
     public async Task Upload_Single_File()

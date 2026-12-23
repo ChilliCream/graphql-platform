@@ -86,7 +86,7 @@ dotnet add package Mocha.Analyzers
 dotnet add package Mocha.Transport.RabbitMQ
 ```
 
-Use `Mocha.Transport.AzureServiceBus` for Azure Service Bus. `Mocha.Analyzers` contains the source generator that writes the registration method. Add it to every project that contains handlers. Mocha targets .NET 8 and later.
+Use `Mocha.Transport.AzureServiceBus` for Azure Service Bus. `Mocha.Analyzers` contains the source generator that writes the registration method. Add it to every project that contains handlers.
 
 ## 2. Register the bus
 

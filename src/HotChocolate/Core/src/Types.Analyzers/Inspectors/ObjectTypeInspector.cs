@@ -54,6 +54,14 @@ public class ObjectTypeInspector : ISyntaxInspector
                     Location.Create(possibleType.SyntaxTree, possibleType.Span)));
         }
 
+        if (classSymbol.ContainingType is not null)
+        {
+            diagnostics = diagnostics.Add(
+                Diagnostic.Create(
+                    Errors.TypeClassNested,
+                    Location.Create(possibleType.SyntaxTree, possibleType.Span)));
+        }
+
         var members = classSymbol.GetMembers();
         var resolvers = new Resolver[members.Length];
         Resolver? nodeResolver = null;
@@ -257,28 +265,31 @@ public class ObjectTypeInspector : ISyntaxInspector
                     var fullName = attributeContainingTypeSymbol.ToDisplayString();
 
                     if (fullName.StartsWith(QueryTypeAttribute, Ordinal)
-                        && ModelExtensions.GetDeclaredSymbol(context.SemanticModel, possibleType) is INamedTypeSymbol rtsq)
+                        && ModelExtensions.GetDeclaredSymbol(context.SemanticModel, possibleType)
+                            is INamedTypeSymbol queryTypeSymbol)
                     {
                         resolverTypeSyntax = possibleType;
-                        resolverTypeSymbol = rtsq;
+                        resolverTypeSymbol = queryTypeSymbol;
                         operationType = OperationType.Query;
                         return true;
                     }
 
                     if (fullName.StartsWith(MutationTypeAttribute, Ordinal)
-                        && ModelExtensions.GetDeclaredSymbol(context.SemanticModel, possibleType) is INamedTypeSymbol rtsm)
+                        && ModelExtensions.GetDeclaredSymbol(context.SemanticModel, possibleType)
+                            is INamedTypeSymbol mutationTypeSymbol)
                     {
                         resolverTypeSyntax = possibleType;
-                        resolverTypeSymbol = rtsm;
+                        resolverTypeSymbol = mutationTypeSymbol;
                         operationType = OperationType.Mutation;
                         return true;
                     }
 
                     if (fullName.StartsWith(SubscriptionTypeAttribute, Ordinal)
-                        && ModelExtensions.GetDeclaredSymbol(context.SemanticModel, possibleType) is INamedTypeSymbol rtss)
+                        && ModelExtensions.GetDeclaredSymbol(context.SemanticModel, possibleType)
+                            is INamedTypeSymbol subscriptionTypeSymbol)
                     {
                         resolverTypeSyntax = possibleType;
-                        resolverTypeSymbol = rtss;
+                        resolverTypeSymbol = subscriptionTypeSymbol;
                         operationType = OperationType.Subscription;
                         return true;
                     }
@@ -385,7 +396,7 @@ public class ObjectTypeInspector : ISyntaxInspector
             }
 
             subscribeSourceNames ??= [];
-            subscribeWithLookup ??= new Dictionary<IMethodSymbol, string>(SymbolEqualityComparer.Default);
+            subscribeWithLookup ??= [with(SymbolEqualityComparer.Default)];
             subscribeSourceNames.Add(with);
             subscribeWithLookup[method] = with;
         }

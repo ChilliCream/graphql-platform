@@ -134,7 +134,7 @@ public sealed class InitAgentCommandTests(NitroCommandFixture fixture)
         // assert
         result.AssertError(
             """
-            Already initialized at '.nitro/agents'. Use --force to reinitialize, or `nitro agent init --migrate` to move the workspace into '.git/nitro'.
+            Already initialized at '.nitro/agents'. Use --force to reinitialize, or 'nitro agent init --migrate' to move the workspace into '.git/nitro'.
             """);
         Assert.True(File.Exists(DatabasePath));
         Assert.False(Directory.Exists(GitWorkspaceDirectory));
@@ -198,7 +198,7 @@ public sealed class InitAgentCommandTests(NitroCommandFixture fixture)
         // assert
         result.AssertError(
             """
-            No agent workspace found. Run `nitro agent init` first.
+            No agent workspace found. Run 'nitro agent init' first.
             """);
     }
 
@@ -259,7 +259,7 @@ public sealed class InitAgentCommandTests(NitroCommandFixture fixture)
             $"""
             ✓ Upgraded agent workspace schema at '.nitro/agents' to v{AgentDatabase.CurrentVersion}.
 
-            Run `nitro agent init --migrate` to move this workspace into '.git/nitro'.
+            Run 'nitro agent init --migrate' to move this workspace into '.git/nitro'.
             """);
     }
 

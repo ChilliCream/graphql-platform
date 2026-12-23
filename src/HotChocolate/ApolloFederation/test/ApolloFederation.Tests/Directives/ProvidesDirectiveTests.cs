@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class ProvidesDirectiveTests : FederationTypesTestBase
+public sealed class ProvidesDirectiveTests : FederationTypesTestBase
 {
     [Fact]
     public async Task AnnotateProvidesToFieldCodeFirst()
@@ -46,20 +46,16 @@ public class ProvidesDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("Review");
 
         // assert
-        Assert.Collection(
-            testType.Fields.Single(field => field.Name == "product").Directives,
-            providesDirective =>
-            {
-                Assert.Equal(
-                    FederationTypeNames.ProvidesDirective_Name,
-                    providesDirective.Type.Name);
-                Assert.Equal(
-                    "fields",
-                    providesDirective.ToSyntaxNode().Arguments[0].Name.ToString());
-                Assert.Equal(
-                    "\"name\"",
-                    providesDirective.ToSyntaxNode().Arguments[0].Value.ToString());
-            });
+        var providesDirective = Assert.Single(testType.Fields.Single(field => field.Name == "product").Directives);
+        Assert.Equal(
+            FederationTypeNames.ProvidesDirective_Name,
+            providesDirective.Type.Name);
+        Assert.Equal(
+            "fields",
+            providesDirective.ToSyntaxNode().Arguments[0].Name.ToString());
+        Assert.Equal(
+            "\"name\"",
+            providesDirective.ToSyntaxNode().Arguments[0].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -78,20 +74,16 @@ public class ProvidesDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("Review");
 
         // assert
-        Assert.Collection(
-            testType.Fields.Single(field => field.Name == "product").Directives,
-            providesDirective =>
-            {
-                Assert.Equal(
-                    FederationTypeNames.ProvidesDirective_Name,
-                    providesDirective.Type.Name);
-                Assert.Equal(
-                    "fields",
-                    providesDirective.ToSyntaxNode().Arguments[0].Name.ToString());
-                Assert.Equal(
-                    "\"name\"",
-                    providesDirective.ToSyntaxNode().Arguments[0].Value.ToString());
-            });
+        var providesDirective = Assert.Single(testType.Fields.Single(field => field.Name == "product").Directives);
+        Assert.Equal(
+            FederationTypeNames.ProvidesDirective_Name,
+            providesDirective.Type.Name);
+        Assert.Equal(
+            "fields",
+            providesDirective.ToSyntaxNode().Arguments[0].Name.ToString());
+        Assert.Equal(
+            "\"name\"",
+            providesDirective.ToSyntaxNode().Arguments[0].Value.ToString());
 
         schema.MatchSnapshot();
     }

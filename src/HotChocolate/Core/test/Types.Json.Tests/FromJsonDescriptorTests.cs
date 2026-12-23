@@ -5,7 +5,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class FromJsonDescriptorTests
+public sealed class FromJsonDescriptorTests
 {
     [Fact]
     public async Task MapField()
@@ -102,7 +102,7 @@ public class FromJsonDescriptorTests
     [Fact]
     public void FromJson_2_Descriptor_Is_Null()
     {
-        void Fail() => JsonObjectTypeExtensions.FromJson(null!, element => "");
+        void Fail() => JsonObjectTypeExtensions.FromJson(null!, _ => "");
         Assert.Throws<ArgumentNullException>(Fail);
     }
 
@@ -406,13 +406,13 @@ public class FromJsonDescriptorTests
     public class Query
     {
         [GraphQLType("Foo")]
-        public JsonElement GetFoo() => JsonDocument.Parse(@"{ ""bar"": ""abc"" }").RootElement;
+        public JsonElement GetFoo() => JsonDocument.Parse("""{ "bar": "abc" }""").RootElement;
     }
 
     public class QueryNullProp
     {
         [GraphQLType("Foo")]
-        public JsonElement GetFoo() => JsonDocument.Parse(@"{ ""bar"": null }").RootElement;
+        public JsonElement GetFoo() => JsonDocument.Parse("""{ "bar": null }""").RootElement;
     }
 
     public class FooType : ObjectType

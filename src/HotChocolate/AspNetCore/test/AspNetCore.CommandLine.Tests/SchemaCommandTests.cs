@@ -3,7 +3,7 @@ using Moq;
 
 namespace HotChocolate.AspNetCore.CommandLine;
 
-public class SchemaCommandTests
+public sealed class SchemaCommandTests
 {
     [Fact]
     public async Task App_Should_OutputCorrectHelpTest_When_HelpIsRequested()

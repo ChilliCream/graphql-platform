@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Types.Queries.Tests;
 
-public class AnnotationBasedSchemaTests
+public sealed class AnnotationBasedSchemaTests
 {
     [Fact]
     public async Task Schema_Query_With_FieldResult()
@@ -404,8 +404,8 @@ public class AnnotationBasedSchemaTests
                 .BuildSchemaAsync();
 
         var exception = await Assert.ThrowsAsync<SchemaException>(Error);
-        Assert.Single(exception.Errors);
-        exception.Errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(exception.Errors);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -423,7 +423,7 @@ public class AnnotationBasedSchemaTests
             (SchemaException?)(await Assert.ThrowsAsync<SchemaException>(Act)).Errors[0].Exception;
 
         Assert.Equal(
-            "Adding an error type `InvalidUserIdException` to field `userById` failed as query or "
+            "Adding an error type 'InvalidUserIdException' to field 'userById' failed as query or "
             + "mutation conventions were not enabled.",
             exception?.Errors[0].Message);
     }

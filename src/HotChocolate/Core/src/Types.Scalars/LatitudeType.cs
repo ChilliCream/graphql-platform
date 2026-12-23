@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HotChocolate.Features;
@@ -9,14 +10,14 @@ using static System.Math;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `LatitudeType` scalar represents a valid decimal degrees latitude number.
+/// The <c>LatitudeType</c> scalar represents a valid decimal degrees latitude number.
 /// <a href="https://en.wikipedia.org/wiki/Latitude">Read More</a>
 /// </summary>
 public partial class LatitudeType : ScalarType<double, StringValueNode>
 {
     private const string SexagesimalRegex =
         @"^([0-9]{1,3})°\s*([0-9]{1,3}(?:\.(?:[0-9]{1,}))?)['′]\s*(([0-9]{1,3}"
-        + @"(\.([0-9]{1,}))?)[""″]\s*)?([NEOSW]?)\z";
+        + """(\.([0-9]{1,}))?)["″]\s*)?([NEOSW]?)\z""";
 
     internal static Regex ValidationPattern { get; } = ValidationPatternRegex();
 
@@ -97,7 +98,7 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
         private const double Max = 90.0;
         private const int MaxPrecision = 8;
 
-        public static bool IsValid(double value) => value is > Min and < Max;
+        public static bool IsValid(double value) => value is >= Min and <= Max;
 
         public static bool TryDeserialize(
             string serialized,
@@ -106,17 +107,21 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
             var coords = ValidationPattern.Matches(serialized);
             if (coords.Count > 0)
             {
-                var minute = double.TryParse(coords[0].Groups[2].Value, out var min)
-                    ? min / 60
-                    : 0;
-                var second = double.TryParse(coords[0].Groups[4].Value, out var sec)
+                var minute =
+                    double.Parse(coords[0].Groups[2].Value, CultureInfo.InvariantCulture) / 60;
+                var second = double.TryParse(
+                    coords[0].Groups[4].Value,
+                    CultureInfo.InvariantCulture,
+                    out var sec)
                     ? sec / 3600
                     : 0;
-                var degree = double.Parse(coords[0].Groups[1].Value);
+                var degree = double.Parse(coords[0].Groups[1].Value, CultureInfo.InvariantCulture);
                 var result = degree + minute + second;
 
                 // Southern and western coordinates must be negative decimals
-                var deserialized = coords[0].Groups[7].Value is "W" or "S" ? -result : result;
+                var deserialized = coords[0].Groups[7].Value is "S" or "s" or "W" or "w"
+                    ? -result
+                    : result;
 
                 value = deserialized;
                 return IsValid(deserialized);
@@ -132,28 +137,36 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
         {
             if (IsValid(runtimeValue))
             {
-                var degree = runtimeValue >= 0
-                    ? Floor(runtimeValue)
-                    : Ceiling(runtimeValue);
-                var degreeDecimals = runtimeValue - degree;
+                var absoluteValue = Abs(runtimeValue);
+                var degree = Floor(absoluteValue);
 
-                var minutesWhole = degreeDecimals * 60;
-                var minutes = minutesWhole >= 0
-                    ? Floor(minutesWhole)
-                    : Ceiling(minutesWhole);
-                var minutesDecimal = minutesWhole - minutes;
+                var minutesWhole = (absoluteValue - degree) * 60;
+                var minutes = Floor(minutesWhole);
 
-                var seconds =
-                    Round(minutesDecimal * 60, MaxPrecision, MidpointRounding.AwayFromZero);
+                var seconds = Round(
+                    (minutesWhole - minutes) * 60,
+                    MaxPrecision,
+                    MidpointRounding.AwayFromZero);
 
-                var serializedLatitude = degree switch
+                // Rounding can produce 60 seconds
+                if (seconds >= 60)
                 {
-                    >= 0 and < Max => $"{degree}° {minutes}' {seconds}\" N",
-                    < 0 and > Min => $"{Abs(degree)}° {Abs(minutes)}' {Abs(seconds)}\" S",
-                    _ => $"{degree}° {minutes}' {seconds}\""
-                };
+                    seconds = 0;
+                    minutes++;
+                }
 
-                resultValue = serializedLatitude;
+                if (minutes >= 60)
+                {
+                    minutes = 0;
+                    degree++;
+                }
+
+                var hemisphere = runtimeValue < 0 ? 'S' : 'N';
+
+                resultValue = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{degree}° {minutes}' {seconds:0.########}\" {hemisphere}");
+
                 return true;
             }
 

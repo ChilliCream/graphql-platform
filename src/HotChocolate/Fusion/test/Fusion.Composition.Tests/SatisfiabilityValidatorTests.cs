@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion;
 public sealed class SatisfiabilityValidatorTests
 {
     // Tests from the specification.
-    // https://graphql.github.io/composite-schemas-spec/draft/#sec-Validate-Satisfiability
+    // https://graphql.github.io/graphql-federation-spec/draft/#sec-Validate-Satisfiability
 
     [Fact]
     public void ExtendingATypeWithNoLookup()
@@ -2474,7 +2474,7 @@ public sealed class SatisfiabilityValidatorTests
                 type Query {
                     cheapestProduct: Product
                     # Federation supplies an implicit reference resolver for the @key;
-                    # the composite schemas spec has no implicit resolution, so the
+                    # the GraphQL Federation spec has no implicit resolution, so the
                     # equivalent entry point is declared explicitly.
                     productById(id: ID!): Product @lookup @inaccessible # Added
                 }
@@ -4411,7 +4411,7 @@ public sealed class SatisfiabilityValidatorTests
                           Unable to satisfy the requirement '{ description }' on field 'A:Product.sku<String>'.
                             Unable to satisfy the requirement 'description'.
                               Unable to access the required field 'Product.description' on path 'A:Query.productById<Product>'.
-                                Cycle detected in requirement: B:Product.description<String> -> A:Product.sku<String> -> B:Product.description<String>.
+                                Cycle detected in requirement: 'B:Product.description<String> -> A:Product.sku<String> -> B:Product.description<String>'.
 
             Unable to access the field 'Product.description' on path 'A:Query.productById<Product>'.
               Unable to satisfy the requirement '{ sku }' on field 'B:Product.description<String>'.
@@ -4423,7 +4423,7 @@ public sealed class SatisfiabilityValidatorTests
                           Unable to satisfy the requirement '{ sku }' on field 'B:Product.description<String>'.
                             Unable to satisfy the requirement 'sku'.
                               Unable to access the required field 'Product.sku' on path 'A:Query.productById<Product>'.
-                                Cycle detected in requirement: A:Product.sku<String> -> B:Product.description<String> -> A:Product.sku<String>.
+                                Cycle detected in requirement: 'A:Product.sku<String> -> B:Product.description<String> -> A:Product.sku<String>'.
 
             Unable to access the field 'Product.sku' on path 'B:Query.productById<Product>'.
               Unable to satisfy the requirement '{ description }' on field 'A:Product.sku<String>'.
@@ -4435,7 +4435,7 @@ public sealed class SatisfiabilityValidatorTests
                           Unable to satisfy the requirement '{ description }' on field 'A:Product.sku<String>'.
                             Unable to satisfy the requirement 'description'.
                               Unable to access the required field 'Product.description' on path 'B:Query.productById<Product>'.
-                                Cycle detected in requirement: B:Product.description<String> -> A:Product.sku<String> -> B:Product.description<String>.
+                                Cycle detected in requirement: 'B:Product.description<String> -> A:Product.sku<String> -> B:Product.description<String>'.
 
             Unable to access the field 'Product.description' on path 'B:Query.productById<Product>'.
               Unable to satisfy the requirement '{ sku }' on field 'B:Product.description<String>'.
@@ -4447,7 +4447,7 @@ public sealed class SatisfiabilityValidatorTests
                           Unable to satisfy the requirement '{ sku }' on field 'B:Product.description<String>'.
                             Unable to satisfy the requirement 'sku'.
                               Unable to access the required field 'Product.sku' on path 'B:Query.productById<Product>'.
-                                Cycle detected in requirement: A:Product.sku<String> -> B:Product.description<String> -> A:Product.sku<String>.
+                                Cycle detected in requirement: 'A:Product.sku<String> -> B:Product.description<String> -> A:Product.sku<String>'.
             """);
     }
 

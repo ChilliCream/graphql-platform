@@ -18,7 +18,7 @@ const meta = {
     eyebrow: "Why HotChocolate",
     title: "Ship a GraphQL API your team can reason about",
     description:
-      "Read a large schema like a map, recognise the common shapes, and explain why a type is modelled the way it is.",
+      "Read a large schema like a map, recognize the common shapes, and explain why a type is modelled the way it is.",
     align: "left",
     size: "md",
   },

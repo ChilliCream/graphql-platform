@@ -4,7 +4,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonPolygonTypeTests
+public sealed class GeoJsonPolygonTypeTests
 {
     private readonly Polygon _geom = new(
         new LinearRing(

@@ -7,7 +7,7 @@ namespace HotChocolate.Types.Spatial.Transformation;
 /// <summary>
 /// Transforms a Geometry to the SRID provided by the CRS argument of the field
 /// </summary>
-internal class GeometryTransformationMiddleware
+internal sealed class GeometryTransformationMiddleware
 {
     private readonly FieldDelegate _next;
     private readonly IGeometryTransformerFactory _factory;

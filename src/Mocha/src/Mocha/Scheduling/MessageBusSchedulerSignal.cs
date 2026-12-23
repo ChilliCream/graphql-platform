@@ -72,10 +72,10 @@ internal sealed class MessageBusSchedulerSignal(TimeProvider timeProvider)
                 // since now was read would make it oversleep.
                 if (timeProvider.GetUtcNow() >= now + delay)
                 {
-                    await delayCts.CancelAsync();
+                    await delayCts.CancelAsync().ConfigureAwait(false);
                 }
 
-                await delayTask;
+                await delayTask.ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

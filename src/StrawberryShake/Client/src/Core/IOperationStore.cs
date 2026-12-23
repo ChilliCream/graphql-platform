@@ -26,10 +26,13 @@ public interface IOperationStore : IDisposable
         where TResultData : class;
 
     /// <summary>
+    /// <para>
     /// Resets the stored operation by removing the cached result.
-    ///
+    /// </para>
+    /// <para>
     /// This marks an operation as dirty meaning that whenever a new subscriber comes
     /// the result will be re-fetched from the network.
+    /// </para>
     /// </summary>
     /// <param name="operationRequest">
     /// The operation request for which a result shall be stored.

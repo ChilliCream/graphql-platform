@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore.Subscriptions.Apollo;
 
-public class WebSocketProtocolTests(TestServerFactory serverFactory)
+public sealed class WebSocketProtocolTests(TestServerFactory serverFactory)
     : SubscriptionTestBase(serverFactory)
 {
     [Fact]
@@ -342,6 +342,54 @@ public class WebSocketProtocolTests(TestServerFactory serverFactory)
                 // assert
                 var message = await WaitForMessage(webSocket, "error", ct);
                 await snapshot.Add(message).MatchAsync(ct);
+            });
+    }
+
+    [Fact]
+    public Task Start_Should_ReturnError_When_DocumentHasMoreNodesThanAllowed()
+    {
+        var snapshot = new Snapshot();
+
+        return RunTest(
+            async ct =>
+            {
+                // arrange
+                using var testServer = CreateStarWarsServer(
+                    configureServices: s => s
+                        .AddGraphQLServer()
+                        .ModifyParserOptions(o => o.MaxAllowedNodes = 6));
+                var client = CreateWebSocketClient(testServer);
+                using var webSocket = await ConnectToServerAsync(client, ct);
+
+                // act
+                await webSocket.SendMessageAsync(
+                    """
+                    {
+                      "type": "start",
+                      "id": "abc",
+                      "payload": { "query": "{ s: __typename t: __typename }" }
+                    }
+                    """,
+                    ct);
+
+                // assert
+                var message = await WaitForMessage(webSocket, "error", ct);
+                snapshot.Add(message).MatchInline(
+                    """
+                    {
+                      "id": "abc",
+                      "type": "error",
+                      "payload": {
+                        "message": "Document contains more than 6 nodes. Parsing aborted.",
+                        "locations": [
+                          {
+                            "line": 1,
+                            "column": 17
+                          }
+                        ]
+                      }
+                    }
+                    """);
             });
     }
 
@@ -747,7 +795,7 @@ public class WebSocketProtocolTests(TestServerFactory serverFactory)
         }
     }
 
-    private class AuthInterceptor : DefaultSocketSessionInterceptor
+    private sealed class AuthInterceptor : DefaultSocketSessionInterceptor
     {
         public override ValueTask<ConnectionStatus> OnConnectAsync(
             ISocketSession session,

@@ -1,6 +1,6 @@
 namespace HotChocolate.Caching.Memory;
 
-public class CacheOfTKeyTests
+public sealed class CacheOfTKeyTests
 {
     [Fact]
     public void GetOrCreate_Should_Fill_Cache_Up_When_Below_Capacity()

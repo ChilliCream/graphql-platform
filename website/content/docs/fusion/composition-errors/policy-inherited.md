@@ -31,8 +31,8 @@ type Video implements SearchResult {
 Composition reports:
 
 ```text
-The member 'SearchResult.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from Article.title -> SearchResult.title in the source schemas 'Search'.
-The member 'Video.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from Article.title -> SearchResult.title -> Video.title in the source schemas 'Search'.
+The member 'SearchResult.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'Article.title -> SearchResult.title' in the source schemas 'Search'.
+The member 'Video.title' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'Article.title -> SearchResult.title -> Video.title' in the source schemas 'Search'.
 ```
 
 # Fix
@@ -78,7 +78,7 @@ type Article implements SearchResult {
 ```
 
 ```text
-The member 'Article' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from SearchResult -> Article in the source schemas 'Search'.
+The member 'Article' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from 'SearchResult -> Article' in the source schemas 'Search'.
 ```
 
 Mark `Article` with `@authenticated` as well.

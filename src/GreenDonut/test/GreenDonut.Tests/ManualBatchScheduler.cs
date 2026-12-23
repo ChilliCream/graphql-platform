@@ -11,6 +11,14 @@ public class ManualBatchScheduler : IBatchScheduler
         _queue.Enqueue(batch);
     }
 
+    public async Task DispatchAsync()
+    {
+        while (_queue.TryDequeue(out var batch))
+        {
+            await batch.DispatchAsync();
+        }
+    }
+
     public void Dispatch()
     {
         while (_queue.TryDequeue(out var batch))

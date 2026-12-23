@@ -6,7 +6,7 @@ using BsonType = HotChocolate.Types.MongoDb.BsonType;
 
 namespace HotChocolate.Types;
 
-public class BsonTypeTests
+public sealed class BsonTypeTests
 {
     [Fact]
     public async Task Output_Should_BindAllRuntimeTypes()

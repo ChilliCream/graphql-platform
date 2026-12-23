@@ -21,7 +21,8 @@ internal sealed class ToListMiddleware<TEntity>
         {
             context.Result = await queryable
                 .Customize(x => x.NoTracking())
-                .ToArrayAsync(context.RequestAborted);
+                .ToArrayAsync(context.RequestAborted)
+                .ConfigureAwait(false);
         }
     }
 }
