@@ -378,9 +378,10 @@ internal sealed partial class FusionRequestExecutorManager
         }
 
         return new ParserOptions(
+            new ParserOptionsExperimental(allowFragmentVariables: false),
             noLocations: options.NoLocations,
-            allowFragmentVariables: false,
             maxAllowedNodes: options.MaxAllowedNodes,
+            maxAllowedNodesPerBatch: options.MaxAllowedNodesPerBatch,
             maxAllowedTokens: options.MaxAllowedTokens,
             maxAllowedFields: options.MaxAllowedFields,
             maxAllowedDirectives: options.MaxAllowedDirectives,
