@@ -691,16 +691,22 @@ public sealed class ApolloMappingConverterTests
     [InlineData(
         "'q k': $.a, b: 1, 'q k': $.b",
         """$({})->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(true)->fusion__apollo_root()->fusion__apollo_prop("a") } }]->fusion__apollo_ungroup(), { b: $(1) }, $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(true)->fusion__apollo_root()->fusion__apollo_prop("b") } }]->fusion__apollo_ungroup())""")]
+    [InlineData(
+        "a: $args.soldTo \"q k\": $args.soldTo a: 1",
+        """$({})->fusion__apollo_merge({ a: $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: soldTo }]->fusion__apollo_ungroup() }, $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': soldTo } }]->fusion__apollo_ungroup(), { a: $(1) })""")]
     public void Convert_Should_GroupQuotedEntry_When_OrderedMergeHasQuotedOutputKey(
         string source,
         string snapshot)
     {
         // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.soldTo"] = FieldSelectionMapParser.Parse("soldTo")
+        };
         var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
 
         // act
-        var native = ApolloMappingConverter.Convert(
-            document, new Dictionary<string, IValueSelectionNode>(), source, null);
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null);
 
         // assert
         AssertRoundTrip(native);

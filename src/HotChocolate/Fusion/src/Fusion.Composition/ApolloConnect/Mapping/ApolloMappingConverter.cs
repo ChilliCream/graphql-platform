@@ -141,7 +141,6 @@ internal sealed class ApolloMappingConverter(
 
     private IValueSelectionNode ConvertObject(ApolloSelectionListNode selection, IType? type, Scope scope)
     {
-        // Only the object assembled by this call can be ordered, not objects nested in its values.
         // The native language cannot spell an empty key.
         var empty = selection.Items.FirstOrDefault(item => GetOutputKey(item) is { Length: 0 });
         if (empty is not null)
@@ -241,7 +240,7 @@ internal sealed class ApolloMappingConverter(
                     // The fields of a function argument object are plain names, so an entry with a
                     // quoted name is a grouped object literal instead.
                     var field = new ObjectFieldSelectionNode(
-                        null, new NameNode(name), [], AsArgument(value), isNameQuoted: true);
+                        null, new NameNode(name), [], value, isNameQuoted: true);
                     ordered.Add(AsArgument(new ObjectValueSelectionNode([field])));
                 }
             }
