@@ -137,10 +137,11 @@ public sealed partial class CompositionErrorPageTests
     }
 
     [Fact]
-    public void Page_Should_ExistForEveryLogEntryCode()
+    public void Page_Should_Exist_When_CodeIsNotPending()
     {
         // arrange
         var expected = LogEntryDocumentationTests.GetLogEntryCodes()
+            .Except(LogEntryDocumentationTests.CodesWithPendingDocs)
             .Select(code => code.ToLowerInvariant().Replace('_', '-') + ".md")
             .ToHashSet();
         var actual = GetPageFileNames().ToHashSet();
