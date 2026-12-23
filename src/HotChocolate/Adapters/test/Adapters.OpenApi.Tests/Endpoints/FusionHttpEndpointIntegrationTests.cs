@@ -15,7 +15,7 @@ using Xunit.Sdk;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-public class FusionHttpEndpointIntegrationTests : HttpEndpointIntegrationTestBase
+public sealed class FusionHttpEndpointIntegrationTests : HttpEndpointIntegrationTestBase
 {
     private TestServer _subgraph = null!;
     private DocumentNode _compositeSchema = null!;
@@ -149,7 +149,7 @@ public class FusionHttpEndpointIntegrationTests : HttpEndpointIntegrationTestBas
         // assert
         Assert.Equal(
             $"No IOpenApiDefinitionStorage is registered for schema '{ISchemaDefinition.DefaultName}'. "
-            + "Call `AddOpenApiDefinitionStorage(...)` when configuring the GraphQL server.",
+            + "Call 'AddOpenApiDefinitionStorage(...)' when configuring the GraphQL server.",
             exception.Message);
     }
 

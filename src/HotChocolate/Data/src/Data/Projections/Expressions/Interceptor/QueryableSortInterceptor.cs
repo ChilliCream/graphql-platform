@@ -10,7 +10,6 @@ using HotChocolate.Language;
 using HotChocolate.Types;
 using static HotChocolate.Data.ErrorHelper;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Data.Projections.Handlers;
 
 public class QueryableSortInterceptor : IProjectionFieldInterceptor<QueryableProjectionContext>

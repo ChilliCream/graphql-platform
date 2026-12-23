@@ -112,7 +112,7 @@ internal sealed class EntityIdRewriter : SyntaxRewriter<EntityIdRewriter.Context
         return rewriter.RewriteDocument(document, new Context(schema))!;
     }
 
-    public class Context(ISchemaDefinition schema)
+    public sealed class Context(ISchemaDefinition schema)
     {
         public ISchemaDefinition Schema { get; } = schema;
 

@@ -1,17 +1,19 @@
 namespace HotChocolate.Types;
 
-public class TypeFactoryTests : TypeTestBase
+public sealed class TypeFactoryTests : TypeTestBase
 {
     [Fact]
     public void CreateObjectType()
     {
         // arrange
-        const string source = @"
-                type Simple {
-                    a: String
-                    b: [String]
-                }
-                schema { query: Simple }";
+        const string source =
+            """
+            type Simple {
+                a: String
+                b: [String]
+            }
+            schema { query: Simple }
+            """;
 
         var resolvers = new
         {
@@ -139,10 +141,12 @@ public class TypeFactoryTests : TypeTestBase
     public void InterfaceFieldDeprecationWithoutReason()
     {
         // arrange
-        const string source = @"
-                interface Simple {
-                    a: String @deprecated
-                }";
+        const string source =
+            """
+            interface Simple {
+                a: String @deprecated
+            }
+            """;
 
         // act
         var schema = SchemaBuilder.New()
@@ -303,17 +307,12 @@ public class TypeFactoryTests : TypeTestBase
         Assert.Equal("foo", type.Name);
         Assert.False(type.IsRepeatable);
 
-        Assert.Collection(
-            type.Locations.AsEnumerable(),
-            t => Assert.Equal(DirectiveLocation.Query, t));
+        var location = Assert.Single(type.Locations.AsEnumerable());
+        Assert.Equal(DirectiveLocation.Query, location);
 
-        Assert.Collection(
-            type.Arguments,
-            t =>
-            {
-                Assert.Equal("a", t.Name);
-                Assert.IsType<StringType>(t.Type);
-            });
+        var argument = Assert.Single(type.Arguments);
+        Assert.Equal("a", argument.Name);
+        Assert.IsType<StringType>(argument.Type);
     }
 
     [Fact]
@@ -334,15 +333,12 @@ public class TypeFactoryTests : TypeTestBase
         Assert.Equal("foo", type.Name);
         Assert.True(type.IsRepeatable);
 
-        Assert.Collection(type.Locations.AsEnumerable(),
-            t => Assert.Equal(DirectiveLocation.Query, t));
+        var location = Assert.Single(type.Locations.AsEnumerable());
+        Assert.Equal(DirectiveLocation.Query, location);
 
-        Assert.Collection(type.Arguments,
-            t =>
-            {
-                Assert.Equal("a", t.Name);
-                Assert.IsType<StringType>(t.Type);
-            });
+        var argument = Assert.Single(type.Arguments);
+        Assert.Equal("a", argument.Name);
+        Assert.IsType<StringType>(argument.Type);
     }
 
     public class SimpleInputObject

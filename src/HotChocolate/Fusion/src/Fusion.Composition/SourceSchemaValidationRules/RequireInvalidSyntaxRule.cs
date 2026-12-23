@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// tokens), then the schema cannot be composed correctly. In such cases, the error
 /// <c>REQUIRE_INVALID_SYNTAX</c> is raised.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Require-Invalid-Syntax">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Require-Invalid-Syntax">
 /// Specification
 /// </seealso>
 internal sealed class RequireInvalidSyntaxRule : IEventHandler<FieldArgumentEvent>

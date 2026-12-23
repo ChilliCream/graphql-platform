@@ -83,7 +83,7 @@ public abstract class DocumentHashProviderBase : IDocumentHashProvider
         => format switch
         {
             HashFormat.Base64 => ToBase64UrlSafeString(hash),
-#if NET9_0_OR_GREATER
+#if NET10_0_OR_GREATER
             HashFormat.Hex => Convert.ToHexStringLower(hash),
 #else
             HashFormat.Hex => ToHexString(hash),

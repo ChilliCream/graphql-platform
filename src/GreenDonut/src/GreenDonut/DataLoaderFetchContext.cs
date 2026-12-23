@@ -89,7 +89,7 @@ public readonly struct DataLoaderFetchContext<TValue>(
         }
 
         throw new InvalidOperationException(
-            $"The state `{key}` is not available on the DataLoader.");
+            $"The state '{key}' is not available on the DataLoader.");
     }
 
     /// <summary>

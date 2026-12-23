@@ -8,7 +8,7 @@ namespace Mocha.Transport.Postgres.Tests;
 /// Verifies concrete error and skipped queue configuration for PostgreSQL: verbatim names, disable flags,
 /// and byte-identical output when no fault/skipped queue configuration is changed.
 /// </summary>
-public class PostgresFaultAndSkippedQueueTests
+public sealed class PostgresFaultAndSkippedQueueTests
 {
     [Fact]
     public void Describe_Should_RenameErrorQueue_When_FaultEndpointUsesQueueUri()

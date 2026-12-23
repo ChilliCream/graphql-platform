@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class Issue6605ReproTests
+public sealed class Issue6605ReproTests
 {
     [Fact]
     public async Task Mutation_Error_Type_With_Int_Field_Should_Not_Fail_Schema_Build()

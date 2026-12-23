@@ -18,7 +18,7 @@ public class SchemaCache
         (Type, Type, T[] entites) key = (typeof(T), typeof(TType), entities);
         return _cache.GetOrAdd(
             key,
-            k => base.CreateSchema<T, TType>(
+            _ => base.CreateSchema<T, TType>(
                 entities,
                 withPaging: withPaging,
                 configure: configure));

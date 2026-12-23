@@ -161,7 +161,7 @@ internal static class QueryHelpers
         }
     }
 
-    public class AddPropertiesVisitorRewriter : ExpressionVisitor
+    public sealed class AddPropertiesVisitorRewriter : ExpressionVisitor
     {
         private readonly List<MemberExpression> _propertiesToAdd;
         private readonly ParameterExpression _parameter;

@@ -10,7 +10,9 @@ internal sealed class RabbitMQTopologyProvisioner(RabbitMQMessagingTopology topo
         {
             if (topology.ShouldProvision(exchange))
             {
-                await exchange.ProvisionAsync(channel, connection, cancellationToken);
+                await exchange
+                    .ProvisionAsync(channel, connection, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -20,7 +22,9 @@ internal sealed class RabbitMQTopologyProvisioner(RabbitMQMessagingTopology topo
         {
             if (!queue.Exclusive && topology.ShouldProvision(queue))
             {
-                await queue.ProvisionAsync(channel, connection, cancellationToken);
+                await queue
+                    .ProvisionAsync(channel, connection, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -29,7 +33,9 @@ internal sealed class RabbitMQTopologyProvisioner(RabbitMQMessagingTopology topo
             if (binding is not RabbitMQQueueBinding { Destination.Exclusive: true }
                 && topology.ShouldProvision(binding))
             {
-                await binding.ProvisionAsync(channel, connection, cancellationToken);
+                await binding
+                    .ProvisionAsync(channel, connection, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
     }
@@ -41,7 +47,9 @@ internal sealed class RabbitMQTopologyProvisioner(RabbitMQMessagingTopology topo
     {
         if (topology.ShouldProvision(queue))
         {
-            await queue.ProvisionAsync(channel, connection, cancellationToken);
+            await queue
+                .ProvisionAsync(channel, connection, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         var bindings = new List<RabbitMQBinding>();
@@ -65,7 +73,9 @@ internal sealed class RabbitMQTopologyProvisioner(RabbitMQMessagingTopology topo
 
             if (topology.ShouldProvision(exchange))
             {
-                await exchange.ProvisionAsync(channel, connection, cancellationToken);
+                await exchange
+                    .ProvisionAsync(channel, connection, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             foreach (var binding in exchange.Bindings)
@@ -81,7 +91,9 @@ internal sealed class RabbitMQTopologyProvisioner(RabbitMQMessagingTopology topo
 
         foreach (var binding in bindings)
         {
-            await binding.ProvisionAsync(channel, connection, cancellationToken);
+            await binding
+                .ProvisionAsync(channel, connection, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 }

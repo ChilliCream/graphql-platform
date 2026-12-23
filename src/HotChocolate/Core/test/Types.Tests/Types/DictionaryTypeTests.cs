@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DictionaryTypeTests
+public sealed class DictionaryTypeTests
     : TypeTestBase
 {
     [Fact]

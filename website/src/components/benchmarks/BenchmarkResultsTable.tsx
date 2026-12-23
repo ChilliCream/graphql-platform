@@ -80,7 +80,7 @@ function useRowSelection() {
   };
 }
 
-/** Returns the id of a column hint tooltip, which the desktop table and the mobile list of a table share. */
+/** Returns the ID of a column hint tooltip, which the desktop table and the mobile list of a table share. */
 const columnHintId = (headingId: string, column: number) =>
   `${headingId}-hint-${column}`;
 

@@ -1,6 +1,3 @@
-#if NET8_0_OR_GREATER
-using System.Buffers.Text;
-#endif
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
@@ -169,7 +166,7 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
 
             if (!typeNamesByNamespace.TryGetValue(type.Namespace, out var typeNames))
             {
-                typeNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                typeNames = [with(StringComparer.OrdinalIgnoreCase)];
                 typeNamesByNamespace.Add(type.Namespace, typeNames);
             }
 

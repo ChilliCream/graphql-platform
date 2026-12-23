@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class FlagsEnumMethodBindingTests
+public sealed class FlagsEnumMethodBindingTests
 {
     [Fact]
     public async Task FlagsEnum_Should_CoerceToFlagsObject_When_ReturnedFromPropertyBoundField()

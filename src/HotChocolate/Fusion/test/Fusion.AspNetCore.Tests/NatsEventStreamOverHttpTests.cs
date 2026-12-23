@@ -21,7 +21,7 @@ namespace HotChocolate.Fusion;
 /// resolution, and operation-plan extension behavior on the wire.
 /// </summary>
 [Collection(NatsCollectionFixture.DefinitionName)]
-public class NatsEventStreamOverHttpTests(NatsResource nats) : FusionTestBase
+public sealed class NatsEventStreamOverHttpTests(NatsResource nats) : FusionTestBase
 {
     private const string BrokerName = "nats";
 

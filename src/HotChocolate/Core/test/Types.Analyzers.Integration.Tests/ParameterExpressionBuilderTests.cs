@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class ParameterExpressionBuilderTests
+public sealed class ParameterExpressionBuilderTests
 {
     [Fact]
     public async Task AddParameterExpressionBuilder_Should_InjectScalarIntoBatchResolver_When_ResolverIsSourceGenerated()
@@ -59,7 +59,7 @@ public class ParameterExpressionBuilderTests
         Assert.Equal(
             "Batch resolver parameter 'currentUser' must be a list type "
             + "(List<T>, IReadOnlyList<T>, T[], or ImmutableArray<T>). "
-            + "Got: HotChocolate.Types.BatchCurrentUser.",
+            + "Got: 'HotChocolate.Types.BatchCurrentUser'.",
             invalidOperationException.Message);
     }
 

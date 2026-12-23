@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Filters;
 
-public class EnumOperationInputTests
+public sealed class EnumOperationInputTests
 {
     [Fact]
     public void Create_OperationType()

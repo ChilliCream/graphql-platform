@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class ExecutableDefinitionsRuleTests
+public sealed class ExecutableDefinitionsRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public ExecutableDefinitionsRuleTests()
@@ -59,7 +59,7 @@ public class ExecutableDefinitionsRuleTests
     }
 
     [Fact]
-    public void GoodExecuableDefinitionsWithOperationAndFragment()
+    public void GoodExecutableDefinitionsWithOperationAndFragment()
     {
         ExpectValid(
             """
@@ -76,7 +76,7 @@ public class ExecutableDefinitionsRuleTests
     }
 
     [Fact]
-    public void GoodExecuableDefinitionsWithTypeDefinitions()
+    public void GoodExecutableDefinitionsWithTypeDefinitions()
     {
         ExpectErrors(
             """
@@ -95,7 +95,7 @@ public class ExecutableDefinitionsRuleTests
     }
 
     [Fact]
-    public void GoodExecuableDefinitionsWithSchemaDefinitions()
+    public void GoodExecutableDefinitionsWithSchemaDefinitions()
     {
         ExpectErrors(
             """

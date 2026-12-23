@@ -15,6 +15,16 @@ This file provides guidance to coding agents when working with this repository.
 - Start a bug fix PR title with `Fix`: `Fix the gateway ignoring subgraph timeouts`. The title becomes the squash commit subject and the release note entry.
 - Area prefixes are optional. Write them in title case (`[Fusion]`, not `[fusion]`), and put `Fix` after one: `[Fusion] Fix the gateway ignoring subgraph timeouts`.
 
+## Patch Releases
+
+- Write the migration guide entries of a patch release in their own pull request, when the release is prepared. Do not add an entry in the pull request of a change, and do not ask for one in a review.
+- Document every change in a patch release that could affect an application in the migration guides under `website/content/docs`. This includes a bug fix whose old behavior someone may rely on: a new limit, a stricter check, or a corrected result.
+- Add the entry to the guide of each minor version that gets the change. A change that ships in 17.0.5 and 17.1.2 goes in both `migrate-from-16-to-17.md` and `migrate-from-17-0-to-17-1.md`, and each entry names the other version. A line without a minor guide, such as 15.1, uses the guide of its major version, `migrate-from-14-to-15.md`.
+- Put the entry in `# Changes in patch releases`, the last section of the guide, under a `## <patch version>` heading, newest version first. Give each change a `###` heading that states the new behavior.
+- State the new behavior, the behavior before that version, and what to change in an application.
+- Commit the entries to `main`, the only branch the website is published from. Merge them after the patch version is released.
+- Start the guide of a new minor version with a link to the patch changes of the previous minor version.
+
 ## Build
 
 ### Website
@@ -54,10 +64,12 @@ When a change edits `TargetFrameworks` in `src/Directory.Build.props` or the SDK
 
 - Always use curly braces for loops and conditionals, no exceptions.
 - Use file-scoped namespaces and 4-space indentation.
+- Aim to keep lines you write or change within 100 characters. 120 characters, the `max_line_length` in `.editorconfig`, is the maximum, for lines that need the room, such as test method names. Wrap rather than shorten a name: one argument per line, or one call per line in a chain.
 - Test naming: `Method_Should_Outcome_When_Condition`.
 - No vacuous assertions (`Assert.NotNull` alone is not a test).
 - If a test requires excessive stubs and reflection, you're at the wrong test tier.
 - Do not use em dash style sentences in docs, comments, or XML documentation. Use commas, periods, parentheses, or colons instead.
+- Write the abbreviation as `ID` (`IDs`) in docs, comments, XML documentation, and error messages. A member named `id` is code: write it as a code span (`<c>id</c>` in XML documentation, `'id'` in error messages).
 - XML docs should describe the contract and concepts, not internals like pooling or iteration mechanics, and should not leak other implementation details.
 - XML docs and comments are 1-2 sentences stating the contract: what it is, what null or edge values mean. No rationale, no use-case examples, no design justification. If a sentence explains why the design is right instead of what the member promises, delete it. The same applies to docs pages: every sentence must inform the reader, none may justify the design.
 - Do not make new parameters optional just to avoid updating call sites. A parameter should only be optional when it has a sensible semantic default and the API is frequently used (where call-site brevity outweighs explicitness). If a parameter is logically required, make it required and update all call sites.
@@ -153,6 +165,28 @@ Example: `src/HotChocolate/Fusion/src/Fusion.Execution/Execution/ThrowHelper.cs`
 Create GraphQL errors through the `ErrorHelper` class of the project you are editing instead of inlining `ErrorBuilder` calls. Each project keeps its own, which centralizes error messages.
 Example: `src/HotChocolate/AspNetCore/src/AspNetCore.Pipeline/Utilities/ErrorHelper.cs`
 
+#### Resource strings
+
+Put the text of every message in a `.resx` file of the project you are editing, and read it through the resource class generated for that file. A project without a `.resx` file adds one for its first message. This covers exception messages, GraphQL error messages, and validation and diagnostic messages, such as composition log entries, in every product project. Test code is exempt.
+
+- The build generates the resource class from the `.resx` file into `obj/`. Edit only the `.resx` file; there is no `.Designer.cs` file to add or commit.
+- Name a key after the type that uses the string, then the member and what the string is, such as the problem, in PascalCase segments joined by underscores: `JsonMessageSerializer_Deserialize_MessageIsNull`. Leave out the member when the type alone is enough: `ErrorHelper_InvalidRequest`, `UuidType_Description`.
+- Insert a new entry where its name sorts by character code, ignoring case, so `_` sorts after letters: the build fails when the entries of a `.resx` file are out of order.
+- Pass data, such as names, paths, and counts, through numbered placeholders (`{0}`). Do not assemble a message from sentence fragments in code: give each wording its own resource string.
+- Attribute arguments, such as `[GraphQLDescription]`, must be compile-time constants and stay in code.
+- The rule covers messages you add or reword.
+
+#### Error messages
+
+Quote with single quotes in error messages, never with double quotes or backticks, including around code and commands: `Run 'nitro login' first.`
+
+- Quote a placeholder that holds a name or a value: `The field '{0}' does not exist on the type '{1}'.` Do not quote a count, limit, or size: `The document contains more than {0} fields.`
+- Do not quote a placeholder that holds a list or a whole sentence. Quote each item where the list is built: `string.Join(", ", names.Select(n => $"'{n}'"))`.
+- In the fixed text, quote an identifier that would otherwise read as an ordinary word, such as a key or option name: `Invalid 'extensions' value.`
+- Do not use contractions: write `must not` and `cannot`, not `mustn't` and `can't`.
+
+GraphQL descriptions and deprecation reasons are Markdown and keep their backticks.
+
 ### src/Fusion
 
 #### Execution nodes
@@ -177,4 +211,4 @@ When you add a value to `ExecutionNodeType`, map it in two places:
 
 The root `version` enum and the `allOf` branch that selects `v1_0_0_plan` are the pattern to copy: a new version adds one enum entry, one branch and one plan definition.
 
-The internal `Format(IBufferWriter<byte>, Operation, ImmutableArray<ExecutionNode>)` overload feeds the SHA-256 that becomes `OperationPlan.Id`. It deliberately omits the `version` property, so leave it alone unless you intend to change every plan id.
+The internal `Format(IBufferWriter<byte>, Operation, ImmutableArray<ExecutionNode>)` overload feeds the SHA-256 that becomes `OperationPlan.Id`. It deliberately omits the `version` property, so leave it alone unless you intend to change every plan ID.

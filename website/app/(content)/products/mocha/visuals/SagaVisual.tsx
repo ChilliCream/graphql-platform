@@ -180,7 +180,7 @@ function buildLayout(lw: number): Layout {
       title: "COMPENSATE",
     },
   ];
-  const [req, proc, refd, comp] = panels;
+  const [req, proc, refund, comp] = panels;
   const reqR = req.x + req.w;
   const reqCx = req.x + req.w / 2;
   const procR = proc.x + proc.w;
@@ -194,7 +194,7 @@ function buildLayout(lw: number): Layout {
   ];
   const seg2: readonly Pt[] = [
     { x: procR, y: RAIL_Y },
-    { x: refd.x, y: RAIL_Y },
+    { x: refund.x, y: RAIL_Y },
   ];
   const seg2a: readonly Pt[] = [
     { x: procR, y: RAIL_Y },
@@ -232,7 +232,7 @@ function buildLayout(lw: number): Layout {
       { x: reqR, y: RAIL_Y, side: "right" },
       { x: proc.x, y: RAIL_Y, side: "left" },
       { x: procR, y: RAIL_Y, side: "right" },
-      { x: refd.x, y: RAIL_Y, side: "left" },
+      { x: refund.x, y: RAIL_Y, side: "left" },
       { x: compR, y: COMP_Y, side: "right" },
       { x: comp.x, y: COMP_Y, side: "left" },
       { x: reqCx, y: py + PANEL_H, side: "bottom" },
@@ -245,7 +245,7 @@ function buildLayout(lw: number): Layout {
         text: "ProcessRefund",
       },
       {
-        x: Math.round((procR + refd.x) / 2),
+        x: Math.round((procR + refund.x) / 2),
         y: RAIL_Y - 12,
         anchor: "middle",
         text: "RefundCompleted",
@@ -257,7 +257,7 @@ function buildLayout(lw: number): Layout {
         text: "RefundFailed",
       },
     ],
-    finalX: refd.x + refd.w / 2,
+    finalX: refund.x + refund.w / 2,
   };
 }
 
@@ -353,23 +353,23 @@ export function SagaVisual() {
       };
 
       const hideToken = () => {
-        const g = E.get("tk");
+        const g = E.get("token");
         if (g) {
           g.style.opacity = "0";
         }
       };
 
       const showToken = (color: string) => {
-        const g = E.get("tk");
+        const g = E.get("token");
         if (!g) {
           return;
         }
         g.style.opacity = "1";
-        E.get("tkcore")?.setAttribute("fill", color);
-        E.get("tkglow")?.setAttribute("fill", color);
-        E.get("tkt1")?.setAttribute("fill", color);
-        E.get("tkt2")?.setAttribute("fill", color);
-        E.get("tkin")?.setAttribute(
+        E.get("token-core")?.setAttribute("fill", color);
+        E.get("token-glow")?.setAttribute("fill", color);
+        E.get("token-trail-1")?.setAttribute("fill", color);
+        E.get("token-trail-2")?.setAttribute("fill", color);
+        E.get("token-inner")?.setAttribute(
           "fill",
           color === AMBER ? "#fde68a" : CORAL_SOFT,
         );
@@ -392,7 +392,7 @@ export function SagaVisual() {
 
       const moveToken = (path: Path, dist: number) => {
         const head = path.at(dist);
-        for (const k of ["tkcore", "tkin", "tkglow"]) {
+        for (const k of ["token-core", "token-inner", "token-glow"]) {
           const el = E.get(k);
           if (el) {
             el.setAttribute("cx", head.x.toFixed(2));
@@ -400,7 +400,7 @@ export function SagaVisual() {
           }
         }
         for (let k = 1; k <= 2; k++) {
-          const el = E.get(`tkt${k}`);
+          const el = E.get(`token-trail-${k}`);
           if (!el) {
             continue;
           }
@@ -428,7 +428,7 @@ export function SagaVisual() {
         hideToken();
       };
 
-      const sched = (steps: readonly Step[]): Schedule => ({
+      const schedule = (steps: readonly Step[]): Schedule => ({
         steps,
         total: steps.reduce((s, x) => s + x.dur, 0),
       });
@@ -436,7 +436,7 @@ export function SagaVisual() {
       const buildHappy = (): Schedule => {
         const L = layoutRef.current;
         const paths = pathsRef.current;
-        return sched([
+        return schedule([
           {
             dur: 675,
             enter: () => {
@@ -491,7 +491,7 @@ export function SagaVisual() {
       const buildFail = (): Schedule => {
         const L = layoutRef.current;
         const paths = pathsRef.current;
-        return sched([
+        return schedule([
           {
             dur: 675,
             enter: () => {
@@ -604,7 +604,7 @@ export function SagaVisual() {
         if (st.path) {
           const f = easeInOut(Math.min(1, t / st.dur));
           moveToken(st.path, f * st.path.total);
-          const g = E.get("tk");
+          const g = E.get("token");
           if (g) {
             let op = st.fadeIn ? Math.min(t / 150, 1) : 1;
             if (st.fadeOut) {
@@ -816,18 +816,23 @@ export function SagaVisual() {
             </g>
           ))}
 
-          <g ref={set("tk")} opacity={0}>
-            <circle ref={set("tkt2")} r={1.6} fill={CORAL} opacity={0} />
-            <circle ref={set("tkt1")} r={2} fill={CORAL} opacity={0} />
+          <g ref={set("token")} opacity={0}>
             <circle
-              ref={set("tkglow")}
+              ref={set("token-trail-2")}
+              r={1.6}
+              fill={CORAL}
+              opacity={0}
+            />
+            <circle ref={set("token-trail-1")} r={2} fill={CORAL} opacity={0} />
+            <circle
+              ref={set("token-glow")}
               r={6}
               fill={CORAL}
               opacity={0.2}
               filter="url(#saga-soft)"
             />
-            <circle ref={set("tkcore")} r={2.5} fill={CORAL} />
-            <circle ref={set("tkin")} r={1.1} fill={CORAL_SOFT} />
+            <circle ref={set("token-core")} r={2.5} fill={CORAL} />
+            <circle ref={set("token-inner")} r={1.1} fill={CORAL_SOFT} />
           </g>
 
           <circle

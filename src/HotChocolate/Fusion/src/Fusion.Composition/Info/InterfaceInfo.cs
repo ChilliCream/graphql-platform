@@ -2,6 +2,6 @@ using HotChocolate.Types.Mutable;
 
 namespace HotChocolate.Fusion.Info;
 
-internal record InterfaceInfo(
+internal sealed record InterfaceInfo(
     MutableInterfaceTypeDefinition InterfaceType,
     MutableSchemaDefinition Schema);

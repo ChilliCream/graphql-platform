@@ -13,7 +13,7 @@ using VariableBatchRequest = HotChocolate.Transport.VariableBatchRequest;
 
 namespace HotChocolate.Fusion;
 
-public class VariableBatchingTests : FusionTestBase
+public sealed class VariableBatchingTests : FusionTestBase
 {
     [Fact]
     public async Task Execute_Should_ProduceAResultPerVariableSet_When_ServerOptionsAreDefault()

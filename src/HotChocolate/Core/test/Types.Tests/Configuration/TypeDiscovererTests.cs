@@ -7,7 +7,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.Configuration;
 
-public class TypeDiscovererTests
+public sealed class TypeDiscovererTests
 {
     private readonly ITypeInspector _typeInspector = new DefaultTypeInspector();
 
@@ -209,14 +209,10 @@ public class TypeDiscovererTests
         var errors = typeDiscoverer.DiscoverTypes();
 
         // assert
-        Assert.Collection(
-            errors,
-            error =>
-            {
-                Assert.Equal(ErrorCodes.Schema.UnresolvedTypes, error.Code);
-                Assert.IsType<ObjectType<QueryWithInferError>>(error.TypeSystemObject);
-                Assert.False(error.Extensions.ContainsKey("involvedTypes"));
-            });
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.UnresolvedTypes, error.Code);
+        Assert.IsType<ObjectType<QueryWithInferError>>(error.TypeSystemObject);
+        Assert.False(error.Extensions.ContainsKey("involvedTypes"));
 
         new SchemaException(errors).Message.MatchSnapshot();
     }
@@ -244,14 +240,10 @@ public class TypeDiscovererTests
         var errors = typeDiscoverer.DiscoverTypes();
 
         // assert
-        Assert.Collection(
-            errors,
-            error =>
-            {
-                Assert.Equal(ErrorCodes.Schema.UnresolvedTypes, error.Code);
-                Assert.IsType<ObjectType<QueryWithInferError>>(error.TypeSystemObject);
-                Assert.True(error.Extensions.ContainsKey("involvedTypes"));
-            });
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.UnresolvedTypes, error.Code);
+        Assert.IsType<ObjectType<QueryWithInferError>>(error.TypeSystemObject);
+        Assert.True(error.Extensions.ContainsKey("involvedTypes"));
     }
 
     [Fact]

@@ -20,6 +20,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.HeaderPropagation" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <!-- Dependency of Microsoft.AspNetCore.Authentication.JwtBearer. Pinned to secure version. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" VersionOverride="10.0.16" />
     <PackageReference Include="Moq" />
   </ItemGroup>
 

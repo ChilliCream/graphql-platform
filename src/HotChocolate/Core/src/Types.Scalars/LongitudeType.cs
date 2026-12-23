@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
 using HotChocolate.Features;
 using HotChocolate.Language;
@@ -8,7 +9,7 @@ using static System.Math;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `LongitudeType` scalar represents a valid decimal degrees longitude number.
+/// The <c>LongitudeType</c> scalar represents a valid decimal degrees longitude number.
 /// <a href="https://en.wikipedia.org/wiki/Longitude">Read More</a>
 /// </summary>
 public class LongitudeType : ScalarType<double, StringValueNode>
@@ -87,7 +88,7 @@ public class LongitudeType : ScalarType<double, StringValueNode>
         private const double Max = 180.0;
         private const int MaxPrecision = 8;
 
-        public static bool IsValid(double value) => value is > Min and < Max;
+        public static bool IsValid(double value) => value is >= Min and <= Max;
 
         public static bool TryDeserialize(
             string serialized,
@@ -96,17 +97,21 @@ public class LongitudeType : ScalarType<double, StringValueNode>
             var coords = LatitudeType.ValidationPattern.Matches(serialized);
             if (coords.Count > 0)
             {
-                var minute = double.TryParse(coords[0].Groups[2].Value, out var min)
-                    ? min / 60
-                    : 0;
-                var second = double.TryParse(coords[0].Groups[4].Value, out var sec)
+                var minute =
+                    double.Parse(coords[0].Groups[2].Value, CultureInfo.InvariantCulture) / 60;
+                var second = double.TryParse(
+                    coords[0].Groups[4].Value,
+                    CultureInfo.InvariantCulture,
+                    out var sec)
                     ? sec / 3600
                     : 0;
-                var degree = double.Parse(coords[0].Groups[1].Value);
+                var degree = double.Parse(coords[0].Groups[1].Value, CultureInfo.InvariantCulture);
                 var result = degree + minute + second;
 
                 // Southern and western coordinates must be negative decimals
-                var deserialized = coords[0].Groups[7].Value is "W" or "S" ? -result : result;
+                var deserialized = coords[0].Groups[7].Value is "S" or "s" or "W" or "w"
+                    ? -result
+                    : result;
 
                 value = deserialized;
                 return IsValid(deserialized);
@@ -122,28 +127,36 @@ public class LongitudeType : ScalarType<double, StringValueNode>
         {
             if (IsValid(runtimeValue))
             {
-                var degree = runtimeValue >= 0
-                    ? Floor(runtimeValue)
-                    : Ceiling(runtimeValue);
-                var degreeDecimals = runtimeValue - degree;
+                var absoluteValue = Abs(runtimeValue);
+                var degree = Floor(absoluteValue);
 
-                var minutesWhole = degreeDecimals * 60;
-                var minutes = minutesWhole >= 0
-                    ? Floor(minutesWhole)
-                    : Ceiling(minutesWhole);
-                var minutesDecimal = minutesWhole - minutes;
+                var minutesWhole = (absoluteValue - degree) * 60;
+                var minutes = Floor(minutesWhole);
 
-                var seconds =
-                    Round(minutesDecimal * 60, MaxPrecision, MidpointRounding.AwayFromZero);
+                var seconds = Round(
+                    (minutesWhole - minutes) * 60,
+                    MaxPrecision,
+                    MidpointRounding.AwayFromZero);
 
-                var serializedLatitude = degree switch
+                // Rounding can produce 60 seconds
+                if (seconds >= 60)
                 {
-                    >= 0 and < Max => $"{degree}° {minutes}' {seconds}\" E",
-                    < 0 and > Min => $"{Abs(degree)}° {Abs(minutes)}' {Abs(seconds)}\" W",
-                    _ => $"{degree}° {minutes}' {seconds}\""
-                };
+                    seconds = 0;
+                    minutes++;
+                }
 
-                resultValue = serializedLatitude;
+                if (minutes >= 60)
+                {
+                    minutes = 0;
+                    degree++;
+                }
+
+                var hemisphere = runtimeValue < 0 ? 'W' : 'E';
+
+                resultValue = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{degree}° {minutes}' {seconds:0.########}\" {hemisphere}");
+
                 return true;
             }
 

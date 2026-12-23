@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.CostAnalysis;
 
-public class ConnectionOverridePagingCostTests
+public sealed class ConnectionOverridePagingCostTests
 {
     // A connection field whose paging options come from [UseConnection] (not [UsePaging]) must
     // still honor the global MaxPageSize for its @listSize.assumedSize when the attribute does

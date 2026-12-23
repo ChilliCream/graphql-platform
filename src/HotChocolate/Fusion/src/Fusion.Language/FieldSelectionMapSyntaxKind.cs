@@ -20,5 +20,15 @@ public enum FieldSelectionMapSyntaxKind
     NullValue,
     EnumValue,
     ListValue,
-    ObjectValue
+    ObjectValue,
+    FunctionCall,
+    FunctionCallPath,
+    FunctionCallObjectValueSelection,
+    FunctionCallListValueSelection,
+    LiteralValueSelection,
+    Lambda,
+    FunctionArgumentList,
+    FunctionArgumentObject,
+    FunctionArgumentObjectField,
+    CoalesceValueSelection
 }

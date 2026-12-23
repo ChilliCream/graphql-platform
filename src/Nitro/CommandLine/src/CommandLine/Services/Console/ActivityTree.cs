@@ -9,11 +9,7 @@ internal sealed class ActivityTree : Renderable
     private const string BranchLane = "│   ";
     private const string LastLane = "    ";
 
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private readonly List<ActivityEntry> _rootEntries = [];
     private readonly Spinner _spinner = Spinner.Known.Default;
 

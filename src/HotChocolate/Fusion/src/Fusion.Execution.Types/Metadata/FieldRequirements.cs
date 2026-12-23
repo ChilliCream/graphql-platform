@@ -77,11 +77,7 @@ public sealed class FieldRequirements : INeedsCompletion
     /// set per context name. Empty if no map entry has a context path.
     /// </summary>
     public ImmutableDictionary<string, SelectionSetNode> ContextRequirements { get; private set; }
-#if NET10_0_OR_GREATER
         = [];
-#else
-        = ImmutableDictionary<string, SelectionSetNode>.Empty;
-#endif
 
     void INeedsCompletion.Complete(FusionSchemaDefinition schema, CompositeSchemaBuilderContext context)
     {

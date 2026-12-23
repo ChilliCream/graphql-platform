@@ -143,7 +143,7 @@ File-based source schemas are being retired. Replace `WithGraphQLSchemaFile` wit
 +builder.AddNitroComposition();
 ```
 
-`AddNitroComposition` optionally takes a Nitro stage. With a stage, the AppHost composes the local source schemas on top of the fusion configuration that Nitro serves for that stage, and `WithNitroApiId` selects the API a gateway composes against. See [Local Development](../local-development.md) for the full workflow.
+`AddNitroComposition` optionally takes a Nitro stage. With a stage, the AppHost composes the local source schemas on top of the Fusion configuration that Nitro serves for that stage, and `WithNitroApiId` selects the API a gateway composes against. See [Local Development](../local-development.md) for the full workflow.
 
 ```csharp
 builder.AddNitroComposition("dev");

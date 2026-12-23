@@ -10,11 +10,16 @@ namespace HotChocolate.Fusion.Definitions;
 /// The <c>@fusion__schema_metadata</c> directive is used to provide additional metadata for a
 /// source schema.
 /// </summary>
+/// <remarks>
+/// With <c>includeConnectorArguments</c>, the directive also declares the <c>origin</c> and
+/// <c>label</c> arguments of a generated connector source schema.
+/// </remarks>
 internal sealed class FusionSchemaMetadataMutableDirectiveDefinition : MutableDirectiveDefinition
 {
     public FusionSchemaMetadataMutableDirectiveDefinition(
         MutableScalarTypeDefinition stringType,
-        MutableScalarTypeDefinition booleanType)
+        MutableScalarTypeDefinition booleanType,
+        bool includeConnectorArguments)
         : base(FusionSchemaMetadata)
     {
         Description = FusionSchemaMetadataMutableDirectiveDefinition_Description;
@@ -25,6 +30,12 @@ internal sealed class FusionSchemaMetadataMutableDirectiveDefinition : MutableDi
         });
 
         Arguments.Add(new MutableInputFieldDefinition(argNames.Kind, stringType));
+
+        if (includeConnectorArguments)
+        {
+            Arguments.Add(new MutableInputFieldDefinition(argNames.Origin, stringType));
+            Arguments.Add(new MutableInputFieldDefinition(argNames.Label, stringType));
+        }
 
         Arguments.Add(
             new MutableInputFieldDefinition(

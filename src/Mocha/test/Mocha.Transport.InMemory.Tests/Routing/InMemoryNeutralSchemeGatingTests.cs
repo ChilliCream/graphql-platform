@@ -10,7 +10,7 @@ namespace Mocha.Transport.InMemory.Tests.Routing;
 /// (<c>queue:</c> and <c>topic:</c>). The central endpoint router applies the cross-transport
 /// selection rules.
 /// </summary>
-public class InMemoryNeutralSchemeGatingTests
+public sealed class InMemoryNeutralSchemeGatingTests
 {
     [Fact]
     public void NeutralScheme_Should_BeClaimed_When_TransportIsDefault()

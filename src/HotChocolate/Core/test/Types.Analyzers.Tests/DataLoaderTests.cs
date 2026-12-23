@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace HotChocolate.Types;
 
-public class DataLoaderTests
+public sealed class DataLoaderTests
 {
     [Fact]
     public void TryCreate_Should_CreateBatchModel_When_GenericAttributeUsesClosedKindInterface()

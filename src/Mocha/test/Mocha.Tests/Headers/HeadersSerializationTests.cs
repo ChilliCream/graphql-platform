@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Mocha.Tests;
 
-public class HeadersSerializationTests
+public sealed class HeadersSerializationTests
 {
     [Theory]
     [MemberData(nameof(ExactRoundTripCases))]
@@ -71,8 +71,7 @@ public class HeadersSerializationTests
         // assert
         Assert.NotNull(result);
         Assert.True(result.TryGetValue("nested", out var value));
-        Assert.IsType<Dictionary<string, object?>>(value);
-        var dict = (Dictionary<string, object?>)value;
+        var dict = Assert.IsType<Dictionary<string, object?>>(value);
         Assert.Equal("innerValue", dict["innerKey"]);
         Assert.Equal(123, dict["innerNumber"]);
     }
@@ -120,8 +119,7 @@ public class HeadersSerializationTests
         // assert
         Assert.NotNull(result);
         Assert.True(result.TryGetValue(key, out var value));
-        Assert.IsType<object[]>(value);
-        var array = (object[])value;
+        var array = Assert.IsType<object[]>(value);
         Assert.Equal(expected.Length, array.Length);
         for (var i = 0; i < expected.Length; i++)
         {
@@ -148,8 +146,7 @@ public class HeadersSerializationTests
         // assert
         Assert.NotNull(result);
         Assert.True(result.TryGetValue("items", out var value));
-        Assert.IsType<object[]>(value);
-        var array = (object[])value;
+        var array = Assert.IsType<object[]>(value);
         Assert.Equal(2, array.Length);
         var first = (Dictionary<string, object?>)array[0];
         Assert.Equal(1, first["id"]);
@@ -275,8 +272,7 @@ public class HeadersSerializationTests
         // assert
         Assert.NotNull(result);
         Assert.True(result.TryGetValue("nested", out var value));
-        Assert.IsType<Dictionary<string, object?>>(value);
-        var dict = (Dictionary<string, object?>)value;
+        var dict = Assert.IsType<Dictionary<string, object?>>(value);
         Assert.Equal("value", dict["inner"]);
         Assert.Equal(42, dict["count"]);
     }
@@ -293,8 +289,7 @@ public class HeadersSerializationTests
         // assert
         Assert.NotNull(result);
         Assert.True(result.TryGetValue("items", out var value));
-        Assert.IsType<object[]>(value);
-        var array = (object[])value;
+        var array = Assert.IsType<object[]>(value);
         Assert.Equal(3, array.Length);
     }
 

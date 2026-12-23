@@ -22,7 +22,7 @@ We also wanted to build a gateway that embraces the entire GraphQL Federation ec
 
 With Platform 17, we are taking the next step in this journey by introducing a new product: Nitro Router.
 
-# Introducing Nitro Router
+# A New Generation of GraphQL Routers
 
 Nitro Router is a high-performance, single-binary GraphQL Federation router built on top of the Fusion core architecture.
 

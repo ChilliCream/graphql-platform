@@ -36,7 +36,7 @@ public readonly struct OperationResultData
     }
 
     /// <summary>
-    /// Gets the object representing the `Data` property of the GraphQL response.
+    /// Gets the object representing the <c>Data</c> property of the GraphQL response.
     /// </summary>
     public object Value { get; }
 

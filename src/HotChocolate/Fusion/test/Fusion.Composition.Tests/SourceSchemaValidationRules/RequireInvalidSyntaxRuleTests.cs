@@ -58,4 +58,32 @@ public sealed class RequireInvalidSyntaxRuleTests : RuleTestBase
                 """
             ]);
     }
+
+    [Theory]
+    [InlineData("id->first()")]
+    [InlineData("id->first()->last()")]
+    [InlineData("id->filter(x => x->eq(x))")]
+    [InlineData("id ?? fallback")]
+    [InlineData("$(42)")]
+    [InlineData("{ value: id->first() }")]
+    [InlineData("{ value: id->first()->last() }")]
+    [InlineData("{ value: id->filter(x => x->eq(x)) }")]
+    [InlineData("{ value: id ?? fallback }")]
+    [InlineData("{ value: $(42) }")]
+    public void Validate_Should_Succeed_When_MappingUsesExtendedSyntax(string mapping)
+    {
+        AssertValid(
+            [
+                $$"""
+                type User @key(fields: "id") {
+                    id: ID!
+                    profile(name: String! @require(field: "{{mapping}}")): Profile
+                }
+
+                type Profile {
+                    name: String
+                }
+                """
+            ]);
+    }
 }

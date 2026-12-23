@@ -48,7 +48,7 @@ public class HeadersJsonConverter : JsonConverter<IHeaders>
 
         if (reader.TokenType != JsonTokenType.StartObject)
         {
-            throw new JsonException($"Expected StartObject token, got {reader.TokenType}");
+            throw new JsonException($"Expected StartObject token, got '{reader.TokenType}'");
         }
 
         var headers = new Headers();
@@ -62,7 +62,7 @@ public class HeadersJsonConverter : JsonConverter<IHeaders>
 
             if (reader.TokenType != JsonTokenType.PropertyName)
             {
-                throw new JsonException($"Expected PropertyName token, got {reader.TokenType}");
+                throw new JsonException($"Expected PropertyName token, got '{reader.TokenType}'");
             }
 
             var key = reader.GetString()!;
@@ -131,7 +131,7 @@ public class HeadersJsonConverter : JsonConverter<IHeaders>
                 return ReadArray(ref reader, options);
 
             default:
-                throw new JsonException($"Unexpected token type: {reader.TokenType}");
+                throw new JsonException($"Unexpected token type: '{reader.TokenType}'");
         }
     }
 
@@ -148,7 +148,7 @@ public class HeadersJsonConverter : JsonConverter<IHeaders>
 
             if (reader.TokenType != JsonTokenType.PropertyName)
             {
-                throw new JsonException($"Expected PropertyName token, got {reader.TokenType}");
+                throw new JsonException($"Expected PropertyName token, got '{reader.TokenType}'");
             }
 
             var key = reader.GetString()!;

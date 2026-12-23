@@ -1,8 +1,6 @@
-using CookieCrumble.Xunit3.Attributes;
-
 namespace HotChocolate.Types;
 
-public class ObjectTypeTests
+public sealed class ObjectTypeTests
 {
     [Fact]
     public async Task GenerateSource_BatchDataLoader_MatchesSnapshot()
@@ -904,8 +902,7 @@ public class ObjectTypeTests
             """).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    [UseCulture("sv-SE")]
+    [CulturedFact(["sv-SE"])]
     public async Task Generate_Should_WriteInvariantNumberDefaultValues_When_CultureUsesDecimalCommaAndMinusSign()
     {
         // arrange
