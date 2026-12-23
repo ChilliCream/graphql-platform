@@ -26,6 +26,7 @@ public sealed class KafkaClientConfigurationTests
             { "enable.auto.commit", "true" },
             { "enable.auto.offset.store", "true" },
             { "auto.offset.reset", "earliest" },
+            { "enable.partition.eof", "false" },
             { "topic.auto.offset.reset", "latest" },
             { "group.id", "my-group" },
             { "partition.assignment.strategy", "range" },

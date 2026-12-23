@@ -19,6 +19,13 @@ public static class TransportCircuitBreakerMiddleware
         => new(
             static (context, next) =>
             {
+                // An open breaker would hold up every partition of a stream endpoint, where a failing record
+                // blocks only its own and runs again after growing pauses.
+                if (context.Endpoint is StreamEndpoint)
+                {
+                    return next;
+                }
+
                 var circuitBreaker = context.Transport.Options.CircuitBreaker;
                 var breakDuration = circuitBreaker.BreakDuration;
 

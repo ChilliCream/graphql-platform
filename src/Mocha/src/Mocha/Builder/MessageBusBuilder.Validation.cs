@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using Mocha.Sagas;
 
 namespace Mocha;
 
@@ -33,7 +34,101 @@ public partial class MessageBusBuilder
             return;
         }
 
+        if (context.Transports.Length > 0
+            && context.Transports.All(static t => !t.Routing.BindsHandlers))
+        {
+            var consumer = unboundRoutes[0].Consumer!;
+
+            throw consumer is SagaConsumer
+                ? ThrowHelper.SagaNotSupportedOnStream(consumer.Name)
+                : ThrowHelper.HandlerNotBoundToStream(consumer.Name);
+        }
+
         throw new InvalidOperationException(context.FormatUnboundInboundRoutes(unboundRoutes));
+    }
+
+    private static void ValidateStreamEndpoints(IMessagingSetupContext context)
+    {
+        var streams = new HashSet<(string, string)>();
+
+        foreach (var endpoint in context.Transports
+            .SelectMany(static t => t.ReceiveEndpoints)
+            .OfType<StreamEndpoint>()
+            .OrderBy(static e => e.Name, StringComparer.Ordinal))
+        {
+            var name = endpoint.StreamName;
+            var group = endpoint.Group;
+
+            if (!streams.Add((name, group)))
+            {
+                throw ThrowHelper.StreamConfiguredTwice(name, group);
+            }
+
+            if (endpoint.StartFrom is null)
+            {
+                throw ThrowHelper.StreamStartPositionRequired(name, group);
+            }
+
+            var routes = context.Router.GetInboundByEndpoint(endpoint);
+
+            if (routes.Count == 0)
+            {
+                throw ThrowHelper.StreamHandlerRequired(name, group);
+            }
+
+            foreach (var route in routes)
+            {
+                if (route.Consumer is not { } consumer)
+                {
+                    continue;
+                }
+
+                if (route.Kind is InboundRouteKind.Send or InboundRouteKind.Request)
+                {
+                    throw ThrowHelper.RequestHandlerNotSupportedOnStream(consumer.Name, name, group);
+                }
+
+                if (consumer.GetType() is { IsGenericType: true } type
+                    && type.GetGenericTypeDefinition() == typeof(BatchConsumer<,>))
+                {
+                    throw ThrowHelper.BatchHandlerNotSupportedOnStream(consumer.Name, name, group);
+                }
+            }
+
+            EnsureOneHandlerPerMessage(context, endpoint, routes);
+        }
+    }
+
+    // A record is handled by one consumer, so that a failure repeats only that consumer.
+    private static void EnsureOneHandlerPerMessage(
+        IMessagingSetupContext context,
+        StreamEndpoint endpoint,
+        IEnumerable<InboundRoute> routes)
+    {
+        foreach (var messageType in context.Messages.MessageTypes.OrderBy(
+            static m => m.Identity,
+            StringComparer.Ordinal))
+        {
+            var consumers = routes
+                .Where(route => route.MessageType is { } handled
+                    && (handled == messageType || messageType.EnclosedMessageTypes.Contains(handled)))
+                .Select(static route => route.Consumer)
+                .OfType<Consumer>()
+                .Distinct()
+                .Select(static consumer => consumer.Name)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+
+            if (consumers.Length > 1)
+            {
+                throw ThrowHelper.StreamHandlersOverlap(
+                    consumers[0],
+                    consumers[1],
+                    messageType.RuntimeType,
+                    endpoint.StreamName,
+                    endpoint.Group);
+            }
+        }
     }
 }
 

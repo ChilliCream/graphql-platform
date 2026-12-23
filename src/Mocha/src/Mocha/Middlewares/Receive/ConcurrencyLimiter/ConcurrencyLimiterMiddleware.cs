@@ -34,6 +34,12 @@ public sealed class ConcurrencyLimiterMiddleware(int maxConcurrency) : IDisposab
         => new(
             static (context, next) =>
             {
+                // A stream endpoint limits how many partitions it handles at once itself.
+                if (context.Endpoint is StreamEndpoint)
+                {
+                    return next;
+                }
+
                 // Feature values are resolved from endpoint -> transport -> bus to support overrides.
                 var enabled = context.GetConfiguration(f => f.Enabled) ?? true;
 

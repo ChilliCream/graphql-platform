@@ -125,6 +125,12 @@ internal sealed class ReceiveFaultMiddleware(
         => new(
             static (context, next) =>
             {
+                // Handling the exception here would finish the record, which has to block its partition.
+                if (context.Endpoint is StreamEndpoint)
+                {
+                    return next;
+                }
+
                 var errorEndpoint = context.Endpoint.Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint;
                 var pools = context.Services.GetRequiredService<IMessagingPools>();
                 var timeProvider = context.Services.GetRequiredService<TimeProvider>();

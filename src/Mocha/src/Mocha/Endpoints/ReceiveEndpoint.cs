@@ -84,6 +84,11 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     public IFeatureCollection Features { get; } = new FeatureCollection();
 
     /// <summary>
+    /// Whether an exception that escapes the pipeline is thrown to the caller instead of being logged.
+    /// </summary>
+    private protected virtual bool HandsBackExceptions => false;
+
+    /// <summary>
     /// Processes a single incoming message through the receive pipeline.
     /// </summary>
     /// <remarks>
@@ -131,7 +136,7 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
 
                 await _pipeline(context).ConfigureAwait(false);
             }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested && !HandsBackExceptions)
             {
                 // exceptions should technically never bubble up here.
                 using var _ = logger.BeginMessageScope(LogLevel.Critical, context);
@@ -376,6 +381,11 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
 
         var feature = context.Features.GetOrSet<ReceiveConsumerFeature>();
         var consumers = feature.Consumers;
+
+        if (consumers.Count == 0 && context.Endpoint is StreamEndpoint stream)
+        {
+            stream.RecordPassedOver();
+        }
 
         foreach (var consumer in consumers)
         {

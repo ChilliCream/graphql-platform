@@ -64,6 +64,13 @@ internal sealed class ReceiveDeadLetterMiddleware(
         => new(
             static (context, next) =>
             {
+                // Handling an exception here would finish the record. A stream endpoint also passes over a
+                // record that no handler takes, and never moves it.
+                if (context.Endpoint is StreamEndpoint)
+                {
+                    return next;
+                }
+
                 var deadLetterEndpoint =
                     context.Endpoint.Features.Get<ReceiveSkippedEndpointFeature>()?.Endpoint
                     ?? context.Endpoint.Features.Get<ReceiveFaultEndpointFeature>()?.Endpoint;
