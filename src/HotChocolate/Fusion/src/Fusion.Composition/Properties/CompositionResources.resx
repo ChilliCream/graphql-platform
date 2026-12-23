@@ -677,7 +677,7 @@
     <value>The argument '{0}' has a different type shape in schema '{1}' than it does in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution" xml:space="preserve">
-    <value>Change the type of the argument '{0}' in schema '{1}' ({2}) or in schema '{3}' ({4}) so that both source schemas declare the same type.</value>
+    <value>Change the type of the argument '{0}' in schema '{1}' ('{2}') or in schema '{3}' ('{4}') so that both source schemas declare the same type.</value>
   </data>
   <data name="LogEntryHelper_FieldWithMissingRequiredArgument" xml:space="preserve">
     <value>The argument '{0}' must be defined as required in schema '{1}'. Arguments marked with @require are treated as non-required.</value>
@@ -713,7 +713,7 @@
     <value>The input field '{0}' has a different type shape in schema '{1}' than it does in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_InputFieldTypesNotMergeable_Resolution" xml:space="preserve">
-    <value>Change the type of the input field '{0}' in schema '{1}' ({2}) or in schema '{3}' ({4}) so that both source schemas declare the same type.</value>
+    <value>Change the type of the input field '{0}' in schema '{1}' ('{2}') or in schema '{3}' ('{4}') so that both source schemas declare the same type.</value>
   </data>
   <data name="LogEntryHelper_InputWithMissingOneOf" xml:space="preserve">
     <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf' directive, since the same type has been annotated with it in schema '{2}'.</value>

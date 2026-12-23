@@ -97,7 +97,7 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input field 'AuthorInput.birthdate' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' (String!) or in schema 'B' (DateTime!) so that both source schemas declare the same type.",
+                    "resolution": "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' ('String!') or in schema 'B' ('DateTime!') so that both source schemas declare the same type.",
                     "code": "INPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "AuthorInput.birthdate",
@@ -130,7 +130,7 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input field 'AuthorInput.birthdate' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' (String!) or in schema 'B' ([String!]) so that both source schemas declare the same type.",
+                    "resolution": "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' ('String!') or in schema 'B' ('[String!]') so that both source schemas declare the same type.",
                     "code": "INPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "AuthorInput.birthdate",
@@ -168,8 +168,8 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
         // assert
         var entry = Assert.Single(log);
         Assert.Equal(
-            "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' ([String!]) "
-            + "or in schema 'B' (Int) so that both source schemas declare the same type.",
+            "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' "
+            + "('[String!]') or in schema 'B' ('Int') so that both source schemas declare the same type.",
             entry.Resolution);
     }
 }
