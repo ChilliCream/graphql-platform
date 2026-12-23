@@ -77,13 +77,11 @@ internal static class RetryExecutor
                 // Calculate delay.
                 var delay = CalculateDelay(attempts, retryConfig);
 
-                // Notify caller of retry attempt.
+                var wait = delay > TimeSpan.Zero
+                    ? Task.Delay(delay, timeProvider, cancellationToken)
+                    : Task.CompletedTask;
                 onRetry?.Invoke(state, ex, attempts, delay);
-
-                if (delay > TimeSpan.Zero)
-                {
-                    await Task.Delay(delay, timeProvider, cancellationToken).ConfigureAwait(false);
-                }
+                await wait.ConfigureAwait(false);
             }
         }
     }
