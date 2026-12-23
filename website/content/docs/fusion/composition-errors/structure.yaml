@@ -2,8 +2,32 @@ title: Composition Errors
 items:
   - path: index
     title: Overview
+  - path: enum-values-mismatch
+    title: Enum Values Mismatch
+  - path: field-argument-not-shared
+    title: Field Argument Not Shared
+  - path: field-argument-types-not-mergeable
+    title: Field Argument Types Not Mergeable
+  - path: field-with-missing-required-argument
+    title: Field with Missing Required Argument
+  - path: input-field-default-mismatch
+    title: Input Field Default Mismatch
+  - path: input-field-not-shared
+    title: Input Field Not Shared
+  - path: input-field-types-not-mergeable
+    title: Input Field Types Not Mergeable
+  - path: input-with-missing-oneof
+    title: Input with Missing OneOf
+  - path: input-with-missing-required-fields
+    title: Input with Missing Required Fields
+  - path: interface-field-no-implementation
+    title: Interface Field No Implementation
   - path: invalid-field-sharing
     title: Invalid Field Sharing
+  - path: invalid-graphql
+    title: Invalid GraphQL
+  - path: invalid-merged-graphql
+    title: Invalid Merged GraphQL
   - path: invalid-shareable-usage
     title: Invalid Shareable Usage
   - path: is-fields-has-context-path
@@ -34,10 +58,22 @@ items:
     title: Lookup Returns List
   - path: lookup-returns-non-nullable-type
     title: Lookup Returns Non-Nullable Type
+  - path: output-field-types-not-mergeable
+    title: Output Field Types Not Mergeable
   - path: override-from-self
     title: Override from Self
   - path: override-on-interface
     title: Override on Interface
+  - path: root-mutation-used
+    title: Root Mutation Used
+  - path: root-query-used
+    title: Root Query Used
+  - path: root-subscription-used
+    title: Root Subscription Used
+  - path: specified-by-url-mismatch
+    title: Specified by URL Mismatch
+  - path: type-kind-mismatch
+    title: Type Kind Mismatch
   - path: unreachable-source-field
     title: Unreachable Source Field
   - path: unsatisfiable-query-path
