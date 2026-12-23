@@ -2054,6 +2054,37 @@ public sealed class ConnectSchemaTranslatorTests
         return result.Value.ToString();
     }
 
+    [Fact]
+    public void Translate_Should_FailWithOneError_When_ConnectWithoutHttpIsOnMutationRoot()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              ping: Int @connect(http: { GET: "https://example.com/ping" }, selection: "$")
+            }
+            type Mutation {
+              user: UserMutations @connect(selection: "$({})")
+            }
+            type UserMutations {
+              touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
+            }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, error.Code);
+        Assert.Equal("Mutation.user", error.Coordinate?.ToString());
+        Assert.Equal(
+            "The '@connect' on 'Mutation.user' in schema 'users' omits 'http', but a root mutation "
+            + "field must be resolved by a call. Add 'http' to it, or resolve the field with a "
+            + "source schema.",
+            error.Message);
+    }
+
     private static IEnumerable<string> ReadLines(string sdl, string prefix)
         => sdl.Split('\n')
             .Select(line => line.Trim())

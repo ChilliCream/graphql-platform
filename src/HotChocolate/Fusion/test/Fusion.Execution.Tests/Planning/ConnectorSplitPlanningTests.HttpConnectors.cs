@@ -214,26 +214,21 @@ public sealed partial class ConnectorSplitPlanningTests
             # name: crm
             schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
                 query: Query
-                mutation: Mutation
             }
 
             type Query {
                 userById(id: ID!): User
                     @lookup
                     @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+                user: UserQueries @map(selection: "{}")
             }
 
-            type Mutation {
-                user: UserMutations @map(selection: "{}")
-            }
-
-            type UserMutations {
-                createOrder(userId: ID!): Order
+            type UserQueries {
+                orders(userId: ID!): [Order]
                     @http(
                         source: "crm"
-                        method: POST
                         route: "/users/{$args.userId}/orders"
-                        selection: "{ id }"
+                        selection: "items[{ id }]"
                     )
             }
 
@@ -251,9 +246,9 @@ public sealed partial class ConnectorSplitPlanningTests
         var plan = PlanOperation(
             schema,
             """
-            mutation {
+            {
               user {
-                createOrder(userId: "1") {
+                orders(userId: "1") {
                   id
                 }
               }

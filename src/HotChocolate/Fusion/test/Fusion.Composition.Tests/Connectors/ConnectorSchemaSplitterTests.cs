@@ -822,35 +822,24 @@ public sealed class ConnectorSchemaSplitterTests
             """
             schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
                 query: Query
-                mutation: Mutation
             }
 
             type Query {
                 userById(id: ID!): User
                     @lookup
                     @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+                user: UserQueries @map(selection: "{}")
             }
 
-            type Mutation {
-                user: UserMutations @map(selection: "{}")
-            }
-
-            type UserMutations {
-                rename(id: ID!, name: String!): User
+            type UserQueries {
+                byEmail(email: String!): User
                     @http(
                         source: "crm"
-                        method: PATCH
-                        route: "/users/{$args.id}"
-                        body: "{ name: $args.name }"
+                        route: "/users?email={$args.email}"
                         selection: "{ id name }"
                     )
-                delete(id: ID!): Boolean
-                    @http(
-                        source: "crm"
-                        method: DELETE
-                        route: "/users/{$args.id}"
-                        selection: "deleted"
-                    )
+                count: Int
+                    @http(source: "crm", route: "/users/count", selection: "total")
             }
 
             type User {
@@ -885,27 +874,10 @@ public sealed class ConnectorSchemaSplitterTests
             }
             """,
             """
-            # crm_UserMutations_delete_0
+            # crm_UserQueries_byEmail_0
 
-            type Mutation {
-              user: UserMutations @shareable
-            }
-
-            type UserMutations {
-              delete(id: ID!): Boolean
-                @http(
-                  source: "crm"
-                  method: DELETE
-                  route: "/users/{$args.id}"
-                  selection: "deleted"
-                )
-            }
-            """,
-            """
-            # crm_UserMutations_rename_0
-
-            type Mutation {
-              user: UserMutations @shareable
+            type Query {
+              user: UserQueries @shareable
             }
 
             type User @key(fields: "id") {
@@ -913,15 +885,24 @@ public sealed class ConnectorSchemaSplitterTests
               name: String @shareable
             }
 
-            type UserMutations {
-              rename(id: ID!, name: String!): User
+            type UserQueries {
+              byEmail(email: String!): User
                 @http(
                   source: "crm"
-                  method: PATCH
-                  route: "/users/{$args.id}"
-                  body: "{ name: $args.name }"
+                  route: "/users?email={$args.email}"
                   selection: "{ id name }"
                 )
+            }
+            """,
+            """
+            # crm_UserQueries_count_0
+
+            type Query {
+              user: UserQueries @shareable
+            }
+
+            type UserQueries {
+              count: Int @http(source: "crm", route: "/users/count", selection: "total")
             }
             """
         ]);
@@ -1318,6 +1299,120 @@ public sealed class ConnectorSchemaSplitterTests
         // assert
         Assert.True(log.IsEmpty);
         Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Compose_Should_FailWithOneError_When_GroupingFieldIsOnMutation()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type Mutation {
+                user: UserMutations @map(selection: "{}")
+            }
+
+            type UserMutations {
+                rename(id: ID!, name: String!): User
+                    @http(
+                        source: "crm"
+                        method: PATCH
+                        route: "/users/{$args.id}"
+                        body: "{ name: $args.name }"
+                        selection: "{ id name }"
+                    )
+                delete(id: ID!): Boolean
+                    @http(
+                        source: "crm"
+                        method: DELETE
+                        route: "/users/{$args.id}"
+                        selection: "deleted"
+                    )
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Mutation.user", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
+            + "its fields directly on 'Mutation'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Split_Should_Fail_When_ChildOfHttpMutationFieldHasNoKey()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                ping: Int @http(source: "crm", route: "/ping", selection: "value")
+            }
+
+            type Mutation {
+                user: UserMutations
+                    @http(source: "crm", method: POST, route: "/user", selection: "{}")
+            }
+
+            type UserMutations {
+                rename(id: ID!, name: String!): User
+                    @http(
+                        source: "crm"
+                        method: PATCH
+                        route: "/users/{$args.id}"
+                        body: "{ name: $args.name }"
+                        selection: "{ id name }"
+                    )
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorParentKeyMissing, entry.Code);
+        Assert.Equal(
+            "The connector on 'UserMutations.rename' in schema 'crm' needs a key for 'UserMutations': "
+            + "require a field of 'UserMutations' or declare a @lookup for it.",
+            entry.Message);
     }
 
     [Fact]

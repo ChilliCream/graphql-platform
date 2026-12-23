@@ -439,6 +439,18 @@
   <data name="LogEntryHelper_ConnectorHeaderInvalid" xml:space="preserve">
     <value>The header '{0}' on '{1}' in schema '{2}' must set exactly one of 'value' or 'from'.</value>
   </data>
+  <data name="LogEntryHelper_ConnectorMapOnMutationRoot" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' uses '@map', but a root mutation field must be resolved by a call. Resolve it with a connector call or a source schema.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorMapOnMutationRootObject" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' uses '@map', but a root mutation field must be resolved by a call. Resolve it with a connector call or a source schema, or declare its fields directly on '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorMapOnMutationRootTranslated" xml:space="preserve">
+    <value>The '@connect' on '{0}' in schema '{1}' omits 'http', but a root mutation field must be resolved by a call. Add 'http' to it, or resolve the field with a source schema.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorMutationFieldNotProvided" xml:space="preserve">
+    <value>No connector provides the field '{0}.{1}' in schema '{2}'. A root mutation field must be resolved by a call. Resolve it with a connector call or a source schema.</value>
+  </data>
   <data name="LogEntryHelper_ConnectorOverrideFromConnectorSchema" xml:space="preserve">
     <value>The @override on '{0}' in schema '{1}' names the connector schema '{2}'. Overriding from a connector schema is not supported.</value>
   </data>

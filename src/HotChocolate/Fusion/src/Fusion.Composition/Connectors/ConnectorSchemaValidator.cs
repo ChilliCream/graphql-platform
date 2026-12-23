@@ -60,9 +60,17 @@ internal static class ConnectorSchemaValidator
 
         foreach (var type in schema.Types.OfType<MutableObjectTypeDefinition>())
         {
+            var isMutationRoot = type == schema.MutationType;
+
             foreach (var field in type.Fields)
             {
-                allMapsParsed &= ValidateConnectors(schema, field, sourceNames, provided, Write);
+                allMapsParsed &= ValidateConnectors(
+                    schema,
+                    field,
+                    isMutationRoot,
+                    sourceNames,
+                    provided,
+                    Write);
             }
         }
 
@@ -165,6 +173,7 @@ internal static class ConnectorSchemaValidator
     private static bool ValidateConnectors(
         MutableSchemaDefinition schema,
         MutableOutputFieldDefinition field,
+        bool isMutationRoot,
         HashSet<string> sourceNames,
         HashSet<MutableOutputFieldDefinition> provided,
         Action<LogEntry> write)
@@ -187,6 +196,19 @@ internal static class ConnectorSchemaValidator
                 ValidateHttpMappings(directive, location, coordinate, schema, write);
             }
 
+            if (directive.Name == Map && isMutationRoot)
+            {
+                var isTranslated =
+                    schema.Features.Get<TranslatedConnectDirectives>()?.Contains(directive) == true;
+                write(
+                    LogEntryHelper.ConnectorMapOnMutationRoot(
+                        directive,
+                        field,
+                        isTranslated,
+                        schema));
+            }
+
+            // The selection is still read, so that the fields it provides are not reported again.
             isParsed &= ValidateSelection(schema, field, directive, provided, write);
         }
 
@@ -590,7 +612,10 @@ internal static class ConnectorSchemaValidator
                     && !provided.Contains(field)
                     && !keyFields.Contains(field))
                 {
-                    write(LogEntryHelper.ConnectorFieldNotProvided(type, field, schema));
+                    write(
+                        type == schema.MutationType
+                            ? LogEntryHelper.ConnectorMutationFieldNotProvided(type, field, schema)
+                            : LogEntryHelper.ConnectorFieldNotProvided(type, field, schema));
                 }
             }
         }

@@ -36,19 +36,26 @@ public sealed class ConnectorSchemaValidatorTests
                         @http(source: "crm", route: "/users?ids={$args.ids}", selection: "items[{ id name }]")
                     health: String @http(route: "https://status.example.com/health", selection: "status")
                     version: String @map(selection: "$('1')")
+                    user: UserQueries @map(selection: "{}")
                 }
 
                 type Mutation {
-                    user: UserMutations @map(selection: "{}")
-                }
-
-                type UserMutations {
                     rename(id: ID!, name: String!): User
                         @http(
                             source: "crm"
                             method: POST
                             route: "/users/{$args.id}"
                             headers: [{ name: "x-kind", value: "rename" }]
+                            selection: "{ id name }"
+                        )
+                }
+
+                type UserQueries {
+                    byEmail(email: String!): User
+                        @http(
+                            source: "crm"
+                            route: "/users?email={$args.email}"
+                            headers: [{ name: "x-kind", value: "byEmail" }]
                             selection: "{ id name }"
                         )
                 }
@@ -828,6 +835,375 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.True(result.IsFailure);
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.ConnectorRouteNotAbsolute, entry.Code);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_MapOnMutationRootReturnsObject()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                user: UserMutations @map(selection: "{}")
+            }
+
+            type UserMutations {
+                rename(id: ID!, name: String!): User
+                    @http(source: "crm", method: PATCH, route: "/users/{$args.id}", selection: "{ id }")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Mutation.user", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
+            + "its fields directly on 'Mutation'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_MapOnMutationRootReturnsScalar()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                ping: Int @map(selection: "$(1)")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Mutation.ping", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Mutation.ping' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_MapOnMutationRootReturnsList()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                tags: [String] @map(selection: "$([])")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Mutation.tags", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Mutation.tags' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_MapOnMutationRootHasArguments()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                user(id: ID!): UserMutations @map(selection: "{}")
+            }
+
+            type UserMutations {
+                rename(name: String!): User
+                    @http(source: "crm", method: PATCH, route: "/users", selection: "{ id }")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Mutation.user", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportOneError_When_MapOnMutationRootProvidesFieldsOfResult()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                me: User @map(selection: "{ id name }")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Mutation.me", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Mutation.me' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
+            + "its fields directly on 'Mutation'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_MapIsOnExtensionOfMutationRoot()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                    query: Query
+                    mutation: Mutation
+                }
+
+                type Query {
+                    ping: Int @http(source: "crm", route: "/ping", selection: "value")
+                }
+
+                type Mutation {
+                    pong: Int @http(source: "crm", method: POST, route: "/pong", selection: "value")
+                }
+
+                extend type Mutation {
+                    tick: Int @map(selection: "$(1)")
+                }
+                """));
+        var log = new CompositionLog();
+
+        // act
+        var isValid = ConnectorSchemaValidator.Validate(schemas.Single(), schemas, log);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Mutation.tick", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Mutation.tick' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_MutationRootHasAnotherName()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                    query: Query
+                    mutation: Changes
+                }
+
+                type Query {
+                    ping: Int @http(source: "crm", route: "/ping", selection: "value")
+                }
+
+                type Changes {
+                    user: UserChanges @map(selection: "{}")
+                }
+
+                type UserChanges {
+                    touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+                }
+                """));
+        var log = new CompositionLog();
+
+        // act
+        var isValid = ConnectorSchemaValidator.Validate(schemas.Single(), schemas, log);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal("Changes.user", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The field 'Changes.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
+            + "its fields directly on 'Changes'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_TypeIsNamedMutationButIsNotTheMutationRoot()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                    query: Query
+                    mutation: Changes
+                }
+
+                type Query {
+                    ping: Int @http(source: "crm", route: "/ping", selection: "value")
+                    last: Mutation @map(selection: "{}")
+                }
+
+                type Changes {
+                    touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+                }
+
+                type Mutation {
+                    version: Int @map(selection: "$(1)")
+                }
+                """));
+        var log = new CompositionLog();
+
+        // act
+        var isValid = ConnectorSchemaValidator.Validate(schemas.Single(), schemas, log);
+
+        // assert
+        Assert.True(isValid);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_MapIsBelowRootMutationField()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                createUser(name: String!): User
+                    @http(source: "crm", method: POST, route: "/users", selection: "{ id }")
+            }
+
+            type Stats {
+                count: Int
+            }
+
+            extend type User {
+                stats: Stats @map(selection: "{ count: $(1) }")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.True(isValid);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_MapOnQueryRootGroupsConnectors()
+    {
+        // arrange
+        const string types =
+            """
+            extend type Query {
+                users: UserQueries @map(selection: "{}")
+            }
+
+            type Mutation {
+                touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+            }
+
+            type UserQueries {
+                count: Int @http(source: "crm", route: "/users/count", selection: "total")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.True(isValid);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_MutationRootFieldHasNoConnector()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                ping: Int
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorFieldNotProvided, entry.Code);
+        Assert.Equal("Mutation.ping", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "No connector provides the field 'Mutation.ping' in schema 'crm'. A root mutation field "
+            + "must be resolved by a call. Resolve it with a connector call or a source schema.",
+            entry.Message);
+    }
+
+    private static (bool IsValid, CompositionLog Log) ValidateCrm(string types)
+    {
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                $$"""
+                schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                    query: Query
+                    mutation: Mutation
+                }
+
+                type Query {
+                    userById(id: ID!): User
+                        @lookup
+                        @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+                }
+
+                type User {
+                    id: ID!
+                    name: String
+                }
+
+                {{types}}
+                """));
+        var log = new CompositionLog();
+        var isValid = ConnectorSchemaValidator.Validate(schemas.Single(), schemas, log);
+
+        return (isValid, log);
     }
 
     private static ImmutableSortedSet<MutableSchemaDefinition> ParseAndPreprocess(

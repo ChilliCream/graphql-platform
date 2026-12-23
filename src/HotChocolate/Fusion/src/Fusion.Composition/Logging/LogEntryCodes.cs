@@ -42,6 +42,7 @@ public static class LogEntryCodes
     public const string ConnectorSelectionProvidesFieldWithArguments = "CONNECTOR_SELECTION_PROVIDES_FIELD_WITH_ARGUMENTS";
     public const string ConnectorOverrideFromConnectorSchema = "CONNECTOR_OVERRIDE_FROM_CONNECTOR_SCHEMA";
     public const string ConnectorDirectiveMisplaced = "CONNECTOR_DIRECTIVE_MISPLACED";
+    public const string ConnectorMapOnMutationRoot = "CONNECTOR_MAP_ON_MUTATION_ROOT";
     public const string ContextNameInvalid = "CONTEXT_NAME_INVALID";
     public const string ContextNameReserved = "CONTEXT_NAME_RESERVED";
     public const string ContextOnInterfaceObject = "CONTEXT_ON_INTERFACE_OBJECT";
