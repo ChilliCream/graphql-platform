@@ -1,0 +1,212 @@
+id: e17293e1c9a5098ec674e822584af5ebd8f261d4e91d2ea45a845837478bb6de
+operation:
+  - document: |
+      {
+        feed {
+          author {
+            id
+            id @fusion__requirement
+            name
+          }
+          author @fusion__requirement {
+            yearsOfExperience @fusion__requirement
+            id @fusion__requirement
+          }
+          byNovice
+          byNovice @fusion__requirement
+          byExpert
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 16
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          feed {
+            id
+          }
+        }
+      hash: 02ded7007eddf9297a68005f976a649f5f97d46626d95d2ade2e0937217bc862
+      shortHash: 02ded700
+      xxHash: 8477123692868294708
+    resultSelectionSet: >-
+      { feed }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_byNovice: Boolean!, $__fusion_2_id: ID!) {
+          postById(id: $__fusion_2_id) {
+            byExpert(byNovice: $__fusion_1_byNovice)
+          }
+        }
+      hash: 6f3e94ee7dc9e22033474086e089740c8e51fc36901dacbefab1c96ca52375b5
+      shortHash: 6f3e94ee
+      xxHash: 12042837598879115088
+    lookupTypeName: Post
+    resultSelectionSet: >-
+      { byExpert }
+    source: $.postById
+    target: $.feed
+    requirements:
+      - name: __fusion_1_byNovice
+        type: Boolean!
+        path: $.feed
+        selectionMap: >-
+          byNovice
+      - name: __fusion_2_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 13
+  - id: 5
+    type: OperationBatch
+    schema: a
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_6_id: ID!) {
+          authorById(id: $__fusion_6_id) {
+            yearsOfExperience
+          }
+        }
+      hash: e78ba6f2bfd4101359e496a02578e59630f3c38ae470b35617b01a43fe6f07a0
+      shortHash: e78ba6f2
+      xxHash: 2413750563774298912
+    lookupTypeName: Author
+    resultSelectionSet: >-
+      { yearsOfExperience }
+    source: $.authorById
+    targets:
+      - $.feed.author
+      - $.feed.author
+    batchingGroupId: 12
+    requirements:
+      - name: __fusion_6_id
+        type: ID!
+        path: $.feed.author
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 6
+  - id: 11
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_11
+      kind: Query
+      document: |
+        query Op_123456789101112_11($__fusion_13_id: ID!) {
+          authorById(id: $__fusion_13_id) {
+            name
+          }
+        }
+      hash: bd5c45c7138558f4802d1df334701373617790365e29db0e436277e864af1d80
+      shortHash: bd5c45c7
+      xxHash: 2353697352837724241
+    lookupTypeName: Author
+    resultSelectionSet: >-
+      { name }
+    source: $.authorById
+    target: $.feed.author
+    batchingGroupId: 12
+    requirements:
+      - name: __fusion_13_id
+        type: ID!
+        path: $.feed.author
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 6
+  - id: 3
+    type: OperationBatch
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3(
+          $__fusion_10_yearsOfExperience: Int!
+          $__fusion_3_id: ID!
+        ) {
+          postById(id: $__fusion_3_id) {
+            byNovice(yearsOfExperience: $__fusion_10_yearsOfExperience)
+          }
+        }
+      hash: 939be775ccd13cf95c4ea111af8a6c98104b70b6014ee3c48ef06b311cfebee6
+      shortHash: 939be775
+      xxHash: 1251541661737667649
+    lookupTypeName: Post
+    resultSelectionSet: >-
+      { byNovice }
+    source: $.postById
+    targets:
+      - $.feed
+      - $.feed
+    batchingGroupId: 13
+    requirements:
+      - name: __fusion_10_yearsOfExperience
+        type: Int!
+        path: $.feed
+        selectionMap: >-
+          author.yearsOfExperience
+      - name: __fusion_3_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 5
+  - id: 6
+    type: OperationBatch
+    schema: b
+    operation:
+      name: Op_123456789101112_6
+      kind: Query
+      document: |
+        query Op_123456789101112_6($__fusion_7_id: ID!) {
+          postById(id: $__fusion_7_id) {
+            author {
+              id
+            }
+          }
+        }
+      hash: 420d3ba35c18642aa61b80d7c7ce86a62b5dfc0aa02b62c791a9eac6fe8a1454
+      shortHash: 420d3ba3
+      xxHash: 14492575802633396878
+    lookupTypeName: Post
+    resultSelectionSet: >-
+      { author }
+    source: $.postById
+    targets:
+      - $.feed
+      - $.feed
+      - $.feed
+    batchingGroupId: 14
+    requirements:
+      - name: __fusion_7_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

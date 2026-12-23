@@ -1,0 +1,364 @@
+title: Require_Should_Keep_Requirement_And_Client_List_Field_Separate_When_Requiring_Schema_Serves_List
+request:
+  document: |
+    {
+      feed {
+        commentSummary
+        comments(limit: 1) {
+          id
+          body
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "feed": [
+          {
+            "commentSummary": "Comment 1, Comment 2, Comment 3",
+            "comments": [
+              {
+                "id": 1,
+                "body": "Comment 1"
+              }
+            ]
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: posts
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        feed: [Post!]!
+        postById(id: Int!): Post @lookup @internal
+      }
+
+      type Comment {
+        id: Int! @shareable
+      }
+
+      type Post @key(fields: "id") {
+        comments(limit: Int!): [Comment!]!
+        commentSummary(bodies: [String!]! @require(field: "comments(limit: 3)[body]")): String!
+        id: Int!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_23c7d45c_2($__fusion_1_bodies: [String!]!, $__fusion_2_id: Int!) {
+              postById(id: $__fusion_2_id) {
+                commentSummary(bodies: $__fusion_1_bodies)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_bodies": [
+                "Comment 1",
+                "Comment 2",
+                "Comment 3"
+              ],
+              "__fusion_2_id": 1
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "postById": {
+                    "commentSummary": "Comment 1, Comment 2, Comment 3"
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_23c7d45c_1 {
+                  feed {
+                    comments(limit: 1) {
+                      id
+                    }
+                  }
+                }
+            - document: |
+                query Op_23c7d45c_4 {
+                  feed {
+                    fusion__requirement_comments_0: comments(limit: 3) {
+                      id
+                    }
+                  }
+                }
+            - document: |
+                query Op_23c7d45c_5 {
+                  feed {
+                    id
+                  }
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "comments": [
+                        {
+                          "id": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "fusion__requirement_comments_0": [
+                        {
+                          "id": 1
+                        },
+                        {
+                          "id": 2
+                        },
+                        {
+                          "id": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "id": 1
+                    }
+                  ]
+                }
+              }
+  - name: comments
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        commentById(id: Int!): Comment @lookup @internal
+      }
+
+      type Comment @key(fields: "id") {
+        body: String!
+        id: Int!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_23c7d45c_3($__fusion_3_id: Int!) {
+              commentById(id: $__fusion_3_id) {
+                body
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_id": 1
+              },
+              {
+                "__fusion_3_id": 2
+              },
+              {
+                "__fusion_3_id": 3
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "commentById": {
+                    "body": "Comment 1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "commentById": {
+                    "body": "Comment 2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "commentById": {
+                    "body": "Comment 3"
+                  }
+                }
+              }
+operationPlan:
+  id: 7e81ebd8ae13c81b8a7745acfb139a58d15f05f15946c09b563163c1f4016fe7
+  operation:
+    - document: |
+        {
+          feed {
+            commentSummary
+            comments(limit: 1) {
+              id
+              id @fusion__requirement
+              body
+            }
+            id @fusion__requirement
+            fusion__requirement_comments_0: comments(limit: 3) @fusion__requirement {
+              body @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: ab9f7cc23dbf97a063610b4b92b6e2c4
+      hash: 23c7d45c5befa1c848ec216edc2d281d
+      shortHash: 23c7d45c
+  searchSpace: 3
+  expandedNodes: 10
+  nodes:
+    - id: 2
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_23c7d45c_2
+        kind: Query
+        document: |
+          query Op_23c7d45c_2($__fusion_1_bodies: [String!]!, $__fusion_2_id: Int!) {
+            postById(id: $__fusion_2_id) {
+              commentSummary(bodies: $__fusion_1_bodies)
+            }
+          }
+        hash: 17c0bfe9937b7d4d75068d54db2570da29b74c79f272094abb3be3c453315ba2
+        shortHash: 17c0bfe9
+        xxHash: 10632421287810736531
+      lookupTypeName: Post
+      resultSelectionSet: >-
+        { commentSummary }
+      source: $.postById
+      target: $.feed
+      requirements:
+        - name: __fusion_1_bodies
+          type: "[String!]!"
+          path: $.feed
+          internalAlias: fusion__requirement_comments_0
+          selectionMap: >-
+            comments(limit: 3)[body]
+        - name: __fusion_2_id
+          type: Int!
+          path: $.feed
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 7
+        - id: 8
+    - id: 1
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_23c7d45c_1
+        kind: Query
+        document: |
+          query Op_23c7d45c_1 {
+            feed {
+              comments(limit: 1) {
+                id
+              }
+            }
+          }
+        hash: aebf8e0eae84c31d41e0f100778e1d3bf4fa63eca3b13bb39e833f6afa5e809f
+        shortHash: aebf8e0e
+        xxHash: 1642812552115988405
+      resultSelectionSet: >-
+        { feed }
+      batchingGroupId: 7
+    - id: 4
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_23c7d45c_4
+        kind: Query
+        document: |
+          query Op_23c7d45c_4 {
+            feed {
+              fusion__requirement_comments_0: comments(limit: 3) {
+                id
+              }
+            }
+          }
+        hash: e81e5fea022668e8781cd253e637139f071737975f2b395aa03b25c74f828043
+        shortHash: e81e5fea
+        xxHash: 14067763327455331631
+      resultSelectionSet: >-
+        { feed }
+      batchingGroupId: 7
+    - id: 5
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_23c7d45c_5
+        kind: Query
+        document: |
+          query Op_23c7d45c_5 {
+            feed {
+              id
+            }
+          }
+        hash: c766028dd22514b5461a0d7223659a2fa91b7e36c2914d30130728707b6abf59
+        shortHash: c766028d
+        xxHash: 13927472375237375768
+      resultSelectionSet: >-
+        { feed }
+      batchingGroupId: 7
+    - id: 3
+      type: OperationBatch
+      schema: comments
+      operation:
+        name: Op_23c7d45c_3
+        kind: Query
+        document: |
+          query Op_23c7d45c_3($__fusion_3_id: Int!) {
+            commentById(id: $__fusion_3_id) {
+              body
+            }
+          }
+        hash: 708c7bddc985783f7a140dca823c6f2b8a06e97cda2946339286ba15ede0b6c7
+        shortHash: 708c7bdd
+        xxHash: 125327361531146822
+      lookupTypeName: Comment
+      resultSelectionSet: >-
+        { body }
+      source: $.commentById
+      targets:
+        - $.feed.fusion__requirement_comments_0
+        - $.feed.comments
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_3_id
+          type: Int!
+          path: $.feed.fusion__requirement_comments_0
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 4

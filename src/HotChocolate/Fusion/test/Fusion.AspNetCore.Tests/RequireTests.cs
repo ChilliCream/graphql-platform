@@ -875,6 +875,121 @@ public sealed class RequireTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_Fetch_Served_Parent_From_Requiring_Schema_When_Other_Schema_Serves_Leaf()
+    {
+        // arrange
+        // posts serves author and requires author.yearsOfExperience, which only authors serves.
+        using var server1 = CreateSourceSchema(
+            "posts",
+            b => b.AddQueryType<PostAuthors.Query>());
+
+        using var server2 = CreateSourceSchema(
+            "authors",
+            b => b.AddQueryType<AuthorExperience.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("posts", server1),
+            ("authors", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              feed {
+                id
+                byNovice
+                author {
+                  id
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"feed":[{"id":1,"byNovice":true,"author":{"id":1}},{"id":2,"byNovice":false,"author":{"id":5}}]}
+                    """,
+                    response.Data.GetRawText());
+            });
+    }
+
+    [Fact]
+    public async Task Require_Should_Keep_Requirement_And_Client_List_Field_Separate_When_Requiring_Schema_Serves_List()
+    {
+        // arrange
+        // posts serves comments and requires comments(limit: 3)[body], which only comments serves,
+        // while the client selects comments(limit: 1).
+        using var server1 = CreateSourceSchema(
+            "posts",
+            b => b.AddQueryType<PostComments.Query>());
+
+        using var server2 = CreateSourceSchema(
+            "comments",
+            b => b.AddQueryType<CommentBodies.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("posts", server1),
+            ("comments", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              feed {
+                commentSummary
+                comments(limit: 1) {
+                  id
+                  body
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"feed":[{"commentSummary":"Comment 1, Comment 2, Comment 3","comments":[{"id":1,"body":"Comment 1"}]}]}
+                    """,
+                    response.Data.GetRawText());
+            });
+    }
+
+    [Fact]
     public async Task Require_Should_ForwardClientVariable_When_VariableNameMatchesRequirement()
     {
         // arrange
@@ -1309,6 +1424,102 @@ public sealed class RequireTests : FusionTestBase
             public int Id { get; set; }
 
             public double GetDiscountedPrice() => Id * 5;
+        }
+    }
+
+    public static class PostAuthors
+    {
+        public class Query
+        {
+            public Post[] GetFeed() =>
+            [
+                new Post { Id = 1, Author = new Author { Id = 1 } },
+                new Post { Id = 2, Author = new Author { Id = 5 } }
+            ];
+
+            [Lookup]
+            [Internal]
+            public Post? GetPostById(int id)
+                => new() { Id = id, Author = new Author { Id = id == 1 ? 1 : 5 } };
+        }
+
+        public class Post
+        {
+            public int Id { get; set; }
+
+            public required Author Author { get; set; }
+
+            public bool GetByNovice([Require("author.yearsOfExperience")] int yearsOfExperience)
+                => yearsOfExperience < 3;
+        }
+
+        public class Author
+        {
+            [Shareable]
+            public int Id { get; set; }
+        }
+    }
+
+    public static class AuthorExperience
+    {
+        public class Query
+        {
+            [Lookup]
+            [Internal]
+            public Author? GetAuthorById(int id) => new() { Id = id };
+        }
+
+        public class Author
+        {
+            public int Id { get; set; }
+
+            public int GetYearsOfExperience() => Id;
+        }
+    }
+
+    public static class PostComments
+    {
+        public class Query
+        {
+            public Post[] GetFeed() => [new Post { Id = 1 }];
+
+            [Lookup]
+            [Internal]
+            public Post? GetPostById(int id) => new() { Id = id };
+        }
+
+        public class Post
+        {
+            public int Id { get; set; }
+
+            public Comment[] GetComments(int limit)
+                => [.. Enumerable.Range(1, limit).Select(id => new Comment { Id = id })];
+
+            public string GetCommentSummary([Require("comments(limit: 3)[body]")] string[] bodies)
+                => string.Join(", ", bodies);
+        }
+
+        public class Comment
+        {
+            [Shareable]
+            public int Id { get; set; }
+        }
+    }
+
+    public static class CommentBodies
+    {
+        public class Query
+        {
+            [Lookup]
+            [Internal]
+            public Comment? GetCommentById(int id) => new() { Id = id };
+        }
+
+        public class Comment
+        {
+            public int Id { get; set; }
+
+            public string GetBody() => $"Comment {Id}";
         }
     }
 

@@ -3141,9 +3141,10 @@ public sealed partial class OperationPlanner
             if (!allowRequiringSchemaSteps
                 && schemaName.Equals(current.SchemaName, StringComparison.Ordinal))
             {
-                // the required data is not natively resolvable in the requiring field's schema
-                // (composition forbids declaring the required leaves there), so a step of that
-                // schema could only carry the path, adding a dead selection and a spurious dependency.
+                // composition only guarantees that every path of the requirement contains a field
+                // of another schema, so a step of the requiring field's schema does not take the
+                // requirement. The fields that schema serves on a path are planned as leftovers,
+                // from a call that does not resolve the requiring field.
                 continue;
             }
 

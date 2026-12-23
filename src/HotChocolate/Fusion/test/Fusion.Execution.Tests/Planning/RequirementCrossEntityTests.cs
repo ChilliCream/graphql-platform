@@ -158,6 +158,82 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_Fetch_Served_Parent_From_Requiring_Schema_When_Other_Schema_Serves_Leaf()
+    {
+        // arrange
+        // b serves author and requires author.yearsOfExperience, which only a serves.
+        var schema = CreateRequiringSchemaServesParentSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              feed {
+                byNovice
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Fetch_Served_Parent_From_Requiring_Schema_When_Client_Selects_It()
+    {
+        // arrange
+        var schema = CreateRequiringSchemaServesParentSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              feed {
+                author {
+                  id
+                  name
+                }
+                byNovice
+                byExpert
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Keep_Requirement_And_Client_List_Field_Separate_When_Requiring_Schema_Serves_List()
+    {
+        // arrange
+        // d serves comments and requires comments(limit: 3)[somethingElse], which only c serves,
+        // while the client selects comments(limit: 1).
+        var schema = CreateRequiringSchemaServesListSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              feed {
+                author {
+                  id
+                }
+                comments(limit: 1) {
+                  id
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_Resolve_Subtotal_When_Require_Traverses_Connection_With_Input_Object_List_Form()
     {
         // arrange
@@ -926,6 +1002,110 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
 
             type Customer {
               id: ID! @shareable
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateRequiringSchemaServesParentSchema()
+    {
+        return ComposeSchema(
+            """
+            # name: a
+            schema {
+              query: Query
+            }
+
+            type Query {
+              feed: [Post]
+              postById(id: ID! @is(field: "id")): Post @lookup @internal
+              authorById(id: ID! @is(field: "id")): Author @lookup @internal
+            }
+
+            type Post @key(fields: "id") {
+              id: ID!
+              byExpert(byNovice: Boolean! @require(field: "byNovice")): Boolean!
+            }
+
+            type Author @key(fields: "id") {
+              id: ID!
+              name: String!
+              yearsOfExperience: Int!
+            }
+            """,
+            """
+            # name: b
+            schema {
+              query: Query
+            }
+
+            type Query {
+              postById(id: ID! @is(field: "id")): Post @lookup @internal
+            }
+
+            type Post @key(fields: "id") {
+              id: ID!
+              author: Author!
+              byNovice(
+                yearsOfExperience: Int!
+                  @require(field: "author.yearsOfExperience")): Boolean!
+            }
+
+            type Author @key(fields: "id") {
+              id: ID!
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateRequiringSchemaServesListSchema()
+    {
+        return ComposeSchema(
+            """
+            # name: c
+            schema {
+              query: Query
+            }
+
+            type Query {
+              feed: [Post]
+              postById(id: ID! @is(field: "id")): Post @lookup @internal
+              commentById(id: ID! @is(field: "id")): Comment @lookup @internal
+            }
+
+            type Post @key(fields: "id") {
+              id: ID!
+            }
+
+            type Comment @key(fields: "id") {
+              id: ID!
+              somethingElse: String
+            }
+            """,
+            """
+            # name: d
+            schema {
+              query: Query
+            }
+
+            type Query {
+              postById(id: ID! @is(field: "id")): Post @lookup @internal
+            }
+
+            type Post @key(fields: "id") {
+              id: ID!
+              comments(limit: Int): [Comment]
+              author(
+                somethingElse: [String]
+                  @require(field: "comments(limit: 3)[somethingElse]")): Author
+            }
+
+            type Comment @key(fields: "id") {
+              id: ID!
+              somethingElse: String @external
+            }
+
+            type Author {
+              id: ID!
+              name: String
             }
             """);
     }

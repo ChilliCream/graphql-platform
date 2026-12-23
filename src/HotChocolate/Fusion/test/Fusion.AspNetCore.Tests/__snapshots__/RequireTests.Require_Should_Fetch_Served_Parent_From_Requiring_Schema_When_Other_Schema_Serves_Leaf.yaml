@@ -1,0 +1,370 @@
+title: Require_Should_Fetch_Served_Parent_From_Requiring_Schema_When_Other_Schema_Serves_Leaf
+request:
+  document: |
+    {
+      feed {
+        id
+        byNovice
+        author {
+          id
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "feed": [
+          {
+            "id": 1,
+            "byNovice": true,
+            "author": {
+              "id": 1
+            }
+          },
+          {
+            "id": 2,
+            "byNovice": false,
+            "author": {
+              "id": 5
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: posts
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        feed: [Post!]!
+        postById(id: Int!): Post @lookup @internal
+      }
+
+      type Author {
+        id: Int! @shareable
+      }
+
+      type Post @key(fields: "id") {
+        byNovice(yearsOfExperience: Int! @require(field: "author.yearsOfExperience")): Boolean!
+        id: Int!
+        author: Author!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_532d15a0_2($__fusion_1_yearsOfExperience: Int!, $__fusion_2_id: Int!) {
+              postById(id: $__fusion_2_id) {
+                byNovice(yearsOfExperience: $__fusion_1_yearsOfExperience)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_yearsOfExperience": 1,
+                "__fusion_2_id": 1
+              },
+              {
+                "__fusion_1_yearsOfExperience": 5,
+                "__fusion_2_id": 2
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "postById": {
+                    "byNovice": true
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "postById": {
+                    "byNovice": false
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_532d15a0_1 {
+                  feed {
+                    id
+                    author {
+                      id
+                    }
+                  }
+                }
+            - document: |
+                query Op_532d15a0_4 {
+                  feed {
+                    author {
+                      id
+                    }
+                  }
+                }
+            - document: |
+                query Op_532d15a0_5 {
+                  feed {
+                    id
+                  }
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "id": 1,
+                      "author": {
+                        "id": 1
+                      }
+                    },
+                    {
+                      "id": 2,
+                      "author": {
+                        "id": 5
+                      }
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "author": {
+                        "id": 1
+                      }
+                    },
+                    {
+                      "author": {
+                        "id": 5
+                      }
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "id": 1
+                    },
+                    {
+                      "id": 2
+                    }
+                  ]
+                }
+              }
+  - name: authors
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        authorById(id: Int!): Author @lookup @internal
+      }
+
+      type Author @key(fields: "id") {
+        yearsOfExperience: Int!
+        id: Int!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_532d15a0_3($__fusion_3_id: Int!) {
+              authorById(id: $__fusion_3_id) {
+                yearsOfExperience
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_id": 1
+              },
+              {
+                "__fusion_3_id": 5
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "authorById": {
+                    "yearsOfExperience": 1
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "authorById": {
+                    "yearsOfExperience": 5
+                  }
+                }
+              }
+operationPlan:
+  id: 7ad72e82e620d8f515366ca633217bc9bfc543277438b121493f223ea5183dfe
+  operation:
+    - document: |
+        {
+          feed {
+            id
+            id @fusion__requirement
+            byNovice
+            author {
+              id
+            }
+            author @fusion__requirement {
+              yearsOfExperience @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 4fb8ac950facce293e66a3b0b9399446
+      hash: 532d15a0095701a363a042afe9e80177
+      shortHash: 532d15a0
+  searchSpace: 3
+  expandedNodes: 9
+  nodes:
+    - id: 2
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_532d15a0_2
+        kind: Query
+        document: |
+          query Op_532d15a0_2($__fusion_1_yearsOfExperience: Int!, $__fusion_2_id: Int!) {
+            postById(id: $__fusion_2_id) {
+              byNovice(yearsOfExperience: $__fusion_1_yearsOfExperience)
+            }
+          }
+        hash: 3949c6c0391bb58856cb63ba053d6d0e51f82b0c7e77b460055adc30e365bff0
+        shortHash: 3949c6c0
+        xxHash: 18186162060290678000
+      lookupTypeName: Post
+      resultSelectionSet: >-
+        { byNovice }
+      source: $.postById
+      target: $.feed
+      requirements:
+        - name: __fusion_1_yearsOfExperience
+          type: Int!
+          path: $.feed
+          selectionMap: >-
+            author.yearsOfExperience
+        - name: __fusion_2_id
+          type: Int!
+          path: $.feed
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 3
+        - id: 6
+    - id: 3
+      type: Operation
+      schema: authors
+      operation:
+        name: Op_532d15a0_3
+        kind: Query
+        document: |
+          query Op_532d15a0_3($__fusion_3_id: Int!) {
+            authorById(id: $__fusion_3_id) {
+              yearsOfExperience
+            }
+          }
+        hash: 31098ba96998bcfe365477745717b345fa9ae83427a976d07cd76df1d7ecdfaf
+        shortHash: 31098ba9
+        xxHash: 10715812789818924232
+      lookupTypeName: Author
+      resultSelectionSet: >-
+        { yearsOfExperience }
+      source: $.authorById
+      target: $.feed.author
+      requirements:
+        - name: __fusion_3_id
+          type: Int!
+          path: $.feed.author
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 6
+    - id: 1
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_532d15a0_1
+        kind: Query
+        document: |
+          query Op_532d15a0_1 {
+            feed {
+              id
+              author {
+                id
+              }
+            }
+          }
+        hash: d77d0e897573f95727ccd66348cf885268f1c9a95b4567bf63d4b9992b46eb01
+        shortHash: d77d0e89
+        xxHash: 17411285873045304750
+      resultSelectionSet: >-
+        { feed }
+      batchingGroupId: 6
+    - id: 4
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_532d15a0_4
+        kind: Query
+        document: |
+          query Op_532d15a0_4 {
+            feed {
+              author {
+                id
+              }
+            }
+          }
+        hash: 5ce96213b90bcc81c555d7aac10a1d102a18119fa6824ceb61261b77874b4fc9
+        shortHash: 5ce96213
+        xxHash: 2869385593735880451
+      resultSelectionSet: >-
+        { feed }
+      batchingGroupId: 6
+    - id: 5
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_532d15a0_5
+        kind: Query
+        document: |
+          query Op_532d15a0_5 {
+            feed {
+              id
+            }
+          }
+        hash: 21875835c7ea965d235cd822a2e612a0b5774d1b7b7631a968074feb5455381d
+        shortHash: "21875835"
+        xxHash: 17616257892863774053
+      resultSelectionSet: >-
+        { feed }
+      batchingGroupId: 6
