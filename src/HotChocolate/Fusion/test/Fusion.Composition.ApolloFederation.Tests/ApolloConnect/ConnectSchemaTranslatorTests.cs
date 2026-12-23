@@ -601,7 +601,9 @@ public sealed class ConnectSchemaTranslatorTests
         // arrange
         const string schema = """
             type Query {
-              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id 'user-id': $.id")
+              user: User @connect(
+                http: { GET: "https://example.com/user" },
+                selection: "id 'user-id': $.id")
             }
             type User { id: ID }
             """;
