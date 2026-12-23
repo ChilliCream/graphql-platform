@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class DeferContextPoolingTests
+public sealed class DeferContextPoolingTests
 {
     [Fact]
     public async Task Execute_Should_ReturnFullData_When_AbortedDeferredResolverFinishesDuringNextRequest()

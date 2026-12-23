@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace Mocha.EntityFrameworkCore;
 
-internal class MessagingDbContextOptionsConfiguration<TContext>(
+internal sealed class MessagingDbContextOptionsConfiguration<TContext>(
     IOptionsMonitor<MessagingDbContextOptions> monitor,
     MessagingDbContextServices services)
     : IDbContextOptionsConfiguration<TContext> where TContext : DbContext
@@ -24,7 +24,7 @@ internal class MessagingDbContextOptionsConfiguration<TContext>(
         var options = monitor.Get(name);
         if (options is null)
         {
-            throw new InvalidOperationException($"No options found for context {name}");
+            throw new InvalidOperationException($"No options found for context '{name}'");
         }
 
         optionsBuilder.AddMessagingExtensions(options, services);

@@ -6,7 +6,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class EnumTypeTests : TypeTestBase
+public sealed class EnumTypeTests : TypeTestBase
 {
     [Fact]
     public void EnumType_DynamicName()
@@ -104,7 +104,8 @@ public class EnumTypeTests : TypeTestBase
 
         // assert
         var type = schema.Types.GetType<EnumType>("Foo");
-        Assert.Collection(type.Directives, t => Assert.Equal("bar", t.Type.Name));
+        var directive = Assert.Single(type.Directives);
+        Assert.Equal("bar", directive.Type.Name);
     }
 
     [Fact]
@@ -121,8 +122,8 @@ public class EnumTypeTests : TypeTestBase
 
         // assert
         var type = schema.Types.GetType<EnumType>("Foo");
-        Assert.Collection(type.Directives,
-            t => Assert.Equal("bar", t.Type.Name));
+        var directive = Assert.Single(type.Directives);
+        Assert.Equal("bar", directive.Type.Name);
     }
 
     [Fact]
@@ -304,7 +305,7 @@ public class EnumTypeTests : TypeTestBase
         Assert.Throws<SchemaException>(Action)
             .Errors.Single().Message.MatchInlineSnapshot(
                 """
-                `SÆT` is not a valid GraphQL name.
+                'SÆT' is not a valid GraphQL name.
                 https://spec.graphql.org/September2025/#sec-Names
                  (Parameter 'value')
                 """);
@@ -369,9 +370,9 @@ public class EnumTypeTests : TypeTestBase
 
         // assert
         var type = schema.Types.GetType<EnumType>("Foo");
-        Assert.Collection(type.Values,
-            v => Assert.Collection(v.Directives,
-                t => Assert.Equal("bar", t.Type.Name)));
+        var value = Assert.Single(type.Values);
+        var directive = Assert.Single(value.Directives);
+        Assert.Equal("bar", directive.Type.Name);
     }
 
     [Fact]
@@ -392,9 +393,9 @@ public class EnumTypeTests : TypeTestBase
 
         // assert
         var type = schema.Types.GetType<EnumType>("Foo");
-        Assert.Collection(type.Values,
-            v => Assert.Collection(v.Directives,
-                t => Assert.Equal("bar", t.Type.Name)));
+        var value = Assert.Single(type.Values);
+        var directive = Assert.Single(value.Directives);
+        Assert.Equal("bar", directive.Type.Name);
     }
 
     [Fact]
@@ -435,9 +436,9 @@ public class EnumTypeTests : TypeTestBase
 
         // assert
         var type = schema.Types.GetType<EnumType>("Foo");
-        Assert.Collection(type.Values,
-            v => Assert.Collection(v.Directives,
-                t => Assert.Equal("bar", t.Type.Name)));
+        var value = Assert.Single(type.Values);
+        var directive = Assert.Single(value.Directives);
+        Assert.Equal("bar", directive.Type.Name);
     }
 
     [Fact]
@@ -458,9 +459,9 @@ public class EnumTypeTests : TypeTestBase
 
         // assert
         var type = schema.Types.GetType<EnumType>("Foo");
-        Assert.Collection(type.Values,
-            v => Assert.Collection(v.Directives,
-                t => Assert.Equal("bar", t.Type.Name)));
+        var value = Assert.Single(type.Values);
+        var directive = Assert.Single(value.Directives);
+        Assert.Equal("bar", directive.Type.Name);
     }
 
     [Fact]
@@ -479,7 +480,8 @@ public class EnumTypeTests : TypeTestBase
 
         // assert
         var type = schema.Types.GetType<EnumType>("Foo");
-        Assert.Collection(type.Values, v => Assert.NotNull(v.Features.Get<CustomFeature>()));
+        var value = Assert.Single(type.Values);
+        Assert.NotNull(value.Features.Get<CustomFeature>());
     }
 
     [Fact]

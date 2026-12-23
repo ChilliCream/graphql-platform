@@ -7,7 +7,7 @@ using Moq;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class RequestExecutorBuilderExtensionsTypeDiscoveryTests
+public sealed class RequestExecutorBuilderExtensionsTypeDiscoveryTests
 {
     [Fact]
     public void AddTypeDiscoveryHandler_1_Builder_Is_Null()

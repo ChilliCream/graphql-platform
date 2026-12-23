@@ -40,7 +40,7 @@ internal sealed class FusionRequiresMutableDirectiveDefinition : MutableDirectiv
 
         Arguments.Add(
             new MutableInputFieldDefinition(
-                Map,
+                WellKnownArgumentNames.Map,
                 new NonNullType(new ListType(fieldSelectionMapType)))
             {
                 Description = FusionRequiresMutableDirectiveDefinition_Map_Description

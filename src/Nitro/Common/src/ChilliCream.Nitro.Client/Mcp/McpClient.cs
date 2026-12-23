@@ -19,7 +19,9 @@ internal sealed class McpClient(IApiClient apiClient) : IMcpClient
             Name = name
         };
 
-        var result = await apiClient.CreateMcpFeatureCollectionCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.CreateMcpFeatureCollectionCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).CreateMcpFeatureCollection;
     }
@@ -33,7 +35,9 @@ internal sealed class McpClient(IApiClient apiClient) : IMcpClient
             McpFeatureCollectionId = mcpFeatureCollectionId
         };
 
-        var result = await apiClient.DeleteMcpFeatureCollectionByIdCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.DeleteMcpFeatureCollectionByIdCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).DeleteMcpFeatureCollectionById;
     }
@@ -44,11 +48,9 @@ internal sealed class McpClient(IApiClient apiClient) : IMcpClient
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListMcpFeatureCollectionCommandQuery.ExecuteAsync(
-            apiId,
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.ListMcpFeatureCollectionCommandQuery
+            .ExecuteAsync(apiId, after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = (data.Node as IListMcpFeatureCollectionCommandQuery_Node_Api)?.McpFeatureCollections;
@@ -80,7 +82,9 @@ internal sealed class McpClient(IApiClient apiClient) : IMcpClient
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.UploadMcpFeatureCollectionCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.UploadMcpFeatureCollectionCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).UploadMcpFeatureCollection;
     }
@@ -100,7 +104,9 @@ internal sealed class McpClient(IApiClient apiClient) : IMcpClient
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.ValidateMcpFeatureCollectionCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.ValidateMcpFeatureCollectionCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).ValidateMcpFeatureCollection;
     }
@@ -110,20 +116,27 @@ internal sealed class McpClient(IApiClient apiClient) : IMcpClient
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.ValidateMcpFeatureCollectionCommandSubscription
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var update in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(update);
+            var subscription = apiClient.ValidateMcpFeatureCollectionCommandSubscription
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
 
-            yield return data.OnMcpFeatureCollectionVersionValidationUpdate;
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var update in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(update);
+
+                yield return data.OnMcpFeatureCollectionVersionValidationUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -150,7 +163,9 @@ internal sealed class McpClient(IApiClient apiClient) : IMcpClient
             input = input with { Force = true };
         }
 
-        var result = await apiClient.PublishMcpFeatureCollectionCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.PublishMcpFeatureCollectionCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).PublishMcpFeatureCollection;
     }
@@ -160,20 +175,27 @@ internal sealed class McpClient(IApiClient apiClient) : IMcpClient
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.PublishMcpFeatureCollectionCommandSubscription
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var update in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(update);
+            var subscription = apiClient.PublishMcpFeatureCollectionCommandSubscription
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
 
-            yield return data.OnMcpFeatureCollectionVersionPublishingUpdate;
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var update in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(update);
+
+                yield return data.OnMcpFeatureCollectionVersionPublishingUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

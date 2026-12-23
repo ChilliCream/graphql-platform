@@ -4,7 +4,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class ValueNodeConcurrencyTests
+public sealed class ValueNodeConcurrencyTests
 {
     [Fact]
     public void Value_Should_ReturnInteger_When_ReadConcurrently()
@@ -176,7 +176,7 @@ public class ValueNodeConcurrencyTests
         for (var t = 0; t < threads.Length; t++)
         {
             var read = t == 0 ? first : second;
-            var threadResults = results[t] = new HashSet<string>(StringComparer.Ordinal);
+            var threadResults = results[t] = [with(StringComparer.Ordinal)];
             threads[t] = new Thread(() =>
             {
                 for (var i = 0; i < nodes.Length; i++)

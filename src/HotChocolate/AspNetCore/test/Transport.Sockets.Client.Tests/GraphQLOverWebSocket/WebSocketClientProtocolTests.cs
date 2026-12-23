@@ -16,14 +16,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Transport.Sockets.GraphQLOverWebSocket;
 
-public class WebSocketClientProtocolTests(TestServerFactory serverFactory, ITestOutputHelper output)
+public sealed class WebSocketClientProtocolTests(
+    TestServerFactory serverFactory,
+    ITestOutputHelper output)
     : SubscriptionTestBase(serverFactory)
 {
     [Fact]
     public Task Send_Connect_Accept()
         => SnapshotTest
             .Create(
-                async (snapshot, ct) =>
+                async (_, ct) =>
                 {
                     // arrange
                     using var testServer = CreateStarWarsServer(output: output);
@@ -822,7 +824,7 @@ public class WebSocketClientProtocolTests(TestServerFactory serverFactory, ITest
             endOfMessage: true,
             cancellationToken);
 
-    private class AuthInterceptor : DefaultSocketSessionInterceptor
+    private sealed class AuthInterceptor : DefaultSocketSessionInterceptor
     {
         public override ValueTask<ConnectionStatus> OnConnectAsync(
             ISocketSession session,

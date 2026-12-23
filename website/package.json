@@ -81,6 +81,14 @@
     "vfile": "^6.0.3",
     "vite": "^8.3.8"
   },
+  "overrides": {
+    "@joshwooding/vite-plugin-react-docgen-typescript": {
+      "glob": "15.0.0"
+    },
+    "css-select": {
+      "css-what": "8.1.0"
+    }
+  },
   "devEngines": {
     "packageManager": {
       "name": "npm",

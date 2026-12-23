@@ -3,7 +3,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Routing;
 
-public class PostgresDestinationsTests
+public sealed class PostgresDestinationsTests
 {
     [Fact]
     public void ResolveDestination_Should_UseConventionTopic_When_DestinationNotConfigured()

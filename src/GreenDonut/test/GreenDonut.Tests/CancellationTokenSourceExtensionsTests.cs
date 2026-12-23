@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class CancellationTokenSourceExtensionsTests
+public sealed class CancellationTokenSourceExtensionsTests
 {
     [Fact(DisplayName = "CreateLinkedCancellationToken: Should throw an argument null token if source is null")]
     public void CreateLinkedCancellationTokenSourceNull()

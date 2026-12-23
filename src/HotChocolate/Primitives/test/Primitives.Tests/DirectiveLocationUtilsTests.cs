@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class DirectiveLocationUtilsTests
+public sealed class DirectiveLocationUtilsTests
 {
     [Fact]
     public void Parse_DirectiveDefinitionLocation_MapsToFlagsValue()

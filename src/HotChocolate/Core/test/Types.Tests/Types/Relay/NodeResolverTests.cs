@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class NodeResolverTests
+public sealed class NodeResolverTests
 {
     [Fact]
     public async Task NodeResolver_ResolveNode()
@@ -472,7 +472,7 @@ public class NodeResolverTests
             {
                 d.ImplementsNode()
                     .IdField(t => t.Id)
-                    .ResolveNodeWith<EntityResolvers>(t => EntityResolvers.GetEntity(null!));
+                    .ResolveNodeWith<EntityResolvers>(_ => EntityResolvers.GetEntity(null!));
             })
             .AddQueryType<Query>()
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate;
 
-public class CancellationTests
+public sealed class CancellationTests
 {
     [Fact]
     public async Task Serial_Ensure_Execution_Waits_For_Tasks()
@@ -143,7 +143,7 @@ public class CancellationTests
         }
     }
 
-    protected static async Task TryTest(Func<CancellationToken, Task> action)
+    private static async Task TryTest(Func<CancellationToken, Task> action)
     {
         // we will try four times ....
         using var cts = new CancellationTokenSource(Debugger.IsAttached ? 600_000_000 : 60_000);

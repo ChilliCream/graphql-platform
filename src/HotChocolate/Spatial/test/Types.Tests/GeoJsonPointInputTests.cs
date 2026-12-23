@@ -6,7 +6,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonPointInputTests
+public sealed class GeoJsonPointInputTests
 {
     private readonly ListValueNode _point = new(
         new IntValueNode(30),

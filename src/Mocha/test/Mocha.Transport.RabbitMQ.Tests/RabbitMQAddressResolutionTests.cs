@@ -4,7 +4,7 @@ using RabbitMQ.Client;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQAddressResolutionTests
+public sealed class RabbitMQAddressResolutionTests
 {
     [Theory]
     [InlineData("/")]
@@ -119,7 +119,7 @@ public class RabbitMQAddressResolutionTests
 
         // assert
         Assert.Equal(
-            "No transport can handle address: " + addressValue,
+            "No transport can handle address: '" + addressValue + "'",
             Assert.IsType<InvalidOperationException>(exception).Message);
     }
 

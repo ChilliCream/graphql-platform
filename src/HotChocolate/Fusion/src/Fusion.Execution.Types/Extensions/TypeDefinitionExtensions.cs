@@ -8,6 +8,14 @@ internal static class TypeDefinitionExtensions
         => type is FusionComplexTypeDefinition { IsValueType: true }
             or FusionUnionTypeDefinition { IsValueType: true };
 
+    /// <summary>
+    /// Checks whether the object type is a possible runtime type, including inaccessible types.
+    /// </summary>
+    public static bool IsPossibleType(this ITypeDefinition type, FusionObjectTypeDefinition objectType)
+        => type is FusionUnionTypeDefinition union
+            ? union.Types.ContainsName(objectType.Name, allowInaccessibleTypes: true)
+            : type.IsAssignableFrom(objectType);
+
     public static bool ExistsInSchema(this ITypeDefinition type, string schemaName)
     {
         return type switch

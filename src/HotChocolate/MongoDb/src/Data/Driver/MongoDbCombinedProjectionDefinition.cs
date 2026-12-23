@@ -36,7 +36,7 @@ public sealed class MongoDbCombinedProjectionDefinition : MongoDbProjectionDefin
         IBsonSerializerRegistry serializerRegistry,
         out BsonDocument document)
     {
-        document = new BsonDocument();
+        document = [];
 
         foreach (var projection in _projections)
         {

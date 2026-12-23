@@ -6,7 +6,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonMultiLineStringInputTests
+public sealed class GeoJsonMultiLineStringInputTests
 {
     private readonly ListValueNode _multiLinestring = new(
         new ListValueNode(

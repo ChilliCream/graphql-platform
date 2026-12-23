@@ -62,7 +62,7 @@ public sealed class FusionDownloadCommandTests(NitroCommandFixture fixture) : Fu
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -114,7 +114,7 @@ public sealed class FusionDownloadCommandTests(NitroCommandFixture fixture) : Fu
         // assert
         result.StdErr.MatchInlineSnapshot(
             """
-            Option '--version' received an invalid value: invalid
+            Option '--version' received an invalid value: 'invalid'
             """);
         Assert.Equal(1, result.ExitCode);
     }

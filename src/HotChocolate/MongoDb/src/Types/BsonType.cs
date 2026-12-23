@@ -283,7 +283,7 @@ public class BsonType : ScalarType
             case BsonDouble f:
                 return new FloatValueNode(f.Value);
 
-            // The range of Decimal128 is different. Therefor we have to serialize
+            // The range of Decimal128 is different. Therefore we have to serialize
             // it as a string, or else information loss could occur
             // see https://jira.mongodb.org/browse/CSHARP-2210
             case BsonDecimal128 d:

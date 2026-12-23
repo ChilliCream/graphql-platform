@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class QueryableCursorPagingProviderTests
+public sealed class QueryableCursorPagingProviderTests
 {
     [Fact]
     public async Task TakeFirst()
@@ -82,12 +82,9 @@ public class QueryableCursorPagingProviderTests
         var connection = (Connection)await pagingHandler.SliceAsync(context, list);
 
         // assert
-        Assert.Collection(connection.Edges,
-            t =>
-            {
-                Assert.Equal("g", t.Node);
-                Assert.Equal(1, GetPositionFromCursor(t.Cursor));
-            });
+        var edge = Assert.Single(connection.Edges);
+        Assert.Equal("g", edge.Node);
+        Assert.Equal(1, GetPositionFromCursor(edge.Cursor));
 
         Assert.True(
             connection.Info.HasPreviousPage,

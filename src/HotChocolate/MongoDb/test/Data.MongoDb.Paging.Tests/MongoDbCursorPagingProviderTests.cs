@@ -5,7 +5,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data;
 
-public class MongoDbCursorPagingProviderTests
+public sealed class MongoDbCursorPagingProviderTests
 {
     [Theory]
     [InlineData(nameof(AggregateFluent), true)]

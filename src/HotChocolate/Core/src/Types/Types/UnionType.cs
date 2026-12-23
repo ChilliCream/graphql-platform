@@ -240,7 +240,7 @@ public class UnionType
                 {
                     context.ReportError(SchemaErrorBuilder.New()
                         .SetMessage(
-                            "The provided type `{0}` is not an object type and cannot be part of a union type.",
+                            "The provided type '{0}' is not an object type and cannot be part of a union type.",
                             type.ToTypeNode().Print())
                         .SetCode(ErrorCodes.Schema.MissingType)
                         .SetTypeSystemObject(this)

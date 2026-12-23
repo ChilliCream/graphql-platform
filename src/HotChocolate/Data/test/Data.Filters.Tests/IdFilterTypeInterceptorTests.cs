@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IdFilterTypeInterceptorTests
+public sealed class IdFilterTypeInterceptorTests
 {
     [Fact]
     public async Task Filtering_Should_UseIdType_When_Specified()
@@ -74,7 +74,7 @@ public class IdFilterTypeInterceptorTests
             .AddFiltering()
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var filterType = Assert.IsAssignableFrom<InputObjectType>(schema.Types["FooIdDerivedFilterInput"]);
+        var filterType = Assert.IsType<InputObjectType>(schema.Types["FooIdDerivedFilterInput"], exactMatch: false);
         var fieldType = filterType.Fields["bar"].Type.NamedType();
 
         Assert.Equal("IdOperationFilterInput", fieldType.Name);
@@ -90,7 +90,9 @@ public class IdFilterTypeInterceptorTests
             .AddFiltering()
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var filterType = Assert.IsAssignableFrom<InputObjectType>(schema.Types["FooIdGenericDerivedFilterInput"]);
+        var filterType = Assert.IsType<InputObjectType>(
+            schema.Types["FooIdGenericDerivedFilterInput"],
+            exactMatch: false);
         var fieldType = filterType.Fields["bar"].Type.NamedType();
 
         Assert.Equal("IdOperationFilterInput", fieldType.Name);
@@ -140,8 +142,9 @@ public class IdFilterTypeInterceptorTests
                     .Resolve(new List<SubscriptionNode>())
                     .UseFiltering<TFilterType>())
             .Create();
-        var filterType = Assert.IsAssignableFrom<InputObjectType>(
-            schema.Types["SubscriptionNodeFilterInput"]);
+        var filterType = Assert.IsType<InputObjectType>(
+            schema.Types["SubscriptionNodeFilterInput"],
+            exactMatch: false);
         var fieldType = filterType.Fields["id"].Type;
 
         Assert.Equal(nameof(SubscriptionIdOperationFilterInput), fieldType.NamedType().Name);

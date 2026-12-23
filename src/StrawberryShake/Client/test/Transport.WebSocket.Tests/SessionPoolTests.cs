@@ -2,7 +2,7 @@ using Moq;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class SessionPoolTests
+public sealed class SessionPoolTests
 {
     [Fact]
     public void Constructor_AllArgs_CreateObject()

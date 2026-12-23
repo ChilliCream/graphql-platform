@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class ErrorGeneratorTests
+public sealed class ErrorGeneratorTests
 {
     [Fact]
     public void Generate_NoErrors()
@@ -16,35 +16,29 @@ public class ErrorGeneratorTests
     [Fact]
     public void Generate_SyntaxError()
     {
-        Assert.Collection(
+        var error = Assert.Single(
             AssertError(
                 Path.Combine("__resources__", "Query_SyntaxError.graphql"),
                 Path.Combine("__resources__", "Schema.extensions.graphql"),
-                Path.Combine("__resources__", "Schema.graphql")),
-            error =>
-            {
-                Assert.Equal("SS0001", error.Code);
-                Assert.Equal(
-                    "Expected a `RightBrace`-token, but found a `EndOfFile`-token.",
-                    error.Message);
-            });
+                Path.Combine("__resources__", "Schema.graphql")));
+        Assert.Equal("SS0001", error.Code);
+        Assert.Equal(
+            "Expected a 'RightBrace'-token, but found a 'EndOfFile'-token.",
+            error.Message);
     }
 
     [Fact]
     public void Generate_SchemaValidationError()
     {
-        Assert.Collection(
+        var error = Assert.Single(
             AssertError(
                 Path.Combine("__resources__", "Query_SchemaValidationError.graphql"),
                 Path.Combine("__resources__", "Schema.extensions.graphql"),
-                Path.Combine("__resources__", "Schema.graphql")),
-            error =>
-            {
-                Assert.Equal("SS0002", error.Code);
-                Assert.Equal(
-                    "The field `someNotExistingField` does not exist on the type `Character`.",
-                    error.Message);
-            });
+                Path.Combine("__resources__", "Schema.graphql")));
+        Assert.Equal("SS0002", error.Code);
+        Assert.Equal(
+            "The field 'someNotExistingField' does not exist on the type 'Character'.",
+            error.Message);
     }
 
     [Fact]
@@ -80,8 +74,8 @@ public class ErrorGeneratorTests
             {
                 Assert.Equal("SS0002", error.Code);
                 Assert.Equal(
-                    "Fields `countryCode` conflict because they return conflicting types "
-                    + "`String!` and `String`. Use different aliases on the fields to fetch "
+                    "Fields 'countryCode' conflict because they return conflicting types "
+                    + "'String!' and 'String'. Use different aliases on the fields to fetch "
                     + "both if this was intentional.",
                     error.Message);
             },
@@ -89,8 +83,8 @@ public class ErrorGeneratorTests
             {
                 Assert.Equal("SS0002", error.Code);
                 Assert.Equal(
-                    "Fields `countryCode` conflict because they return conflicting types "
-                    + "`String` and `String!`. Use different aliases on the fields to fetch "
+                    "Fields 'countryCode' conflict because they return conflicting types "
+                    + "'String' and 'String!'. Use different aliases on the fields to fetch "
                     + "both if this was intentional.",
                     error.Message);
             });

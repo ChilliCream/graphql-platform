@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// If the <c>field</c> argument is provided as a type other than a string (such as an integer,
 /// boolean, or enum), the directive usage is invalid and will cause schema composition to fail.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Is-Invalid-Field-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Is-Invalid-Field-Type">
 /// Specification
 /// </seealso>
 internal sealed class IsInvalidFieldTypeRule : IEventHandler<FieldArgumentEvent>

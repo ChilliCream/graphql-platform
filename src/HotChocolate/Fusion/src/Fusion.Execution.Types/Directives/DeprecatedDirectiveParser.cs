@@ -27,7 +27,7 @@ internal static class DeprecatedDirectiveParser
 
                 default:
                     throw new DirectiveParserException(
-                        $"The argument `{argument.Name.Value}` is not supported on @deprecated.");
+                        $"The argument '{argument.Name.Value}' is not supported on @deprecated.");
             }
         }
 

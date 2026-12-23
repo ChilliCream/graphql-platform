@@ -2,7 +2,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Topology;
 
-public class PostgresQueueTests
+public sealed class PostgresQueueTests
 {
     [Fact]
     public void Queue_Should_HaveCorrectName_When_Created()

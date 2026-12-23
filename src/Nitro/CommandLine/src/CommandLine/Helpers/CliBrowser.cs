@@ -2,7 +2,7 @@ using Duende.IdentityModel.OidcClient.Browser;
 
 namespace ChilliCream.Nitro.CommandLine.Helpers;
 
-internal class CliBrowser : IBrowser
+internal sealed class CliBrowser : IBrowser
 {
     public async Task<BrowserResult> InvokeAsync(
         BrowserOptions options,

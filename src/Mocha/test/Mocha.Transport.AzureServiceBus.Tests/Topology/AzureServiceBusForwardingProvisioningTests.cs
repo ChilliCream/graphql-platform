@@ -14,7 +14,7 @@ namespace Mocha.Transport.AzureServiceBus.Tests.Topology;
 /// <c>ForwardDeadLetteredMessagesTo</c>: forwarding targets must be provisioned before the queue that
 /// forwards to them regardless of declaration order, and a forwarding cycle must be rejected.
 /// </summary>
-public class AzureServiceBusForwardingProvisioningTests
+public sealed class AzureServiceBusForwardingProvisioningTests
 {
     [Fact]
     public async Task BuildTestBusAsync_Should_ProvisionForwardingTargetBeforeSource()

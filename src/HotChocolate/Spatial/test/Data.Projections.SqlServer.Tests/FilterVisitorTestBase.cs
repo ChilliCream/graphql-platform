@@ -30,9 +30,7 @@ public class ProjectionVisitorTestBase(PostgisResource resource)
         return _ => dbContext.Data.AsQueryable();
     }
 
-    protected async Task<IRequestExecutor> CreateSchemaAsync<TEntity>(
-        TEntity[] entities,
-        ProjectionConvention? convention = null)
+    protected async Task<IRequestExecutor> CreateSchemaCoreAsync<TEntity>(TEntity[] entities)
         where TEntity : class
     {
         var resolver = await BuildResolverAsync(entities);

@@ -60,7 +60,7 @@ internal sealed class RabbitMQDeliveryDispatcher(
     {
         try
         {
-            await WaitUntilAsync(0, cancellationToken);
+            await WaitUntilAsync(0, cancellationToken).ConfigureAwait(false);
             return 0;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -92,7 +92,7 @@ internal sealed class RabbitMQDeliveryDispatcher(
 
     private async Task WorkAsync()
     {
-        await foreach (var delivery in _deliveries.Reader.ReadAllAsync())
+        await foreach (var delivery in _deliveries.Reader.ReadAllAsync().ConfigureAwait(false))
         {
             try
             {
@@ -110,7 +110,11 @@ internal sealed class RabbitMQDeliveryDispatcher(
 
                 try
                 {
-                    await messageHandler(attachment.Channel, delivery.EventArgs, attachment.HandlerToken);
+                    await messageHandler(
+                            attachment.Channel,
+                            delivery.EventArgs,
+                            attachment.HandlerToken)
+                        .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (attachment.HandlerToken.IsCancellationRequested)
                 {
@@ -156,7 +160,7 @@ internal sealed class RabbitMQDeliveryDispatcher(
                     _waiter ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
             }
 
-            await changed.WaitAsync(cancellationToken);
+            await changed.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 

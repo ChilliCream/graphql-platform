@@ -1,6 +1,6 @@
 namespace HotChocolate;
 
-public class FieldErrorTests
+public sealed class FieldErrorTests
 {
     [Fact]
     public void Constructor_SingleError_Null_ThrowsArgumentNullException()
@@ -24,8 +24,8 @@ public class FieldErrorTests
 
         // Act & Assert
         var mutationError = new FieldError(error);
-        Assert.Single(mutationError.Errors);
-        Assert.Equal(error, mutationError.Errors[0]);
+        var singleError = Assert.Single(mutationError.Errors);
+        Assert.Equal(error, singleError);
     }
 
     [Fact]

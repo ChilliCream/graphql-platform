@@ -9,7 +9,6 @@ using HotChocolate.Execution.Processing;
 using HotChocolate.Language;
 using static HotChocolate.Data.ErrorHelper;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Data.Projections.Handlers;
 
 public class QueryableFilterInterceptor : IProjectionFieldInterceptor<QueryableProjectionContext>
@@ -32,13 +31,23 @@ public class QueryableFilterInterceptor : IProjectionFieldInterceptor<QueryableP
             && argumentValue.Type is IFilterInputType filterInputType
             && argumentValue.ValueLiteral is { } valueNode and not NullValueNode)
         {
-            var filterContext = filterFeature.ArgumentVisitor.Invoke(valueNode, filterInputType, false);
+            var filterContext = filterFeature.ArgumentVisitor.Invoke(
+                valueNode,
+                filterInputType,
+                context.IsLinqToObjects);
             var instance = context.PopInstance();
 
             if (filterContext.Errors.Count == 0)
             {
                 if (filterContext.TryCreateLambda(out var expression))
                 {
+                    if (context.IsLinqToObjects)
+                    {
+                        expression = CancellationExpressionRewriter.Rewrite(
+                            expression,
+                            context.ResolverContext.RequestAborted);
+                    }
+
                     context.PushInstance(
                         Expression.Call(
                             typeof(Enumerable),

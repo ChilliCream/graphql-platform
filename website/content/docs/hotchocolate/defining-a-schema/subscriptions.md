@@ -206,11 +206,11 @@ The `With` parameter names a method on the same class that returns a `ValueTask<
 
 Subscriptions require a persistent connection between the client and server. Hot Chocolate supports two transport mechanisms.
 
-## WebSocket (graphql-ws protocol)
+## WebSocket (graphql-transport-ws protocol)
 
 WebSocket provides a full-duplex channel over a single TCP connection. Both the client and server can send messages at any time. This is the most widely supported option for GraphQL subscriptions.
 
-Hot Chocolate supports both the modern [graphql-ws](https://github.com/enisdenjo/graphql-ws) protocol and the legacy [subscriptions-transport-ws](https://github.com/apollographql/subscriptions-transport-ws) protocol. Use graphql-ws for new projects.
+Hot Chocolate supports two WebSocket sub-protocols: `graphql-transport-ws`, the modern protocol of the [graphql-ws](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md) library, and `graphql-ws`, the legacy protocol of Apollo's [subscriptions-transport-ws](https://github.com/apollographql/subscriptions-transport-ws/blob/master/PROTOCOL.md) library. Use `graphql-transport-ws` for new projects.
 
 Add the WebSocket middleware to your request pipeline:
 

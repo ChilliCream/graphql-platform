@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class UnionTests : FusionTestBase
+public sealed class UnionTests : FusionTestBase
 {
     #region union { ... }
 

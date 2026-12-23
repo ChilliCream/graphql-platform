@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Tests;
 
-public class ExtensionTests
+public sealed class ExtensionTests
 {
     [Fact]
     public void Convention_DefaultScope_Extensions()

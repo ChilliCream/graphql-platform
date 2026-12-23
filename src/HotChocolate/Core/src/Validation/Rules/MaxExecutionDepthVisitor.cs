@@ -129,7 +129,7 @@ file sealed class MaxExecutionDepthVisitorFeature : ValidatorFeature
 
     public int Count { get; set; }
 
-    public Dictionary<string, int> FragmentDepths { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, int> FragmentDepths { get; } = [with(StringComparer.Ordinal)];
 
     protected internal override void Reset()
     {

@@ -36,9 +36,11 @@ public class SubscriptionTestBase : ServerTestBase
         {
             while (!combinedCts.Token.IsCancellationRequested)
             {
-                await Task.Delay(50, combinedCts.Token);
+                await Task.Delay(50, combinedCts.Token).ConfigureAwait(false);
 
-                var message = await webSocket.ReceiveServerMessageAsync(combinedCts.Token);
+                var message = await webSocket
+                    .ReceiveServerMessageAsync(combinedCts.Token)
+                    .ConfigureAwait(false);
                 var messageType = message?.RootElement.GetProperty(MessageProperties.Type).GetString();
 
                 if (type.Equals(messageType))
@@ -77,7 +79,7 @@ public class SubscriptionTestBase : ServerTestBase
         {
             while (timer.Elapsed <= timeout)
             {
-                await Task.Delay(50, cancellationToken);
+                await Task.Delay(50, cancellationToken).ConfigureAwait(false);
 
                 if (condition())
                 {
@@ -95,9 +97,13 @@ public class SubscriptionTestBase : ServerTestBase
         WebSocketClient client,
         CancellationToken cancellationToken)
     {
-        var webSocket = await client.ConnectAsync(SubscriptionUri, cancellationToken);
-        await webSocket.SendConnectionInitializeAsync(cancellationToken);
-        var message = await webSocket.ReceiveServerMessageAsync(cancellationToken);
+        var webSocket = await client
+            .ConnectAsync(SubscriptionUri, cancellationToken)
+            .ConfigureAwait(false);
+        await webSocket.SendConnectionInitializeAsync(cancellationToken).ConfigureAwait(false);
+        var message = await webSocket
+            .ReceiveServerMessageAsync(cancellationToken)
+            .ConfigureAwait(false);
         Assert.NotNull(message);
         Assert.Equal("connection_ack", message.RootElement.GetProperty(MessageProperties.Type).GetString());
         return webSocket;
@@ -113,7 +119,7 @@ public class SubscriptionTestBase : ServerTestBase
     protected static async Task RunTest(Func<CancellationToken, Task> action)
     {
         using var cts = new CancellationTokenSource(Debugger.IsAttached ? 600_000_000 : 30_000);
-        await action(cts.Token);
+        await action(cts.Token).ConfigureAwait(false);
     }
 
     protected static async Task WaitForServerClose(
@@ -124,9 +130,9 @@ public class SubscriptionTestBase : ServerTestBase
 
         while (webSocket.State is WebSocketState.Open or WebSocketState.CloseSent)
         {
-            var result = await webSocket.ReceiveAsync(
-                new ArraySegment<byte>(buffer),
-                cancellationToken);
+            var result = await webSocket
+                .ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken)
+                .ConfigureAwait(false);
 
             if (result.MessageType == WebSocketMessageType.Close)
             {

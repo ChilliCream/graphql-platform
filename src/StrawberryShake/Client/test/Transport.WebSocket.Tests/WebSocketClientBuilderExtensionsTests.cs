@@ -3,14 +3,14 @@ using Microsoft.Extensions.Options;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class WebSocketClientBuilderExtensionsTests
+public sealed class WebSocketClientBuilderExtensionsTests
 {
     [Fact]
     public void ConfigureWebSocketClient_NonNullArgs_ConfigureClient()
     {
         // arrange
         const string name = "Foo";
-        Action<ISocketClient> configure = x => throw new InvalidOperationException();
+        Action<ISocketClient> configure = _ => throw new InvalidOperationException();
         var services = new ServiceCollection();
         var builder = new DefaultWebSocketClientBuilder(services, "Foo");
 
@@ -54,7 +54,7 @@ public class WebSocketClientBuilderExtensionsTests
     [Fact]
     public void ConfigureWebSocketClientWithSp_NonNullArgs_ConfigureClient()
     {
-        Action<IServiceProvider, ISocketClient> configure = (sp, c) =>
+        Action<IServiceProvider, ISocketClient> configure = (_, _) =>
             throw new InvalidOperationException();
         var services = new ServiceCollection();
         var builder = new DefaultWebSocketClientBuilder(services, "Foo");
@@ -73,7 +73,7 @@ public class WebSocketClientBuilderExtensionsTests
     [Fact]
     public void ConfigureWebSocketClientWithSp_BuilderNull_ThrowException()
     {
-        Action<IServiceProvider, ISocketClient> configure = (sp, c) =>
+        Action<IServiceProvider, ISocketClient> configure = (_, _) =>
             throw new InvalidOperationException();
         DefaultWebSocketClientBuilder builder = null!;
 

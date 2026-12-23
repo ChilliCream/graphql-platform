@@ -5,7 +5,7 @@ using Moq;
 
 namespace StrawberryShake.Transport.InMemory;
 
-public class DefaultInMemoryClientBuilderTests
+public sealed class DefaultInMemoryClientBuilderTests
 {
     [Fact]
     public void Constructor_AllArgs_NoException()
@@ -108,7 +108,7 @@ public class DefaultInMemoryClientBuilderTests
         var optionsMonitor =
             new ServiceCollection()
                 .Configure<InMemoryClientFactoryOptions>("Foo",
-                    x => x.InMemoryClientActions.Add((memoryClient, token) =>
+                    x => x.InMemoryClientActions.Add((memoryClient, _) =>
                     {
                         memoryClient.SchemaName = nameString;
                         return default;
