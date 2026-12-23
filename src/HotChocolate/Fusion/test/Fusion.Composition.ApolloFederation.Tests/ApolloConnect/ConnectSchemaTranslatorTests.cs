@@ -2094,8 +2094,84 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal("Mutation.user", error.Coordinate?.ToString());
         Assert.Equal(
             "The Apollo connector on 'Mutation.user' in schema 'users' omits 'http', but a root "
+            + "mutation field must be resolved by a call. Add 'http' to it, resolve the field with "
+            + "a source schema, or declare its fields directly on 'Mutation'.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Translate_Should_NotAdviseDeclaringFields_When_ConnectWithoutHttpReturnsScalar()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              ping: Int @connect(http: { GET: "https://example.com/ping" }, selection: "$")
+            }
+            type Mutation {
+              count: Int @connect(selection: "$(1)")
+            }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, error.Code);
+        Assert.Equal(
+            "The Apollo connector on 'Mutation.count' in schema 'users' omits 'http', but a root "
             + "mutation field must be resolved by a call. Add 'http' to it, or resolve the field "
             + "with a source schema.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_When_FieldsAreDeclaredOnMutationAsAdvised()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              ping: Int @connect(http: { GET: "https://example.com/ping" }, selection: "$")
+            }
+            type Mutation {
+              touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
+            }
+            """;
+
+        // act
+        var sdl = Compose(Links + schema);
+
+        // assert
+        Assert.Contains("touch", sdl);
+    }
+
+    [Fact]
+    public void Translate_Should_FailWithOneError_When_ConnectOnQueryFieldProvidesRootMutationField()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              last: Mutation @connect(http: { GET: "https://example.com/last" }, selection: "ping")
+            }
+            type Mutation {
+              ping: Int @connect(http: { POST: "https://example.com/ping" }, selection: "$")
+            }
+            """;
+
+        // act
+        var errors = ComposeErrors(Links + schema);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal(LogEntryCodes.ConnectorSelectionProvidesMutationField, error.Code);
+        Assert.Equal("Query.last", error.Coordinate?.ToString());
+        Assert.Equal(
+            "The selection of the connector on 'Query.last' in schema 'users' provides the root "
+            + "mutation field 'Mutation.ping'. A root mutation field must be resolved by its own "
+            + "connector call or by a source schema.",
             error.Message);
     }
 

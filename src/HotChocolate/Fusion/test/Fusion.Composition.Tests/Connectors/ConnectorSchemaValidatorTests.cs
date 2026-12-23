@@ -969,8 +969,7 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal("Mutation.me", entry.Coordinate?.ToString());
         Assert.Equal(
             "The field 'Mutation.me' in schema 'crm' uses '@map', but a root mutation field must be "
-            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
-            + "its fields directly on 'Mutation'.",
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
             entry.Message);
     }
 
@@ -1172,7 +1171,312 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal("Mutation.ping", entry.Coordinate?.ToString());
         Assert.Equal(
             "No connector provides the field 'Mutation.ping' in schema 'crm'. A root mutation field "
-            + "must be resolved by a call. Resolve it with a connector call or a source schema.",
+            + "must be resolved by a call. Add '@http' to it, or remove it here and resolve it in a "
+            + "source schema.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_MapOnMutationRootReturnsNonNullObject()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                user: UserMutations! @map(selection: "{}")
+            }
+
+            type UserMutations {
+                rename(id: ID!, name: String!): User
+                    @http(source: "crm", method: PATCH, route: "/users/{$args.id}", selection: "{ id }")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
+            + "its fields directly on 'Mutation'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_NotAdviseDeclaringFields_When_OnlySomeFieldsOfResultHaveHttp()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                user: UserMutations @map(selection: "{ id: $(1) }")
+            }
+
+            type UserMutations {
+                id: ID!
+                touch(id: ID! @require(field: "id")): Int
+                    @http(source: "crm", method: POST, route: "/users/{$args.id}/touch", selection: "value")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_NotAdviseDeclaringFields_When_ResultGroupsAnotherGroupingField()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                user: UserMutations @map(selection: "{}")
+            }
+
+            type UserMutations {
+                orders: OrderMutations @map(selection: "{}")
+            }
+
+            type OrderMutations {
+                touch: Int @http(source: "crm", method: POST, route: "/orders/touch", selection: "value")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            entry.Message);
+    }
+
+    [Theory]
+    [InlineData(
+        """
+        extend type Query {
+            last: Mutation @http(source: "crm", route: "/last", selection: "{ ping }")
+        }
+
+        type Mutation {
+            ping: Int
+        }
+        """,
+        "Query.last",
+        "Mutation.ping")]
+    [InlineData(
+        """
+        extend type Query {
+            last: Mutation @map(selection: "{ ping: $(1) }")
+        }
+
+        type Mutation {
+            ping: Int
+        }
+        """,
+        "Query.last",
+        "Mutation.ping")]
+    [InlineData(
+        """
+        extend type Query {
+            last: Mutation @http(source: "crm", route: "/last", selection: "{ ping }")
+        }
+
+        type Mutation {
+            ping: Int @http(source: "crm", method: POST, route: "/ping", selection: "value")
+        }
+        """,
+        "Query.last",
+        "Mutation.ping")]
+    [InlineData(
+        """
+        extend type Query {
+            last: Mutation @http(source: "crm", route: "/last", selection: "{ rename }")
+        }
+
+        type Mutation {
+            rename(name: String!): String
+        }
+        """,
+        "Query.last",
+        "Mutation.rename")]
+    [InlineData(
+        """
+        extend type Query {
+            run: Payload @http(source: "crm", route: "/run", selection: "{ mutation: { ping } }")
+        }
+
+        type Payload {
+            mutation: Mutation
+        }
+
+        type Mutation {
+            ping: Int
+        }
+        """,
+        "Query.run",
+        "Mutation.ping")]
+    [InlineData(
+        """
+        extend type Query {
+            lasts: [Mutation] @http(source: "crm", route: "/lasts", selection: "[{ ping }]")
+        }
+
+        type Mutation {
+            ping: Int
+        }
+        """,
+        "Query.lasts",
+        "Mutation.ping")]
+    [InlineData(
+        """
+        extend type Query {
+            pinger: Pingable @http(source: "crm", route: "/pinger", selection: "{ ping }")
+        }
+
+        interface Pingable {
+            ping: Int
+        }
+
+        type Mutation implements Pingable {
+            ping: Int
+        }
+        """,
+        "Query.pinger",
+        "Mutation.ping")]
+    [InlineData(
+        """
+        extend type Query {
+            outcome: Outcome @http(source: "crm", route: "/outcome", selection: "{ ping }")
+        }
+
+        union Outcome = Mutation | Other
+
+        type Other {
+            ping: Int
+        }
+
+        type Mutation {
+            ping: Int
+        }
+        """,
+        "Query.outcome",
+        "Mutation.ping")]
+    [InlineData(
+        """
+        extend type Query {
+            run: Payload @http(
+                source: "crm",
+                route: "/run",
+                selection: "{ next: { mutation: { ping } } }")
+        }
+
+        type Payload {
+            next: Next
+        }
+
+        type Next {
+            mutation: Mutation
+        }
+
+        type Mutation {
+            ping: Int
+        }
+        """,
+        "Query.run",
+        "Mutation.ping")]
+    public void Validate_Should_Fail_When_SelectionProvidesRootMutationField(
+        string types,
+        string connector,
+        string providedField)
+    {
+        // arrange
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorSelectionProvidesMutationField, entry.Code);
+        Assert.Equal(connector, entry.Coordinate?.ToString());
+        Assert.Equal(
+            $"The selection of the connector on '{connector}' in schema 'crm' provides the root "
+            + $"mutation field '{providedField}'. A root mutation field must be resolved by its own "
+            + "connector call or by a source schema.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_SelectionProvidesFieldOfQueryRoot()
+    {
+        // arrange
+        const string types =
+            """
+            extend type Query {
+                current: Query @http(source: "crm", route: "/current", selection: "{ ping }")
+                ping: Int
+            }
+
+            type Mutation {
+                touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.True(isValid);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_LookupKeyNamesRootMutationField()
+    {
+        // arrange
+        const string types =
+            """
+            extend type Query {
+                mutationById(ping: Int! @is(field: "ping")): Mutation
+                    @lookup
+                    @http(source: "crm", route: "/m/{$args.ping}", selection: "{}")
+            }
+
+            type Mutation {
+                ping: Int
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorFieldNotProvided, entry.Code);
+        Assert.Equal("Mutation.ping", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "No connector provides the field 'Mutation.ping' in schema 'crm'. A root mutation field "
+            + "must be resolved by a call. Add '@http' to it, or remove it here and resolve it in a "
+            + "source schema.",
             entry.Message);
     }
 

@@ -40,6 +40,7 @@ public static class LogEntryCodes
     public const string ConnectorFieldNotProvided = "CONNECTOR_FIELD_NOT_PROVIDED";
     public const string ConnectorSubscriptionNotSupported = "CONNECTOR_SUBSCRIPTION_NOT_SUPPORTED";
     public const string ConnectorSelectionProvidesFieldWithArguments = "CONNECTOR_SELECTION_PROVIDES_FIELD_WITH_ARGUMENTS";
+    public const string ConnectorSelectionProvidesMutationField = "CONNECTOR_SELECTION_PROVIDES_MUTATION_FIELD";
     public const string ConnectorOverrideFromConnectorSchema = "CONNECTOR_OVERRIDE_FROM_CONNECTOR_SCHEMA";
     public const string ConnectorDirectiveMisplaced = "CONNECTOR_DIRECTIVE_MISPLACED";
     public const string ConnectorMapOnMutationRoot = "CONNECTOR_MAP_ON_MUTATION_ROOT";

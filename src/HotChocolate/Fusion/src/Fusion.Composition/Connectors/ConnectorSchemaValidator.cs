@@ -205,6 +205,7 @@ internal static class ConnectorSchemaValidator
                         directive,
                         field,
                         isTranslated,
+                        ReturnsTypeOfConnectors(field),
                         schema));
             }
 
@@ -456,6 +457,30 @@ internal static class ConnectorSchemaValidator
         }
     }
 
+    /// <summary>
+    /// Checks whether the fields of the type that a field returns could stand on the mutation
+    /// root: the field has no arguments and every field of the type has a connector call itself.
+    /// </summary>
+    private static bool ReturnsTypeOfConnectors(MutableOutputFieldDefinition field)
+    {
+        if (field.Arguments.Count > 0
+            || field.Type.NullableType()
+                is not MutableObjectTypeDefinition { Fields.Count: > 0 } type)
+        {
+            return false;
+        }
+
+        foreach (var typeField in type.Fields)
+        {
+            if (!typeField.Directives.ContainsName(Http))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static bool ValidateSelection(
         MutableSchemaDefinition schema,
         MutableOutputFieldDefinition field,
@@ -490,7 +515,16 @@ internal static class ConnectorSchemaValidator
         {
             provided.Add(providedField);
 
-            if (providedField.Arguments.Count > 0)
+            if (providedField.Coordinate.Name == schema.MutationType?.Name)
+            {
+                write(
+                    LogEntryHelper.ConnectorSelectionProvidesMutationField(
+                        directive,
+                        field,
+                        providedField,
+                        schema));
+            }
+            else if (providedField.Arguments.Count > 0)
             {
                 write(LogEntryHelper.ConnectorSelectionProvidesFieldWithArguments(directive, field, providedField, schema));
             }
@@ -605,15 +639,18 @@ internal static class ConnectorSchemaValidator
                 continue;
             }
 
+            var isMutationRoot = type == schema.MutationType;
+
             foreach (var field in type.Fields)
             {
+                // A key does not make a call for a root mutation field.
                 if (!field.Directives.ContainsName(Http)
                     && !field.Directives.ContainsName(Map)
                     && !provided.Contains(field)
-                    && !keyFields.Contains(field))
+                    && (isMutationRoot || !keyFields.Contains(field)))
                 {
                     write(
-                        type == schema.MutationType
+                        isMutationRoot
                             ? LogEntryHelper.ConnectorMutationFieldNotProvided(type, field, schema)
                             : LogEntryHelper.ConnectorFieldNotProvided(type, field, schema));
                 }

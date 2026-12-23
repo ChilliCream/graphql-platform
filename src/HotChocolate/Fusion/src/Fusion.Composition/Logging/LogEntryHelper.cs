@@ -775,23 +775,31 @@ internal static class LogEntryHelper
         Directive directive,
         MutableOutputFieldDefinition field,
         bool isTranslated,
+        bool canDeclareFieldsOnRoot,
         MutableSchemaDefinition schema)
     {
         var coordinate = field.Coordinate;
         var builder = LogEntryBuilder.New();
 
-        if (isTranslated)
+        if (isTranslated && canDeclareFieldsOnRoot)
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectorMapOnMutationRootTranslatedGrouping,
+                coordinate.ToString(),
+                schema.Name,
+                coordinate.Name);
+        }
+        else if (isTranslated)
         {
             builder.SetMessage(
                 LogEntryHelper_ConnectorMapOnMutationRootTranslated,
                 coordinate.ToString(),
                 schema.Name);
         }
-        else if (field.Arguments.Count == 0
-            && field.Type.NullableType() is MutableObjectTypeDefinition)
+        else if (canDeclareFieldsOnRoot)
         {
             builder.SetMessage(
-                LogEntryHelper_ConnectorMapOnMutationRootObject,
+                LogEntryHelper_ConnectorMapOnMutationRootGrouping,
                 coordinate.ToString(),
                 schema.Name,
                 coordinate.Name);
@@ -836,6 +844,26 @@ internal static class LogEntryHelper
                 schema.Name,
                 providedField.Coordinate.ToString())
             .SetCode(LogEntryCodes.ConnectorSelectionProvidesFieldWithArguments)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(field.Coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSelectionProvidesMutationField(
+        Directive directive,
+        MutableOutputFieldDefinition field,
+        MutableOutputFieldDefinition providedField,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSelectionProvidesMutationField,
+                field.Coordinate.ToString(),
+                schema.Name,
+                providedField.Coordinate.ToString())
+            .SetCode(LogEntryCodes.ConnectorSelectionProvidesMutationField)
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(field.Coordinate)
             .SetTypeSystemMember(directive)

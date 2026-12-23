@@ -1416,6 +1416,218 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Compose_Should_Succeed_When_FieldsOfGroupingTypeAreDeclaredOnMutation()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type Mutation {
+                rename(id: ID!, name: String!): User
+                    @http(
+                        source: "crm"
+                        method: PATCH
+                        route: "/users/{$args.id}"
+                        body: "{ name: $args.name }"
+                        selection: "{ id name }"
+                    )
+                delete(id: ID!): Boolean
+                    @http(source: "crm", method: DELETE, route: "/users/{$args.id}", selection: "deleted")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_RootMutationFieldReturningEntityHasConnector()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type Mutation {
+                me: User @http(source: "crm", method: POST, route: "/me", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_RootMutationFieldWithPartialConnectorTypeHasConnector()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type Mutation {
+                user: UserMutations
+                    @http(source: "crm", method: POST, route: "/user", selection: "{ id }")
+            }
+
+            type UserMutations {
+                id: ID!
+                touch(id: ID! @require(field: "id")): Int
+                    @http(source: "crm", method: POST, route: "/users/{$args.id}/touch", selection: "value")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_RootMutationFieldWithNestedGroupingTypeHasConnector()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                ping: Int @http(source: "crm", route: "/ping", selection: "value")
+            }
+
+            type Mutation {
+                user: UserMutations
+                    @http(source: "crm", method: POST, route: "/user", selection: "{ id }")
+            }
+
+            type UserMutations {
+                id: ID!
+                orders(id: ID! @require(field: "id")): OrderMutations
+                    @map(selection: "{ id: $args.id }")
+            }
+
+            type OrderMutations {
+                id: ID!
+                touch(id: ID! @require(field: "id")): Int
+                    @http(source: "crm", method: POST, route: "/orders/{$args.id}/touch", selection: "value")
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_ConnectorsSitBelowRootMutationFieldAsDocumented()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                ping: Int @http(source: "crm", route: "/ping", selection: "value")
+            }
+
+            type Mutation {
+                createUser(name: String!): User
+                    @http(source: "crm", method: POST, route: "/users", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+                placeOrder(userId: ID! @require(field: "id"), sku: String!): Order
+                    @http(source: "crm", method: POST, route: "/users/{$args.userId}/orders", selection: "{ id }")
+            }
+
+            type Order {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
     public void Split_Should_RecordRequirement_When_RequirementBecomesKey()
     {
         // arrange
