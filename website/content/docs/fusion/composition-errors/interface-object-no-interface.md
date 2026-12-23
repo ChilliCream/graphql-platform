@@ -40,7 +40,7 @@ Composition reports:
 The type 'Media' is declared as an @interfaceObject stand-in, but no source schema defines 'Media' as an interface.
 ```
 
-Composition also reports `INTERFACE_OBJECT_KEY_MISMATCH` for the key of the stand-in: no source schema defines an interface whose keys it could match.
+Composition also reports [`INTERFACE_OBJECT_KEY_MISMATCH`](./interface-object-key-mismatch.md) for the key of the stand-in: no source schema defines an interface whose keys it could match.
 
 # Fix
 

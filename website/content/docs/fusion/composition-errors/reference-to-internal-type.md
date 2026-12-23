@@ -31,7 +31,7 @@ Composition reports:
 The merged field 'details' in type 'Product' cannot reference the internal type 'ProductDetails'.
 ```
 
-Composition also reports `EMPTY_MERGED_OBJECT_TYPE` for `ProductDetails`, which has no fields in the composed schema.
+Composition also reports [`EMPTY_MERGED_OBJECT_TYPE`](./empty-merged-object-type.md) for `ProductDetails`, which has no fields in the composed schema.
 
 # Fix
 
