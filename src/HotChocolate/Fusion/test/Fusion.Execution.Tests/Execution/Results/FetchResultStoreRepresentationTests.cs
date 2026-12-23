@@ -3270,6 +3270,52 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
     }
 
     [Fact]
+    public void AddRepresentationResult_Should_ReportOneErrorPerTarget_When_EntityPathsRepeat()
+    {
+        // arrange
+        var schema = ComposeSchema(MergeSchemaA, MergeSchemaB);
+        var plan = PlanOperation(schema, "{ foos { id name } bars { id title } }");
+        var lookup = GetLookupDefinition(plan, "fooById");
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateMergeStore(
+            schema,
+            plan,
+            """{"data":{"foos":[{"id":"1"},{"id":"1"}],"bars":[]}}""",
+            resultArena,
+            sourceArena);
+
+        var representation = CreateLookupRepresentation(store, schema, "Foo", lookup);
+        var target = Assert.Single(representation.ResultPaths);
+        var second = target.AdditionalPaths[0];
+        var paths = new CompactPathSegment([target.Path, second, second], 0, 3);
+        representation = representation with
+        {
+            ResultPaths = [target with { AdditionalPaths = paths }]
+        };
+        var response = CreateResponse(
+            sourceArena,
+            """
+            {"data":{"_entities":[{"name":null}]},
+             "errors":[{"message":"boom","path":["_entities",0,"name"]}]}
+            """);
+
+        // act
+        store.AddRepresentationResult(
+            SelectionPath.Root.AppendField("_entities"),
+            response,
+            representation,
+            lookup.ResultSelectionSet,
+            containsErrors: true);
+
+        // assert
+        Assert.Equal(
+            ["foos[0].name", "foos[1].name"],
+            store.Errors!.Select(error => error.Path!.Print()));
+    }
+
+    [Fact]
     public void AddRepresentationResult_Should_RouteErrorTrie_When_SubgraphErrorPathUsesEntities()
     {
         // arrange
