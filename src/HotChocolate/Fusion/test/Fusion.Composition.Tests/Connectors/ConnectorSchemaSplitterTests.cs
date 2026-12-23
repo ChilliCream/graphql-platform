@@ -928,6 +928,399 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_Compose_When_ConnectorsSitBelowHttpMutationField()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                ping: Int @http(source: "crm", route: "/ping", selection: "value")
+            }
+
+            type Mutation {
+                user: UserMutations
+                    @http(source: "crm", method: POST, route: "/user", selection: "{ id }")
+            }
+
+            type UserMutations {
+                id: ID!
+                rename(id: ID! @require(field: "id"), name: String!): User
+                    @http(
+                        source: "crm"
+                        method: PATCH
+                        route: "/users/{$args.id}"
+                        body: "{ name: $args.name }"
+                        selection: "{ id name }"
+                    )
+                delete(id: ID! @require(field: "id")): Boolean
+                    @http(
+                        source: "crm"
+                        method: DELETE
+                        route: "/users/{$args.id}"
+                        selection: "deleted"
+                    )
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        splitResult.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Mutation_user_0
+
+            type Mutation {
+              user: UserMutations
+                @http(source: "crm", method: POST, route: "/user", selection: "{ id }")
+            }
+
+            type UserMutations {
+              id: ID! @shareable
+            }
+            """,
+            """
+            # crm_Query_ping_0
+
+            type Query {
+              ping: Int @http(source: "crm", route: "/ping", selection: "value")
+            }
+            """,
+            """
+            # crm_UserMutations_delete_0
+
+            type Query {
+              fusion__lookup_userMutationsById(id: ID! @is(field: "id")): UserMutations
+                @internal
+                @lookup
+            }
+
+            type UserMutations {
+              id: ID! @shareable
+              delete: Boolean
+                @http(
+                  source: "crm"
+                  method: DELETE
+                  route: "/users/{$args.id}"
+                  selection: "deleted"
+                )
+            }
+            """,
+            """
+            # crm_UserMutations_rename_0
+
+            type Query {
+              fusion__lookup_userMutationsById(id: ID! @is(field: "id")): UserMutations
+                @internal
+                @lookup
+            }
+
+            type User {
+              id: ID!
+              name: String
+            }
+
+            type UserMutations {
+              id: ID! @shareable
+              rename(name: String!): User
+                @http(
+                  source: "crm"
+                  method: PATCH
+                  route: "/users/{$args.id}"
+                  body: "{ name: $args.name }"
+                  selection: "{ id name }"
+                )
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Split_Should_Compose_When_ConnectorsSitBelowRootMutationFieldResult()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type Mutation {
+                createUser(name: String!): User
+                    @http(
+                        source: "crm"
+                        method: POST
+                        route: "/users"
+                        body: "{ name: $args.name }"
+                        selection: "{ id name }"
+                    )
+            }
+
+            type User {
+                id: ID!
+                name: String
+                stats: Stats
+                    @http(source: "crm", route: "/stats", selection: "{ count }")
+                orders(first: Int!): [Order]
+                    @http(
+                        source: "crm"
+                        route: "/orders?first={$args.first}"
+                        selection: "items[{ id total }]"
+                    )
+                invoices(userId: ID! @require(field: "id")): [Invoice]
+                    @http(
+                        source: "crm"
+                        route: "/users/{$args.userId}/invoices"
+                        selection: "items[{ id }]"
+                    )
+                placeOrder(userId: ID! @require(field: "id"), sku: String!): Order
+                    @http(
+                        source: "crm"
+                        method: POST
+                        route: "/users/{$args.userId}/orders"
+                        body: "{ sku: $args.sku }"
+                        selection: "{ id total }"
+                    )
+            }
+
+            type Stats {
+                count: Int
+            }
+
+            type Order {
+                id: ID!
+                total: Float
+            }
+
+            type Invoice {
+                id: ID!
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        splitResult.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Mutation_createUser_0
+
+            type Mutation {
+              createUser(name: String!): User
+                @http(
+                  source: "crm"
+                  method: POST
+                  route: "/users"
+                  body: "{ name: $args.name }"
+                  selection: "{ id name }"
+                )
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              name: String @shareable
+            }
+            """,
+            """
+            # crm_Query_userById_0
+
+            type Query {
+              userById(id: ID!): User
+                @lookup
+                @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              name: String @shareable
+            }
+            """,
+            """
+            # crm_User_invoices_0
+
+            type Invoice {
+              id: ID!
+            }
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              invoices: [Invoice]
+                @http(
+                  source: "crm"
+                  route: "/users/{$args.userId}/invoices"
+                  selection: "items[{ id }]"
+                )
+            }
+            """,
+            """
+            # crm_User_orders_0
+
+            type Order {
+              id: ID! @shareable
+              total: Float @shareable
+            }
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              orders(first: Int!): [Order]
+                @http(
+                  source: "crm"
+                  route: "/orders?first={$args.first}"
+                  selection: "items[{ id total }]"
+                )
+            }
+            """,
+            """
+            # crm_User_placeOrder_0
+
+            type Order {
+              id: ID! @shareable
+              total: Float @shareable
+            }
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              placeOrder(sku: String!): Order
+                @http(
+                  source: "crm"
+                  method: POST
+                  route: "/users/{$args.userId}/orders"
+                  body: "{ sku: $args.sku }"
+                  selection: "{ id total }"
+                )
+            }
+            """,
+            """
+            # crm_User_stats_0
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type Stats {
+              count: Int
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              stats: Stats @http(source: "crm", route: "/stats", selection: "{ count }")
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_RootMutationFieldComesFromSourceSchema()
+    {
+        // arrange
+        var connectorSchema = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                stats: Stats
+                    @http(source: "crm", route: "/stats", selection: "{ count }")
+                orders(userId: ID! @require(field: "id")): [Order]
+                    @http(
+                        source: "crm"
+                        route: "/users/{$args.userId}/orders"
+                        selection: "items[{ id total }]"
+                    )
+            }
+
+            type Stats {
+                count: Int
+            }
+
+            type Order {
+                id: ID!
+                total: Float
+            }
+            """);
+        var sourceSchema = new SourceSchemaText(
+            "accounts",
+            // lang=graphql
+            """
+            type Query {
+                accountById(id: ID!): User @lookup
+            }
+
+            type Mutation {
+                createUser(name: String!): User
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(
+            [connectorSchema, sourceSchema]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
     public void Split_Should_RecordRequirement_When_RequirementBecomesKey()
     {
         // arrange

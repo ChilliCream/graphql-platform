@@ -1,0 +1,67 @@
+id: aab05d1fa8c953e3731a55f4988c82228ff3bce28e664ea18034955fe48b0597
+operation:
+  - document: |
+      mutation {
+        user {
+          rename(name: "x") {
+            id
+            name
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Mutation
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Mutation_user_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_1 {
+          user {
+            id
+          }
+        }
+      hash: 81bdf09c354d3c8441d9c4c4aa23140c4646e4673dd2919eeb1645fa82e1f499
+      shortHash: 81bdf09c
+      xxHash: 10018232792547223163
+    resultSelectionSet: >-
+      { user }
+  - id: 2
+    type: Operation
+    schema: crm_UserMutations_rename_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          fusion__lookup_userMutationsById(id: $__fusion_1_id) {
+            rename(name: "x") {
+              id
+              name
+            }
+          }
+        }
+      hash: c7ab7717fc22ea561bb374ed31979b5d564a349728433f0d996cc2712a94aed8
+      shortHash: c7ab7717
+      xxHash: 15117959291398661029
+    lookupTypeName: UserMutations
+    resultSelectionSet: >-
+      { rename }
+    source: $.fusion__lookup_userMutationsById
+    target: $.user
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.user
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

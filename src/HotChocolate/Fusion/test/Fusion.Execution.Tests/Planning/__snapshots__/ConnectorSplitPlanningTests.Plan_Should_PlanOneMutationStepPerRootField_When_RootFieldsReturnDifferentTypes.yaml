@@ -1,0 +1,120 @@
+id: 86bef4b58d18d288dbed095d84af857247a3d58ff5ae4ce77f2434e6a35a1b13
+operation:
+  - document: |
+      mutation {
+        a: createUser(name: "a") {
+          id
+          id @fusion__requirement
+          orders {
+            id
+          }
+        }
+        b: createTeam(name: "t") {
+          id
+          id @fusion__requirement
+          members {
+            id
+          }
+        }
+      }
+    kind: Mutation
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Mutation_createUser_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_1 {
+          a: createUser(name: "a") {
+            id
+          }
+        }
+      hash: b5714d7f4ee06d420eb508ba1b52f698fd17e0806134e3382a2d84470b151e45
+      shortHash: b5714d7f
+      xxHash: 1084960988238263131
+    resultSelectionSet: >-
+      { a }
+  - id: 2
+    type: Operation
+    schema: crm_User_orders_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          fusion__lookup_userById(id: $__fusion_1_id) {
+            orders {
+              id
+            }
+          }
+        }
+      hash: c7fe0fb757ed9e5d34b532e240154636f0596a97dedc8cc087e2833849599e5c
+      shortHash: c7fe0fb7
+      xxHash: 4531139135224098036
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { orders }
+    source: $.fusion__lookup_userById
+    target: $.a
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.a
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: crm_Mutation_createTeam_0
+    operation:
+      name: Op_123456789101112_3
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_3 {
+          b: createTeam(name: "t") {
+            id
+          }
+        }
+      hash: c8a3a6aca3dfb6d9d61b426a562f6349c1d7ef369e316a4c21fc53f8357f30d5
+      shortHash: c8a3a6ac
+      xxHash: 3294717362856896883
+    resultSelectionSet: >-
+      { b }
+  - id: 4
+    type: Operation
+    schema: crm_Team_members_0
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_2_id: ID!) {
+          fusion__lookup_teamById(id: $__fusion_2_id) {
+            members {
+              id
+            }
+          }
+        }
+      hash: 56ed2ae337892c297739772ecf45dcd5bf310c34d9f3d45a4103749df75921b5
+      shortHash: 56ed2ae3
+      xxHash: 6977268906757278432
+    lookupTypeName: Team
+    resultSelectionSet: >-
+      { members }
+    source: $.fusion__lookup_teamById
+    target: $.b
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.b
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 3
