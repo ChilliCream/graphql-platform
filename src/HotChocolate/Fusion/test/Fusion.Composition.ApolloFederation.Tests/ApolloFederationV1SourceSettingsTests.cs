@@ -115,7 +115,7 @@ public sealed class ApolloFederationV1SourceSettingsTests
             log,
             entry => entry.Code == LogEntryCodes.FederationV1DirectiveNotSupported);
         Assert.Equal(
-            "Apply @key to 'ProductV1' in schema 'Products' with the required 'fields' argument only.",
+            "Apply '@key' to 'ProductV1' in schema 'Products' with the required 'fields' argument only.",
             entry.Resolution);
     }
 
@@ -138,7 +138,7 @@ public sealed class ApolloFederationV1SourceSettingsTests
             log,
             entry => entry.Code == LogEntryCodes.FederationV1DirectiveNotSupported);
         Assert.Equal(
-            "Remove @external from 'ProductV1' in schema 'Products'.",
+            "Remove '@external' from 'ProductV1' in schema 'Products'.",
             entry.Resolution);
     }
 

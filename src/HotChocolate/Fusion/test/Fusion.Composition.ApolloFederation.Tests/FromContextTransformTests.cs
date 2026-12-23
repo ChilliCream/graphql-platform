@@ -554,7 +554,7 @@ public sealed class FromContextTransformTests
         Assert.Equal(
             "Set the 'field' argument of @fromContext on 'Query.price(currency:)' in schema "
             + "'products' to a '$' and a context name followed by a selection set, for example "
-            + "\"$userContext { id }\".",
+            + "'$userContext { id }'.",
             entry.Resolution);
     }
 

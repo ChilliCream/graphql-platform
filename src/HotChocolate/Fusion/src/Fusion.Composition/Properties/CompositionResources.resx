@@ -1355,7 +1355,7 @@
     <value>Remove 'extensions.chillicream.apolloFederationSupport' from the settings of schema '{0}', or remove the @link to the Apollo Federation specification from its SDL.</value>
   </data>
   <data name="SourceSchemaSettingsReader_InvalidApolloFederationSupportSettings_Resolution" xml:space="preserve">
-    <value>Set 'extensions.chillicream.apolloFederationSupport' in the settings of schema '{0}' to an object with only a 'version' of "1.0" or "2.0".</value>
+    <value>Set 'extensions.chillicream.apolloFederationSupport' in the settings of schema '{0}' to an object with only a 'version' of '1.0' or '2.0'.</value>
   </data>
   <data name="SourceSchemaSettingsReader_InvalidApolloFederationSupportShape" xml:space="preserve">
     <value>The source schema setting '{0}' for source schema '{1}' must be an object containing only the 'version' property.</value>

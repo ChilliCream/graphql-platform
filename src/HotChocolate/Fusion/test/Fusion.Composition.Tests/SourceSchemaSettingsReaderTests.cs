@@ -280,7 +280,7 @@ public sealed class SourceSchemaSettingsReaderTests
         var entry = Assert.Single(log);
         Assert.Equal(
             "Set 'extensions.chillicream.apolloFederationSupport' in the settings of schema 'Products' "
-            + "to an object with only a 'version' of \"1.0\" or \"2.0\".",
+            + "to an object with only a 'version' of '1.0' or '2.0'.",
             entry.Resolution);
     }
 
