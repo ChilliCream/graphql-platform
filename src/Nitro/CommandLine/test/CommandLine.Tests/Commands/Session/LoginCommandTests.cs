@@ -43,7 +43,7 @@ public sealed class LoginCommandTests(NitroCommandFixture fixture) : SessionComm
         // assert
         result.AssertError(
             """
-            `nitro login` requires an interactive console. Use '--api-key' to authenticate command invocations in non-interactive environments.
+            'nitro login' requires an interactive console. Use '--api-key' to authenticate command invocations in non-interactive environments.
             """);
     }
 
@@ -81,7 +81,7 @@ public sealed class LoginCommandTests(NitroCommandFixture fixture) : SessionComm
         result.AssertSuccess(
             """
             ✓ Logged in as user@test.com
-            ! You do not have any workspaces. Run `nitro launch` and create one.
+            ! You do not have any workspaces. Run 'nitro launch' and create one.
             """);
 
         VerifyNoWorkspaceSelected();

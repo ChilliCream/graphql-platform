@@ -10,7 +10,7 @@ namespace Mocha.Transport.AzureServiceBus.Tests.Descriptors;
 /// AutoProvision inheritance and override mechanics, mirroring the ownership rules already covered
 /// for RabbitMQ error and skipped queues.
 /// </summary>
-public class AzureServiceBusFaultAndSkippedQueueTests
+public sealed class AzureServiceBusFaultAndSkippedQueueTests
 {
     private const string DummyConnectionString =
         "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=test";

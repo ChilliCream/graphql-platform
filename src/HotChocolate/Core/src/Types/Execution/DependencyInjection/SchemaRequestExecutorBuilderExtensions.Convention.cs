@@ -5,7 +5,6 @@ using HotChocolate.Properties;
 using HotChocolate.Types.Descriptors;
 using static HotChocolate.Execution.ThrowHelper;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class SchemaRequestExecutorBuilderExtensions

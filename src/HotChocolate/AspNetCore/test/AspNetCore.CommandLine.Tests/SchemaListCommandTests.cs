@@ -5,7 +5,7 @@ using Moq;
 
 namespace HotChocolate.AspNetCore.CommandLine;
 
-public class SchemaListCommandTests
+public sealed class SchemaListCommandTests
 {
     [Fact]
     public async Task App_Should_List_All_SchemaNames()

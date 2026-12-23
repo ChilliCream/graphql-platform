@@ -9,7 +9,7 @@ using Moq;
 
 namespace HotChocolate.Execution;
 
-public class CodeFirstTests
+public sealed class CodeFirstTests
 {
     [Fact]
     public async Task ExecuteOneFieldQueryWithProperty()
@@ -60,9 +60,8 @@ public class CodeFirstTests
         var result = await executor.ExecuteAsync("{ a: test b: test }", TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Collection(
-            Assert.IsType<OperationResult>(result).Errors,
-            e => Assert.Equal("Document contains more than 5 tokens. Parsing aborted.", e.Message));
+        var error = Assert.Single(Assert.IsType<OperationResult>(result).Errors);
+        Assert.Equal("Document contains more than 5 tokens. Parsing aborted.", error.Message);
     }
 
     [Fact]
@@ -98,9 +97,8 @@ public class CodeFirstTests
         var result = await executor.ExecuteAsync("{ a: test b: test }", TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Collection(
-            Assert.IsType<OperationResult>(result).Errors,
-            e => Assert.Equal("Document contains more than 6 nodes. Parsing aborted.", e.Message));
+        var error = Assert.Single(Assert.IsType<OperationResult>(result).Errors);
+        Assert.Equal("Document contains more than 6 nodes. Parsing aborted.", error.Message);
     }
 
     [Fact]
@@ -147,14 +145,14 @@ public class CodeFirstTests
         var result =
             await schema.MakeExecutable()
                 .ExecuteAsync(
-                    @"
-                        {
-                            fooOrBar {
-                                ... on Bar { nameBar }
-                                ... on Foo { nameFoo }
-                            }
+                    """
+                    {
+                        fooOrBar {
+                            ... on Bar { nameBar }
+                            ... on Foo { nameFoo }
                         }
-                        ",
+                    }
+                    """,
                     TestContext.Current.CancellationToken);
 
         // assert
@@ -455,7 +453,7 @@ public class CodeFirstTests
                 .Resolve(() => "foo");
             descriptor.Field("bar")
                 .Type<NonNullType<BarType>>()
-                .Resolve(c => "bar");
+                .Resolve(_ => "bar");
             descriptor.Field("fooOrBar")
                 .Type<NonNullType<ListType<NonNullType<FooBarUnionType>>>>()
                 .Resolve(() => new object[] { "foo", "bar" });
@@ -480,7 +478,7 @@ public class CodeFirstTests
                 .Type<NonNullType<FooType>>()
                 .Resolve(() => "bar");
             descriptor.Field("nameFoo").Resolve(() => "foo");
-            descriptor.IsOfType((c, obj) => obj.Equals("foo"));
+            descriptor.IsOfType((_, obj) => obj.Equals("foo"));
         }
     }
 
@@ -493,7 +491,7 @@ public class CodeFirstTests
                 .Type<NonNullType<FooType>>()
                 .Resolve(() => "foo");
             descriptor.Field("nameBar").Resolve(() => "bar");
-            descriptor.IsOfType((c, obj) => obj.Equals("bar"));
+            descriptor.IsOfType((_, obj) => obj.Equals("bar"));
         }
     }
 
@@ -506,7 +504,7 @@ public class CodeFirstTests
             descriptor.Field("kind")
                 .Type<NonNullType<DrinkKindType>>()
                 .Resolve(() => DrinkKind.BlackTea);
-            descriptor.IsOfType((c, obj) => obj.Equals("tea"));
+            descriptor.IsOfType((_, obj) => obj.Equals("tea"));
         }
     }
 

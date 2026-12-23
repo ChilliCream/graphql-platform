@@ -51,11 +51,13 @@ public sealed class DispatchSchedulingMiddleware
 
         if (context.Features.Get<IMessageOutbox>() is { } outbox)
         {
-            await outbox.PersistAsync(envelope, context.CancellationToken);
+            await outbox.PersistAsync(envelope, context.CancellationToken).ConfigureAwait(false);
             return;
         }
 
-        var token = await store.PersistAsync(context, context.CancellationToken);
+        var token = await store
+            .PersistAsync(context, context.CancellationToken)
+            .ConfigureAwait(false);
 
         context.Features.Configure<ScheduledMessageFeature>(f => f.Token = token);
     }

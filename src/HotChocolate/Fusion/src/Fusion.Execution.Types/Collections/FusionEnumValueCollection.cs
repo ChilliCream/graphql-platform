@@ -1,6 +1,4 @@
-#if NET9_0_OR_GREATER
 using System.Buffers;
-#endif
 using System.Collections;
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
@@ -16,17 +14,13 @@ public sealed class FusionEnumValueCollection
     : IReadOnlyList<FusionEnumValue>
     , IReadOnlyEnumValueCollection
 {
-#if NET9_0_OR_GREATER
     private const int CharStackallocThreshold = 128;
     private const int LinearScanThreshold = 8;
-#endif
 
     private readonly FusionEnumValue[] _values;
     private readonly int _length;
     private readonly FrozenDictionary<string, FusionEnumValue> _map;
-#if NET9_0_OR_GREATER
     private readonly FrozenDictionary<string, FusionEnumValue>.AlternateLookup<ReadOnlySpan<char>> _spanLookup;
-#endif
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FusionEnumValueCollection"/> class.
@@ -41,9 +35,7 @@ public sealed class FusionEnumValueCollection
         _map = values.ToFrozenDictionary(t => t.Name);
         _values = values;
         _values.PartitionByAccessibility(out _length);
-#if NET9_0_OR_GREATER
         _spanLookup = _map.GetAlternateLookup<ReadOnlySpan<char>>();
-#endif
     }
 
     /// <summary>
@@ -306,7 +298,6 @@ public sealed class FusionEnumValueCollection
     /// </returns>
     public bool TryGetValue(ReadOnlySpan<byte> utf8Name, [NotNullWhen(true)] out FusionEnumValue? value)
     {
-#if NET9_0_OR_GREATER
         if (_length > LinearScanThreshold && utf8Name.Length <= CharStackallocThreshold)
         {
             Span<char> buffer = stackalloc char[CharStackallocThreshold];
@@ -323,7 +314,6 @@ public sealed class FusionEnumValueCollection
             value = null;
             return false;
         }
-#endif
 
         // a few names compare faster than they transcode and hash.
         for (var i = 0; i < _length; i++)

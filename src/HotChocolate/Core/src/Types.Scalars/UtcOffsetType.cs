@@ -7,7 +7,7 @@ using HotChocolate.Text.Json;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `UtcOffset` scalar type represents a value of format ±hh:mm.
+/// The <c>UtcOffset</c> scalar type represents a value of format ±hh:mm.
 /// </summary>
 public class UtcOffsetType : ScalarType<TimeSpan, StringValueNode>
 {

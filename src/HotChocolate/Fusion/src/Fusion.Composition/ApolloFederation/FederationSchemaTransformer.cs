@@ -11,7 +11,7 @@ using static HotChocolate.Fusion.ApolloFederation.Properties.FederationResources
 namespace HotChocolate.Fusion.ApolloFederation;
 
 /// <summary>
-/// Transforms an Apollo Federation v2 subgraph SDL into a Composite Schema Spec
+/// Transforms an Apollo Federation v2 subgraph SDL into a GraphQL Federation
 /// source schema SDL suitable for the HotChocolate Fusion composition pipeline.
 /// </summary>
 internal static class FederationSchemaTransformer
@@ -94,11 +94,12 @@ internal static class FederationSchemaTransformer
 
         SourceExternalFieldMetadata.Capture(schema);
         TransformAuthDirectivesToFusion.Apply(schema);
-        RemoveFederationInfrastructure.Apply(schema);
+        var contextVocabulary = TransformFromContextToRequire.ResolveVocabulary(schema);
+        RemoveFederationInfrastructure.Apply(schema, contextVocabulary);
         GenerateLookupFields.Apply(schema);
         RewriteKeyDirectives.Apply(schema);
         TransformRequiresToRequire.Apply(schema);
-        TransformFromContextToRequire.Apply(schema);
+        TransformFromContextToRequire.Apply(schema, contextVocabulary);
         RemoveExternalFields.Apply(schema);
         GenerateNodeLookup.Apply(schema);
         SourceExternalFieldMetadata.WriteMarker(schema);

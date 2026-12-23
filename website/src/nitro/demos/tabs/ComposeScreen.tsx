@@ -9,7 +9,7 @@ import { Stage } from "../../primitives/reel/Stage";
 import { AppFrame } from "../../primitives/reel/AppFrame";
 import { Cursor } from "../../primitives/reel/Cursor";
 import { CodeBlock } from "../../primitives/CodeBlock";
-import { TABREEL_CANVAS } from "../../primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "../../primitives/reel/TabReel";
 import { UnderlineTab } from "../../primitives/UnderlineTab";
 import { token } from "../../lib/tokens";
 import { ease } from "../../lib/motion";
@@ -38,8 +38,8 @@ import {
   type IconProps,
 } from "../../primitives/icons";
 
-const W = TABREEL_CANVAS.w;
-const H = TABREEL_CANVAS.h;
+const W = TAB_REEL_CANVAS.w;
+const H = TAB_REEL_CANVAS.h;
 
 const ORANGE = token.graphEdgeActive;
 
@@ -1041,8 +1041,8 @@ function QueryEditor({ progress }: { progress: MotionValue<number> }) {
         inset: 0,
       }}
     >
-      {HEAD.map((segs, i) => (
-        <EditorLine key={`h${i}`} no={gutterStart + i} segs={segs} />
+      {HEAD.map((segments, i) => (
+        <EditorLine key={`h${i}`} no={gutterStart + i} segments={segments} />
       ))}
 
       <motion.div
@@ -1052,16 +1052,16 @@ function QueryEditor({ progress }: { progress: MotionValue<number> }) {
           opacity: insertedOpacity,
         }}
       >
-        {INSERTED.map((segs, i) => (
-          <EditorLine key={`i${i}`} no={insertLineNo + i} segs={segs} />
+        {INSERTED.map((segments, i) => (
+          <EditorLine key={`i${i}`} no={insertLineNo + i} segments={segments} />
         ))}
       </motion.div>
 
-      {TAIL.map((segs, i) => (
+      {TAIL.map((segments, i) => (
         <EditorLine
           key={`t${i}`}
           no={insertLineNo + INSERTED.length + i}
-          segs={segs}
+          segments={segments}
         />
       ))}
     </div>
@@ -1084,12 +1084,12 @@ function GutterCell({ no }: { no: number }) {
     </span>
   );
 }
-function EditorLine({ no, segs }: { no: number; segs: Seg[] }) {
+function EditorLine({ no, segments }: { no: number; segments: Seg[] }) {
   return (
     <div style={{ display: "flex", minHeight: LH }}>
       <GutterCell no={no} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        {segs.map((s, i) => (
+        {segments.map((s, i) => (
           <span key={i} style={{ color: s.c }}>
             {s.t}
           </span>

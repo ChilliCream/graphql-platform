@@ -40,12 +40,14 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
 
         if (target.IsTopic)
         {
-            var ids = await transport.MessageStore.PublishScheduledAsync(
-                envelope.Body,
-                headers,
-                target.Name,
-                scheduledTime,
-                cancellationToken);
+            var ids = await transport.MessageStore
+                .PublishScheduledAsync(
+                    envelope.Body,
+                    headers,
+                    target.Name,
+                    scheduledTime,
+                    cancellationToken)
+                .ConfigureAwait(false);
 
             if (ids.Count == 0)
             {
@@ -55,12 +57,14 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
             return TokenPrefix + string.Join(',', ids);
         }
 
-        var id = await transport.MessageStore.SendScheduledAsync(
-            envelope.Body,
-            headers,
-            target.Name,
-            scheduledTime,
-            cancellationToken);
+        var id = await transport.MessageStore
+            .SendScheduledAsync(
+                envelope.Body,
+                headers,
+                target.Name,
+                scheduledTime,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         return TokenPrefix + id;
     }
@@ -72,7 +76,9 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
             return false;
         }
 
-        return await transport.MessageStore.CancelScheduledMessagesAsync(ids, cancellationToken);
+        return await transport.MessageStore
+            .CancelScheduledMessagesAsync(ids, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static bool TryParseToken(string token, out Guid[] ids)

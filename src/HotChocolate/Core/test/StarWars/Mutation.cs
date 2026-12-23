@@ -22,7 +22,7 @@ public class Mutation
         [Service] ITopicEventSender eventSender)
     {
         repository.AddReview(episode, review);
-        await eventSender.SendAsync($"{OnReview}_{episode}", review);
+        await eventSender.SendAsync($"{OnReview}_{episode}", review).ConfigureAwait(false);
         return review;
     }
 
@@ -30,7 +30,7 @@ public class Mutation
         Episode episode,
         [Service] ITopicEventSender eventSender)
     {
-        await eventSender.CompleteAsync($"{OnReview}_{episode}");
+        await eventSender.CompleteAsync($"{OnReview}_{episode}").ConfigureAwait(false);
         return true;
     }
 }

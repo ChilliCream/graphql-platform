@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace StrawberryShake.Transport.InMemory;
 
-public class InMemoryClientFactoryServiceCollectionExtensionsTests
+public sealed class InMemoryClientFactoryServiceCollectionExtensionsTests
 {
     [Fact]
     public void AddInMemoryClient_NoServices_ThrowException()

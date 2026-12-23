@@ -3,7 +3,7 @@ using static HotChocolate.Language.SyntaxComparison;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class StringValueNodeTests
+public sealed class StringValueNodeTests
 {
     [Fact]
     public void Create_StringValueNode_1()

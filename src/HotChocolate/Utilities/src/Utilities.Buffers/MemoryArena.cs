@@ -35,11 +35,11 @@ internal sealed class MemoryArena : IMemoryArena, IDisposable
     private const int Sealed = 1;
     private const int Disposed = 2;
 
-    // A process-wide counter assigns each arena a stable id so the lifecycle ledger can correlate
+    // A process-wide counter assigns each arena a stable ID so the lifecycle ledger can correlate
     // every rent, grow, seal and abandon back to the arena that performed it.
     private static long s_nextId;
 
-#if NET9_0_OR_GREATER
+#if NET10_0_OR_GREATER
     private readonly Lock _lock = new();
 #else
     private readonly object _lock = new();
@@ -116,7 +116,7 @@ internal sealed class MemoryArena : IMemoryArena, IDisposable
 
         var phase = Volatile.Read(ref _phase);
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ObjectDisposedException.ThrowIf(phase == Disposed, this);
 #else
         if (phase == Disposed)
@@ -149,7 +149,7 @@ internal sealed class MemoryArena : IMemoryArena, IDisposable
                     // the cleared page table.
                     var pages = Volatile.Read(ref _pages);
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
                     ObjectDisposedException.ThrowIf(pageIndex >= pages.Length, this);
 #else
                     if (pageIndex >= pages.Length)

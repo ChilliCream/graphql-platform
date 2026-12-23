@@ -74,7 +74,22 @@ We use [markdownlint](https://github.com/DavidAnson/markdownlint) to check markd
 
 - Install CSpell: `npm install --global cspell`
 - Install the markdownlint CLI: `npm install --global markdownlint-cli2`.
-- For spellcheck, run `cspell --config ./cspell.json "website/src/**/*.md" --no-progress`
+- For spellcheck, run the command CI runs, which checks every tracked file except tests:
+
+  ```bash
+  git ls-files | cspell lint \
+    --config ./cspell.json \
+    --file-list stdin \
+    --exclude '**/test/**' \
+    --exclude '**/tests/**' \
+    --exclude '**/*.Tests/**' \
+    --exclude '**/__resources__/**' \
+    --exclude '**/*.test.*' \
+    --exclude '**/*.spec.*' \
+    --dot \
+    --no-progress
+  ```
+
 - For markdown linting, run `markdownlint-cli2 "*.md" "website/src/**/*.md"`
 
 ## Code of conduct

@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotChocolate.Fusion;
 
-public class SourceSchemaClientDeadlineTests : FusionTestBase
+public sealed class SourceSchemaClientDeadlineTests : FusionTestBase
 {
     private const string UserSchema =
         """

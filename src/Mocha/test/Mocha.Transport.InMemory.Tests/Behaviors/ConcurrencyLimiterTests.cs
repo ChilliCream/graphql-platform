@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests.Behaviors;
 
-public class ConcurrencyLimiterTests
+public sealed class ConcurrencyLimiterTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

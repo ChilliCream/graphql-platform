@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution.Processing;
 
-public class WorkQueueTests
+public sealed class WorkQueueTests
 {
     [Fact]
     public void Enqueue_One()

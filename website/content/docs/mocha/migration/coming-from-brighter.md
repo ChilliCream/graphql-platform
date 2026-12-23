@@ -91,7 +91,7 @@ dotnet add package Mocha.Analyzers
 dotnet add package Mocha.Transport.RabbitMQ
 ```
 
-`Mocha.Mediator` is for handlers you call in the process, `Mocha` and the transport for messages between services. Use `Mocha.Transport.AzureServiceBus` for Azure Service Bus. `Mocha.Analyzers` contains the source generator that writes the registration methods. Add it to every project that contains handlers. Mocha targets .NET 8 and later.
+`Mocha.Mediator` is for handlers you call in the process, `Mocha` and the transport for messages between services. Use `Mocha.Transport.AzureServiceBus` for Azure Service Bus. `Mocha.Analyzers` contains the source generator that writes the registration methods. Add it to every project that contains handlers.
 
 ## 2. Sort your handlers
 

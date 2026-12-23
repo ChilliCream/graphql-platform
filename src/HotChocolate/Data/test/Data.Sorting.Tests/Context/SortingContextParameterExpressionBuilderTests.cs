@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Sorting;
 
-public class SortingContextParameterExpressionBuilderTests
+public sealed class SortingContextParameterExpressionBuilderTests
 {
     [Fact]
     public async Task Should_InjectSortingContext()
@@ -16,13 +16,14 @@ public class SortingContextParameterExpressionBuilderTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 books(order: { title: DESC }) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 

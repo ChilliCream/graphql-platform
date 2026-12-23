@@ -19,7 +19,7 @@ public class SchemaCache : FilterVisitorTestBase
         (Type, Type, T[] entites) key = (typeof(T), typeof(TType), entities);
         return await _cache.GetOrAdd(
             key,
-            async _ => await base.CreateSchemaAsync<T, TType>(
+            async _ => await base.CreateSchemaCoreAsync<T, TType>(
                 entities,
                 withPaging: withPaging,
                 configure: configure));

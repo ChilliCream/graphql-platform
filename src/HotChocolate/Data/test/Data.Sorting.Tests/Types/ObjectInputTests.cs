@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Sorting;
 
-public class ObjectInputTests
+public sealed class ObjectInputTests
 {
     [Fact]
     public void Create_Implicit_Operation()
@@ -38,7 +38,7 @@ public class ObjectInputTests
                     .Resolve("foo")
                     .Argument("test", a => a.Type<ExplicitSortType>()))
             .TryAddConvention<ISortConvention>(
-                (sp) => new SortConvention(x => x.UseMock()))
+                (_) => new SortConvention(x => x.UseMock()))
             .AddSorting()
             .Create();
 

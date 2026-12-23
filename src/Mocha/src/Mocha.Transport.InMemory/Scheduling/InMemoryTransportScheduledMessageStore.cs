@@ -16,13 +16,8 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
     /// </summary>
     public const string TokenPrefix = "in-memory-transport:";
 
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
-
-    private readonly SortedSet<ScheduledEntry> _ordered = new(ScheduledEntryComparer.Instance);
+    private readonly SortedSet<ScheduledEntry> _ordered = [with(ScheduledEntryComparer.Instance)];
     private readonly Dictionary<Guid, ScheduledEntry> _byId = [];
     private readonly MessageBusSchedulerSignal _signal = new(timeProvider);
 

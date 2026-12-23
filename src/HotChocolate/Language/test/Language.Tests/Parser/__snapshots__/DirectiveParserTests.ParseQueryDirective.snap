@@ -2,7 +2,7 @@
   "Kind": "Document",
   "Location": {
     "Start": 0,
-    "End": 106,
+    "End": 44,
     "Line": 1,
     "Column": 1
   },
@@ -10,10 +10,10 @@
     {
       "Kind": "OperationDefinition",
       "Location": {
-        "Start": 17,
-        "End": 106,
-        "Line": 2,
-        "Column": 17
+        "Start": 0,
+        "End": 44,
+        "Line": 1,
+        "Column": 1
       },
       "Name": null,
       "Description": null,
@@ -22,26 +22,26 @@
         {
           "Kind": "VariableDefinition",
           "Location": {
-            "Start": 24,
-            "End": 38,
-            "Line": 2,
-            "Column": 24
+            "Start": 7,
+            "End": 21,
+            "Line": 1,
+            "Column": 8
           },
           "Variable": {
             "Kind": "Variable",
             "Location": {
-              "Start": 24,
-              "End": 29,
-              "Line": 2,
-              "Column": 24
+              "Start": 7,
+              "End": 12,
+              "Line": 1,
+              "Column": 8
             },
             "Name": {
               "Kind": "Name",
               "Location": {
-                "Start": 25,
-                "End": 28,
-                "Line": 2,
-                "Column": 25
+                "Start": 8,
+                "End": 11,
+                "Line": 1,
+                "Column": 9
               },
               "Value": "var"
             }
@@ -50,18 +50,18 @@
           "Type": {
             "Kind": "NamedType",
             "Location": {
-              "Start": 30,
-              "End": 38,
-              "Line": 2,
-              "Column": 30
+              "Start": 13,
+              "End": 21,
+              "Line": 1,
+              "Column": 14
             },
             "Name": {
               "Kind": "Name",
               "Location": {
-                "Start": 30,
-                "End": 37,
-                "Line": 2,
-                "Column": 30
+                "Start": 13,
+                "End": 20,
+                "Line": 1,
+                "Column": 14
               },
               "Value": "Boolean"
             }
@@ -74,18 +74,18 @@
         {
           "Kind": "Directive",
           "Location": {
-            "Start": 39,
-            "End": 49,
-            "Line": 2,
-            "Column": 39
+            "Start": 22,
+            "End": 32,
+            "Line": 1,
+            "Column": 23
           },
           "Name": {
             "Kind": "Name",
             "Location": {
-              "Start": 40,
-              "End": 47,
-              "Line": 2,
-              "Column": 40
+              "Start": 23,
+              "End": 30,
+              "Line": 1,
+              "Column": 24
             },
             "Value": "onQuery"
           },
@@ -95,10 +95,10 @@
       "SelectionSet": {
         "Kind": "SelectionSet",
         "Location": {
-          "Start": 48,
-          "End": 106,
-          "Line": 2,
-          "Column": 48
+          "Start": 31,
+          "End": 44,
+          "Line": 1,
+          "Column": 32
         },
         "Selections": [
           {
@@ -107,18 +107,18 @@
             "Arguments": [],
             "SelectionSet": null,
             "Location": {
-              "Start": 70,
-              "End": 93,
-              "Line": 3,
-              "Column": 21
+              "Start": 37,
+              "End": 44,
+              "Line": 2,
+              "Column": 5
             },
             "Name": {
               "Kind": "Name",
               "Location": {
-                "Start": 70,
-                "End": 75,
-                "Line": 3,
-                "Column": 21
+                "Start": 37,
+                "End": 42,
+                "Line": 2,
+                "Column": 5
               },
               "Value": "field"
             },

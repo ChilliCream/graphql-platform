@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class PolicyErrorSemanticsMatrixTests : FusionTestBase
+public sealed class PolicyErrorSemanticsMatrixTests : FusionTestBase
 {
     private const string UserHeader = "X-Test-User";
     private const string Member = "member";

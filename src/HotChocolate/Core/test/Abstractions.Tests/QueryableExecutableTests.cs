@@ -303,7 +303,7 @@ public static class QueryableExecutableTests
             r => Assert.Equal("c", r));
     }
 
-    private class EmptyAsyncEnumerable : IQueryable<string>, IAsyncEnumerable<string>
+    private sealed class EmptyAsyncEnumerable : IQueryable<string>, IAsyncEnumerable<string>
     {
         public Type ElementType
             => throw new NotSupportedException();
@@ -327,7 +327,8 @@ public static class QueryableExecutableTests
         }
     }
 
-    private class ListAsyncEnumerable(string[] items) : IQueryable<string>, IAsyncEnumerable<string>
+    private sealed class ListAsyncEnumerable(string[] items)
+        : IQueryable<string>, IAsyncEnumerable<string>
     {
         public Type ElementType
             => throw new NotSupportedException();

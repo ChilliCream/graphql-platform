@@ -133,7 +133,7 @@ internal sealed class ListClientVersionsCommand : Command
                 .ToArray()
         };
 
-    public class ClientVersionResult
+    public sealed class ClientVersionResult
     {
         public required string Tag { get; init; }
 

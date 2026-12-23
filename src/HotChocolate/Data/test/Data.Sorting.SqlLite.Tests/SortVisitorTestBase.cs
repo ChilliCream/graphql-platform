@@ -28,7 +28,7 @@ public class SortVisitorTestBase
             }
         }
 
-        return ctx => dbContext.Data.AsQueryable();
+        return _ => dbContext.Data.AsQueryable();
     }
 
     protected T[] CreateEntity<T>(params T[] entities) => entities;

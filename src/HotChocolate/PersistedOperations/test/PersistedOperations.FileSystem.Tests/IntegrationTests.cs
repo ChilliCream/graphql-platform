@@ -8,7 +8,7 @@ using IO = System.IO;
 
 namespace HotChocolate.PersistedOperations.FileSystem;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task ExecutePersistedOperation()

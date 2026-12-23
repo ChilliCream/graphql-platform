@@ -7,7 +7,7 @@ const meta = {
   component: BatchVisual,
   parameters: { layout: "fullscreen" },
   // Runs a timed fill/flush loop (dots streaming in, compressing into a
-  // batch, travelling to the handler), so visual snapshots would be
+  // batch, traveling to the handler), so visual snapshots would be
   // nondeterministic.
   tags: ["no-snapshot"],
   decorators: [

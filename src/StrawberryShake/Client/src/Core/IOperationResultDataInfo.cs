@@ -2,7 +2,7 @@ namespace StrawberryShake;
 
 /// <summary>
 /// A result data info exposes all information necessary to
-/// rebuild the result data object by using entity ids.
+/// rebuild the result data object by using entity IDs.
 /// </summary>
 public interface IOperationResultDataInfo
 {

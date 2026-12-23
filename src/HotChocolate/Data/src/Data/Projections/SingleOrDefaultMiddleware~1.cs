@@ -26,7 +26,8 @@ public class SingleOrDefaultMiddleware<T>(FieldDelegate next)
                     ae = (IAsyncEnumerable<T>)q;
                 }
 
-                await using var enumerator = ae.GetAsyncEnumerator(context.RequestAborted);
+                var enumerator = ae.GetAsyncEnumerator(context.RequestAborted);
+                await using var enumeratorDisposal = enumerator.ConfigureAwait(false);
 
                 if (await enumerator.MoveNextAsync().ConfigureAwait(false))
                 {

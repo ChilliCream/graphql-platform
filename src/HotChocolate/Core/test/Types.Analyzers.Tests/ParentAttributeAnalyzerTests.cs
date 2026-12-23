@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ParentAttributeAnalyzerTests
+public sealed class ParentAttributeAnalyzerTests
 {
     [Fact]
     public async Task ParentAttribute_MatchingType_NoError()

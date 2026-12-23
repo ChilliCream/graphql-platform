@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpGetSemanticNonNullSchemaMiddlewareTests(TestServerFactory serverFactory)
+public sealed class HttpGetSemanticNonNullSchemaMiddlewareTests(TestServerFactory serverFactory)
     : ServerTestBase(serverFactory)
 {
     [Fact]

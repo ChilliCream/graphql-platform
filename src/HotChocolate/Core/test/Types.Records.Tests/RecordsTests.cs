@@ -6,7 +6,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Types;
 
-public class RecordsTests
+public sealed class RecordsTests
 {
     [Fact]
     public async Task Records_Clone_Member_Is_Removed()

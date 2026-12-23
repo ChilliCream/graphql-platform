@@ -2,8 +2,8 @@ namespace Mocha.Sagas.Tests;
 
 public class TestSagaStore(Func<ValueTask>? onTransactionComplete = null) : ISagaStore
 {
-    public List<TestSagaTransaction> Transactions { get; } = new();
-    public List<SagaStateBase> States { get; } = new();
+    public List<TestSagaTransaction> Transactions { get; } = [];
+    public List<SagaStateBase> States { get; } = [];
 
     public Task<ISagaTransaction> StartTransactionAsync(CancellationToken cancellationToken)
     {

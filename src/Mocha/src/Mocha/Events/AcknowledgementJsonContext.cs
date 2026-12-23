@@ -4,4 +4,4 @@ namespace Mocha.Events;
 
 [JsonSerializable(typeof(AcknowledgedEvent))]
 [JsonSerializable(typeof(NotAcknowledgedEvent))]
-internal partial class AcknowledgementJsonContext : JsonSerializerContext;
+internal sealed partial class AcknowledgementJsonContext : JsonSerializerContext;

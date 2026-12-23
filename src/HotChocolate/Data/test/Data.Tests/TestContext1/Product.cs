@@ -40,13 +40,16 @@ public class Product
     public bool OnReorder { get; set; }
 
     /// <summary>
+    /// <para>
     /// Decrements the quantity of a particular item in inventory and ensures the restockThreshold hasn't
     /// been breached. If so, a RestockRequest is generated in CheckThreshold.
-    ///
+    /// </para>
+    /// <para>
     /// If there is sufficient stock of an item, then the integer returned at the end of this call should be the same as quantityDesired.
     /// In the event that there is not sufficient stock available, the method will remove whatever stock is available and return that quantity to the client.
     /// In this case, it is the responsibility of the client to determine if the amount that is returned is the same as quantityDesired.
     /// It is invalid to pass in a negative number.
+    /// </para>
     /// </summary>
     /// <param name="quantityDesired">
     /// The desired number of units to remove from stock.

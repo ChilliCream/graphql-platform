@@ -26,7 +26,8 @@ internal sealed class FusionSchemaMutableEnumTypeDefinition : MutableEnumTypeDef
                     new Directive(
                         new FusionSchemaMetadataMutableDirectiveDefinition(
                             BuiltIns.String.Create(),
-                            BuiltIns.Boolean.Create()),
+                            BuiltIns.Boolean.Create(),
+                            includeConnectorArguments: false),
                         new ArgumentAssignment(WellKnownArgumentNames.Name, schemaName))
                 }
             };

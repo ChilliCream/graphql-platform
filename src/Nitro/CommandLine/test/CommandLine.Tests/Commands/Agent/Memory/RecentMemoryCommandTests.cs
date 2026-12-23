@@ -269,7 +269,7 @@ public sealed class RecentMemoryCommandTests(NitroCommandFixture fixture)
         var result = await ExecuteCommandAsync("agent", "memory", "recent");
 
         // assert
-        result.AssertError("No agent workspace found. Run `nitro agent init` first.");
+        result.AssertError("No agent workspace found. Run 'nitro agent init' first.");
     }
 
     [Fact]

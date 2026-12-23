@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Mocha.Tests.IntegrationTests;
 
-public class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
+public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
 {
     [Fact]
     public async Task GetOrderStatusHandler_Should_ReturnTypedResponse_When_RequestSent()

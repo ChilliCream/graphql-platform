@@ -57,7 +57,7 @@ internal sealed class FixedSizeArrayPool : IDisposable
 
     public void Return(byte[] array)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(array);
 #else
         if (array is null)
@@ -157,9 +157,7 @@ internal sealed class FixedSizeArrayPool : IDisposable
             _index = 0;
             _inUse = 0;
 
-#pragma warning disable IDE0370 // Remove unnecessary suppression -- Required for netstandard2.0.
             _trimTimer = new Timer(static b => ((Bucket)b!).Trim(), this, trimInterval, trimInterval);
-#pragma warning restore IDE0370 // Remove unnecessary suppression
         }
 
         internal int InUse => _inUse;

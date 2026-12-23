@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Serialization;
 
-public class SemanticNonNullSchemaRewriterTests
+public sealed class SemanticNonNullSchemaRewriterTests
 {
     [Fact]
     public void Rewrite_Should_Return_Same_Document_When_No_NonNull_Fields()

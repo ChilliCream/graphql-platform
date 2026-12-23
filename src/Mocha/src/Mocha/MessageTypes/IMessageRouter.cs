@@ -77,11 +77,7 @@ public interface IMessageRouter
 /// </summary>
 public sealed class MessageRouter : IMessageRouter
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
 
     // Inbound storage and indexes
     private readonly Dictionary<InboundRoute, InboundTrackedState> _inboundRoutes = [];
@@ -337,14 +333,14 @@ public sealed class MessageRouter : IMessageRouter
         }
     }
 
-    private class InboundTrackedState
+    private sealed class InboundTrackedState
     {
         public required MessageType? MessageType { get; set; }
         public required Consumer Consumer { get; set; }
         public required ReceiveEndpoint? Endpoint { get; set; }
     }
 
-    private class OutboundTrackedState
+    private sealed class OutboundTrackedState
     {
         public required MessageType MessageType { get; set; }
     }

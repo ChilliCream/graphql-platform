@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Sorting;
 
-public class SortingContextTests
+public sealed class SortingContextTests
 {
     [Fact]
     public async Task GetFields_Should_ReturnScalarField()
@@ -30,13 +30,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test(order: { title: DESC }) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -143,13 +144,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test(order: [{ title: DESC }, { pages: DESC }]) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -183,13 +185,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test(order: { author: { name: DESC }}) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -227,13 +230,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test(order: { title: DESC }) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -265,13 +269,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test(order: { title: DESC }) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -301,13 +306,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -336,13 +342,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test(order: [{ title: DESC }, { author: { name: DESC } }]) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -372,13 +379,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -408,13 +416,14 @@ public class SortingContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test(order: {title: 1, id: [1,2,3], author: [{name:DESC}]}) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 

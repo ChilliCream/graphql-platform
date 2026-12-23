@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class NonNullListElementTests
+public sealed class NonNullListElementTests
 {
     [Fact]
     public async Task Execute_Should_ReturnNullElement_When_ElementTypeIsNullable()
@@ -198,7 +198,7 @@ public class NonNullListElementTests
             {
               "errors": [
                 {
-                  "message": "Int cannot coerce the runtime value of type `System.String` into the result value format.",
+                  "message": "'Int' cannot coerce the runtime value of type 'System.String' into the result value format.",
                   "path": [
                     "foo",
                     "nonNullInts",
