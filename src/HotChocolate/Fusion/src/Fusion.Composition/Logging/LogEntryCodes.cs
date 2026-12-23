@@ -19,7 +19,11 @@ public static class LogEntryCodes
         "CONFLICTING_APOLLO_FEDERATION_VERSION";
     public const string ConflictingSourceSchemaName = "CONFLICTING_SOURCE_SCHEMA_NAME";
     public const string ConnectInvalidArgument = "CONNECT_INVALID_ARGUMENT";
+    public const string ConnectInvalidConnector = "CONNECT_INVALID_CONNECTOR";
     public const string ConnectInvalidHttpMethod = "CONNECT_INVALID_HTTP_METHOD";
+    public const string ConnectInvalidId = "CONNECT_INVALID_ID";
+    public const string ConnectInvalidMapping = "CONNECT_INVALID_MAPPING";
+    public const string ConnectRouterContextCollision = "CONNECT_ROUTER_CONTEXT_COLLISION";
     public const string ConnectUnknownArgument = "CONNECT_UNKNOWN_ARGUMENT";
     public const string ConnectVersionNotSupported = "CONNECT_VERSION_NOT_SUPPORTED";
     public const string ConnectorBatchArgumentsInvalid = "CONNECTOR_BATCH_ARGUMENTS_INVALID";

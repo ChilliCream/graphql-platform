@@ -92,11 +92,11 @@ internal sealed class SchemaComposer
             parsingResult.Value.ToImmutableSortedSet(new SchemaByNameComparer<MutableSchemaDefinition>());
 
         // Compose Router Context
-        var routerContextResult =
-            new RouterContextComposer(
-                schemas,
-                _schemaComposerOptions.RouterContextSourceText,
-                _log).Compose();
+        var routerContextComposer = new RouterContextComposer(
+            schemas,
+            _schemaComposerOptions.RouterContextSourceText,
+            _log);
+        var routerContextResult = routerContextComposer.Compose();
 
         if (routerContextResult.IsFailure)
         {
@@ -123,6 +123,12 @@ internal sealed class SchemaComposer
         if (preprocessingResult.IsFailure)
         {
             return preprocessingResult.Errors;
+        }
+
+        routerContextResult = routerContextComposer.AddTranslatedFields(routerContextResult.Value);
+        if (routerContextResult.IsFailure)
+        {
+            return routerContextResult.Errors;
         }
 
         // Validate Connector Schemas

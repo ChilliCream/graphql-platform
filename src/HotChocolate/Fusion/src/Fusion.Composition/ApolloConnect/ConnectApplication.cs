@@ -27,7 +27,7 @@ namespace HotChocolate.Fusion.ApolloConnect;
 /// The mapping of the <c>selection</c> argument.
 /// </param>
 /// <param name="Entity">
-/// The <c>entity</c> argument, which is <c>false</c> when it is not set.
+/// The <c>entity</c> argument.
 /// </param>
 /// <param name="IsSuccess">
 /// The mapping of the <c>isSuccess</c> argument.
@@ -40,5 +40,5 @@ internal sealed record ConnectApplication(
     ConnectBatch? Batch,
     ConnectErrors? Errors,
     string? Selection,
-    bool Entity,
+    bool? Entity,
     string? IsSuccess);
