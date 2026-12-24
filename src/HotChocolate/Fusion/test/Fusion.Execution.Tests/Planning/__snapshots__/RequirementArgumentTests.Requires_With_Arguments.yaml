@@ -1,4 +1,4 @@
-id: a4a5a44d4f3d150d3f1c587a06769878d7a297dcdbe3840f4e63a1aaf9aee843
+id: 185f0d2abefef3626cc15279807aba2893312b2b5bf8e1788634989269029485
 operation:
   - document: |
       {
@@ -20,6 +20,26 @@ operation:
 searchSpace: 1
 expandedNodes: 2
 nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          feed {
+            id
+            comments {
+              id
+            }
+          }
+        }
+      hash: 67a6466b0b7cf42acbe619ece6998daf794dba7286a36108aba98e6df1c89c83
+      shortHash: 67a6466b
+      xxHash: 4786069883017513458
+    resultSelectionSet: >-
+      { feed }
   - id: 2
     type: Operation
     schema: b
@@ -57,8 +77,8 @@ nodes:
         selectionMap: >-
           comments[somethingElse]
     dependencies:
+      - id: 1
       - id: 3
-      - id: 5
   - id: 3
     type: Operation
     schema: c
@@ -86,45 +106,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 5
-  - id: 1
-    type: Operation
-    schema: a
-    operation:
-      name: Op_123456789101112_1
-      kind: Query
-      document: |
-        query Op_123456789101112_1 {
-          feed {
-            id
-            comments {
-              __typename
-            }
-          }
-        }
-      hash: bc822996af308352df6ed490ca2e877d15516e65a2543e992a7576c3e0e431c6
-      shortHash: bc822996
-      xxHash: 14821491822100983419
-    resultSelectionSet: >-
-      { feed }
-    batchingGroupId: 5
-  - id: 4
-    type: Operation
-    schema: a
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query Op_123456789101112_4 {
-          feed {
-            comments {
-              id
-            }
-          }
-        }
-      hash: b87f0018f8f61b2fa23be88e3914ad3e4dd2b94d7e9bbe709b0d01203efa91be
-      shortHash: b87f0018
-      xxHash: 652635519466808171
-    resultSelectionSet: >-
-      { feed }
-    batchingGroupId: 5
+      - id: 1

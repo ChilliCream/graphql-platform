@@ -1,0 +1,311 @@
+using HotChocolate.Fusion.Types;
+
+namespace HotChocolate.Fusion.Planning;
+
+public sealed class RequirementNestedLookupKeyTests : FusionTestBase
+{
+    [Fact]
+    public void Plan_Should_ReadNestedLookupKeyInRootFetch_When_QueryHasNoParentLookup()
+    {
+        // arrange
+        var schema = CreateSchema(withItemLookup: false);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadNestedLookupKeyInRootFetch_When_QueryHasParentLookup()
+    {
+        // arrange
+        var schema = CreateSchema(withItemLookup: true);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadNestedLookupKeyInRootFetch_When_MutationHasNoParentLookup()
+    {
+        // arrange
+        var schema = CreateSchema(withItemLookup: false);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createItem {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadNestedLookupKeyInRootFetch_When_MutationHasParentLookup()
+    {
+        // arrange
+        var schema = CreateSchema(withItemLookup: true);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createItem {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadNestedLookupKeyInRootFetch_When_SubscriptionHasNoParentLookup()
+    {
+        // arrange
+        var schema = CreateSchema(withItemLookup: false);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            subscription {
+              itemCreated {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadNestedLookupKeyInRootFetch_When_SubscriptionHasParentLookup()
+    {
+        // arrange
+        var schema = CreateSchema(withItemLookup: true);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            subscription {
+              itemCreated {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_RequirementInterfaceDoesNotDeclareKey()
+    {
+        // arrange
+        var schema = CreateInterfaceWithoutKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                id
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_SelectedInterfaceDoesNotDeclareKey()
+    {
+        // arrange
+        var schema = CreateInterfaceWithoutKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                customer {
+                  discount
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    private static FusionSchemaDefinition CreateInterfaceWithoutKeySchema()
+        => ComposeSchema(
+            """
+            # name: a
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order {
+              id: ID! @shareable
+              price(discount: Int @require(field: "customer.discount")): Int
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              orders: [Order]
+            }
+
+            interface Person {
+              name: String
+            }
+
+            type Order {
+              id: ID! @shareable
+              customer: Person
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              name: String @shareable
+            }
+            """,
+            """
+            # name: c
+            type Query {
+              customerById(id: ID!): Customer @lookup @internal
+            }
+
+            interface Person {
+              discount: Int
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              name: String @shareable
+              discount: Int
+            }
+            """);
+
+    private static FusionSchemaDefinition CreateSchema(bool withItemLookup)
+        => ComposeSchema(
+            """
+            # name: b
+            type Query {
+              photoById(id: String!): Photo @lookup
+              ownerById(id: String!): Owner @lookup
+            }
+
+            type Photo @key(fields: "id") {
+              id: String!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: String!
+              name: String @shareable
+            }
+            """,
+            $$"""
+            # name: c
+            type Query {
+              items: [Item!]!
+              {{(withItemLookup ? "itemById(id: String!): Item @lookup @internal" : string.Empty)}}
+            }
+
+            type Mutation {
+              createItem: Item!
+            }
+
+            type Subscription {
+              itemCreated: Item!
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              media: Media
+            }
+
+            interface Media {
+              id: String!
+              owner: Owner
+            }
+
+            type Photo implements Media @key(fields: "id") {
+              id: String!
+              owner: Owner @external
+            }
+
+            type Video implements Media {
+              id: String!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: String!
+              name: String @shareable
+            }
+            """,
+            """
+            # name: r
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              media: Media @external
+              ownerLabel(name: String @require(field: "media<Photo>.owner.name")): String
+            }
+
+            interface Media {
+              owner: Owner
+            }
+
+            type Photo implements Media {
+              owner: Owner @external
+            }
+
+            type Owner {
+              name: String @external
+            }
+            """);
+}
