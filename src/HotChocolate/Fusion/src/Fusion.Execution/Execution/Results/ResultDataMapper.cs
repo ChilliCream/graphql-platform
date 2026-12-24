@@ -74,6 +74,9 @@ internal static class ResultDataMapper
                 return Applies(pathList.Path, schema, contextRoots)
                     && Applies(pathList.ListValueSelection.ElementSelection, schema, contextRoots);
 
+            case ListValueSelectionNode list:
+                return Applies(list.ElementSelection, schema, contextRoots);
+
             default:
                 return true;
         }

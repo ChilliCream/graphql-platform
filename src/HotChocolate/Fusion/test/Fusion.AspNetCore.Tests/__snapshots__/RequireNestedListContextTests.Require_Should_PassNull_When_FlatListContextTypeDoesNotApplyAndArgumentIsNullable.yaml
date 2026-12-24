@@ -1,0 +1,555 @@
+title: Require_Should_PassNull_When_FlatListContextTypeDoesNotApplyAndArgumentIsNullable
+request:
+  document: |
+    {
+      user {
+        orders {
+          id
+          flatLabel
+        }
+      }
+      organization {
+        orders {
+          id
+          flatLabel
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "user": {
+          "orders": [
+            {
+              "id": "1",
+              "flatLabel": "1:en-US,10:en-US"
+            },
+            {
+              "id": "2",
+              "flatLabel": "2:en-US,20:en-US"
+            }
+          ]
+        },
+        "organization": {
+          "orders": [
+            {
+              "id": "3",
+              "flatLabel": "none"
+            },
+            {
+              "id": "4",
+              "flatLabel": "none"
+            }
+          ]
+        }
+      }
+    }
+sourceSchemas:
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        user: User!
+        organization: Organization!
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        flatLabel(
+          lines: [LineInput] @require(field: "lines[{\n  weight: weight\n  locale: $account<User>.locale\n}]")
+        ): String
+        flatLabelRequired(
+          lines: [LineInput!]! @require(field: "lines[{\n  weight: weight\n  locale: $account<User>.locale\n}]")
+        ): String
+        nestedLabel(
+          groups: [[LineInput]] @require(field: "lineGroups[[{\n  weight: weight\n  locale: $account<User>.locale\n}]]")
+        ): String
+        nestedLabelRequired(
+          groups: [[LineInput!]!]! @require(field: "lineGroups[[{\n  weight: weight\n  locale: $account<User>.locale\n}]]")
+        ): String
+        id: ID! @shareable
+      }
+
+      type Organization @context(name: "account") {
+        orders: [Order!]!
+        id: ID!
+      }
+
+      type User @context(name: "account") {
+        orders: [Order!]!
+        id: ID!
+        locale: String!
+      }
+
+      input LineInput {
+        weight: Int!
+        locale: String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_34ea4711_1 {
+              user {
+                orders {
+                  id
+                }
+                locale
+              }
+              organization {
+                orders {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "user": {
+                    "orders": [
+                      {
+                        "id": "1"
+                      },
+                      {
+                        "id": "2"
+                      }
+                    ],
+                    "locale": "en-US"
+                  },
+                  "organization": {
+                    "orders": [
+                      {
+                        "id": "3"
+                      },
+                      {
+                        "id": "4"
+                      }
+                    ]
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_34ea4711_2($__fusion_1_lines: [LineInput], $__fusion_2_id: ID!) {
+              orderById(id: $__fusion_2_id) {
+                flatLabel(lines: $__fusion_1_lines)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_lines": null,
+                "__fusion_2_id": "3"
+              },
+              {
+                "__fusion_1_lines": null,
+                "__fusion_2_id": "4"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "flatLabel": "none"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "flatLabel": "none"
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_34ea4711_4($__fusion_4_lines: [LineInput], $__fusion_5_id: ID!) {
+              orderById(id: $__fusion_5_id) {
+                flatLabel(lines: $__fusion_4_lines)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_4_lines": [
+                  {
+                    "weight": 1,
+                    "locale": "en-US"
+                  },
+                  {
+                    "weight": 10,
+                    "locale": "en-US"
+                  }
+                ],
+                "__fusion_5_id": "1"
+              },
+              {
+                "__fusion_4_lines": [
+                  {
+                    "weight": 2,
+                    "locale": "en-US"
+                  },
+                  {
+                    "weight": 20,
+                    "locale": "en-US"
+                  }
+                ],
+                "__fusion_5_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "flatLabel": "1:en-US,10:en-US"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "flatLabel": "2:en-US,20:en-US"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Line {
+        weight: Int!
+      }
+
+      type Order @key(fields: "id") {
+        lines: [Line!]!
+        lineGroups: [[Line!]!]!
+        id: ID! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_34ea4711_3($__fusion_3_id: ID!) {
+              orderById(id: $__fusion_3_id) {
+                lines {
+                  weight
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_id": "3"
+              },
+              {
+                "__fusion_3_id": "4"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "lines": [
+                      {
+                        "weight": 3
+                      },
+                      {
+                        "weight": 30
+                      }
+                    ]
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "lines": [
+                      {
+                        "weight": 4
+                      },
+                      {
+                        "weight": 40
+                      }
+                    ]
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_34ea4711_5($__fusion_6_id: ID!) {
+              orderById(id: $__fusion_6_id) {
+                lines {
+                  weight
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_6_id": "1"
+              },
+              {
+                "__fusion_6_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "lines": [
+                      {
+                        "weight": 1
+                      },
+                      {
+                        "weight": 10
+                      }
+                    ]
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "lines": [
+                      {
+                        "weight": 2
+                      },
+                      {
+                        "weight": 20
+                      }
+                    ]
+                  }
+                }
+              }
+operationPlan:
+  id: a5a20defdb71e3fc8837f91cb0a4ec405ce1c14fac67590f268d56c8fbb5784c
+  operation:
+    - document: |
+        {
+          user {
+            orders {
+              id
+              id @fusion__requirement
+              flatLabel
+              lines @fusion__requirement {
+                weight @fusion__requirement
+              }
+            }
+            locale @fusion__requirement
+          }
+          organization {
+            orders {
+              id
+              id @fusion__requirement
+              flatLabel
+              lines @fusion__requirement {
+                weight @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 34ea47113591b912d2a85ca8339d3b1e
+      hash: 34ea47113591b912d2a85ca8339d3b1e
+      shortHash: 34ea4711
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: r
+      operation:
+        name: Op_34ea4711_1
+        kind: Query
+        document: |
+          query Op_34ea4711_1 {
+            user {
+              orders {
+                id
+              }
+              locale
+            }
+            organization {
+              orders {
+                id
+              }
+            }
+          }
+        hash: 0920888ddf1328421c31ebee019c2565250a231497182058d0dc0ab2ad599c8c
+        shortHash: 0920888d
+        xxHash: 7287550505272338306
+      resultSelectionSet: >-
+        { user organization }
+    - id: 2
+      type: Operation
+      schema: r
+      operation:
+        name: Op_34ea4711_2
+        kind: Query
+        document: |
+          query Op_34ea4711_2($__fusion_1_lines: [LineInput], $__fusion_2_id: ID!) {
+            orderById(id: $__fusion_2_id) {
+              flatLabel(lines: $__fusion_1_lines)
+            }
+          }
+        hash: 53f15a5ecd3831995da9cb032b30591ce6419030eb76c086d33306a82597421d
+        shortHash: 53f15a5e
+        xxHash: 6777259438679867421
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { flatLabel }
+      source: $.orderById
+      target: $.organization.orders
+      requirements:
+        - name: __fusion_1_lines
+          type: "[LineInput]"
+          path: $.organization.orders
+          selectionMap: >-
+            lines[{
+              weight: weight
+              locale: $account<User>.locale
+            }]
+          contextRoots:
+            - name: account
+              path: $.organization
+        - name: __fusion_2_id
+          type: ID!
+          path: $.organization.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 3
+        - id: 4
+    - id: 3
+      type: Operation
+      schema: c
+      operation:
+        name: Op_34ea4711_3
+        kind: Query
+        document: |
+          query Op_34ea4711_3($__fusion_3_id: ID!) {
+            orderById(id: $__fusion_3_id) {
+              lines {
+                weight
+              }
+            }
+          }
+        hash: cb792dbe8173292b5d37e0acda909330b01d332da2e1074b3b18bdceabc10dcb
+        shortHash: cb792dbe
+        xxHash: 13405782920212376610
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { lines }
+      source: $.orderById
+      target: $.organization.orders
+      requirements:
+        - name: __fusion_3_id
+          type: ID!
+          path: $.organization.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 4
+    - id: 4
+      type: Operation
+      schema: r
+      operation:
+        name: Op_34ea4711_4
+        kind: Query
+        document: |
+          query Op_34ea4711_4($__fusion_4_lines: [LineInput], $__fusion_5_id: ID!) {
+            orderById(id: $__fusion_5_id) {
+              flatLabel(lines: $__fusion_4_lines)
+            }
+          }
+        hash: 4138734c6f7fac126b373cb1bd15196e543f8adbfb208d9e3b1225e9abdbc5b5
+        shortHash: 4138734c
+        xxHash: 4754385357380559792
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { flatLabel }
+      source: $.orderById
+      target: $.user.orders
+      requirements:
+        - name: __fusion_4_lines
+          type: "[LineInput]"
+          path: $.user.orders
+          selectionMap: >-
+            lines[{
+              weight: weight
+              locale: $account<User>.locale
+            }]
+          contextRoots:
+            - name: account
+              path: $.user
+        - name: __fusion_5_id
+          type: ID!
+          path: $.user.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 5
+    - id: 5
+      type: Operation
+      schema: c
+      operation:
+        name: Op_34ea4711_5
+        kind: Query
+        document: |
+          query Op_34ea4711_5($__fusion_6_id: ID!) {
+            orderById(id: $__fusion_6_id) {
+              lines {
+                weight
+              }
+            }
+          }
+        hash: aed0b21a1873fd54522ec9fcc4617b1428bbc205574e54f24be9bacf2fa91e33
+        shortHash: aed0b21a
+        xxHash: 1736373996147289242
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { lines }
+      source: $.orderById
+      target: $.user.orders
+      requirements:
+        - name: __fusion_6_id
+          type: ID!
+          path: $.user.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
