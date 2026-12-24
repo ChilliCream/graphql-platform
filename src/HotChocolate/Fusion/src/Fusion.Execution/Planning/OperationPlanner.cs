@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 19, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1452,13 +1452,17 @@ public sealed partial class OperationPlanner
 
             if (resolvable is { Selections.Count: > 0 })
             {
+                var keySelectionSetId = index.GetId(resolvable);
+                var (keySelections, keySelectionsType) =
+                    CreateLookupKeySelections(step, workItemSelectionSet, index, resolvable);
+
                 var operation =
                     InlineSelections(
                         step.Definition,
                         index,
-                        workItemSelectionSet.Type,
-                        index.GetId(resolvable),
-                        resolvable);
+                        keySelectionsType,
+                        keySelectionSetId,
+                        keySelections);
 
                 var updatedStep = step with
                 {
@@ -1609,6 +1613,167 @@ public sealed partial class OperationPlanner
             SelectionSetIndex = index,
             InternalOperationDefinition = internalOperation
         };
+    }
+
+    // A lookup of an object type that resolves a selection set of an interface reads its key
+    // in that interface selection set. Key fields that the schema of the step does not declare
+    // on the interface are selected in a fragment on the object type.
+    private (SelectionSetNode Selections, ITypeDefinition Type) CreateLookupKeySelections(
+        OperationPlanStep step,
+        SelectionSet workItemSelectionSet,
+        SelectionSetIndexBuilder index,
+        SelectionSetNode keySelections)
+    {
+        var path = workItemSelectionSet.Path;
+
+        if (path.IsRoot
+            || path[path.Length - 1].Kind is not SelectionPathSegmentKind.InlineFragment
+            || workItemSelectionSet.Type is not FusionObjectTypeDefinition objectType
+            || !TryGetStepSelectionSet(step, out var stepSelectionSet, out var stepType)
+            || FindSelectionSetType(
+                stepSelectionSet,
+                stepType,
+                index,
+                index.GetId(keySelections)) is not FusionInterfaceTypeDefinition interfaceType
+            || DeclaresAllFields(interfaceType, step.SchemaName!, keySelections))
+        {
+            return (keySelections, workItemSelectionSet.Type);
+        }
+
+        var objectSelections = new SelectionSetNode(keySelections.Selections);
+        index.Register(objectSelections);
+
+        var interfaceSelections = new SelectionSetNode(
+        [
+            new InlineFragmentNode(
+                null,
+                new NamedTypeNode(objectType.Name),
+                [],
+                objectSelections)
+        ]);
+        index.Register(index.GetId(keySelections), interfaceSelections);
+
+        return (interfaceSelections, interfaceType);
+
+        // The selection set of a step entered through a lookup starts below the lookup field.
+        bool TryGetStepSelectionSet(
+            OperationPlanStep step,
+            [NotNullWhen(true)] out SelectionSetNode? selectionSet,
+            [NotNullWhen(true)] out ITypeDefinition? type)
+        {
+            selectionSet = step.Definition.SelectionSet;
+
+            if (step.Lookup is null)
+            {
+                type = _schema.GetOperationType(step.Definition.Operation);
+                return true;
+            }
+
+            type = null;
+
+            foreach (var pathFieldName in step.Lookup.Path)
+            {
+                if (!TryFindFieldWithSelectionSet(selectionSet, pathFieldName, out var pathField))
+                {
+                    return false;
+                }
+
+                selectionSet = pathField.SelectionSet!;
+            }
+
+            if (!TryFindFieldWithSelectionSet(selectionSet, step.Lookup.FieldName, out var lookupField))
+            {
+                return false;
+            }
+
+            selectionSet = lookupField.SelectionSet!;
+            type = step.Lookup.FieldType;
+            return true;
+        }
+
+        static bool DeclaresAllFields(
+            FusionInterfaceTypeDefinition interfaceType,
+            string schemaName,
+            SelectionSetNode selections)
+        {
+            foreach (var selection in selections.Selections)
+            {
+                if (selection is not FieldNode fieldNode)
+                {
+                    return false;
+                }
+
+                if (fieldNode.Name.Value.Equals(IntrospectionFieldNames.TypeName, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (!interfaceType.Fields.TryGetField(
+                        fieldNode.Name.Value,
+                        allowInaccessibleFields: true,
+                        out var field)
+                    || !field.Sources.TryGetMember(schemaName, out _))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    // Returns the type of the selection set with the given id below the selection set of the
+    // given type, or null if the selection set is not found.
+    private ITypeDefinition? FindSelectionSetType(
+        SelectionSetNode selectionSet,
+        ITypeDefinition type,
+        SelectionSetIndexBuilder index,
+        uint selectionSetId)
+    {
+        if (index.IsRegistered(selectionSet) && index.GetId(selectionSet) == selectionSetId)
+        {
+            return type;
+        }
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            ITypeDefinition? result = null;
+
+            switch (selection)
+            {
+                case FieldNode { SelectionSet: { } fieldSelectionSet } fieldNode
+                    when type is FusionComplexTypeDefinition complexType
+                        && complexType.Fields.TryGetField(
+                            fieldNode.Name.Value,
+                            allowInaccessibleFields: true,
+                            out var field):
+                    result = FindSelectionSetType(
+                        fieldSelectionSet,
+                        field.Type.NamedType(),
+                        index,
+                        selectionSetId);
+                    break;
+
+                case InlineFragmentNode fragment:
+                    result = FindSelectionSetType(
+                        fragment.SelectionSet,
+                        fragment.TypeCondition is null
+                            ? type
+                            : _schema.Types.GetType(
+                                fragment.TypeCondition.Name.Value,
+                                allowInaccessibleFields: true),
+                        index,
+                        selectionSetId);
+                    break;
+            }
+
+            if (result is not null)
+            {
+                return result;
+            }
+        }
+
+        return null;
     }
 
     internal static bool IsEligibleLookupKeyProvider(
@@ -3471,6 +3636,10 @@ public sealed partial class OperationPlanner
         updatedStep = step with
         {
             Definition = operation,
+
+            // the requirement can introduce selection sets whose unresolvable children are
+            // planned as lookups, and those lookups read their key from this step.
+            SelectionSets = SelectionSetIndexer.CreateIdSet(operation.SelectionSet, index),
 
             // the step containing the field requirements is now dependent on this step.
             Dependents = step.Dependents.Add(dependentStepId)

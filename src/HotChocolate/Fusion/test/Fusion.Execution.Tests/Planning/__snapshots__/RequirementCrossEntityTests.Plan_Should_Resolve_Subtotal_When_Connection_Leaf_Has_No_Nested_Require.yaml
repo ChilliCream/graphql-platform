@@ -1,4 +1,4 @@
-id: 6a846aef37bfe857320cef992f4ccdaa4a5fe611ad287644750c63b17ebc03b1
+id: b80ab02ea04e2478a120793783821c91d7d6413ca608cc4b5560b8c63c20c56a
 operation:
   - document: |
       {
@@ -24,6 +24,32 @@ operation:
 searchSpace: 1
 expandedNodes: 2
 nodes:
+  - id: 1
+    type: Operation
+    schema: cart
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          viewer {
+            cart {
+              id
+              items(first: 50) {
+                nodes {
+                  product {
+                    id
+                  }
+                }
+              }
+            }
+          }
+        }
+      hash: 5302332360067734f207dc25c11b1238a8d9347695e6f54cd4c4527fb787f0a9
+      shortHash: "53023323"
+      xxHash: 12581805682649226535
+    resultSelectionSet: >-
+      { viewer }
   - id: 2
     type: Operation
     schema: checkout
@@ -56,8 +82,8 @@ nodes:
         selectionMap: >-
           items(first: 50).nodes[product.price]
     dependencies:
+      - id: 1
       - id: 3
-      - id: 5
   - id: 3
     type: Operation
     schema: products
@@ -85,57 +111,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 5
-  - id: 1
-    type: Operation
-    schema: cart
-    operation:
-      name: Op_123456789101112_1
-      kind: Query
-      document: |
-        query Op_123456789101112_1 {
-          viewer {
-            cart {
-              id
-              items(first: 50) {
-                nodes {
-                  product {
-                    __typename
-                  }
-                }
-              }
-            }
-          }
-        }
-      hash: 3964f7832be870673863c1cc93db84459a62d5eac9693841b1e3b9d7ca77ada6
-      shortHash: 3964f783
-      xxHash: 16556022435432429720
-    resultSelectionSet: >-
-      { viewer }
-    batchingGroupId: 5
-  - id: 4
-    type: Operation
-    schema: cart
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query Op_123456789101112_4 {
-          viewer {
-            cart {
-              items(first: 50) {
-                nodes {
-                  product {
-                    id
-                  }
-                }
-              }
-            }
-          }
-        }
-      hash: ac6370fa8826ee1b15653ce7f57c4c006af1e822ed9eb809346a8d773147abf4
-      shortHash: ac6370fa
-      xxHash: 16003857724986168897
-    resultSelectionSet: >-
-      { viewer }
-    batchingGroupId: 5
+      - id: 1
