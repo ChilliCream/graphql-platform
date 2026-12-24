@@ -23,6 +23,7 @@ const PRODUCT_NAMES = new Map([
   ["hotchocolate", "Hot Chocolate"],
   ["strawberryshake", "Strawberry Shake"],
   ["mocha", "Mocha"],
+  ["foam", "Foam"],
   ["skills", "Skills"],
 ]);
 const PRODUCT_SUMMARIES = new Map([

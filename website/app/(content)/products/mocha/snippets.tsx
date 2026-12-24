@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { CORAL, CYAN, GREEN, VIOLET } from "@/src/components/mocha/palette";
+import { CSharpSnippet } from "@/src/components/CSharpSnippet";
 
 /* ============================================================================
    Standalone code blocks for the sections. The animated visuals contain no
@@ -8,108 +8,6 @@ import { CORAL, CYAN, GREEN, VIOLET } from "@/src/components/mocha/palette";
    from xl up a full-width band shows the same code split into titled panels
    (message / dispatch / handler implementation).
 ============================================================================ */
-
-const KEYWORDS =
-  /^(?:public|sealed|record|class|var|await|new|async|static|int|decimal|bool|return|readonly)$/;
-
-/**
- * Minimal deterministic C# highlighter for these curated snippets: comments,
- * strings, dotted method calls, keywords, and capitalized type names. It is
- * not a parser; the snippets are written to read correctly under these rules.
- */
-function hl(code: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let key = 0;
-  const push = (text: string, color?: string, dim?: boolean) => {
-    if (!text) {
-      return;
-    }
-    out.push(
-      dim ? (
-        <span key={key++} className="text-cc-ink-dim">
-          {text}
-        </span>
-      ) : (
-        <span
-          key={key++}
-          className={color ? "" : "text-cc-ink"}
-          style={color ? { color } : undefined}
-        >
-          {text}
-        </span>
-      ),
-    );
-  };
-  const plain = (text: string) => {
-    // Identifiers read as ink, punctuation/whitespace as dim.
-    const parts = text.split(/([A-Za-z0-9_]+)/);
-    for (const part of parts) {
-      if (!part) {
-        continue;
-      }
-      if (/^[A-Za-z0-9_]+$/.test(part) && !/^\s+$/.test(part)) {
-        push(part);
-      } else {
-        push(part, undefined, true);
-      }
-    }
-  };
-  const token =
-    /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*")|(\.)([A-Z][A-Za-z0-9_]*)(?=\s*[(<])|(\.)([A-Z][A-Za-z0-9_]*)|\b([a-z]+)\b|([A-Z][A-Za-z0-9_]*)/g;
-  let last = 0;
-  for (const m of code.matchAll(token)) {
-    plain(code.slice(last, m.index));
-    last = m.index + m[0].length;
-    if (m[1]) {
-      push(m[1], undefined, true); // comment
-    } else if (m[2]) {
-      push(m[2], GREEN); // string
-    } else if (m[4]) {
-      push(m[3], undefined, true); // dot
-      push(m[4], CORAL); // method call
-    } else if (m[6]) {
-      push(m[5], undefined, true); // dot
-      push(m[6]); // property access
-    } else if (m[7]) {
-      if (KEYWORDS.test(m[7])) {
-        push(m[7], VIOLET);
-      } else {
-        push(m[7]);
-      }
-    } else if (m[8]) {
-      push(m[8], CYAN); // type name
-    }
-  }
-  plain(code.slice(last));
-  return out;
-}
-
-interface CodeCardProps {
-  readonly code: string;
-  readonly title?: string;
-}
-
-function CodeCard({ code, title }: CodeCardProps) {
-  return (
-    <div>
-      {title && (
-        <div className="text-cc-ink-dim mb-2 font-mono text-[0.65rem] tracking-[0.18em] uppercase">
-          {title}
-        </div>
-      )}
-      <div
-        role="region"
-        aria-label={title ? `${title} C# example` : "C# code example"}
-        tabIndex={0}
-        className="border-cc-card-border/60 focus-visible:ring-cc-accent/40 overflow-x-auto rounded-lg border bg-black/30 p-4 font-mono text-[12.5px] leading-[1.7] focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <pre className="whitespace-pre">
-          <code>{hl(code)}</code>
-        </pre>
-      </div>
-    </div>
-  );
-}
 
 interface WideGridProps {
   readonly three?: boolean;
@@ -161,16 +59,16 @@ const MEDIATOR_HANDLER = `public class PlaceOrderCommandHandler(AppDbContext db)
 }`;
 
 export function MediatorSnippet() {
-  return <CodeCard code={`${MEDIATOR_COMMAND}\n\n${MEDIATOR_DISPATCH}`} />;
+  return <CSharpSnippet code={`${MEDIATOR_COMMAND}\n\n${MEDIATOR_DISPATCH}`} />;
 }
 
 export function MediatorCodeWide() {
   return (
     <WideGrid three>
-      <CodeCard title="The command" code={MEDIATOR_COMMAND} />
-      <CodeCard title="Dispatch" code={MEDIATOR_DISPATCH} />
+      <CSharpSnippet title="The command" code={MEDIATOR_COMMAND} />
+      <CSharpSnippet title="Dispatch" code={MEDIATOR_DISPATCH} />
       <SpanLast>
-        <CodeCard title="The handler" code={MEDIATOR_HANDLER} />
+        <CSharpSnippet title="The handler" code={MEDIATOR_HANDLER} />
       </SpanLast>
     </WideGrid>
   );
@@ -196,16 +94,16 @@ const PUBLISH_HANDLER = `public class OrderPlacedHandler(AppDbContext db)
 }`;
 
 export function PublishSnippet() {
-  return <CodeCard code={PUBLISH_CALL} />;
+  return <CSharpSnippet code={PUBLISH_CALL} />;
 }
 
 export function PublishCodeWide() {
   return (
     <WideGrid three>
-      <CodeCard title="The event" code={PUBLISH_EVENT} />
-      <CodeCard title="Publish" code={PUBLISH_CALL} />
+      <CSharpSnippet title="The event" code={PUBLISH_EVENT} />
+      <CSharpSnippet title="Publish" code={PUBLISH_CALL} />
       <SpanLast>
-        <CodeCard title="A subscriber" code={PUBLISH_HANDLER} />
+        <CSharpSnippet title="A subscriber" code={PUBLISH_HANDLER} />
       </SpanLast>
     </WideGrid>
   );
@@ -233,16 +131,16 @@ const SEND_HANDLER = `public class ReserveInventoryHandler(Warehouse wh)
 }`;
 
 export function SendSnippet() {
-  return <CodeCard code={SEND_CALL} />;
+  return <CSharpSnippet code={SEND_CALL} />;
 }
 
 export function SendCodeWide() {
   return (
     <WideGrid three>
-      <CodeCard title="The command" code={SEND_COMMAND} />
-      <CodeCard title="Send" code={SEND_CALL} />
+      <CSharpSnippet title="The command" code={SEND_COMMAND} />
+      <CSharpSnippet title="Send" code={SEND_CALL} />
       <SpanLast>
-        <CodeCard title="The handler" code={SEND_HANDLER} />
+        <CSharpSnippet title="The handler" code={SEND_HANDLER} />
       </SpanLast>
     </WideGrid>
   );
@@ -270,16 +168,16 @@ const REQUEST_HANDLER = `public class GetProductHandler(Catalog catalog)
 }`;
 
 export function RequestSnippet() {
-  return <CodeCard code={REQUEST_CALL} />;
+  return <CSharpSnippet code={REQUEST_CALL} />;
 }
 
 export function RequestCodeWide() {
   return (
     <WideGrid three>
-      <CodeCard title="The request" code={REQUEST_MESSAGE} />
-      <CodeCard title="Ask" code={REQUEST_CALL} />
+      <CSharpSnippet title="The request" code={REQUEST_MESSAGE} />
+      <CSharpSnippet title="Ask" code={REQUEST_CALL} />
       <SpanLast>
-        <CodeCard title="The handler" code={REQUEST_HANDLER} />
+        <CSharpSnippet title="The handler" code={REQUEST_HANDLER} />
       </SpanLast>
     </WideGrid>
   );
@@ -304,14 +202,14 @@ const BATCH_HANDLER = `public class OrderPlacedBatchHandler(AppDbContext db)
 }`;
 
 export function BatchSnippet() {
-  return <CodeCard code={BATCH_REGISTRATION} />;
+  return <CSharpSnippet code={BATCH_REGISTRATION} />;
 }
 
 export function BatchCodeWide() {
   return (
     <WideGrid>
-      <CodeCard title="Registration" code={BATCH_REGISTRATION} />
-      <CodeCard title="The handler" code={BATCH_HANDLER} />
+      <CSharpSnippet title="Registration" code={BATCH_REGISTRATION} />
+      <CSharpSnippet title="The handler" code={BATCH_HANDLER} />
     </WideGrid>
   );
 }
@@ -329,14 +227,14 @@ await bus.CancelScheduledMessageAsync(
     result.Token!, ct);`;
 
 export function ScheduleSnippet() {
-  return <CodeCard code={SCHEDULE_CALL} />;
+  return <CSharpSnippet code={SCHEDULE_CALL} />;
 }
 
 export function ScheduleCodeWide() {
   return (
     <WideGrid>
-      <CodeCard title="Schedule" code={SCHEDULE_CALL} />
-      <CodeCard title="Cancel" code={SCHEDULE_CANCEL} />
+      <CSharpSnippet title="Schedule" code={SCHEDULE_CALL} />
+      <CSharpSnippet title="Cancel" code={SCHEDULE_CANCEL} />
     </WideGrid>
   );
 }
@@ -366,14 +264,14 @@ const TOPOLOGY_OPT_OUT = `.AddRabbitMQ(transport =>
 });`;
 
 export function TopologySnippet() {
-  return <CodeCard code={TOPOLOGY_DEFAULT} />;
+  return <CSharpSnippet code={TOPOLOGY_DEFAULT} />;
 }
 
 export function TopologyCodeWide() {
   return (
     <WideGrid>
-      <CodeCard title="The default" code={TOPOLOGY_DEFAULT} />
-      <CodeCard title="Opt out" code={TOPOLOGY_OPT_OUT} />
+      <CSharpSnippet title="The default" code={TOPOLOGY_DEFAULT} />
+      <CSharpSnippet title="Opt out" code={TOPOLOGY_OPT_OUT} />
     </WideGrid>
   );
 }
@@ -400,14 +298,14 @@ const TRANSPORTS_HANDLER = `public class DeviceTelemetryHandler(Ingest ingest)
 }`;
 
 export function TransportsSnippet() {
-  return <CodeCard code={TRANSPORTS_REGISTRATION} />;
+  return <CSharpSnippet code={TRANSPORTS_REGISTRATION} />;
 }
 
 export function TransportsCodeWide() {
   return (
     <WideGrid>
-      <CodeCard title="Registration" code={TRANSPORTS_REGISTRATION} />
-      <CodeCard title="The claimed handler" code={TRANSPORTS_HANDLER} />
+      <CSharpSnippet title="Registration" code={TRANSPORTS_REGISTRATION} />
+      <CSharpSnippet title="The claimed handler" code={TRANSPORTS_HANDLER} />
     </WideGrid>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ProductSelector } from "@/src/components/ProductSelector";
+import { SidebarNav } from "@/src/components/SidebarNav";
 import type { TreeNode } from "@/src/helpers/buildContentTree";
 
 export function Sidebar({
@@ -14,7 +15,7 @@ export function Sidebar({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-5 py-6 text-sm">
       <ProductSelector key={currentPath} activeSlug={activeProduct} />
-      <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <SidebarNav currentPath={currentPath}>
         <ul className="flex flex-col gap-1">
           {tree.map((node, i) => (
             <NodeView
@@ -25,7 +26,7 @@ export function Sidebar({
             />
           ))}
         </ul>
-      </nav>
+      </SidebarNav>
     </div>
   );
 }
@@ -74,7 +75,7 @@ function NodeView({
 
   return (
     <li>
-      <details open={containsCurrent} className="group">
+      <details open={containsCurrent || node.expanded} className="group">
         <summary className="flex list-none items-stretch [&::-webkit-details-marker]:hidden">
           {label}
           <span
