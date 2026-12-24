@@ -2841,7 +2841,7 @@ public sealed class DeferTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Defer_TypeConditionOnInterfaceAnchor_Should_FetchField_When_AnotherSchemaHasLookupForConcreteTypes()
+    public async Task Defer_TypedInterfaceAnchor_Should_FetchField_When_AnotherSchemaHasLookupForConcreteTypes()
     {
         // arrange
         using var server1 = CreateSourceSchema(

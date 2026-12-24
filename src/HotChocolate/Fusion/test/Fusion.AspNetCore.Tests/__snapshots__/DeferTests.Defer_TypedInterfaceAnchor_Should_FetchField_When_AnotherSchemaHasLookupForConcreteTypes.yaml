@@ -1,4 +1,4 @@
-title: Defer_TypeConditionOnInterfaceAnchor_Should_FetchField_When_AnotherSchemaHasLookupForConcreteTypes
+title: Defer_TypedInterfaceAnchor_Should_FetchField_When_AnotherSchemaHasLookupForConcreteTypes
 request:
   document: |
     {
