@@ -172,6 +172,7 @@ public sealed partial class OperationPlanContext
         {
             DisposeNodeState(activeNodeSlotCount);
             Array.Clear(_nodesToComplete, 0, activeNodeSlotCount);
+            Array.Clear(_nothingToFetch, 0, activeNodeSlotCount);
 
             if (_usesDynamicSchemaNames)
             {
