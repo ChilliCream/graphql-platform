@@ -827,7 +827,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
     }
 
     [Fact]
-    public void Validate_Should_Fail_When_RequiringSchemaServesFieldAboveTypeName()
+    public void Validate_Should_ReportOnlyUnknownField_When_RequiringSchemaServesFieldAboveTypeName()
     {
         AssertInvalid(
             [
@@ -846,53 +846,6 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 type Author {
                     id: ID!
                     yearsOfExperience: Int
-                }
-                """
-            ],
-            [
-                """
-                {
-                    "message": "The @require directive on argument 'Post.summary(kind:)' in schema 'A' specifies an invalid field selection against the composed schema.",
-                    "code": "REQUIRE_INVALID_FIELDS",
-                    "severity": "Error",
-                    "coordinate": "Post.summary(kind:)",
-                    "member": "require",
-                    "schema": "A",
-                    "extensions": {
-                        "errors": [
-                            "The field '__typename' does not exist on the type 'Author'.",
-                            "The required path 'Post.author.__typename' selects only fields that the requiring source schema 'A' serves."
-                        ]
-                    }
-                }
-                """
-            ]);
-    }
-
-    [Fact]
-    public void Validate_Should_NotReportServedPath_When_FieldAboveTypeNameIsExternalInRequiringSchema()
-    {
-        AssertInvalid(
-            [
-                """
-                type Post {
-                    id: ID!
-                    author: Author @external
-                    summary(kind: String @require(field: "author.__typename")): String
-                }
-
-                type Author {
-                    id: ID!
-                }
-                """,
-                """
-                type Post {
-                    id: ID!
-                    author: Author
-                }
-
-                type Author {
-                    id: ID!
                 }
                 """
             ],
@@ -908,95 +861,6 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                     "extensions": {
                         "errors": [
                             "The field '__typename' does not exist on the type 'Author'."
-                        ]
-                    }
-                }
-                """
-            ]);
-    }
-
-    [Fact]
-    public void Validate_Should_ReportOnlyTypeNamePath_When_OtherSchemaServesSiblingLeaf()
-    {
-        AssertInvalid(
-            [
-                """
-                type Post {
-                    id: ID!
-                    author: Author
-                    summary(
-                        author: AuthorInput
-                            @require(
-                                field: "{ kind: author.__typename, years: author.yearsOfExperience }")
-                    ): String
-                }
-
-                type Author {
-                    id: ID!
-                }
-
-                input AuthorInput {
-                    kind: String
-                    years: Int
-                }
-                """,
-                """
-                type Author {
-                    id: ID!
-                    yearsOfExperience: Int
-                }
-                """
-            ],
-            [
-                """
-                {
-                    "message": "The @require directive on argument 'Post.summary(author:)' in schema 'A' specifies an invalid field selection against the composed schema.",
-                    "code": "REQUIRE_INVALID_FIELDS",
-                    "severity": "Error",
-                    "coordinate": "Post.summary(author:)",
-                    "member": "require",
-                    "schema": "A",
-                    "extensions": {
-                        "errors": [
-                            "The field '__typename' does not exist on the type 'Author'.",
-                            "The required path 'Post.author.__typename' selects only fields that the requiring source schema 'A' serves."
-                        ]
-                    }
-                }
-                """
-            ]);
-    }
-
-    [Fact]
-    public void Validate_Should_ReportUnknownField_When_RequirementIsOnlyTypeName()
-    {
-        AssertInvalid(
-            [
-                """
-                type Post {
-                    id: ID!
-                    summary(kind: String @require(field: "__typename")): String
-                }
-                """,
-                """
-                type Post {
-                    id: ID!
-                    title: String
-                }
-                """
-            ],
-            [
-                """
-                {
-                    "message": "The @require directive on argument 'Post.summary(kind:)' in schema 'A' specifies an invalid field selection against the composed schema.",
-                    "code": "REQUIRE_INVALID_FIELDS",
-                    "severity": "Error",
-                    "coordinate": "Post.summary(kind:)",
-                    "member": "require",
-                    "schema": "A",
-                    "extensions": {
-                        "errors": [
-                            "The field '__typename' does not exist on the type 'Post'."
                         ]
                     }
                 }

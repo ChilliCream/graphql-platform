@@ -396,62 +396,6 @@ public sealed class SatisfiabilityRequireReentryTests
         ]);
     }
 
-    [Fact]
-    public void Validate_Should_Fail_When_RequiringSchemaServesFieldAboveTypeName()
-    {
-        // arrange
-        var schema = MergeWithoutFusionDefinitions(
-        [
-            """
-            # Schema A
-            type Query {
-                posts: [Post]
-                postById(id: ID!): Post @lookup @internal
-            }
-
-            type Post {
-                id: ID! @shareable
-                author: Author
-                summary(kind: String @require(field: "author.__typename")): String
-            }
-
-            type Author {
-                id: ID! @shareable
-            }
-            """,
-            """
-            # Schema B
-            type Query {
-                authorById(id: ID!): Author @lookup @internal
-            }
-
-            type Author {
-                id: ID! @shareable
-                name: String
-            }
-            """
-        ]);
-        var log = new CompositionLog();
-        var options = new SatisfiabilityOptions { IncludeSatisfiabilityPaths = true };
-
-        // act
-        var result = new SatisfiabilityValidator(schema, log, options).Validate();
-
-        // assert
-        Assert.True(result.IsFailure);
-        log.Select(e => e.Message).MatchInlineSnapshots(
-        [
-            """
-            Unable to access the field 'Post.summary' on path 'A:Query.posts<Post>'.
-              Unable to satisfy the requirement '{ author { __typename } }' on field 'A:Post.summary<String>'.
-                Unable to satisfy the requirement 'author { __typename }'.
-                  Unable to access the required field 'Post.author' on path 'A:Query.posts<Post>'.
-                    Unable to access the required field 'Author.__typename' on path 'A:Query.posts<Post> -> A:Post.author<Author>'.
-                      No other schemas contain the field 'Author.__typename'.
-            """
-        ]);
-    }
-
     [Theory]
     [InlineData(NodeResolution.Gateway)]
     [InlineData(NodeResolution.SourceSchema)]

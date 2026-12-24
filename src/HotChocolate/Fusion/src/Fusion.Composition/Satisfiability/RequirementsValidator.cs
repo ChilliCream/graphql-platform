@@ -205,27 +205,14 @@ internal sealed class RequirementsValidator(
         FieldNode fieldNode,
         RequirementsValidatorContext context)
     {
-        var type = context.TypeContext.Peek();
-
-        // The type name is available wherever the value holding it is, so it needs no schema. Like
-        // any other leaf, it does not end a path on which the excluded schema resolved every field.
+        // The type name is available wherever the value holding it is, so it needs no schema.
         if (fieldNode.Name.Value == WellKnownFieldNames.TypeName)
         {
-            if (context.Depth > 0 && context.ExcludedSchemaResolvesPath)
-            {
-                return
-                [
-                    context.Budget.CreateError(
-                        string.Format(
-                            RequirementsValidator_NoOtherSchemasContainField,
-                            new SchemaCoordinate(type.Name, fieldNode.Name.Value).ToString()))
-                ];
-            }
-
             return [];
         }
 
         var errors = new List<SatisfiabilityError>();
+        var type = context.TypeContext.Peek();
 
         if (!type.Fields.TryGetField(fieldNode.Name.Value, out var field))
         {
