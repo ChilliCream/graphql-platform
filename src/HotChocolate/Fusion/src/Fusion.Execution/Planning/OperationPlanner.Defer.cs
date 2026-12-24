@@ -359,8 +359,9 @@ public sealed partial class OperationPlanner
 
         if (!plan.HasValue && node.DeferAnchorPath is not null)
         {
-            // The path walk reads a selection at the anchor from the schema that the self-reentry
-            // rule excludes only when no plan is found without it, so every plan found before is kept.
+            // A second search lets the path walk read a selection at the anchor from the schema that
+            // the self-reentry rule excludes. It runs only when the first search finds no plan, so a
+            // plan found without it is kept.
             possiblePlans = new PlanQueue(_schema) { AllowDeferAnchorReentry = true };
             possiblePlans.EnqueueBranches(node);
             plan = Plan(planId, possiblePlans, budget, cancellationToken);
