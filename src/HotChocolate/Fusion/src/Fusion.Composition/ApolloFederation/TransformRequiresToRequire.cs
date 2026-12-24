@@ -1,7 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.Extensions;
+using HotChocolate.Fusion.Logging;
+using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
+using static HotChocolate.Fusion.ApolloFederation.Properties.FederationResources;
 
 namespace HotChocolate.Fusion.ApolloFederation;
 
@@ -33,7 +37,11 @@ internal static class TransformRequiresToRequire
     /// <param name="schema">
     /// The mutable schema definition to transform in place.
     /// </param>
-    public static void Apply(MutableSchemaDefinition schema)
+    /// <param name="log">
+    /// The composition log that receives an error for every <c>@requires</c> whose selection
+    /// cannot be translated. Such a <c>@requires</c> produces no <c>@require</c> argument.
+    /// </param>
+    public static void Apply(MutableSchemaDefinition schema, ICompositionLog log)
     {
         var requireDef = FusionBuiltIns.SourceSchemaDirectives[WellKnownDirectiveNames.Require];
         var pendingInputTypes = new List<MutableInputObjectTypeDefinition>();
@@ -55,26 +63,26 @@ internal static class TransformRequiresToRequire
                     continue;
                 }
 
-                if (!requiresDirective.Arguments.TryGetValue("fields", out var fieldsValue)
-                    || fieldsValue is not StringValueNode fieldsString)
+                var context = new RequiresContext(schema, field, requireDef, log);
+
+                if (TryParseFields(requiresDirective, out var selectionSet))
                 {
-                    continue;
+                    ProcessSelections(selectionSet, type, context);
+                }
+                else
+                {
+                    context.Report(TransformRequiresToRequire_InvalidSelection);
                 }
 
-                SelectionSetNode selectionSet;
-
-                try
+                if (!context.HasErrors)
                 {
-                    selectionSet = Utf8GraphQLParser.Syntax.ParseSelectionSet(
-                        "{ " + fieldsString.Value + " }");
-                }
-                catch (SyntaxException)
-                {
-                    continue;
-                }
+                    foreach (var argument in context.Arguments)
+                    {
+                        field.Arguments.Add(argument);
+                    }
 
-                ProcessSelections(
-                    selectionSet, type, schema, field, requireDef, pendingInputTypes);
+                    pendingInputTypes.AddRange(context.InputTypes);
+                }
 
                 // Remove the @requires directive from the field.
                 field.Directives.Remove(requiresDirective);
@@ -88,33 +96,53 @@ internal static class TransformRequiresToRequire
         }
     }
 
+    private static bool TryParseFields(
+        Directive requiresDirective,
+        [NotNullWhen(true)] out SelectionSetNode? selectionSet)
+    {
+        selectionSet = null;
+
+        if (!requiresDirective.Arguments.TryGetValue("fields", out var fieldsValue)
+            || fieldsValue is not StringValueNode fieldsString)
+        {
+            return false;
+        }
+
+        try
+        {
+            selectionSet = Utf8GraphQLParser.Syntax.ParseSelectionSet(
+                "{ " + fieldsString.Value + " }");
+            return true;
+        }
+        catch (SyntaxException)
+        {
+            return false;
+        }
+    }
+
     private static void ProcessSelections(
         SelectionSetNode selectionSet,
         MutableComplexTypeDefinition declaringType,
-        MutableSchemaDefinition schema,
-        MutableOutputFieldDefinition targetField,
-        MutableDirectiveDefinition requireDef,
-        List<MutableInputObjectTypeDefinition> pendingInputTypes)
+        RequiresContext context)
     {
         foreach (var selection in selectionSet.Selections)
         {
             switch (selection)
             {
                 case FieldNode { SelectionSet.Selections.Count: > 0 } fieldNode:
-                    AddInputObjectArgument(
-                        fieldNode, declaringType, schema, targetField,
-                        requireDef, pendingInputTypes);
+                    AddInputObjectArgument(fieldNode, declaringType, context);
                     break;
 
                 case FieldNode fieldNode:
-                    AddScalarArgument(
-                        fieldNode, declaringType, targetField, requireDef);
+                    AddScalarArgument(fieldNode, declaringType, context);
                     break;
 
                 case InlineFragmentNode { TypeCondition: not null } fragment:
-                    AddFragmentArguments(
-                        fragment, declaringType, schema, targetField,
-                        requireDef, pendingInputTypes);
+                    AddFragmentArguments(fragment, declaringType, context);
+                    break;
+
+                default:
+                    ReportUnsupportedSelection(selection, context);
                     break;
             }
         }
@@ -126,17 +154,17 @@ internal static class TransformRequiresToRequire
     private static void AddScalarArgument(
         FieldNode fieldNode,
         MutableComplexTypeDefinition declaringType,
-        MutableOutputFieldDefinition targetField,
-        MutableDirectiveDefinition requireDef)
+        RequiresContext context)
     {
-        var fieldName = fieldNode.Name.Value;
-
-        if (!declaringType.Fields.TryGetField(fieldName, out var sourceField))
+        if (!TryGetLeafField(fieldNode, declaringType, context, out _, out var inputType))
         {
             return;
         }
 
-        if (sourceField.Type is not IInputType inputType)
+        var fieldName = fieldNode.Name.Value;
+        var fieldSelection = FormatFieldSelection(fieldNode);
+
+        if (!context.Claim(context.ArgumentKeys, fieldName, fieldSelection))
         {
             return;
         }
@@ -144,14 +172,7 @@ internal static class TransformRequiresToRequire
         // @require arguments are gateway-supplied and stripped from the public schema, so they are
         // generated nullable. A non-null additional argument would also violate the interface
         // argument rules for the field it is added to.
-        var argument = new MutableInputFieldDefinition(fieldName, StripNonNull(inputType));
-
-        argument.Directives.Add(
-            new Directive(
-                requireDef,
-                new ArgumentAssignment("field", FormatFieldSelection(fieldNode))));
-
-        targetField.Arguments.Add(argument);
+        context.AddArgument(fieldName, StripNonNull(inputType), fieldSelection);
     }
 
     /// <summary>
@@ -163,22 +184,16 @@ internal static class TransformRequiresToRequire
     private static void AddInputObjectArgument(
         FieldNode fieldNode,
         MutableComplexTypeDefinition declaringType,
-        MutableSchemaDefinition schema,
-        MutableOutputFieldDefinition targetField,
-        MutableDirectiveDefinition requireDef,
-        List<MutableInputObjectTypeDefinition> pendingInputTypes)
+        RequiresContext context)
     {
-        var fieldName = fieldNode.Name.Value;
-
-        if (!declaringType.Fields.TryGetField(fieldName, out var sourceField))
+        if (!TryGetCompositeField(fieldNode, declaringType, context, out var sourceField, out var nestedType))
         {
             return;
         }
 
-        var namedType = sourceField.Type.NamedType();
+        var fieldName = fieldNode.Name.Value;
 
-        if (!schema.Types.TryGetType<MutableComplexTypeDefinition>(
-                namedType.Name, out var nestedType))
+        if (!context.Claim(context.ArgumentKeys, fieldName, fieldNode.ToString(indented: false)))
         {
             return;
         }
@@ -187,10 +202,10 @@ internal static class TransformRequiresToRequire
         var isList = sourceField.Type.NullableType() is ListType;
 
         var fieldSelection = FormatFieldSelection(fieldNode);
-        var hash = ComputeHash(declaringType.Name, targetField.Name, fieldSelection);
-        var inputTypeName = $"{namedType.Name}Input_{hash}";
+        var hash = ComputeHash(declaringType.Name, context.TargetField.Name, fieldSelection);
+        var inputTypeName = $"{nestedType.Name}Input_{hash}";
         var inputType = new MutableInputObjectTypeDefinition(inputTypeName);
-        var addedFields = new HashSet<string>(StringComparer.Ordinal);
+        var claimedFields = new Dictionary<string, string>(StringComparer.Ordinal);
         var fieldMappings = new List<(string InputFieldName, string SourcePath)>();
 
         // When the source field is nullable, any field reached through it must also
@@ -203,46 +218,28 @@ internal static class TransformRequiresToRequire
         CollectInputFields(
             fieldNode.SelectionSet!,
             nestedType,
-            schema,
             inputType,
             isList ? string.Empty : fieldSelection,
             typeCondition: null,
             forceNullable,
             pathIsExternal: IsExternal(sourceField),
-            addedFields,
+            claimedFields,
             fieldMappings,
-            pendingInputTypes,
-            inputTypeName);
+            inputTypeName,
+            context);
 
-        if (inputType.Fields.Count == 0)
-        {
-            return;
-        }
-
-        pendingInputTypes.Add(inputType);
+        context.InputTypes.Add(inputType);
 
         var fieldSelectionMap = isList
             ? BuildListFieldSelectionMap(fieldSelection, fieldMappings)
             : BuildFieldSelectionMap(fieldMappings);
 
-        var argType = RebuildTypeWrapping(sourceField.Type, inputType);
-
-        if (argType is not IInputType argInputType)
-        {
-            return;
-        }
+        var argType = (IInputType)RebuildTypeWrapping(sourceField.Type, inputType);
 
         // @require arguments are gateway-supplied and stripped from the public schema, so they are
         // generated nullable. A non-null additional argument would also violate the interface
         // argument rules for the field it is added to.
-        var argument = new MutableInputFieldDefinition(fieldName, StripNonNull(argInputType));
-
-        argument.Directives.Add(
-            new Directive(
-                requireDef,
-                new ArgumentAssignment("field", fieldSelectionMap)));
-
-        targetField.Arguments.Add(argument);
+        context.AddArgument(fieldName, StripNonNull(argType), fieldSelectionMap);
     }
 
     /// <summary>
@@ -252,113 +249,90 @@ internal static class TransformRequiresToRequire
     private static void AddFragmentArguments(
         InlineFragmentNode fragment,
         MutableComplexTypeDefinition declaringType,
-        MutableSchemaDefinition schema,
-        MutableOutputFieldDefinition targetField,
-        MutableDirectiveDefinition requireDef,
-        List<MutableInputObjectTypeDefinition> pendingInputTypes)
+        RequiresContext context)
     {
-        var typeName = fragment.TypeCondition!.Name.Value;
-
-        if (!schema.Types.TryGetType<MutableComplexTypeDefinition>(
-                typeName, out var concreteType))
+        if (!TryGetTypeCondition(fragment, context, out var concreteType))
         {
             return;
         }
+
+        var typeName = concreteType.Name;
 
         foreach (var selection in fragment.SelectionSet.Selections)
         {
             switch (selection)
             {
                 case FieldNode { SelectionSet: null or { Selections.Count: 0 } } leafField:
-                {
+                    if (!TryGetLeafField(leafField, concreteType, context, out _, out var inputType))
+                    {
+                        break;
+                    }
+
                     var leafName = leafField.Name.Value;
+                    var path = $"<{typeName}>.{FormatFieldSelection(leafField)}";
 
-                    if (!concreteType.Fields.TryGetField(leafName, out var sourceField))
+                    if (!context.Claim(context.ArgumentKeys, leafName, path))
                     {
                         break;
                     }
 
-                    if (sourceField.Type is not IInputType inputType)
-                    {
-                        break;
-                    }
-
-                    var argument = new MutableInputFieldDefinition(
-                        leafName,
-                        StripNonNull(inputType));
-
-                    argument.Directives.Add(
-                        new Directive(
-                            requireDef,
-                            new ArgumentAssignment(
-                                "field", $"<{typeName}>.{FormatFieldSelection(leafField)}")));
-
-                    targetField.Arguments.Add(argument);
+                    context.AddArgument(leafName, StripNonNull(inputType), path);
                     break;
-                }
 
                 case FieldNode { SelectionSet.Selections.Count: > 0 } nestedField:
-                {
+                    if (!TryGetCompositeField(
+                            nestedField, concreteType, context, out var sourceField, out var innerType))
+                    {
+                        break;
+                    }
+
                     var nestedFieldName = nestedField.Name.Value;
                     var nestedFieldSelection = FormatFieldSelection(nestedField);
 
-                    if (!concreteType.Fields.TryGetField(
-                            nestedFieldName, out var sourceField))
-                    {
-                        break;
-                    }
-
-                    var innerNamedType = sourceField.Type.NamedType();
-
-                    if (!schema.Types.TryGetType<MutableComplexTypeDefinition>(
-                            innerNamedType.Name, out var innerType))
+                    if (!context.Claim(
+                            context.ArgumentKeys,
+                            nestedFieldName,
+                            $"<{typeName}>.{nestedField.ToString(indented: false)}"))
                     {
                         break;
                     }
 
                     var hash = ComputeHash(
-                        declaringType.Name, targetField.Name, nestedFieldSelection);
-                    var inputTypeName = $"{innerNamedType.Name}Input_{hash}";
+                        declaringType.Name, context.TargetField.Name, nestedFieldSelection);
+                    var inputTypeName = $"{innerType.Name}Input_{hash}";
                     var inputObj = new MutableInputObjectTypeDefinition(inputTypeName);
-                    var addedFields = new HashSet<string>(StringComparer.Ordinal);
+                    var claimedFields = new Dictionary<string, string>(StringComparer.Ordinal);
                     var fieldMappings =
                         new List<(string InputFieldName, string SourcePath)>();
 
                     CollectInputFields(
-                        nestedField.SelectionSet!,
+                        nestedField.SelectionSet,
                         innerType,
-                        schema,
                         inputObj,
                         $"<{typeName}>.{nestedFieldSelection}",
                         typeCondition: null,
                         forceNullable: true,
                         pathIsExternal: IsExternal(sourceField),
-                        addedFields,
+                        claimedFields,
                         fieldMappings,
-                        pendingInputTypes,
-                        inputTypeName);
+                        inputTypeName,
+                        context);
 
-                    if (inputObj.Fields.Count == 0)
-                    {
-                        break;
-                    }
+                    context.InputTypes.Add(inputObj);
 
-                    pendingInputTypes.Add(inputObj);
-
-                    var fieldMap = BuildFieldSelectionMap(fieldMappings);
-
-                    var argument = new MutableInputFieldDefinition(
+                    context.AddArgument(
                         nestedFieldName,
-                        (IInputType)(IType)inputObj);
-
-                    argument.Directives.Add(
-                        new Directive(
-                            requireDef,
-                            new ArgumentAssignment("field", fieldMap)));
-
-                    targetField.Arguments.Add(argument);
+                        (IInputType)(IType)inputObj,
+                        BuildFieldSelectionMap(fieldMappings));
                     break;
-                }
+
+                case InlineFragmentNode { TypeCondition: not null }:
+                    context.Report(TransformRequiresToRequire_NestedInlineFragment, typeName);
+                    break;
+
+                default:
+                    ReportUnsupportedSelection(selection, context);
+                    break;
             }
         }
     }
@@ -370,16 +344,15 @@ internal static class TransformRequiresToRequire
     private static void CollectInputFields(
         SelectionSetNode selectionSet,
         MutableComplexTypeDefinition currentType,
-        MutableSchemaDefinition schema,
         MutableInputObjectTypeDefinition inputType,
         string pathPrefix,
         string? typeCondition,
         bool forceNullable,
         bool pathIsExternal,
-        HashSet<string> addedFields,
+        Dictionary<string, string> claimedFields,
         List<(string InputFieldName, string SourcePath)> fieldMappings,
-        List<MutableInputObjectTypeDefinition> pendingInputTypes,
-        string parentInputName)
+        string parentInputName,
+        RequiresContext context)
     {
         foreach (var selection in selectionSet.Selections)
         {
@@ -387,21 +360,23 @@ internal static class TransformRequiresToRequire
             {
                 case FieldNode { SelectionSet: null or { Selections.Count: 0 } } leafField:
                 {
+                    if (!TryGetLeafField(leafField, currentType, context, out var sourceField, out var fieldType))
+                    {
+                        break;
+                    }
+
                     var fieldName = leafField.Name.Value;
                     var fieldSelection = FormatFieldSelection(leafField);
 
-                    if (addedFields.Contains(fieldName))
-                    {
-                        break;
-                    }
+                    var path = string.IsNullOrEmpty(pathPrefix)
+                        ? typeCondition != null
+                            ? $"<{typeCondition}>.{fieldSelection}"
+                            : fieldSelection
+                        : typeCondition != null
+                            ? $"{pathPrefix}<{typeCondition}>.{fieldSelection}"
+                            : $"{pathPrefix}.{fieldSelection}";
 
-                    if (!currentType.Fields.TryGetField(
-                            fieldName, out var sourceField))
-                    {
-                        break;
-                    }
-
-                    if (sourceField.Type is not IInputType fieldType)
+                    if (!context.Claim(claimedFields, fieldName, path))
                     {
                         break;
                     }
@@ -417,40 +392,23 @@ internal static class TransformRequiresToRequire
                         ? StripNonNull(fieldType)
                         : fieldType;
 
-                    var path = string.IsNullOrEmpty(pathPrefix)
-                        ? typeCondition != null
-                            ? $"<{typeCondition}>.{fieldSelection}"
-                            : fieldSelection
-                        : typeCondition != null
-                            ? $"{pathPrefix}<{typeCondition}>.{fieldSelection}"
-                            : $"{pathPrefix}.{fieldSelection}";
-
                     var inputField = new MutableInputFieldDefinition(fieldName, actualType);
 
                     inputType.Fields.Add(inputField);
-                    addedFields.Add(fieldName);
                     fieldMappings.Add((fieldName, path));
                     break;
                 }
 
                 case FieldNode { SelectionSet.Selections.Count: > 0 } nestedField:
                 {
+                    if (!TryGetCompositeField(
+                            nestedField, currentType, context, out var pathField, out var innerType))
+                    {
+                        break;
+                    }
+
                     var fieldName = nestedField.Name.Value;
                     var fieldSelection = FormatFieldSelection(nestedField);
-
-                    if (!currentType.Fields.TryGetField(
-                            fieldName, out var pathField))
-                    {
-                        break;
-                    }
-
-                    var innerNamedType = pathField.Type.NamedType();
-
-                    if (!schema.Types.TryGetType<MutableComplexTypeDefinition>(
-                            innerNamedType.Name, out var innerType))
-                    {
-                        break;
-                    }
 
                     var newPath = string.IsNullOrEmpty(pathPrefix)
                         ? typeCondition != null
@@ -467,40 +425,37 @@ internal static class TransformRequiresToRequire
                     // current input object.
                     if (pathField.Type.NullableType() is ListType)
                     {
-                        if (!addedFields.Add(fieldName))
+                        if (!context.Claim(
+                                claimedFields,
+                                fieldName,
+                                $"{newPath} {nestedField.SelectionSet.ToString(indented: false)}"))
                         {
                             break;
                         }
 
                         var elementInputName =
-                            $"{innerNamedType.Name}Input_"
+                            $"{innerType.Name}Input_"
                             + ComputeHash(parentInputName, newPath, fieldName);
                         var elementInput =
                             new MutableInputObjectTypeDefinition(elementInputName);
-                        var elementAddedFields = new HashSet<string>(StringComparer.Ordinal);
+                        var elementClaimedFields = new Dictionary<string, string>(StringComparer.Ordinal);
                         var elementMappings =
                             new List<(string InputFieldName, string SourcePath)>();
 
                         CollectInputFields(
                             nestedField.SelectionSet,
                             innerType,
-                            schema,
                             elementInput,
                             pathPrefix: string.Empty,
                             typeCondition: null,
                             forceNullable,
                             pathIsExternal || IsExternal(pathField),
-                            elementAddedFields,
+                            elementClaimedFields,
                             elementMappings,
-                            pendingInputTypes,
-                            elementInputName);
+                            elementInputName,
+                            context);
 
-                        if (elementInput.Fields.Count == 0)
-                        {
-                            break;
-                        }
-
-                        pendingInputTypes.Add(elementInput);
+                        context.InputTypes.Add(elementInput);
 
                         inputType.Fields.Add(
                             new MutableInputFieldDefinition(fieldName, new ListType(elementInput)));
@@ -515,24 +470,20 @@ internal static class TransformRequiresToRequire
                     CollectInputFields(
                         nestedField.SelectionSet,
                         innerType,
-                        schema,
                         inputType,
                         newPath,
                         typeCondition: null,
                         forceNullable,
                         pathIsExternal || IsExternal(pathField),
-                        addedFields,
+                        claimedFields,
                         fieldMappings,
-                        pendingInputTypes,
-                        parentInputName);
+                        parentInputName,
+                        context);
                     break;
                 }
 
                 case InlineFragmentNode { TypeCondition: not null } fragment:
-                    var fragmentTypeName = fragment.TypeCondition.Name.Value;
-
-                    if (!schema.Types.TryGetType<MutableComplexTypeDefinition>(
-                            fragmentTypeName, out var concreteType))
+                    if (!TryGetTypeCondition(fragment, context, out var concreteType))
                     {
                         break;
                     }
@@ -540,19 +491,126 @@ internal static class TransformRequiresToRequire
                     CollectInputFields(
                         fragment.SelectionSet,
                         concreteType,
-                        schema,
                         inputType,
                         pathPrefix,
-                        fragmentTypeName,
+                        concreteType.Name,
                         forceNullable: true,
                         pathIsExternal,
-                        addedFields,
+                        claimedFields,
                         fieldMappings,
-                        pendingInputTypes,
-                        parentInputName);
+                        parentInputName,
+                        context);
+                    break;
+
+                default:
+                    ReportUnsupportedSelection(selection, context);
                     break;
             }
         }
+    }
+
+    private static bool TryGetSourceField(
+        FieldNode fieldNode,
+        MutableComplexTypeDefinition type,
+        RequiresContext context,
+        [NotNullWhen(true)] out MutableOutputFieldDefinition? sourceField)
+    {
+        var fieldName = fieldNode.Name.Value;
+
+        if (fieldName.Equals(WellKnownFieldNames.TypeName, StringComparison.Ordinal))
+        {
+            sourceField = null;
+            context.Report(TransformRequiresToRequire_Typename, type.Name);
+            return false;
+        }
+
+        if (!type.Fields.TryGetField(fieldName, out sourceField))
+        {
+            context.Report(TransformRequiresToRequire_UnknownField, fieldName, type.Name);
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryGetLeafField(
+        FieldNode fieldNode,
+        MutableComplexTypeDefinition type,
+        RequiresContext context,
+        [NotNullWhen(true)] out MutableOutputFieldDefinition? sourceField,
+        [NotNullWhen(true)] out IInputType? inputType)
+    {
+        inputType = null;
+
+        if (!TryGetSourceField(fieldNode, type, context, out sourceField))
+        {
+            return false;
+        }
+
+        if (sourceField.Type is not IInputType fieldType)
+        {
+            context.Report(
+                TransformRequiresToRequire_CompositeFieldWithoutSelectionSet,
+                sourceField.Name,
+                sourceField.Type.NamedType().Name);
+            return false;
+        }
+
+        inputType = fieldType;
+        return true;
+    }
+
+    private static bool TryGetCompositeField(
+        FieldNode fieldNode,
+        MutableComplexTypeDefinition type,
+        RequiresContext context,
+        [NotNullWhen(true)] out MutableOutputFieldDefinition? sourceField,
+        [NotNullWhen(true)] out MutableComplexTypeDefinition? fieldType)
+    {
+        fieldType = null;
+
+        if (!TryGetSourceField(fieldNode, type, context, out sourceField))
+        {
+            return false;
+        }
+
+        var namedType = sourceField.Type.NamedType();
+
+        if (!context.Schema.Types.TryGetType<MutableComplexTypeDefinition>(namedType.Name, out fieldType))
+        {
+            context.Report(TransformRequiresToRequire_SelectionOnNonCompositeType, namedType.Name);
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryGetTypeCondition(
+        InlineFragmentNode fragment,
+        RequiresContext context,
+        [NotNullWhen(true)] out MutableComplexTypeDefinition? type)
+    {
+        var typeName = fragment.TypeCondition!.Name.Value;
+
+        if (!context.Schema.Types.TryGetType<MutableComplexTypeDefinition>(typeName, out type))
+        {
+            context.Report(TransformRequiresToRequire_InvalidTypeCondition, typeName);
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void ReportUnsupportedSelection(ISelectionNode selection, RequiresContext context)
+    {
+        if (selection is InlineFragmentNode)
+        {
+            context.Report(TransformRequiresToRequire_InlineFragmentWithoutTypeCondition);
+            return;
+        }
+
+        // A fragment spread has no fragment definition to refer to in a field set.
+        context.Report(TransformRequiresToRequire_InvalidSelection);
     }
 
     private static string BuildFieldSelectionMap(
@@ -696,6 +754,76 @@ internal static class TransformRequiresToRequire
             }
 
             return hash;
+        }
+    }
+
+    /// <summary>
+    /// Collects the <c>@require</c> arguments and input types of one <c>@requires</c>
+    /// directive and reports the selections that cannot be translated.
+    /// </summary>
+    private sealed class RequiresContext(
+        MutableSchemaDefinition schema,
+        MutableOutputFieldDefinition targetField,
+        MutableDirectiveDefinition requireDefinition,
+        ICompositionLog log)
+    {
+        public MutableSchemaDefinition Schema { get; } = schema;
+
+        public MutableOutputFieldDefinition TargetField { get; } = targetField;
+
+        public List<MutableInputFieldDefinition> Arguments { get; } = [];
+
+        public Dictionary<string, string> ArgumentKeys { get; } = [with(StringComparer.Ordinal)];
+
+        public List<MutableInputObjectTypeDefinition> InputTypes { get; } = [];
+
+        public bool HasErrors { get; private set; }
+
+        public void AddArgument(string name, IInputType type, string fieldSelectionMap)
+        {
+            var argument = new MutableInputFieldDefinition(name, type);
+
+            argument.Directives.Add(
+                new Directive(
+                    requireDefinition,
+                    new ArgumentAssignment("field", fieldSelectionMap)));
+
+            Arguments.Add(argument);
+        }
+
+        /// <summary>
+        /// Claims <paramref name="name"/> for the selection identified by <paramref name="key"/>.
+        /// Returns <c>false</c> when the name is already claimed, and reports an error when the
+        /// earlier claim came from a different selection.
+        /// </summary>
+        public bool Claim(Dictionary<string, string> claimed, string name, string key)
+        {
+            if (claimed.TryGetValue(name, out var existingKey))
+            {
+                if (!existingKey.Equals(key, StringComparison.Ordinal))
+                {
+                    Report(TransformRequiresToRequire_DuplicateField, name);
+                }
+
+                return false;
+            }
+
+            claimed.Add(name, key);
+            return true;
+        }
+
+        public void Report(string format, params object[] args)
+        {
+            HasErrors = true;
+
+            log.Write(
+                LogEntryBuilder.New()
+                    .SetMessage(format, [TargetField.Coordinate.ToString(), Schema.Name, .. args])
+                    .SetCode(LogEntryCodes.FederationRequiresInvalid)
+                    .SetSeverity(LogSeverity.Error)
+                    .SetCoordinate(TargetField.Coordinate)
+                    .SetSchema(Schema)
+                    .Build());
         }
     }
 }

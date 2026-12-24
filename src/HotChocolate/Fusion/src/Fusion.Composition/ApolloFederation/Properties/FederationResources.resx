@@ -76,4 +76,31 @@
   <data name="FederationV1SchemaAnalyzer_InvalidDirectiveLocation" xml:space="preserve">
     <value>Apollo Federation v1 source schema '{0}' applies '@{1}' at unsupported location '{2}'.</value>
   </data>
+  <data name="TransformRequiresToRequire_CompositeFieldWithoutSelectionSet" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' selects the field '{2}' of the composite type '{3}' without a selection set.</value>
+  </data>
+  <data name="TransformRequiresToRequire_DuplicateField" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' selects the field '{2}' more than once with different paths or selections, which is not supported.</value>
+  </data>
+  <data name="TransformRequiresToRequire_InlineFragmentWithoutTypeCondition" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' contains an inline fragment without a type condition, which is not supported.</value>
+  </data>
+  <data name="TransformRequiresToRequire_InvalidSelection" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' has a 'fields' argument that is not a valid selection.</value>
+  </data>
+  <data name="TransformRequiresToRequire_InvalidTypeCondition" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' has the type condition '{2}', which is not an object or interface type.</value>
+  </data>
+  <data name="TransformRequiresToRequire_NestedInlineFragment" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' contains an inline fragment directly inside the inline fragment on the type '{2}', which is not supported.</value>
+  </data>
+  <data name="TransformRequiresToRequire_SelectionOnNonCompositeType" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' selects fields on the type '{2}', which is not an object or interface type.</value>
+  </data>
+  <data name="TransformRequiresToRequire_Typename" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' selects '__typename' on the type '{2}', which is not supported.</value>
+  </data>
+  <data name="TransformRequiresToRequire_UnknownField" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' selects the field '{2}', which does not exist on the type '{3}'.</value>
+  </data>
 </root>
