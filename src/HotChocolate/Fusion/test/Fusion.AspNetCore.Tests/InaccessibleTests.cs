@@ -1,15 +1,17 @@
 using System.Text.Json;
+using HotChocolate.Execution;
 using HotChocolate.Features;
 using HotChocolate.Fusion.Execution;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
+using HotChocolate.PersistedOperations;
 using HotChocolate.Text.Json;
-using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using HotChocolate.Types.Relay;
 using Microsoft.Extensions.DependencyInjection;
+using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
@@ -1575,6 +1577,54 @@ public sealed class InaccessibleTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result, postFix: name);
     }
 
+    [Theory]
+    [InlineData("direct", "{ items { info { name } } }")]
+    [InlineData("inline-fragment", "{ items { ... on Item { info { name } } } }")]
+    [InlineData("named-fragment", "{ items { ...F } } fragment F on Item { info { name } }")]
+    [InlineData("root-field", "{ secret { name } }")]
+    public async Task Execute_Should_RejectPersistedDocument_When_ValidationIsSkippedAndDocumentSelectsInaccessibleObjectField(
+        string name,
+        string query)
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "C",
+            """
+            type Query {
+              items: [Item!]
+              secret: Info @inaccessible
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              info: Info @inaccessible
+            }
+
+            type Info {
+              name: String
+            }
+            """);
+        var storage = new SingleDocumentStorage(query);
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("C", c)],
+            configureGatewayBuilder: b => b
+                .ConfigureSchemaServices((_, sc) => sc.AddSingleton<IOperationDocumentStorage>(storage))
+                .ModifyRequestOptions(o => o.PersistedOperations.SkipPersistedDocumentValidation = true)
+                .UsePersistedOperationPipeline());
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        using var result = await client.SendAsync(
+            new GraphQLHttpRequest(new OperationRequest(id: "op1"), new Uri("http://localhost:5000/graphql"))
+            {
+                Method = GraphQLHttpMethod.Post
+            },
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.HttpResponseMessage.MatchSnapshot(postFix: name);
+    }
+
     private static bool HasQueryField(string sdl, string fieldName)
     {
         var queryType = Utf8GraphQLParser.Parse(sdl).Definitions
@@ -1609,6 +1659,20 @@ public sealed class InaccessibleTests : FusionTestBase
                 ("b", server2)
             ],
             enableGlobalObjectIdentification: enableGlobalObjectIdentification);
+    }
+
+    private sealed class SingleDocumentStorage(string sourceText) : IOperationDocumentStorage
+    {
+        public ValueTask<IOperationDocument?> TryReadAsync(
+            OperationDocumentId documentId,
+            CancellationToken cancellationToken = default)
+            => new(new OperationDocumentSourceText(sourceText));
+
+        public ValueTask SaveAsync(
+            OperationDocumentId documentId,
+            IOperationDocument document,
+            CancellationToken cancellationToken = default)
+            => default;
     }
 
     public static class InaccessibleNodeField
