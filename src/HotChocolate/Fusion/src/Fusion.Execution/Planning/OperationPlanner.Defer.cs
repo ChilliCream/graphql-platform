@@ -1360,6 +1360,8 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
+            injectionSelections = ExpandDivergentRequirementFields(injectionSelections, targetType);
+
             var stepIndex = SelectionSetIndexer.Create(parentStep.Definition).ToBuilder();
             var targetId = stepIndex.GetId(
                 LocateSelectionSetAtPath(

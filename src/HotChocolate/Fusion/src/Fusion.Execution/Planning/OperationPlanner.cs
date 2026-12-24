@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 18, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -3077,7 +3077,7 @@ public sealed partial class OperationPlanner
         List<(int Provider, int Dependent)>? depthUpdates,
         RequirementAliasContext requirementAliases)
     {
-        var requirements = requirementSelections;
+        var requirements = ExpandDivergentRequirementFields(requirementSelections, target.Type);
 
         if (index.IsRegistered(requirements))
         {
@@ -4241,9 +4241,10 @@ public sealed partial class OperationPlanner
     /// example after an <c>@override</c>) routes that branch to the owner instead of resolving a
     /// stale value at the interface level.
     /// </remarks>
-    private OperationDefinitionNode ExpandDivergentInterfaceFields(
-        OperationDefinitionNode operation,
+    private TNode ExpandDivergentInterfaceFields<TNode>(
+        TNode root,
         ITypeDefinition rootType)
+        where TNode : class, ISyntaxNode
     {
         var rewriter = SyntaxRewriter.Create<Stack<ITypeDefinition>>(
             (node, path) =>
@@ -4375,7 +4376,74 @@ public sealed partial class OperationPlanner
         var context = new Stack<ITypeDefinition>();
         context.Push(rootType);
 
-        return (OperationDefinitionNode)rewriter.Rewrite(operation, context)!;
+        return (TNode)rewriter.Rewrite(root, context)!;
+    }
+
+    /// <summary>
+    /// Returns <paramref name="requirements"/> with every interface field whose ownership diverges
+    /// across implementing types expanded per implementing type, or the same instance if none does.
+    /// </summary>
+    private SelectionSetNode ExpandDivergentRequirementFields(
+        SelectionSetNode requirements,
+        ITypeDefinition type)
+        => SchemaHasDivergentInterfaceFields() && HasDivergentInterfaceField(requirements, type)
+            ? ExpandDivergentInterfaceFields(requirements, type)
+            : requirements;
+
+    /// <summary>
+    /// Determines whether <paramref name="selectionSet"/> of type <paramref name="type"/> selects,
+    /// at any depth, an interface field whose ownership diverges across implementing types.
+    /// </summary>
+    private bool HasDivergentInterfaceField(SelectionSetNode selectionSet, ITypeDefinition type)
+    {
+        for (var i = 0; i < selectionSet.Selections.Count; i++)
+        {
+            switch (selectionSet.Selections[i])
+            {
+                case FieldNode fieldNode:
+                    if (type is not FusionComplexTypeDefinition complexType
+                        || fieldNode.Name.Value.Equals(IntrospectionFieldNames.TypeName)
+                        || !complexType.Fields.TryGetField(
+                            fieldNode.Name.Value,
+                            allowInaccessibleFields: true,
+                            out var field))
+                    {
+                        break;
+                    }
+
+                    if (complexType is FusionInterfaceTypeDefinition interfaceType
+                        && InterfaceFieldOwnershipDiverges(interfaceType, fieldNode.Name.Value))
+                    {
+                        return true;
+                    }
+
+                    if (fieldNode.SelectionSet is not null
+                        && HasDivergentInterfaceField(
+                            fieldNode.SelectionSet,
+                            field.Type.NamedType()))
+                    {
+                        return true;
+                    }
+
+                    break;
+
+                case InlineFragmentNode fragment:
+                    var fragmentType = fragment.TypeCondition is null
+                        ? type
+                        : _schema.Types.GetType(
+                            fragment.TypeCondition.Name.Value,
+                            allowInaccessibleFields: true);
+
+                    if (HasDivergentInterfaceField(fragment.SelectionSet, fragmentType))
+                    {
+                        return true;
+                    }
+
+                    break;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
