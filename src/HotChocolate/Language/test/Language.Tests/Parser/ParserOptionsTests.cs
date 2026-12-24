@@ -39,4 +39,14 @@ public sealed class ParserOptionsTests
         Assert.True(options.Experimental.AllowFragmentVariables);
         Assert.False(options.Experimental.AllowFragmentArguments);
     }
+
+    [Fact]
+    public void Constructor_Should_LeaveBatchNodesUnlimited_When_BatchLimitIsNotProvided()
+    {
+        // act
+        var options = new ParserOptions(maxAllowedNodes: 10);
+
+        // assert
+        Assert.Equal(int.MaxValue, options.MaxAllowedNodesPerBatch);
+    }
 }
