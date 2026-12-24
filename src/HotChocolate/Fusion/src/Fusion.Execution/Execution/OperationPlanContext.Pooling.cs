@@ -172,6 +172,7 @@ public sealed partial class OperationPlanContext
         {
             DisposeNodeState(activeNodeSlotCount);
             Array.Clear(_nodesToComplete, 0, activeNodeSlotCount);
+            Array.Clear(_nothingToFetch, 0, activeNodeSlotCount);
 
             if (_usesDynamicSchemaNames)
             {
@@ -268,6 +269,7 @@ public sealed partial class OperationPlanContext
             _nodesToComplete = new NodeCompletionSet?[nodeSlotCount];
             _schemaNames = new string?[nodeSlotCount];
             _skippedDefinitions = new List<IOperationPlanNode>?[nodeSlotCount];
+            _nothingToFetch = new bool[nodeSlotCount];
             _batchRequestErrors = new Dictionary<int, Exception>?[nodeSlotCount];
             _variableValueSets = new ImmutableArray<VariableValues>[nodeSlotCount];
             _transportUris = new Uri?[nodeSlotCount];

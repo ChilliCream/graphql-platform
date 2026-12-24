@@ -1,0 +1,79 @@
+title: Require_Should_NotCallRequiringSchema_When_SelectionIsSkipped
+request:
+  document: |
+    {
+      items @skip(if: true) {
+        id
+        ownerLabel
+      }
+    }
+response:
+  body: |
+    {
+      "data": {}
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        mediaById(id: String!): Media @lookup @internal
+      }
+
+      type Media @key(fields: "id") {
+        owner: Owner
+        id: String! @shareable
+      }
+
+      type Owner {
+        name: String
+      }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Item {
+        id: String! @shareable
+        media: Media
+      }
+
+      type Media {
+        id: String! @shareable
+      }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        ownerLabel(name: String @require(field: "media.owner.name")): String
+        id: String! @shareable
+      }
+operationPlan:
+  id: d6d209d4fd10e1342ad83afd6e9bd1d4f9facfba449ce78535fd463411d7b3fe
+  operation:
+    - document: |
+        {
+          __typename @fusion__empty
+        }
+      kind: Query
+      id: e631f3054c18dbc79422f6cfd735b126
+      hash: 6e38fcdc6ee0bddc700b801895fa76d9
+      shortHash: 6e38fcdc
+  searchSpace: 1
+  expandedNodes: 1
+  nodes: []

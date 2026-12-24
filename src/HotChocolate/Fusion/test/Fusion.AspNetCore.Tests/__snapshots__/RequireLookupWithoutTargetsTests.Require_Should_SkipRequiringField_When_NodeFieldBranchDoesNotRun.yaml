@@ -1,0 +1,224 @@
+title: Require_Should_SkipRequiringField_When_NodeFieldBranchDoesNotRun
+request:
+  document: |
+    {
+      node(id: "UGhvdG86MQ==") {
+        ... on Photo {
+          title
+        }
+        ... on Video {
+          label
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "node": {
+          "title": "Photo: UGhvdG86MQ=="
+        }
+      }
+    }
+sourceSchemas:
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+      }
+
+      type Owner {
+        name: String
+      }
+
+      type Photo implements Node @key(fields: "id") {
+        id: ID!
+        title: String
+      }
+
+      type Video implements Node @key(fields: "id") {
+        id: ID!
+        owner: Owner
+      }
+
+      interface Node {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_7e67221f_5 {
+              node(id: "UGhvdG86MQ==") {
+                __typename
+                ... on Photo {
+                  __typename
+                  title
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Photo",
+                    "title": "Photo: UGhvdG86MQ=="
+                  }
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        videoById(id: ID!): Video @lookup @internal
+      }
+
+      type Video @key(fields: "id") {
+        id: ID!
+        label(name: String @require(field: "owner.name")): String
+      }
+operationPlan:
+  id: 91c2a639d4af1b62bdc7859f02b47df1dd9805f90cd9686cf29958e62ed3eb65
+  operation:
+    - document: |
+        {
+          node(id: "UGhvdG86MQ==") {
+            __typename @fusion__requirement
+            ... on Photo {
+              title
+            }
+            ... on Video {
+              label
+              id @fusion__requirement
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 1290f99abcc32fe694bbbbfaff0740c0
+      hash: 7e67221f98fe2b5d808a1f0c13ac9869
+      shortHash: 7e67221f
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Node
+      idValue: "\"UGhvdG86MQ==\""
+      responseName: node
+      branches:
+        Photo: 5
+        Video: 3
+      fallback: 2
+    - id: 2
+      type: Operation
+      operation:
+        name: Op_7e67221f_2
+        kind: Query
+        document: |
+          query Op_7e67221f_2 {
+            node(id: "UGhvdG86MQ==") {
+              __typename
+            }
+          }
+        hash: 143927f7691b596ebaab6877b4a8839b6d5ccd8388ed46d890fc178951e2ac38
+        shortHash: 143927f7
+        xxHash: 11111157629108774474
+      resultSelectionSet: >-
+        { node }
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: c
+      operation:
+        name: Op_7e67221f_3
+        kind: Query
+        document: |
+          query Op_7e67221f_3 {
+            node(id: "UGhvdG86MQ==") {
+              __typename
+              ... on Video {
+                __typename
+                id
+                owner {
+                  name
+                }
+              }
+            }
+          }
+        hash: c0cfc23b12d87522bbd99261c06de299dd692c17ebdb6ae2a8821b17e200db3b
+        shortHash: c0cfc23b
+        xxHash: 8504518643515719007
+      lookupTypeName: Video
+      resultSelectionSet: >-
+        { node { __typename ... on Video { __typename id owner { name } } } }
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: r
+      operation:
+        name: Op_7e67221f_4
+        kind: Query
+        document: |
+          query Op_7e67221f_4($__fusion_1_id: ID!, $__fusion_2_name: String) {
+            videoById(id: $__fusion_1_id) {
+              label(name: $__fusion_2_name)
+            }
+          }
+        hash: 1ca0844d7c16ee11bea55a6353c45c56e8505835d798673bdb677134d38d0d2e
+        shortHash: 1ca0844d
+        xxHash: 6754401961818895090
+      lookupTypeName: Video
+      resultSelectionSet: >-
+        { label }
+      source: $.videoById
+      target: $.node<Video>
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.node<Video>
+          selectionMap: >-
+            id
+        - name: __fusion_2_name
+          type: String
+          path: $.node<Video>
+          selectionMap: >-
+            owner.name
+      dependencies:
+        - id: 3
+    - id: 5
+      type: Operation
+      schema: c
+      operation:
+        name: Op_7e67221f_5
+        kind: Query
+        document: |
+          query Op_7e67221f_5 {
+            node(id: "UGhvdG86MQ==") {
+              __typename
+              ... on Photo {
+                __typename
+                title
+              }
+            }
+          }
+        hash: 1c7775fa729cfabcfb7cc344083fc3bbd5a713345e464b0164f1944c81103c33
+        shortHash: 1c7775fa
+        xxHash: 6433020475783291869
+      lookupTypeName: Photo
+      resultSelectionSet: >-
+        { node { __typename ... on Photo { __typename title } } }
+      dependencies:
+        - id: 1
