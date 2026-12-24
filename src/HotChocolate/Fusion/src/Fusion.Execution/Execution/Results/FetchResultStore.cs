@@ -759,30 +759,38 @@ AddErrors_Next:
         }
     }
 
-    /// <summary>
-    /// Returns <c>true</c> if an error is already reported for <paramref name="path"/>.
-    /// </summary>
-    internal bool HasError(Path path)
+    // Gets the paths of the errors reported so far, or null when there is none.
+    private HashSet<Path>? CollectErrorPathsUnsafe()
     {
-        if (_pocketedErrors?.ContainsKey(path) == true)
+        var errorCount = (_errors?.Count ?? 0) + (_pocketedErrors?.Count ?? 0);
+
+        if (errorCount == 0)
         {
-            return true;
+            return null;
         }
 
-        if (_errors is null)
-        {
-            return false;
-        }
+        var errorPaths = new HashSet<Path>(errorCount);
 
-        foreach (var error in _errors)
+        if (_errors is not null)
         {
-            if (path.Equals(error.Path))
+            foreach (var error in _errors)
             {
-                return true;
+                if (error.Path is { } path)
+                {
+                    errorPaths.Add(path);
+                }
             }
         }
 
-        return false;
+        if (_pocketedErrors is not null)
+        {
+            foreach (var path in _pocketedErrors.Keys)
+            {
+                errorPaths.Add(path);
+            }
+        }
+
+        return errorPaths;
     }
 
     // Gets the paths of the targets that got a variable set, or null when every target got one
@@ -835,6 +843,11 @@ AddErrors_Next:
             return true;
         }
 
+        // The errors that the completion adds are at the fields it completes, so the paths of the
+        // errors reported before it are collected once, and only when there are any.
+        var hasCollectedErrorPaths = false;
+        HashSet<Path>? errorPaths = null;
+
         foreach (var target in targets)
         {
             if (target.ValueKind is not JsonValueKind.Object || mappedPaths.Contains(target.CompactPath))
@@ -842,7 +855,13 @@ AddErrors_Next:
                 continue;
             }
 
-            if (!_valueCompletion.CompleteUnfetchedTarget(target, resultSelectionSet))
+            if (!hasCollectedErrorPaths)
+            {
+                errorPaths = CollectErrorPathsUnsafe();
+                hasCollectedErrorPaths = true;
+            }
+
+            if (!_valueCompletion.CompleteUnfetchedTarget(target, resultSelectionSet, ref errorPaths))
             {
                 _result.Data.Invalidate();
                 return false;

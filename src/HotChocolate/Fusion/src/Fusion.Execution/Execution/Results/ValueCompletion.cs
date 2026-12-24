@@ -412,7 +412,8 @@ internal sealed class ValueCompletion
 
     /// <summary>
     /// Completes a target that its lookup does not fetch: every non-null field of
-    /// <paramref name="resultSelectionSet"/> without a value and without an error reports a non-null violation.
+    /// <paramref name="resultSelectionSet"/> without a value and without a path in
+    /// <paramref name="errorPaths"/> reports a non-null violation, whose path is added when the field stays.
     /// </summary>
     /// <returns>
     /// <c>true</c>, if the execution can continue.
@@ -420,7 +421,8 @@ internal sealed class ValueCompletion
     /// </returns>
     public bool CompleteUnfetchedTarget(
         CompositeResultElement target,
-        ResultSelectionSet resultSelectionSet)
+        ResultSelectionSet resultSelectionSet,
+        ref HashSet<Path>? errorPaths)
     {
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
@@ -434,10 +436,21 @@ internal sealed class ValueCompletion
                 || fieldResult.IsExcluded
                 || fieldResult.ValueKind is not JsonValueKind.Undefined
                 || fieldResult.Selection is not { IsNonNull: true } selection
-                || !IsLookupField(resultSelectionSet, selection)
-                || _store.HasError(fieldResult.CompactPath.ToPath(fieldResult.Operation)))
+                || !IsLookupField(resultSelectionSet, selection))
             {
                 continue;
+            }
+
+            Path? fieldPath = null;
+
+            if (errorPaths is not null)
+            {
+                fieldPath = fieldResult.CompactPath.ToPath(fieldResult.Operation);
+
+                if (errorPaths.Contains(fieldPath))
+                {
+                    continue;
+                }
             }
 
             if (!TryCompleteNullValue(JsonValueKind.Null, fieldResult, errorTrie: null, selection, null)
@@ -445,6 +458,13 @@ internal sealed class ValueCompletion
                 && PropagateNullValues(fieldResult))
             {
                 return false;
+            }
+
+            // A field whose null did not propagate stays reachable through the same target again.
+            if (!target.IsNullOrInvalidated)
+            {
+                errorPaths ??= [];
+                errorPaths.Add(fieldPath ?? fieldResult.CompactPath.ToPath(fieldResult.Operation));
             }
         }
 
