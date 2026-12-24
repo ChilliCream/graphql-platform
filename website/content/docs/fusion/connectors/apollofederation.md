@@ -489,7 +489,7 @@ Composition rejects unsupported Apollo Federation constructs with a specific err
 
 - **Apollo Federation v1 requires explicit source settings.** Set `extensions.chillicream.apolloFederationSupport.version` to exact `"1.0"` for that source. Raw v1 SDL without the marker is rejected with `FEDERATION_V1_NOT_SUPPORTED`. Federation v2 schemas continue to use their `@link`; for a remote source, the optional exact `"2.0"` marker selects `_service.sdl` acquisition without enabling the v1 parser.
 - **`@composeDirective` is not supported.** Composition rejects `@composeDirective` with `FEDERATION_DIRECTIVE_NOT_SUPPORTED`. Remove the directive from the source schema.
-- Composition reports `FEDERATION_REQUIRES_INVALID` for a `@requires` selection that:
+- **Some `@requires` selections are not supported.** Composition reports `FEDERATION_REQUIRES_INVALID` for a `@requires` selection that:
   - contains `__typename`, as in `author { __typename }`.
   - selects the same field name more than once with different paths, as in `author { address { city } office { city } }`.
   - selects the same field more than once with different selections, as in `author { name } author { id }`.
