@@ -1,4 +1,4 @@
-title: Requires_Should_NotCallRequiringSubgraph_When_NoApolloEntityHasMedia
+title: Requires_Should_CallRequiringSubgraphWithNull_When_NoApolloEntityHasMedia
 request:
   document: |
     {
@@ -14,11 +14,11 @@ response:
         "items": [
           {
             "id": "i1",
-            "ownerLabel": null
+            "ownerLabel": "Label: none"
           },
           {
             "id": "i2",
-            "ownerLabel": null
+            "ownerLabel": "Label: none"
           }
         ]
       }
@@ -291,6 +291,55 @@ sourceSchemas:
         "The ECMA-262 regex pattern that the serialized scalar value conforms to."
         pattern: String
       ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query($representations: [_Any!]!) {
+              _entities(representations: $representations) {
+                ... on Item {
+                  ownerLabel
+                }
+              }
+            }
+          variables: |
+            {
+              "representations": [
+                {
+                  "__typename": "Item",
+                  "id": "i1",
+                  "media": {
+                    "owner": {
+                      "name": null
+                    }
+                  }
+                },
+                {
+                  "__typename": "Item",
+                  "id": "i2",
+                  "media": {
+                    "owner": {
+                      "name": null
+                    }
+                  }
+                }
+              ]
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "ownerLabel": "Label: none"
+                    },
+                    {
+                      "ownerLabel": "Label: none"
+                    }
+                  ]
+                }
+              }
 operationPlan:
   id: e7b44ccd0a643e43d7478fc59ff88c81c9dfb0cc28f49a315a71010d7d442304
   operation:

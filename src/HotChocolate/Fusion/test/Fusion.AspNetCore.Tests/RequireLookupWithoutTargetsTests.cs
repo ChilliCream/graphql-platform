@@ -392,7 +392,7 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Requires_Should_NotCallRequiringSubgraph_When_NoApolloEntityHasMedia()
+    public async Task Requires_Should_CallRequiringSubgraphWithNull_When_NoApolloEntityHasMedia()
     {
         // arrange
         using var gateway = await CreateGatewayAsync(

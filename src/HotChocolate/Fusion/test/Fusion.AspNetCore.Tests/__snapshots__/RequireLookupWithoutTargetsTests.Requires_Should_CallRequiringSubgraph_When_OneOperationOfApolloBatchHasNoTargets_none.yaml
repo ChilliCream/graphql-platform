@@ -15,13 +15,13 @@ response:
         "items": [
           {
             "id": "i1",
-            "ownerLabel": null,
-            "coverLabel": null
+            "ownerLabel": "Label: none",
+            "coverLabel": "Cover: none"
           },
           {
             "id": "i2",
-            "ownerLabel": null,
-            "coverLabel": null
+            "ownerLabel": "Label: none",
+            "coverLabel": "Cover: none"
           }
         ]
       }
@@ -371,6 +371,68 @@ sourceSchemas:
         "The ECMA-262 regex pattern that the serialized scalar value conforms to."
         pattern: String
       ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query($representations: [_Any!]!) {
+              _entities(representations: $representations) {
+                ... on Item {
+                  coverLabel
+                  ownerLabel
+                }
+              }
+            }
+          variables: |
+            {
+              "representations": [
+                {
+                  "__typename": "Item",
+                  "cover": {
+                    "owner": {
+                      "name": null
+                    }
+                  },
+                  "id": "i1",
+                  "media": {
+                    "owner": {
+                      "name": null
+                    }
+                  }
+                },
+                {
+                  "__typename": "Item",
+                  "cover": {
+                    "owner": {
+                      "name": null
+                    }
+                  },
+                  "id": "i2",
+                  "media": {
+                    "owner": {
+                      "name": null
+                    }
+                  }
+                }
+              ]
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "coverLabel": "Cover: none",
+                      "ownerLabel": "Label: none"
+                    },
+                    {
+                      "coverLabel": "Cover: none",
+                      "ownerLabel": "Label: none"
+                    }
+                  ]
+                }
+              }
 operationPlan:
   id: 913dbb2aa351e9418ecccb58d389a1ecfc12237182009f7be1bb92cc2fb3c82d
   operation:

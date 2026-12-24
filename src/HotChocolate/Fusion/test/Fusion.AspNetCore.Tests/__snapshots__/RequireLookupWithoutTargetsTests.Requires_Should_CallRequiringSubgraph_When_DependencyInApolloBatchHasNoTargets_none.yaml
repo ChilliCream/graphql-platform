@@ -18,21 +18,21 @@ response:
         "owners": [
           {
             "id": "i1",
-            "ownerLabel": null
+            "ownerLabel": "Label: none"
           },
           {
             "id": "i2",
-            "ownerLabel": null
+            "ownerLabel": "Label: none"
           }
         ],
         "covers": [
           {
             "id": "i1",
-            "coverLabel": null
+            "coverLabel": "Cover: none"
           },
           {
             "id": "i2",
-            "coverLabel": null
+            "coverLabel": "Cover: none"
           }
         ]
       }
@@ -359,6 +359,102 @@ sourceSchemas:
         "The ECMA-262 regex pattern that the serialized scalar value conforms to."
         pattern: String
       ) on SCALAR
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Item {
+                      coverLabel
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Item",
+                      "id": "i1",
+                      "cover": {
+                        "owner": {
+                          "name": null
+                        }
+                      }
+                    },
+                    {
+                      "__typename": "Item",
+                      "id": "i2",
+                      "cover": {
+                        "owner": {
+                          "name": null
+                        }
+                      }
+                    }
+                  ]
+                }
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Item {
+                      ownerLabel
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Item",
+                      "id": "i1",
+                      "media": {
+                        "owner": {
+                          "name": null
+                        }
+                      }
+                    },
+                    {
+                      "__typename": "Item",
+                      "id": "i2",
+                      "media": {
+                        "owner": {
+                          "name": null
+                        }
+                      }
+                    }
+                  ]
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "coverLabel": "Cover: none"
+                    },
+                    {
+                      "coverLabel": "Cover: none"
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "ownerLabel": "Label: none"
+                    },
+                    {
+                      "ownerLabel": "Label: none"
+                    }
+                  ]
+                }
+              }
 operationPlan:
   id: c7ef6bf282b720aea713feda9a4d998dfd8905f5385d3358199e78a278d61eb4
   operation:

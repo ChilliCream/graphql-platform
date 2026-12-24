@@ -18,11 +18,11 @@ response:
         "owners": [
           {
             "id": "i1",
-            "ownerLabel": null
+            "ownerLabel": "Label: none"
           },
           {
             "id": "i2",
-            "ownerLabel": null
+            "ownerLabel": "Label: none"
           }
         ],
         "covers": [
@@ -402,38 +402,72 @@ sourceSchemas:
     interactions:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query($representations: [_Any!]!) {
-              _entities(representations: $representations) {
-                ... on Item {
-                  coverLabel
-                }
-              }
-            }
-          variables: |
-            {
-              "representations": [
-                {
-                  "__typename": "Item",
-                  "id": "i1",
-                  "cover": {
-                    "owner": {
-                      "name": null
-                    }
-                  }
-                },
-                {
-                  "__typename": "Item",
-                  "id": "i2",
-                  "cover": {
-                    "owner": {
-                      "name": "Owner of c2"
+          kind: OperationBatch
+          items:
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Item {
+                      coverLabel
                     }
                   }
                 }
-              ]
-            }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Item",
+                      "id": "i1",
+                      "cover": {
+                        "owner": {
+                          "name": null
+                        }
+                      }
+                    },
+                    {
+                      "__typename": "Item",
+                      "id": "i2",
+                      "cover": {
+                        "owner": {
+                          "name": "Owner of c2"
+                        }
+                      }
+                    }
+                  ]
+                }
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Item {
+                      ownerLabel
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Item",
+                      "id": "i1",
+                      "media": {
+                        "owner": {
+                          "name": null
+                        }
+                      }
+                    },
+                    {
+                      "__typename": "Item",
+                      "id": "i2",
+                      "media": {
+                        "owner": {
+                          "name": null
+                        }
+                      }
+                    }
+                  ]
+                }
         response:
+          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -444,6 +478,19 @@ sourceSchemas:
                     },
                     {
                       "coverLabel": "Cover: Owner of c2"
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "ownerLabel": "Label: none"
+                    },
+                    {
+                      "ownerLabel": "Label: none"
                     }
                   ]
                 }
