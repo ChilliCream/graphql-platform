@@ -180,7 +180,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 return ExecutionStatus.Success;
             }
 
-            context.TrackSkippedDefinition(this, operation);
+            context.TrackNothingToFetch(this);
             return ExecutionStatus.Skipped;
         }
 
@@ -333,12 +333,23 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 requestBuilder,
                 ref operationByIndex,
                 ref representationByIndex,
-                out reusedOperationCount);
+                out reusedOperationCount,
+                out var hasNothingToFetch);
 
             if (operationCount == 0)
             {
                 // When every entity was taken from the result, the node completed its work.
-                return reusedOperationCount > 0 ? ExecutionStatus.Success : ExecutionStatus.Skipped;
+                if (reusedOperationCount > 0)
+                {
+                    return ExecutionStatus.Success;
+                }
+
+                if (hasNothingToFetch)
+                {
+                    context.TrackNothingToFetch(this);
+                }
+
+                return ExecutionStatus.Skipped;
             }
 
             var requests = requestBuilder.DrainToImmutable();
@@ -484,10 +495,12 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         ImmutableArray<SourceSchemaClientRequest>.Builder requestBuilder,
         ref OperationDefinition[] operationByIndex,
         ref RepresentationValue[] representationByIndex,
-        out int reusedOperationCount)
+        out int reusedOperationCount,
+        out bool hasNothingToFetch)
     {
         var operationCount = 0;
         reusedOperationCount = 0;
+        hasNothingToFetch = false;
 
         for (var i = 0; i < _operations.Length; i++)
         {
@@ -515,9 +528,10 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
 
                 var groups = CreateContextRepresentationVariableValues(context, operation, lookup);
 
+                // An operation with nothing to fetch is not skipped, so the operations that depend on it still run.
                 if (groups.IsEmpty)
                 {
-                    context.TrackSkippedDefinition(this, operation);
+                    hasNothingToFetch = true;
                     continue;
                 }
 
@@ -539,14 +553,15 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
 
             if (representation.IsEmpty)
             {
-                // An operation whose entities were all taken from the result is not skipped.
+                // An operation whose entities were all taken from the result, or that has
+                // nothing to fetch, is not skipped, so the operations that depend on it still run.
                 if (reusedCount > 0)
                 {
                     reusedOperationCount++;
                 }
                 else
                 {
-                    context.TrackSkippedDefinition(this, operation);
+                    hasNothingToFetch = true;
                 }
 
                 continue;

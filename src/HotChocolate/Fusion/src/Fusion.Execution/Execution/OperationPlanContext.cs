@@ -34,6 +34,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     private Uri?[] _transportUris = [];
     private string?[] _transportContentTypes = [];
     private List<IOperationPlanNode>?[] _skippedDefinitions = [];
+    private bool[] _nothingToFetch = [];
     private Dictionary<int, Exception>?[] _batchRequestErrors = [];
     private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
     private readonly FetchResultStore _resultStore;
@@ -262,6 +263,29 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         }
 
         return ImmutableCollectionsMarshal.AsImmutableArray(array);
+    }
+
+    /// <summary>
+    /// Records that the node completes without a request because none of its targets has an entity to fetch.
+    /// The node must report <see cref="ExecutionStatus.Skipped"/> right after.
+    /// </summary>
+    internal void TrackNothingToFetch(ExecutionNode node)
+        => _nothingToFetch[node.Id] = true;
+
+    /// <summary>
+    /// Returns whether the node had nothing to fetch, and clears the record.
+    /// </summary>
+    internal bool TakeNothingToFetch(ExecutionNode node)
+    {
+        ref var nothingToFetch = ref _nothingToFetch[node.Id];
+
+        if (!nothingToFetch)
+        {
+            return false;
+        }
+
+        nothingToFetch = false;
+        return true;
     }
 
     // Records a transport failure that a batch fallback isolated to a single
@@ -946,6 +970,143 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         {
             ExecutionState.CancelProcessing();
         }
+    }
+
+    /// <summary>
+    /// Creates the variable value sets of a lookup and completes every target that gets no variable set:
+    /// each field of <paramref name="resultSelectionSet"/> on a target that misses a required value
+    /// reports that the requirement is not available, and every other non-null field reports a non-null
+    /// violation.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution was halted.
+    /// </returns>
+    internal bool TryCreateLookupVariableValueSets(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<string> forwardedVariables,
+        ReadOnlySpan<OperationRequirement> requirements,
+        EntityReuseCandidateList? candidates,
+        ResultSelectionSet resultSelectionSet,
+        out ImmutableArray<VariableValues> variableValueSets,
+        out int reusedCount)
+    {
+        // Imported requirements carry the variable sets of the enclosing scope, which this
+        // result's targets cannot be matched against.
+        if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
+        {
+            variableValueSets = CreateVariableValueSets(
+                selectionSets,
+                forwardedVariables,
+                requirements,
+                candidates,
+                out reusedCount);
+            return true;
+        }
+
+        variableValueSets = _resultStore.CreateLookupVariableValueSets(
+            selectionSets,
+            GetPathThroughVariables(forwardedVariables),
+            requirements,
+            forwardedVariables.Length == 0 ? candidates : null,
+            resultSelectionSet,
+            out reusedCount,
+            out var canExecutionContinue);
+
+        if (!canExecutionContinue)
+        {
+            ExecutionState.CancelProcessing();
+        }
+
+        return canExecutionContinue;
+    }
+
+    /// <summary>
+    /// Completes the lookup targets of <paramref name="node"/>, which a skipped or failed dependency kept
+    /// from running: below a failed dependency, each field reports that its requirement is not available.
+    /// </summary>
+    internal void CompleteSkippedTargets(ExecutionNode node)
+    {
+        switch (node)
+        {
+            case OperationExecutionNode operation:
+                if (!ExecutionNode.IsSkipped(Variables, operation.Conditions, operation.ConditionAlternatives))
+                {
+                    CompleteSkippedTargets(
+                        [operation.Target],
+                        operation.Requirements,
+                        operation.ResultSelectionSet,
+                        _executionState.HasFailedDependency(operation));
+                }
+
+                break;
+
+            case OperationBatchExecutionNode batch:
+                foreach (var operation in batch.Operations)
+                {
+                    if (!CompleteSkippedTargets(operation))
+                    {
+                        return;
+                    }
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Completes the lookup targets of <paramref name="operation"/>, which a skipped or failed dependency
+    /// kept from running: below a failed dependency, each field reports that its requirement is not available.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution was halted.
+    /// </returns>
+    internal bool CompleteSkippedTargets(OperationDefinition operation)
+    {
+        if (ExecutionNode.IsSkipped(Variables, operation.Conditions, operation.ConditionAlternatives))
+        {
+            return true;
+        }
+
+        var hasFailedDependency = _executionState.HasFailedDependency(operation);
+
+        return operation switch
+        {
+            SingleOperationDefinition single
+                => CompleteSkippedTargets(
+                    [single.Target],
+                    single.Requirements,
+                    single.ResultSelectionSet,
+                    hasFailedDependency),
+            BatchOperationDefinition batch
+                => CompleteSkippedTargets(
+                    batch.Targets,
+                    batch.Requirements,
+                    batch.ResultSelectionSet,
+                    hasFailedDependency),
+            _ => true
+        };
+    }
+
+    private bool CompleteSkippedTargets(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<OperationRequirement> requirements,
+        ResultSelectionSet resultSelectionSet,
+        bool hasFailedDependency)
+    {
+        if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
+        {
+            return true;
+        }
+
+        if (!_resultStore.CompleteSkippedTargets(selectionSets, requirements, resultSelectionSet, hasFailedDependency))
+        {
+            ExecutionState.CancelProcessing();
+            return false;
+        }
+
+        return true;
     }
 
     internal ImmutableArray<CompactPath> GetResultPaths(SelectionPath selectionSet)

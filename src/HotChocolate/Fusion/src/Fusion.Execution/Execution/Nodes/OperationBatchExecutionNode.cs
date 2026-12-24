@@ -52,14 +52,23 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         var schemaName = SchemaName;
         var operation = _operations[0];
 
-        var variables = CreateVariableValueSets(context, operation, out var reusedCount);
+        if (!TryCreateVariableValueSets(context, operation, out var variables, out var reusedCount))
+        {
+            return ExecutionStatus.Failed;
+        }
 
         if (variables.Length == 0
             && (operation.Requirements.Length > 0
                 || operation.ForwardedVariables.Length > 0))
         {
             // When every entity was taken from the result, the node completed its work.
-            return reusedCount > 0 ? ExecutionStatus.Success : ExecutionStatus.Skipped;
+            if (reusedCount > 0)
+            {
+                return ExecutionStatus.Success;
+            }
+
+            context.TrackNothingToFetch(this);
+            return ExecutionStatus.Skipped;
         }
 
         context.TrackVariableValueSets(this, variables);
@@ -152,12 +161,30 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
                 requestBuilder,
                 operationByIndex,
                 variablesByIndex,
-                out var hasReusedEntities);
+                out var hasReusedEntities,
+                out var hasNothingToFetch,
+                out var isHalted);
+
+            // A halted execution sends none of the requests that were built before.
+            if (isHalted)
+            {
+                return ExecutionStatus.Failed;
+            }
 
             if (operationCount == 0)
             {
                 // When every entity was taken from the result, the node completed its work.
-                return hasReusedEntities ? ExecutionStatus.Success : ExecutionStatus.Skipped;
+                if (hasReusedEntities)
+                {
+                    return ExecutionStatus.Success;
+                }
+
+                if (hasNothingToFetch)
+                {
+                    context.TrackNothingToFetch(this);
+                }
+
+                return ExecutionStatus.Skipped;
             }
 
             var requests = requestBuilder.DrainToImmutable();
@@ -278,10 +305,14 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         ImmutableArray<SourceSchemaClientRequest>.Builder requestBuilder,
         OperationDefinition[] operationByIndex,
         ImmutableArray<VariableValues>[] variablesByIndex,
-        out bool hasReusedEntities)
+        out bool hasReusedEntities,
+        out bool hasNothingToFetch,
+        out bool isHalted)
     {
         var operationCount = 0;
         hasReusedEntities = false;
+        hasNothingToFetch = false;
+        isHalted = false;
 
         foreach (var operation in _operations)
         {
@@ -294,10 +325,21 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
             if (HasSkippedDependencies(context, operation))
             {
                 context.TrackSkippedDefinition(this, operation);
+
+                if (!context.CompleteSkippedTargets(operation))
+                {
+                    isHalted = true;
+                    return operationCount;
+                }
+
                 continue;
             }
 
-            var variables = CreateVariableValueSets(context, operation, out var reusedCount);
+            if (!TryCreateVariableValueSets(context, operation, out var variables, out var reusedCount))
+            {
+                isHalted = true;
+                return operationCount;
+            }
 
             if (reusedCount > 0)
             {
@@ -308,10 +350,11 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
                 && (operation.Requirements.Length > 0
                     || operation.ForwardedVariables.Length > 0))
             {
-                // An operation whose entities were all taken from the result is not skipped.
+                // An operation whose entities were all taken from the result, or that has
+                // nothing to fetch, is not skipped, so the operations that depend on it still run.
                 if (reusedCount == 0)
                 {
-                    context.TrackSkippedDefinition(this, operation);
+                    hasNothingToFetch = true;
                 }
 
                 continue;
@@ -426,39 +469,43 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         return false;
     }
 
-    private static ImmutableArray<VariableValues> CreateVariableValueSets(
+    private static bool TryCreateVariableValueSets(
         OperationPlanContext context,
         OperationDefinition operation,
+        out ImmutableArray<VariableValues> variables,
         out int reusedCount)
     {
-        reusedCount = 0;
-
-        if (context.GetEntityReuseCandidates(operation.Id) is not { } candidates)
+        if (operation.Requirements.Length == 0)
         {
-            return CreateVariableValueSets(context, operation);
+            reusedCount = 0;
+            variables = CreateVariableValueSets(context, operation);
+            return true;
         }
 
-        if (operation is SingleOperationDefinition single)
-        {
-            return context.CreateVariableValueSets(
-                [single.Target],
-                single.ForwardedVariables,
-                single.Requirements,
-                candidates,
-                out reusedCount);
-        }
+        var candidates = context.GetEntityReuseCandidates(operation.Id);
 
-        if (operation is BatchOperationDefinition batch)
+        return operation switch
         {
-            return context.CreateVariableValueSets(
-                batch.Targets,
-                batch.ForwardedVariables,
-                batch.Requirements,
-                candidates,
-                out reusedCount);
-        }
-
-        return CreateVariableValueSets(context, operation);
+            SingleOperationDefinition single
+                => context.TryCreateLookupVariableValueSets(
+                    [single.Target],
+                    single.ForwardedVariables,
+                    single.Requirements,
+                    candidates,
+                    single.ResultSelectionSet,
+                    out variables,
+                    out reusedCount),
+            BatchOperationDefinition batch
+                => context.TryCreateLookupVariableValueSets(
+                    batch.Targets,
+                    batch.ForwardedVariables,
+                    batch.Requirements,
+                    candidates,
+                    batch.ResultSelectionSet,
+                    out variables,
+                    out reusedCount),
+            _ => throw ThrowHelper.UnknownOperationDefinition(operation.GetType())
+        };
     }
 
     private static ImmutableArray<VariableValues> CreateVariableValueSets(
