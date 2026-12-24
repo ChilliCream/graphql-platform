@@ -318,7 +318,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "'User.field(argument:)' has the type Tag in both source schemas, but 'Tag' has a different kind in schema 'A' (Enum) than it does in schema 'B' (Scalar). Define 'Tag' with the same kind in both source schemas, or rename the type in one of them.",
+                    "resolution": "'User.field(argument:)' has the type 'Tag' in both source schemas, but 'Tag' has a different kind in schema 'A' ('Enum') than it does in schema 'B' ('Scalar'). Define 'Tag' with the same kind in both source schemas, or rename the type in one of them.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
