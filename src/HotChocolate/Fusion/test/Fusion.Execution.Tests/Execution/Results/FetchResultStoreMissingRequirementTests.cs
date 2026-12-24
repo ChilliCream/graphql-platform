@@ -1,0 +1,226 @@
+using System.Buffers;
+using System.Text;
+using HotChocolate.Buffers;
+using HotChocolate.Execution;
+using HotChocolate.Execution.Errors;
+using HotChocolate.Fusion.Execution.Clients;
+using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Text.Json;
+using HotChocolate.Fusion.Types;
+using HotChocolate.Language;
+
+namespace HotChocolate.Fusion.Execution.Results;
+
+/// <summary>
+/// Covers the lookup targets whose requirement reads a value that was never written: the targets
+/// are the <c>items</c>, the lookup selects the non-null <c>label</c>, and <c>title</c> and the
+/// <c>name</c> of the second tag of the first item are never written.
+/// </summary>
+public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
+{
+    private static readonly FusionSchemaDefinition s_schema = ComposeSchema(
+        """
+        # name: test
+        type Query {
+          items: [Item]
+        }
+
+        type Item {
+          id: String
+          title: String
+          label: String!
+          media: Media
+          tags: [Tag]
+        }
+
+        interface Media {
+          id: String
+        }
+
+        type Photo implements Media {
+          id: String
+        }
+
+        type Video implements Media {
+          id: String
+        }
+
+        type Tag {
+          name: String
+        }
+        """);
+
+    private static readonly SelectionPath s_items = SelectionPath.Root.AppendField("items");
+
+    private static readonly ResultSelectionSet s_lookupSelections = ResultSelectionSet.Create(
+        Utf8GraphQLParser.Syntax.ParseSelectionSet("{ label }"),
+        s_schema);
+
+    [Theory]
+    [InlineData("id", "String!")]
+    [InlineData("media<Photo>.id", "String")]
+    public void CreateLookupVariableValueSets_Should_ApplyTypeConditionRule_When_OtherRequirementIsMissing(
+        string selectionMap,
+        string type)
+    {
+        // arrange
+        using var scenario = new Scenario(ErrorHandlingMode.Propagate);
+        OperationRequirement[] requirements =
+        [
+            CreateRequirement("__fusion_1_title", "title", "String"),
+            CreateRequirement("__fusion_2_value", selectionMap, type)
+        ];
+
+        // act
+        var variables = scenario.Store.CreateLookupVariableValueSets(
+            [s_items],
+            [],
+            requirements,
+            candidates: null,
+            s_lookupSelections,
+            out _,
+            out var canExecutionContinue);
+
+        // assert
+        Assert.Empty(variables);
+        Assert.True(canExecutionContinue);
+        Assert.Equal(
+            [
+                "A value that this field requires is not available. items[0].label",
+                "Cannot return null for non-nullable field. items[1].label"
+            ],
+            scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
+        RenderData(scenario.Store).MatchInlineSnapshot("""{"items":[null,null]}""");
+    }
+
+    [Fact]
+    public void CreateLookupVariableValueSets_Should_WithholdOnlyThatItem_When_ListElementLacksValue()
+    {
+        // arrange
+        using var scenario = new Scenario(ErrorHandlingMode.Propagate);
+        OperationRequirement[] requirements =
+        [
+            CreateRequirement("__fusion_1_id", "id", "String"),
+            CreateRequirement("__fusion_2_names", "tags[name]", "[String]")
+        ];
+
+        // act
+        var variables = scenario.Store.CreateLookupVariableValueSets(
+            [s_items],
+            [],
+            requirements,
+            candidates: null,
+            s_lookupSelections,
+            out _,
+            out var canExecutionContinue);
+
+        // assert
+        Assert.True(canExecutionContinue);
+        Assert.Equal(
+            ["""items[1] {"__fusion_1_id":null,"__fusion_2_names":["z"]}"""],
+            variables.Select(t => $"{t.Path.ToPath(scenario.Operation).Print()} {RenderValues(t)}"));
+        Assert.Equal(
+            ["A value that this field requires is not available. items[0].label"],
+            scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
+    }
+
+    [Fact]
+    public void CreateLookupVariableValueSets_Should_ReportOneErrorPerField_When_WithheldTargetIsReachedTwice()
+    {
+        // arrange
+        using var scenario = new Scenario(ErrorHandlingMode.Null);
+        OperationRequirement[] requirements = [CreateRequirement("__fusion_1_title", "title", "String")];
+
+        // act
+        var variables = scenario.Store.CreateLookupVariableValueSets(
+            [s_items, s_items],
+            [],
+            requirements,
+            candidates: null,
+            s_lookupSelections,
+            out _,
+            out var canExecutionContinue);
+
+        // assert
+        Assert.Empty(variables);
+        Assert.True(canExecutionContinue);
+        Assert.Equal(
+            [
+                "A value that this field requires is not available. items[0].label",
+                "A value that this field requires is not available. items[1].label"
+            ],
+            scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
+    }
+
+    private static OperationRequirement CreateRequirement(string key, string selectionMap, string type)
+        => new(
+            key,
+            Utf8GraphQLParser.Syntax.ParseTypeReference(type),
+            SelectionPath.Root,
+            new FieldSelectionMapParser(selectionMap).Parse(),
+            [],
+            null);
+
+    private static string RenderData(FetchResultStore store)
+    {
+        using var buffer = new PooledArrayWriter();
+        store.Result.Data.WriteTo(buffer);
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static string RenderValues(VariableValues variables)
+        => Encoding.UTF8.GetString(variables.Values.AsSequence().ToArray());
+
+    private sealed class Scenario : IDisposable
+    {
+        private readonly MemoryArena _resultArena = new();
+        private readonly MemoryArena _sourceArena = new();
+
+        public Scenario(ErrorHandlingMode errorHandlingMode)
+        {
+            var plan = PlanOperation(
+                s_schema,
+                "{ items { id title label media { id } tags { name } } }");
+            Operation = plan.Operation;
+            Store.Initialize(
+                _resultArena,
+                s_schema,
+                DefaultErrorHandler.Default,
+                plan.Operation,
+                errorHandlingMode,
+                includeFlags: default,
+                deferFlags: default,
+                pathSegmentLocalPoolCapacity: 16);
+
+            var payload =
+                """
+                {"data":{"items":[
+                {"id":"a","media":{"__typename":"Photo","id":"m1"},"tags":[{"name":"x"},{}]},
+                {"id":null,"media":{"__typename":"Video","id":"m2"},"tags":[{"name":"z"}]}
+                ]}}
+                """u8.ToArray();
+            var document = SourceResultDocument.Parse(_sourceArena, payload, payload.Length);
+            var added = Store.AddPartialResults(
+                SelectionPath.Root,
+                [new SourceSchemaResult(CompactPath.Root, document)],
+                ResultSelectionSet.Create(
+                    Utf8GraphQLParser.Syntax.ParseSelectionSet(
+                        "{ items { id media { __typename id } tags { name } } }"),
+                    s_schema),
+                containsErrors: false);
+            Assert.True(added);
+        }
+
+        public FetchResultStore Store { get; } = new();
+
+        public Operation Operation { get; }
+
+        public void Dispose()
+        {
+            Store.Dispose();
+            _resultArena.Dispose();
+            _sourceArena.Dispose();
+        }
+    }
+}

@@ -1,0 +1,309 @@
+title: Require_Should_WithholdOnlyItemsWithMissingValue_When_ChainedLookupLeavesValueMissing
+request:
+  document: |
+    {
+      items {
+        id
+        ownerLabel
+        title
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "ownerLabel": "Label: none",
+            "title": "Title of i1"
+          },
+          {
+            "id": "i2",
+            "ownerLabel": null,
+            "title": null
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            1,
+            "ownerLabel"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            1,
+            "title"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        mediaById(id: String!): Media @lookup @internal
+      }
+
+      type Media @key(fields: "id") {
+        owner: Owner
+        id: String! @shareable
+      }
+
+      type Owner {
+        id: String! @shareable
+      }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Item {
+        id: String! @shareable
+        media: Media
+      }
+
+      type Media {
+        id: String @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b33f14dd_1 {
+              items {
+                id
+                media {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "media": null
+                    },
+                    {
+                      "id": "i2",
+                      "media": {
+                        "id": null
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: d
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        ownerById(id: String!): Owner @lookup @internal
+      }
+
+      type Owner @key(fields: "id") {
+        id: String! @shareable
+        name: String
+      }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        title: String
+        ownerLabel(name: String @require(field: "media.owner.name")): String
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b33f14dd_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+              itemById(id: $__fusion_1_id) {
+                title
+                ownerLabel(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "i1",
+              "__fusion_2_name": null
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "title": "Title of i1",
+                    "ownerLabel": "Label: none"
+                  }
+                }
+              }
+operationPlan:
+  id: 143e0122023b63464ec468bf256dbb1edec0c9a5b884564bd110b9157bd6bb99
+  operation:
+    - document: |
+        {
+          items {
+            id
+            id @fusion__requirement
+            ownerLabel
+            title
+            media @fusion__requirement {
+              owner @fusion__requirement {
+                name @fusion__requirement
+                id @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: e73629cf881f6967421b9ab278ed0c94
+      hash: b33f14dd2a8ac379f6b86ee8ec6d7390
+      shortHash: b33f14dd
+  searchSpace: 2
+  expandedNodes: 6
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_b33f14dd_1
+        kind: Query
+        document: |
+          query Op_b33f14dd_1 {
+            items {
+              id
+              media {
+                id
+              }
+            }
+          }
+        hash: 1cfc24402053575b199a147ea25207c4ce07f2f541245ac3d1fde41fd8ea3b95
+        shortHash: 1cfc2440
+        xxHash: 16847106342278906794
+      resultSelectionSet: >-
+        { items }
+    - id: 2
+      type: Operation
+      schema: r
+      operation:
+        name: Op_b33f14dd_2
+        kind: Query
+        document: |
+          query Op_b33f14dd_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+            itemById(id: $__fusion_1_id) {
+              title
+              ownerLabel(name: $__fusion_2_name)
+            }
+          }
+        hash: e2d17e1b41302df60f90aa939e32d9d09f6f9e9a3d8c45176c5c2481d45775ec
+        shortHash: e2d17e1b
+        xxHash: 350362788686101040
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { title ownerLabel }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_2_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            media.owner.name
+      dependencies:
+        - id: 1
+        - id: 3
+        - id: 4
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_b33f14dd_3
+        kind: Query
+        document: |
+          query Op_b33f14dd_3($__fusion_3_id: String!) {
+            mediaById(id: $__fusion_3_id) {
+              owner {
+                id
+              }
+            }
+          }
+        hash: 438936b4fb4dfb48652e0181126b8e14c4983df34524edd3988bf9f80144d17b
+        shortHash: 438936b4
+        xxHash: 4687077215787056151
+      lookupTypeName: Media
+      resultSelectionSet: >-
+        { owner }
+      source: $.mediaById
+      target: $.items.media
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.items.media
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: d
+      operation:
+        name: Op_b33f14dd_4
+        kind: Query
+        document: |
+          query Op_b33f14dd_4($__fusion_4_id: String!) {
+            ownerById(id: $__fusion_4_id) {
+              name
+            }
+          }
+        hash: a628d9f9d845e6b3308bdfd63092b79544c044e4e47e8b1271300fe4fd29f6e3
+        shortHash: a628d9f9
+        xxHash: 9775290409598688564
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      target: $.items.media.owner
+      requirements:
+        - name: __fusion_4_id
+          type: String!
+          path: $.items.media.owner
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 3

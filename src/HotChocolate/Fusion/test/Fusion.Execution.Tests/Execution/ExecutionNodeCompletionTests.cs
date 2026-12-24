@@ -254,6 +254,52 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
         Assert.False(fixture.State.IsProcessing());
     }
 
+    [Theory]
+    [InlineData(TestOutcome.Failed, true)]
+    [InlineData(TestOutcome.Skipped, false)]
+    public async Task CompleteNode_Should_PassFailureToDependent_When_BatchSkippedItsOnlyDefinition(
+        TestOutcome dependencyOutcome,
+        bool expectedFailed)
+    {
+        // arrange
+        // The batch takes both dependencies as optional ones, its definition requires the first one.
+        var dependency = new TestExecutionNode(0, dependencyOutcome);
+        var other = new TestExecutionNode(1, TestOutcome.Success);
+        var batch = new TestExecutionNode(2, TestOutcome.DefinitionsSkipped);
+        var definition = new TestExecutionNode(3, TestOutcome.Success);
+        var dependent = new TestExecutionNode(4, TestOutcome.Success);
+        dependency.AddDependent(batch);
+        other.AddDependent(batch);
+        batch.AddOptionalDependency(dependency);
+        batch.AddOptionalDependency(other);
+        batch.AddDependent(dependent);
+        batch.SkippedDefinition = definition;
+        definition.AddDependency(dependency);
+        dependent.AddDependency(batch);
+        TestExecutionNode[] nodes = [dependency, other, batch, dependent];
+
+        foreach (var node in nodes)
+        {
+            node.Seal();
+        }
+
+        definition.Seal();
+        await using var fixture = await ExecutionTestFixture.CreateAsync(false, nodes);
+        fixture.State.FillBacklog(fixture.Plan);
+
+        // act
+        foreach (var node in nodes[..3])
+        {
+            var result = await ExecuteNodeAsync(fixture, node, CancellationToken.None);
+            fixture.State.CompleteNode(fixture.Plan, node, result);
+        }
+
+        // assert
+        Assert.True(fixture.State.IsNodeSkipped(dependent.Id));
+        Assert.Equal(expectedFailed, fixture.State.IsNodeFailed(dependent.Id));
+        Assert.Equal(0, dependent.ExecutionCount);
+    }
+
     [Fact]
     public void ApplyPendingMergeFailure_Should_CopyStructWithFailureStatus_When_NodeHasPendingMergeFailure()
     {
@@ -334,6 +380,7 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
         Success,
         Skipped,
         NothingToFetch,
+        DefinitionsSkipped,
         Failed,
         Canceled
     }
@@ -409,6 +456,7 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
             return Outcome switch
             {
                 TestOutcome.Success => ExecutionStatus.Success,
+                TestOutcome.DefinitionsSkipped => ExecutionStatus.Skipped,
                 TestOutcome.Failed => throw _failure ?? new InvalidOperationException("execution failed"),
                 TestOutcome.Canceled => throw new OperationCanceledException(cancellationToken),
                 _ => throw new InvalidOperationException("The skipped node must not execute.")
