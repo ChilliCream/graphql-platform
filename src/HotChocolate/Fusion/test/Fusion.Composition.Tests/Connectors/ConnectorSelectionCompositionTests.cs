@@ -79,6 +79,72 @@ public sealed class ConnectorSelectionCompositionTests
         Assert.Equal("users", Assert.Single(result.Value.QueryType!.Fields.AsEnumerable()).Name);
     }
 
+    [Fact]
+    public void Compose_Should_KeepConnectorField_When_SelectionIsObjectLiteral()
+    {
+        // arrange
+        var schema = CreateSchema(
+            "$({ id: 1, name: 'a' })",
+            "health: String @map(selection: \"status\")");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        Assert.Equal(
+            ["health", "userById"],
+            result.Value.QueryType!.Fields.AsEnumerable().Select(f => f.Name).Order());
+    }
+
+    [Theory]
+    [InlineData("{ id nope }")]
+    [InlineData("$({ id: 1, nope: 2 })")]
+    public void Compose_Should_ReportMissingField_When_SelectionNamesUnknownField(string selection)
+    {
+        // arrange
+        var schema = CreateSchema(selection, "health: String @map(selection: \"status\")");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorFieldNotProvided, entry.Code);
+        Assert.Equal("User.name", entry.Coordinate?.ToString());
+    }
+
+    [Fact]
+    public void Compose_Should_Fail_When_ObjectLiteralProvidesFieldWithArguments()
+    {
+        // arrange
+        var schema = new SourceSchemaText(
+            "crm",
+            """
+            type Query {
+                userById(id: ID!): User
+                    @http(
+                        route: "https://crm.example.com/users/{$args.id}"
+                        selection: "$({ name: 'a' })")
+            }
+
+            type User {
+                name(format: String): String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorSelectionProvidesFieldWithArguments, entry.Code);
+        Assert.Equal("Query.userById", entry.Coordinate?.ToString());
+    }
+
     private static SourceSchemaText CreateSchema(string selection, string sibling)
         => new(
             "crm",

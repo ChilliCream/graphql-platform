@@ -47,10 +47,60 @@ internal sealed class ProvidedFieldsSyntaxWalker()
     {
         switch (node)
         {
+            case LiteralValueSelectionNode literal:
+                Visit(literal.Value, context);
+                break;
+
+            case ObjectValueNode literalObject:
+                foreach (var field in literalObject.Fields)
+                {
+                    CollectField(field.Name.Value, field.Value, context);
+                }
+
+                break;
+
+            case ListValueNode literalList:
+                foreach (var item in literalList.Items)
+                {
+                    Visit(item, context);
+                }
+
+                break;
+
+            case FunctionArgumentObjectNode argumentObject:
+                foreach (var field in argumentObject.Fields)
+                {
+                    CollectField(field.Name.Value, field.Value, context);
+                }
+
+                break;
+
+            case FunctionArgumentListNode argumentList:
+                foreach (var item in argumentList.Items)
+                {
+                    Visit(item, context);
+                }
+
+                break;
+
             case ObjectValueSelectionNode objectSelection:
                 foreach (var fieldSelection in objectSelection.Fields)
                 {
                     CollectField(fieldSelection.Name.Value, fieldSelection.ValueSelection, context);
+                }
+
+                break;
+
+            // Unlike any other function, match returns one of its arguments.
+            case FunctionCallNode { Name.Value: "match" } match:
+                foreach (var argument in match.Arguments)
+                {
+                    // An arm that holds only fixed values is parsed as a list value.
+                    if (argument is FunctionArgumentListNode or ListValueNode
+                        && argument.GetNodes().ElementAtOrDefault(1) is { } result)
+                    {
+                        CollectMatchResult(result, context);
+                    }
                 }
 
                 break;
@@ -112,23 +162,50 @@ internal sealed class ProvidedFieldsSyntaxWalker()
         return Skip;
     }
 
-    private void CollectField(string name, IValueSelectionNode? valueSelection, Context context)
+    /// <summary>
+    /// Reads the literals that the result of a <c>match</c> can be. Any other value is not
+    /// read, like the result of every other function.
+    /// </summary>
+    private void CollectMatchResult(IFieldSelectionMapSyntaxNode result, Context context)
+    {
+        switch (result)
+        {
+            case IValueNode
+                or LiteralValueSelectionNode
+                or FunctionArgumentObjectNode
+                or FunctionCallNode { Name.Value: "match" }:
+                Visit(result, context);
+                break;
+
+            case FunctionArgumentListNode
+                or CoalesceValueSelectionNode
+                or ChoiceValueSelectionNode:
+                foreach (var child in result.GetNodes())
+                {
+                    CollectMatchResult(child, context);
+                }
+
+                break;
+        }
+    }
+
+    private void CollectField(string name, IFieldSelectionMapSyntaxNode? value, Context context)
     {
         switch (context.Type)
         {
             case MutableObjectTypeDefinition objectType:
-                CollectField(objectType, name, valueSelection, context);
+                CollectField(objectType, name, value, context);
                 break;
 
             case MutableInterfaceTypeDefinition interfaceType:
-                CollectField(interfaceType, name, valueSelection, context);
+                CollectField(interfaceType, name, value, context);
 
                 foreach (var type in context.Schema.Types)
                 {
                     if (type is MutableComplexTypeDefinition implementingType
                         && implementingType.IsImplementing(interfaceType.Name))
                     {
-                        CollectField(implementingType, name, valueSelection, context);
+                        CollectField(implementingType, name, value, context);
                     }
                 }
 
@@ -137,7 +214,7 @@ internal sealed class ProvidedFieldsSyntaxWalker()
             case MutableUnionTypeDefinition unionType:
                 foreach (var memberType in unionType.Types)
                 {
-                    CollectField(memberType, name, valueSelection, context);
+                    CollectField(memberType, name, value, context);
                 }
 
                 break;
@@ -147,7 +224,7 @@ internal sealed class ProvidedFieldsSyntaxWalker()
     private void CollectField(
         MutableComplexTypeDefinition declaringType,
         string name,
-        IValueSelectionNode? valueSelection,
+        IFieldSelectionMapSyntaxNode? value,
         Context context)
     {
         if (!declaringType.Fields.TryGetField(name, out var field))
@@ -162,10 +239,10 @@ internal sealed class ProvidedFieldsSyntaxWalker()
             context.Parent);
         context.Provided.Add(providedField);
 
-        if (valueSelection is not null)
+        if (value is not null)
         {
             Visit(
-                valueSelection,
+                value,
                 context with { Type = field.Type.AsTypeDefinition(), Parent = providedField });
         }
     }

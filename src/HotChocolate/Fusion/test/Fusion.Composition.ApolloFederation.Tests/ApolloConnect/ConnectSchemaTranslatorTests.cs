@@ -373,6 +373,26 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal(fields.Split(' '), GetFields(output, "User"));
     }
 
+    [Fact]
+    public void Translate_Should_KeepProvidedFields_When_SelectionIsObjectLiteral()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              stats: Stats @connect(http: { GET: "https://example.com/stats" }, selection: "$({ count: 1 })")
+            }
+            type Stats { count: Int }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Equal(["@fusion__http("], ReadLines(output, "@fusion__http("));
+        Assert.Equal(["count"], GetFields(output, "Stats"));
+    }
+
     [Theory]
     [InlineData("id: \"findUser\",", "label: \"findUser\"")]
     [InlineData("", "label: \"Query.user#0\"")]
