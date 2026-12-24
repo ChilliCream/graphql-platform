@@ -3242,8 +3242,7 @@ public sealed partial class OperationPlanner
         List<(int Provider, int Dependent)>? depthUpdates,
         RequirementAliasContext requirementAliases)
     {
-        // Below a deferred anchor, an expanded requirement would fetch the root field again and join a
-        // list by position.
+        // A requirement below a deferred anchor is not expanded per implementing type.
         var requirements = current.DeferAnchorPath is null
             ? ExpandDivergentRequirementFields(requirementSelections, target.Type)
             : requirementSelections;
