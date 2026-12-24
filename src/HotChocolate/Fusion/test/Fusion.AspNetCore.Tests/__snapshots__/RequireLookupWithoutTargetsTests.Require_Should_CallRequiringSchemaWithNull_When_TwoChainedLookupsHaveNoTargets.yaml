@@ -14,11 +14,11 @@ response:
         "items": [
           {
             "id": "i1",
-            "ownerLabel": null
+            "ownerLabel": "Label: none"
           },
           {
             "id": "i2",
-            "ownerLabel": null
+            "ownerLabel": "Label: none"
           }
         ]
       }
@@ -141,6 +141,45 @@ sourceSchemas:
         ownerLabel(name: String @require(field: "media.owner.name")): String
         id: String! @shareable
       }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_cd94dc03_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+              itemById(id: $__fusion_1_id) {
+                ownerLabel(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "i1",
+                "__fusion_2_name": null
+              },
+              {
+                "__fusion_1_id": "i2",
+                "__fusion_2_name": null
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: none"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: none"
+                  }
+                }
+              }
 operationPlan:
   id: a8e2152faeaa74670cb6953109dbc79a580212f2784d9d70b0e4b03c93d78112
   operation:

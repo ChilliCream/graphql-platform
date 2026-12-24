@@ -15,13 +15,13 @@ response:
         "items": [
           {
             "id": "i1",
-            "ownerLabel": null,
-            "coverLabel": null
+            "ownerLabel": "Label: none",
+            "coverLabel": "Cover: none"
           },
           {
             "id": "i2",
-            "ownerLabel": null,
-            "coverLabel": null
+            "ownerLabel": "Label: none",
+            "coverLabel": "Cover: none"
           }
         ]
       }
@@ -168,6 +168,80 @@ sourceSchemas:
         coverLabel(name: String @require(field: "cover.owner.name")): String
         id: String! @shareable
       }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_919a3869_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+                  itemById(id: $__fusion_1_id) {
+                    coverLabel(name: $__fusion_2_name)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_1_id": "i1",
+                    "__fusion_2_name": null
+                  },
+                  {
+                    "__fusion_1_id": "i2",
+                    "__fusion_2_name": null
+                  }
+                ]
+            - document: |
+                query Op_919a3869_5($__fusion_4_name: String, $__fusion_5_id: String!) {
+                  itemById(id: $__fusion_5_id) {
+                    ownerLabel(name: $__fusion_4_name)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_4_name": null,
+                    "__fusion_5_id": "i1"
+                  },
+                  {
+                    "__fusion_4_name": null,
+                    "__fusion_5_id": "i2"
+                  }
+                ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "coverLabel": "Cover: none"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "coverLabel": "Cover: none"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: none"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: none"
+                  }
+                }
+              }
 operationPlan:
   id: 2d1cb9a54793c01c344e1baf3060232da3e9ef87f62d5213db841421a49416a3
   operation:

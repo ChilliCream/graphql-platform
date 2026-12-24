@@ -15,12 +15,12 @@ response:
         "items": [
           {
             "id": "i1",
-            "ownerLabel": null,
+            "ownerLabel": "Label: none",
             "coverLabel": "Cover: none"
           },
           {
             "id": "i2",
-            "ownerLabel": null,
+            "ownerLabel": "Label: none",
             "coverLabel": "Cover: Owner of c2"
           }
         ]
@@ -202,23 +202,42 @@ sourceSchemas:
     interactions:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query Op_919a3869_2($__fusion_1_id: String!, $__fusion_2_name: String) {
-              itemById(id: $__fusion_1_id) {
-                coverLabel(name: $__fusion_2_name)
-              }
-            }
-          variables: |
-            [
-              {
-                "__fusion_1_id": "i1",
-                "__fusion_2_name": null
-              },
-              {
-                "__fusion_1_id": "i2",
-                "__fusion_2_name": "Owner of c2"
-              }
-            ]
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_919a3869_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+                  itemById(id: $__fusion_1_id) {
+                    coverLabel(name: $__fusion_2_name)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_1_id": "i1",
+                    "__fusion_2_name": null
+                  },
+                  {
+                    "__fusion_1_id": "i2",
+                    "__fusion_2_name": "Owner of c2"
+                  }
+                ]
+            - document: |
+                query Op_919a3869_5($__fusion_4_name: String, $__fusion_5_id: String!) {
+                  itemById(id: $__fusion_5_id) {
+                    ownerLabel(name: $__fusion_4_name)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_4_name": null,
+                    "__fusion_5_id": "i1"
+                  },
+                  {
+                    "__fusion_4_name": null,
+                    "__fusion_5_id": "i2"
+                  }
+                ]
         response:
           contentType: application/jsonl; charset=utf-8
           results:
@@ -235,6 +254,22 @@ sourceSchemas:
                 "data": {
                   "itemById": {
                     "coverLabel": "Cover: Owner of c2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: none"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: none"
                   }
                 }
               }

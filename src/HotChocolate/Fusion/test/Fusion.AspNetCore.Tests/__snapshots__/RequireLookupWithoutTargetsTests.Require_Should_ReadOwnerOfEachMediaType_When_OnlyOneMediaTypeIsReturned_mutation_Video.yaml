@@ -13,7 +13,7 @@ response:
       "data": {
         "createItem": {
           "id": "i2",
-          "ownerLabel": null
+          "ownerLabel": "Owner Ada"
         }
       }
     }
@@ -176,6 +176,30 @@ sourceSchemas:
       interface Media {
         owner: Owner
       }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_eb027414_3($__fusion_2_name: String, $__fusion_3_id: String!) {
+              itemById(id: $__fusion_3_id) {
+                ownerLabel(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_2_name": "Ada",
+              "__fusion_3_id": "i2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ada"
+                  }
+                }
+              }
 operationPlan:
   id: cac101e6294c4289b356e0575fa02a28baa94309026cb373bb65743352613013
   operation:

@@ -315,7 +315,10 @@ internal sealed class ExecutionState
             }
         }
 
-        if (result.Status is ExecutionStatus.Success or ExecutionStatus.PartialSuccess)
+        // A node that had nothing to fetch completes like a successful one, so each
+        // dependent still runs and builds its variable sets from the results there are.
+        if (result.Status is ExecutionStatus.Success or ExecutionStatus.PartialSuccess
+            || result.HadNothingToFetch)
         {
             // a node can explicitly choose which of its dependents should run
             // by calling EnqueueDependentForExecution during execution.
@@ -367,8 +370,7 @@ internal sealed class ExecutionState
                 }
             }
         }
-
-        if (result.Status is ExecutionStatus.Skipped or ExecutionStatus.Failed)
+        else if (result.Status is ExecutionStatus.Skipped or ExecutionStatus.Failed)
         {
             SkipNode(plan, node);
         }
