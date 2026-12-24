@@ -1398,11 +1398,7 @@ public sealed partial class OperationPlanner
                 return false;
             }
 
-            updatedParentStep = updatedParentStep with
-            {
-                Dependents = dependentsBeforeInline,
-                SelectionSets = SelectionSetIndexer.CreateIdSet(updatedParentStep.Definition.SelectionSet, stepIndex)
-            };
+            updatedParentStep = updatedParentStep with { Dependents = dependentsBeforeInline };
 
             scopeState.Steps = scopeState.Steps.SetItem(i, updatedParentStep);
 

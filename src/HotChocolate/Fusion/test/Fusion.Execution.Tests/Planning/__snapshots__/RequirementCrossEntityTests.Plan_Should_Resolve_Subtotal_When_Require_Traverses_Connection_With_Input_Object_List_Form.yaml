@@ -1,4 +1,4 @@
-id: 34edaef5726695e2ee356509fbe14dfed4ba48ab8dd81b1210ea71cea49cf383
+id: 5a46b8dc41a791b0ecb6554bd156721e04b41012ede7cfbeb656b67ec51aa6c8
 operation:
   - document: |
       {
@@ -22,9 +22,35 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 8
-expandedNodes: 24
+searchSpace: 3
+expandedNodes: 13
 nodes:
+  - id: 1
+    type: Operation
+    schema: cart
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          viewer {
+            cart {
+              id
+              items(first: 50) {
+                nodes {
+                  product {
+                    id
+                  }
+                }
+              }
+            }
+          }
+        }
+      hash: 5302332360067734f207dc25c11b1238a8d9347695e6f54cd4c4527fb787f0a9
+      shortHash: "53023323"
+      xxHash: 12581805682649226535
+    resultSelectionSet: >-
+      { viewer }
   - id: 2
     type: Operation
     schema: checkout
@@ -62,37 +88,8 @@ nodes:
             unitPrice: product.discountedPrice
           }]
     dependencies:
-      - id: 3
+      - id: 1
       - id: 4
-      - id: 8
-  - id: 3
-    type: Operation
-    schema: promotions
-    operation:
-      name: Op_123456789101112_3
-      kind: Query
-      document: |
-        query Op_123456789101112_3($__fusion_3_id: ID!) {
-          productById(id: $__fusion_3_id) {
-            id
-          }
-        }
-      hash: c5b91702dc0dc86944ffec7cd71548dd82922919269d27ff77e4ecded21b09a8
-      shortHash: c5b91702
-      xxHash: 1795977292726670038
-    lookupTypeName: Product
-    resultSelectionSet: >-
-      { id }
-    source: $.productById
-    target: $.viewer.cart.items.nodes.product
-    requirements:
-      - name: __fusion_3_id
-        type: ID!
-        path: $.viewer.cart.items.nodes.product
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 8
   - id: 4
     type: Operation
     schema: promotions
@@ -125,7 +122,7 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 3
+      - id: 1
       - id: 5
   - id: 5
     type: Operation
@@ -154,57 +151,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 3
-  - id: 1
-    type: Operation
-    schema: cart
-    operation:
-      name: Op_123456789101112_1
-      kind: Query
-      document: |
-        query Op_123456789101112_1 {
-          viewer {
-            cart {
-              id
-              items(first: 50) {
-                nodes {
-                  product {
-                    __typename
-                  }
-                }
-              }
-            }
-          }
-        }
-      hash: 3964f7832be870673863c1cc93db84459a62d5eac9693841b1e3b9d7ca77ada6
-      shortHash: 3964f783
-      xxHash: 16556022435432429720
-    resultSelectionSet: >-
-      { viewer }
-    batchingGroupId: 8
-  - id: 7
-    type: Operation
-    schema: cart
-    operation:
-      name: Op_123456789101112_7
-      kind: Query
-      document: |
-        query Op_123456789101112_7 {
-          viewer {
-            cart {
-              items(first: 50) {
-                nodes {
-                  product {
-                    id
-                  }
-                }
-              }
-            }
-          }
-        }
-      hash: e05ecff614eff7efcf4001070ce49ed1279c047ccf98a0846f36fc7d91938aa8
-      shortHash: e05ecff6
-      xxHash: 6492365486746053212
-    resultSelectionSet: >-
-      { viewer }
-    batchingGroupId: 8
+      - id: 1

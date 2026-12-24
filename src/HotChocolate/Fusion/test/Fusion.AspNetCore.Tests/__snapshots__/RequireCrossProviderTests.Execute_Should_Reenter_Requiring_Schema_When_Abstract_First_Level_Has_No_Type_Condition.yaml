@@ -164,31 +164,18 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_a2ae92ba_1 {
-                  orders {
-                    id
-                    customer {
-                      __typename
-                    }
-                  }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_a2ae92ba_1 {
+              orders {
+                id
+                customer {
+                  __typename
+                  id
                 }
-            - document: |
-                query Op_a2ae92ba_4 {
-                  orders {
-                    customer {
-                      __typename
-                      ... on Customer {
-                        id
-                      }
-                    }
-                  }
-                }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -197,41 +184,19 @@ sourceSchemas:
                     {
                       "id": 1,
                       "customer": {
-                        "__typename": "Customer"
-                      }
-                    },
-                    {
-                      "id": 2,
-                      "customer": {
-                        "__typename": "Customer"
-                      }
-                    },
-                    {
-                      "id": 3,
-                      "customer": {
-                        "__typename": "Customer"
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "orders": [
-                    {
-                      "customer": {
                         "__typename": "Customer",
                         "id": 20
                       }
                     },
                     {
+                      "id": 2,
                       "customer": {
                         "__typename": "Customer",
                         "id": 30
                       }
                     },
                     {
+                      "id": 3,
                       "customer": {
                         "__typename": "Customer",
                         "id": 20
@@ -241,7 +206,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 10b70c67a4f3786ff760deff7cd31eefaa3d0eb6a767d41700d895fd749b36c6
+  id: 5af5dae7636ef4454bbc75bcadd1b6a94af60390413496c80ac7d5c44d896a57
   operation:
     - document: |
         {
@@ -263,6 +228,27 @@ operationPlan:
   searchSpace: 1
   expandedNodes: 2
   nodes:
+    - id: 1
+      type: Operation
+      schema: b
+      operation:
+        name: Op_a2ae92ba_1
+        kind: Query
+        document: |
+          query Op_a2ae92ba_1 {
+            orders {
+              id
+              customer {
+                __typename
+                id
+              }
+            }
+          }
+        hash: b5fa8d412942fd477e97ae7895bb5c1afa8ebfd478508d2f692d1dcf10d6f48a
+        shortHash: b5fa8d41
+        xxHash: 9347178258263177233
+      resultSelectionSet: >-
+        { orders { id customer { __typename id } } }
     - id: 2
       type: Operation
       schema: a
@@ -295,8 +281,8 @@ operationPlan:
           selectionMap: >-
             customer.discount
       dependencies:
+        - id: 1
         - id: 3
-        - id: 5
     - id: 3
       type: Operation
       schema: a
@@ -324,48 +310,4 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 5
-    - id: 1
-      type: Operation
-      schema: b
-      operation:
-        name: Op_a2ae92ba_1
-        kind: Query
-        document: |
-          query Op_a2ae92ba_1 {
-            orders {
-              id
-              customer {
-                __typename
-              }
-            }
-          }
-        hash: 5e20430c41de4fb59000d09843587b345f7ed8ebd5a534b36f4b000a955ae99d
-        shortHash: 5e20430c
-        xxHash: 466061709385306516
-      resultSelectionSet: >-
-        { orders { id customer { __typename } } }
-      batchingGroupId: 5
-    - id: 4
-      type: Operation
-      schema: b
-      operation:
-        name: Op_a2ae92ba_4
-        kind: Query
-        document: |
-          query Op_a2ae92ba_4 {
-            orders {
-              customer {
-                __typename
-                ... on Customer {
-                  id
-                }
-              }
-            }
-          }
-        hash: 2921cdd51540a6da8e182f5e825962dd6adefcbd09dafbcea027a4f3740cb8d7
-        shortHash: 2921cdd5
-        xxHash: 3193713425186979845
-      resultSelectionSet: >-
-        { orders { customer { __typename ... on Customer { id } } } }
-      batchingGroupId: 5
+        - id: 1
