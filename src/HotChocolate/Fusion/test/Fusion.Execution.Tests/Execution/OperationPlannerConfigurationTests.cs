@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class OperationPlannerConfigurationTests : FusionTestBase
+public sealed class OperationPlannerConfigurationTests : FusionTestBase
 {
     [Fact]
     public async Task Planner_Guardrails_Should_Be_Configurable_Through_ModifyPlannerOptions()

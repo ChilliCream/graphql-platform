@@ -362,7 +362,6 @@ namespace TestNamespace
                 descriptor,
                 typeof(global::TestNamespace.Query),
                 new global::HotChocolate.Types.QueryTypeAttribute());
-            configuration.ConfigurationsAreApplied = true;
 
             var naming = descriptor.Extend().Context.Naming;
 
@@ -522,8 +521,8 @@ namespace TestNamespace
     "Severity": "Error",
     "WarningLevel": 0,
     "Location": ": (14,8)-(14,27)",
-    "MessageFormat": "The QueryContext<{0}> parameter must match the connection node type {1}",
-    "Message": "The QueryContext<Brand> parameter must match the connection node type Product",
+    "MessageFormat": "The QueryContext<{0}> parameter must match the connection node type '{1}'",
+    "Message": "The QueryContext<Brand> parameter must match the connection node type 'Product'",
     "Category": "TypeSystem",
     "CustomTags": []
   }

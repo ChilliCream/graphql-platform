@@ -4,7 +4,6 @@ using HotChocolate.Subscriptions.Diagnostics;
 using HotChocolate.Subscriptions.Postgres;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>

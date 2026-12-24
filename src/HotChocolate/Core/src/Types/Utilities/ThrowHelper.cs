@@ -4,6 +4,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using HotChocolate.Execution.Relay;
 using HotChocolate.Language;
 using HotChocolate.Properties;
 using HotChocolate.Types;
@@ -275,7 +276,7 @@ internal static class ThrowHelper
             ErrorBuilder.New()
                 .SetMessage(
                     ThrowHelper_InvalidInputFieldNames,
-                    string.Join(", ", invalidFieldNames.Select(t => $"`{t}`")),
+                    string.Join(", ", invalidFieldNames.Select(t => $"'{t}'")),
                     type.Name)
                 .SetInputPath(path)
                 .SetExtension("type", type.Name)
@@ -548,6 +549,24 @@ internal static class ThrowHelper
     public static IdSerializationException LegacyNodeIdSerializer_IdTooLong(string formattedId)
         => new(IdSerializer_UnableToDecode, OperationStatus.InvalidData, formattedId);
 
+    public static GraphQLException GlobalIdInputValueFormatter_TypeNameMismatch(
+        string typeName,
+        string expectedTypeName)
+    {
+        var shortenedTypeName = NodeIdErrorHelper.ShortenReportedValue(typeName);
+
+        return new GraphQLException(
+            ErrorBuilder.New()
+                .SetMessage(
+                    "The node ID type name '{0}' does not match the expected type name '{1}'.",
+                    shortenedTypeName,
+                    expectedTypeName)
+                .SetCode(ErrorCodes.Execution.NodeIdTypeMismatch)
+                .SetExtension(nameof(typeName), shortenedTypeName)
+                .SetExtension(nameof(expectedTypeName), expectedTypeName)
+                .Build());
+    }
+
     public static InvalidOperationException NodeResolver_ArgumentTypeMissing()
         => new(ThrowHelper_NodeResolver_ArgumentTypeMissing);
 
@@ -596,9 +615,11 @@ internal static class ThrowHelper
     public static SchemaException Flags_IllegalFlagEnumName(Type type, string? valueName)
         => new(SchemaErrorBuilder.New()
             .SetMessage(
-                ThrowHelper_Flags_IllegalFlagEnumName,
+                valueName is null
+                    ? ThrowHelper_Flags_IllegalFlagEnumNameIsNull
+                    : ThrowHelper_Flags_IllegalFlagEnumName,
                 type.FullName ?? type.Name,
-                valueName ?? "value is null")
+                valueName)
             .Build());
 
     public static SchemaException InputTypeExpected(IType type)
@@ -760,14 +781,14 @@ internal static class ThrowHelper
         string directiveName,
         string paramName)
         => new(
-            $"The @{directiveName} directive requires at least one value per group.",
+            $"The '@{directiveName}' directive requires at least one value per group.",
             paramName);
 
     public static ArgumentException AuthorizationDirective_ValueIsEmpty(
         string directiveName,
         string paramName)
         => new(
-            $"The @{directiveName} directive does not allow null or empty values.",
+            $"The '@{directiveName}' directive does not allow null or empty values.",
             paramName);
 
     public static SchemaException AuthorizationDirective_UnsupportedDescriptor(
@@ -777,7 +798,7 @@ internal static class ThrowHelper
         => new(
             SchemaErrorBuilder.New()
                 .SetMessage(
-                    $"The @{directiveName} directive is only supported on object types, "
+                    $"The '@{directiveName}' directive is only supported on object types, "
                     + "object fields, interface types, interface fields, enum types and scalar types.")
                 .SetExtension("member", attributeProvider)
                 .SetExtension("descriptor", descriptor)

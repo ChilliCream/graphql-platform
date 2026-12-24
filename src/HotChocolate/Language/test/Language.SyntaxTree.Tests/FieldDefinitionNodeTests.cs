@@ -2,7 +2,7 @@ using static HotChocolate.Language.Utf8GraphQLParser.Syntax;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class FieldDefinitionNodeTests
+public sealed class FieldDefinitionNodeTests
 {
     [Fact]
     public void Equals_FieldDefinitionNode_When_Both_Are_Equal()

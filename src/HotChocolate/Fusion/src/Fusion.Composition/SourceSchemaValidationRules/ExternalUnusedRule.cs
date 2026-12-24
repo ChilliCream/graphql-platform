@@ -18,7 +18,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// <c>@provides</c> directive or by a <c>@require</c> field-selection map. An <c>@external</c>
 /// field referenced by neither is reported as <c>EXTERNAL_UNUSED</c>.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-Unused">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-Unused">
 /// Specification
 /// </seealso>
 internal sealed class ExternalUnusedRule : IEventHandler<OutputFieldEvent>

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class KeyDirectiveTests : FederationTypesTestBase
+public sealed class KeyDirectiveTests : FederationTypesTestBase
 {
     [Fact]
     public async Task AnnotateKeyToObjectTypeCodeFirst()
@@ -39,14 +39,10 @@ public class KeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("TestType");
 
         // assert
-        Assert.Collection(
-            testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                Assert.Equal("fields", item.ToSyntaxNode().Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", item.ToSyntaxNode().Arguments[0].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        Assert.Equal("fields", directive.ToSyntaxNode().Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", directive.ToSyntaxNode().Arguments[0].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -94,14 +90,10 @@ public class KeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<InterfaceType>("ITestType");
 
         // assert
-        Assert.Collection(
-            testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                Assert.Equal("fields", item.ToSyntaxNode().Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", item.ToSyntaxNode().Arguments[0].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        Assert.Equal("fields", directive.ToSyntaxNode().Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", directive.ToSyntaxNode().Arguments[0].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -120,13 +112,10 @@ public class KeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("TestTypeClassDirective");
 
         // assert
-        Assert.Collection(testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                Assert.Equal("fields", item.ToSyntaxNode().Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", item.ToSyntaxNode().Arguments[0].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        Assert.Equal("fields", directive.ToSyntaxNode().Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", directive.ToSyntaxNode().Arguments[0].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -145,13 +134,10 @@ public class KeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("TestTypePropertyDirective");
 
         // assert
-        Assert.Collection(testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                Assert.Equal("fields", item.ToSyntaxNode().Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", item.ToSyntaxNode().Arguments[0].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        Assert.Equal("fields", directive.ToSyntaxNode().Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", directive.ToSyntaxNode().Arguments[0].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -170,13 +156,10 @@ public class KeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("TestTypePropertyDirectives");
 
         // assert
-        Assert.Collection(testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                Assert.Equal("fields", item.ToSyntaxNode().Arguments[0].Name.ToString());
-                Assert.Equal("\"id name\"", item.ToSyntaxNode().Arguments[0].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        Assert.Equal("fields", directive.ToSyntaxNode().Arguments[0].Name.ToString());
+        Assert.Equal("\"id name\"", directive.ToSyntaxNode().Arguments[0].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -196,13 +179,10 @@ public class KeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<InterfaceType>("ITestTypeInterfaceDirective");
 
         // assert
-        Assert.Collection(testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                Assert.Equal("fields", item.ToSyntaxNode().Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", item.ToSyntaxNode().Arguments[0].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        Assert.Equal("fields", directive.ToSyntaxNode().Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", directive.ToSyntaxNode().Arguments[0].Value.ToString());
 
         schema.MatchSnapshot();
     }

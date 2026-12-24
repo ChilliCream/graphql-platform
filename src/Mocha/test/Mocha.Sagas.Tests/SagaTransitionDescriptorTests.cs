@@ -1,6 +1,6 @@
 namespace Mocha.Sagas.Tests;
 
-public class SagaTransitionDescriptorTests
+public sealed class SagaTransitionDescriptorTests
 {
     private static readonly IMessagingConfigurationContext s_context = TestMessagingSetupContext.Instance;
 
@@ -9,7 +9,7 @@ public class SagaTransitionDescriptorTests
     {
         // Arrange
         var transitionDescriptor = new SagaTransitionDescriptor<TestState, string>(s_context, SagaTransitionKind.Event);
-        Action<TestState, string> action = (state, evt) => { };
+        Action<TestState, string> action = (_, _) => { };
 
         // Act
         transitionDescriptor.Then(action);
@@ -40,12 +40,12 @@ public class SagaTransitionDescriptorTests
         var transitionDescriptor = new SagaTransitionDescriptor<TestState, string>(s_context, SagaTransitionKind.Event);
 
         // Act
-        transitionDescriptor.Publish((_, state) => new SagaTimedOutEvent(Guid.NewGuid()));
+        transitionDescriptor.Publish((_, _) => new SagaTimedOutEvent(Guid.NewGuid()));
 
         // Assert
         var definition = transitionDescriptor.CreateConfiguration();
-        Assert.Single(definition.Publish);
-        Assert.Equal(typeof(SagaTimedOutEvent), definition.Publish[0].MessageType);
+        var publish = Assert.Single(definition.Publish);
+        Assert.Equal(typeof(SagaTimedOutEvent), publish.MessageType);
     }
 
     [Fact]

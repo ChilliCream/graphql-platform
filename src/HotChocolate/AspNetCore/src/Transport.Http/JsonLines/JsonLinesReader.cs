@@ -44,10 +44,13 @@ internal sealed class JsonLinesReader(
     public async IAsyncEnumerator<SourceResultDocument> GetAsyncEnumerator(
         CancellationToken cancellationToken = default)
     {
-        var responseStream = await message.Content.ReadAsStreamAsync(cancellationToken);
-        await using var stream = readTimeout == Timeout.InfiniteTimeSpan
+        var responseStream = await message.Content
+            .ReadAsStreamAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var stream = readTimeout == Timeout.InfiniteTimeSpan
             ? responseStream
             : new ReadTimeoutStream(responseStream, readTimeout);
+        await using var streamDisposal = stream.ConfigureAwait(false);
 
         // An arena is the memory that parsed documents live in. A batch response keeps all its results
         // in the arena of one request, while a subscription gives every event an arena of its own.
@@ -349,7 +352,8 @@ internal sealed class JsonLinesReader(
     }
 }
 #else
-internal class JsonLinesReader(HttpResponseMessage message) : IAsyncEnumerable<OperationResult>
+internal sealed class JsonLinesReader(HttpResponseMessage message, TimeSpan readTimeout)
+    : IAsyncEnumerable<OperationResult>
 {
     private static readonly StreamPipeReaderOptions s_options = new(
         pool: MemoryPool<byte>.Shared,
@@ -361,7 +365,13 @@ internal class JsonLinesReader(HttpResponseMessage message) : IAsyncEnumerable<O
     public async IAsyncEnumerator<OperationResult> GetAsyncEnumerator(
         CancellationToken cancellationToken = default)
     {
-        await using var stream = await message.Content.ReadAsStreamAsync(cancellationToken);
+        var responseStream = await message.Content
+            .ReadAsStreamAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var stream = readTimeout == Timeout.InfiniteTimeSpan
+            ? responseStream
+            : new ReadTimeoutStream(responseStream, readTimeout);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         var reader = PipeReader.Create(stream, s_options);
 
         try

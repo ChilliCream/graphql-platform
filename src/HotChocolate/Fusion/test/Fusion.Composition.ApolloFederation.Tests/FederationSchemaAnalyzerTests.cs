@@ -61,7 +61,7 @@ public sealed class FederationSchemaAnalyzerTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.FederationDirectiveNotSupported, entry.Code);
         Assert.Equal(
-            "Remove @composeDirective and its definition from schema 'products'.",
+            "Remove '@composeDirective' and its definition from schema 'products'.",
             entry.Resolution);
     }
 }

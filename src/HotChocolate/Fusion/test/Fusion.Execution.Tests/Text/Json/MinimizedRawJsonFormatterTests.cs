@@ -10,7 +10,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class MinimizedRawJsonFormatterTests : FusionTestBase
+public sealed class MinimizedRawJsonFormatterTests : FusionTestBase
 {
     private const string AllValueKindsOperation =
         """

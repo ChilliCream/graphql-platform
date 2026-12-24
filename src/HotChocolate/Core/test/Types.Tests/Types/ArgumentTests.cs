@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class ArgumentTests
+public sealed class ArgumentTests
 {
     [Fact]
     public async Task Integration_Collection_EnsureCorrectRuntimeType()
@@ -22,7 +22,9 @@ public class ArgumentTests
         var result = await executor.ExecuteAsync(
             OperationRequestBuilder
                 .New()
-                .SetDocument(@"{
+                .SetDocument(
+                    """
+                    {
                         arrayOfScalarsA: arrayOfScalars(values: 1)
                         arrayOfScalarsB: arrayOfScalars(values: [1, 2])
                         arrayOfObjectsA: arrayOfObjects(values: { bar: 1 }) { bar }
@@ -31,7 +33,8 @@ public class ArgumentTests
                         listOfScalarsB: listOfScalars(values: [1, 2])
                         listOfObjectsA: listOfObjects(values: { bar: 1 }) { bar }
                         listOfObjectsB: listOfObjects(values: [{ bar: 1 }, { bar: 2 }]) { bar }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -55,7 +58,7 @@ public class ArgumentTests
         public int Bar { get; set; }
     }
 
-    internal class Middleware
+    internal sealed class Middleware
     {
         private readonly FieldDelegate _next;
         public Middleware(FieldDelegate next) => _next = next;

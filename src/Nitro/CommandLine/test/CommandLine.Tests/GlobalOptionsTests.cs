@@ -6,7 +6,6 @@ using ChilliCream.Nitro.Client.Clients;
 using ChilliCream.Nitro.Client.Environments;
 using ChilliCream.Nitro.Client.FusionConfiguration;
 using ChilliCream.Nitro.Client.Mcp;
-using ChilliCream.Nitro.Client.Mocks;
 using ChilliCream.Nitro.Client.OpenApi;
 using ChilliCream.Nitro.Client.PersonalAccessTokens;
 using ChilliCream.Nitro.Client.Schemas;
@@ -351,7 +350,6 @@ public sealed class GlobalOptionsTests(NitroCommandFixture fixture) : CommandTes
             .AddSingleton(Mock.Of<IEnvironmentsClient>())
             .AddSingleton(Mock.Of<IFusionConfigurationClient>())
             .AddSingleton(Mock.Of<IMcpClient>())
-            .AddSingleton(Mock.Of<IMocksClient>())
             .AddSingleton(Mock.Of<IOpenApiClient>())
             .AddSingleton(Mock.Of<IPersonalAccessTokensClient>())
             .AddSingleton(Mock.Of<ISchemasClient>())

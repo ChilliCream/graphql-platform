@@ -8,8 +8,6 @@ using HotChocolate.Types;
 using static HotChocolate.Fusion.Properties.FusionExecutionResources;
 using static HotChocolate.Fusion.Text.Json.CompositeResultDocument;
 
-#pragma warning disable CS1574, CS1584, CS1581, CS1580
-
 namespace HotChocolate.Fusion.Text.Json;
 
 public readonly partial struct CompositeResultElement
@@ -282,6 +280,20 @@ public readonly partial struct CompositeResultElement
             CheckValidInstance();
 
             return _parent.IsInternalProperty(_cursor);
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether this property value is excluded from the response.
+    /// This element must represent a property value.
+    /// </summary>
+    internal bool IsExcluded
+    {
+        get
+        {
+            CheckValidInstance();
+
+            return _parent.IsExcludedProperty(_cursor);
         }
     }
 

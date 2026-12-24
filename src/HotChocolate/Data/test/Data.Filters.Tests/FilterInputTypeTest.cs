@@ -7,7 +7,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Tests;
 
-public class FilterInputTypeTest : FilterTestBase
+public sealed class FilterInputTypeTest : FilterTestBase
 {
     [Fact]
     public void FilterInputType_DynamicName()
@@ -264,8 +264,8 @@ public class FilterInputTypeTest : FilterTestBase
         // assert
         var exception = Assert.Throws<SchemaException>(builder.Create);
         Assert.Contains(
-            "No filter convention found for scope `Foo`. Register a convention with "
-            + "`AddConvention<IFilterConvention, TYourConvention>(\"Foo\")` on the schema builder.",
+            "No filter convention found for scope 'Foo'. Register a convention with "
+            + "'AddConvention<IFilterConvention, TYourConvention>(\"Foo\")' on the schema builder.",
             exception.Message);
     }
 
@@ -285,7 +285,7 @@ public class FilterInputTypeTest : FilterTestBase
         // assert
         var exception = Assert.Throws<SchemaException>(builder.Create);
         Assert.Contains(
-            "No default filter convention found. Call `AddFiltering()` on the schema builder.",
+            "No default filter convention found. Call 'AddFiltering()' on the schema builder.",
             exception.Message);
     }
 
@@ -679,7 +679,7 @@ public class FilterInputTypeTest : FilterTestBase
 
             descriptor.Field(x => x.Friends)
                 .Extend()
-                .OnBeforeCompletion((ctx, x) => x.Handler = new CustomHandler());
+                .OnBeforeCompletion((_, x) => x.Handler = new CustomHandler());
         }
     }
 
@@ -735,7 +735,7 @@ public class FilterInputTypeTest : FilterTestBase
         string Foo,
         [property: GraphQLDeprecated("old")] string? DeprecatedField = null);
 
-    private class BookFilterInput : FilterInputType<Book>
+    private sealed class BookFilterInput : FilterInputType<Book>
     {
         protected override void Configure(IFilterInputTypeDescriptor<Book> descriptor)
         {

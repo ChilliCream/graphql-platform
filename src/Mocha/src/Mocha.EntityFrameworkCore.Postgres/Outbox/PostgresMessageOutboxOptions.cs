@@ -30,6 +30,11 @@ internal sealed class PostgresMessageOutboxOptions
     public TimeSpan PollingInterval { get; set; }
 
     /// <summary>
+    /// Gets or sets the maximum number of transactions whose messages the processor sends at the same time.
+    /// </summary>
+    public int MaxConcurrency { get; set; } = 10;
+
+    /// <summary>
     /// Gets or sets how long the processor waits before it looks again for a due message that another
     /// instance holds.
     /// </summary>

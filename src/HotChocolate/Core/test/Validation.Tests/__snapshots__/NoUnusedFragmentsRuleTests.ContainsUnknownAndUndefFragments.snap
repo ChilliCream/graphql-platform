@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "The specified fragment \u0060bar\u0060 does not exist.",
+  "message": "The specified fragment \u0027bar\u0027 does not exist.",
   "locations": [
     {
       "line": 3,
@@ -19,7 +19,7 @@
 
 ---------------
 {
-  "message": "The specified fragment \u0060foo\u0060 is not used within the current document.",
+  "message": "The specified fragment \u0027foo\u0027 is not used within the current document.",
   "locations": [
     {
       "line": 6,

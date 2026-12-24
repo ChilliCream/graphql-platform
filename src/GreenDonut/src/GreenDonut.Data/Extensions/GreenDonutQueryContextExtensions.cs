@@ -1,4 +1,3 @@
-// ReSharper disable once CheckNamespace
 using System.Linq.Expressions;
 using GreenDonut.Data.Internal;
 

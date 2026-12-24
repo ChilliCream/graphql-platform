@@ -1,6 +1,6 @@
 namespace StrawberryShake.Extensions;
 
-public class OperationResultExtensionTests
+public sealed class OperationResultExtensionTests
 {
     [Fact]
     public void EnsureNoErrors_WithNoErrors()
@@ -26,9 +26,8 @@ public class OperationResultExtensionTests
         void Throws() => successResult.EnsureNoErrors();
 
         // assert
-        Assert.Collection(
-            Assert.Throws<GraphQLClientException>(Throws).Errors,
-            item => Assert.Same(clientError, item));
+        var error = Assert.Single(Assert.Throws<GraphQLClientException>(Throws).Errors);
+        Assert.Same(clientError, error);
     }
 
     [Fact]

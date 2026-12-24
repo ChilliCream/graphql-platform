@@ -1,6 +1,6 @@
 namespace HotChocolate.Features;
 
-public class PooledFeatureCollectionTests
+public sealed class PooledFeatureCollectionTests
 {
     [Fact]
     public void GetEnumerator_Should_MaskDefaults_When_FeatureIsOverridden()

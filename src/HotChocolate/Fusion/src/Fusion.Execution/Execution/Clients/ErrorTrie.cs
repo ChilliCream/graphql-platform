@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace HotChocolate.Fusion.Execution.Clients;
 
 /// <summary>
@@ -36,6 +38,13 @@ namespace HotChocolate.Fusion.Execution.Clients;
 /// </remarks>
 public sealed class ErrorTrie : Dictionary<object, ErrorTrie>
 {
+    private int _firstErrorIndex;
+
+    /// <summary>
+    /// Gets the source position of the error at this path when one is present.
+    /// </summary>
+    internal int ErrorIndex { get; private set; }
+
     /// <summary>
     /// Gets or sets the error associated with this node in the trie.
     /// </summary>
@@ -49,6 +58,93 @@ public sealed class ErrorTrie : Dictionary<object, ErrorTrie>
     /// leading to the actual error location.
     /// </remarks>
     public IError? Error { get; set; }
+
+    /// <summary>
+    /// Adds field errors in source order, keeping the first error at each nonempty path.
+    /// </summary>
+    internal void AddError(IError error, int errorIndex)
+    {
+        var path = error.Path!;
+        if (path.IsRoot)
+        {
+            return;
+        }
+
+        if (Count == 0)
+        {
+            _firstErrorIndex = errorIndex;
+        }
+
+        var rented = ArrayPool<object>.Shared.Rent(path.Length);
+        var segments = rented.AsSpan(0, path.Length);
+
+        try
+        {
+            path.CopyTo(segments);
+            var node = this;
+
+            foreach (var segment in segments)
+            {
+                if (!node.TryGetValue(segment, out var child))
+                {
+                    child = new ErrorTrie { _firstErrorIndex = errorIndex };
+                    node.Add(segment, child);
+                }
+
+                node = child;
+            }
+
+            if (node.Error is null)
+            {
+                node.Error = error;
+                node.ErrorIndex = errorIndex;
+            }
+        }
+        finally
+        {
+            segments.Clear();
+            ArrayPool<object>.Shared.Return(rented);
+        }
+    }
+
+    /// <summary>
+    /// Gets the error at this path or the first reported error below it.
+    /// </summary>
+    internal IError? FindFieldError() => Error ?? FindFirstReportedError();
+
+    /// <summary>
+    /// Gets the first error the source reported at or below this path.
+    /// </summary>
+    internal IError? FindFirstReportedError()
+    {
+        if (Count == 0)
+        {
+            return Error;
+        }
+
+        var node = this;
+        while (node.Error is null || node.ErrorIndex != _firstErrorIndex)
+        {
+            ErrorTrie? first = null;
+            foreach (var child in node)
+            {
+                if (child.Value._firstErrorIndex == _firstErrorIndex)
+                {
+                    first = child.Value;
+                    break;
+                }
+            }
+
+            if (first is null)
+            {
+                return FindFirstError();
+            }
+
+            node = first;
+        }
+
+        return node.Error;
+    }
 
     /// <summary>
     /// Finds and returns the first error encountered in the trie using depth-first traversal.

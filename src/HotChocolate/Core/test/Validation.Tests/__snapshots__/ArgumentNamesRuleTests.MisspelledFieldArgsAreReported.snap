@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "The argument \u0060DogCommand\u0060 does not exist.",
+  "message": "The argument \u0027DogCommand\u0027 does not exist.",
   "locations": [
     {
       "line": 7,
@@ -21,7 +21,7 @@
 
 ---------------
 {
-  "message": "The argument \u0060dogCommand\u0060 is required.",
+  "message": "The argument \u0027dogCommand\u0027 is required.",
   "locations": [
     {
       "line": 7,

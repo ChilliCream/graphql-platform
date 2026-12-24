@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class Issue5528ReproTests
+public sealed class Issue5528ReproTests
 {
     [Fact]
     public async Task List_Of_Union_With_Fluent_Api_And_Projection_Does_Not_Throw()

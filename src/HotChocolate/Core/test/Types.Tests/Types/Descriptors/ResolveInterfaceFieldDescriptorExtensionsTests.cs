@@ -3,7 +3,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class ResolveInterfaceFieldDescriptorExtensionsTests
+public sealed class ResolveInterfaceFieldDescriptorExtensionsTests
 {
     [Fact]
     public void Resolver_IResolverContextObject_DescNull_ArgExc()
@@ -43,7 +43,7 @@ public class ResolveInterfaceFieldDescriptorExtensionsTests
     {
         // arrange
         FieldResolverDelegate resolver = null!;
-        var resolverFunc = new Func<IResolverContext, object>(c => "foo");
+        var resolverFunc = new Func<IResolverContext, object>(_ => "foo");
         var descriptor = new Mock<IInterfaceFieldDescriptor>();
         descriptor.Setup(t => t.Resolve(It.IsAny<FieldResolverDelegate>()))
             .Returns(

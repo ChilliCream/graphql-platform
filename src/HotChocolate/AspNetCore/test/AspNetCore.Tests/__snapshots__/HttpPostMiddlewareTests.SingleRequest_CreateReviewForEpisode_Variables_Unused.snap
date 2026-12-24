@@ -4,11 +4,11 @@
   "Data": null,
   "Errors": [
     {
-      "message": "The following variables were not used: foo.",
+      "message": "The following variables were not used: 'foo'.",
       "locations": [
         {
-          "line": 2,
-          "column": 21
+          "line": 1,
+          "column": 1
         }
       ],
       "extensions": {

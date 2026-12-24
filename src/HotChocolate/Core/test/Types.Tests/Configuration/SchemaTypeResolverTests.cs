@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Configuration;
 
-public class SchemaTypeResolverTests
+public sealed class SchemaTypeResolverTests
 {
     private readonly ITypeInspector _typeInspector = new DefaultTypeInspector();
 
@@ -26,12 +26,9 @@ public class SchemaTypeResolverTests
         // assert
         Assert.True(success);
         Assert.NotNull(schemaTypes);
-        Assert.Collection(schemaTypes,
-            type =>
-            {
-                Assert.Equal(TypeContext.Output, type.Context);
-                Assert.Equal(typeof(ObjectType<Bar>), ((ExtendedTypeReference)type).Type.Source);
-            });
+        var schemaType = Assert.Single(schemaTypes);
+        Assert.Equal(TypeContext.Output, schemaType.Context);
+        Assert.Equal(typeof(ObjectType<Bar>), ((ExtendedTypeReference)schemaType).Type.Source);
     }
 
     [InlineData(TypeContext.Output)]
@@ -49,12 +46,9 @@ public class SchemaTypeResolverTests
         // assert
         Assert.True(success);
         Assert.NotNull(schemaTypes);
-        Assert.Collection(schemaTypes,
-            type =>
-            {
-                Assert.Equal(TypeContext.Output, type.Context);
-                Assert.Equal(typeof(ObjectType<BarStruct>), ((ExtendedTypeReference)type).Type.Source);
-            });
+        var schemaType = Assert.Single(schemaTypes);
+        Assert.Equal(TypeContext.Output, schemaType.Context);
+        Assert.Equal(typeof(ObjectType<BarStruct>), ((ExtendedTypeReference)schemaType).Type.Source);
     }
 
     [InlineData(TypeContext.Output)]
@@ -91,12 +85,9 @@ public class SchemaTypeResolverTests
         // assert
         Assert.True(success);
         Assert.NotNull(schemaTypes);
-        Assert.Collection(schemaTypes,
-            type =>
-            {
-                Assert.Equal(TypeContext.Output, type.Context);
-                Assert.Equal(typeof(InterfaceType<IBar>), ((ExtendedTypeReference)type).Type.Source);
-            });
+        var schemaType = Assert.Single(schemaTypes);
+        Assert.Equal(TypeContext.Output, schemaType.Context);
+        Assert.Equal(typeof(InterfaceType<IBar>), ((ExtendedTypeReference)schemaType).Type.Source);
     }
 
     [Fact]
@@ -112,14 +103,11 @@ public class SchemaTypeResolverTests
         // assert
         Assert.True(success);
         Assert.NotNull(schemaTypes);
-        Assert.Collection(schemaTypes,
-            type =>
-            {
-                Assert.Equal(TypeContext.Input, type.Context);
-                Assert.Equal(
-                    typeof(InputObjectType<Bar>),
-                    ((ExtendedTypeReference)type).Type.Source);
-            });
+        var schemaType = Assert.Single(schemaTypes);
+        Assert.Equal(TypeContext.Input, schemaType.Context);
+        Assert.Equal(
+            typeof(InputObjectType<Bar>),
+            ((ExtendedTypeReference)schemaType).Type.Source);
     }
 
     [InlineData(TypeContext.Output)]
@@ -138,13 +126,9 @@ public class SchemaTypeResolverTests
         // assert
         Assert.True(success);
         Assert.NotNull(schemaTypes);
-        Assert.Collection(
-            schemaTypes,
-            type =>
-            {
-                Assert.Equal(TypeContext.None, type.Context);
-                Assert.Equal(typeof(EnumType<Foo>), ((ExtendedTypeReference)type).Type.Source);
-            });
+        var schemaType = Assert.Single(schemaTypes);
+        Assert.Equal(TypeContext.None, schemaType.Context);
+        Assert.Equal(typeof(EnumType<Foo>), ((ExtendedTypeReference)schemaType).Type.Source);
     }
 
     public class Bar(string baz)

@@ -137,7 +137,7 @@ internal sealed class DeferOperationRewriter
         Dictionary<FieldLocation, DeliveryGroupSetKey> effectiveSetByLocation)
     {
         // Bucket occurrences by effective delivery group set. The key is sorted
-        // by DeliveryGroup Id so the order is stable.
+        // by DeliveryGroup ID so the order is stable.
         var buckets = new Dictionary<DeliveryGroupSetKey, IncrementalPlanBucket>();
 
         foreach (var occurrence in occurrences)
@@ -166,7 +166,7 @@ internal sealed class DeferOperationRewriter
         // Synthesize one OperationDefinitionNode per bucket. The output is a
         // query operation rooted at Query, with the wrapping path fields
         // looked up in the original AST so arguments, aliases and directives
-        // are preserved. Buckets are ordered by DeliveryGroup Id for stable
+        // are preserved. Buckets are ordered by DeliveryGroup ID for stable
         // output.
         var ordered = buckets.Values.ToList();
         ordered.Sort(static (a, b) => a.Key.CompareTo(b.Key));

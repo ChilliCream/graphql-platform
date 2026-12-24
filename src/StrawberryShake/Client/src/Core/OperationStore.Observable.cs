@@ -18,7 +18,7 @@ public sealed partial class OperationStore
         {
             while (!ct.IsCancellationRequested || !_updates.Reader.Completion.IsCompleted)
             {
-                var update = await _updates.Reader.ReadAsync(ct);
+                var update = await _updates.Reader.ReadAsync(ct).ConfigureAwait(false);
                 _operationStoreObservable.Next(update);
             }
         }
@@ -46,11 +46,7 @@ public sealed partial class OperationStore
         : IObservable<OperationUpdate>
         , IDisposable
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private ImmutableList<OperationStoreSession> _sessions = [];
 
         public void Next(OperationUpdate operationUpdate)

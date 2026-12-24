@@ -7,6 +7,8 @@ internal interface ITypeRegistrar
 {
     ISet<string> Scalars { get; }
 
+    IReadOnlySet<string> TypeDefinitionNames { get; }
+
     void Register(
         TypeSystemObject obj,
         string? scope,

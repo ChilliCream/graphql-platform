@@ -1,10 +1,9 @@
-﻿{
-  "message": "Required argument Foo.bar(baz:) cannot be deprecated.",
+{
+  "message": "Required argument 'Foo.bar(baz:)' cannot be deprecated.",
   "type": "Foo",
   "extensions": {
     "argument": "baz",
     "field": "bar",
-    "rfc": "https://github.com/graphql/graphql-spec/pull/805",
     "specifiedBy": "https://spec.graphql.org/September2025/#sec-Objects.Type-Validation"
   }
 }

@@ -34,7 +34,7 @@ public sealed partial class CompositeResultDocument
     }
 
     /// <summary>
-    /// The first row of an object that a selection set describes, the id of that selection set
+    /// The first row of an object that a selection set describes, the ID of that selection set
     /// and whether the object is invalidated.
     /// </summary>
     internal readonly struct SelectionSetObject(Cursor startCursor, int selectionSetId, bool isInvalidated)

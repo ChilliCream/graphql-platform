@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 
-# Prepare the downstream repositories for the first release of a new minor or major version:
-# create the release/vX.Y branch where it is missing and make it the default branch where it
-# is the newest one. Uses the gh CLI with your login.
+# Prepare graphql-platform and the downstream repositories for the first release of a new minor
+# or major version. In graphql-platform, create the release/vX.Y branch from main for the stable
+# X.Y.0 release, and keep main as the default branch. A later patch fails there when its branch
+# is missing. In the downstream repositories, create the branch where it is missing and make it
+# the default branch where it is the newest one. Uses the gh CLI with your login.
 
 set -euo pipefail
 
@@ -12,6 +14,17 @@ if (( $# != 1 )); then
 fi
 
 version="$1"
+number='(0|[1-9][0-9]*)'
+if [[ ! "$version" =~ ^$number\.$number(\.$number(-[0-9A-Za-z.-]+)?)?$ ]]; then
+    echo "Invalid version: '$version'. Expected X.Y, X.Y.Z, or X.Y.Z-<suffix>." >&2
+    exit 2
+fi
+
+# X.Y stands for the stable release X.Y.0.
+if [[ "$version" != *.*.* ]]; then
+    version="$version.0"
+fi
+
 IFS=. read -r major minor _ <<< "$version"
 lane="release/v$major.$minor"
 lane_key=$(( major * 1000 + minor ))
@@ -36,10 +49,32 @@ repos=(
     nitro-schema-validate
 )
 
-# nitro-azure-pipelines-tasks is released for stable versions only.
+# graphql-platform gets its branch, and nitro-azure-pipelines-tasks is released, for stable
+# versions only.
 if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    repos+=(nitro-azure-pipelines-tasks)
+    repos+=(graphql-platform nitro-azure-pipelines-tasks)
 fi
+
+prepare_platform() {
+    local repo="ChilliCream/graphql-platform"
+    local existing_ref main_sha
+    existing_ref=$(gh api "repos/$repo/git/matching-refs/heads/$lane" \
+        --jq ".[] | select(.ref == \"refs/heads/$lane\") | .ref")
+
+    if [[ -n "$existing_ref" ]]; then
+        return
+    fi
+
+    if [[ "$version" != "$major.$minor.0" ]]; then
+        echo "$repo: $lane is missing, and only $major.$minor.0 creates it from main. Create it" \
+            "from the existing $major.$minor branch, or from the latest $major.$minor release." >&2
+        return 1
+    fi
+
+    main_sha=$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)
+    echo "$repo: creating $lane from main at $main_sha"
+    gh api "repos/$repo/git/refs" --silent -f ref="refs/heads/$lane" -f sha="$main_sha"
+}
 
 prepare_repo() {
     local repo="ChilliCream/$1"
@@ -84,15 +119,19 @@ prepare_repo() {
 }
 
 # Each repository is independent, so prepare them all at once and report every failure at the end.
-pids=()
+process_ids=()
 for name in "${repos[@]}"; do
-    prepare_repo "$name" &
-    pids+=("$!")
+    if [[ "$name" == "graphql-platform" ]]; then
+        prepare_platform &
+    else
+        prepare_repo "$name" &
+    fi
+    process_ids+=("$!")
 done
 
 failed=()
-for i in "${!pids[@]}"; do
-    if ! wait "${pids[$i]}"; then
+for i in "${!process_ids[@]}"; do
+    if ! wait "${process_ids[$i]}"; then
         failed+=("${repos[$i]}")
     fi
 done

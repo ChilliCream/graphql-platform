@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation;
 
-public class Issue6203ReproTests
+public sealed class Issue6203ReproTests
 {
     [Fact]
     public async Task Required_External_Field_Is_Populated_On_Entity_Extension()

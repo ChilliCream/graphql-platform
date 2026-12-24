@@ -40,10 +40,14 @@ internal sealed class NitroCompositionSettingsClient(GraphQLHttpClient client)
                 NitroRequestHeaders.Apply(requestMessage, connection.Credential)
         };
 
-        using var response = await client.SendAsync(request, cancellationToken);
+        using var response = await client
+            .SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
-        using var result = await response.ReadAsResultAsync(cancellationToken);
+        using var result = await response
+            .ReadAsResultAsync(cancellationToken)
+            .ConfigureAwait(false);
         if (result.Errors.ValueKind is JsonValueKind.Array
             && result.Errors.GetArrayLength() > 0)
         {
@@ -61,7 +65,7 @@ internal sealed class NitroCompositionSettingsClient(GraphQLHttpClient client)
         if (node.ValueKind is JsonValueKind.Null)
         {
             throw new InvalidOperationException(
-                $"Nitro knows no api with the id '{apiId}'. Check the api id that is passed to "
+                $"Nitro knows no API with the ID '{apiId}'. Check the API ID that is passed to "
                 + "WithNitroApiId.");
         }
 
@@ -70,7 +74,7 @@ internal sealed class NitroCompositionSettingsClient(GraphQLHttpClient client)
             || stageElement.ValueKind is JsonValueKind.Null)
         {
             throw new InvalidOperationException(
-                $"The api with the id '{apiId}' has no stage named '{stage}' in Nitro.");
+                $"The API with the ID '{apiId}' has no stage named '{stage}' in Nitro.");
         }
 
         if (stageElement.ValueKind is not JsonValueKind.Object
