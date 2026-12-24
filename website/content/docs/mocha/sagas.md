@@ -8,6 +8,8 @@ The saga pattern was introduced by Garcia-Molina & Salem in 1987 as a way to man
 
 A saga loads or creates state when a message arrives, applies the configured transition, persists the result, and then dispatches any side-effects (publish, send, or the response). The side-effects leave after the saga state is committed, so a reply cannot arrive before the state that handles it exists. When the saga reaches a final state, its persisted state is deleted and an optional response is sent back to the originator.
 
+A saga needs a queue transport and cannot consume a [Kafka stream](./transports/kafka.md).
+
 # When to use sagas vs. handlers
 
 | Scenario                                     | Use a handler | Use a saga |
