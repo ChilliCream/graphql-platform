@@ -65,7 +65,7 @@ public sealed class CompositionHelperTests
         Assert.Single(log).ToString().MatchInlineSnapshot(
             """
             {
-              "message": "'SomeService' conflicts with the existing source schema name 'some-service'. Either rename 'SomeService' to 'some-service' if they are the same, or rename 'SomeService' to something else if they are different.",
+              "message": "'SomeService' conflicts with the existing source schema name 'some-service'.",
               "resolution": "Rename 'SomeService' to 'some-service' if both names refer to the same source schema, or give 'SomeService' a different name.",
               "code": "CONFLICTING_SOURCE_SCHEMA_NAME",
               "severity": "Error",

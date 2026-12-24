@@ -76,6 +76,12 @@
   <data name="AuthenticatedMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @authenticated directive requires the client to be authenticated.</value>
   </data>
+  <data name="CompositionHelper_ConflictingSourceSchemaName" xml:space="preserve">
+    <value>'{0}' conflicts with the existing source schema name '{1}'.</value>
+  </data>
+  <data name="CompositionHelper_ConflictingSourceSchemaName_Resolution" xml:space="preserve">
+    <value>Rename '{0}' to '{1}' if both names refer to the same source schema, or give '{0}' a different name.</value>
+  </data>
   <data name="CompositionLogExtensions_EntryMessageWithSchemaName" xml:space="preserve">
     <value>{0} (Schema: '{1}')</value>
   </data>
