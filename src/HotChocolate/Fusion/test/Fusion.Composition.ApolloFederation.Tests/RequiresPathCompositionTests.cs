@@ -181,7 +181,7 @@ public sealed class RequiresPathCompositionTests
     }
 
     [Fact]
-    public void Compose_Should_Succeed_When_ImplementingTypeDeclaresInterfaceFieldOnPathExternal()
+    public void Compose_Should_FailWithRequireInvalidFields_When_RequiresReachesExternalFieldOfImplementingTypeThroughInterfaceField()
     {
         // arrange
         const string a =
@@ -236,8 +236,20 @@ public sealed class RequiresPathCompositionTests
         var (result, log) = Compose(a, b);
 
         // assert
-        Assert.True(result.IsSuccess);
-        Assert.Empty(log);
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "REQUIRE_INVALID_FIELDS: The @require directive on argument "
+                + "'Item.ownerLabel(media:)' in schema 'A' specifies an invalid field "
+                + "selection against the composed schema."
+            ],
+            FormatLog(log));
+        Assert.Equal(
+            [
+                "The required path 'Item.media.owner.name' selects only fields that "
+                + "the requiring source schema 'A' serves."
+            ],
+            GetRequireErrors(log));
     }
 
     [Fact]
