@@ -191,6 +191,30 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
         Assert.False(fixture.State.IsProcessing());
     }
 
+    [Fact]
+    public async Task CompleteNode_Should_ScheduleDependentAndKeepSkippedDefinition_When_NodeHadNothingToFetch()
+    {
+        // arrange
+        var (source, dependent) = CreateChain(TestOutcome.NothingToFetch);
+        var skippedDefinition = new TestExecutionNode(2, TestOutcome.Success);
+        source.SkippedDefinition = skippedDefinition;
+        await using var fixture = await ExecutionTestFixture.CreateAsync(false, source, dependent);
+        fixture.State.FillBacklog(fixture.Plan);
+        var sourceResult = await ExecuteNodeAsync(fixture, source, CancellationToken.None);
+
+        // act
+        fixture.State.CompleteNode(fixture.Plan, source, sourceResult);
+        var scheduled = fixture.State.EnqueueNextNodes(fixture.Context, CancellationToken.None);
+        fixture.State.CompleteNode(fixture.Plan, dependent, await WaitForCompletedResultAsync(fixture.State));
+
+        // assert
+        Assert.True(fixture.State.IsNodeSkipped(skippedDefinition.Id));
+        Assert.False(fixture.State.IsNodeSkipped(source.Id));
+        Assert.True(scheduled);
+        Assert.Equal(1, dependent.ExecutionCount);
+        Assert.False(fixture.State.IsProcessing());
+    }
+
     [Theory]
     [InlineData(TestOutcome.Failed, true)]
     [InlineData(TestOutcome.Failed, false)]
