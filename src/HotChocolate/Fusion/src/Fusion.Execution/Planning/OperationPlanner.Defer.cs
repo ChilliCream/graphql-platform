@@ -1360,6 +1360,8 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
+            injectionSelections = ExpandDivergentRequirementFields(injectionSelections, targetType);
+
             var stepIndex = SelectionSetIndexer.Create(parentStep.Definition).ToBuilder();
             var targetId = stepIndex.GetId(
                 LocateSelectionSetAtPath(
@@ -1396,11 +1398,7 @@ public sealed partial class OperationPlanner
                 return false;
             }
 
-            updatedParentStep = updatedParentStep with
-            {
-                Dependents = dependentsBeforeInline,
-                SelectionSets = SelectionSetIndexer.CreateIdSet(updatedParentStep.Definition.SelectionSet, stepIndex)
-            };
+            updatedParentStep = updatedParentStep with { Dependents = dependentsBeforeInline };
 
             scopeState.Steps = scopeState.Steps.SetItem(i, updatedParentStep);
 

@@ -1,0 +1,131 @@
+title: Require_Should_NotCallRequiringSchema_When_SelectionIsSkipped
+request:
+  document: |
+    {
+      items {
+        id
+        ownerLabel @skip(if: true)
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1"
+          },
+          {
+            "id": "i2"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        mediaById(id: String!): Media @lookup @internal
+      }
+
+      type Media @key(fields: "id") {
+        owner: Owner
+        id: String! @shareable
+      }
+
+      type Owner {
+        name: String
+      }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Item {
+        id: String! @shareable
+        media: Media
+      }
+
+      type Media {
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_3c337067_1 {
+              items {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1"
+                    },
+                    {
+                      "id": "i2"
+                    }
+                  ]
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        ownerLabel(name: String @require(field: "media.owner.name")): String
+        id: String! @shareable
+      }
+operationPlan:
+  id: 0048b76bf5ebdf3d792308dccb7dba3c261bdb04130b1893d1a56a6a375d2727
+  operation:
+    - document: |
+        {
+          items {
+            id
+          }
+        }
+      kind: Query
+      id: f420eccf1971cfad7aa2642ed678050d
+      hash: 3c337067b186b699c8c82b5e9d1ed930
+      shortHash: 3c337067
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_3c337067_1
+        kind: Query
+        document: |
+          query Op_3c337067_1 {
+            items {
+              id
+            }
+          }
+        hash: 8f537982f39ee783560a7a5209c21e970baa391f7ae9af6ee412f97f10a81a47
+        shortHash: 8f537982
+        xxHash: 13584995077704087053
+      resultSelectionSet: >-
+        { items }
