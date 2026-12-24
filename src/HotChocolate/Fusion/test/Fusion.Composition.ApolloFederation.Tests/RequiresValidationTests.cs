@@ -278,6 +278,25 @@ public sealed class RequiresValidationTests
     }
 
     [Fact]
+    public void Compose_Should_ReportRequiresInvalid_When_RequiresSelectsSameFieldWithDifferentSelections()
+    {
+        // arrange
+        var log = new CompositionLog();
+
+        // act
+        var result = Compose(log, "\"author { name } author { id }\"");
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(RequiresInvalid, entry.Code);
+        Assert.Equal(
+            "The '@requires' directive on 'Product.shippingEstimate' in schema 'A' selects the field "
+            + "'author' more than once with different paths or selections, which is not supported.",
+            entry.Message);
+    }
+
+    [Fact]
     public void Compose_Should_ReportRequiresInvalid_When_RequiresSelectsSameFieldNameUnderTwoTypeConditions()
     {
         // arrange

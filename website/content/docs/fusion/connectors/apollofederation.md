@@ -492,6 +492,7 @@ Composition rejects unsupported Apollo Federation constructs with a specific err
 - Composition reports `FEDERATION_REQUIRES_INVALID` for a `@requires` selection that:
   - contains `__typename`, as in `author { __typename }`.
   - selects the same field name more than once with different paths, as in `author { address { city } office { city } }`.
+  - selects the same field more than once with different selections, as in `author { name } author { id }`.
   - selects the same field name under two type conditions, as in `author { place { ... on WorkAddress { id } ... on HomeAddress { id } } }`.
   - selects fields on a union type, as in `media { ... on Book { title } }`.
   - uses a union type as a type condition, as in `author { favoriteBook { ... on Media { ... on Book { title } } } }`.
