@@ -2125,25 +2125,244 @@ public sealed class ConnectSchemaTranslatorTests
             error.Message);
     }
 
-    [Fact]
-    public void Translate_Should_Compose_When_FieldsAreDeclaredOnMutationAsAdvised()
+    [Theory]
+    [InlineData(
+        """
+        type Mutation {
+          user(id: ID!): UserMutations @connect(selection: "$({})")
+        }
+        type UserMutations {
+          touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
+        }
+        """,
+        "Mutation.user")]
+    [InlineData(
+        """
+        type Mutation {
+          users: [UserMutations] @connect(selection: "$([])")
+        }
+        type UserMutations {
+          touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
+        }
+        """,
+        "Mutation.users")]
+    public void Translate_Should_Compose_When_FieldsAreDeclaredOnMutationAsAdvised(
+        string mutation,
+        string coordinate)
     {
         // arrange
-        const string schema =
+        const string query =
             """
             type Query {
               ping: Int @connect(http: { GET: "https://example.com/ping" }, selection: "$")
             }
+            """;
+        const string advised =
+            """
             type Mutation {
               touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
             }
             """;
 
         // act
-        var sdl = Compose(Links + schema);
+        var rejected = Assert.Single(ComposeErrors(Links + query + mutation));
+        var output = ComposeCompact(Links + query + advised);
 
         // assert
-        Assert.Contains("touch", sdl);
+        Assert.Equal(
+            $"The Apollo connector on '{coordinate}' in schema 'users' omits 'http', but a root "
+            + "mutation field must be resolved by a call. Declare its fields directly on 'Mutation'.",
+            rejected.Message);
+        output.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+              mutation: Mutation
+            }
+
+            type Query @fusion__type(schema: USERS_QUERY_PING_0) {
+              ping: Int
+                @fusion__field(schema: USERS_QUERY_PING_0)
+                @fusion__http(
+                  schema: USERS_QUERY_PING_0
+                  method: "GET"
+                  route: "https://example.com/ping{$(\"\")->fusion__apollo_template()}"
+                  selection: "$(true)->fusion__apollo_root()"
+                )
+            }
+
+            type Mutation @fusion__type(schema: USERS_MUTATION_TOUCH_0) {
+              touch: Int
+                @fusion__field(schema: USERS_MUTATION_TOUCH_0)
+                @fusion__http(
+                  schema: USERS_MUTATION_TOUCH_0
+                  method: "POST"
+                  route: "https://example.com/touch{$(\"\")->fusion__apollo_template()}"
+                  selection: "$(true)->fusion__apollo_root()"
+                )
+            }
+            """);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_When_NestedGroupingFieldsAreDeclaredOnMutationAsAdvised()
+    {
+        // arrange
+        const string query =
+            """
+            type Query {
+              ping: Int @connect(http: { GET: "https://example.com/ping" }, selection: "$")
+            }
+            """;
+        const string nested =
+            """
+            type Mutation {
+              user: UserMutations @connect(selection: "$({})")
+            }
+            type UserMutations {
+              orders: OrderMutations @connect(selection: "$({})")
+            }
+            type OrderMutations {
+              touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
+            }
+            """;
+        const string firstStep =
+            """
+            type Mutation {
+              orders: OrderMutations @connect(selection: "$({})")
+            }
+            type OrderMutations {
+              touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
+            }
+            """;
+        const string secondStep =
+            """
+            type Mutation {
+              touch: Int @connect(http: { POST: "https://example.com/touch" }, selection: "$")
+            }
+            """;
+
+        // act
+        var first = Assert.Single(ComposeErrors(Links + query + nested));
+        var second = Assert.Single(ComposeErrors(Links + query + firstStep));
+        var output = ComposeCompact(Links + query + secondStep);
+
+        // assert
+        Assert.Equal(
+            "The Apollo connector on 'Mutation.user' in schema 'users' omits 'http', but a root "
+            + "mutation field must be resolved by a call. Declare its fields directly on 'Mutation'.",
+            first.Message);
+        Assert.Equal(
+            "The Apollo connector on 'Mutation.orders' in schema 'users' omits 'http', but a root "
+            + "mutation field must be resolved by a call. Declare its fields directly on 'Mutation'.",
+            second.Message);
+        output.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+              mutation: Mutation
+            }
+
+            type Query @fusion__type(schema: USERS_QUERY_PING_0) {
+              ping: Int
+                @fusion__field(schema: USERS_QUERY_PING_0)
+                @fusion__http(
+                  schema: USERS_QUERY_PING_0
+                  method: "GET"
+                  route: "https://example.com/ping{$(\"\")->fusion__apollo_template()}"
+                  selection: "$(true)->fusion__apollo_root()"
+                )
+            }
+
+            type Mutation @fusion__type(schema: USERS_MUTATION_TOUCH_0) {
+              touch: Int
+                @fusion__field(schema: USERS_MUTATION_TOUCH_0)
+                @fusion__http(
+                  schema: USERS_MUTATION_TOUCH_0
+                  method: "POST"
+                  route: "https://example.com/touch{$(\"\")->fusion__apollo_template()}"
+                  selection: "$(true)->fusion__apollo_root()"
+                )
+            }
+            """);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_When_FieldsWithoutHttpAreGivenHttpAsAdvised()
+    {
+        // arrange
+        const string query =
+            """
+            type Query {
+              ping: Int @connect(http: { GET: "https://example.com/ping" }, selection: "$")
+            }
+            """;
+        const string grouped =
+            """
+            type Mutation {
+              user: UserMutations @connect(selection: "$({})")
+            }
+            type UserMutations {
+              count: Int @connect(selection: "$(1)")
+            }
+            """;
+        const string firstStep =
+            """
+            type Mutation {
+              count: Int @connect(selection: "$(1)")
+            }
+            """;
+        const string secondStep =
+            """
+            type Mutation {
+              count: Int @connect(http: { POST: "https://example.com/count" }, selection: "$")
+            }
+            """;
+
+        // act
+        var first = Assert.Single(ComposeErrors(Links + query + grouped));
+        var second = Assert.Single(ComposeErrors(Links + query + firstStep));
+        var output = ComposeCompact(Links + query + secondStep);
+
+        // assert
+        Assert.Equal(
+            "The Apollo connector on 'Mutation.user' in schema 'users' omits 'http', but a root "
+            + "mutation field must be resolved by a call. Declare its fields directly on 'Mutation'.",
+            first.Message);
+        Assert.Equal(
+            "The Apollo connector on 'Mutation.count' in schema 'users' omits 'http', but a root "
+            + "mutation field must be resolved by a call. Add 'http' to it, or resolve the field "
+            + "with a source schema.",
+            second.Message);
+        output.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+              mutation: Mutation
+            }
+
+            type Query @fusion__type(schema: USERS_QUERY_PING_0) {
+              ping: Int
+                @fusion__field(schema: USERS_QUERY_PING_0)
+                @fusion__http(
+                  schema: USERS_QUERY_PING_0
+                  method: "GET"
+                  route: "https://example.com/ping{$(\"\")->fusion__apollo_template()}"
+                  selection: "$(true)->fusion__apollo_root()"
+                )
+            }
+
+            type Mutation @fusion__type(schema: USERS_MUTATION_COUNT_0) {
+              count: Int
+                @fusion__field(schema: USERS_MUTATION_COUNT_0)
+                @fusion__http(
+                  schema: USERS_MUTATION_COUNT_0
+                  method: "POST"
+                  route: "https://example.com/count{$(\"\")->fusion__apollo_template()}"
+                  selection: "$(true)->fusion__apollo_root()"
+                )
+            }
+            """);
     }
 
     [Fact]
@@ -2169,9 +2388,61 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal("Query.last", error.Coordinate?.ToString());
         Assert.Equal(
             "The selection of the connector on 'Query.last' in schema 'users' provides the root "
-            + "mutation field 'Mutation.ping'. A root mutation field must be resolved by its own "
-            + "connector call or by a source schema.",
+            + "mutation field 'Mutation.ping'. Remove it from the selection; a root mutation field "
+            + "must be resolved by its own connector call or by a source schema.",
             error.Message);
+    }
+
+    [Fact]
+    public void Translate_Should_Compose_When_FieldIsRemovedFromConnectSelectionAsAdvised()
+    {
+        // arrange
+        const string rejectedSchema =
+            """
+            type Query {
+              last: Mutation @connect(http: { GET: "https://example.com/last" }, selection: "ping")
+            }
+            type Mutation {
+              ping: Int @connect(http: { POST: "https://example.com/ping" }, selection: "$")
+            }
+            """;
+        const string schema =
+            """
+            type Query {
+              last: Mutation @connect(http: { GET: "https://example.com/last" }, selection: "$({})")
+            }
+            type Mutation {
+              ping: Int @connect(http: { POST: "https://example.com/ping" }, selection: "$")
+            }
+            """;
+
+        // act
+        var rejected = Assert.Single(ComposeErrors(Links + rejectedSchema));
+        var output = ComposeCompact(Links + schema);
+
+        // assert
+        Assert.Equal(
+            "The selection of the connector on 'Query.last' in schema 'users' provides the root "
+            + "mutation field 'Mutation.ping'. Remove it from the selection; a root mutation field "
+            + "must be resolved by its own connector call or by a source schema.",
+            rejected.Message);
+        output.MatchInlineSnapshot(
+            """
+            schema {
+              mutation: Mutation
+            }
+
+            type Mutation @fusion__type(schema: USERS_MUTATION_PING_0) {
+              ping: Int
+                @fusion__field(schema: USERS_MUTATION_PING_0)
+                @fusion__http(
+                  schema: USERS_MUTATION_PING_0
+                  method: "POST"
+                  route: "https://example.com/ping{$(\"\")->fusion__apollo_template()}"
+                  selection: "$(true)->fusion__apollo_root()"
+                )
+            }
+            """);
     }
 
     private static IEnumerable<string> ReadLines(string sdl, string prefix)

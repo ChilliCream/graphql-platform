@@ -470,7 +470,7 @@
     <value>The selection of the connector on '{0}' in schema '{1}' provides '{2}', which declares arguments. A connector cannot provide a field with arguments.</value>
   </data>
   <data name="LogEntryHelper_ConnectorSelectionProvidesMutationField" xml:space="preserve">
-    <value>The selection of the connector on '{0}' in schema '{1}' provides the root mutation field '{2}'. A root mutation field must be resolved by its own connector call or by a source schema.</value>
+    <value>The selection of the connector on '{0}' in schema '{1}' provides the root mutation field '{2}'. Remove it from the selection; a root mutation field must be resolved by its own connector call or by a source schema.</value>
   </data>
   <data name="LogEntryHelper_ConnectorSourceDeclaredInOtherSchema" xml:space="preserve">
     <value>The source '{0}' in schema '{1}' is also declared in schema '{2}'. Source names share one namespace in the source schema settings, so they must be unique.</value>

@@ -458,21 +458,21 @@ internal static class ConnectorSchemaValidator
     }
 
     /// <summary>
-    /// Checks whether the fields of the type that a field returns could stand on the mutation
-    /// root: the field has no arguments and every field of the type has a connector call itself.
+    /// Checks whether the element type of the result of a field, without lists and non-null, is
+    /// an object type with at least one field where every field has an '@http' or '@map'
+    /// connector. The arguments of the field do not matter.
     /// </summary>
     private static bool ReturnsTypeOfConnectors(MutableOutputFieldDefinition field)
     {
-        if (field.Arguments.Count > 0
-            || field.Type.NullableType()
-                is not MutableObjectTypeDefinition { Fields.Count: > 0 } type)
+        if (field.Type.AsTypeDefinition()
+            is not MutableObjectTypeDefinition { Fields.Count: > 0 } type)
         {
             return false;
         }
 
         foreach (var typeField in type.Fields)
         {
-            if (!typeField.Directives.ContainsName(Http))
+            if (!typeField.Directives.ContainsName(Http) && !typeField.Directives.ContainsName(Map))
             {
                 return false;
             }

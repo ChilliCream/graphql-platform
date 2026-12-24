@@ -943,7 +943,63 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal("Mutation.user", entry.Coordinate?.ToString());
         Assert.Equal(
             "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
-            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_AdviseDeclaringFields_When_MapOnMutationRootReturnsList()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                users: [UserMutations!]! @map(selection: "[]")
+            }
+
+            type UserMutations {
+                touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal(
+            "The field 'Mutation.users' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_AdviseDeclaringFields_When_ResultHasOnlyMapFields()
+    {
+        // arrange
+        const string types =
+            """
+            type Mutation {
+                user: UserMutations @map(selection: "{}")
+            }
+
+            type UserMutations {
+                count: Int @map(selection: "$(1)")
+            }
+            """;
+
+        // act
+        var (isValid, log) = ValidateCrm(types);
+
+        // assert
+        Assert.False(isValid);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
             entry.Message);
     }
 
@@ -1263,7 +1319,7 @@ public sealed class ConnectorSchemaValidatorTests
     }
 
     [Fact]
-    public void Validate_Should_NotAdviseDeclaringFields_When_ResultGroupsAnotherGroupingField()
+    public void Validate_Should_AdviseDeclaringFields_When_ResultGroupsAnotherGroupingField()
     {
         // arrange
         const string types =
@@ -1290,7 +1346,7 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
         Assert.Equal(
             "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
-            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
             entry.Message);
     }
 
@@ -1445,8 +1501,8 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal(connector, entry.Coordinate?.ToString());
         Assert.Equal(
             $"The selection of the connector on '{connector}' in schema 'crm' provides the root "
-            + $"mutation field '{providedField}'. A root mutation field must be resolved by its own "
-            + "connector call or by a source schema.",
+            + $"mutation field '{providedField}'. Remove it from the selection; a root mutation "
+            + "field must be resolved by its own connector call or by a source schema.",
             entry.Message);
     }
 

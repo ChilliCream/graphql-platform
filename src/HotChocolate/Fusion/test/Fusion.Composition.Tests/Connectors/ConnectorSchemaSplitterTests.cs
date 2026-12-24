@@ -1585,6 +1585,372 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Compose_Should_Succeed_When_FieldWithOwnCallIsRemovedFromSelection()
+    {
+        // arrange
+        const string providedBySelection =
+            """
+            extend type Query {
+                last: Mutation @http(source: "crm", route: "/last", selection: "{ ping }")
+            }
+
+            type Mutation {
+                ping: Int @http(source: "crm", method: POST, route: "/ping", selection: "value")
+            }
+            """;
+        const string removedFromSelection =
+            """
+            extend type Query {
+                last: Mutation @http(source: "crm", route: "/last", selection: "{}")
+            }
+
+            type Mutation {
+                ping: Int @http(source: "crm", method: POST, route: "/ping", selection: "value")
+            }
+            """;
+
+        // act
+        var rejected = ComposeSingleError(providedBySelection);
+        var (isSuccess, log) = ComposeCrm(removedFromSelection);
+
+        // assert
+        Assert.Equal(LogEntryCodes.ConnectorSelectionProvidesMutationField, rejected.Code);
+        Assert.Equal("Query.last", rejected.Coordinate?.ToString());
+        Assert.Equal(
+            "The selection of the connector on 'Query.last' in schema 'crm' provides the root "
+            + "mutation field 'Mutation.ping'. Remove it from the selection; a root mutation "
+            + "field must be resolved by its own connector call or by a source schema.",
+            rejected.Message);
+        Assert.True(isSuccess);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_FieldWithoutCallIsRemovedFromSelectionAndGetsCall()
+    {
+        // arrange
+        const string providedBySelection =
+            """
+            extend type Query {
+                last: Mutation @http(source: "crm", route: "/last", selection: "{ ping }")
+            }
+
+            type Mutation {
+                ping: Int
+            }
+            """;
+        const string removedFromSelection =
+            """
+            extend type Query {
+                last: Mutation @http(source: "crm", route: "/last", selection: "{}")
+            }
+
+            type Mutation {
+                ping: Int
+            }
+            """;
+        const string withConnector =
+            """
+            extend type Query {
+                last: Mutation @http(source: "crm", route: "/last", selection: "{}")
+            }
+
+            type Mutation {
+                ping: Int @http(source: "crm", method: POST, route: "/ping", selection: "value")
+            }
+            """;
+
+        // act
+        var provided = ComposeSingleError(providedBySelection);
+        var notProvided = ComposeSingleError(removedFromSelection);
+        var (isSuccess, log) = ComposeCrm(withConnector);
+
+        // assert
+        Assert.Equal(LogEntryCodes.ConnectorSelectionProvidesMutationField, provided.Code);
+        Assert.Equal(LogEntryCodes.ConnectorFieldNotProvided, notProvided.Code);
+        Assert.Equal("Mutation.ping", notProvided.Coordinate?.ToString());
+        Assert.True(isSuccess);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_FieldFromSourceSchemaIsRemovedFromSelection()
+    {
+        // arrange
+        const string providedBySelection =
+            """
+            extend type Query {
+                last: Mutation @http(source: "crm", route: "/last", selection: "{ ping }")
+            }
+
+            type Mutation {
+                ping: Int
+                touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+            }
+            """;
+        const string removedFromSelection =
+            """
+            extend type Query {
+                last: Mutation @http(source: "crm", route: "/last", selection: "{}")
+            }
+
+            type Mutation {
+                ping: Int
+                touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+            }
+            """;
+        const string removedFromSchema =
+            """
+            extend type Query {
+                last: Mutation @http(source: "crm", route: "/last", selection: "{}")
+            }
+
+            type Mutation {
+                touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+            }
+            """;
+        var accounts = CreateAccountsSchemaWithRootMutationField();
+
+        // act
+        var provided = ComposeSingleError(providedBySelection, accounts);
+        var notProvided = ComposeSingleError(removedFromSelection, accounts);
+        var (isSuccess, log) = ComposeCrm(removedFromSchema, accounts);
+
+        // assert
+        Assert.Equal(LogEntryCodes.ConnectorSelectionProvidesMutationField, provided.Code);
+        Assert.Equal(LogEntryCodes.ConnectorFieldNotProvided, notProvided.Code);
+        Assert.Equal("Mutation.ping", notProvided.Coordinate?.ToString());
+        Assert.True(isSuccess);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(
+        """
+        type Mutation {
+            user(id: ID!): UserMutations @map(selection: "{}")
+        }
+
+        type UserMutations {
+            rename(id: ID!, name: String!): User
+                @http(source: "crm", method: PATCH, route: "/users/{$args.id}", selection: "{ id }")
+        }
+        """,
+        "Mutation.user",
+        "Declare its fields directly on 'Mutation'.",
+        """
+        type Mutation {
+            rename(id: ID!, name: String!): User
+                @http(source: "crm", method: PATCH, route: "/users/{$args.id}", selection: "{ id }")
+        }
+        """)]
+    [InlineData(
+        """
+        type Mutation {
+            users: [UserMutations] @map(selection: "[]")
+        }
+
+        type UserMutations {
+            touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+        }
+        """,
+        "Mutation.users",
+        "Declare its fields directly on 'Mutation'.",
+        """
+        type Mutation {
+            touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+        }
+        """)]
+    [InlineData(
+        """
+        type Mutation {
+            users(first: Int!): [UserMutations!]! @map(selection: "[]")
+        }
+
+        type UserMutations {
+            touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+        }
+        """,
+        "Mutation.users",
+        "Declare its fields directly on 'Mutation'.",
+        """
+        type Mutation {
+            touch: Int @http(source: "crm", method: POST, route: "/touch", selection: "value")
+        }
+        """)]
+    [InlineData(
+        """
+        type Mutation {
+            me: User @map(selection: "{ id name }")
+        }
+        """,
+        "Mutation.me",
+        "Resolve it with a connector call or a source schema.",
+        """
+        type Mutation {
+            me: User @http(source: "crm", method: POST, route: "/me", selection: "{ id name }")
+        }
+        """)]
+    [InlineData(
+        """
+        type Mutation {
+            count: Int @map(selection: "$(1)")
+        }
+        """,
+        "Mutation.count",
+        "Resolve it with a connector call or a source schema.",
+        """
+        type Mutation {
+            count: Int @http(source: "crm", method: POST, route: "/count", selection: "value")
+        }
+        """)]
+    [InlineData(
+        """
+        type Mutation {
+            user: UserMutations @map(selection: "{ id: $(1) }")
+        }
+
+        type UserMutations {
+            id: ID!
+            touch(id: ID! @require(field: "id")): Int
+                @http(source: "crm", method: POST, route: "/users/{$args.id}/touch", selection: "value")
+        }
+        """,
+        "Mutation.user",
+        "Resolve it with a connector call or a source schema.",
+        """
+        type Mutation {
+            user: UserMutations @http(source: "crm", method: POST, route: "/user", selection: "{ id }")
+        }
+
+        type UserMutations {
+            id: ID!
+            touch(id: ID! @require(field: "id")): Int
+                @http(source: "crm", method: POST, route: "/users/{$args.id}/touch", selection: "value")
+        }
+        """)]
+    public void Compose_Should_SucceedAfterAdvice_When_MapOnMutationRootIsRejected(
+        string types,
+        string coordinate,
+        string advice,
+        string advised)
+    {
+        // arrange
+
+        // act
+        var rejected = ComposeSingleError(types);
+        var (isSuccess, log) = ComposeCrm(advised);
+
+        // assert
+        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, rejected.Code);
+        Assert.Equal(coordinate, rejected.Coordinate?.ToString());
+        Assert.Equal(
+            $"The field '{coordinate}' in schema 'crm' uses '@map', but a root mutation field must "
+            + $"be resolved by a call. {advice}",
+            rejected.Message);
+        Assert.True(isSuccess);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Compose_Should_SucceedAfterAdvice_When_MapOnMutationRootReturnsNestedGroupingType()
+    {
+        // arrange
+        const string nested =
+            """
+            type Mutation {
+                user: UserMutations @map(selection: "{}")
+            }
+
+            type UserMutations {
+                orders: OrderMutations @map(selection: "{}")
+            }
+
+            type OrderMutations {
+                touch: Int @http(source: "crm", method: POST, route: "/orders/touch", selection: "value")
+            }
+            """;
+        const string firstStep =
+            """
+            type Mutation {
+                orders: OrderMutations @map(selection: "{}")
+            }
+
+            type OrderMutations {
+                touch: Int @http(source: "crm", method: POST, route: "/orders/touch", selection: "value")
+            }
+            """;
+        const string secondStep =
+            """
+            type Mutation {
+                touch: Int @http(source: "crm", method: POST, route: "/orders/touch", selection: "value")
+            }
+            """;
+
+        // act
+        var first = ComposeSingleError(nested);
+        var second = ComposeSingleError(firstStep);
+        var (isSuccess, log) = ComposeCrm(secondStep);
+
+        // assert
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
+            first.Message);
+        Assert.Equal(
+            "The field 'Mutation.orders' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
+            second.Message);
+        Assert.True(isSuccess);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Compose_Should_SucceedAfterAdvice_When_MapOnMutationRootReturnsTypeOfMapFields()
+    {
+        // arrange
+        const string grouped =
+            """
+            type Mutation {
+                user: UserMutations @map(selection: "{}")
+            }
+
+            type UserMutations {
+                count: Int @map(selection: "$(1)")
+            }
+            """;
+        const string firstStep =
+            """
+            type Mutation {
+                count: Int @map(selection: "$(1)")
+            }
+            """;
+        const string secondStep =
+            """
+            type Mutation {
+                count: Int @http(source: "crm", method: POST, route: "/count", selection: "value")
+            }
+            """;
+
+        // act
+        var first = ComposeSingleError(grouped);
+        var second = ComposeSingleError(firstStep);
+        var (isSuccess, log) = ComposeCrm(secondStep);
+
+        // assert
+        Assert.Equal(
+            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
+            first.Message);
+        Assert.Equal(
+            "The field 'Mutation.count' in schema 'crm' uses '@map', but a root mutation field must be "
+            + "resolved by a call. Resolve it with a connector call or a source schema.",
+            second.Message);
+        Assert.True(isSuccess);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
     public void Split_Should_RecordRequirement_When_RequirementBecomesKey()
     {
         // arrange
@@ -2944,6 +3310,66 @@ public sealed class ConnectorSchemaSplitterTests
             + "must specify a string value for the 'field' argument.",
             error.Message);
     }
+
+    private static LogEntry ComposeSingleError(
+        string types,
+        params SourceSchemaText[] additionalSchemas)
+    {
+        var (isSuccess, log) = ComposeCrm(types, additionalSchemas);
+
+        Assert.False(isSuccess);
+
+        return Assert.Single(log);
+    }
+
+    private static (bool IsSuccess, CompositionLog Log) ComposeCrm(
+        string types,
+        params SourceSchemaText[] additionalSchemas)
+    {
+        var crm = new SourceSchemaText(
+            "crm",
+            $$"""
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+
+            {{types}}
+            """);
+
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([crm, .. additionalSchemas]);
+
+        return (result.IsSuccess, log);
+    }
+
+    private static SourceSchemaText CreateAccountsSchemaWithRootMutationField()
+        => new(
+            "accounts",
+            // lang=graphql
+            """
+            type Query {
+                accountById(id: ID!): User @lookup
+            }
+
+            type Mutation {
+                ping: Int
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+            }
+            """);
 
     private static SourceSchemaText CreateSchemaWithoutRootType()
         => new(
