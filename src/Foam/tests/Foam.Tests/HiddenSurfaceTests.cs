@@ -51,7 +51,7 @@ public sealed class HiddenSurfaceTests
 
         // assert
         Assert.Equal(
-            [ConstructorInfo.ConstructorName, ConstructorInfo.ConstructorName, nameof(StepRuntime.Default)],
+            [.. Enumerable.Repeat(ConstructorInfo.ConstructorName, 3), nameof(StepRuntime.Default)],
             suggested);
     }
 

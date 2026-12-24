@@ -55,23 +55,7 @@ public sealed class Plan<TRoot, TResult> : IPlan<TResult>, IExecutablePlan<TResu
         StepContext context)
         => runtime.ExecuteAsync(this, (TRoot)step, context);
 
-    [StackTraceHidden]
-    bool IExecutablePlan<TResult>.TryExecutePreparedAsync(
-        IStep<TResult> step,
-        StepContext context,
-        bool admitted,
-        bool isEntry,
-        SourceLocation? location,
-        out ValueTask<Result<TResult>> result)
-        => context.Runtime.TryExecutePreparedAsync(
-            Root,
-            (TRoot)step,
-            context,
-            admitted,
-            isEntry,
-            location,
-            IsRunByStepEntry,
-            out result);
+    PlanNode IExecutablePlan<TResult>.RootNode => Root;
 
     [StackTraceHidden]
     ValueTask<Result<TResult>> IExecutablePlan<TResult>.ExecuteAdmittedAsync(IStep<TResult> step, StepContext context)

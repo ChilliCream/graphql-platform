@@ -266,7 +266,7 @@ public sealed class StepListenerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ExecuteAsync_Should_AskOnceAtEachCall_When_OnlyTheRunShowsTheStepType(bool synchronous)
+    public async Task ExecuteAsync_Should_AskOnceForBothCalls_When_OnlyTheRunShowsTheStepType(bool synchronous)
     {
         // arrange
         var listener = new Recording(step =>
@@ -282,11 +282,9 @@ public sealed class StepListenerTests
         // assert
         Assert.Equal(1, result.Value);
         var type = synchronous ? typeof(HandwrittenSyncCharge) : typeof(HandwrittenCharge);
-        var asked = listener.Asked.Where(info => info.Type == type).ToArray();
-        Assert.Equal(2, asked.Length);
-        Assert.All(asked, info => Assert.NotNull(info.Location));
-        Assert.NotEqual(asked[0].Location, asked[1].Location);
-        Assert.Equal(asked.Concat(asked), listener.Selected);
+        var asked = Assert.Single(listener.Asked, info => info.Type == type);
+        Assert.Null(asked.Location);
+        Assert.Equal(Enumerable.Repeat(asked, 4), listener.Selected);
     }
 
     [Fact]
@@ -662,7 +660,7 @@ public sealed class StepListenerTests
 
         // assert: only the compiled method of the composition is a frame of it.
         Assert.Contains(nameof(Tests.StepListeners.ObservedCheckout), unselected.StackTrace);
-        Assert.DoesNotContain(nameof(Tests.StepListeners.ObservedCheckout), selected.StackTrace);
+        Assert.Contains(nameof(Tests.StepListeners.ObservedCheckout), selected.StackTrace);
     }
 
     [Fact]
@@ -729,6 +727,40 @@ public sealed class StepListenerTests
         Assert.Empty(listener.Events);
     }
 
+    [Fact]
+    public void InvokeAsync_Should_ThrowRightAway_When_TheTokenIsCanceledBeforeTheCall()
+    {
+        // arrange
+        var listener = Recording.Of<HandwrittenCharge>();
+        var context = new StepRuntime(listener).CreateContext(cancellationToken: new(canceled: true));
+
+        // act: the exception must not come through the task.
+        Assert.Throws<OperationCanceledException>(() => { _ = context.InvokeAsync(new HandwrittenCharge(3)); });
+
+        // assert
+        Assert.Empty(listener.Asked);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_ReportAnException_When_TheStepIsCanceledAndItsTokenIsNot()
+    {
+        // arrange
+        var listener = Recording.Of<CancellationProbe<int>>();
+        var step = new CancellationProbe<int>(static _ => throw new OperationCanceledException());
+
+        // act
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await RunAsync(listener, step));
+
+        // assert
+        Assert.Equal(
+            [
+                "start CancellationProbe",
+                "threw CancellationProbe OperationCanceledException in CancellationProbe",
+                "end CancellationProbe"
+            ],
+            listener.Events);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -762,6 +794,27 @@ public sealed class StepListenerTests
         Assert.Equal(17, result.Value);
         Assert.Equal(listeners.Length, events.Count(entry => entry == "start CancellationProbe"));
         Assert.DoesNotContain(events, entry => entry.StartsWith("canceled", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_Should_RunTheAdmittedStep_When_AListenerCancelsTheToken(bool invoked)
+    {
+        // arrange
+        using var caller = new CancellationTokenSource();
+        var recording = Recording.Of<HandwrittenCharge>();
+        var runtime = new StepRuntime(recording, new CancelingListener(caller));
+        var context = runtime.CreateContext(cancellationToken: caller.Token);
+        var step = new HandwrittenCharge(3);
+
+        // act
+        var result = invoked ? await context.InvokeAsync(step) : await runtime.ExecuteAsync(step, context);
+
+        // assert
+        Assert.True(caller.IsCancellationRequested);
+        Assert.Equal(3, result.Value);
+        Assert.Equal(["start HandwrittenCharge", "end HandwrittenCharge"], recording.Events);
     }
 
     [Theory]
@@ -1155,6 +1208,17 @@ internal sealed class Recording(Func<StepInfo, bool> select, ConcurrentQueue<str
             activity.Dispose();
             owner.Add("end " + step.Name);
         }
+    }
+}
+
+internal sealed class CancelingListener(CancellationTokenSource caller) : StepListener
+{
+    public override bool CanHandle(StepInfo step) => true;
+
+    public override IDisposable Execute(StepInfo step)
+    {
+        caller.Cancel();
+        return EmptyScope;
     }
 }
 

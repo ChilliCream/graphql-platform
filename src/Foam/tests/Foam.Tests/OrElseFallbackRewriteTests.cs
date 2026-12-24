@@ -1,4 +1,3 @@
-using Foam.Testing;
 using static Foam.Flow;
 
 namespace Foam.Tests;
@@ -6,12 +5,12 @@ namespace Foam.Tests;
 public sealed class OrElseFallbackRewriteTests
 {
     [Fact]
-    public async Task FailStep_Should_ReturnTheInjectedFailure_When_TheSourceCancelsBeforeRecovery()
+    public async Task Rewrite_Should_ReturnTheInjectedFailure_When_TheSourceCancelsBeforeRecovery()
     {
         // arrange
         using var cancellation = new CancellationTokenSource();
         var injected = new RewriteFailure();
-        var plan = CreateFallbackPlan().FailStep(StepSelector.OfType<Fallback>(), injected);
+        var plan = CreateFallbackPlan().Rewrite(new FailFallback(injected));
         var context = StepRuntime.Default.CreateContext(cancellationToken: cancellation.Token);
 
         // act
@@ -33,6 +32,14 @@ public sealed class OrElseFallbackRewriteTests
                 declaredErrors: [typeof(RewriteFailure)]);
         var error = PlanNode.Parameter<Failure>("error");
         return new(PlanNode.OrElse(source, PlanNode.Lambda(error, fallback)));
+    }
+
+    private sealed class FailFallback(RewriteFailure failure) : PlanVisitor
+    {
+        protected override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
+            => node is CallNode<CancelAndFail, Fallback, int>
+                ? PlanNode.Fail<CancelAndFail, int>((ref _, _) => Error(failure))
+                : base.VisitCall(node);
     }
 
     private sealed class RewriteFailure;

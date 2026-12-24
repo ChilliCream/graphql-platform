@@ -1,9 +1,12 @@
 # Foam.Testing
 
-To run a function instead of a step in a test, you do not need this package: every generated step has a `Replace` method, see [Replace a step in a test](../../docs/testing.md) (`docs/testing.md` in the `Foam` package). The composition then still runs its generated method.
+`Foam.Testing` records which steps a test ran, prints plans and compares a generated method with its plan.
 
-Use `Foam.Testing` in test projects to rewrite or inspect a Foam plan without changing its shared definition. A rewritten composition walks its plan instead of running its generated method. Direct plan rewrites and direct plan runs are [experimental](../../docs/runtime-plans.md) (`docs/runtime-plans.md` in the `Foam` package).
-For example, if your steps live in `YourNamespace` and a `Load` call declares `Missing`, inject that error and run the rewritten plan with `StepRuntime`:
+To run a function instead of a step, you do not need this package. Every generated step has a `Replace` method, see [Replace a step in a test](../../docs/testing.md) (`docs/testing.md` in the `Foam` package).
+
+## Record the steps that ran
+
+`CallLog` is a listener. Pass it to the runtime of the test, with replacements if the test needs them. If your steps live in `YourNamespace` and `Load` declares the error `Missing`:
 
 ```csharp
 using Foam;
@@ -11,22 +14,27 @@ using Foam.Testing;
 using YourNamespace;
 using static YourNamespace.Steps;
 
-var plan = YourNamespace.Lookup.Plan.FailStep(StepSelector.OfType<Load>(), new Missing(42));
-var result = await StepRuntime.Default.RunAsync(plan, Lookup(42), default);
+var missing = YourNamespace.Load.Replace((step, _) => new(new Missing(step.Id)));
+var log = new CallLog();
+var executor = new StepExecutor(new StepRuntime([log], [missing]));
+
+var result = await executor.ExecuteAsync(Lookup(42));
 ```
 
-- `FailStep` injects a declared error. `ReplaceStep` substitutes a success value and checks its type against the call's result type when rewriting, even for potential runtime matches.
-- `StepSelector.OfType<TStep>()` matches an exact static step type at rewrite time. If a call's static type can hold the selected concrete type, but is not that exact type, the rewrite checks the created instance's exact runtime type before applying the change. For example, generated compositions call async steps through `IStep<TResult>`. `FailStep` checks the declared error only when a runtime match is reached. A nonmatching instance runs normally. A call guarded by a runtime-type selector checks cancellation again after its factory runs. If the caller cancels during construction, the guarded call is cancelled even though the unrewritten plan would run the nonmatching instance. If no instance matches, the run proceeds without applying the change to those calls. Assert the result or inspect the call log so a test does not pass without reaching its target.
-- A predicate over `CallSite` runs only at rewrite time. `CallSite.StepType` is the node's static generic type, not the constructed step's type. The rewrite throws if there is neither a static match nor a call that could match by type at runtime. After an opaque rewrite, predicates see the calls inside the guard rather than the original node: the guarded call reads a synthetic `step` parameter, and an unlinked call uses `IStep<TResult>` as its static type.
-- `RecordCalls(out var log)` records the constructed step's runtime type (the static type if the instance is null) and the constructed step instance in `log.Calls`, in input construction order. Reference inputs are not cloned. Apply selection before recording: recording adapts synchronous leaves, and recording first can log an opaque step when the guard constructs it, even if it then fails or replaces the call without executing it. Recording after suspension also logs the gate call.
-- `SuspendStep(selector, out var gate)` pauses calls before execution. Run the plan asynchronously and await `gate.Entered` with a timeout; it does not complete if no matching call is reached. Call `gate.Release()` to let all arrivals proceed. Canceling a run cancels its wait without opening the gate for other runs.
-- `ToText()` prints the tree for snapshots, showing the static step type of each call. It expands linked plans but marks recursive links instead of following them indefinitely.
+`log.Calls` then holds `Lookup(42)` and `Load(42)`. The steps are in the order in which they started, each with its inputs:
 
-When recording or step selection rebuilds a call without changing its callee, a shared plan link stays shared and a concrete plan link stays concrete. A rewritten callee is linked directly to its new plan so it can still read variables bound by its caller.
+- The step given to the executor comes first. If a test runs a plan itself, the step of that plan is not in the log.
+- A replaced step is in the log. A retried step is there once for each attempt.
+- An operator step such as `Retry` or `Timeout` is in the log too. A test cannot write it in an expected list, because it holds steps that Foam generates. Compare only the steps you care about, such as `log.Calls.OfType<Load>()`.
+- Steps that Foam builds for itself, such as those of `Then` and `WhenAll`, are not in the log. The steps they call are.
+- Reference inputs are not copied, so a later change to such an object shows in the log.
+- A log records every run of its runtime. Use a new log and a new runtime for each test.
 
-Rewritten recursive links lead back to the rewritten plan, so the change applies at every level without changing the original plan.
-Recording and runtime type selection send unlinked calls through the runtime, which runs the plan the step exposes. A generated step's plan runs through its own `RunAsync`. Use `PlanNode.CallAsync` for handwritten
-leaves; the generator's `LeafAsync` factory does not expose its authored callback to visitors.
+## Print a plan
+
+`plan.ToText()` prints the tree for snapshots, with the static step type of each call. It expands linked plans and marks recursive links instead of following them. The plan model is [experimental](../../docs/runtime-plans.md) (`docs/runtime-plans.md` in the `Foam` package).
+
+## Test diagnostics
 
 To assert on Foam compiler diagnostics, install the separate `Foam.Testing.Compilation` package. `Foam.Testing` does not depend on Roslyn.
 

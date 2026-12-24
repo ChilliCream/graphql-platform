@@ -321,7 +321,10 @@ public partial class GuideTests
         }
     }
 
-    private static async Task<string> CompileAndRunAsync(Dictionary<string, string> files, bool withResilience = false)
+    private static async Task<string> CompileAndRunAsync(
+        Dictionary<string, string> files,
+        bool withResilience = false,
+        bool withTesting = false)
     {
         var test = new CompilationTest(
             ImplicitUsings,
@@ -330,6 +333,11 @@ public partial class GuideTests
         AddDependencyInjection(test);
         test.AddReference(
             MetadataReference.CreateFromFile(typeof(System.Diagnostics.ActivitySource).Assembly.Location));
+        if (withTesting)
+        {
+            test.AddReference(MetadataReference.CreateFromFile(typeof(Foam.Testing.CallLog).Assembly.Location));
+        }
+
         foreach (var (path, source) in files)
         {
             test.Add(source, path);

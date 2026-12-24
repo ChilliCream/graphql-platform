@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -11,30 +10,15 @@ namespace Foam;
 [StackTraceHidden]
 public sealed partial class StepRuntime
 {
-    private readonly PlanPreparation? _preparation;
-
     /// <summary>
     /// Creates a runtime for executing steps.
     /// </summary>
     /// <param name="listeners">
     /// The listeners that observe the steps they select, the first one outermost. They are fixed for the
-    /// lifetime of the runtime. Without listeners, plans run as they are.
+    /// lifetime of the runtime.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="listeners"/> or one of its entries is null.</exception>
-    public StepRuntime(params IEnumerable<StepListener> listeners)
-    {
-        ArgumentNullException.ThrowIfNull(listeners);
-        ImmutableArray<StepListener> registered = [.. listeners];
-        foreach (var listener in registered)
-        {
-            ArgumentNullException.ThrowIfNull(listener, nameof(listeners));
-        }
-
-        if (!registered.IsEmpty)
-        {
-            _preparation = new(registered);
-        }
-    }
+    public StepRuntime(params IEnumerable<StepListener> listeners) : this(listeners, []) { }
 
     /// <summary>
     /// The shared runtime for executors created without an explicit runtime.
@@ -56,7 +40,20 @@ public sealed partial class StepRuntime
     [EditorBrowsable(EditorBrowsableState.Never)]
     [StackTraceHidden]
     public ValueTask<Result<T>> ExecuteAsync<T>(IStep<T> step, StepContext context)
-        => ExecuteAsync<T, IStep<T>>(step, context.WithRuntime(this));
+    {
+        context.CancellationToken.ThrowIfCancellationRequested();
+
+        var bound = context.WithRuntime(this);
+        return Handlers is { } handlers
+            ? HandleAsync(
+                handlers,
+                new StepCall<T, IStep<T>>(step, bound) { RunsPlan = true, IsAdmitted = true },
+                caller: null,
+                number: 0,
+                location: null,
+                runsOriginal: true)
+            : ExecutePlanAsync<T, IStep<T>>(step.Plan, step, bound, admitted: false);
+    }
 
     /// <summary>
     /// Executes a known plan with its typed root.
@@ -71,31 +68,9 @@ public sealed partial class StepRuntime
         return RunAsync(plan, root, context.WithRuntime(this));
     }
 
-    // A step that arrives from outside, or from a call whose step type the plan does not know.
-    [StackTraceHidden]
-    internal ValueTask<Result<T>> ExecuteAsync<T, TStep>(
-        TStep step,
-        StepContext context,
-        bool admitted = false,
-        bool isKnownSynchronous = false)
-        where TStep : IStep<T>
-    {
-        if (!admitted)
-        {
-            context.CancellationToken.ThrowIfCancellationRequested();
-        }
-
-        var plan = step.Plan;
-
-        // One null test and no local for the result: a runtime without listeners pays nothing else.
-        return _preparation is null
-            ? ExecutePlanAsync<T, TStep>(plan, step, context, admitted, isKnownSynchronous)
-            : ExecuteEntryAsync<T, TStep>(plan, step, context, admitted);
-    }
-
     [StackTraceHidden]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private ValueTask<Result<T>> ExecutePlanAsync<T, TStep>(
+    internal ValueTask<Result<T>> ExecutePlanAsync<T, TStep>(
         IPlan<T> plan,
         TStep step,
         StepContext context,

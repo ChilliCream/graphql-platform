@@ -1,153 +1,29 @@
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
-
 namespace Foam;
 
 public sealed partial class StepRuntime
 {
-    // A walked call of a runtime with listeners, which the walk admitted. A call with a known step type was decided
-    // at its call site, where its observation is already part of the prepared plan of the caller. Only the run shows
-    // any other step, so it is decided as it arrives.
-    internal ValueTask<Result<T>> ExecuteCalledAsync<TRoot, TStep, T>(
-        CallNode<TRoot, TStep, T> node,
-        TStep step,
-        StepContext context)
-        where TStep : IStep<T>
-    {
-        var plan = step.Plan;
-
-        return TryExecutePreparedAsync<T, TStep>(
-            plan,
-            step,
-            context,
-            admitted: true,
-            isEntry: node.KnownStepType is null,
-            node.RunLocation,
-            out var prepared)
-            ? prepared
-            : ExecutePlanAsync<T, TStep>(plan, step, context, admitted: true, node.IsSynchronous);
-    }
-
-    // Not inlined: the prepared path must not grow the frame of a runtime without listeners.
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private ValueTask<Result<T>> ExecuteEntryAsync<T, TStep>(
-        IPlan<T> plan,
-        TStep step,
-        StepContext context,
-        bool admitted)
-        where TStep : IStep<T>
-        => TryExecutePreparedAsync<T, TStep>(
-            plan,
-            step,
-            context,
-            admitted,
-            isEntry: true,
-            location: null,
-            out var prepared)
-            ? prepared
-            : ExecutePlanAsync<T, TStep>(plan, step, context, admitted);
-
-    // Runs a step on the plan prepared for the listeners. False means that the step runs as it does without
-    // them.
-    private bool TryExecutePreparedAsync<T, TStep>(
-        IPlan<T> plan,
-        TStep step,
-        StepContext context,
-        bool admitted,
-        bool isEntry,
+    // A call that a walk or the executor makes. CallAsync and InvokeAsync do the same without this method in between.
+    private static ValueTask<Result<T>> HandleAsync<T, TStep>(
+        StepHandlers handlers,
+        in StepCall<T, TStep> call,
+        Type? caller,
+        int number,
         SourceLocation? location,
-        out ValueTask<Result<T>> result)
+        bool runsOriginal = false)
         where TStep : IStep<T>
-    {
-        try
-        {
-            // The typed root keeps a struct step unboxed.
-            if (plan is Plan<TStep, T> typed)
-            {
-                return TryExecutePreparedAsync(
-                    typed.Root,
-                    step,
-                    context,
-                    admitted,
-                    isEntry,
-                    location,
-                    typed.IsRunByStepEntry,
-                    out result);
-            }
-
-            if (plan is IExecutablePlan<T> executable)
-            {
-                return executable.TryExecutePreparedAsync(step, context, admitted, isEntry, location, out result);
-            }
-
-            // A plan that is not Foam's runs itself, so the step is observed around it.
-            var entry = StepEntryNode<TStep, T>.Instance;
-            if (isEntry
-                && _preparation!.GetEntry(entry, GetStepType<T, TStep>(step), location, isSynchronous: false, entry)
-                    is { } observed)
-            {
-                result = ObserveAsync(observed, new RootHolder<TStep>(step), default, context);
-                return true;
-            }
-        }
-        catch (Exception exception)
-        {
-            // Preparation calls CanHandle. What it throws is reported through the task, as the step's own is.
-            result = Faulted<T>(exception);
-            return true;
-        }
-
-        result = default;
-        return false;
-    }
-
-    internal bool TryExecutePreparedAsync<TRoot, T>(
-        PlanNode<TRoot, T> root,
-        TRoot step,
-        StepContext context,
-        bool admitted,
-        bool isEntry,
-        SourceLocation? location,
-        bool isRunByStepEntry,
-        out ValueTask<Result<T>> result)
-        where TRoot : IStep<T>
-    {
-        if (isEntry
-            && _preparation!.GetEntry(
-                root,
-                GetStepType<T, TRoot>(step),
-                location,
-                root.IsSynchronous,
-                isRunByStepEntry ? StepEntryNode<TRoot, T>.Instance : null)
-                is { } observed)
-        {
-            result = ObserveAsync(observed, new RootHolder<TRoot>(step), default, context);
-            return true;
-        }
-
-        var body = _preparation!.GetBody(root);
-        if (ReferenceEquals(body, root))
-        {
-            result = default;
-            return false;
-        }
-
-        result = ExecuteAsync(body, step, context, admitted);
-        return true;
-    }
-
-    private static Type GetStepType<T, TStep>(TStep step)
-        where TStep : IStep<T>
-        => typeof(TStep).IsValueType ? typeof(TStep) : step.GetType();
+        => handlers.Find<T, TStep>(call.Step, caller, number, location, runsOriginal) is { } handler
+            ? handler(call)
+            : call.RunAsync();
 
     // The caller has admitted the step: nothing here checks for cancellation before the listener starts.
     // Not an async method: that would restore the ambient context of the caller and drop what a step that
     // completes here has written to it.
-    internal static ValueTask<Result<TResult>> ObserveAsync<TRoot, TResult>(
-        ObserveNode<TRoot, TResult> node,
-        RootHolder<TRoot> root,
-        Scope scope,
-        StepContext context)
+    internal static ValueTask<Result<T>> ObserveAsync<T, TStep>(
+        StepListener listener,
+        StepInfo step,
+        StepHandler<T, TStep> inner,
+        in StepCall<T, TStep> call)
+        where TStep : IStep<T>
     {
         try
         {
@@ -155,17 +31,17 @@ public sealed partial class StepRuntime
             var ambient = ExecutionContext.Capture();
             if (ambient is null)
             {
-                return ObserveRestoringAsync(node, root, scope, context);
+                return ObserveRestoringAsync(listener, step, inner, call);
             }
 
-            var activity = node.Listener.Execute(node.Step);
-            var pending = StartObserved(node, root, scope, context);
+            var activity = Start<T, TStep>(listener, step, call.Step);
+            var pending = StartObserved(inner, call);
             if (pending.IsCompleted)
             {
-                return new(EndObservation(node, activity, pending, context));
+                return new(EndObservation(listener, step, activity, pending, call.Context.CancellationToken));
             }
 
-            var observed = ObservePendingAsync(node, activity, pending, context);
+            var observed = ObservePendingAsync(listener, step, activity, pending, call.Context.CancellationToken);
 
             // The rest of the observation has kept the listener's context. The caller gets back its own.
             ExecutionContext.Restore(ambient);
@@ -173,110 +49,122 @@ public sealed partial class StepRuntime
         }
         catch (Exception exception)
         {
-            return Faulted<TResult>(exception);
+            return Faulted<T>(exception);
         }
     }
 
     // An async method gives its caller back the context it had, also while the flow is suppressed.
-    private static async ValueTask<Result<TResult>> ObserveRestoringAsync<TRoot, TResult>(
-        ObserveNode<TRoot, TResult> node,
-        RootHolder<TRoot> root,
-        Scope scope,
-        StepContext context)
+    private static async ValueTask<Result<T>> ObserveRestoringAsync<T, TStep>(
+        StepListener listener,
+        StepInfo step,
+        StepHandler<T, TStep> inner,
+        StepCall<T, TStep> call)
+        where TStep : IStep<T>
     {
-        var activity = node.Listener.Execute(node.Step);
-        var pending = StartObserved(node, root, scope, context);
-        return await ObservePendingAsync(node, activity, pending, context).ConfigureAwait(false);
+        var activity = Start<T, TStep>(listener, step, call.Step);
+        var pending = StartObserved(inner, call);
+        return await ObservePendingAsync(listener, step, activity, pending, call.Context.CancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static IDisposable Start<T, TStep>(StepListener listener, StepInfo step, TStep called)
+        where TStep : IStep<T>
+    {
+        // Only a recorder pays for boxing the step.
+        if (listener is IStepRecorder recorder)
+        {
+            recorder.Record(called);
+        }
+
+        return listener.Execute(step);
     }
 
     // What the step throws right away is reported like what its task holds.
-    private static ValueTask<Result<TResult>> StartObserved<TRoot, TResult>(
-        ObserveNode<TRoot, TResult> node,
-        RootHolder<TRoot> root,
-        Scope scope,
-        StepContext context)
+    private static ValueTask<Result<T>> StartObserved<T, TStep>(StepHandler<T, TStep> inner, in StepCall<T, TStep> call)
+        where TStep : IStep<T>
     {
         try
         {
-            return node.RunsPlan
-                ? context.Runtime.ExecuteNodeAsync(node.Source, root.Value, scope, context, admitted: true)
-                : node.Source.DispatchAsync(root, scope, context);
+            return inner(call);
         }
         catch (Exception exception)
         {
-            return Faulted<TResult>(exception);
+            return Faulted<T>(exception);
         }
     }
 
-    private static Result<TResult> EndObservation<TRoot, TResult>(
-        ObserveNode<TRoot, TResult> node,
+    private static Result<T> EndObservation<T>(
+        StepListener listener,
+        StepInfo step,
         IDisposable activity,
-        ValueTask<Result<TResult>> completed,
-        StepContext context)
+        ValueTask<Result<T>> completed,
+        CancellationToken cancellationToken)
     {
         using (activity)
         {
-            Result<TResult> result;
+            Result<T> result;
             try
             {
                 result = completed.GetAwaiter().GetResult();
             }
             catch (Exception exception)
             {
-                ReportException(node, exception, context);
+                ReportException(listener, step, exception, cancellationToken);
                 throw;
             }
 
             if (!result.IsOk)
             {
-                node.Listener.StepError(node.Step, result.Error);
+                listener.StepError(step, result.Error);
             }
 
             return result;
         }
     }
 
-    private static async ValueTask<Result<TResult>> ObservePendingAsync<TRoot, TResult>(
-        ObserveNode<TRoot, TResult> node,
+    private static async ValueTask<Result<T>> ObservePendingAsync<T>(
+        StepListener listener,
+        StepInfo step,
         IDisposable activity,
-        ValueTask<Result<TResult>> pending,
-        StepContext context)
+        ValueTask<Result<T>> pending,
+        CancellationToken cancellationToken)
     {
         using (activity)
         {
-            Result<TResult> result;
+            Result<T> result;
             try
             {
                 result = await pending.ConfigureAwait(false);
             }
             catch (Exception exception)
             {
-                ReportException(node, exception, context);
+                ReportException(listener, step, exception, cancellationToken);
                 throw;
             }
 
             if (!result.IsOk)
             {
-                node.Listener.StepError(node.Step, result.Error);
+                listener.StepError(step, result.Error);
             }
 
             return result;
         }
     }
 
-    private static void ReportException<TRoot, TResult>(
-        ObserveNode<TRoot, TResult> node,
+    private static void ReportException(
+        StepListener listener,
+        StepInfo step,
         Exception exception,
-        StepContext context)
+        CancellationToken cancellationToken)
     {
         if (exception is OperationCanceledException
-            && context.CancellationToken.IsCancellationRequested)
+            && cancellationToken.IsCancellationRequested)
         {
-            node.Listener.StepCanceled(node.Step);
+            listener.StepCanceled(step);
         }
         else
         {
-            node.Listener.StepError(node.Step, exception);
+            listener.StepError(step, exception);
         }
     }
 }

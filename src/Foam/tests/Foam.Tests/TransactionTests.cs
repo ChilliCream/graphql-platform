@@ -1,4 +1,3 @@
-using Foam.Testing;
 using Foam.Tests.Transactions;
 
 namespace Foam.Tests;
@@ -39,14 +38,19 @@ public sealed class TransactionTests
         var testToken = TestContext.Current.CancellationToken;
         var timeout = TimeSpan.FromSeconds(5);
         var db = new Database();
-        var transaction = new Transaction<int>(new Insert());
-        var plan = Transaction<int>.Plan.SuspendStep(StepSelector.OfType<Commit>(), out var gate);
+        var entered = new TaskCompletionSource();
+        var held = Commit.Replace(
+            async (step, context) =>
+            {
+                entered.SetResult();
+                await Task.Delay(Timeout.Infinite, context.CancellationToken);
+                return Commit.Result.From(await step.RunAsync(context));
+            });
+        var executor = new StepExecutor(new StepRuntime(held), db);
 
         // act
-        var pending = StepRuntime
-            .Default.ExecuteAsync(plan, transaction, StepRuntime.Default.CreateContext(db, callerToken))
-            .AsTask();
-        await gate.Entered.WaitAsync(timeout, testToken);
+        var pending = executor.ExecuteAsync(new Transaction<int>(new Insert()), callerToken).AsTask();
+        await entered.Task.WaitAsync(timeout, testToken);
         requestCancellation.Cancel();
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => pending.WaitAsync(timeout, testToken));

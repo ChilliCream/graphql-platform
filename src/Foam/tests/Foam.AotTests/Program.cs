@@ -102,14 +102,14 @@ static async Task RunAsync_Should_PreserveQueryValuesAndReleaseOnce_When_UsingAL
 static async Task RunAsync_Should_RecordBothAttempts_When_ADeclaredFailureIsRetried()
 {
     // arrange
-    var recorded = RetryPipeline.Plan.RecordCalls(out var log);
+    var log = new CallLog();
 
     // act
-    var result = await StepRuntime.Default.ExecuteAsync(recorded, new RetryPipeline(), default);
+    var result = await new StepRuntime(log).ExecuteAsync(new RetryPipeline(), default);
 
     // assert
     Check("Retry failure", new Missing(), result.Error.Value);
-    var attempts = log.Calls.Count(static call => call.StepType == typeof(RejectValue));
+    var attempts = log.Calls.Count(static step => step is RejectValue);
     Check("Retry attempts", 2, attempts);
     Console.WriteLine($"Retry attempts: {attempts}");
 }

@@ -176,8 +176,9 @@ public sealed class GeneratedRecursionTests
         Assert.Equal(17, original.Value);
         await Check(plan.Replace(leaf, MakeReplacement(leaf, original.Value)), original.Value);
         await Check(plan.Replace(leaf, MakeReplacement(leaf, 100)), 100);
-        await Check(plan.RecordCalls(out var log), original.Value);
-        Assert.True(log.Calls.Length > 1);
+        var visitor = new RebuildCallsVisitor();
+        await Check(plan.Rewrite(visitor), original.Value);
+        Assert.True(visitor.Steps.Count > 1);
         await Check(plan.RewriteWithoutCompiledMethods(), original.Value);
 
         async Task Check(Plan<T, int> rewritten, int expected)

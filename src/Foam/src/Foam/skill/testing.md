@@ -185,11 +185,11 @@ public static class Replacements
 - **To wait in the function, make it `async`**, and pass `context.CancellationToken` to what it awaits. The composition waits for it even when every step is synchronous.
 - **The function can run concurrently**, in `ParallelForEach` or when tests share a runtime. A `StepRuntime` holds no state of a run, so tests can share one.
 - **A replacement that nothing calls reports nothing.** Assert something that only the replacement can produce.
-- **A runtime has replacements or [listeners](observing.md), not both.**
+- **A runtime takes [listeners](observing.md) and replacements together**: `new StepRuntime(listeners, replacements)`. The listener of a replaced call gets the step that the composition calls and the outcome of the function.
 - **A step has no `Replace`** when it is named `Replace` or declares a member with that name.
 
 ## Use the other tools when you need them
 
 - **A retry or a deadline without real waiting.** `Retry` and `Timeout` read the clock from the scope, and jitter reads a `Random`. Provide your own around the step: `Provide(step, (TimeProvider)clock)` and `Provide(step, new Random(42))`. Foam ships no fake clock.
-- **The package `Foam.Testing`** rewrites the plan of a step. `RecordCalls` records the calls of a run, `SuspendStep` holds a call at a gate until the test releases it, `PlanParity.CompareAsync` compares a plan with and without its generated code, and `ReplaceStep` and `FailStep` replace a step in a rewritten plan. The helpers are experimental and will change, and a rewritten composition does not run its generated code. Prefer `Replace`, and read the README of the package before you use one.
+- **The package `Foam.Testing`** has `CallLog`, a listener that records each called step with its inputs. Pass it with the replacements, `new StepRuntime([log], [denied])`, and compare `log.Calls` with the steps you expect. The log starts with the step that you pass to the executor. A replaced step is in it, a retried step once for each attempt, and `Retry` and `Timeout` themselves too. `PlanParity.CompareAsync` compares a plan with and without its generated code. The plan model is experimental.
 - **The package `Foam.Testing.Compilation`** compiles source text with the Foam compiler in a test: `FoamCompilation.Verify(source).ShouldHaveNoFoamDiagnostics()`, with the diagnostics in `result.Diagnostics`. Use it to test a code generator or a template that writes steps. For the steps of the project itself, the build already is that test.

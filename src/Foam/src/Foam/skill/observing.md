@@ -50,7 +50,7 @@ public sealed class WriteListener(WriteTimings timings) : StepListener
 
 | Member to override | Called |
 |---|---|
-| `CanHandle(StepInfo step)` | Once for each call that a composition writes, not on every run. `true` selects the call. Decide from `step.Type`, `step.Name`, `step.Location` and `step.IsSynchronous` only. |
+| `CanHandle(StepInfo step)` | When a call first runs, not on every run. Foam keeps the answer, and `true` selects the call. A branch that has not run yet is not asked about. Calls of one step type that a composition builds with `new` are asked about together. Decide from `step.Type`, `step.Name`, `step.Location`, which can be `null`, and `step.IsSynchronous` only. |
 | `Execute(StepInfo step)` | Before a selected step starts. Return the scope of this one run, or `EmptyScope`. Foam disposes it when the step has ended. |
 | `StepError(StepInfo step, Failure failure)` | The step returned an error. `failure.Value` is the error, and `failure.Type` its type. |
 | `StepError(StepInfo step, Exception exception)` | The step threw |
@@ -60,11 +60,11 @@ A success calls no outcome method: it is a disposed scope without a call before 
 
 - **A listener is a singleton and is called concurrently.** Its constructor takes singleton services only. Keep the state of one run in the scope that `Execute` returns.
 - **A listener must not throw.** Its exception ends the step like an exception of the step.
-- **Select only the calls you need.** Every composition above a selected call runs from its plan and not from its generated method. The result is the same, and the composition has no frame in stack traces.
+- **Select only the calls you need**, because the listener is called on every run of a selected step. An observed composition runs its generated method as always and keeps its frame in stack traces.
 - **`CanHandle` sees your steps and `Retry` and `Timeout`.** It is not asked about what Foam builds itself to run steps, such as `Then`, `Map` and `WhenAll`.
 - **Under `Retry`, a selected step is observed once for each attempt.**
 - **`AddDiagnosticEventListener<T>()` adds a type once**, however often it is called, and the container creates the listener. Several listeners nest in the order of registration: the first starts first and ends last.
-- **A runtime has listeners or [replacements](testing.md), not both.** So a test that replaces steps does not observe them.
+- **A runtime takes listeners and [replacements](testing.md) together**: `new StepRuntime(listeners, replacements)`. The listener of a replaced call gets the step that the composition calls and the outcome of the function.
 
 ## Trace with OpenTelemetry
 
@@ -134,6 +134,6 @@ CanWrite failed: AccessDenied
 
 ## Plan for the cost
 
-- **Tracing takes the traced compositions off their generated method**, also when nothing collects the spans. With the default selection, that is every composition that calls an asynchronous step.
+- **The runtime calls the tracing listener on every run of a traced step**, also when nothing collects the spans. With the default selection, that is every asynchronous step and every composition that calls one.
 - **A loop creates one span for each run.** `ForEach` over 1,000 items with an asynchronous step creates 1,000 spans of that step. Select fewer calls, or trace the composition and not the item step.
-- **A value in an `AsyncLocal<T>`** can read differently in an observed composition after a step has waited. Pass such a value as an input or a `[Scoped]` resource.
+- **Observing changes no result, no exception and no `AsyncLocal<T>` value** that your `[Step]` records return, throw or read. Only a step written by hand, without `[Step]`, can [behave differently](../observing-steps.md#what-changes-while-a-step-is-observed).

@@ -60,6 +60,9 @@ public abstract class PlanNode
 
     internal virtual Type? DiagnosticStepType => null;
 
+    // The type of the request that the node runs for. Null for a node without one, such as a variable.
+    internal virtual Type? RequestType => null;
+
     internal virtual bool ComputeIsSynchronous() => true;
 
     private protected static bool IsLinkedPlanSynchronous(PlanNode plan)

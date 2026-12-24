@@ -117,9 +117,10 @@ public abstract class CallNode<TRoot, TStep, TResult> : PlanNode<TRoot, TResult>
     // or an abstract type, and the plan records no other.
     internal Type? KnownStepType => Contract?.StepType ?? (typeof(TStep).IsAbstract ? null : typeof(TStep));
 
-    // The location that a listener sees for a call without a known step type. A call that runs a step input of
-    // this plan has none.
-    internal SourceLocation? RunLocation => Contract is { DispatchedChildInput: >= 0 } ? null : Location;
+    // The location that a listener sees. A call that runs a step input of this plan has none, unless the input has
+    // a step type.
+    internal SourceLocation? RunLocation
+        => KnownStepType is null && Contract is { DispatchedChildInput: >= 0 } ? null : Location;
 
     internal sealed override Type DiagnosticStepType => typeof(TStep);
 

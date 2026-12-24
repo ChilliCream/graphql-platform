@@ -285,7 +285,7 @@ public sealed class StepReplacementRuntimeTests
     }
 
     [Fact]
-    public async Task AddFoam_Should_ResolveTheRuntime_When_ItHasTwoConstructors()
+    public async Task AddFoam_Should_ResolveTheRuntime_When_ItHasSeveralConstructors()
     {
         // arrange
         var services = new ServiceCollection();

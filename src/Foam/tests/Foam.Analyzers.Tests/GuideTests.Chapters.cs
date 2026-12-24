@@ -169,7 +169,7 @@ public partial class GuideTests
         // arrange
         var chapter = Read("testing");
         var files = CodeBlock().Matches(chapter).ToDictionary(m => m.Groups["file"].Value, m => m.Groups["code"].Value);
-        files["Program.cs"] += "\n" + Snippet(chapter, "var slow");
+        files["Program.cs"] += $"\n{Snippet(chapter, "var slow")}\n{Snippet(chapter, "var entered")}";
         // The documented short form in a namespace below that of the steps.
         files["ShortNames.cs"] = """
             using Foam;
@@ -184,14 +184,41 @@ public partial class GuideTests
                 public static IStep<Project> Work => GetProjectById(1);
             }
             """;
-        var oneCall = new Dictionary<string, string>(files) { ["Program.cs"] = Snippet(chapter, "using Foam;") };
+        var oneCall = new Dictionary<string, string>(files)
+        {
+            ["Program.cs"] = Snippet(chapter, "using Foam;", contains: "In<CompareProjects>")
+        };
+        // The expectation of the guide runs with the program that it belongs to.
+        var logged = new Dictionary<string, string>(files)
+        {
+            ["Program.cs"] = $"{Snippet(chapter, "using Foam;", contains: "CallLog")}\n{Snippet(chapter, "Assert.")}",
+            ["Assert.cs"] = """
+                using System.Linq;
+
+                public static class Assert
+                {
+                    public static void Equal(IEnumerable<Foam.IStep> expected, IEnumerable<Foam.IStep> actual)
+                    {
+                        if (!expected.SequenceEqual(actual))
+                        {
+                            throw new InvalidOperationException(string.Join(", ", actual));
+                        }
+                    }
+                }
+                """
+        };
         var expected = OutputBlock().Matches(chapter).Select(m => m.Groups["text"].Value);
 
         // act
-        string[] outputs = [await CompileAndRunAsync(files), await CompileAndRunAsync(oneCall)];
+        string[] outputs =
+        [
+            await CompileAndRunAsync(files),
+            await CompileAndRunAsync(oneCall),
+            await CompileAndRunAsync(logged, withTesting: true)
+        ];
 
-        // assert
-        Assert.Equal(files.Count + 1, ChapterBlock().Matches(chapter).Count);
+        // assert: the two files, three snippets and two further programs of the guide.
+        Assert.Equal(7, ChapterBlock().Matches(chapter).Count);
         Assert.Equal(expected, outputs);
     }
 

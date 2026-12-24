@@ -220,17 +220,18 @@ using Foam.Testing;
 using static Steps;
 
 // arrange
-var plan = Lookup.Plan;
-var recording = plan.RecordCalls(out var log);
+var replacement = ReadNumber.Replace(async (step, _) => step.Number + 1);
+var log = new CallLog();
+var executor = new StepExecutor(new StepRuntime([log], [replacement]));
 
 // act
-var result = await StepRuntime.Default.RunAsync(recording, new Lookup(42), default);
-var parity = await PlanParity.CompareAsync(plan, () => new(new Lookup(42), default));
+var result = await executor.ExecuteAsync(Lookup(42));
+var parity = await PlanParity.CompareAsync(Lookup.Plan, () => new(Lookup(42), default));
 
 // assert
 parity.EnsureEquivalent();
 Console.WriteLine(result.Value);
-Console.WriteLine(string.Join(", ", log.Calls.Select(call => call.StepType.Name)));
+Console.WriteLine(string.Join(", ", log.Calls));
 Console.WriteLine($"Compiled: {parity.HasCompiledRoot}");
 
 [Step]
@@ -247,7 +248,7 @@ public sealed partial record Lookup(int Number)
 PROGRAM
 dotnet build --no-restore -m:1
 dotnet run --no-build > actual.txt
-printf '42\nReadNumber\nCompiled: True\n' > expected.txt
+printf '43\nLookup { Number = 42 }, ReadNumber { Number = 42 }\nCompiled: True\n' > expected.txt
 diff -u expected.txt actual.txt
 
 cd "$work"

@@ -16,8 +16,13 @@ public sealed partial class StepRuntime
         EnsureRecursionStack(typeof(TStep), node.Location);
         var plan = node.Plan;
         var callee = node.Create(ref root.Value, scope);
-        return TryReplaceAsync<TResult, TStep>(callee, typeof(TRoot), node.CallNumber, context, out var replaced)
-            ? replaced
+        return Handlers is { } handlers
+            ? HandleAsync(
+                handlers,
+                new StepCall<TResult, TStep>(callee, context) { LinkedPlan = plan },
+                typeof(TRoot),
+                node.CallNumber,
+                node.RunLocation)
             : ExecuteNodeAsync(plan, callee, default, context);
     }
 

@@ -9,5 +9,6 @@
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />
+    <Compile Include="../Foam.Tests/RebuildCallsVisitor.cs" Link="RebuildCallsVisitor.cs" />
   </ItemGroup>
 </Project>

@@ -1,5 +1,3 @@
-using Foam.Testing;
-
 namespace Foam.Tests;
 
 public sealed class RecursiveRewriteScopeTests
@@ -35,15 +33,16 @@ public sealed class RecursiveRewriteScopeTests
         var withReader = introducesRead ? plan.Replace(payment, read) : plan;
         var replaced = withReader.Replace(gate, PlanNode.Ok<Countdown, bool>(true));
         var value = await StepRuntime.Default.ExecuteAsync(replaced, input, default);
-        var recorded = withReader.RecordCalls(out var log);
+        var visitor = new RebuildCallsVisitor();
+        var rebuilt = withReader.Rewrite(visitor);
         calls = 0;
-        var recordedValue = await StepRuntime.Default.ExecuteAsync(recorded, input, default);
+        var rebuiltValue = await StepRuntime.Default.ExecuteAsync(rebuilt, input, default);
 
         // assert
         Assert.Equal(expected, value.Value);
-        Assert.Equal(expected, recordedValue.Value);
+        Assert.Equal(expected, rebuiltValue.Value);
         Assert.Equal(depth + 1, calls);
-        Assert.Equal(calls, log.Calls.Count());
+        Assert.Equal(calls, visitor.Steps.Count);
     }
 
     [Theory]
@@ -64,12 +63,13 @@ public sealed class RecursiveRewriteScopeTests
 
         // act
         var replaced = plan.Replace(payment, read);
-        var recorded = replaced.RecordCalls(out var log);
+        var visitor = new RebuildCallsVisitor();
+        var rebuilt = replaced.Rewrite(visitor);
 
         // assert
         Assert.Equal(expected, (await StepRuntime.Default.ExecuteAsync(replaced, input, default)).Value);
-        Assert.Equal(expected, (await StepRuntime.Default.ExecuteAsync(recorded, input, default)).Value);
-        Assert.Equal(depth, log.Calls.Count());
+        Assert.Equal(expected, (await StepRuntime.Default.ExecuteAsync(rebuilt, input, default)).Value);
+        Assert.Equal(depth, visitor.Steps.Count);
     }
 
     [Theory]
@@ -119,10 +119,11 @@ public sealed class RecursiveRewriteScopeTests
         Assert.Equal(original.Value, replacedResult.Value);
         Assert.Equal(depth + 1, visits);
 
-        var recorded = plan.RecordCalls(out var log);
-        var recordedResult = await StepRuntime.Default.ExecuteAsync(recorded, input, default);
-        Assert.Equal(original.Value, recordedResult.Value);
-        Assert.Equal(2 * depth + 1, log.Calls.Length);
+        var visitor = new RebuildCallsVisitor();
+        var rebuilt = plan.Rewrite(visitor);
+        var rebuiltResult = await StepRuntime.Default.ExecuteAsync(rebuilt, input, default);
+        Assert.Equal(original.Value, rebuiltResult.Value);
+        Assert.Equal(2 * depth + 1, visitor.Steps.Count);
 
         PlanNode<Countdown, int> Bind(int value)
             => PlanNode.Then(
@@ -191,9 +192,10 @@ public sealed class RecursiveRewriteScopeTests
             var replaced = plan.Replace(gate, PlanNode.Ok<Countdown, bool>(true));
             Assert.Equal(expected, (await StepRuntime.Default.ExecuteAsync(replaced, input, default)).Value);
 
-            var recorded = replaced.RecordCalls(out var log);
-            Assert.Equal(expected, (await StepRuntime.Default.ExecuteAsync(recorded, input, default)).Value);
-            Assert.Equal(depth + 1, log.Calls.Length);
+            var visitor = new RebuildCallsVisitor();
+            var rebuilt = replaced.Rewrite(visitor);
+            Assert.Equal(expected, (await StepRuntime.Default.ExecuteAsync(rebuilt, input, default)).Value);
+            Assert.Equal(depth + 1, visitor.Steps.Count);
         }
 
         PlanNode<Countdown, int> Member(

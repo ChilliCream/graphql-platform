@@ -11,7 +11,8 @@ dotnet publish Foam/tests/Foam.AotTests -c Release -r linux-x64
 The managed and native runs should print the same results and exit with code 0. The app checks
 synchronous execution, real async suspension, typed recovery, query values across steps, and
 resource release before and after replacing a call through a plan visitor. It also checks that
-rewriting leaves the shared plan unchanged and that `Foam.Testing` records both retry attempts.
+rewriting leaves the shared plan unchanged and that the `CallLog` of `Foam.Testing` records both
+retry attempts.
 
 A listener that the app registers with `AddDiagnosticEventListener` selects a step below two
 compositions, a suspended step and a step input, and the app prints the calls that it sees. It also

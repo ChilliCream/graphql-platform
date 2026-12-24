@@ -1,9 +1,10 @@
-using System.Diagnostics;
+namespace Foam.Tests;
 
-namespace Foam.Testing;
-
-internal sealed class RecordCallsVisitor(CallLog log) : PlanVisitor
+// Gives every call of a plan a new factory, so the whole plan is rewritten, and lists the steps that they construct.
+internal sealed class RebuildCallsVisitor : PlanVisitor
 {
+    public List<IStep> Steps { get; } = [];
+
     protected override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
     {
         if (node.Plan is not null)
@@ -21,11 +22,10 @@ internal sealed class RecordCallsVisitor(CallLog log) : PlanVisitor
             node.CallNumber,
             node.IsSynchronous);
 
-        [StackTraceHidden]
         TStep Create(ref TRoot root, Scope scope)
         {
             var step = node.Create(ref root, scope);
-            log.Add(step);
+            Steps.Add(step);
             return step;
         }
     }

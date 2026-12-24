@@ -13,9 +13,6 @@ namespace Foam.Testing;
 /// Of <see cref="Exception.Data"/>, only string values at <c>foam.code</c>, <c>foam.docs</c>, <c>foam.step</c>
 /// and <c>foam.location</c> are compared. A missing or non-string value counts as absent. Other entries,
 /// stack traces and exception properties such as <see cref="Exception.HelpLink"/> are not compared.
-/// <para>
-/// Check parity with a runtime without listeners, because a runtime with listeners can walk both plans.
-/// </para>
 /// </remarks>
 public static class PlanParity
 {

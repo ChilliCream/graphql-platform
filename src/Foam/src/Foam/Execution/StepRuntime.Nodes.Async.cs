@@ -23,14 +23,14 @@ public sealed partial class StepRuntime
     }
 
     // Like an async method, preserve the original cancellation exception in a canceled task.
-    private static ValueTask<Result<TResult>> Faulted<TResult>(Exception exception)
+    internal static ValueTask<Result<TResult>> Faulted<TResult>(Exception exception)
     {
         var builder = AsyncValueTaskMethodBuilder<Result<TResult>>.Create();
         builder.SetException(exception);
         return builder.Task;
     }
 
-    private ValueTask<Result<TResult>> ExecuteNodeAsync<TRoot, TResult>(
+    internal ValueTask<Result<TResult>> ExecuteNodeAsync<TRoot, TResult>(
         PlanNode<TRoot, TResult> node,
         TRoot root,
         Scope scope,
@@ -149,14 +149,19 @@ public sealed partial class StepRuntime
     {
         // The walk admitted this call before invoking the factory. Admission does not extend to later nodes.
         var step = node.Create(ref root.Value, scope);
-        if (TryReplaceAsync<TResult, TStep>(step, typeof(TRoot), node.CallNumber, context, out var replaced))
-        {
-            return replaced;
-        }
-
-        return _preparation is null
-            ? ExecuteAsync<TResult, TStep>(step, context, admitted: true, node.IsSynchronous)
-            : ExecuteCalledAsync(node, step, context);
+        return Handlers is { } handlers
+            ? HandleAsync(
+                handlers,
+                new StepCall<TResult, TStep>(step, context)
+                {
+                    RunsPlan = true,
+                    IsAdmitted = true,
+                    IsKnownSynchronous = node.IsSynchronous
+                },
+                typeof(TRoot),
+                node.CallNumber,
+                node.RunLocation)
+            : ExecutePlanAsync<TResult, TStep>(step.Plan, step, context, admitted: true, node.IsSynchronous);
     }
 
     internal ValueTask<Result<TResult>> ExecuteCompositionAsync<TRoot, TStep, TResult>(
@@ -168,8 +173,13 @@ public sealed partial class StepRuntime
     {
         var plan = node.Plan;
         var callee = node.Create(ref root.Value, scope);
-        return TryReplaceAsync<TResult, TStep>(callee, typeof(TRoot), node.CallNumber, context, out var replaced)
-            ? replaced
+        return Handlers is { } handlers
+            ? HandleAsync(
+                handlers,
+                new StepCall<TResult, TStep>(callee, context) { LinkedPlan = plan, Scope = node.CalleeScope(scope) },
+                typeof(TRoot),
+                node.CallNumber,
+                node.RunLocation)
             : ExecuteNodeAsync(plan, callee, node.CalleeScope(scope), context);
     }
 

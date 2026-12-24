@@ -20,13 +20,7 @@ internal interface IExecutablePlan<T>
 
     bool HasSynchronousEntry { get; }
 
-    bool TryExecutePreparedAsync(
-        IStep<T> step,
-        StepContext context,
-        bool admitted,
-        bool isEntry,
-        SourceLocation? location,
-        out ValueTask<Result<T>> result);
+    PlanNode RootNode { get; }
 
     ValueTask<Result<T>> ExecuteAdmittedAsync(IStep<T> step, StepContext context);
 

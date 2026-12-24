@@ -7,19 +7,16 @@ namespace Foam;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The runtime asks <see cref="CanHandle"/> once for each call site, when it first prepares the plan, and runs
-/// only the selected calls through <see cref="Execute"/>. A plan without a selected call runs as it does
-/// without listeners. A composition above a selected call walks its plan instead of running its compiled
-/// method, so its frame is missing from stack traces and <see cref="AsyncLocal{T}"/> values can read
-/// differently after a suspension. Only runs through the runtime are observed, such as a
-/// <see cref="StepExecutor"/> run and <c>context.InvokeAsync</c>: a step that calls <c>RunAsync</c> on another
-/// step itself, or code that runs a bare <see cref="PlanNode"/>, may not be observed.
+/// The runtime asks <see cref="CanHandle"/> once for each call site, when the call first runs, and keeps the
+/// answer. The steps before that call have then already run. Calls of one composition whose step type only the run
+/// shows, such as two steps built with <c>new</c>, count as one call site for each step type.
 /// </para>
 /// <para>
-/// A composition with a call whose step type its plan does not know, such as a step input of unknown origin
-/// or a step built with <c>new</c>, walks its plan as soon as any listener is registered, because only the run
-/// shows which step it is. <see cref="CanHandle"/> is asked at such a call when it runs, once for each step
-/// type that arrives there.
+/// Only runs through the runtime are observed, such as a <see cref="StepExecutor"/> run and
+/// <c>context.InvokeAsync</c>. A step whose <c>RunAsync</c> other code calls itself is not observed, but the calls
+/// that it makes as a composition are, without a location until the runtime itself has run the composition. The
+/// runtime then asks <see cref="CanHandle"/> about these calls again. Code that runs a bare <see cref="PlanNode"/>
+/// may not be observed.
 /// </para>
 /// <para>
 /// An observed step that is written by hand, runs through its own <c>RunAsync</c> or its own
@@ -52,10 +49,9 @@ public abstract class StepListener
     public abstract bool CanHandle(StepInfo step);
 
     /// <summary>
-    /// Starts to observe a selected step. For a call whose step type the plan records, this is before the step is
-    /// constructed. For any other step it is after, and an exception from its construction is not reported. Then
-    /// at most one outcome method is called, and the returned scope is disposed when the step has ended. A step
-    /// that succeeds has no outcome method.
+    /// Starts to observe a selected step, after its inputs are computed and before it runs. An exception from
+    /// computing the inputs is not reported for the step. Then at most one outcome method is called, and the returned
+    /// scope is disposed when the step has ended. A step that succeeds has no outcome method.
     /// </summary>
     /// <param name="step">The selected call.</param>
     /// <returns>The scope of this execution of the step.</returns>

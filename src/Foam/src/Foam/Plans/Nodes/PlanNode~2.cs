@@ -18,6 +18,8 @@ public abstract class PlanNode<TRoot, TResult> : PlanNode
 
     internal virtual LeafOperation<TRoot, ValueTask<Result<TResult>>>? AsyncLeafOperation => null;
 
+    internal sealed override Type RequestType => typeof(TRoot);
+
     internal sealed override bool HasCompiledMethodCore => CompiledAsync is not null;
 
     /// <summary>

@@ -46,16 +46,28 @@ public readonly struct StepContext
     internal bool IsCancellationDeferred { get; private init; }
 
     /// <summary>
-    /// Runs a child with the current scope and cancellation token.
+    /// Runs a child with the current scope and cancellation token. In the function of a replacement, the replaced step
+    /// runs itself.
     /// </summary>
     /// <exception cref="OperationCanceledException">
     /// The current token is already canceled.
     /// </exception>
     [StackTraceHidden]
     public ValueTask<Result<T>> InvokeAsync<T>(IStep<T> step)
-        => Runtime.TryReplaceAsync<T, IStep<T>>(step, caller: null, call: 0, this, out var replaced)
-            ? replaced
-            : Runtime.ExecuteAsync<T, IStep<T>>(step, this);
+    {
+        CancellationToken.ThrowIfCancellationRequested();
+
+        var runtime = Runtime;
+        var handler = runtime.Handlers?.Find<T, IStep<T>>(
+            step,
+            caller: null,
+            number: 0,
+            location: null,
+            runtime.RunsOriginal(step));
+        return handler is not null
+            ? handler(new(step, this) { RunsPlan = true, IsAdmitted = true })
+            : runtime.ExecutePlanAsync<T, IStep<T>>(step.Plan, step, this, admitted: false);
+    }
 
     /// <summary>
     /// Runs a step that compiled code calls, or what the runtime runs instead of it.
@@ -74,7 +86,8 @@ public readonly struct StepContext
     {
         CancellationToken.ThrowIfCancellationRequested();
 
-        return Runtime.TryReplaceAsync<T, TStep>(step, caller, call, this, out var replaced) ? replaced
+        return Runtime.Handlers?.Find<T, TStep>(step, caller, call) is { } handler
+                ? StepHandlers.RunAsync(handler, step, this)
             : typeof(TStep).IsAbstract ? StepRuntime.RunEntryAsync(step.Plan, step, this) : step.RunAsync(this);
     }
 

@@ -167,25 +167,33 @@ public sealed class ValidatePlanTests
     }
 
     [Fact]
-    public async Task SuspendStep_Should_ResumeTheGroup_When_ABranchOfAGeneratedValidateWaits()
+    public async Task ReplaceAsync_Should_ResumeTheGroup_When_ABranchOfAGeneratedValidateWaits()
     {
         // arrange
-        var plan = ValidateNumbers.Plan.SuspendStep(StepSelector.OfType<ReadNumber>(), out var gate);
-        var cancellationToken = TestContext.Current.CancellationToken;
+        var release = new TaskCompletionSource();
+        var plan =
+            ValidateNumbers.Plan.ReplaceAsync<ReadNumber, ReadLater, int>(step =>
+                new(new TaskCompletionSource(), ReadAfterReleaseAsync(step.Id))
+            );
         var request = new ValidateNumbers(7);
 
         // act
         var original = await StepRuntime.Default.ExecuteAsync(ValidateNumbers.Plan, request, default);
         var pending = StepRuntime.Default.ExecuteAsync(plan, request, default).AsTask();
-        await gate.Entered.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
         var wasPending = !pending.IsCompleted;
-        gate.Release();
-        var result = await pending.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        release.SetResult();
+        var result = await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         // assert
         Assert.True(wasPending);
         Assert.False(plan.Root.IsSynchronous);
         Assert.Equal(original.Value, result.Value);
+
+        async Task<int> ReadAfterReleaseAsync(int id)
+        {
+            await release.Task;
+            return id;
+        }
     }
 
     private static ValidateNode<Request, (int, string)> Group(

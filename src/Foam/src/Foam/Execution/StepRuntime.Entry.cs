@@ -28,27 +28,8 @@ public sealed partial class StepRuntime
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(request);
 
-        return _preparation is null
-            ? ExecuteAsync(plan.Root, request, context.WithRuntime(this))
-            : ExecuteBodyAsync(plan.Root, request, context.WithRuntime(this));
-    }
-
-    // Not inlined: a runtime without listeners pays only the null test.
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private ValueTask<Result<T>> ExecuteBodyAsync<TRoot, T>(PlanNode<TRoot, T> root, TRoot request, StepContext context)
-        where TRoot : IStep<T>
-    {
-        PlanNode<TRoot, T> body;
-        try
-        {
-            body = _preparation!.GetBody(root);
-        }
-        catch (Exception exception)
-        {
-            return Faulted<T>(exception);
-        }
-
-        return ExecuteAsync(body, request, context);
+        Handlers?.AddPlan(plan.Root);
+        return ExecuteAsync(plan.Root, request, context.WithRuntime(this));
     }
 
     // The body of the default IStep<T>.RunAsync.

@@ -307,10 +307,6 @@ public abstract partial class PlanVisitor
             : new RecursiveRelinker(targets, _recursiveReads ??= new()).Relink(replacement, isRoot);
     }
 
-    // Prepared plans never leave the runtime, so no visitor meets an observation.
-    internal virtual PlanNode VisitObserve<TRoot, TResult>(ObserveNode<TRoot, TResult> node)
-        => throw new System.Diagnostics.UnreachableException();
-
     /// <summary>
     /// Visits the invoke node and returns its replacement.
     /// </summary>

@@ -1,3 +1,4 @@
+using Foam.Tests;
 using static Foam.Flow;
 
 namespace Foam.Testing.Tests;
@@ -9,20 +10,21 @@ public sealed class RecursivePlanVisitorTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public async Task RecordCalls_Should_RecordEveryLevel_When_APlanIsRecursive(bool mutual, bool marked)
+    public async Task Rewrite_Should_RebuildEveryLevel_When_APlanIsRecursive(bool mutual, bool marked)
     {
         // arrange
         var plan = CreatePlan(mutual, marked);
-        var recorded = plan.RecordCalls(out var log);
+        var visitor = new RebuildCallsVisitor();
+        var rewritten = plan.Rewrite(visitor);
 
         // act
-        var result = await StepRuntime.Default.ExecuteAsync(recorded, new Countdown(3), default);
-        var text = recorded.ToText();
+        var result = await StepRuntime.Default.ExecuteAsync(rewritten, new Countdown(3), default);
+        var text = rewritten.ToText();
 
         // assert
         Assert.Equal(2, result.Value);
-        Assert.Equal(2, log.Calls.Count(c => c.StepType == typeof(Payment)));
-        Assert.Equal(3, log.Calls.Count(c => c.StepType == typeof(Countdown)));
+        Assert.Equal(2, visitor.Steps.Count(step => step is Payment));
+        Assert.Equal(3, visitor.Steps.Count(step => step is Countdown));
         Assert.Contains("(recursive link)", text);
     }
 
@@ -31,12 +33,13 @@ public sealed class RecursivePlanVisitorTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public async Task FailStep_Should_InjectAtTheBaseCase_When_APlanIsRecursive(bool mutual, bool marked)
+    public async Task Rewrite_Should_FailAtTheBaseCase_When_AVisitorPutsAFailureInADeepCall(bool mutual, bool marked)
     {
         // arrange
         var plan = CreatePlan(mutual, marked);
         var declined = new Declined();
-        var rewritten = plan.FailStep(StepSelector.OfType<Payment>(), declined);
+        var failure = PlanNode.Fail<Countdown, int>((ref _, _) => Error(declined));
+        var rewritten = plan.Rewrite(new ReplacePayment(failure));
 
         // act
         var original = await StepRuntime.Default.ExecuteAsync(plan, new Countdown(3), default);
@@ -57,7 +60,7 @@ public sealed class RecursivePlanVisitorTests
     {
         // arrange
         var plan = CreatePlan(mutual, marked);
-        var replaced = plan.ReplaceAsync<Payment, Replacement, int>(static _ => new());
+        var replaced = plan.ReplaceAsync<Payment, Replacement, int>(static _ => new(Task.CompletedTask));
 
         // act
         var result = await StepRuntime.Default.ExecuteAsync(replaced, new Countdown(3), default);
@@ -71,11 +74,11 @@ public sealed class RecursivePlanVisitorTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public async Task ReplaceStep_Should_ReplaceDeepCalls_When_APlanIsRecursive(bool mutual, bool marked)
+    public async Task Rewrite_Should_ReplaceDeepCalls_When_AVisitorPutsAValueInThem(bool mutual, bool marked)
     {
         // arrange
         var plan = CreatePlan(mutual, marked);
-        var rewritten = plan.ReplaceStep(StepSelector.OfType<Payment>(), 100);
+        var rewritten = plan.Rewrite(new ReplacePayment(PlanNode.Ok<Countdown, int>(100)));
 
         // act
         var result = await StepRuntime.Default.ExecuteAsync(rewritten, new Countdown(3), default);
@@ -89,29 +92,39 @@ public sealed class RecursivePlanVisitorTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public async Task SuspendStep_Should_WaitAtADeepCall_When_APlanIsRecursive(bool mutual, bool marked)
+    public async Task ReplaceAsync_Should_WaitAtADeepCall_When_TheReplacementSuspends(bool mutual, bool marked)
     {
         // arrange
         var plan = CreatePlan(mutual, marked);
-        var rewritten = plan.SuspendStep(StepSelector.OfType<Payment>(), out var gate);
+        var release = new TaskCompletionSource();
+        var entered = 0;
+        var rewritten =
+            plan.ReplaceAsync<Payment, Replacement, int>(_ =>
+            {
+                entered++;
+                return new(release.Task);
+            });
 
         // act
-        var run = StepRuntime.Default.ExecuteAsync(rewritten, new Countdown(3), default);
-        try
-        {
-            Assert.True(gate.Entered.IsCompletedSuccessfully);
-            Assert.False(run.IsCompleted);
-        }
-        finally
-        {
-            gate.Release();
-        }
+        var run = StepRuntime.Default.ExecuteAsync(rewritten, new Countdown(3), default).AsTask();
+        var (enteredBefore, completedBefore) = (entered, run.IsCompleted);
+        release.SetResult();
+        var result = await run;
 
         // assert
-        Assert.Equal(2, (await run).Value);
+        Assert.Equal((1, false), (enteredBefore, completedBefore));
+        Assert.Equal(2, entered);
+        Assert.Equal(101, result.Value);
     }
 
-    private sealed record Replacement : IStep<int>
+    // Puts the same node in place of every call of Payment.
+    private sealed class ReplacePayment(PlanNode<Countdown, int> replacement) : PlanVisitor
+    {
+        protected override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
+            => node is CallNode<Countdown, Payment, int> ? replacement : base.VisitCall(node);
+    }
+
+    private sealed record Replacement(Task Release) : IStep<int>
     {
         private static readonly Plan<Replacement, int> s_plan = new(
             PlanNode.LeafAsync<Replacement, int>(
@@ -123,6 +136,7 @@ public sealed class RecursivePlanVisitorTests
 
         private async ValueTask<Result<int>> Execute(StepContext context)
         {
+            await Release;
             await Task.Yield();
             return Ok(100);
         }

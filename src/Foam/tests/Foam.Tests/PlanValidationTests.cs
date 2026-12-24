@@ -880,7 +880,7 @@ public sealed class PlanValidationTests
     }
 
     [Fact]
-    public void Validate_Should_ReportEachUncheckedSiteOnce_When_ARecordedPlanRunsOneCalleeTwice()
+    public void Validate_Should_ReportEachUncheckedSiteOnce_When_ARewrittenPlanRunsOneCalleeTwice()
     {
         // arrange
         var first =
@@ -892,7 +892,7 @@ public sealed class PlanValidationTests
                 static (ref _, _) => new(new ValidationRead<string>()),
                 static () => ValidationOpaqueCaller.Plan.Root);
         var root = PlanNode.Then(first, PlanNode.Lambda(PlanNode.Parameter<int>("value"), second));
-        var plan = new Plan<ValidationRoot, int>(root).RecordCalls(out _);
+        var plan = new Plan<ValidationRoot, int>(root).Rewrite(new RebuildCallsVisitor());
 
         // act
         var result = plan.Validate(new Probe(typeof(Store<string>)));

@@ -187,15 +187,16 @@ public sealed class RecursivePlanTests
         var original = await StepRuntime.Default.ExecuteAsync(plan, input, default);
         var withReader = introducesRead ? plan.Replace(payment, reader) : plan;
         var replaced = withReader.Replace(unrelated, PlanNode.Ok<Countdown, bool>(true));
-        var recorded = withReader.RecordCalls(out var log);
+        var visitor = new RebuildCallsVisitor();
+        var rebuilt = withReader.Rewrite(visitor);
         var replacedResult = await StepRuntime.Default.ExecuteAsync(replaced, input, default);
-        var recordedResult = await StepRuntime.Default.ExecuteAsync(recorded, input, default);
+        var rebuiltResult = await StepRuntime.Default.ExecuteAsync(rebuilt, input, default);
 
         // assert
         Assert.Equal((introducesRead ? 1 : 7) * levels, original.Value);
         Assert.Equal(7 * levels, replacedResult.Value);
-        Assert.Equal(replacedResult.Value, recordedResult.Value);
-        Assert.Equal(2 * levels - 1, log.Calls.Count());
+        Assert.Equal(replacedResult.Value, rebuiltResult.Value);
+        Assert.Equal(2 * levels - 1, visitor.Steps.Count);
     }
 
     [Fact]
