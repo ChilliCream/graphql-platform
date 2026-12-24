@@ -106,28 +106,17 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_b33f14dd_1 {
-                  items {
-                    id
-                    media {
-                      __typename
-                    }
-                  }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b33f14dd_1 {
+              items {
+                id
+                media {
+                  id
                 }
-            - document: |
-                query Op_b33f14dd_4 {
-                  items {
-                    media {
-                      id
-                    }
-                  }
-                }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -136,28 +125,11 @@ sourceSchemas:
                     {
                       "id": "i1",
                       "media": {
-                        "__typename": "Media"
-                      }
-                    },
-                    {
-                      "id": "i2",
-                      "media": {
-                        "__typename": "Media"
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
-                      "media": {
                         "id": "m1"
                       }
                     },
                     {
+                      "id": "i2",
                       "media": {
                         "id": "owner-null"
                       }
@@ -223,7 +195,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: ea5eee85ae76300bb7513a8afe7a1a99c159ae9eb148e49fa1886934997add93
+  id: da278f6569d4cb010000de58182e1dba90c2cbda0288540eab1617a6c4033919
   operation:
     - document: |
         {
@@ -247,6 +219,26 @@ operationPlan:
   searchSpace: 1
   expandedNodes: 2
   nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_b33f14dd_1
+        kind: Query
+        document: |
+          query Op_b33f14dd_1 {
+            items {
+              id
+              media {
+                id
+              }
+            }
+          }
+        hash: 1cfc24402053575b199a147ea25207c4ce07f2f541245ac3d1fde41fd8ea3b95
+        shortHash: 1cfc2440
+        xxHash: 16847106342278906794
+      resultSelectionSet: >-
+        { items }
     - id: 2
       type: Operation
       schema: r
@@ -280,8 +272,8 @@ operationPlan:
           selectionMap: >-
             media.owner.name
       dependencies:
+        - id: 1
         - id: 3
-        - id: 5
     - id: 3
       type: Operation
       schema: b
@@ -311,45 +303,4 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 5
-    - id: 1
-      type: Operation
-      schema: c
-      operation:
-        name: Op_b33f14dd_1
-        kind: Query
-        document: |
-          query Op_b33f14dd_1 {
-            items {
-              id
-              media {
-                __typename
-              }
-            }
-          }
-        hash: 9426b7e264ab06f68da064bcbcacd5225e06e3a294391df6faedad942163857a
-        shortHash: 9426b7e2
-        xxHash: 17087754062513751143
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 5
-    - id: 4
-      type: Operation
-      schema: c
-      operation:
-        name: Op_b33f14dd_4
-        kind: Query
-        document: |
-          query Op_b33f14dd_4 {
-            items {
-              media {
-                id
-              }
-            }
-          }
-        hash: d0bac6b2b824c3aed3b2aa1a1dc65e739a11a184bf9f2a989a841d30871b82c9
-        shortHash: d0bac6b2
-        xxHash: 7262657547094495519
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 5
+        - id: 1

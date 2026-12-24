@@ -84,7 +84,7 @@ sourceSchemas:
                   }
                 ]
             - document: |
-                query Op_919a3869_6($__fusion_6_id: String!) {
+                query Op_919a3869_5($__fusion_6_id: String!) {
                   mediaById(id: $__fusion_6_id) {
                     owner {
                       name
@@ -164,39 +164,20 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_919a3869_1 {
-                  items {
-                    id
-                    cover {
-                      __typename
-                    }
-                    media {
-                      __typename
-                    }
-                  }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_919a3869_1 {
+              items {
+                id
+                cover {
+                  id
                 }
-            - document: |
-                query Op_919a3869_4 {
-                  items {
-                    cover {
-                      id
-                    }
-                  }
+                media {
+                  id
                 }
-            - document: |
-                query Op_919a3869_7 {
-                  items {
-                    media {
-                      id
-                    }
-                  }
-                }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -205,51 +186,17 @@ sourceSchemas:
                     {
                       "id": "i1",
                       "cover": {
-                        "__typename": "Cover"
-                      },
-                      "media": {
-                        "__typename": "Media"
-                      }
-                    },
-                    {
-                      "id": "i2",
-                      "cover": {
-                        "__typename": "Cover"
-                      },
-                      "media": {
-                        "__typename": "Media"
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
-                      "cover": {
                         "id": "c1"
-                      }
-                    },
-                    {
-                      "cover": {
-                        "id": "c2"
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
+                      },
                       "media": {
                         "id": "m1"
                       }
                     },
                     {
+                      "id": "i2",
+                      "cover": {
+                        "id": "c2"
+                      },
                       "media": {
                         "id": "lookup-null"
                       }
@@ -295,7 +242,7 @@ sourceSchemas:
                   }
                 ]
             - document: |
-                query Op_919a3869_5($__fusion_4_name: String, $__fusion_5_id: String!) {
+                query Op_919a3869_4($__fusion_4_name: String, $__fusion_5_id: String!) {
                   itemById(id: $__fusion_5_id) {
                     ownerLabel(name: $__fusion_4_name)
                   }
@@ -333,7 +280,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 2d1cb9a54793c01c344e1baf3060232da3e9ef87f62d5213db841421a49416a3
+  id: 77ee2b9cf81b4254601ad4971c7c6f8d7aa7373e182e9c19f73d7090b35bb3fa
   operation:
     - document: |
         {
@@ -361,7 +308,7 @@ operationPlan:
       hash: 919a3869662c8ae4ef51162b03e30b88
       shortHash: 919a3869
   searchSpace: 2
-  expandedNodes: 7
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation
@@ -374,59 +321,18 @@ operationPlan:
             items {
               id
               cover {
-                __typename
-              }
-              media {
-                __typename
-              }
-            }
-          }
-        hash: b55a95f973dcaf4387931bc2c2e1339b423f7f37011ece41c211a4d0ea54efd5
-        shortHash: b55a95f9
-        xxHash: 17915232218862143600
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 8
-    - id: 4
-      type: Operation
-      schema: c
-      operation:
-        name: Op_919a3869_4
-        kind: Query
-        document: |
-          query Op_919a3869_4 {
-            items {
-              cover {
                 id
               }
-            }
-          }
-        hash: d8ec2d0d4af14a02dc3ed5d145f1360ead41622a571620519f30b7d2e2820cd1
-        shortHash: d8ec2d0d
-        xxHash: 2783535223214025211
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 8
-    - id: 7
-      type: Operation
-      schema: c
-      operation:
-        name: Op_919a3869_7
-        kind: Query
-        document: |
-          query Op_919a3869_7 {
-            items {
               media {
                 id
               }
             }
           }
-        hash: 2414ffeb3935b1948e599d9b0e2d37b18219e75f0fa873db58ae6a0a18b00049
-        shortHash: 2414ffeb
-        xxHash: 9478796227308969832
+        hash: 7b5b058c126014dd062d0e685aa6c02ad765d71ec298ffc15e6934760c940c00
+        shortHash: 7b5b058c
+        xxHash: 2646564805210789218
       resultSelectionSet: >-
         { items }
-      batchingGroupId: 8
     - id: 3
       type: Operation
       schema: b
@@ -449,7 +355,7 @@ operationPlan:
         { owner }
       source: $.coverById
       target: $.items.cover
-      batchingGroupId: 9
+      batchingGroupId: 6
       requirements:
         - name: __fusion_3_id
           type: String!
@@ -457,30 +363,30 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 4
-    - id: 6
+        - id: 1
+    - id: 5
       type: Operation
       schema: b
       operation:
-        name: Op_919a3869_6
+        name: Op_919a3869_5
         kind: Query
         document: |
-          query Op_919a3869_6($__fusion_6_id: String!) {
+          query Op_919a3869_5($__fusion_6_id: String!) {
             mediaById(id: $__fusion_6_id) {
               owner {
                 name
               }
             }
           }
-        hash: 5e60605aa6b7fa1f2ef223a90d1fc99de6175bf11cc06a0e189f16cdb4e9e6f3
-        shortHash: 5e60605a
-        xxHash: 11245419189582902294
+        hash: f029368fc547850e8c4601893e95d42cedffa67b60f08ca4874b0c2c39aca4ae
+        shortHash: f029368f
+        xxHash: 3178270200834689155
       lookupTypeName: Media
       resultSelectionSet: >-
         { owner }
       source: $.mediaById
       target: $.items.media
-      batchingGroupId: 9
+      batchingGroupId: 6
       requirements:
         - name: __fusion_6_id
           type: String!
@@ -488,7 +394,7 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 7
+        - id: 1
     - id: 2
       type: Operation
       schema: r
@@ -509,7 +415,7 @@ operationPlan:
         { coverLabel }
       source: $.itemById
       target: $.items
-      batchingGroupId: 10
+      batchingGroupId: 7
       requirements:
         - name: __fusion_1_id
           type: String!
@@ -524,27 +430,27 @@ operationPlan:
       dependencies:
         - id: 1
         - id: 3
-    - id: 5
+    - id: 4
       type: Operation
       schema: r
       operation:
-        name: Op_919a3869_5
+        name: Op_919a3869_4
         kind: Query
         document: |
-          query Op_919a3869_5($__fusion_4_name: String, $__fusion_5_id: String!) {
+          query Op_919a3869_4($__fusion_4_name: String, $__fusion_5_id: String!) {
             itemById(id: $__fusion_5_id) {
               ownerLabel(name: $__fusion_4_name)
             }
           }
-        hash: 627c0cb086bf3a05a594ebdb4971e64bd81a9dcf82344993ac92637e7fb898cf
-        shortHash: 627c0cb0
-        xxHash: 15738678110436360961
+        hash: 319113cd8c33ac8727b37fb77aa41a60ded44e2ac4dc79242c1508476ee40cdc
+        shortHash: 319113cd
+        xxHash: 10107120957858476064
       lookupTypeName: Item
       resultSelectionSet: >-
         { ownerLabel }
       source: $.itemById
       target: $.items
-      batchingGroupId: 10
+      batchingGroupId: 7
       requirements:
         - name: __fusion_4_name
           type: String
@@ -558,4 +464,4 @@ operationPlan:
             id
       dependencies:
         - id: 1
-        - id: 6
+        - id: 5
