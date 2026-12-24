@@ -167,7 +167,9 @@ public sealed class PlanParityTests
         });
 
         // assert
-        // Known difference from n2x.3. Remove this expectation when the runtime policy changes.
+        // Known difference: the compiled method awaits the leaf, so a task that faulted with an
+        // OperationCanceledException ends canceled, while the walk hands the faulted task on. Remove this expectation
+        // when the runtime treats both the same.
         Assert.Equal([new("Task status", "Canceled", "Faulted")], report.Differences);
 
         async ValueTask<Result<int>> AwaitLeaf(Request request)
