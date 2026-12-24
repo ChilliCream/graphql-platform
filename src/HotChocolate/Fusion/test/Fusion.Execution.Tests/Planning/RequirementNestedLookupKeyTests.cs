@@ -131,6 +131,29 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_ReadNestedLookupKeyInRootFetch_When_TwoRequirementsNeedSameLookup()
+    {
+        // arrange
+        var schema = CreateSchema(withItemLookup: true);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+                ownerId
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_ReadKeyInObjectTypeFragment_When_RequirementInterfaceDoesNotDeclareKey()
     {
         // arrange
@@ -294,6 +317,7 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
               id: String!
               media: Media @external
               ownerLabel(name: String @require(field: "media<Photo>.owner.name")): String
+              ownerId(id: String @require(field: "media<Photo>.owner.id")): String
             }
 
             interface Media {
@@ -305,6 +329,7 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
             }
 
             type Owner {
+              id: String! @external
               name: String @external
             }
             """);
