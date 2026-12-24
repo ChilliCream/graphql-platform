@@ -2,7 +2,7 @@ using HotChocolate.Types.Mutable;
 
 namespace HotChocolate.Fusion.Info;
 
-internal record FieldArgumentInfo(
+internal sealed record FieldArgumentInfo(
     MutableInputFieldDefinition Argument,
     MutableOutputFieldDefinition Field,
     MutableComplexTypeDefinition Type,

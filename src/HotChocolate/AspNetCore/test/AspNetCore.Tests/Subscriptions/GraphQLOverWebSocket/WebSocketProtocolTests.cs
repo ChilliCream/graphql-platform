@@ -23,7 +23,9 @@ using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.AspNetCore.Subscriptions.GraphQLOverWebSocket;
 
-public class WebSocketProtocolTests(TestServerFactory serverFactory, ITestOutputHelper output)
+public sealed class WebSocketProtocolTests(
+    TestServerFactory serverFactory,
+    ITestOutputHelper output)
     : SubscriptionTestBase(serverFactory)
 {
     [Fact]
@@ -611,10 +613,12 @@ public class WebSocketProtocolTests(TestServerFactory serverFactory, ITestOutput
                 await testServer.SendPostRequestAsync(
                     new ClientQueryRequest
                     {
-                        Query = @"
-                    mutation {
-                        complete(episode:NEW_HOPE)
-                    }"
+                        Query =
+                            """
+                            mutation {
+                                complete(episode:NEW_HOPE)
+                            }
+                            """
                     });
 
                 // assert
@@ -1322,7 +1326,7 @@ public class WebSocketProtocolTests(TestServerFactory serverFactory, ITestOutput
     private sealed class OperationStorage : IOperationDocumentStorage
     {
         private readonly Dictionary<string, OperationDocument> _cache =
-            new(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
         public ValueTask<IOperationDocument?> TryReadAsync(
             OperationDocumentId documentId,
@@ -1344,7 +1348,7 @@ public class WebSocketProtocolTests(TestServerFactory serverFactory, ITestOutput
         }
     }
 
-    private class AuthInterceptor : DefaultSocketSessionInterceptor
+    private sealed class AuthInterceptor : DefaultSocketSessionInterceptor
     {
         public override ValueTask<ConnectionStatus> OnConnectAsync(
             ISocketSession session,
@@ -1435,7 +1439,7 @@ public class WebSocketProtocolTests(TestServerFactory serverFactory, ITestOutput
         }
     }
 
-    private class PingPongInterceptor : DefaultSocketSessionInterceptor
+    private sealed class PingPongInterceptor : DefaultSocketSessionInterceptor
     {
         public bool OnPongInvoked { get; private set; }
 

@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Mocha.Tests;
 
-public class TraceparentHelperTests
+public sealed class TraceparentHelperTests
 {
     [Fact]
     public void FormatTraceparent_Activity_Returns_Correct_Format()

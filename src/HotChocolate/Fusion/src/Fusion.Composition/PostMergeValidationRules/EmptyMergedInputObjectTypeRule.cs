@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// input object type. An input object type with no fields, after considering <c>@inaccessible</c>
 /// annotations, is considered empty and invalid.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Empty-Merged-Input-Object-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Empty-Merged-Input-Object-Type">
 /// Specification
 /// </seealso>
 internal sealed class EmptyMergedInputObjectTypeRule : IEventHandler<InputTypeEvent>

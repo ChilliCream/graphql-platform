@@ -21,10 +21,12 @@ internal sealed class NitroTokenRefreshClient(HttpClient httpClient)
 
         var discoveryEndpoint = new Uri(
             $"{identityServer.AbsoluteUri.TrimEnd('/')}/.well-known/openid-configuration");
-        using var discoveryResponse = await httpClient.GetAsync(
-            discoveryEndpoint,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken);
+        using var discoveryResponse = await httpClient
+            .GetAsync(
+                discoveryEndpoint,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         if (!discoveryResponse.IsSuccessStatusCode)
         {
@@ -35,11 +37,13 @@ internal sealed class NitroTokenRefreshClient(HttpClient httpClient)
         Uri tokenEndpoint;
         try
         {
-            await using var discoveryStream = await discoveryResponse.Content
-                .ReadAsStreamAsync(cancellationToken);
-            using var discovery = await JsonDocument.ParseAsync(
-                discoveryStream,
-                cancellationToken: cancellationToken);
+            var discoveryStream = await discoveryResponse.Content
+                .ReadAsStreamAsync(cancellationToken)
+                .ConfigureAwait(false);
+            await using var discoveryStreamDisposal = discoveryStream.ConfigureAwait(false);
+            using var discovery = await JsonDocument
+                .ParseAsync(discoveryStream, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
 
             if (!discovery.RootElement.TryGetProperty("issuer", out var issuerValue)
                 || issuerValue.ValueKind is not JsonValueKind.String
@@ -77,19 +81,20 @@ internal sealed class NitroTokenRefreshClient(HttpClient httpClient)
             new KeyValuePair<string, string>("refresh_token", refreshToken),
             new KeyValuePair<string, string>("client_id", clientId)
         ]);
-        using var tokenResponse = await httpClient.PostAsync(
-            tokenEndpoint,
-            content,
-            cancellationToken);
+        using var tokenResponse = await httpClient
+            .PostAsync(tokenEndpoint, content, cancellationToken)
+            .ConfigureAwait(false);
 
         JsonDocument responseDocument;
         try
         {
-            await using var tokenStream = await tokenResponse.Content
-                .ReadAsStreamAsync(cancellationToken);
-            responseDocument = await JsonDocument.ParseAsync(
-                tokenStream,
-                cancellationToken: cancellationToken);
+            var tokenStream = await tokenResponse.Content
+                .ReadAsStreamAsync(cancellationToken)
+                .ConfigureAwait(false);
+            await using var tokenStreamDisposal = tokenStream.ConfigureAwait(false);
+            responseDocument = await JsonDocument
+                .ParseAsync(tokenStream, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (JsonException)
         {

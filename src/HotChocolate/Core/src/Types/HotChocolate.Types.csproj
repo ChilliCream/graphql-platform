@@ -55,12 +55,8 @@
     <PackageReference Include="Microsoft.Extensions.ObjectPool" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' or '$(TargetFramework)' == 'net9.0' or '$(TargetFramework)' == 'net10.0'">
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <PackageReference Include="Microsoft.Extensions.Options" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
-    <PackageReference Include="System.IO.Pipelines" />
   </ItemGroup>
 
   <ItemGroup>
@@ -136,12 +132,6 @@
 
     <Compile Update="Text\Json\ResultElement.ObjectEnumerator.cs">
       <DependentUpon>ResultElement.cs</DependentUpon>
-    </Compile>
-
-    <Compile Update="Properties\TextJsonResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>TextJsonResources.resx</DependentUpon>
     </Compile>
 
     <Compile Update="Execution\Processing\MiddlewareContext.Arguments.cs">
@@ -234,12 +224,6 @@
 
     <Compile Update="Execution\RequestExecutorManager.Warmup.cs">
       <DependentUpon>RequestExecutorManager.cs</DependentUpon>
-    </Compile>
-
-    <Compile Update="Properties\FetchingResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>FetchingResources.resx</DependentUpon>
     </Compile>
 
     <Compile Update="Execution\Processing\SubscriptionExecutor.Subscription.cs">
@@ -421,40 +405,6 @@
     <Compile Update="Types\InterfaceType.Initialization.cs">
       <DependentUpon>InterfaceType.cs</DependentUpon>
     </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\TypeResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>TypeResources.resx</DependentUpon>
-    </Compile>
-
-    <EmbeddedResource Update="Properties\TypeResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>TypeResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-
-    <Compile Update="Properties\Resources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>Resources.resx</DependentUpon>
-    </Compile>
-
-    <EmbeddedResource Update="Properties\Resources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-
-    <EmbeddedResource Update="Properties\TextJsonResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>TextJsonResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-
-    <EmbeddedResource Update="Properties\FetchingResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>FetchingResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

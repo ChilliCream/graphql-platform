@@ -10,7 +10,7 @@ import { AppFrame } from "../../../primitives/reel/AppFrame";
 import { Cursor } from "../../../primitives/reel/Cursor";
 import { CodeBlock } from "../../../primitives/CodeBlock";
 import { PlanGraph } from "../../../primitives/reel/PlanGraph";
-import { TABREEL_CANVAS } from "../../../primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "../../../primitives/reel/TabReel";
 import { UnderlineTab } from "../../../primitives/UnderlineTab";
 import { Badge } from "../../../primitives/Badge";
 import { token } from "../../../lib/tokens";
@@ -32,8 +32,8 @@ import {
   IconApiGateway,
 } from "../../../primitives/icons";
 
-const W = TABREEL_CANVAS.w;
-const H = TABREEL_CANVAS.h;
+const W = TAB_REEL_CANVAS.w;
+const H = TAB_REEL_CANVAS.h;
 
 const ORANGE = token.graphEdgeActive;
 
@@ -64,8 +64,8 @@ const TL = timeline([
   { name: "subgraphReveal", ms: 4800 },
 ]);
 
-export const QUERYPLAN_MS = TL.total;
-export const QUERYPLAN_TL = TL;
+export const QUERY_PLAN_MS = TL.total;
+export const QUERY_PLAN_TL = TL;
 
 const RESPONSE = `{
   "data": {

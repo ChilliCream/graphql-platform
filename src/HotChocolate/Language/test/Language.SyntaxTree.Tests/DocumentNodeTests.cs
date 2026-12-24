@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class DocumentNodeTests
+public sealed class DocumentNodeTests
 {
     [Fact]
     public void CreateDocumentWithLocation()
@@ -22,7 +22,8 @@ public class DocumentNodeTests
         // assert
         Assert.Equal(SyntaxKind.Document, document.Kind);
         Assert.Equal(location, document.Location);
-        Assert.Collection(document.Definitions, d => Assert.Equal(fragment, d));
+        var definition = Assert.Single(document.Definitions);
+        Assert.Equal(fragment, definition);
     }
 
     [Fact]
@@ -43,7 +44,8 @@ public class DocumentNodeTests
         // assert
         Assert.Equal(SyntaxKind.Document, document.Kind);
         Assert.Null(document.Location);
-        Assert.Collection(document.Definitions, d => Assert.Equal(fragment, d));
+        var definition = Assert.Single(document.Definitions);
+        Assert.Equal(fragment, definition);
     }
 
     [Fact]
@@ -112,7 +114,8 @@ public class DocumentNodeTests
         document = document.WithDefinitions(new IDefinitionNode[] { fragment });
 
         // assert
-        Assert.Collection(document.Definitions, d => Assert.Equal(fragment, d));
+        var definition = Assert.Single(document.Definitions);
+        Assert.Equal(fragment, definition);
     }
 
     [Fact]

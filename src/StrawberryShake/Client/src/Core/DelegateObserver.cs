@@ -1,6 +1,6 @@
 namespace StrawberryShake;
 
-internal class DelegateObserver<T> : IObserver<T>
+internal sealed class DelegateObserver<T> : IObserver<T>
 {
     private readonly Action<T> _next;
     private readonly Action? _complete;

@@ -31,7 +31,7 @@ public sealed class QueryType : ObjectType
 
                 if (!ProductData.AllProductsById.TryGetValue(id, out var product))
                 {
-                    return new List<object>();
+                    return [];
                 }
 
                 var results = new List<object>();

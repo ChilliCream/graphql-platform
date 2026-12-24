@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution.Processing;
 
-public class OperationFeatureCollectionTests
+public sealed class OperationFeatureCollectionTests
 {
     private static readonly TimeSpan s_handshakeTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan s_completionTimeout = TimeSpan.FromSeconds(60);

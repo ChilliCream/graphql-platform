@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Configuration;
 
-public class TypeDiscoveryTests
+public sealed class TypeDiscoveryTests
 {
     [Fact]
     public void InferDateTime()
@@ -74,7 +74,7 @@ public class TypeDiscoveryTests
                 .Create();
 
         Assert.Equal(
-            "The name `LocalDate` was already registered by another type.",
+            "The name 'LocalDate' was already registered by another type.",
             Assert.Throws<SchemaException>(Act).Errors[0].Message);
     }
 

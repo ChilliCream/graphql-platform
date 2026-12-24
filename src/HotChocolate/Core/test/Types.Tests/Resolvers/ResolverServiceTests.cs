@@ -5,7 +5,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Resolvers;
 
-public class ResolverServiceTests
+public sealed class ResolverServiceTests
 {
     [Fact]
     public async Task Resolver_Service_Attribute_Default_Scope()

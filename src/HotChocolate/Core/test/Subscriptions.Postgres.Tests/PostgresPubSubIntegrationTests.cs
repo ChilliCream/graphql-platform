@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Subscriptions.Postgres;
 
-public class PostgresPubSubIntegrationTests
+public sealed class PostgresPubSubIntegrationTests
     : SubscriptionIntegrationTestBase
     , IAsyncLifetime
 {

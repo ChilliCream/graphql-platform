@@ -57,7 +57,8 @@ public static class DisposeExecutablesTests
         public IExecutable<string> Items(IExecutable<string> result) => result;
     }
 
-    private class AsyncDisposableExecutable(string[] items) : Executable<string>, IAsyncDisposable
+    private sealed class AsyncDisposableExecutable(string[] items)
+        : Executable<string>, IAsyncDisposable
     {
         public override object Source => items;
 
@@ -89,7 +90,7 @@ public static class DisposeExecutablesTests
         }
     }
 
-    private class DisposableExecutable(string[] items) : Executable<string>, IDisposable
+    private sealed class DisposableExecutable(string[] items) : Executable<string>, IDisposable
     {
         public override object Source => items;
 

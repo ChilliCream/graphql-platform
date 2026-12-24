@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class SortProviderExtensionsTests
+public sealed class SortProviderExtensionsTests
 {
     [Fact]
     public void Merge_Should_Merge_OperationHandlersAndPrependExtensionHandlers()

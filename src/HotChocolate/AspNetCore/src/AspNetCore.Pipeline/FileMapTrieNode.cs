@@ -5,6 +5,7 @@ namespace HotChocolate.AspNetCore;
 internal sealed class FileMapTrieNode
 {
     private List<Entry>? _nodes;
+    private bool _isBound;
 
     public string? FileKey { get; private set; }
 
@@ -73,6 +74,24 @@ internal sealed class FileMapTrieNode
         }
 
         FileKey = fileKey;
+    }
+
+    /// <summary>
+    /// Binds this leaf's file to a variable value.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> the first time it is called;
+    /// <c>false</c> if the file was already bound to a value.
+    /// </returns>
+    public bool TryBind()
+    {
+        if (_isBound)
+        {
+            return false;
+        }
+
+        _isBound = true;
+        return true;
     }
 
     private readonly struct Entry(string key)

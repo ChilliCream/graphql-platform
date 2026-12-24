@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Sorting;
 
-public class SortConventionTests
+public sealed class SortConventionTests
 {
     [Fact]
     public void SortConvention_Should_Work_When_ConfigurationIsComplete()
@@ -100,7 +100,7 @@ public class SortConventionTests
     }
 
     [Fact]
-    public void SortConvention_Should_Fail_When_OperationsInUknown()
+    public void SortConvention_Should_Fail_When_OperationsInUnknown()
     {
         // arrange
         var provider = new QueryableSortProvider(
@@ -123,8 +123,8 @@ public class SortConventionTests
         var error =
             Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -171,8 +171,8 @@ public class SortConventionTests
         var error =
             Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -199,8 +199,8 @@ public class SortConventionTests
         var error =
             Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public class SortConventionTests
             });
 
         var convention = new SortConvention(
-            descriptor =>
+            _ =>
             {
             });
 
@@ -373,7 +373,7 @@ public class SortConventionTests
         Assert.True(schema.Types.TryGetType("SortInput", out _));
     }
 
-    protected Schema CreateSchemaWithTypes(
+    private Schema CreateSchemaWithTypes(
         ISortInputType type,
         SortConvention convention,
         params Type[] extensions)
@@ -397,7 +397,7 @@ public class SortConventionTests
         return builder.Create();
     }
 
-    protected Schema CreateSchemaWith(
+    private Schema CreateSchemaWith(
         ISortInputType type,
         SortConvention convention,
         params SortConventionExtension[] extensions)

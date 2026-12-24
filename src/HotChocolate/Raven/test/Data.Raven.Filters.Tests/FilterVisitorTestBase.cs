@@ -20,9 +20,8 @@ public abstract class FilterVisitorTestBase : IAsyncLifetime
 
     protected T[] CreateEntity<T>(params T[] entities) => entities;
 
-    protected IRequestExecutor CreateSchema<TEntity, T>(
+    protected IRequestExecutor CreateSchemaCore<TEntity, T>(
         TEntity[] entities,
-        FilterConvention? convention = null,
         bool withPaging = false,
         Action<IRequestExecutorBuilder>? configure = null)
         where TEntity : class

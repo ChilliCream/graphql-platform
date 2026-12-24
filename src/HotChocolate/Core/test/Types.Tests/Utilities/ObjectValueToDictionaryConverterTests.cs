@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Utilities;
 
-public class ObjectValueToDictionaryConverterTests
+public sealed class ObjectValueToDictionaryConverterTests
 {
     [Fact]
     public void Convert_ObjectGraphWithScalars_DictionaryWithClrRepres()

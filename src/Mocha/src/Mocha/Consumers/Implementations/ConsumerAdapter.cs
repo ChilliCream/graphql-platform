@@ -26,6 +26,6 @@ internal sealed class ConsumerAdapter<TConsumer, TMessage> : Consumer
     {
         var consumer = context.Services.GetRequiredService<TConsumer>();
         var typedContext = new ConsumeContext<TMessage>(context);
-        await consumer.ConsumeAsync(typedContext);
+        await consumer.ConsumeAsync(typedContext).ConfigureAwait(false);
     }
 }

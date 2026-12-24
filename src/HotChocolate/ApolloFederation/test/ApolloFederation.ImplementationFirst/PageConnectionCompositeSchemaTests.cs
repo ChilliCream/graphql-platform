@@ -8,7 +8,7 @@ namespace HotChocolate.ApolloFederation;
 // ApplyShareableToConnections, ApplyShareableToPageInfo and ApplyShareableToNodeFields).
 // Unlike the Apollo Federation interceptor, every composite site registers the Shareable
 // directive type before applying it, so building the schema must not crash.
-public class PageConnectionCompositeSchemaTests
+public sealed class PageConnectionCompositeSchemaTests
 {
     [Fact]
     public async Task PageConnection_Field_With_CompositeSourceSchema_Builds_Schema()

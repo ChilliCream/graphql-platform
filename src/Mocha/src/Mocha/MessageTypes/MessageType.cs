@@ -19,12 +19,7 @@ public class MessageType
 
     private IMessageSerializerRegistry _serializerRegistry = null!;
 
-    private ImmutableDictionary<MessageContentType, IMessageSerializer> _serializer
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<MessageContentType, IMessageSerializer>.Empty;
-#endif
+    private ImmutableDictionary<MessageContentType, IMessageSerializer> _serializer = [];
 
     /// <summary>
     /// Gets the URN-based identity string that uniquely identifies this message type on the wire.

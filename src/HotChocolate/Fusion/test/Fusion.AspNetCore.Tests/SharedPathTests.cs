@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class SharedPathTests : FusionTestBase
+public sealed class SharedPathTests : FusionTestBase
 {
     [Fact]
     public async Task Single_Shared_Root_Field()

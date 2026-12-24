@@ -5,7 +5,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.HelloWorldSchemaFirst;
 
-public class HelloWorldSchemaFirstTests
+public sealed class HelloWorldSchemaFirstTests
 {
     [Fact]
     public async Task SimpleHelloWorldWithoutTypeBinding()
@@ -14,10 +14,11 @@ public class HelloWorldSchemaFirstTests
                 "{ hello }",
                 c => c
                     .AddDocumentFromString(
-                        @"
+                        """
                         type Query {
                             hello: String
-                        }")
+                        }
+                        """)
                     .AddResolver("Query", "hello", () => "world"))
             .MatchSnapshotAsync();
     }
@@ -29,10 +30,11 @@ public class HelloWorldSchemaFirstTests
                 "{ hello(a: \"foo\") }",
                 c => c
                     .AddDocumentFromString(
-                        @"
+                        """
                         type Query {
                             hello(a: String!): String
-                        }")
+                        }
+                        """)
                     .AddResolver("Query", "hello", ctx => ctx.ArgumentValue<string>("a")))
             .MatchSnapshotAsync();
     }
@@ -44,11 +46,12 @@ public class HelloWorldSchemaFirstTests
                 "{ hello world }",
                 c => c
                     .AddDocumentFromString(
-                        @"
+                        """
                         type Query {
                             hello: String
                             world: String
-                        }")
+                        }
+                        """)
                     .AddResolver<QueryA>("Query")
                     .AddResolver<QueryB>("Query"))
             .MatchSnapshotAsync();
@@ -61,9 +64,11 @@ public class HelloWorldSchemaFirstTests
                 "{ hello(a: \"foo_\") }",
                 c => c
                     .AddDocumentFromString(
-                        @"type Query {
+                        """
+                        type Query {
                             hello(a: String!): String
-                        }")
+                        }
+                        """)
                     .AddResolver<QueryC>("Query"))
             .MatchSnapshotAsync();
     }

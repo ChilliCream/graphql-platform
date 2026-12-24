@@ -9,7 +9,7 @@ using HotChocolate.Types;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Represents a GraphQL interface type definition in a fusion schema.
+/// Represents a GraphQL interface type definition in a Fusion schema.
 /// </summary>
 public sealed class FusionInterfaceTypeDefinition(
     string name,

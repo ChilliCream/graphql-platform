@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Filters.Expressions;
 
-public class QueryableFilterVisitorEnumTests : FilterVisitorTestBase
+public sealed class QueryableFilterVisitorEnumTests : FilterVisitorTestBase
 {
     [Fact]
     public void Create_EnumEqual_Expression()

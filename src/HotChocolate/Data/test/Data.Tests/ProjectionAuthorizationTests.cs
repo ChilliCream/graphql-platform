@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class ProjectionAuthorizationTests
+public sealed class ProjectionAuthorizationTests
 {
     [Fact]
     public async Task Projection_Should_NotLeakInternalSelections_When_AuthorizedIsProjectedFieldIsNotSelected()

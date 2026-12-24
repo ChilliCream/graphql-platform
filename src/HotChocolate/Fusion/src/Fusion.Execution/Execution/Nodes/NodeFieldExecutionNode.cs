@@ -48,7 +48,7 @@ public sealed class NodeFieldExecutionNode : ExecutionNode
     public Dictionary<string, ExecutionNode> Branches => _branches;
 
     /// <summary>
-    /// Get the value passed to the id argument of the node field.
+    /// Get the value passed to the <c>id</c> argument of the node field.
     /// This can be a <see cref="VariableNode" /> or a <see cref="StringValueNode" />.
     /// </summary>
     public IValueNode IdValue => _idValue;
@@ -80,7 +80,7 @@ public sealed class NodeFieldExecutionNode : ExecutionNode
                         $"Expected either a {nameof(VariableNode)} or {nameof(StringValueNode)}.")
                 };
 
-                // We have an invalid id or a valid id of a type that does not implement the Node interface
+                // We have an invalid ID or a valid ID of a type that does not implement the Node interface
                 var error = ErrorHelper.InvalidNodeIdFormat(nodeId);
 
                 context.AddErrors(error, _resultSelectionSet, Path.Root);
@@ -110,7 +110,7 @@ public sealed class NodeFieldExecutionNode : ExecutionNode
         if (!context.TryParseTypeNameFromId(id, out var typeName)
             || !context.TryGetNodeLookupSchemaForType(typeName, out var schemaName))
         {
-            // We have an invalid id or a valid id of a type that does not implement the Node interface
+            // We have an invalid ID or a valid ID of a type that does not implement the Node interface
             var error = ErrorHelper.InvalidNodeIdFormat(id);
 
             context.AddErrors(error, _resultSelectionSet, Path.Root);

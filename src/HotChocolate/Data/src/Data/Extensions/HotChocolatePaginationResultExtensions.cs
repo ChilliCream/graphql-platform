@@ -1,6 +1,5 @@
 using HotChocolate.Types.Pagination;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut.Data;
 
 /// <summary>
@@ -26,7 +25,7 @@ public static class HotChocolatePaginationResultExtensions
         this Task<Page<T>> resultPromise)
         where T : class
     {
-        var result = await resultPromise;
+        var result = await resultPromise.ConfigureAwait(false);
         return CreateConnection(result);
     }
 
@@ -54,7 +53,7 @@ public static class HotChocolatePaginationResultExtensions
         where TTarget : class
         where TSource : class
     {
-        var result = await resultPromise;
+        var result = await resultPromise.ConfigureAwait(false);
         return CreateConnection(result, createEdge);
     }
 
@@ -74,7 +73,7 @@ public static class HotChocolatePaginationResultExtensions
         this ValueTask<Page<T>> resultPromise)
         where T : class
     {
-        var result = await resultPromise;
+        var result = await resultPromise.ConfigureAwait(false);
         return CreateConnection(result);
     }
 
@@ -102,7 +101,7 @@ public static class HotChocolatePaginationResultExtensions
         where TTarget : class
         where TSource : class
     {
-        var result = await resultPromise;
+        var result = await resultPromise.ConfigureAwait(false);
         return CreateConnection(result, createEdge);
     }
 #nullable restore

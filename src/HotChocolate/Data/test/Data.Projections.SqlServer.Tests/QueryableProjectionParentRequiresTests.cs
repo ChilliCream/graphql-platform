@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionParentRequiresTests
+public sealed class QueryableProjectionParentRequiresTests
 {
     [Fact]
     public async Task ParentRequires_Should_MergeWithClientSelection_When_ClientSelectsRequiredNavigation()

@@ -9,14 +9,14 @@ namespace HotChocolate.Fusion.Aspire;
 internal static class AspireCompositionHelper
 {
     /// <summary>
-    /// Composes the source schemas of the distributed application into a fusion archive. The
+    /// Composes the source schemas of the distributed application into a Fusion archive. The
     /// composition fails when a source schema declares no GraphQL endpoint path.
     /// </summary>
     /// <param name="fusionArchivePath">
-    /// The full path of the fusion archive that is written.
+    /// The full path of the Fusion archive that is written.
     /// </param>
     /// <param name="seedArchivePath">
-    /// The full path of the fusion archive that the composition builds on, which replaces the
+    /// The full path of the Fusion archive that the composition builds on, which replaces the
     /// content of <paramref name="fusionArchivePath"/>. When it is <c>null</c>, the composition
     /// builds on <paramref name="fusionArchivePath"/> itself.
     /// </param>
@@ -59,15 +59,17 @@ internal static class AspireCompositionHelper
 
         var compositionSettings = CreateCompositionSettings(settings);
 
-        var result = await CompositionHelper.ComposeAsync(
-            compositionLog,
-            sourceSchemas,
-            archive,
-            environment,
-            preferDevUrls: true,
-            compositionSettings,
-            legacyArchive: null,
-            cancellationToken);
+        var result = await CompositionHelper
+            .ComposeAsync(
+                compositionLog,
+                sourceSchemas,
+                archive,
+                environment,
+                preferDevUrls: true,
+                compositionSettings,
+                legacyArchive: null,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         var output = new StringBuilder();
 
@@ -129,7 +131,7 @@ internal static class AspireCompositionHelper
         ILogger logger,
         out Dictionary<string, LocalSourceSchema> localSourceSchemas)
     {
-        localSourceSchemas = new Dictionary<string, LocalSourceSchema>(StringComparer.Ordinal);
+        localSourceSchemas = [with(StringComparer.Ordinal)];
         var success = true;
 
         foreach (var sourceSchema in sourceSchemas)

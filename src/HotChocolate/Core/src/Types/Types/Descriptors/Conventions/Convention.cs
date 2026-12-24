@@ -38,7 +38,7 @@ public abstract class Convention : IConvention
         if (IsInitialized)
         {
             throw new InvalidOperationException(
-                $"The convention {GetType().Name} has already been marked as initialized.");
+                $"The convention '{GetType().Name}' has already been marked as initialized.");
         }
 
         IsInitialized = true;

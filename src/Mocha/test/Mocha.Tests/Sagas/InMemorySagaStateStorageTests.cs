@@ -5,7 +5,7 @@ namespace Mocha.Tests;
 /// <summary>
 /// Unit tests for <see cref="InMemorySagaStateStorage"/> - pure storage CRUD operations.
 /// </summary>
-public class InMemorySagaStateStorageTests
+public sealed class InMemorySagaStateStorageTests
 {
     [Fact]
     public void Storage_Save_And_Load_Returns_Same_State()
@@ -153,7 +153,7 @@ public class InMemorySagaStateStorageTests
         Assert.IsType<TestSagaState>(loaded);
     }
 
-    private class TestSagaState : SagaStateBase
+    private sealed class TestSagaState : SagaStateBase
     {
         public TestSagaState() : base() { }
 

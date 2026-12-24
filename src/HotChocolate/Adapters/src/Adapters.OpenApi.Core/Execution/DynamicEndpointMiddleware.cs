@@ -13,10 +13,6 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Adapters.OpenApi;
 
-#if !NET9_0_OR_GREATER
-[RequiresDynamicCode("JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
-[RequiresUnreferencedCode("JSON serialization and deserialization might require types that cannot be statically analyzed. Use the overload that takes a JsonTypeInfo or JsonSerializerContext, or make sure all of the required types are preserved.")]
-#endif
 internal sealed class DynamicEndpointMiddleware(
     string schemaName,
     OpenApiEndpointDescriptor endpointDescriptor)
@@ -30,11 +26,7 @@ internal sealed class DynamicEndpointMiddleware(
             // If the document is invalid, we always return a HTTP 500, since a HTTP 400 would be confusing.
             if (!endpointDescriptor.HasValidDocument)
             {
-#if NET9_0_OR_GREATER
-                await Results.InternalServerError().ExecuteAsync(context);
-#else
-                await Results.StatusCode(500).ExecuteAsync(context);
-#endif
+                await Results.InternalServerError().ExecuteAsync(context).ConfigureAwait(false);
                 return;
             }
 
@@ -42,18 +34,24 @@ internal sealed class DynamicEndpointMiddleware(
             {
                 if (context.Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true)
                 {
-                    await Results.Problem(
-                        detail: "Content-Type must be application/json",
-                        statusCode: StatusCodes.Status415UnsupportedMediaType).ExecuteAsync(context);
+                    await Results
+                        .Problem(
+                            detail: "Content-Type must be application/json",
+                            statusCode: StatusCodes.Status415UnsupportedMediaType)
+                        .ExecuteAsync(context)
+                        .ConfigureAwait(false);
 
                     return;
                 }
 
                 if (context.Request.ContentLength < 1)
                 {
-                    await Results.Problem(
-                        detail: "Request body is required",
-                        statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(context);
+                    await Results
+                        .Problem(
+                            detail: "Request body is required",
+                            statusCode: StatusCodes.Status400BadRequest)
+                        .ExecuteAsync(context)
+                        .ConfigureAwait(false);
                     return;
                 }
             }
@@ -61,7 +59,9 @@ internal sealed class DynamicEndpointMiddleware(
             var proxy = context.RequestServices.GetRequiredService<OpenApiManager>()
                 .Get(schemaName)
                 .ExecutorProxy;
-            var session = await proxy.GetOrCreateSessionAsync(context.RequestAborted);
+            var session = await proxy
+                .GetOrCreateSessionAsync(context.RequestAborted)
+                .ConfigureAwait(false);
             var requestKind = HttpMethods.IsGet(context.Request.Method)
                 ? HttpRequestKind.HttpGet
                 : HttpRequestKind.HttpPost;
@@ -70,17 +70,20 @@ internal sealed class DynamicEndpointMiddleware(
             {
                 using var variableBuffer = new PooledArrayWriter();
                 using var variables = await BuildVariablesAsync(
-                    endpointDescriptor,
-                    context,
-                    variableBuffer,
-                    cancellationToken);
+                        endpointDescriptor,
+                        context,
+                        variableBuffer,
+                        cancellationToken)
+                    .ConfigureAwait(false);
 
                 var requestBuilder = OperationRequestBuilder.New()
                     .SetDocument(endpointDescriptor.Document)
                     .SetErrorHandlingMode(ErrorHandlingMode.Propagate)
                     .SetVariableValues(variables);
 
-                await session.OnCreateAsync(context, requestBuilder, cancellationToken);
+                await session
+                    .OnCreateAsync(context, requestBuilder, cancellationToken)
+                    .ConfigureAwait(false);
 
                 var executionResult = await session.ExecuteAsync(
                     requestBuilder.Build(),
@@ -95,11 +98,7 @@ internal sealed class DynamicEndpointMiddleware(
                 // If we do not have an operation result, something went wrong, and we return HTTP 500.
                 if (executionResult is not OperationResult operationResult)
                 {
-#if NET9_0_OR_GREATER
-                    await Results.InternalServerError().ExecuteAsync(context);
-#else
-                    await Results.StatusCode(500).ExecuteAsync(context);
-#endif
+                    await Results.InternalServerError().ExecuteAsync(context).ConfigureAwait(false);
                     return;
                 }
 
@@ -111,13 +110,16 @@ internal sealed class DynamicEndpointMiddleware(
 
                     if (!string.IsNullOrEmpty(firstErrorMessage))
                     {
-                        await Results.Problem(
-                            detail: firstErrorMessage,
-                            statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(context);
+                        await Results
+                            .Problem(
+                                detail: firstErrorMessage,
+                                statusCode: StatusCodes.Status400BadRequest)
+                            .ExecuteAsync(context)
+                            .ConfigureAwait(false);
                     }
                     else
                     {
-                        await Results.BadRequest().ExecuteAsync(context);
+                        await Results.BadRequest().ExecuteAsync(context).ConfigureAwait(false);
                     }
 
                     return;
@@ -129,28 +131,33 @@ internal sealed class DynamicEndpointMiddleware(
                 {
                     var result = GetResultFromErrors(operationResult.Errors);
 
-                    await result.ExecuteAsync(context);
+                    await result.ExecuteAsync(context).ConfigureAwait(false);
                     return;
                 }
 
                 var formatter = session.Schema.Services.GetRequiredService<IOpenApiResultFormatter>();
 
-                await formatter.FormatResultAsync(operationResult, context, endpointDescriptor, cancellationToken);
+                await formatter
+                    .FormatResultAsync(
+                        operationResult,
+                        context,
+                        endpointDescriptor,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
         catch (BadRequestException badRequestException)
         {
-            await Results.Problem(
-                detail: badRequestException.Message,
-                statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(context);
+            await Results
+                .Problem(
+                    detail: badRequestException.Message,
+                    statusCode: StatusCodes.Status400BadRequest)
+                .ExecuteAsync(context)
+                .ConfigureAwait(false);
         }
         catch
         {
-#if NET9_0_OR_GREATER
-            await Results.InternalServerError().ExecuteAsync(context);
-#else
-            await Results.StatusCode(500).ExecuteAsync(context);
-#endif
+            await Results.InternalServerError().ExecuteAsync(context).ConfigureAwait(false);
         }
     }
 
@@ -169,7 +176,7 @@ internal sealed class DynamicEndpointMiddleware(
 
             do
             {
-                result = await body.ReadAsync(cancellationToken);
+                result = await body.ReadAsync(cancellationToken).ConfigureAwait(false);
 
                 if (result.IsCanceled)
                 {
@@ -207,7 +214,8 @@ internal sealed class DynamicEndpointMiddleware(
         InsertParametersIntoVariables(variables, endpointDescriptor, httpContext);
 
         var start = variableBuffer.Length;
-        await using var writer = new Utf8JsonWriter(variableBuffer, new JsonWriterOptions { Indented = false });
+        var writer = new Utf8JsonWriter(variableBuffer, new JsonWriterOptions { Indented = false });
+        await using var writerDisposal = writer.ConfigureAwait(false);
 
         writer.WriteStartObject();
 
@@ -226,7 +234,7 @@ internal sealed class DynamicEndpointMiddleware(
         }
 
         writer.WriteEndObject();
-        await writer.FlushAsync(cancellationToken);
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
 
         return JsonDocument.Parse(variableBuffer.WrittenMemory[start..]);
     }
@@ -528,12 +536,8 @@ internal sealed class DynamicEndpointMiddleware(
             }
         }
 
-#if NET9_0_OR_GREATER
         return Results.InternalServerError();
-#else
-        return Results.StatusCode(500);
-#endif
     }
 
-    private class BadRequestException(string message) : Exception(message);
+    private sealed class BadRequestException(string message) : Exception(message);
 }

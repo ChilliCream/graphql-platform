@@ -73,9 +73,7 @@ public sealed class NitroExtensionsTests
         var builder = DistributedApplication.CreateBuilder();
 
         // act
-#pragma warning disable CS0618 // Verify the compatibility shim.
         var result = builder.AddGraphQLOrchestrator();
-#pragma warning restore CS0618
 
         // assert
         Assert.Same(builder, result);
@@ -135,7 +133,7 @@ public sealed class NitroExtensionsTests
         var exception = Record.Exception(() => builder.AddNitroComposition(stage));
 
         // assert
-        Assert.Equal("stage", Assert.IsAssignableFrom<ArgumentException>(exception).ParamName);
+        Assert.Equal("stage", Assert.IsType<ArgumentException>(exception, exactMatch: false).ParamName);
     }
 
     [Fact]
@@ -222,7 +220,7 @@ public sealed class NitroExtensionsTests
         var exception = Record.Exception(() => gateway.WithNitroApiId(apiId!));
 
         // assert
-        Assert.Equal("apiId", Assert.IsAssignableFrom<ArgumentException>(exception).ParamName);
+        Assert.Equal("apiId", Assert.IsType<ArgumentException>(exception, exactMatch: false).ParamName);
     }
 
     [Fact]

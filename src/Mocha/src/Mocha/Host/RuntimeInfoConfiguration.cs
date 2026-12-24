@@ -37,10 +37,10 @@ public class RuntimeInfoConfiguration
     public DateTimeOffset? ProcessStartTime { get; set; }
 
     /// <summary>
-    /// Gets or sets whether running in AOT compiled mode (.NET 8+).
+    /// Gets or sets whether running in AOT compiled mode.
     /// </summary>
     /// <remarks>
-    /// Default: !RuntimeFeature.IsDynamicCodeSupported (.NET 8+), or null in older versions.
+    /// Default: !RuntimeFeature.IsDynamicCodeSupported.
     /// </remarks>
     public bool? IsAotCompiled { get; set; }
 

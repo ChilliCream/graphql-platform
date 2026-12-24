@@ -92,7 +92,7 @@ public sealed class ShowMemoryCommandTests(NitroCommandFixture fixture)
             "agent", "memory", "show", "01hqzxk8xdtd3fk3f0z7c5g8vm");
 
         // assert
-        result.AssertError("No agent workspace found. Run `nitro agent init` first.");
+        result.AssertError("No agent workspace found. Run 'nitro agent init' first.");
     }
 
     [Fact]
@@ -103,6 +103,6 @@ public sealed class ShowMemoryCommandTests(NitroCommandFixture fixture)
             "agent", "memory", "show", "01hqzxk8xdtd3fk3f0z7c5g8vm");
 
         // assert
-        result.AssertError("No agent workspace found. Run `nitro agent init` first.");
+        result.AssertError("No agent workspace found. Run 'nitro agent init' first.");
     }
 }

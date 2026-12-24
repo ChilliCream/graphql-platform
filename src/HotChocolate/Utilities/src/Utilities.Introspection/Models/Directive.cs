@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Utilities.Introspection;
 
-internal class Directive
+internal sealed class Directive
 {
     public string Name { get; set; }
     public string Description { get; set; }

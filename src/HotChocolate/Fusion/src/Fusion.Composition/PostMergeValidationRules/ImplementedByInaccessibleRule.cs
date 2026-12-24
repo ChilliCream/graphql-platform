@@ -16,7 +16,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// composed public schema entirely, so it is not a visible implementor and this rule does not apply
 /// to it.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Implemented-by-Inaccessible">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Implemented-by-Inaccessible">
 /// Specification
 /// </seealso>
 internal sealed class ImplementedByInaccessibleRule

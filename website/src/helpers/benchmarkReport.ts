@@ -3,7 +3,7 @@ export const BENCHMARK_REPOSITORY =
 
 export const BENCHMARK_FUSION_URL = "/products/fusion";
 
-/** Gateways shown as variants of another gateway, keyed by their id. */
+/** Gateways shown as variants of another gateway, keyed by their ID. */
 const PARENT_GATEWAYS: ReadonlyMap<string, string> = new Map([
   ["nitro-router", "fusion"],
 ]);
@@ -446,7 +446,7 @@ function catalog(value: unknown): {
   return { parents, gatewayIds };
 }
 
-/** Moves the variants of each gateway whose parent is in the list into the parent, labeled with their gateway name, and returns the id each gateway now resolves to. */
+/** Moves the variants of each gateway whose parent is in the list into the parent, labeled with their gateway name, and returns the ID each gateway now resolves to. */
 function mergeGateways(gateways: readonly BenchmarkGateway[]): {
   readonly gateways: readonly BenchmarkGateway[];
   readonly owner: (id: string) => string;

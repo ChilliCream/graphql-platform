@@ -4,7 +4,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class Utf8GraphQLRequestParserDocumentHashCacheTests
+public sealed class Utf8GraphQLRequestParserDocumentHashCacheTests
 {
     private const string Request = """{ "query": "query GetA {\n  a\n}" }""";
     private const string OtherRequest = """{ "query": "query GetB {\n  b\n}" }""";

@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace HotChocolate.Types.Descriptors;
 
-public class DefaultTypeInspectorTests
+public sealed class DefaultTypeInspectorTests
 {
     [Fact]
     public void Discover_Property_That_Returns_Object_And_Has_TypeAttribute()
@@ -15,8 +15,8 @@ public class DefaultTypeInspectorTests
             typeInspector.GetMembers(typeof(ObjectPropWithTypeAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -30,8 +30,8 @@ public class DefaultTypeInspectorTests
             typeInspector.GetMembers(typeof(ObjectPropWithDescriptorAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public class DefaultTypeInspectorTests
             typeInspector.GetMembers(typeof(ObjectMethodWithTypeAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public class DefaultTypeInspectorTests
             typeInspector.GetMembers(typeof(ObjectMethodWithDescriptorAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -76,8 +76,8 @@ public class DefaultTypeInspectorTests
                 typeof(MethodAndObjectParameterWithTypeAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -92,8 +92,8 @@ public class DefaultTypeInspectorTests
                 typeof(MethodAndObjectParameterWithDescriptorAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -107,8 +107,8 @@ public class DefaultTypeInspectorTests
             typeInspector.GetMembers(typeof(TaskObjectMethodWithTypeAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -122,8 +122,8 @@ public class DefaultTypeInspectorTests
             typeInspector.GetMembers(typeof(TaskObjectMethodWithDescriptorAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -137,8 +137,8 @@ public class DefaultTypeInspectorTests
             typeInspector.GetMembers(typeof(ValueTaskObjectMethodWithTypeAttribute)).ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -154,8 +154,8 @@ public class DefaultTypeInspectorTests
                 .ToArray();
 
         // assert
-        Assert.Collection(discovered,
-            p => Assert.Equal("ShouldBeFound", p.Name));
+        var member = Assert.Single(discovered);
+        Assert.Equal("ShouldBeFound", member.Name);
     }
 
     [Fact]
@@ -585,7 +585,8 @@ public class DefaultTypeInspectorTests
         var nullability = typeInspector.CollectNullability(extendedType);
 
         // assert
-        Assert.Collection(nullability, Assert.True);
+        var value = Assert.Single(nullability);
+        Assert.True(value);
     }
 
     [Fact]
@@ -599,7 +600,8 @@ public class DefaultTypeInspectorTests
         var nullability = typeInspector.CollectNullability(extendedType);
 
         // assert
-        Assert.Collection(nullability, Assert.False);
+        var value = Assert.Single(nullability);
+        Assert.False(value);
     }
 
     [Fact]
@@ -789,9 +791,7 @@ public class DefaultTypeInspectorTests
 
         public IAsyncResult? GetSomeAsyncResult() => null;
 
-#pragma warning disable CS1998 // Async method lacks 'await' operators and will run synchronously
         public async void GetAsyncVoid() { }
-#pragma warning restore CS1998 // Async method lacks 'await' operators and will run synchronously
 
         public string RefStruct(ReadOnlySpan<byte> bytes) => "";
 
