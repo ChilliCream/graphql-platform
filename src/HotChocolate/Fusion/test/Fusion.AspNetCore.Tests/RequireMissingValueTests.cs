@@ -265,6 +265,39 @@ public sealed class RequireMissingValueTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Require_Should_ReportOneErrorPerItem_When_RequiredFieldIsInBatchThatSkipsEveryOperation()
+    {
+        // arrange
+        // the batch of r skips ownerLabel because b is offline and coverLabel because it is excluded
+        using var b = CreateSourceSchema("b", b => b.AddQueryType<MediaOnlyProvider.Query>(), isOffline: true);
+        using var c = CreateCatalog<CoverCatalog.Query>("m1", "m2");
+        using var e = CreateSourceSchema("e", b => b.AddQueryType<CoverOnlyProvider.Query>());
+        using var r = CreateSourceSchema("r", b => b.AddQueryType<CoverLabels.Query>());
+        using var s = CreateSourceSchema("s", b => b.AddQueryType<LabelSummaries.Query>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("b", b), ("c", c), ("e", e), ("r", r), ("s", s)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($includeCoverLabel: Boolean!) {
+              items {
+                id
+                summary
+                coverLabel @include(if: $includeCoverLabel)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["includeCoverLabel"] = false });
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
     [Theory]
     [InlineData("lookup-error")]
     [InlineData("all")]
@@ -619,6 +652,23 @@ public sealed class RequireMissingValueTests : FusionTestBase
 
             public string? GetCoverLabel([Require("cover.owner.name")] string? name)
                 => $"Cover: {name ?? "none"}";
+        }
+    }
+
+    // s summarizes each item with the owner label that r computes.
+    public static class LabelSummaries
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        public sealed record Item([property: Shareable] string Id)
+        {
+            public string? GetSummary([Require("ownerLabel")] string? label)
+                => $"Summary: {label ?? "none"}";
         }
     }
 

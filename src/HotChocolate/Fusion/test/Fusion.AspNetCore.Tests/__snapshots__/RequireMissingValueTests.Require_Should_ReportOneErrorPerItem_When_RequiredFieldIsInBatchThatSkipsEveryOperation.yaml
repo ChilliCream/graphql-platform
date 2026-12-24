@@ -1,0 +1,466 @@
+title: Require_Should_ReportOneErrorPerItem_When_RequiredFieldIsInBatchThatSkipsEveryOperation
+request:
+  document: |
+    query($includeCoverLabel: Boolean!) {
+      items {
+        id
+        summary
+        coverLabel @include(if: $includeCoverLabel)
+      }
+    }
+  variables: |
+    {
+      "includeCoverLabel": false
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "summary": null
+          },
+          {
+            "id": "i2",
+            "summary": null
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            0,
+            "summary"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            1,
+            "summary"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        mediaById(id: String!): Media @lookup @internal
+      }
+
+      type Media @key(fields: "id") {
+        owner: Owner
+        id: String! @shareable
+      }
+
+      type Owner {
+        name: String @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_b2071886_5($__fusion_6_id: String!) {
+              mediaById(id: $__fusion_6_id) {
+                owner {
+                  name
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_6_id": "m1"
+              },
+              {
+                "__fusion_6_id": "m2"
+              }
+            ]
+        response:
+          statusCode: 500
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Cover {
+        id: String! @shareable
+      }
+
+      type Item {
+        id: String! @shareable
+        media: Media
+        cover: Cover
+      }
+
+      type Media {
+        id: String @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b2071886_1 {
+              items {
+                id
+                media {
+                  id
+                }
+                cover {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "media": {
+                        "id": "m1"
+                      },
+                      "cover": {
+                        "id": "c1"
+                      }
+                    },
+                    {
+                      "id": "i2",
+                      "media": {
+                        "id": "m2"
+                      },
+                      "cover": {
+                        "id": "c2"
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: e
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        coverById(id: String!): Cover @lookup @internal
+      }
+
+      type Cover @key(fields: "id") {
+        owner: Owner
+        id: String! @shareable
+      }
+
+      type Owner {
+        name: String @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_b2071886_7($__fusion_9_id: String!) {
+              coverById(id: $__fusion_9_id) {
+                owner {
+                  name
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_9_id": "c1"
+              },
+              {
+                "__fusion_9_id": "c2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "coverById": {
+                    "owner": {
+                      "name": "Owner of c1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "coverById": {
+                    "owner": {
+                      "name": "Owner of c2"
+                    }
+                  }
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        ownerLabel(name: String @require(field: "media.owner.name")): String
+        coverLabel(name: String @require(field: "cover.owner.name")): String
+        id: String! @shareable
+      }
+  - name: s
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        summary(label: String @require(field: "ownerLabel")): String
+        id: String! @shareable
+      }
+operationPlan:
+  id: 54ca9e41b3a4c76fa923a03163d083d6944ca74c41597a11af4b1ad2cf510c23
+  operation:
+    - document: |
+        query($includeCoverLabel: Boolean!) {
+          items {
+            id
+            id @fusion__requirement
+            summary
+            ownerLabel @fusion__requirement
+            media @fusion__requirement {
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+            cover @fusion__requirement {
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+            coverLabel @include(if: $includeCoverLabel)
+          }
+        }
+      kind: Query
+      id: 9001db7ad0d1832d2885f3353c267aa1
+      hash: b20718865867fb63e8c32e139cf5346a
+      shortHash: b2071886
+  searchSpace: 5
+  expandedNodes: 26
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_b2071886_1
+        kind: Query
+        document: |
+          query Op_b2071886_1 {
+            items {
+              id
+              media {
+                id
+              }
+              cover {
+                id
+              }
+            }
+          }
+        hash: 27ae57a04e13787d1cd5df5e860f90dec804198182297f1116a8434aa31658ad
+        shortHash: 27ae57a0
+        xxHash: 11114802667438589634
+      resultSelectionSet: >-
+        { items }
+    - id: 3
+      type: Operation
+      schema: s
+      operation:
+        name: Op_b2071886_3
+        kind: Query
+        document: |
+          query Op_b2071886_3($__fusion_2_label: String, $__fusion_3_id: String!) {
+            itemById(id: $__fusion_3_id) {
+              summary(label: $__fusion_2_label)
+            }
+          }
+        hash: 7b477b53d59198a21c06b7c8868c54fd791c2e3b907256ed3cc6105af2f9f37d
+        shortHash: 7b477b53
+        xxHash: 15611463790935686606
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { summary }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_2_label
+          type: String
+          path: $.items
+          selectionMap: >-
+            ownerLabel
+        - name: __fusion_3_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 8
+    - id: 5
+      type: Operation
+      schema: b
+      operation:
+        name: Op_b2071886_5
+        kind: Query
+        document: |
+          query Op_b2071886_5($__fusion_6_id: String!) {
+            mediaById(id: $__fusion_6_id) {
+              owner {
+                name
+              }
+            }
+          }
+        hash: 0812c16e4d32f52dd4a7a501f1d51d4ee1b0c5d683b42715064e477abd26e333
+        shortHash: 0812c16e
+        xxHash: 4663949826573385412
+      lookupTypeName: Media
+      resultSelectionSet: >-
+        { owner { name } }
+      source: $.mediaById
+      target: $.items.media
+      requirements:
+        - name: __fusion_6_id
+          type: String!
+          path: $.items.media
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 7
+      type: Operation
+      schema: e
+      operation:
+        name: Op_b2071886_7
+        kind: Query
+        document: |
+          query Op_b2071886_7($__fusion_9_id: String!) {
+            coverById(id: $__fusion_9_id) {
+              owner {
+                name
+              }
+            }
+          }
+        hash: 8b1a467cd0968805a9f1d26d643988da5761ded4eb21f4de41136eb3efc07a27
+        shortHash: 8b1a467c
+        xxHash: 5066236138112650018
+      lookupTypeName: Cover
+      resultSelectionSet: >-
+        { owner { name } }
+      source: $.coverById
+      target: $.items.cover
+      requirements:
+        - name: __fusion_9_id
+          type: String!
+          path: $.items.cover
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: r
+      operation:
+        name: Op_b2071886_4
+        kind: Query
+        document: |
+          query Op_b2071886_4($__fusion_4_id: String!, $__fusion_5_name: String) {
+            itemById(id: $__fusion_4_id) {
+              ownerLabel(name: $__fusion_5_name)
+            }
+          }
+        hash: f9ce9397cf561cbbaf7b87378eda0efd2ce3f0f88cbf2bfaefba783a9e0f9753
+        shortHash: f9ce9397
+        xxHash: 6750854789138825625
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.items
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_4_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_5_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            media.owner.name
+      dependencies:
+        - id: 1
+        - id: 5
+    - id: 6
+      type: Operation
+      schema: r
+      operation:
+        name: Op_b2071886_6
+        kind: Query
+        document: |
+          query Op_b2071886_6($__fusion_7_id: String!, $__fusion_8_name: String) {
+            itemById(id: $__fusion_7_id) {
+              coverLabel(name: $__fusion_8_name)
+            }
+          }
+        hash: 3a07651c3baab0dde392c6485be7d75ab1106d1773f5080ac9c89135ce3a0ece
+        shortHash: 3a07651c
+        xxHash: 11924067033636326675
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { coverLabel }
+      source: $.itemById
+      target: $.items
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_7_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_8_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            cover.owner.name
+      conditions:
+        - variable: $includeCoverLabel
+          passingValue: true
+      dependencies:
+        - id: 1
+        - id: 7
