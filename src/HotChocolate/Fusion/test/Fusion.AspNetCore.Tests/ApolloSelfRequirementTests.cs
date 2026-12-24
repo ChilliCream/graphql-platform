@@ -202,6 +202,99 @@ public sealed class ApolloSelfRequirementTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Execute_Should_FetchRequiredLeafFromOtherSubgraph_When_RequiresPassesThroughLocalField()
+    {
+        // arrange
+        using var a = CreateSourceSchema(
+            "a",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<CircularA.Query>(d => d.Name("Query"))
+                .AddType<CircularA.Post>()
+                .AddType<CircularA.Author>());
+        using var b = CreateSourceSchema(
+            "b",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<LocalAuthorB.Query>(d => d.Name("Query"))
+                .AddType<LocalAuthorB.Post>()
+                .AddType<LocalAuthorB.Author>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("a", a), ("b", b)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              feed {
+                id
+                byNovice
+                byExpert
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Execute_Should_FetchRequiredLeafFromOtherSubgraph_When_RequiresPassesThroughLocalFieldWithArgument()
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "c",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<LocalCommentsC.Query>(d => d.Name("Query"))
+                .AddType<LocalCommentsC.Post>()
+                .AddType<LocalCommentsC.Comment>());
+        using var d = CreateSourceSchema(
+            "d",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<LocalCommentsD.Query>(d => d.Name("Query"))
+                .AddType<LocalCommentsD.PostType>()
+                .AddType<LocalCommentsD.CommentType>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("c", c), ("d", d)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              feed {
+                id
+                comments(limit: 1) {
+                  id
+                }
+                author {
+                  id
+                  name
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
     // requiring computes displayName from the account id it receives as an external key.
     public static class ExternalKeyRequiring
     {
@@ -546,6 +639,170 @@ public sealed class ApolloSelfRequirementTests : FusionTestBase
 
             private static Post ResolveById(string id, [Map("comments")] IReadOnlyList<Comment>? comments)
                 => new() { Id = id, Comments = comments };
+        }
+
+        public sealed class CommentType : ObjectType<Comment>
+        {
+            protected override void Configure(IObjectTypeDescriptor<Comment> descriptor)
+            {
+                descriptor.Name("Comment");
+                descriptor.Key("id").ResolveReferenceWith(_ => ResolveById(default!));
+                descriptor.Field(c => c.Id).Type<NonNullType<IdType>>();
+                descriptor.Field(c => c.AuthorId).External().Type<IdType>();
+            }
+
+            private static Comment ResolveById(string id) => new() { Id = id };
+        }
+    }
+
+    // b holds the author of each post, which it resolves itself, and computes byNovice from the
+    // experience of that author, which it only receives through the representation.
+    public static class LocalAuthorB
+    {
+        public sealed class Query;
+
+        [Key("id")]
+        public sealed class Post
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            [GraphQLNonNullType]
+            public Author? Author { get; set; }
+
+            [Requires("author { yearsOfExperience }")]
+            public bool GetByNovice()
+                => Author?.YearsOfExperience is { } yearsOfExperience
+                    ? yearsOfExperience < 10
+                    : throw new GraphQLException($"post {Id} reached byNovice without an author");
+
+            [ReferenceResolver]
+            public static Post ResolveReference(string id)
+                => new() { Id = id, Author = new Author { Id = id == "p1" ? "u1" : "u2" } };
+        }
+
+        [Key("id")]
+        public sealed class Author
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public string? Id { get; set; }
+
+            [External]
+            [GraphQLType<NonNullType<IntType>>]
+            public int? YearsOfExperience { get; set; }
+
+            [ReferenceResolver]
+            public static Author ResolveReference(string id) => new() { Id = id };
+        }
+    }
+
+    // c lists the posts p1 and p2 and holds the author id of each comment.
+    public static class LocalCommentsC
+    {
+        private static readonly Dictionary<string, string> s_authorIds = new()
+        {
+            ["k1"] = "u1",
+            ["k2"] = "u2",
+            ["k3"] = "u3",
+            ["k4"] = "u4",
+            ["k5"] = "u2",
+            ["k6"] = "u3",
+            ["k7"] = "u1"
+        };
+
+        public sealed class Query
+        {
+            public IEnumerable<Post> GetFeed() => [new Post { Id = "p1" }, new Post { Id = "p2" }];
+        }
+
+        [Key("id")]
+        public sealed class Post
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            [ReferenceResolver]
+            public static Post ResolveReference(string id) => new() { Id = id };
+        }
+
+        [Key("id")]
+        public sealed class Comment
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            [GraphQLType<IdType>]
+            public string? AuthorId { get; init; }
+
+            [ReferenceResolver]
+            public static Comment ResolveReference(string id)
+                => new() { Id = id, AuthorId = s_authorIds[id] };
+        }
+    }
+
+    // d lists the comments of a post itself and resolves the author of a post from the author id of
+    // its third comment, which it only receives through the representation.
+    public static class LocalCommentsD
+    {
+        private static readonly Dictionary<string, string[]> s_commentIds = new()
+        {
+            ["p1"] = ["k1", "k2", "k3", "k4"],
+            ["p2"] = ["k5", "k6", "k7"]
+        };
+
+        public sealed class Post
+        {
+            public required string Id { get; init; }
+
+            public IReadOnlyList<Comment>? RequiredComments { get; init; }
+        }
+
+        public sealed class Comment
+        {
+            public string? Id { get; set; }
+
+            public string? AuthorId { get; set; }
+        }
+
+        public sealed record Author(string Id, string Name);
+
+        public sealed class Query;
+
+        public sealed class PostType : ObjectType<Post>
+        {
+            protected override void Configure(IObjectTypeDescriptor<Post> descriptor)
+            {
+                descriptor.Name("Post");
+                descriptor.BindFieldsExplicitly();
+                descriptor.Key("id").ResolveReferenceWith(_ => ResolveById(default!, default));
+                descriptor.Field(p => p.Id).Type<NonNullType<IdType>>();
+                descriptor
+                    .Field("comments")
+                    .Argument("limit", a => a.Type<NonNullType<IntType>>())
+                    .Type<ListType<CommentType>>()
+                    .Resolve(ctx => s_commentIds[ctx.Parent<Post>().Id]
+                        .Take(ctx.ArgumentValue<int>("limit"))
+                        .Select(id => new Comment { Id = id }));
+                descriptor
+                    .Field("author")
+                    .Type<ObjectType<Author>>()
+                    .Requires("comments(limit: 3) { authorId }")
+                    .Resolve(ctx =>
+                    {
+                        var post = ctx.Parent<Post>();
+
+                        if (post.RequiredComments is not { Count: 3 } comments)
+                        {
+                            throw new GraphQLException($"post {post.Id} reached author without three comments");
+                        }
+
+                        var authorId = comments[2].AuthorId!;
+                        return new Author(authorId, $"Author {authorId}");
+                    });
+            }
+
+            private static Post ResolveById(string id, [Map("comments")] IReadOnlyList<Comment>? comments)
+                => new() { Id = id, RequiredComments = comments };
         }
 
         public sealed class CommentType : ObjectType<Comment>
