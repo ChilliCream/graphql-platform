@@ -218,10 +218,10 @@ sourceSchemas:
               items {
                 id
                 cover {
-                  __typename
+                  id
                 }
                 media {
-                  __typename
+                  id
                 }
               }
             }
@@ -239,89 +239,8 @@ sourceSchemas:
                     {
                       "id": "i2",
                       "cover": {
-                        "__typename": "Cover"
-                      },
-                      "media": null
-                    }
-                  ]
-                }
-              }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query($representations: [_Any!]!) {
-                  _entities(representations: $representations) {
-                    ... on Item {
-                      cover {
-                        id
-                      }
-                    }
-                  }
-                }
-              variables: |
-                {
-                  "representations": [
-                    {
-                      "__typename": "Item",
-                      "id": "i1"
-                    },
-                    {
-                      "__typename": "Item",
-                      "id": "i2"
-                    }
-                  ]
-                }
-            - document: |
-                query($representations: [_Any!]!) {
-                  _entities(representations: $representations) {
-                    ... on Item {
-                      media {
-                        id
-                      }
-                    }
-                  }
-                }
-              variables: |
-                {
-                  "representations": [
-                    {
-                      "__typename": "Item",
-                      "id": "i1"
-                    },
-                    {
-                      "__typename": "Item",
-                      "id": "i2"
-                    }
-                  ]
-                }
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "_entities": [
-                    {
-                      "cover": null
-                    },
-                    {
-                      "cover": {
                         "id": "c2"
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "_entities": [
-                    {
-                      "media": null
-                    },
-                    {
+                      },
                       "media": null
                     }
                   ]
@@ -413,68 +332,102 @@ sourceSchemas:
       ) on SCALAR
     interactions:
       - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query($representations: [_Any!]!) {
-              _entities(representations: $representations) {
-                ... on Item {
-                  coverLabel
-                  ownerLabel
-                }
-              }
-            }
-          variables: |
-            {
-              "representations": [
-                {
-                  "__typename": "Item",
-                  "cover": {
-                    "owner": {
-                      "name": null
-                    }
-                  },
-                  "id": "i1",
-                  "media": {
-                    "owner": {
-                      "name": null
-                    }
-                  }
-                },
-                {
-                  "__typename": "Item",
-                  "cover": {
-                    "owner": {
-                      "name": "Owner of c2"
-                    }
-                  },
-                  "id": "i2",
-                  "media": {
-                    "owner": {
-                      "name": null
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Item {
+                      coverLabel
                     }
                   }
                 }
-              ]
-            }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Item",
+                      "id": "i1",
+                      "cover": {
+                        "owner": {
+                          "name": null
+                        }
+                      }
+                    },
+                    {
+                      "__typename": "Item",
+                      "id": "i2",
+                      "cover": {
+                        "owner": {
+                          "name": "Owner of c2"
+                        }
+                      }
+                    }
+                  ]
+                }
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Item {
+                      ownerLabel
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Item",
+                      "media": {
+                        "owner": {
+                          "name": null
+                        }
+                      },
+                      "id": "i1"
+                    },
+                    {
+                      "__typename": "Item",
+                      "media": {
+                        "owner": {
+                          "name": null
+                        }
+                      },
+                      "id": "i2"
+                    }
+                  ]
+                }
         response:
+          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
                 "data": {
                   "_entities": [
                     {
-                      "coverLabel": "Cover: none",
+                      "coverLabel": "Cover: none"
+                    },
+                    {
+                      "coverLabel": "Cover: Owner of c2"
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
                       "ownerLabel": "Label: none"
                     },
                     {
-                      "coverLabel": "Cover: Owner of c2",
                       "ownerLabel": "Label: none"
                     }
                   ]
                 }
               }
 operationPlan:
-  id: 913dbb2aa351e9418ecccb58d389a1ecfc12237182009f7be1bb92cc2fb3c82d
+  id: 0b29f5d5f960f08c9dd1d004f9a4e189006cffe6a2c5c5332136797f21f12cbd
   operation:
     - document: |
         {
@@ -501,8 +454,8 @@ operationPlan:
       id: a5edf1b65ab6fee79cac2af8f9238dd3
       hash: 919a3869662c8ae4ef51162b03e30b88
       shortHash: 919a3869
-  searchSpace: 21
-  expandedNodes: 59
+  searchSpace: 2
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation
@@ -515,135 +468,23 @@ operationPlan:
             items {
               id
               cover {
-                __typename
+                id
               }
               media {
-                __typename
+                id
               }
             }
           }
-        hash: b55a95f973dcaf4387931bc2c2e1339b423f7f37011ece41c211a4d0ea54efd5
-        shortHash: b55a95f9
-        xxHash: 17915232218862143600
+        hash: 7b5b058c126014dd062d0e685aa6c02ad765d71ec298ffc15e6934760c940c00
+        shortHash: 7b5b058c
+        xxHash: 2646564805210789218
       resultSelectionSet: >-
         { items }
     - id: 3
-      type: ApolloOperation
-      schema: r
-      operation:
-        name: Op_919a3869_3
-        kind: Query
-        document: |
-          query($representations: [_Any!]!) {
-            _entities(representations: $representations) {
-              ... on Item {
-                coverLabel
-                ownerLabel
-              }
-            }
-          }
-        hash: b17ab766c1e7f037ff7af5492104e7e1dc05a75785333cb184f7f4dc2d84f1b7
-        shortHash: b17ab766
-        xxHash: 6069276474831891293
-      entityType: Item
-      resultSelectionSet: >-
-        { coverLabel ownerLabel }
-      source: $._entities
-      target: $.items
-      requirements:
-        - name: __fusion_2_cover
-          type: CoverInput_1920209096
-          path: $.items
-          selectionMap: >-
-            {
-              name: cover.owner.name
-            }
-        - name: __fusion_3_id
-          type: ID!
-          path: $.items
-          selectionMap: >-
-            id
-        - name: __fusion_6_media
-          type: MediaInput_1240974175
-          path: $.items
-          selectionMap: >-
-            {
-              name: media.owner.name
-            }
-      dependencies:
-        - id: 1
-        - id: 9
-    - id: 5
-      type: ApolloOperationBatch
-      schema: c
-      operation:
-        name: Op_919a3869_5
-        kind: Query
-        document: |
-          query($representations: [_Any!]!) {
-            _entities(representations: $representations) {
-              ... on Item {
-                cover {
-                  id
-                }
-              }
-            }
-          }
-        hash: 253ae59d5879004c6efe14aac83698604b9bdddc2607603a09cfb1b6f427540f
-        shortHash: 253ae59d
-        xxHash: 2962942913623573779
-      entityType: Item
-      resultSelectionSet: >-
-        { cover }
-      source: $._entities
-      target: $.items
-      batchingGroupId: 8
-      requirements:
-        - name: __fusion_5_id
-          type: ID!
-          path: $.items
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
-    - id: 7
-      type: ApolloOperationBatch
-      schema: c
-      operation:
-        name: Op_919a3869_7
-        kind: Query
-        document: |
-          query($representations: [_Any!]!) {
-            _entities(representations: $representations) {
-              ... on Item {
-                media {
-                  id
-                }
-              }
-            }
-          }
-        hash: 2c92ef02e9a04d49628ad9a5d08ea254d545bf31e6e24ee90211bf663b396f10
-        shortHash: 2c92ef02
-        xxHash: 13359243299684707245
-      entityType: Item
-      resultSelectionSet: >-
-        { media }
-      source: $._entities
-      target: $.items
-      batchingGroupId: 8
-      requirements:
-        - name: __fusion_8_id
-          type: ID!
-          path: $.items
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
-    - id: 4
       type: ApolloOperationBatch
       schema: b
       operation:
-        name: Op_919a3869_4
+        name: Op_919a3869_3
         kind: Query
         document: |
           query($representations: [_Any!]!) {
@@ -663,20 +504,20 @@ operationPlan:
         { owner { name } }
       source: $._entities
       target: $.items.cover
-      batchingGroupId: 9
+      batchingGroupId: 6
       requirements:
-        - name: __fusion_4_id
+        - name: __fusion_3_id
           type: ID!
           path: $.items.cover
           selectionMap: >-
             id
       dependencies:
-        - id: 5
-    - id: 6
+        - id: 1
+    - id: 5
       type: ApolloOperationBatch
       schema: b
       operation:
-        name: Op_919a3869_6
+        name: Op_919a3869_5
         kind: Query
         document: |
           query($representations: [_Any!]!) {
@@ -696,12 +537,90 @@ operationPlan:
         { owner { name } }
       source: $._entities
       target: $.items.media
-      batchingGroupId: 9
+      batchingGroupId: 6
       requirements:
-        - name: __fusion_7_id
+        - name: __fusion_6_id
           type: ID!
           path: $.items.media
           selectionMap: >-
             id
       dependencies:
-        - id: 7
+        - id: 1
+    - id: 2
+      type: ApolloOperationBatch
+      schema: r
+      operation:
+        name: Op_919a3869_2
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Item {
+                coverLabel
+              }
+            }
+          }
+        hash: e4e354bc4de2864a81b0d5936b3eaa777b2a0b1adf672e933d0c5d1049577113
+        shortHash: e4e354bc
+        xxHash: 2454861834072983312
+      entityType: Item
+      resultSelectionSet: >-
+        { coverLabel }
+      source: $._entities
+      target: $.items
+      batchingGroupId: 7
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_2_cover
+          type: CoverInput_1920209096
+          path: $.items
+          selectionMap: >-
+            {
+              name: cover.owner.name
+            }
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 4
+      type: ApolloOperationBatch
+      schema: r
+      operation:
+        name: Op_919a3869_4
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Item {
+                ownerLabel
+              }
+            }
+          }
+        hash: b7264211854cd1c08f70c7d053a349e45e0800ee69e7484d3cb187fbc165de78
+        shortHash: b7264211
+        xxHash: 16708058895783588829
+      entityType: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $._entities
+      target: $.items
+      batchingGroupId: 7
+      requirements:
+        - name: __fusion_4_media
+          type: MediaInput_1240974175
+          path: $.items
+          selectionMap: >-
+            {
+              name: media.owner.name
+            }
+        - name: __fusion_5_id
+          type: ID!
+          path: $.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 5

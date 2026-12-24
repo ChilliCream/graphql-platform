@@ -182,35 +182,24 @@ sourceSchemas:
       ) on SCALAR
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_af491d1d_1($withCover: Boolean!) {
-                  items {
-                    id
-                    cover @include(if: $withCover) {
-                      id
-                    }
-                    media {
-                      __typename
-                    }
-                  }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_af491d1d_1($withCover: Boolean!) {
+              items {
+                id
+                cover @include(if: $withCover) {
+                  id
                 }
-              variables: |
-                {
-                  "withCover": false
+                media {
+                  id
                 }
-            - document: |
-                query Op_af491d1d_4 {
-                  items {
-                    media {
-                      id
-                    }
-                  }
-                }
+              }
+            }
+          variables: |
+            {
+              "withCover": false
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -222,19 +211,6 @@ sourceSchemas:
                     },
                     {
                       "id": "i2",
-                      "media": null
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
-                      "media": null
-                    },
-                    {
                       "media": null
                     }
                   ]
@@ -374,7 +350,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 402d14fe15808b1ed488cf7d8b3be9739dd0f28e14eeaef178b162d6a57aab9f
+  id: e13bdb76fd933ff468b069169fd0e2f44c39390d577ee307e25e3e22530e4d6a
   operation:
     - document: |
         query($withCover: Boolean!) {
@@ -403,6 +379,31 @@ operationPlan:
   searchSpace: 1
   expandedNodes: 2
   nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_af491d1d_1
+        kind: Query
+        document: |
+          query Op_af491d1d_1($withCover: Boolean!) {
+            items {
+              id
+              cover @include(if: $withCover) {
+                id
+              }
+              media {
+                id
+              }
+            }
+          }
+        hash: f6bba27ec0467b37a2f05c35978241dc8a71a67c48d23d2cfefd833e1fcc9753
+        shortHash: f6bba27e
+        xxHash: 17784647609783377008
+      resultSelectionSet: >-
+        { items }
+      forwardedVariables:
+        - withCover
     - id: 2
       type: ApolloOperation
       schema: r
@@ -439,54 +440,8 @@ operationPlan:
               name: media.owner.name
             }
       dependencies:
-        - id: 6
-        - id: 7
-    - id: 1
-      type: Operation
-      schema: c
-      operation:
-        name: Op_af491d1d_1
-        kind: Query
-        document: |
-          query Op_af491d1d_1($withCover: Boolean!) {
-            items {
-              id
-              cover @include(if: $withCover) {
-                id
-              }
-              media {
-                __typename
-              }
-            }
-          }
-        hash: 512704287127dc5b4f404c4f3041935b24d26f6469bc480107aa912eb039337f
-        shortHash: "51270428"
-        xxHash: 13382517827318805554
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 6
-      forwardedVariables:
-        - withCover
-    - id: 4
-      type: Operation
-      schema: c
-      operation:
-        name: Op_af491d1d_4
-        kind: Query
-        document: |
-          query Op_af491d1d_4 {
-            items {
-              media {
-                id
-              }
-            }
-          }
-        hash: 856605063bbf5cfdcdeec737f6e51f666335ea29f30476c0e26a29f3359660e2
-        shortHash: "85660506"
-        xxHash: 5200067633184219765
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 6
+        - id: 1
+        - id: 5
     - id: 3
       type: ApolloOperationBatch
       schema: b
@@ -511,7 +466,7 @@ operationPlan:
         { owner { name } }
       source: $._entities
       target: $.items.media
-      batchingGroupId: 7
+      batchingGroupId: 5
       requirements:
         - name: __fusion_3_id
           type: ID!
@@ -519,12 +474,12 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 4
-    - id: 5
+        - id: 1
+    - id: 4
       type: ApolloOperationBatch
       schema: b
       operation:
-        name: Op_af491d1d_5
+        name: Op_af491d1d_4
         kind: Query
         document: |
           query($representations: [_Any!]!) {
@@ -544,7 +499,7 @@ operationPlan:
         { owner { name } }
       source: $._entities
       target: $.items.cover
-      batchingGroupId: 7
+      batchingGroupId: 5
       requirements:
         - name: __fusion_4_id
           type: ID!

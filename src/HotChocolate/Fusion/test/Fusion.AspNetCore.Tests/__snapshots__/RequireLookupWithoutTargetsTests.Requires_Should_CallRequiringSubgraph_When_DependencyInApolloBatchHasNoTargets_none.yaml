@@ -187,42 +187,23 @@ sourceSchemas:
       ) on SCALAR
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_69ada9d0_1 {
-                  owners: items {
-                    id
-                    media {
-                      __typename
-                    }
-                  }
-                  covers: items {
-                    id
-                    cover {
-                      __typename
-                    }
-                  }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_69ada9d0_1 {
+              owners: items {
+                id
+                media {
+                  id
                 }
-            - document: |
-                query Op_69ada9d0_4 {
-                  covers: items {
-                    cover {
-                      id
-                    }
-                  }
+              }
+              covers: items {
+                id
+                cover {
+                  id
                 }
-            - document: |
-                query Op_69ada9d0_7 {
-                  owners: items {
-                    media {
-                      id
-                    }
-                  }
-                }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -245,32 +226,6 @@ sourceSchemas:
                     {
                       "id": "i2",
                       "cover": null
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "covers": [
-                    {
-                      "cover": null
-                    },
-                    {
-                      "cover": null
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "owners": [
-                    {
-                      "media": null
-                    },
-                    {
-                      "media": null
                     }
                   ]
                 }
@@ -456,7 +411,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: c7ef6bf282b720aea713feda9a4d998dfd8905f5385d3358199e78a278d61eb4
+  id: 34b90fd258e95234e0ba2feb300ece6bee34aef0cf1f22440941c3c23651b87c
   operation:
     - document: |
         {
@@ -501,62 +456,21 @@ operationPlan:
             owners: items {
               id
               media {
-                __typename
+                id
               }
             }
             covers: items {
               id
               cover {
-                __typename
+                id
               }
             }
           }
-        hash: 7fb473cd1cfbe72ec3a08ed4a27bd6c7e09fd1a44d884493b21bd2585b013813
-        shortHash: 7fb473cd
-        xxHash: 10518295639309783513
+        hash: 8e80a795aa0f15f6cee79468d0125e0695e6c5987ac1a780ab2e1f8829696c29
+        shortHash: 8e80a795
+        xxHash: 15143757722614394842
       resultSelectionSet: >-
         { owners covers }
-      batchingGroupId: 8
-    - id: 4
-      type: Operation
-      schema: c
-      operation:
-        name: Op_69ada9d0_4
-        kind: Query
-        document: |
-          query Op_69ada9d0_4 {
-            covers: items {
-              cover {
-                id
-              }
-            }
-          }
-        hash: 6d12fa48bb0fbbd748feae7a1b90e646138a7a4f728731e63d4874daf891c5fa
-        shortHash: 6d12fa48
-        xxHash: 17714925907369149974
-      resultSelectionSet: >-
-        { covers }
-      batchingGroupId: 8
-    - id: 7
-      type: Operation
-      schema: c
-      operation:
-        name: Op_69ada9d0_7
-        kind: Query
-        document: |
-          query Op_69ada9d0_7 {
-            owners: items {
-              media {
-                id
-              }
-            }
-          }
-        hash: 9696b56885c38eb2694604701e45f6037b1b9fa9e2e7cb821ff888521459bf25
-        shortHash: 9696b568
-        xxHash: 253254598537646960
-      resultSelectionSet: >-
-        { owners }
-      batchingGroupId: 8
     - id: 3
       type: ApolloOperationBatch
       schema: b
@@ -581,7 +495,7 @@ operationPlan:
         { owner { name } }
       source: $._entities
       target: $.covers.cover
-      batchingGroupId: 9
+      batchingGroupId: 6
       requirements:
         - name: __fusion_3_id
           type: ID!
@@ -589,12 +503,12 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 4
-    - id: 6
+        - id: 1
+    - id: 5
       type: ApolloOperationBatch
       schema: b
       operation:
-        name: Op_69ada9d0_6
+        name: Op_69ada9d0_5
         kind: Query
         document: |
           query($representations: [_Any!]!) {
@@ -614,7 +528,7 @@ operationPlan:
         { owner { name } }
       source: $._entities
       target: $.owners.media
-      batchingGroupId: 9
+      batchingGroupId: 6
       requirements:
         - name: __fusion_6_id
           type: ID!
@@ -622,7 +536,7 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 7
+        - id: 1
     - id: 2
       type: ApolloOperationBatch
       schema: r
@@ -645,7 +559,7 @@ operationPlan:
         { coverLabel }
       source: $._entities
       target: $.covers
-      batchingGroupId: 10
+      batchingGroupId: 7
       requirements:
         - name: __fusion_1_id
           type: ID!
@@ -662,11 +576,11 @@ operationPlan:
       dependencies:
         - id: 1
         - id: 3
-    - id: 5
+    - id: 4
       type: ApolloOperationBatch
       schema: r
       operation:
-        name: Op_69ada9d0_5
+        name: Op_69ada9d0_4
         kind: Query
         document: |
           query($representations: [_Any!]!) {
@@ -684,7 +598,7 @@ operationPlan:
         { ownerLabel }
       source: $._entities
       target: $.owners
-      batchingGroupId: 10
+      batchingGroupId: 7
       requirements:
         - name: __fusion_4_id
           type: ID!
@@ -700,4 +614,4 @@ operationPlan:
             }
       dependencies:
         - id: 1
-        - id: 6
+        - id: 5
