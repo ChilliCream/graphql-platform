@@ -1,4 +1,4 @@
-title: Require_Should_ReadEachOwner_When_RequiringFieldIsDeferred
+title: Require_Should_FetchListOnce_When_RequiringFieldIsDeferredAndListChangesOrder
 request:
   document: |
     {
@@ -100,33 +100,6 @@ sourceSchemas:
         id: String!
         owner: Owner
       }
-    interactions:
-      - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query Op_defer_4($__fusion_5_id: String!) {
-              photoById(id: $__fusion_5_id) {
-                owner {
-                  name
-                }
-              }
-            }
-          variables: |
-            {
-              "__fusion_5_id": "m1"
-            }
-        response:
-          results:
-            - |
-              {
-                "data": {
-                  "photoById": {
-                    "owner": {
-                      "name": "Ola"
-                    }
-                  }
-                }
-              }
   - name: c
     schema: |
       schema {
@@ -169,6 +142,12 @@ sourceSchemas:
             query Op_0ba9a61d_1 {
               items {
                 id
+                media {
+                  __typename
+                  owner {
+                    name
+                  }
+                }
               }
             }
         response:
@@ -178,10 +157,22 @@ sourceSchemas:
                 "data": {
                   "items": [
                     {
-                      "id": "i1"
+                      "id": "i1",
+                      "media": {
+                        "__typename": "Video",
+                        "owner": {
+                          "name": "Ola"
+                        }
+                      }
                     },
                     {
-                      "id": "i2"
+                      "id": "i2",
+                      "media": {
+                        "__typename": "Video",
+                        "owner": {
+                          "name": "Ada"
+                        }
+                      }
                     }
                   ]
                 }
@@ -193,13 +184,8 @@ sourceSchemas:
               itemById(id: $__fusion_4_id) {
                 media {
                   __typename
-                  ... on Photo {
-                    id
-                  }
-                  ... on Video {
-                    owner {
-                      name
-                    }
+                  owner {
+                    name
                   }
                 }
               }
@@ -221,8 +207,10 @@ sourceSchemas:
                 "data": {
                   "itemById": {
                     "media": {
-                      "__typename": "Photo",
-                      "id": "m1"
+                      "__typename": "Video",
+                      "owner": {
+                        "name": "Ola"
+                      }
                     }
                   }
                 }
@@ -238,29 +226,6 @@ sourceSchemas:
                       }
                     }
                   }
-                }
-              }
-      - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query Op_defer_6 {
-              items {
-                id
-              }
-            }
-        response:
-          results:
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
-                      "id": "i1"
-                    },
-                    {
-                      "id": "i2"
-                    }
-                  ]
                 }
               }
   - name: r
@@ -317,12 +282,18 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 14ef70760462f3fb4d3f3d1ad70df8a11356eb6c08270cf7a74a8b99a71a11df
+  id: b6877409b0adccf279245ff806fb631f2ff3dd5bc9acb0415b9024845b8d1cc3
   operation:
     - document: |
         {
           items {
             id
+            id @fusion__requirement
+            media @fusion__requirement {
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+            }
           }
         }
       kind: Query
@@ -342,11 +313,17 @@ operationPlan:
           query Op_0ba9a61d_1 {
             items {
               id
+              media {
+                __typename
+                owner {
+                  name
+                }
+              }
             }
           }
-        hash: 1ca695aef76dc3cbde3ffeff53d4c518f0da9765660e1ba1e963a0b6ce40a0ed
-        shortHash: 1ca695ae
-        xxHash: 14345342148312966537
+        hash: 5a61afcaa2008714da5311734c7e6a28865e94876d84039cd0c316288237cf97
+        shortHash: 5a61afca
+        xxHash: 11121766339861997749
       resultSelectionSet: >-
         { items }
   deliveryGroups:
@@ -356,6 +333,22 @@ operationPlan:
     - deliveryGroupIds:
         - 0
       parentNodeId: 1
+      requirements:
+        - name: __fusion_2_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            media.owner.name
+        - name: __fusion_3_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_4_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
       operation:
         - document: |
             {
@@ -364,16 +357,8 @@ operationPlan:
                 id @fusion__requirement
                 media @fusion__requirement {
                   __typename @fusion__requirement
-                  ... on Photo {
-                    owner @fusion__requirement {
-                      name @fusion__requirement
-                    }
-                    id @fusion__requirement
-                  }
-                  ... on Video {
-                    owner @fusion__requirement {
-                      name @fusion__requirement
-                    }
+                  owner @fusion__requirement {
+                    name @fusion__requirement
                   }
                 }
               }
@@ -383,7 +368,7 @@ operationPlan:
           hash: 0ba9a61dd3aaa51f6740f3d7f0dd454a#defer_0
           shortHash: 0ba9a61d
       nodes:
-        - id: 2
+        - id: 1
           type: Operation
           schema: r
           operation:
@@ -415,10 +400,8 @@ operationPlan:
               selectionMap: >-
                 id
           dependencies:
-            - id: 3
-            - id: 4
-            - id: 6
-        - id: 3
+            - parentNodeId: 1
+        - id: 2
           type: Operation
           schema: c
           operation:
@@ -429,20 +412,15 @@ operationPlan:
                 itemById(id: $__fusion_4_id) {
                   media {
                     __typename
-                    ... on Photo {
-                      id
-                    }
-                    ... on Video {
-                      owner {
-                        name
-                      }
+                    owner {
+                      name
                     }
                   }
                 }
               }
-            hash: 2c7036a55abd3512cb2d797f076339bc5af94675a1b7c128f3341654c4f7a795
-            shortHash: 2c7036a5
-            xxHash: 17685595025205860911
+            hash: 970de42994b070feac5d9d548514ec26b99a6ed7df37acf5c6de46774ae0ac86
+            shortHash: 970de429
+            xxHash: 12332801792907403317
           lookupTypeName: Item
           resultSelectionSet: >-
             { media }
@@ -455,51 +433,4 @@ operationPlan:
               selectionMap: >-
                 id
           dependencies:
-            - id: 6
-        - id: 4
-          type: Operation
-          schema: b
-          operation:
-            name: Op_defer_4
-            kind: Query
-            document: |
-              query Op_defer_4($__fusion_5_id: String!) {
-                photoById(id: $__fusion_5_id) {
-                  owner {
-                    name
-                  }
-                }
-              }
-            hash: c5ec8c8f6b51b4bb64c5027cb9e9ac786bfcf8cab4c414b27420d0c308099104
-            shortHash: c5ec8c8f
-            xxHash: 8954427756922965236
-          lookupTypeName: Photo
-          resultSelectionSet: >-
-            { owner }
-          source: $.photoById
-          target: $.items.media<Photo>
-          requirements:
-            - name: __fusion_5_id
-              type: String!
-              path: $.items.media<Photo>
-              selectionMap: >-
-                id
-          dependencies:
-            - id: 3
-        - id: 6
-          type: Operation
-          schema: c
-          operation:
-            name: Op_defer_6
-            kind: Query
-            document: |
-              query Op_defer_6 {
-                items {
-                  id
-                }
-              }
-            hash: 8ed228d33c54d7fe6da2b6114e04bb5d177c223d3bc0aec610ae3e6773282ef2
-            shortHash: 8ed228d3
-            xxHash: 11649854136822747884
-          resultSelectionSet: >-
-            { items }
+            - parentNodeId: 1

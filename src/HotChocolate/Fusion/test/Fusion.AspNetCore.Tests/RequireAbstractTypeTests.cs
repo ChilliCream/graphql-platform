@@ -132,17 +132,19 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Require_Should_ReadEachOwner_When_RequiringFieldIsDeferred()
+    public async Task Require_Should_FetchListOnce_When_RequiringFieldIsDeferredAndListChangesOrder()
     {
         // arrange
+        var counter = new CatalogMutation.CallCounter();
         using var gateway = await CreateGatewayAsync(
             CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
             CreateSourceSchema(
                 "c",
                 b => b
-                    .AddQueryType<Catalog.Query>()
+                    .AddQueryType<RotatingVideoCatalog.Query>()
                     .AddType<Catalog.Photo>()
-                    .AddType<Catalog.Video>()),
+                    .AddType<RotatingVideoCatalog.Video>(),
+                configureServices: services => services.AddSingleton(counter)),
             CreateSourceSchema("r", b => b.AddQueryType<Labels.Query>()));
 
         // act
@@ -166,6 +168,7 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
 
         // assert
         await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+        Assert.Equal(1, counter.Calls);
     }
 
     [Fact]
@@ -526,6 +529,36 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
 
         [EntityKey("id")]
         public sealed record Owner(string Id, [property: Shareable] string? Name);
+    }
+
+    // c lists i1 with the video of Ola and i2 with the video of Ada, in another order on every call.
+    public static class RotatingVideoCatalog
+    {
+        public sealed class Query
+        {
+            public List<Item> GetItems([Service] CatalogMutation.CallCounter counter)
+            {
+                counter.Increment();
+                return counter.Calls % 2 == 1
+                    ? [new("i1"), new("i2")]
+                    : [new("i2"), new("i1")];
+            }
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public Catalog.IMedia? GetMedia() => new Video(Id == "i1" ? "m1" : "m2");
+        }
+
+        public sealed record Video(string Id) : Catalog.IMedia
+        {
+            public Catalog.Owner? Owner => Id == "m1" ? new("o1", "Ola") : new("o2", "Ada");
+        }
     }
 
     // c creates the item i1 with the photo m1 and counts the calls of createItem.
