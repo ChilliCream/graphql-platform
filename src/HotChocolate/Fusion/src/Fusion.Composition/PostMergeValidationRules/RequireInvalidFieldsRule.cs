@@ -123,9 +123,7 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
                     when type is MutableComplexTypeDefinition complexType
                         && complexType.Fields.TryGetField(fieldNode.Name.Value, out var field):
                     var fieldPath = $"{path}.{field.Name}";
-                    var fieldServed =
-                        allServed
-                        && IsServedOnPath(complexType, field, schema, requiringSchemaName);
+                    var fieldServed = allServed && IsServedBy(field, requiringSchemaName);
 
                     if (fieldNode.SelectionSet is not null)
                     {
@@ -163,39 +161,6 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
                     break;
             }
         }
-    }
-
-    /// <summary>
-    /// Determines whether the requiring schema serves <paramref name="field"/> of
-    /// <paramref name="type"/>. A field of an interface is not served when an object type that
-    /// implements the interface declares the field as external in the requiring schema.
-    /// </summary>
-    private static bool IsServedOnPath(
-        MutableComplexTypeDefinition type,
-        MutableOutputFieldDefinition field,
-        MutableSchemaDefinition schema,
-        string requiringSchemaName)
-    {
-        if (!IsServedBy(field, requiringSchemaName))
-        {
-            return false;
-        }
-
-        if (type is not MutableInterfaceTypeDefinition)
-        {
-            return true;
-        }
-
-        foreach (var possibleType in schema.GetPossibleTypes(type))
-        {
-            if (possibleType.Fields.TryGetField(field.Name, out var implementingField)
-                && implementingField.IsPartial(requiringSchemaName))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>
