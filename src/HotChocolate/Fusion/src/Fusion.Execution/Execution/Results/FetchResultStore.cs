@@ -688,13 +688,6 @@ AddErrors_Next:
         ArgumentNullException.ThrowIfNull(requestVariables);
         ArgumentNullException.ThrowIfNull(resultSelectionSet);
 
-        if (requiredData.Length == 0)
-        {
-            throw new ArgumentException(
-                "The required data span must contain at least one requirement.",
-                nameof(requiredData));
-        }
-
         lock (_lock)
         {
             if (candidates is not null)

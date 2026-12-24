@@ -504,8 +504,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
                     batch.ResultSelectionSet,
                     out variables,
                     out reusedCount),
-            _ => throw new InvalidOperationException(
-                $"Unknown operation definition type: '{operation.GetType().Name}'")
+            _ => throw ThrowHelper.UnknownOperationDefinition(operation.GetType())
         };
     }
 
