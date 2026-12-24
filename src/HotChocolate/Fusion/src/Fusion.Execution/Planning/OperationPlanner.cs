@@ -1629,9 +1629,10 @@ public sealed partial class OperationPlanner
         if (path.IsRoot
             || path[path.Length - 1].Kind is not SelectionPathSegmentKind.InlineFragment
             || workItemSelectionSet.Type is not FusionObjectTypeDefinition objectType
+            || !TryGetStepSelectionSet(step, out var stepSelectionSet, out var stepType)
             || FindSelectionSetType(
-                step.Definition.SelectionSet,
-                _schema.GetOperationType(step.Definition.Operation),
+                stepSelectionSet,
+                stepType,
                 index,
                 index.GetId(keySelections)) is not FusionInterfaceTypeDefinition interfaceType
             || DeclaresAllFields(interfaceType, step.SchemaName!, keySelections))
@@ -1653,6 +1654,42 @@ public sealed partial class OperationPlanner
         index.Register(index.GetId(keySelections), interfaceSelections);
 
         return (interfaceSelections, interfaceType);
+
+        // The selection set of a step entered through a lookup starts below the lookup field.
+        bool TryGetStepSelectionSet(
+            OperationPlanStep step,
+            [NotNullWhen(true)] out SelectionSetNode? selectionSet,
+            [NotNullWhen(true)] out ITypeDefinition? type)
+        {
+            selectionSet = step.Definition.SelectionSet;
+
+            if (step.Lookup is null)
+            {
+                type = _schema.GetOperationType(step.Definition.Operation);
+                return true;
+            }
+
+            type = null;
+
+            foreach (var pathFieldName in step.Lookup.Path)
+            {
+                if (!TryFindFieldWithSelectionSet(selectionSet, pathFieldName, out var pathField))
+                {
+                    return false;
+                }
+
+                selectionSet = pathField.SelectionSet!;
+            }
+
+            if (!TryFindFieldWithSelectionSet(selectionSet, step.Lookup.FieldName, out var lookupField))
+            {
+                return false;
+            }
+
+            selectionSet = lookupField.SelectionSet!;
+            type = step.Lookup.FieldType;
+            return true;
+        }
 
         static bool DeclaresAllFields(
             FusionInterfaceTypeDefinition interfaceType,
@@ -3628,34 +3665,34 @@ public sealed partial class OperationPlanner
             switch (selection)
             {
                 case FieldNode { SelectionSet: not null } field:
-                {
-                    var result = FindSelectionSet(
-                        field.SelectionSet,
-                        index,
-                        targetSelectionSetId);
-
-                    if (result is not null)
                     {
-                        return result;
-                    }
+                        var result = FindSelectionSet(
+                            field.SelectionSet,
+                            index,
+                            targetSelectionSetId);
 
-                    break;
-                }
+                        if (result is not null)
+                        {
+                            return result;
+                        }
+
+                        break;
+                    }
 
                 case InlineFragmentNode inlineFragment:
-                {
-                    var result = FindSelectionSet(
-                        inlineFragment.SelectionSet,
-                        index,
-                        targetSelectionSetId);
-
-                    if (result is not null)
                     {
-                        return result;
-                    }
+                        var result = FindSelectionSet(
+                            inlineFragment.SelectionSet,
+                            index,
+                            targetSelectionSetId);
 
-                    break;
-                }
+                        if (result is not null)
+                        {
+                            return result;
+                        }
+
+                        break;
+                    }
             }
         }
 

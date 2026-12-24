@@ -351,6 +351,140 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_RequirementParentIsReachedThroughInternalLookup()
+    {
+        // arrange
+        var schema = CreateInternalParentLookupSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                id
+                status
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_MutationRequirementParentIsReachedThroughInternalLookup()
+    {
+        // arrange
+        var schema = CreateInternalParentLookupSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createOrder {
+                status
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_SelectedInterfaceParentIsReachedThroughInternalLookup()
+    {
+        // arrange
+        var schema = CreateInternalParentLookupSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                status
+                customer {
+                  discount
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    private static FusionSchemaDefinition CreateInternalParentLookupSchema()
+        => ComposeSchema(
+            """
+            # name: a
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order {
+              id: ID! @shareable
+              price(discount: Int @require(field: "customer.discount")): Int
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            interface Person {
+              name: String
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              status: String
+              customer: Person
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              name: String @shareable
+            }
+            """,
+            """
+            # name: c
+            type Query {
+              customerById(id: ID!): Customer @lookup @internal
+            }
+
+            interface Person {
+              discount: Int
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              name: String @shareable
+              discount: Int
+            }
+            """,
+            """
+            # name: d
+            type Query {
+              orders: [Order]
+            }
+
+            type Mutation {
+              createOrder: Order
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
     private static FusionSchemaDefinition CreateInterfaceWithoutKeySchema()
         => ComposeSchema(
             """
