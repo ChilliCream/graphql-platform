@@ -1145,15 +1145,12 @@ internal sealed partial class SatisfiabilityValidator
         {
             const string message =
                 "No source schema provides a non-internal 'Query.node<Node>' lookup field.";
-            const string resolution =
-                "Add a non-internal 'node(id: ID!): Node' lookup field to the Query type of a source schema.";
-
             _log.Write(
                 LogEntryBuilder.New()
                     .SetMessage(message)
                     .SetCode(LogEntryCodes.UnsatisfiableQueryPath)
                     .SetSeverity(LogSeverity.Error)
-                    .SetResolution(resolution)
+                    .SetResolution(SatisfiabilityValidator_NoNodeLookup_Resolution)
                     .Build());
             return;
         }
