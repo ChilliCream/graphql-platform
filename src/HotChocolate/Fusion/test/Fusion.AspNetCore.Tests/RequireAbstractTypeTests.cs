@@ -49,6 +49,62 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_WithholdOnlyPhotoItem_When_PhotoLookupReturnsNoEntity()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<ProviderWithoutPhoto.Query>()),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema("r", b => b.AddQueryType<NullableLabels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_WithholdOnlyPhotoItem_When_PhotoLookupFails()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "b",
+                b => b.AddQueryType<ProviderWithoutPhoto.FailingQuery>(d => d.Name("Query"))),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema("r", b => b.AddQueryType<NullableLabels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
     public async Task Require_Should_ReadEachOwner_When_ExternalFieldIsRequiredInSameSchema()
     {
         // arrange
@@ -776,6 +832,29 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
         public sealed record Owner(string Id, [property: Shareable] string? Name);
     }
 
+    // Like Provider, but the lookup of b delivers no photo.
+    public static class ProviderWithoutPhoto
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            public Provider.Photo? GetPhotoById(string id) => null;
+
+            [Lookup]
+            public Provider.Owner? GetOwnerById(string id) => new(id, id == "o1" ? "Ola" : "Ada");
+        }
+
+        public sealed class FailingQuery
+        {
+            [Lookup]
+            public Provider.Photo? GetPhotoById(string id)
+                => throw new GraphQLException("The photo could not be loaded.");
+
+            [Lookup]
+            public Provider.Owner? GetOwnerById(string id) => new(id, id == "o1" ? "Ola" : "Ada");
+        }
+    }
+
     // Like Provider, and b also serves Item.photo.
     public static class ProviderWithItemPhoto
     {
@@ -851,6 +930,24 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
         public sealed record Item(string Id)
         {
             public string GetOwnerLabel([Require("media.owner.name")] string? name)
+                => name is null ? "no owner name received" : $"Owner {name}";
+        }
+    }
+
+    // Like Labels, but a missing label does not remove the item.
+    public static class NullableLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public string? GetOwnerLabel([Require("media.owner.name")] string? name)
                 => name is null ? "no owner name received" : $"Owner {name}";
         }
     }
