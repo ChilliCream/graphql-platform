@@ -355,7 +355,7 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
     public void Plan_Should_ReadKeyInObjectTypeFragment_When_RequirementParentIsReachedThroughInternalLookup()
     {
         // arrange
-        var schema = CreateInternalParentLookupSchema();
+        var schema = CreateLookupParentSchema(InternalOrderLookup);
 
         // act
         var plan = PlanOperation(
@@ -378,7 +378,7 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
     public void Plan_Should_ReadKeyInObjectTypeFragment_When_MutationRequirementParentIsReachedThroughInternalLookup()
     {
         // arrange
-        var schema = CreateInternalParentLookupSchema();
+        var schema = CreateLookupParentSchema(InternalOrderLookup);
 
         // act
         var plan = PlanOperation(
@@ -400,7 +400,7 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
     public void Plan_Should_ReadKeyInObjectTypeFragment_When_SelectedInterfaceParentIsReachedThroughInternalLookup()
     {
         // arrange
-        var schema = CreateInternalParentLookupSchema();
+        var schema = CreateLookupParentSchema(InternalOrderLookup);
 
         // act
         var plan = PlanOperation(
@@ -420,7 +420,192 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
-    private static FusionSchemaDefinition CreateInternalParentLookupSchema()
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_MutationRequirementInterfaceDoesNotDeclareKey()
+    {
+        // arrange
+        var schema = CreateInterfaceWithoutKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createOrder {
+                id
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_RequirementParentIsReachedThroughPublicLookup()
+    {
+        // arrange
+        var schema = CreateLookupParentSchema(PublicOrderLookup);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                id
+                status
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_MutationRequirementParentIsReachedThroughPublicLookup()
+    {
+        // arrange
+        var schema = CreateLookupParentSchema(PublicOrderLookup);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createOrder {
+                status
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_SelectedInterfaceParentIsReachedThroughPublicLookup()
+    {
+        // arrange
+        var schema = CreateLookupParentSchema(PublicOrderLookup);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                status
+                customer {
+                  discount
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_RequirementParentIsReachedThroughNestedLookup()
+    {
+        // arrange
+        var schema = CreateLookupParentSchema(NestedOrderLookup);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                id
+                status
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_MutationRequirementParentIsReachedThroughNestedLookup()
+    {
+        // arrange
+        var schema = CreateLookupParentSchema(NestedOrderLookup);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createOrder {
+                status
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadKeyInObjectTypeFragment_When_SelectedInterfaceParentIsReachedThroughNestedLookup()
+    {
+        // arrange
+        var schema = CreateLookupParentSchema(NestedOrderLookup);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                status
+                customer {
+                  discount
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    private const string PublicOrderLookup =
+        """
+        type Query {
+          orderById(id: ID!): Order @lookup
+        }
+        """;
+
+    private const string InternalOrderLookup =
+        """
+        type Query {
+          orderById(id: ID!): Order @lookup @internal
+        }
+        """;
+
+    private const string NestedOrderLookup =
+        """
+        type Query {
+          lookups: InternalLookups! @internal
+        }
+
+        type InternalLookups @internal {
+          orderById(id: ID!): Order @lookup
+        }
+        """;
+
+    private static FusionSchemaDefinition CreateLookupParentSchema(string orderLookup)
         => ComposeSchema(
             """
             # name: a
@@ -433,11 +618,9 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
               price(discount: Int @require(field: "customer.discount")): Int
             }
             """,
-            """
+            $$"""
             # name: b
-            type Query {
-              orderById(id: ID!): Order @lookup @internal
-            }
+            {{orderLookup}}
 
             interface Person {
               name: String
@@ -502,6 +685,10 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
             # name: b
             type Query {
               orders: [Order]
+            }
+
+            type Mutation {
+              createOrder: Order
             }
 
             interface Person {
