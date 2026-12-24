@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableSingleOrDefaultTests
+public sealed class QueryableSingleOrDefaultTests
 {
     private static readonly Bar[] s_barEntities =
     [
@@ -101,19 +101,20 @@ public class QueryableSingleOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    objectArray {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        root {
+                            foo {
+                                objectArray {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -134,19 +135,20 @@ public class QueryableSingleOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            rootExecutable {
-                                foo {
-                                    objectArray {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        rootExecutable {
+                            foo {
+                                objectArray {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -167,20 +169,21 @@ public class QueryableSingleOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    barString
-                                    objectArray {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        root {
+                            foo {
+                                barString
+                                objectArray {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -201,19 +204,20 @@ public class QueryableSingleOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    objectArray {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        root {
+                            foo {
+                                objectArray {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -234,20 +238,21 @@ public class QueryableSingleOrDefaultTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    barString
-                                    objectArray {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        root {
+                            foo {
+                                barString
+                                objectArray {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

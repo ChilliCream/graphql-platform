@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace HotChocolate.Caching.Tests;
 
-public class CacheControlDirectiveTests
+public sealed class CacheControlDirectiveTests
 {
     [Theory]
     [InlineData(null)]

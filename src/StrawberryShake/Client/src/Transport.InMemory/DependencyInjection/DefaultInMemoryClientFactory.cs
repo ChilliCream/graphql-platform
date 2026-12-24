@@ -41,7 +41,7 @@ public class DefaultInMemoryClientFactory : IInMemoryClientFactory
 
         foreach (var configurationAction in options.InMemoryClientActions)
         {
-            await configurationAction(client, cancellationToken);
+            await configurationAction(client, cancellationToken).ConfigureAwait(false);
         }
 
         if (client.Executor is not null)
@@ -50,7 +50,9 @@ public class DefaultInMemoryClientFactory : IInMemoryClientFactory
         }
         else
         {
-            client.Executor = await _executorProvider.GetExecutorAsync(client.SchemaName, cancellationToken);
+            client.Executor = await _executorProvider
+                .GetExecutorAsync(client.SchemaName, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         return client;

@@ -28,7 +28,7 @@ internal sealed class ContinuousTask : IAsyncDisposable
         {
             try
             {
-                await _handler(_completion.Token);
+                await _handler(_completion.Token).ConfigureAwait(false);
 
                 // we yield so that even a sync handler can be executed in the background without
                 // a never ending loop
@@ -38,7 +38,9 @@ internal sealed class ContinuousTask : IAsyncDisposable
             {
                 if (!_completion.IsCancellationRequested)
                 {
-                    await Task.Delay(_waitOnFailure, _timeProvider, _completion.Token);
+                    await Task
+                        .Delay(_waitOnFailure, _timeProvider, _completion.Token)
+                        .ConfigureAwait(false);
                 }
             }
         }
@@ -56,7 +58,7 @@ internal sealed class ContinuousTask : IAsyncDisposable
 
         if (!_completion.IsCancellationRequested)
         {
-            await _completion.CancelAsync();
+            await _completion.CancelAsync().ConfigureAwait(false);
         }
 
         await _task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);

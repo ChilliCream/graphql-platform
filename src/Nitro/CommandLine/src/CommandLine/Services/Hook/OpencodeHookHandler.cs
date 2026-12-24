@@ -115,7 +115,7 @@ internal sealed class OpencodeHookHandler(
         }
         catch
         {
-            // Compensation releases only the message ids reserved by this call.
+            // Compensation releases only the message IDs reserved by this call.
             await ReleaseCompensatingReservationAsync(row.Name, digest.ReservedIds, AgentSessionChannel.Digest);
 
             throw;
@@ -240,7 +240,7 @@ internal sealed class OpencodeHookHandler(
     }
 
     /// <summary>
-    /// Resolves the session's workspace and cwd, or null when the session id or server URL
+    /// Resolves the session's workspace and cwd, or null when the session ID or server URL
     /// is missing or invalid, no workspace is found, or the payload and process workspaces differ.
     /// </summary>
     private ResolvedSession? Resolve(OpencodeHookPayload payload)

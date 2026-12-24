@@ -76,7 +76,7 @@ public class SortingInfo : SortingValueNode, ISortingInfo
             && normalizedType.IsListType()
             && normalizedType.NamedType() is ISortInputType)
         {
-            List<ISortingValueNode> values = new(listValueNode.Items.Count);
+            List<ISortingValueNode> values = [with(listValueNode.Items.Count)];
 
             foreach (var item in listValueNode.Items)
             {

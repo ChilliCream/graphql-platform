@@ -282,7 +282,7 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
                 })
                 .Build();
 
-            // A unique group id per Subscribe call gives every GraphQL subscriber its own fan-out
+            // A unique group ID per Subscribe call gives every GraphQL subscriber its own fan-out
             // stream instead of Kafka's competing-consumer load balancing. Starting positions for
             // every assigned partition are chosen in the partitions-assigned handler, which avoids a
             // single-partition Assign and lets multi-topic and multi-partition subscriptions resume.
@@ -375,7 +375,7 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
     {
         if (resumeState is not null)
         {
-            return new Dictionary<TopicPartition, long>(resumeState.Offsets);
+            return [with(resumeState.Offsets)];
         }
 
         return requiresCursor ? [] : null;
@@ -429,7 +429,7 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
                 return WriteOutcome.Delivered;
             }
 
-            await writer.WriteAsync(eventMessage, cancellationToken);
+            await writer.WriteAsync(eventMessage, cancellationToken).ConfigureAwait(false);
             return WriteOutcome.Delivered;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -634,7 +634,7 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         {
             var names = string.Join(
                 ", ",
-                remaining.Select(p => $"{p.Topic}[{p.Partition.Value}]"));
+                remaining.Select(p => $"'{p.Topic}[{p.Partition.Value}]'"));
             throw new EventStreamSeedingException(
                 "The Kafka subscription could not establish start positions for the following "
                 + $"partitions within the seeding deadline: {names}.");

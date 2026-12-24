@@ -6,7 +6,7 @@ using XunitTestContext = Xunit.TestContext;
 
 namespace GreenDonut.Data;
 
-public class PagingTotalCountTests
+public sealed class PagingTotalCountTests
 {
     [Fact]
     public async Task ToPageAsync_Should_ReturnZeroTotalCount_When_FilteredDataSetIsEmpty()

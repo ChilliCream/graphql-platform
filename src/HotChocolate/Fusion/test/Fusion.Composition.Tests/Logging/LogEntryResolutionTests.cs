@@ -39,7 +39,7 @@ public sealed class LogEntryResolutionTests
                     + "resolve the field the same way, add @shareable to it in schema 'Accounts'. "
                     + "If only schema 'Reviews' should resolve it, remove the field from schema "
                     + "'Accounts'. If schema 'Accounts' takes the field over, add "
-                    + "@override(from: \"Reviews\") to it in schema 'Accounts'."),
+                    + "'@override(from: \"Reviews\")' to it in schema 'Accounts'."),
                 (
                     "INVALID_FIELD_SHARING",
                     "Reviews",
@@ -47,7 +47,7 @@ public sealed class LogEntryResolutionTests
                     + "resolve the field the same way, add @shareable to it in schema 'Reviews'. "
                     + "If only schema 'Accounts' should resolve it, remove the field from schema "
                     + "'Reviews'. If schema 'Reviews' takes the field over, add "
-                    + "@override(from: \"Accounts\") to it in schema 'Reviews'.")
+                    + "'@override(from: \"Accounts\")' to it in schema 'Reviews'.")
             ],
             log.Select(e => (e.Code, e.Schema!.Name, e.Resolution!)));
     }
@@ -81,8 +81,8 @@ public sealed class LogEntryResolutionTests
         var entry = Assert.Single(log);
         Assert.Equal("OUTPUT_FIELD_TYPES_NOT_MERGEABLE", entry.Code);
         Assert.Equal(
-            "Change the type of 'Product.price' in schema 'Catalog' (Int) or in schema 'Pricing' "
-            + "(Float) so that both source schemas declare the same type.",
+            "Change the type of 'Product.price' in schema 'Catalog' ('Int') or in schema 'Pricing' "
+            + "('Float') so that both source schemas declare the same type.",
             entry.Resolution);
     }
 

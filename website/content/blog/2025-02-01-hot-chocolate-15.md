@@ -165,7 +165,7 @@ In Hot Chocolate 15, we rethought and rewrote the **GreenDonut** (DataLoader) im
 These packages introduce four foundational types:
 
 - `Page<T>` represents a slice (page) of a larger data set.
-- `PagingArguments` are used to page through a data set, define what slice you want to have the the larger data set.
+- `PagingArguments` are used to page through a data set, define what slice you want to have of the larger data set.
 - `QueryContext<T>`: Encapsulates a selector expression, a filter expression, and a sort definition.
 - `SortDefinition<T>`: Defines how to sort a data set.
 

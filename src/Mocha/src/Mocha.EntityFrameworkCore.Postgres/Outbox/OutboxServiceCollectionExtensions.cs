@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -56,11 +58,8 @@ public static class OutboxServiceCollectionExtensions
             return builder;
         }
 
-        builder.Services.AddOptions<PostgresOutboxOptions>(builder.Name)
-            .Validate(
-                options => options.PollingInterval > TimeSpan.Zero,
-                $"{nameof(PostgresOutboxOptions)}.{nameof(PostgresOutboxOptions.PollingInterval)} "
-                + "must be greater than zero.");
+        builder.Services.AddSingleton<IValidateOptions<PostgresOutboxOptions>>(
+            new PostgresOutboxOptionsValidator(builder.Name));
 
         builder
             .Services.AddOptions<PostgresTableInfo>(builder.Name)
@@ -87,7 +86,11 @@ public static class OutboxServiceCollectionExtensions
                 options.Queries = PostgresMessageOutboxQueries.From(tableInfo.Outbox);
             })
             .Configure<IOptionsMonitor<PostgresOutboxOptions>>((options, outboxOptions) =>
-                options.PollingInterval = outboxOptions.Get(builder.Name).PollingInterval);
+            {
+                var outbox = outboxOptions.Get(builder.Name);
+                options.PollingInterval = outbox.PollingInterval;
+                options.MaxConcurrency = outbox.MaxConcurrency;
+            });
 
         builder.Services.AddKeyedSingleton(contextType, (sp, _) =>
         {
@@ -102,12 +105,23 @@ public static class OutboxServiceCollectionExtensions
                 options);
         });
 
+        builder.Services.AddKeyedSingleton<IOutboxTransactionDispatcher>(contextType, (sp, _) =>
+            new PostgresOutboxTransactionDispatcher(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
+
         builder.Services.AddSingleton<IHostedService>(sp =>
             new PostgresMessageBusOutboxWorker(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
 
         builder.Services.TryAddScoped<IMessageOutbox>(sp =>
             PostgresMessageOutbox.Create(contextType, builder.Name, sp)
         );
+
+        builder.ConfigureEntityFrameworkServices(static services =>
+        {
+            services.AddScoped(static sp => new PostgresDbContextOutbox(sp.GetRequiredService<ICurrentDbContext>()));
+            services.AddScoped<IDbContextOutboxSink>(static sp => sp.GetRequiredService<PostgresDbContextOutbox>());
+            services.AddScoped<IResettableService>(static sp => sp.GetRequiredService<PostgresDbContextOutbox>());
+            services.AddSingleton<IInterceptor, OutboxAtomicSaveInterceptor>();
+        });
 
         return builder;
     }
@@ -178,5 +192,62 @@ public static class OutboxServiceCollectionExtensions
                 outbox.CreatedAt = columnName;
             }
         }
+
+        var transactionIdProperty = outboxEntity.FindProperty(nameof(OutboxMessage.TransactionId));
+        if (transactionIdProperty is not null)
+        {
+            var columnName = transactionIdProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                outbox.TransactionId = columnName;
+            }
+        }
+
+        var orderingKeyProperty = outboxEntity.FindProperty(nameof(OutboxMessage.OrderingKey));
+        if (orderingKeyProperty is not null)
+        {
+            var columnName = orderingKeyProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                outbox.OrderingKey = columnName;
+            }
+        }
+
+        var sequenceNumberProperty = outboxEntity.FindProperty(nameof(OutboxMessage.SequenceNumber));
+        if (sequenceNumberProperty is not null)
+        {
+            var columnName = sequenceNumberProperty.GetColumnName(storeObject.Value);
+            if (columnName is not null)
+            {
+                outbox.SequenceNumber = columnName;
+            }
+        }
+    }
+}
+
+file sealed class PostgresOutboxOptionsValidator(string? name) : IValidateOptions<PostgresOutboxOptions>
+{
+    public ValidateOptionsResult Validate(string? optionsName, PostgresOutboxOptions options)
+    {
+        if (name is not null && name != optionsName)
+        {
+            return ValidateOptionsResult.Skip;
+        }
+
+        if (options.PollingInterval <= TimeSpan.Zero)
+        {
+            return ValidateOptionsResult.Fail(
+                $"{nameof(PostgresOutboxOptions)}.{nameof(PostgresOutboxOptions.PollingInterval)} "
+                + "must be greater than zero.");
+        }
+
+        if (options.MaxConcurrency <= 0)
+        {
+            return ValidateOptionsResult.Fail(
+                $"{nameof(PostgresOutboxOptions)}.{nameof(PostgresOutboxOptions.MaxConcurrency)} "
+                + "must be greater than zero.");
+        }
+
+        return ValidateOptionsResult.Success;
     }
 }

@@ -8,21 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Update="MartenDataResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>MartenDataResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="MartenDataResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>MartenDataResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
     <None Remove="Directory.Build.props" />
   </ItemGroup>
 

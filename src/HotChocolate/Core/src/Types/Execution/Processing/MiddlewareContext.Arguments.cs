@@ -7,7 +7,7 @@ using static HotChocolate.Execution.ThrowHelper;
 
 namespace HotChocolate.Execution.Processing;
 
-internal partial class MiddlewareContext
+internal sealed partial class MiddlewareContext
 {
 #pragma warning disable IDE0370 // Remove unnecessary suppression
     public IReadOnlyDictionary<string, ArgumentValue> Arguments { get; set; } = null!;
@@ -174,7 +174,7 @@ internal partial class MiddlewareContext
         // copy the argument state.
         else
         {
-            mutableArguments = new Dictionary<string, ArgumentValue>(Arguments);
+            mutableArguments = [with(Arguments)];
             Arguments = mutableArguments;
         }
 

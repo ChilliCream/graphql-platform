@@ -9,12 +9,11 @@ using HotChocolate.Types;
 using HotChocolate.Types.Relay;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class ProjectableDataLoaderTests(PostgreSqlResource resource)
+public sealed class ProjectableDataLoaderTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 
@@ -48,7 +47,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -81,7 +80,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -114,7 +113,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -183,7 +182,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -219,7 +218,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -255,7 +254,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -297,7 +296,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -339,7 +338,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -377,7 +376,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -416,7 +415,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -450,7 +449,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -484,7 +483,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -518,7 +517,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -552,7 +551,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -587,7 +586,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -624,7 +623,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
         // Brand.Products is getter-only and cannot be assigned by AsSelector,
         // so products will be empty and the selector falls back to brand.Id.
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -658,7 +657,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -695,7 +694,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -731,7 +730,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -765,7 +764,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .AddResult(result)
             .MatchMarkdownSnapshot();
@@ -797,7 +796,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
 
         // Assert
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .MatchMarkdownSnapshot();
     }
@@ -831,7 +830,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
                 cancellationToken: TestContext.Current.CancellationToken);
         // Assert
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .Add(result, "Result")
             .MatchMarkdownSnapshot();
@@ -867,7 +866,7 @@ public class ProjectableDataLoaderTests(PostgreSqlResource resource)
 
         // Assert
         Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddSql(queries)
             .Add(result, "Result")
             .MatchMarkdownSnapshot();

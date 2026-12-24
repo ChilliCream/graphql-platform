@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class NonResolvableKeyDirectiveTests : FederationTypesTestBase
+public sealed class NonResolvableKeyDirectiveTests : FederationTypesTestBase
 {
     [Fact]
     public async Task AnnotateKeyToObjectTypeCodeFirst()
@@ -51,17 +51,13 @@ public class NonResolvableKeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("TestType");
 
         // assert
-        Assert.Collection(
-            testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                var syntaxNode = item.ToSyntaxNode();
-                Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
-                Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
-                Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        var syntaxNode = directive.ToSyntaxNode();
+        Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
+        Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
+        Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -80,16 +76,13 @@ public class NonResolvableKeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("TestTypeClassDirective");
 
         // assert
-        Assert.Collection(testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                var syntaxNode = item.ToSyntaxNode();
-                Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
-                Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
-                Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        var syntaxNode = directive.ToSyntaxNode();
+        Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
+        Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
+        Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -108,16 +101,13 @@ public class NonResolvableKeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("TestTypePropertyDirective");
 
         // assert
-        Assert.Collection(testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                var syntaxNode = item.ToSyntaxNode();
-                Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
-                Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
-                Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        var syntaxNode = directive.ToSyntaxNode();
+        Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
+        Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
+        Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -136,16 +126,13 @@ public class NonResolvableKeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("TestTypePropertyDirectives");
 
         // assert
-        Assert.Collection(testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                var syntaxNode = item.ToSyntaxNode();
-                Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
-                Assert.Equal("\"id name\"", syntaxNode.Arguments[0].Value.ToString());
-                Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
-                Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        var syntaxNode = directive.ToSyntaxNode();
+        Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
+        Assert.Equal("\"id name\"", syntaxNode.Arguments[0].Value.ToString());
+        Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
+        Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -162,10 +149,11 @@ public class NonResolvableKeyDirectiveTests : FederationTypesTestBase
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         // assert
-        Assert.Collection(ex.Errors,
-            item => Assert.Contains(
-                "The specified key attributes must share the same resolvable "
-                + "values when annotated on multiple fields.", item.Message));
+        var error = Assert.Single(ex.Errors);
+        Assert.Contains(
+            "The specified key attributes must share the same resolvable "
+            + "values when annotated on multiple fields.",
+            error.Message);
     }
 
     [Fact]
@@ -183,16 +171,13 @@ public class NonResolvableKeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<InterfaceType>("ITestTypeInterfaceDirective");
 
         // assert
-        Assert.Collection(testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                var syntaxNode = item.ToSyntaxNode();
-                Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
-                Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
-                Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        var syntaxNode = directive.ToSyntaxNode();
+        Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
+        Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
+        Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
 
         schema.MatchSnapshot();
     }
@@ -253,17 +238,13 @@ public class NonResolvableKeyDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<InterfaceType>("ITestType");
 
         // assert
-        Assert.Collection(
-            testType.Directives,
-            item =>
-            {
-                Assert.Equal(FederationTypeNames.KeyDirective_Name, item.Type.Name);
-                var syntaxNode = item.ToSyntaxNode();
-                Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
-                Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
-                Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
-            });
+        var directive = Assert.Single(testType.Directives);
+        Assert.Equal(FederationTypeNames.KeyDirective_Name, directive.Type.Name);
+        var syntaxNode = directive.ToSyntaxNode();
+        Assert.Equal("fields", syntaxNode.Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", syntaxNode.Arguments[0].Value.ToString());
+        Assert.Equal("resolvable", syntaxNode.Arguments[1].Name.ToString());
+        Assert.Equal("false", syntaxNode.Arguments[1].Value.ToString());
 
         schema.MatchSnapshot();
     }

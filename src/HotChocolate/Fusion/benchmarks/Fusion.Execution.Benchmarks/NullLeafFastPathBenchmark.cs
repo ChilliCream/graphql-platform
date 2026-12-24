@@ -18,8 +18,10 @@ using Microsoft.Extensions.ObjectPool;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures the merge-loop cost of source properties whose JSON value is null.
-///
+/// </para>
+/// <para>
 /// The scalar fast path of the four BuildResult/TryCompleteObjectValue property loops
 /// (ValueCompletion.cs lines 129, 182, 1218 and 1264) only covers String, Number, True
 /// and False (ValueCompletionExtensions.IsScalarValue, lines 1477-1479), so a null-valued
@@ -27,7 +29,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// name lookup (lines 147, 200, 1236, 1282) whose result the null path never consumes,
 /// then a non-inlined <c>TryCompleteValue</c> call whose null handling (lines 808-872)
 /// ends in a single <c>SetNullValue</c> or, for value-type named types, no write at all.
-///
+/// </para>
+/// <para>
 /// The candidate widens the fast-path kind test from String..False to String..Null
 /// (still one range compare, the kinds are contiguous) and handles null inside the
 /// fast path: nullable selections get a direct <c>SetNullValue</c> (or, for value-type
@@ -39,10 +42,12 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// <c>ResultSelectionSet.TryGetChild</c> plus a byte-faithful local copy of the
 /// TryCompleteValue null branches; every other operation in both loops (property lookup,
 /// snapshot, scalar completion) is the same real product internal on both sides.
-///
+/// </para>
+/// <para>
 /// Shapes: AllNull (every property null, isolates the per-null saving), Half (2 of 4
 /// null on a PageInfo-like set), Mixed (1 of 4 null on the productById set), and Dense
 /// (0 nulls, the regression gate for the added branch).
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

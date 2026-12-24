@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data;
 
-public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
+public sealed class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 {
     public TestData[] Data =>
     [
@@ -20,7 +20,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root {
                     items {
                         foo
@@ -30,7 +31,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -45,7 +47,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root {
                     items {
                         foo
@@ -55,7 +58,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -70,7 +74,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root {
                     items {
                         foo
@@ -80,7 +85,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -95,7 +101,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root(take: 2) {
                     items {
                         foo
@@ -105,7 +112,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -120,7 +128,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root(take: 2) {
                     items {
                         foo
@@ -130,7 +139,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -145,7 +155,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root(take: 2) {
                     items {
                         foo
@@ -155,7 +166,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -170,7 +182,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root(take: 2) {
                     items {
                         foo
@@ -180,7 +193,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -195,7 +209,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root {
                     items {
                         foo
@@ -205,7 +220,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -220,7 +236,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root {
                     items {
                         foo
@@ -230,7 +247,8 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -245,11 +263,13 @@ public class SqlOffsetPagingIntegrationTests : SqlLiteOffsetTestBase
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 root {
                     totalCount
                 }
-            }",
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert

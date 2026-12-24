@@ -24,12 +24,6 @@ internal static class Prompts
 
     public const string SetAsDefaultWorkspace = "Set as default workspace?";
 
-    public const string SelectApiForCreateMockSchema =
-        "For which API do you want to create a mock schema?";
-
-    public const string SelectApiForListMockSchemas =
-        "For which API do you want to list the mock schemas?";
-
     public const string SelectApiForDeleteClient =
         "For which API do you want to delete a client?";
 

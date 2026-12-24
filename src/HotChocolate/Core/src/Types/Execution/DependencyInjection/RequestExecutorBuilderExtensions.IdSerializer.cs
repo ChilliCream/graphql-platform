@@ -7,19 +7,18 @@ using HotChocolate.Types.Relay;
 using HotChocolate.Utilities;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class RequestExecutorBuilderExtensions
 {
     /// <summary>
-    /// Adds a default node id serializer to the schema.
+    /// Adds a default node ID serializer to the schema.
     /// </summary>
     /// <param name="builder">
     /// The request executor builder.
     /// </param>
     /// <param name="maxIdLength">
-    /// The maximum allowed length of a node id.
+    /// The maximum allowed length of a node ID.
     /// </param>
     /// <param name="outputNewIdFormat">
     /// Defines whether the new ID format shall be used when serializing IDs.
@@ -51,7 +50,7 @@ public static partial class RequestExecutorBuilderExtensions
             });
 
     /// <summary>
-    /// Adds a default node id serializer to the schema.
+    /// Adds a default node ID serializer to the schema.
     /// </summary>
     /// <param name="builder">
     /// The request executor builder.
@@ -219,14 +218,14 @@ public static partial class RequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Adds a custom node id value serializer to the schema.
-    /// A value serializer is used to format a runtime value into a node id.
+    /// Adds a custom node ID value serializer to the schema.
+    /// A value serializer is used to format a runtime value into a node ID.
     /// </summary>
     /// <param name="builder">
     /// The request executor builder.
     /// </param>
     /// <typeparam name="T">
-    /// The type of the node id value serializer.
+    /// The type of the node ID value serializer.
     /// </typeparam>
     /// <returns>
     /// Returns the request executor builder.
@@ -246,17 +245,17 @@ public static partial class RequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Adds a custom node id value serializer to the schema.
-    /// A value serializer is used to format a runtime value into a node id.
+    /// Adds a custom node ID value serializer to the schema.
+    /// A value serializer is used to format a runtime value into a node ID.
     /// </summary>
     /// <param name="builder">
     /// The request executor builder.
     /// </param>
     /// <param name="serializer">
-    /// The node id value serializer instance.
+    /// The node ID value serializer instance.
     /// </param>
     /// <typeparam name="T">
-    /// The type of the node id value serializer.
+    /// The type of the node ID value serializer.
     /// </typeparam>
     /// <returns>
     /// Returns the request executor builder.

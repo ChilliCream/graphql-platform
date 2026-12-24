@@ -717,6 +717,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             rewritten.SourceText,
             Utf8GraphQLOperationParser.Parse(rewritten.SourceText.Value, ParserOptions.Trusted),
             rewritten.EntityTypeName,
+            rewritten.RepresentationsVariableName,
             RepresentationShape: default);
     }
 
@@ -737,7 +738,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     single.ForwardedVariables,
                     single.Requirements,
                     lookup.RepresentationShape,
-                    lookup.EntityTypeName);
+                    lookup.EntityTypeName,
+                    lookup.RepresentationsVariableName);
 
             case SingleOperationDefinition single:
                 return context.CreateRepresentationVariableValue(
@@ -746,6 +748,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     single.Requirements,
                     lookup.RepresentationShape,
                     lookup.EntityTypeName,
+                    lookup.RepresentationsVariableName,
                     candidates,
                     out reusedCount);
 
@@ -756,6 +759,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     batch.Requirements,
                     lookup.RepresentationShape,
                     lookup.EntityTypeName,
+                    lookup.RepresentationsVariableName,
                     candidates,
                     out reusedCount);
 
@@ -777,7 +781,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     single.ForwardedVariables,
                     single.Requirements,
                     lookup.RepresentationShape,
-                    lookup.EntityTypeName);
+                    lookup.EntityTypeName,
+                    lookup.RepresentationsVariableName);
 
             case BatchOperationDefinition batch:
                 return context.CreateRepresentationVariableValues(
@@ -785,7 +790,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     batch.ForwardedVariables,
                     batch.Requirements,
                     lookup.RepresentationShape,
-                    lookup.EntityTypeName);
+                    lookup.EntityTypeName,
+                    lookup.RepresentationsVariableName);
 
             default:
                 throw ThrowHelper.UnknownOperationDefinition(operation.GetType());

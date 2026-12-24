@@ -9,7 +9,7 @@ using static HotChocolate.ApolloFederation.TestHelper;
 
 namespace HotChocolate.ApolloFederation;
 
-public class ServiceTypeTests
+public sealed class ServiceTypeTests
 {
     [Fact]
     public async Task TestServiceTypeEmptyQueryTypePureCodeFirst()
@@ -71,7 +71,7 @@ public class ServiceTypeTests
 
                 "Links definitions within the document to external schemas."
                 directive @link(
-                  "Gets imported specification url."
+                  "Gets imported specification URL."
                   url: String!
                   "Gets optional list of imported element names."
                   import: [String!]
@@ -139,7 +139,7 @@ public class ServiceTypeTests
 
                 "Links definitions within the document to external schemas."
                 directive @link(
-                  "Gets imported specification url."
+                  "Gets imported specification URL."
                   url: String!
                   "Gets optional list of imported element names."
                   import: [String!]
@@ -218,7 +218,7 @@ public class ServiceTypeTests
 
                 "Links definitions within the document to external schemas."
                 directive @link(
-                  "Gets imported specification url."
+                  "Gets imported specification URL."
                   url: String!
                   "Gets optional list of imported element names."
                   import: [String!]
@@ -308,7 +308,7 @@ public class ServiceTypeTests
 
                 "Links definitions within the document to external schemas."
                 directive @link(
-                  "Gets imported specification url."
+                  "Gets imported specification URL."
                   url: String!
                   "Gets optional list of imported element names."
                   import: [String!]
@@ -364,7 +364,7 @@ public class ServiceTypeTests
             {
               "errors": [
                 {
-                  "message": "The field `_Service.sdl` can only be resolved once per request.",
+                  "message": "The field '_Service.sdl' can only be resolved once per request.",
                   "path": [
                     "_service",
                     "second"
@@ -404,7 +404,7 @@ public class ServiceTypeTests
         var operationResult = result.ExpectOperationResult();
         var error = Assert.Single(operationResult.Errors);
         Assert.Equal(
-            "The field `_Service.sdl` can only be resolved once per request.",
+            "The field '_Service.sdl' can only be resolved once per request.",
             error.Message);
         Assert.True(operationResult.Data?.IsValueNull);
     }

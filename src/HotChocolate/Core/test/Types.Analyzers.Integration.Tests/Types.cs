@@ -398,6 +398,26 @@ public sealed class PrefixTypeNameAttribute(string prefix) : ObjectTypeDescripto
     }
 }
 
+[Tag("runtime")]
+public interface ITaggedProbe
+{
+    string Name { get; }
+}
+
+[InterfaceType<ITaggedProbe>]
+[Tag("generated")]
+public static partial class TaggedProbeInterfaceType;
+
+[Tag("runtime")]
+public class TaggedProbe : ITaggedProbe
+{
+    public required string Name { get; set; }
+}
+
+[ObjectType<TaggedProbe>]
+[Tag("generated")]
+public static partial class TaggedProbeType;
+
 public class DeclaringTypeProbe
 {
     public required string Id { get; set; }

@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class DirectiveParserTests
+public sealed class DirectiveParserTests
 {
     [Fact]
     public void ParseUniqueDirective()
@@ -107,11 +107,12 @@ public class DirectiveParserTests
     public void ParseQueryDirective()
     {
         // arrange
-        const string text = @"
-                query ($var: Boolean) @onQuery {
-                    field
-                }
-            ";
+        const string text =
+            """
+            query ($var: Boolean) @onQuery {
+                field
+            }
+            """;
 
         // act
         var document = Utf8GraphQLParser.Parse(

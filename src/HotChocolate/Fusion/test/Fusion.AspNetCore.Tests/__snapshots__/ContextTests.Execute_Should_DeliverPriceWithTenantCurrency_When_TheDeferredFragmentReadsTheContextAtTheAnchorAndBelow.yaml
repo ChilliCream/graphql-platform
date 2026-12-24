@@ -279,30 +279,6 @@ sourceSchemas:
             - |
               {
                 "data": {
-                  "tenantSettings": {
-                    "currency": "EUR"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "productById": {
-                    "price": 200
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "productById": {
-                    "price": 400
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
                   "productById": {
                     "related": [
                       {
@@ -329,6 +305,30 @@ sourceSchemas:
                       }
                     ],
                     "id": "2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "tenantSettings": {
+                    "currency": "EUR"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 200
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 400
                   }
                 }
               }

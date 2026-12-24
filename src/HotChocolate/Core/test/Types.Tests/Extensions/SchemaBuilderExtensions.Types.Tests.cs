@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate;
 
-public class SchemaBuilderExtensionsTypeTests
+public sealed class SchemaBuilderExtensionsTypeTests
 {
     [Fact]
     public void AddQueryTypeDesc_ConfigureIsNull_ArgumentNullException()
@@ -25,7 +25,7 @@ public class SchemaBuilderExtensionsTypeTests
         // arrange
         // act
         Action action = () => SchemaBuilderExtensions
-            .AddQueryType(null!, t => { });
+            .AddQueryType(null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -65,7 +65,7 @@ public class SchemaBuilderExtensionsTypeTests
         // arrange
         // act
         Action action = () => SchemaBuilderExtensions
-            .AddMutationType(null!, t => { });
+            .AddMutationType(null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -106,7 +106,7 @@ public class SchemaBuilderExtensionsTypeTests
         // arrange
         // act
         Action action = () => SchemaBuilderExtensions
-            .AddMutationType(null!, t => { });
+            .AddMutationType(null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -148,7 +148,7 @@ public class SchemaBuilderExtensionsTypeTests
         // arrange
         // act
         Action action = () => SchemaBuilderExtensions
-            .AddQueryType<Foo>(null!, t => { });
+            .AddQueryType<Foo>(null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -188,7 +188,7 @@ public class SchemaBuilderExtensionsTypeTests
         // arrange
         // act
         Action action = () => SchemaBuilderExtensions
-            .AddMutationType<Foo>(null!, t => { });
+            .AddMutationType<Foo>(null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -229,7 +229,7 @@ public class SchemaBuilderExtensionsTypeTests
         // arrange
         // act
         Action action = () => SchemaBuilderExtensions
-            .AddMutationType<Foo>(null!, t => { });
+            .AddMutationType<Foo>(null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -528,7 +528,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddObjectType(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -554,7 +554,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddObjectType<Foo>(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -686,7 +686,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddInterfaceType(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -730,7 +730,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddInterfaceType<Foo>(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -786,7 +786,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddUnionType(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -835,7 +835,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddUnionType<Foo>(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -896,7 +896,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddInputObjectType(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -940,7 +940,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddInputObjectType<Foo>(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -996,7 +996,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddEnumType(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);
@@ -1039,7 +1039,7 @@ public class SchemaBuilderExtensionsTypeTests
         // act
         Action action = () =>
             SchemaBuilderExtensions.AddEnumType<Foo>(
-                null!, c => { });
+                null!, _ => { });
 
         // assert
         Assert.Throws<ArgumentNullException>(action);

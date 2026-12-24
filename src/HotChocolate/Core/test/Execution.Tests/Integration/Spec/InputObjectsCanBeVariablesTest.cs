@@ -4,7 +4,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.Spec;
 
-public class InputObjectsCanBeVariablesTest
+public sealed class InputObjectsCanBeVariablesTest
 {
     // http://facebook.github.io/graphql/draft/#sec-All-Variable-Usages-are-Allowed
     [Fact]
@@ -65,7 +65,7 @@ public class InputObjectsCanBeVariablesTest
             }
             """,
             r => r.AddQueryType<Query>(),
-            r => { }
+            _ => { }
         ).MatchSnapshotAsync();
     }
 

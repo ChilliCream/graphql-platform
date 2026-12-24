@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "The following variables were not used: b.",
+  "message": "The following variables were not used: \u0027b\u0027.",
   "locations": [
     {
       "line": 1,
@@ -15,7 +15,7 @@
 
 ---------------
 {
-  "message": "The following variables were not declared: a.",
+  "message": "The following variables were not declared: \u0027a\u0027.",
   "locations": [
     {
       "line": 1,
@@ -30,7 +30,7 @@
 
 ---------------
 {
-  "message": "The following variables were not used: a.",
+  "message": "The following variables were not used: \u0027a\u0027.",
   "locations": [
     {
       "line": 4,
@@ -45,7 +45,7 @@
 
 ---------------
 {
-  "message": "The following variables were not declared: b.",
+  "message": "The following variables were not declared: \u0027b\u0027.",
   "locations": [
     {
       "line": 4,

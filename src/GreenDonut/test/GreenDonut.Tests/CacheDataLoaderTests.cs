@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class CacheDataLoaderTests
+public sealed class CacheDataLoaderTests
 {
     [Fact]
     public async Task LoadSingleAsync()

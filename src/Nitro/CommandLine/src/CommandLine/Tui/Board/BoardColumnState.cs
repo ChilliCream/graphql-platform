@@ -24,7 +24,7 @@ internal sealed class BoardColumnState(ColumnDefinition definition)
     public int SelectedRow { get; internal set; }
 
     /// <summary>
-    /// The id of the task at <see cref="SelectedRow"/>, or null when the
+    /// The ID of the task at <see cref="SelectedRow"/>, or null when the
     /// column is empty or the row is out of range.
     /// </summary>
     public string? SelectedTaskId

@@ -102,14 +102,14 @@ public sealed class InMemorySubscriptionTests
     private static class BooksSchema
     {
         [EntityKey("id")]
-        public record Book(int Id);
+        public sealed record Book(int Id);
 
-        public class Query
+        public sealed class Query
         {
             public string Foo() => "Foo";
         }
 
-        public class Subscription
+        public sealed class Subscription
         {
             public async IAsyncEnumerable<Book> OnBookCreatedStream()
             {
@@ -130,9 +130,9 @@ public sealed class InMemorySubscriptionTests
 
     private static class TitlesSchema
     {
-        public record Book(int Id, string Title);
+        public sealed record Book(int Id, string Title);
 
-        public class Query
+        public sealed class Query
         {
             [Internal, Lookup]
             public Book? GetBookById(int id)

@@ -267,7 +267,7 @@ public abstract class Path : IEquatable<Path>, IComparable<Path>
         if (path.Length < Length)
         {
             throw new ArgumentException(
-                "The path span mustn't be smaller than the length of the path.",
+                "The path span must not be smaller than the length of the path.",
                 nameof(path));
         }
 
@@ -376,7 +376,7 @@ public abstract class Path : IEquatable<Path>, IComparable<Path>
             return 1;
         }
 
-        // First we align the paths to the the same depth
+        // First we align the paths to the same depth
         var a = this;
         var b = other;
 

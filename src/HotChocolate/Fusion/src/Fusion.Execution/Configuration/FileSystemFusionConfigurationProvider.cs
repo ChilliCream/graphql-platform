@@ -15,11 +15,7 @@ namespace HotChocolate.Fusion.Configuration;
 
 public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvider
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _syncRoot = new();
-#else
-    private readonly object _syncRoot = new();
-#endif
     private readonly string _fileName;
     private readonly FileSystemWatcher _watcher;
 
@@ -130,7 +126,7 @@ public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvide
         var defaultSettings = JsonDocument.Parse("{ }");
         var defaultSettingsHash = XxHash64.HashToUInt64(JsonMarshal.GetRawUtf8Value(defaultSettings.RootElement));
 
-        await foreach (var _ in _schemaUpdateEvents.Reader.ReadAllAsync(ct))
+        await foreach (var _ in _schemaUpdateEvents.Reader.ReadAllAsync(ct).ConfigureAwait(false))
         {
             try
             {
@@ -142,10 +138,11 @@ public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvide
 
                 if (_isPackage)
                 {
-                    await using (var fileStream = File.OpenRead(_fileName))
+                    var fileStream = File.OpenRead(_fileName);
+                    await using (fileStream.ConfigureAwait(false))
                     {
                         var hash = new XxHash64();
-                        await hash.AppendAsync(fileStream, ct);
+                        await hash.AppendAsync(fileStream, ct).ConfigureAwait(false);
                         var packageHash = hash.GetCurrentHashAsUInt64();
 
                         if (packageHash == _packageHash)
@@ -157,7 +154,11 @@ public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvide
                     }
 
                     using var archive = FusionArchive.Open(_fileName);
-                    using var config = await archive.TryGetGatewayConfigurationAsync(WellKnownVersions.LatestGatewayFormatVersion, ct);
+                    using var config = await archive
+                        .TryGetGatewayConfigurationAsync(
+                            WellKnownVersions.ConnectorGatewayFormatVersion,
+                            ct)
+                        .ConfigureAwait(false);
 
                     if (config is null)
                     {
@@ -165,8 +166,10 @@ public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvide
                         continue;
                     }
 
-                    await using var stream = await config.OpenReadSchemaAsync(ct);
-                    (schema, schemaHash) = await ReadSchemaDocumentAsync(stream, ct);
+                    var stream = await config.OpenReadSchemaAsync(ct).ConfigureAwait(false);
+                    await using var streamDisposal = stream.ConfigureAwait(false);
+                    (schema, schemaHash) = await ReadSchemaDocumentAsync(stream, ct)
+                        .ConfigureAwait(false);
                     var settingsSpan = JsonMarshal.GetRawUtf8Value(config.Settings.RootElement);
                     var buffer = new PooledArrayWriter(settingsSpan.Length);
                     buffer.Write(settingsSpan);
@@ -176,8 +179,10 @@ public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvide
                 }
                 else
                 {
-                    await using var stream = File.OpenRead(_fileName);
-                    (schema, schemaHash) = await ReadSchemaDocumentAsync(stream, ct);
+                    var stream = File.OpenRead(_fileName);
+                    await using var streamDisposal = stream.ConfigureAwait(false);
+                    (schema, schemaHash) = await ReadSchemaDocumentAsync(stream, ct)
+                        .ConfigureAwait(false);
                     settingsHash = defaultSettingsHash;
                 }
 

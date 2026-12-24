@@ -10,6 +10,7 @@ import {
   historySeries,
   latestCompletedPoint,
   seriesChange,
+  subgraphChanges,
   type HistorySeries,
 } from "@/src/components/benchmarks/benchmarkView";
 import type {
@@ -54,10 +55,10 @@ export function BenchmarkHistoryChart({
         return [];
       }
       const releasedValues = values(released, metric);
-      const { ticks } = historyScale(
+      const { domain } = historyScale(
         releasedValues.length > 0 ? releasedValues : recorded,
       );
-      return [[metric, [ticks[0], ticks.at(-1)!] as const]];
+      return [[metric, domain]];
     }),
   );
   const time = historyTimeScale(
@@ -102,6 +103,7 @@ export function BenchmarkHistoryChart({
       }))}
       domains={domains}
       dates={dates}
+      subgraphChanges={subgraphChanges(scenario)}
     />
   );
 }

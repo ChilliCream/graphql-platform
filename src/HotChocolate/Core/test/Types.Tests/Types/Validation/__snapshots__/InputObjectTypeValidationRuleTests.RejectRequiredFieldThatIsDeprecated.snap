@@ -1,9 +1,8 @@
-﻿{
-  "message": "Required input field Foo.field cannot be deprecated.",
+{
+  "message": "Required input field 'Foo.field' cannot be deprecated.",
   "type": "Foo",
   "extensions": {
     "field": "field",
-    "rfc": "https://github.com/graphql/graphql-spec/pull/805",
     "specifiedBy": "https://spec.graphql.org/September2025/#sec-Input-Objects.Type-Validation"
   }
 }

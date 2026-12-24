@@ -8,8 +8,8 @@ namespace ChilliCream.Nitro.CommandLine.FusionCompatibility;
 /// </summary>
 public sealed class FusionTypeNames
 {
-    private readonly HashSet<string> _fusionTypes = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _fusionDirectives = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _fusionTypes = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string> _fusionDirectives = [with(StringComparer.OrdinalIgnoreCase)];
 
     private FusionTypeNames(
         string? prefix,

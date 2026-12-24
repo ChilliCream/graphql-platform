@@ -19,6 +19,9 @@ namespace HotChocolate.Fusion.Execution.Nodes;
 /// The entity type name used for the <c>... on EntityType</c> condition and the
 /// representation <c>__typename</c>.
 /// </param>
+/// <param name="RepresentationsVariableName">
+/// The name of the variable that the rewritten operation reads the representations from.
+/// </param>
 /// <param name="RepresentationShape">
 /// The representation shape compiled from the operation and the requirements.
 /// A default value is construction-only. A lookup stored by an execution node
@@ -28,4 +31,5 @@ internal readonly record struct ApolloEntityLookup(
     OperationSourceText Operation,
     Utf8OperationDocument OperationDocument,
     string EntityTypeName,
+    string RepresentationsVariableName,
     ImmutableArray<RepresentationShapeNode> RepresentationShape);

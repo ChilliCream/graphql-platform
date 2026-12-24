@@ -48,13 +48,41 @@ public sealed class RequireInvalidSyntaxRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'User.profile(name:)' in schema 'A' contains invalid syntax in the 'field' argument.",
-                    "resolution": "Rewrite the 'field' argument of @require on 'User.profile(name:)' in schema 'A' as a valid field selection map, for example @require(field: \"id\").",
+                    "resolution": "Rewrite the 'field' argument of @require on 'User.profile(name:)' in schema 'A' as a valid field selection map, for example '@require(field: \"id\")'.",
                     "code": "REQUIRE_INVALID_SYNTAX",
                     "severity": "Error",
                     "coordinate": "User.profile(name:)",
                     "member": "require",
                     "schema": "A",
                     "extensions": {}
+                }
+                """
+            ]);
+    }
+
+    [Theory]
+    [InlineData("id->first()")]
+    [InlineData("id->first()->last()")]
+    [InlineData("id->filter(x => x->eq(x))")]
+    [InlineData("id ?? fallback")]
+    [InlineData("$(42)")]
+    [InlineData("{ value: id->first() }")]
+    [InlineData("{ value: id->first()->last() }")]
+    [InlineData("{ value: id->filter(x => x->eq(x)) }")]
+    [InlineData("{ value: id ?? fallback }")]
+    [InlineData("{ value: $(42) }")]
+    public void Validate_Should_Succeed_When_MappingUsesExtendedSyntax(string mapping)
+    {
+        AssertValid(
+            [
+                $$"""
+                type User @key(fields: "id") {
+                    id: ID!
+                    profile(name: String! @require(field: "{{mapping}}")): Profile
+                }
+
+                type Profile {
+                    name: String
                 }
                 """
             ]);

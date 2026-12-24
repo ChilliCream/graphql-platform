@@ -52,7 +52,7 @@ public sealed class NitroSeedUpdateMonitorTests : IAsyncLifetime
                 recompositions.Add(adoption);
                 return Task.FromResult(true);
             },
-            staged => { },
+            _ => { },
             adoptions.Add,
             TimeProvider.System);
 
@@ -329,6 +329,8 @@ public sealed class NitroSeedUpdateMonitorTests : IAsyncLifetime
         // act
         monitor.Start(stopping.Token);
         await WaitUntilAsync(() => attempts == 1);
+        await gate.WaitAsync(TestContext.Current.CancellationToken);
+        gate.Release();
         var rolledBack = coordinator.GetSeed("gateway")!.SchemaHash == originalHash;
         var filesAfterRollback = Directory.GetFiles(_directory.GetPath("run"), "*.far").Length;
         timeProvider.Advance(TimeSpan.FromSeconds(13));
@@ -413,7 +415,7 @@ public sealed class NitroSeedUpdateMonitorTests : IAsyncLifetime
     private static NitroStageSnapshot Snapshot(string? configurationId)
         => new(
             configurationId,
-            new Dictionary<string, HashSet<string>>(StringComparer.Ordinal));
+            [with(StringComparer.Ordinal)]);
 
     private static Task<byte[]> CreateArchiveAsync(string schema)
         => NitroTestArchive.CreateAsync(

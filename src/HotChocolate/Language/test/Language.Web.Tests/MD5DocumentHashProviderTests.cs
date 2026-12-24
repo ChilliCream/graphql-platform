@@ -2,7 +2,7 @@ using System.Buffers;
 
 namespace HotChocolate.Language;
 
-public class MD5DocumentHashProviderTests
+public sealed class MD5DocumentHashProviderTests
 {
     [Fact]
     public void HashAsBase64()

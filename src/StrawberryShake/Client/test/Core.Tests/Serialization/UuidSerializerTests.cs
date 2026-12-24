@@ -1,6 +1,6 @@
 namespace StrawberryShake.Serialization;
 
-public class UuidSerializerTests
+public sealed class UuidSerializerTests
 {
     [Theory]
     [InlineData("D")]

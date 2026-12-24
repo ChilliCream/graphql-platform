@@ -6,7 +6,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class RequiresScopesDirectiveTests : FederationTypesTestBase
+public sealed class RequiresScopesDirectiveTests : FederationTypesTestBase
 {
     [Fact]
     public async Task RequiresScopesDirectives_GetAddedCorrectly_Annotations()

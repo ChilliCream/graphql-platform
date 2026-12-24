@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ResolverTests
+public sealed class ResolverTests
 {
     [Fact]
     public async Task GenerateSource_ResolverWithLocalStateArgument_MatchesSnapshot()
@@ -711,5 +711,36 @@ public class ResolverTests
                 public string Name { get; set; }
             }
             """).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Generate_Should_WriteDefaultValuesWithTypeSuffix_When_StateParametersHaveNumericTypes()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            [QueryType]
+            internal static partial class Query
+            {
+                public static string GetValues(
+                    [GlobalState("weight")] float weight = 0.5f,
+                    [ScopedState("price")] decimal price = 10,
+                    [LocalState("size")] ulong size = 5,
+                    [GlobalState("count")] uint count = 5,
+                    [ScopedState("ratio")] double ratio = 1)
+                    => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 }

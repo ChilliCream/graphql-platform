@@ -3,8 +3,9 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Nullable.props', '$(MSBuildThisFileDirectory)..\'))" />
 
   <PropertyGroup>
-    <TargetFrameworks>$(AnalyzerTargetFramework)</TargetFrameworks>
     <TargetFramework>$(AnalyzerTargetFramework)</TargetFramework>
+    <!-- Clears the inherited TargetFrameworks list so the project is single-target. -->
+    <TargetFrameworks />
     <IncludeBuildOutput>false</IncludeBuildOutput> <!-- Do not include the generator as a lib dependency -->
     <IncludeSymbols>false</IncludeSymbols>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
@@ -44,20 +45,5 @@
       <TfmSpecificPackageFile Include="$(OutputPath)*.dll" PackagePath="analyzers/dotnet/cs" />
     </ItemGroup>
   </Target>
-
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\SourceGenResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>SourceGenResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\SourceGenResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>SourceGenResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
 
 </Project>

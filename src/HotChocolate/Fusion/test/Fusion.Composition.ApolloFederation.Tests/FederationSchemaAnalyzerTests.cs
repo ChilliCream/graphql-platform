@@ -30,7 +30,7 @@ public sealed class FederationSchemaAnalyzerTests
         Assert.Equal(LogEntryCodes.FederationV1NotSupported, entry.Code);
         Assert.Equal(
             "Link schema 'products' to the Apollo Federation v2 specification with @link, or set "
-            + "'extensions.chillicream.apolloFederationSupport.version' to \"1.0\" in its source "
+            + "'extensions.chillicream.apolloFederationSupport.version' to '1.0' in its source "
             + "schema settings.",
             entry.Resolution);
     }
@@ -62,7 +62,7 @@ public sealed class FederationSchemaAnalyzerTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.FederationDirectiveNotSupported, entry.Code);
         Assert.Equal(
-            "Remove @composeDirective and its definition from schema 'products'.",
+            "Remove '@composeDirective' and its definition from schema 'products'.",
             entry.Resolution);
     }
 }

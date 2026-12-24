@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace HotChocolate.Text.Json;
 
-public class JsonWriterNullIgnoreTests
+public sealed class JsonWriterNullIgnoreTests
 {
     [Fact]
     public void Default_NullIgnoreCondition_IsNone()

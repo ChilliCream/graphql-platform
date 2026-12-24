@@ -1,6 +1,6 @@
 namespace StrawberryShake.Serialization;
 
-public class DateSerializerTests
+public sealed class DateSerializerTests
 {
     private DateSerializer Serializer { get; } = new();
 

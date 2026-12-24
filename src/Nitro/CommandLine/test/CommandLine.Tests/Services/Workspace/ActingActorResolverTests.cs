@@ -44,8 +44,8 @@ public sealed class ActingActorResolverTests : IDisposable
 
         // assert
         Assert.Equal(
-            "Unknown actor 'never-allocated'. Run `nitro agent login` to allocate one, "
-            + "or `nitro agent list` to see the actors this workspace knows.",
+            "Unknown actor 'never-allocated'. Run 'nitro agent login' to allocate one, "
+            + "or 'nitro agent list' to see the actors this workspace knows.",
             exception.Message);
     }
 
@@ -62,7 +62,7 @@ public sealed class ActingActorResolverTests : IDisposable
 
         // assert
         Assert.Equal(
-            "No actor given. Pass '--actor <actor>', and run `nitro agent login` to "
+            "No actor given. Pass '--actor <actor>', and run 'nitro agent login' to "
             + "allocate one if this session has none.",
             exception.Message);
     }

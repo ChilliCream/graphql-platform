@@ -1,7 +1,6 @@
 using HotChocolate;
 using HotChocolate.Execution.Configuration;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>

@@ -1,6 +1,6 @@
 namespace HotChocolate.Utilities;
 
-public class ThrowHelperTests
+public sealed class ThrowHelperTests
 {
     [Fact]
     public void InvalidIndexCursor_Should_ReportWholeCursor_When_CursorHas32Characters()

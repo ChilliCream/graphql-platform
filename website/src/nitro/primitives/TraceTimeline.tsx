@@ -47,9 +47,9 @@ export function TraceTimeline({
   const epochs = samples.map((s) => s.epoch);
   const tMin = Math.min(...epochs);
   const tMax = Math.max(...epochs);
-  const durs = samples.map((s) => s.durationMs);
-  const dMin = Math.max(4, Math.min(...durs));
-  const dMax = Math.max(...durs);
+  const durations = samples.map((s) => s.durationMs);
+  const dMin = Math.max(4, Math.min(...durations));
+  const dMax = Math.max(...durations);
 
   const xOf = linScale(tMin, tMax, plotL, plotR);
   const yOf = logScale(dMin, dMax, plotB, plotT);

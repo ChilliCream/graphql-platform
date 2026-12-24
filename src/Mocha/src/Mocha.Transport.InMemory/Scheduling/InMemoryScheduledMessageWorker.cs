@@ -22,12 +22,7 @@ internal sealed class InMemoryScheduledMessageWorker(
     : IHostedService, IAsyncDisposable
 {
     private readonly ObjectPool<DispatchContext> _contextPool = pools.DispatchContext;
-
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private ContinuousTask? _task;
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -57,13 +52,13 @@ internal sealed class InMemoryScheduledMessageWorker(
 
         if (task is not null)
         {
-            await task.DisposeAsync();
+            await task.DisposeAsync().ConfigureAwait(false);
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        await StopAsync(CancellationToken.None);
+        await StopAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private async Task ProcessAsync(CancellationToken cancellationToken)
@@ -76,14 +71,16 @@ internal sealed class InMemoryScheduledMessageWorker(
 
                 if (store.TryTakeDue(now, out var entry))
                 {
-                    await DispatchAsync(entry, cancellationToken);
+                    await DispatchAsync(entry, cancellationToken).ConfigureAwait(false);
 
                     continue;
                 }
 
                 var wakeTime = store.NextDueTime() ?? DateTimeOffset.MaxValue;
 
-                await store.Signal.WaitUntilAsync(wakeTime, cancellationToken);
+                await store.Signal
+                    .WaitUntilAsync(wakeTime, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -95,13 +92,12 @@ internal sealed class InMemoryScheduledMessageWorker(
     private async Task DispatchAsync(ScheduledEntry entry, CancellationToken cancellationToken)
     {
         var envelope = entry.Envelope;
-        var messageType = GetMessageType(envelope.MessageType);
         var isReplyOrFault = envelope.Headers?.IsReplyOrFault() ?? false;
         var endpoint = isReplyOrFault
             ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
             : GetDispatchEndpoint(envelope.DestinationAddress);
 
-        if (messageType is null || endpoint is null)
+        if (endpoint is null)
         {
             logger.CouldNotResolveScheduledMessage(entry.Id);
 
@@ -130,12 +126,25 @@ internal sealed class InMemoryScheduledMessageWorker(
         var context = _contextPool.Get();
         try
         {
-            await using var scope = services.CreateAsyncScope();
+            var scope = services.CreateAsyncScope();
 
-            context.Initialize(scope.ServiceProvider, endpoint, runtime, messageType, cancellationToken);
-            context.Envelope = envelope;
+            try
+            {
+                var messageType = runtime.GetMessageType(envelope.MessageType);
+                context.Initialize(
+                    scope.ServiceProvider,
+                    endpoint,
+                    runtime,
+                    messageType,
+                    cancellationToken);
+                context.Envelope = envelope;
 
-            await endpoint.DispatchInternalAsync(context);
+                await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
+            }
+            finally
+            {
+                await scope.DisposeAsync().ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -151,18 +160,6 @@ internal sealed class InMemoryScheduledMessageWorker(
         {
             _contextPool.Return(context);
             activity?.Dispose();
-        }
-    }
-
-    private MessageType? GetMessageType(string? messageType)
-    {
-        try
-        {
-            return messageType is null ? null : runtime.Messages.GetMessageType(messageType);
-        }
-        catch
-        {
-            return null;
         }
     }
 
@@ -206,7 +203,7 @@ internal static partial class InMemorySchedulerLogs
     [LoggerMessage(
         1,
         LogLevel.Critical,
-        "Could not resolve the message type or endpoint for scheduled message {Id}. Message dropped.")]
+        "Could not resolve the endpoint for scheduled message {Id}. Message dropped.")]
     public static partial void CouldNotResolveScheduledMessage(this ILogger logger, Guid id);
 
     [LoggerMessage(2, LogLevel.Error, "Failed to dispatch scheduled message {Id}. Message dropped.")]
