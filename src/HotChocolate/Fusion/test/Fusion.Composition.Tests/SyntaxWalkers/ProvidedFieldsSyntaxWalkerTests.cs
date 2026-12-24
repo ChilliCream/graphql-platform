@@ -92,6 +92,12 @@ public sealed class ProvidedFieldsSyntaxWalkerTests
         "{ profile: $args.kind->match(['a', { name: 'a' }]) }",
         new[] { "User.profile", "User.profile/Profile.name" })]
     [InlineData(
+        "$args.kind->match(['a', { id: 1 }, $args.kind], ['b', { name: 'b' }])",
+        new[] { "User.name" })]
+    [InlineData(
+        "$args.kind->match(['a', { id: 1 }, 'b'], ['c', { name: 'c' }])",
+        new[] { "User.name" })]
+    [InlineData(
         "$({ nope: 1, id: { nope: 1 } })",
         new[] { "User.id" })]
     public void Collect_Should_ProvideKeys_When_SelectionHasObjectLiteral(
@@ -134,6 +140,8 @@ public sealed class ProvidedFieldsSyntaxWalkerTests
     [InlineData("$args.kind->match(['a', 1], ['b', $('b')])")]
     [InlineData("$args.kind->match(['a', $args.user.{ id }])")]
     [InlineData("$args.kind->match(['a', [$args.user.{ id }]])")]
+    [InlineData("$args.kind->match(['a', { id: 1 }, $args.kind])")]
+    [InlineData("$args.kind->match(['a', { id: 1 }, 'b'])")]
     public void Collect_Should_ProvideNothing_When_NoObjectLiteralCanBeTheResult(string selection)
     {
         // arrange

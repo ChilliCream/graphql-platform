@@ -46,6 +46,23 @@ public sealed class ConnectorSelectionCompositionTests
     }
 
     [Fact]
+    public void Compose_Should_ReportMissingFields_When_MatchArmHasThreeItems()
+    {
+        // arrange
+        var schema = CreateSchema("$args.id->match(['a', { id: 1, name: 'a' }, 'b'])", "");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.All(log, entry => Assert.Equal(LogEntryCodes.ConnectorFieldNotProvided, entry.Code));
+        Assert.Equal(
+            ["User.id", "User.name"],
+            log.Select(entry => entry.Coordinate?.ToString()).Order());
+    }
+
+    [Fact]
     public void Compose_Should_ReportMissingField_When_SelectionIsIncomplete()
     {
         // arrange

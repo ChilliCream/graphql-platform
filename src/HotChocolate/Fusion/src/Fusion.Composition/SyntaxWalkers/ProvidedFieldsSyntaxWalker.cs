@@ -95,11 +95,17 @@ internal sealed class ProvidedFieldsSyntaxWalker()
             case FunctionCallNode { Name.Value: "match" } match:
                 foreach (var argument in match.Arguments)
                 {
+                    // An arm has exactly two items, a list of any other length is no arm.
                     // An arm that holds only fixed values is parsed as a list value.
-                    if (argument is FunctionArgumentListNode or ListValueNode
-                        && argument.GetNodes().ElementAtOrDefault(1) is { } result)
+                    switch (argument)
                     {
-                        CollectMatchResult(result, context);
+                        case FunctionArgumentListNode { Items: [_, var result] }:
+                            CollectMatchResult(result, context);
+                            break;
+
+                        case ListValueNode { Items: [_, var result] }:
+                            CollectMatchResult(result, context);
+                            break;
                     }
                 }
 
