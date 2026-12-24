@@ -1,8 +1,10 @@
+using System.Reflection;
 using System.Text.Json;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
 using HotChocolate.Types.Composite;
+using HotChocolate.Types.Descriptors;
 using HotChocolate.Types.Relay;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -1043,6 +1045,118 @@ public sealed class RequireTests : FusionTestBase
             });
     }
 
+    [Fact]
+    public async Task Require_Should_ReadEachOwnerName_When_RequiringSchemaServesInterfaceFieldForOneTypeOnly()
+    {
+        // arrange
+        // c requires media.owner.name, serves Video.owner and keeps Photo.owner external. b serves
+        // Photo.owner and Owner.name, so the owner of the photo i1 comes from b.
+        using var gateway = await CreateMediaOwnerGatewayAsync();
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"items":[{"id":"i1","ownerLabel":"Owner Ola"},{"id":"i2","ownerLabel":"Owner Ada"}]}
+                    """,
+                    response.Data.GetRawText());
+            });
+    }
+
+    [Fact]
+    public async Task Require_Should_ReadEachOwnerName_When_ClientSelectsOwnerNameNextToRequirement()
+    {
+        // arrange
+        using var gateway = await CreateMediaOwnerGatewayAsync();
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+                media {
+                  owner {
+                    name
+                  }
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                var items = response.Data.GetProperty("items");
+                Assert.Equal(2, items.GetArrayLength());
+                Assert.Equal(
+                    """
+                    {"id":"i1","ownerLabel":"Owner Ola","media":{"owner":{"name":"Ola"}}}
+                    """,
+                    items[0].GetRawText());
+                Assert.Equal(
+                    """
+                    {"id":"i2","ownerLabel":"Owner Ada","media":{"owner":{"name":"Ada"}}}
+                    """,
+                    items[1].GetRawText());
+            });
+    }
+
+    private async Task<Gateway> CreateMediaOwnerGatewayAsync()
+    {
+        var catalog = CreateSourceSchema(
+            "c",
+            b => b
+                .AddQueryType<MediaOwnerCatalog.Query>()
+                .AddType<MediaOwnerCatalog.Photo>()
+                .AddType<MediaOwnerCatalog.Video>());
+
+        var provider = CreateSourceSchema("b", b => b.AddQueryType<MediaOwnerProvider.Query>());
+
+        return await CreateCompositeSchemaAsync(
+            [("b", provider), ("c", catalog)],
+            enableGlobalObjectIdentification: false);
+    }
+
     private static class NullableLeafFieldRequirement
     {
         public sealed class Query
@@ -1549,5 +1663,82 @@ public sealed class RequireTests : FusionTestBase
 
             public string GetLabel(string prefix) => $"{prefix} {Id}";
         }
+    }
+
+    public sealed class ExternalFieldAttribute : ObjectFieldDescriptorAttribute
+    {
+        protected override void OnConfigure(
+            IDescriptorContext context,
+            IObjectFieldDescriptor descriptor,
+            MemberInfo? member)
+            => descriptor.Directive(External.Instance);
+    }
+
+    // c lists the item i1 with the photo m1 and the item i2 with the video m2, and requires the
+    // owner name of the media itself. Photo.owner is external in c, and c serves no Owner.name.
+    public static class MediaOwnerCatalog
+    {
+        public sealed class Query
+        {
+            public List<Item> GetItems() => [new("i1"), new("i2")];
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public IMedia? GetMedia() => Id == "i1" ? new Photo("m1") : new Video("m2");
+
+            public string GetOwnerLabel([Require("media.owner.name")] string? name)
+                => name is null ? "no owner name received" : $"Owner {name}";
+        }
+
+        [InterfaceType("Media")]
+        public interface IMedia
+        {
+            string Id { get; }
+
+            Owner? Owner { get; }
+        }
+
+        [EntityKey("id")]
+        public sealed record Photo(string Id) : IMedia
+        {
+            [ExternalField]
+            public Owner? Owner => null;
+        }
+
+        public sealed record Video(string Id) : IMedia
+        {
+            public Owner? Owner => new("o2");
+        }
+
+        [EntityKey("id")]
+        public sealed record Owner(string Id);
+    }
+
+    // b serves the owner Ola of the photo m1 and the names of all owners.
+    public static class MediaOwnerProvider
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            public Photo? GetPhotoById(string id) => new(id);
+
+            [Lookup]
+            public Owner? GetOwnerById(string id) => new(id, id == "o1" ? "Ola" : "Ada");
+        }
+
+        [EntityKey("id")]
+        public sealed record Photo(string Id)
+        {
+            public Owner? Owner => new("o1", "Ola");
+        }
+
+        [EntityKey("id")]
+        public sealed record Owner(string Id, string? Name);
     }
 }

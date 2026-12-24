@@ -475,6 +475,30 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_Read_Photo_Owner_From_Other_Schema_When_Requiring_Schema_Keeps_It_External()
+    {
+        // arrange
+        // c requires media.owner.name, serves Video.owner and declares Photo.owner external, so the
+        // owner of a photo has to come from b through photoById.
+        var schema = CreateInterfaceFieldServedForOneTypeSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_Resolve_Nested_Require_When_Requiring_Field_Is_Selected_Twice()
     {
         // arrange
@@ -1711,6 +1735,68 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
             type Product @key(fields: "id") {
               id: ID!
               discountedPrice: Float!
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateInterfaceFieldServedForOneTypeSchema()
+    {
+        return ComposeSchema(
+            """
+            # name: b
+            schema {
+              query: Query
+            }
+
+            type Query {
+              photoById(id: ID! @is(field: "id")): Photo @lookup
+              ownerById(id: ID! @is(field: "id")): Owner @lookup
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+
+            type Photo @key(fields: "id") {
+              id: ID!
+              owner: Owner
+            }
+            """,
+            """
+            # name: c
+            schema {
+              query: Query
+            }
+
+            type Query {
+              items: [Item!]!
+              itemById(id: ID! @is(field: "id")): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              media: Media
+              ownerLabel(name: String @require(field: "media.owner.name")): String!
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+            }
+
+            type Photo implements Media @key(fields: "id") {
+              id: ID!
+              owner: Owner @external
+            }
+
+            type Video implements Media {
+              id: ID!
+              owner: Owner
+            }
+
+            interface Media {
+              id: ID!
+              owner: Owner
             }
             """);
     }
