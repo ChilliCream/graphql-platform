@@ -321,6 +321,44 @@ public sealed class ConnectorSelectionCompositionTests
         Assert.Equal("UserQueries.byId", entry.Coordinate?.ToString());
     }
 
+    [Fact]
+    public void Compose_Should_ReportUnsatisfiableQueryPath_When_MapFieldsProvidePartsOfTypeWithoutKey()
+    {
+        // arrange
+        var schema = new SourceSchemaText(
+            "crm",
+            """
+            type Query {
+                a: Stats @map(selection: "{ count: $(1) }")
+                b: Stats @map(selection: "{ label: $('x') }")
+            }
+
+            type Stats {
+                count: Int
+                label: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        log.Select(entry => $"{entry.Code}: {entry.Message}").MatchInlineSnapshots(
+        [
+            """
+            UNSATISFIABLE_QUERY_PATH: Unable to access the field 'Stats.label' on path 'CRM_QUERY_A_0:Query.a<Stats>'.
+              Unable to transition between schemas 'CRM_QUERY_A_0' and 'CRM_QUERY_B_0' for access to field 'CRM_QUERY_B_0:Stats.label<String>'.
+                No lookups found for type 'Stats' in schema 'CRM_QUERY_B_0'.
+            """,
+            """
+            UNSATISFIABLE_QUERY_PATH: Unable to access the field 'Stats.count' on path 'CRM_QUERY_B_0:Query.b<Stats>'.
+              Unable to transition between schemas 'CRM_QUERY_B_0' and 'CRM_QUERY_A_0' for access to field 'CRM_QUERY_A_0:Stats.count<Int>'.
+                No lookups found for type 'Stats' in schema 'CRM_QUERY_A_0'.
+            """
+        ]);
+    }
+
     private static SourceSchemaText CreateMapSchema(string queryFields, string types)
         => new(
             "crm",
