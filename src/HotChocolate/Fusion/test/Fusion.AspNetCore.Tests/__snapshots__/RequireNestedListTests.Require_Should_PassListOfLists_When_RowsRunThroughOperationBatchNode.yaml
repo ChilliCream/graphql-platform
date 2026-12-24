@@ -1,0 +1,340 @@
+title: Require_Should_PassListOfLists_When_RowsRunThroughOperationBatchNode
+request:
+  document: |
+    {
+      items {
+        id
+        tagLabel
+      }
+      featured {
+        id
+        tagLabel
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "tagLabel": "[[t1,t2],[t3]]"
+          },
+          {
+            "id": "i2",
+            "tagLabel": "[[t1,t2],[t3]]"
+          },
+          {
+            "id": "i3",
+            "tagLabel": "[[t1,t2],[t3]]"
+          }
+        ],
+        "featured": {
+          "id": "i1",
+          "tagLabel": "[[t1,t2],[t3]]"
+        }
+      }
+    }
+sourceSchemas:
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        featured: Item!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        tagGroups: [[Tag!]!]!
+        nullableGroups: [[Tag!]]!
+        emptyGroups: [[Tag!]!]!
+        optionalGroups: [[Tag!]!]
+        id: String!
+      }
+
+      type Tag {
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_3b46646e_1 {
+              items {
+                id
+                tagGroups {
+                  name
+                }
+              }
+              featured {
+                id
+                tagGroups {
+                  name
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "tagGroups": [
+                        [
+                          {
+                            "name": "t1"
+                          },
+                          {
+                            "name": "t2"
+                          }
+                        ],
+                        [
+                          {
+                            "name": "t3"
+                          }
+                        ]
+                      ]
+                    },
+                    {
+                      "id": "i2",
+                      "tagGroups": [
+                        [
+                          {
+                            "name": "t1"
+                          },
+                          {
+                            "name": "t2"
+                          }
+                        ],
+                        [
+                          {
+                            "name": "t3"
+                          }
+                        ]
+                      ]
+                    },
+                    {
+                      "id": "i3",
+                      "tagGroups": [
+                        [
+                          {
+                            "name": "t1"
+                          },
+                          {
+                            "name": "t2"
+                          }
+                        ],
+                        [
+                          {
+                            "name": "t3"
+                          }
+                        ]
+                      ]
+                    }
+                  ],
+                  "featured": {
+                    "id": "i1",
+                    "tagGroups": [
+                      [
+                        {
+                          "name": "t1"
+                        },
+                        {
+                          "name": "t2"
+                        }
+                      ],
+                      [
+                        {
+                          "name": "t3"
+                        }
+                      ]
+                    ]
+                  }
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        tagLabel(names: [[String]] @require(field: "tagGroups[[name]]")): String!
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_3b46646e_2($__fusion_1_id: String!, $__fusion_2_names: [[String]]) {
+              itemById(id: $__fusion_1_id) {
+                tagLabel(names: $__fusion_2_names)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "i1",
+                "__fusion_2_names": [
+                  [
+                    "t1",
+                    "t2"
+                  ],
+                  [
+                    "t3"
+                  ]
+                ]
+              },
+              {
+                "__fusion_1_id": "i2",
+                "__fusion_2_names": [
+                  [
+                    "t1",
+                    "t2"
+                  ],
+                  [
+                    "t3"
+                  ]
+                ]
+              },
+              {
+                "__fusion_1_id": "i3",
+                "__fusion_2_names": [
+                  [
+                    "t1",
+                    "t2"
+                  ],
+                  [
+                    "t3"
+                  ]
+                ]
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "tagLabel": "[[t1,t2],[t3]]"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "tagLabel": "[[t1,t2],[t3]]"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "tagLabel": "[[t1,t2],[t3]]"
+                  }
+                }
+              }
+operationPlan:
+  id: 4fb7a523ecfd6fc3910ad5b226f61ba04b2360b1e41a579ec5d1fc43b921084b
+  operation:
+    - document: |
+        {
+          items {
+            id
+            id @fusion__requirement
+            tagLabel
+            tagGroups @fusion__requirement {
+              name @fusion__requirement
+            }
+          }
+          featured {
+            id
+            id @fusion__requirement
+            tagLabel
+            tagGroups @fusion__requirement {
+              name @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 3b46646edb1cf9ef2e3ab70c44d1d059
+      hash: 3b46646edb1cf9ef2e3ab70c44d1d059
+      shortHash: 3b46646e
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_3b46646e_1
+        kind: Query
+        document: |
+          query Op_3b46646e_1 {
+            items {
+              id
+              tagGroups {
+                name
+              }
+            }
+            featured {
+              id
+              tagGroups {
+                name
+              }
+            }
+          }
+        hash: 477b51850d87527a3c69dac734c02fcb3d8e3eb3d8e5fdd5c0371b4e176d7d87
+        shortHash: 477b5185
+        xxHash: 1799248926290013300
+      resultSelectionSet: >-
+        { items featured }
+    - id: 2
+      type: OperationBatch
+      schema: r
+      operation:
+        name: Op_3b46646e_2
+        kind: Query
+        document: |
+          query Op_3b46646e_2($__fusion_1_id: String!, $__fusion_2_names: [[String]]) {
+            itemById(id: $__fusion_1_id) {
+              tagLabel(names: $__fusion_2_names)
+            }
+          }
+        hash: ee48126fb5ec9e2b71649014e5679e1222f57689c8cabccce9ada5188eff4375
+        shortHash: ee48126f
+        xxHash: 15847838702101869608
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { tagLabel }
+      source: $.itemById
+      targets:
+        - $.featured
+        - $.items
+      batchingGroupId: 4
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.featured
+          selectionMap: >-
+            id
+        - name: __fusion_2_names
+          type: "[[String]]"
+          path: $.featured
+          selectionMap: >-
+            tagGroups[[name]]
+      dependencies:
+        - id: 1
