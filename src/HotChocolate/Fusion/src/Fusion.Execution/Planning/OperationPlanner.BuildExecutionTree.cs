@@ -1948,7 +1948,8 @@ public sealed partial class OperationPlanner
                                         apolloBatch,
                                         location.Index,
                                         dependencyNode,
-                                        apolloDefinitions)))
+                                        apolloDefinitions))
+                                || IsPartialProviderDependency(operationDefinition, dependencyNode))
                             {
                                 operationDefinition.AddOptionalDependency(dependencyNode);
                             }
@@ -2320,7 +2321,8 @@ public sealed partial class OperationPlanner
     {
         dependency.AddDependent(entry);
 
-        if (IsEntityReuseOrderingDependency(entry, dependency))
+        if (IsEntityReuseOrderingDependency(entry, dependency)
+            || IsPartialProviderDependency(entry, dependency))
         {
             entry.AddOptionalDependency(dependency);
         }

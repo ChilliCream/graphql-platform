@@ -622,7 +622,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                         {
                             node.AddOptionalDependency(dependencyNode);
                         }
-                        else if (OperationPlanner.IsEntityReuseOrderingDependency(node, dependencyNode))
+                        else if (OperationPlanner.IsEntityReuseOrderingDependency(node, dependencyNode)
+                            || OperationPlanner.IsPartialProviderDependency(node, dependencyNode))
                         {
                             node.AddOptionalDependency(dependencyNode);
                         }
@@ -746,7 +747,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                                             apolloGroup,
                                             memberIndex,
                                             depNode,
-                                            apolloDefinitions)))
+                                            apolloDefinitions))
+                                    || OperationPlanner.IsPartialProviderDependency(opDef, depNode))
                                 {
                                     opDef.AddOptionalDependency(depNode);
                                 }
