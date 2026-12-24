@@ -419,7 +419,7 @@ internal sealed class ValueCompletion
     /// <c>true</c>, if the execution can continue.
     /// <c>false</c>, if the execution needs to be halted.
     /// </returns>
-    public bool CompleteUnfetchedTarget(
+    public bool CompleteUnmappedTarget(
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet,
         ref HashSet<Path>? errorPaths)

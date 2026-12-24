@@ -245,6 +245,36 @@ public sealed class RequireTypeConditionTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_NullItemWithError_When_OnlyOneOfTwoRequirementsSelectsValue()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<TitledItemsCatalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<TitledLabels.Query>()
+                    .AddType<NonNullLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
     public async Task Require_Should_DeferNullItemWithError_When_TypeConditionDoesNotMatchNonNullField()
     {
         // arrange
@@ -585,6 +615,54 @@ public sealed class RequireTypeConditionTests : FusionTestBase
             [ExternalField]
             [GraphQLType<StringType>]
             public string? Name => null;
+        }
+    }
+
+    // Like NullableItemsCatalog, with a title for each item.
+    public static class TitledItemsCatalog
+    {
+        public sealed class Query
+        {
+            public List<Item?>? GetItems() => [new("i1"), new("i2")];
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public string? Title => "Title of " + Id;
+
+            public Catalog.IMedia? GetMedia() => Id == "i1" ? new Catalog.Photo("m1") : new Catalog.Video("m2");
+        }
+    }
+
+    // r serves the non-null Item.ownerLabel from the owner name of a photo and the title of the item.
+    public static class TitledLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            [ExternalField]
+            public NonNullLabels.IMedia? Media => null;
+
+            [ExternalField]
+            [GraphQLType<StringType>]
+            public string? Title => null;
+
+            public string GetOwnerLabel(
+                [Require("media<Photo>.owner.name")] string? name,
+                [Require("title")] string? title)
+                => $"Owner {name ?? "none"}, {title ?? "no title"}";
         }
     }
 

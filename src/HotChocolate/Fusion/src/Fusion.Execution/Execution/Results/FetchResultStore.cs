@@ -689,13 +689,6 @@ AddErrors_Next:
         ArgumentNullException.ThrowIfNull(requestVariables);
         ArgumentNullException.ThrowIfNull(resultSelectionSet);
 
-        if (requiredData.Length == 0)
-        {
-            throw new ArgumentException(
-                "The required data span must contain at least one requirement.",
-                nameof(requiredData));
-        }
-
         lock (_lock)
         {
             if (candidates is not null)
@@ -898,7 +891,7 @@ AddErrors_Next:
                 hasCollectedErrorPaths = true;
             }
 
-            if (!_valueCompletion.CompleteUnfetchedTarget(target, resultSelectionSet, ref errorPaths))
+            if (!_valueCompletion.CompleteUnmappedTarget(target, resultSelectionSet, ref errorPaths))
             {
                 _result.Data.Invalidate();
                 return false;
@@ -1610,22 +1603,22 @@ AddErrors_Next:
             || _pocketedErrors is { Count: > 0 }
             || HasContextRoots(requiredData))
         {
-            var unreusedTargets = CreateElementsUnsafe(
+            var allTargets = CreateElementsUnsafe(
                 _reuseTargetCursors.AsSpan(0, targetCount),
                 ref _collectTargetCombined);
-            var unreusedValueSets = BuildVariableValueSetsUnsafe(
-                unreusedTargets,
+            var allValueSets = BuildVariableValueSetsUnsafe(
+                allTargets,
                 selectionSets[0],
                 requestVariables,
                 requiredData,
                 ref withheldPaths);
 
             canExecutionContinue = CompleteUnmappedTargetsUnsafe(
-                unreusedTargets,
-                CollectMappedPathsUnsafe(unreusedTargets, unreusedValueSets, resultSelectionSet),
+                allTargets,
+                CollectMappedPathsUnsafe(allTargets, allValueSets, resultSelectionSet),
                 withheldPaths,
                 resultSelectionSet);
-            return unreusedValueSets;
+            return allValueSets;
         }
 
         var candidateCount = CollectCombinedCursorsUnsafe(candidates.Paths, ref _reuseProducerCursors);
