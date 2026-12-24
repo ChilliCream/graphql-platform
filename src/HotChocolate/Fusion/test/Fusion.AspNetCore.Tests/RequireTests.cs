@@ -1617,7 +1617,10 @@ public sealed class RequireTests : FusionTestBase
         using var gateway = await CreateCompositeSchemaAsync(
             [
                 ("a", CreateSourceSchema("a", b => b.AddQueryType<FeaturedItems.Query>())),
-                ("b", CreateSourceSchema("b", b => b.AddQueryType<OwnerNameProvider.Query>())),
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<OwnerNameProvider.Query>(),
+                    configureServices: services => services.AddSingleton(calls))),
                 ("c", CreateSourceSchema(
                     "c",
                     b => b.AddQueryType<OwnerLabelCatalog.Query>(),
@@ -1732,6 +1735,205 @@ public sealed class RequireTests : FusionTestBase
             ]);
     }
 
+    [Fact]
+    public async Task Require_Should_ReadNoRequirement_When_RequiringFieldIsExcluded()
+    {
+        // arrange
+        var calls = new ResolverCalls(changeItemOrder: true);
+        using var gateway = await CreateOwnerLabelGatewayAsync(calls);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel @include(if: false)
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"items":[{"id":"i1"},{"id":"i2"}]}
+                    """,
+                    response.Data.GetRawText());
+            });
+        Assert.Equal(1, calls.Items);
+        Assert.Equal(0, calls.ProviderLookups);
+    }
+
+    [Theory]
+    [InlineData(
+        false,
+        false,
+        """{"items":[{"id":"i1"},{"id":"i2"}]}""",
+        0,
+        "NoneIncluded")]
+    [InlineData(
+        false,
+        true,
+        """{"items":[{"id":"i1","owner":{"name":"Ola","id":"o1"}},{"id":"i2","owner":{"name":"Ada","id":"o2"}}]}""",
+        2,
+        "ClientPathIncluded")]
+    [InlineData(
+        true,
+        false,
+        """{"items":[{"id":"i1","ownerLabel":"Owner Ola"},{"id":"i2","ownerLabel":"Owner Ada"}]}""",
+        2,
+        "RequiringFieldIncluded")]
+    [InlineData(
+        true,
+        true,
+        """{"items":[{"id":"i1","owner":{"name":"Ola","id":"o1"},"ownerLabel":"Owner Ola"},"""
+            + """{"id":"i2","owner":{"name":"Ada","id":"o2"},"ownerLabel":"Owner Ada"}]}""",
+        4,
+        "BothIncluded")]
+    public async Task Require_Should_ReadIncludedSelections_When_RequiringFieldAndClientPathHaveDifferentConditions(
+        bool requiringField,
+        bool clientPath,
+        string expectedData,
+        int expectedProviderLookups,
+        string postFix)
+    {
+        // arrange
+        var calls = new ResolverCalls(changeItemOrder: true);
+        using var gateway = await CreateOwnerLabelGatewayAsync(calls);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($requiringField: Boolean!, $clientPath: Boolean!) {
+              items {
+                id
+                owner @include(if: $clientPath) {
+                  name
+                  id
+                }
+                ownerLabel @include(if: $requiringField)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?>
+            {
+                ["requiringField"] = requiringField,
+                ["clientPath"] = clientPath
+            });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(expectedData, response.Data.GetRawText());
+            },
+            postFix);
+        Assert.Equal(1, calls.Items);
+        Assert.Equal(expectedProviderLookups, calls.ProviderLookups);
+    }
+
+    [Theory]
+    [InlineData(
+        false,
+        false,
+        """{"items":[{"id":"i1"},{"id":"i2"}]}""",
+        0,
+        "NoneIncluded")]
+    [InlineData(
+        false,
+        true,
+        """{"items":[{"id":"i1","media":{"owner":{"name":"Ola"}}},{"id":"i2","media":{"owner":{"name":"Ada"}}}]}""",
+        2,
+        "ClientPathIncluded")]
+    [InlineData(
+        true,
+        false,
+        """{"items":[{"id":"i1","ownerLabel":"Owner Ola"},{"id":"i2","ownerLabel":"Owner Ada"}]}""",
+        2,
+        "RequiringFieldIncluded")]
+    [InlineData(
+        true,
+        true,
+        """{"items":[{"id":"i1","media":{"owner":{"name":"Ola"}},"ownerLabel":"Owner Ola"},"""
+            + """{"id":"i2","media":{"owner":{"name":"Ada"}},"ownerLabel":"Owner Ada"}]}""",
+        4,
+        "BothIncluded")]
+    public async Task Require_Should_ReadIncludedSelections_When_InterfacePathOfClientHasOtherCondition(
+        bool requiringField,
+        bool clientPath,
+        string expectedData,
+        int expectedProviderLookups,
+        string postFix)
+    {
+        // arrange
+        var calls = new ResolverCalls(changeItemOrder: true);
+        using var gateway = await CreateMediaOwnerGatewayAsync(calls);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($requiringField: Boolean!, $clientPath: Boolean!) {
+              items {
+                id
+                media @include(if: $clientPath) {
+                  owner {
+                    name
+                  }
+                }
+                ownerLabel @include(if: $requiringField)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?>
+            {
+                ["requiringField"] = requiringField,
+                ["clientPath"] = clientPath
+            });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(expectedData, response.Data.GetRawText());
+            },
+            postFix);
+        Assert.Equal(1, calls.Items);
+        Assert.Equal(expectedProviderLookups, calls.ProviderLookups);
+    }
+
     private static async Task<List<string>> ReadPayloadsWithoutExtensionsAsync(GraphQLHttpResponse result)
     {
         var body = await result.HttpResponseMessage.Content.ReadAsStringAsync(
@@ -1760,7 +1962,10 @@ public sealed class RequireTests : FusionTestBase
     private Task<Gateway> CreateOwnerLabelGatewayAsync(ResolverCalls calls)
         => CreateCompositeSchemaAsync(
             [
-                ("b", CreateSourceSchema("b", b => b.AddQueryType<OwnerNameProvider.Query>())),
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<OwnerNameProvider.Query>(),
+                    configureServices: services => services.AddSingleton(calls))),
                 ("c", CreateOwnerLabelCatalog(calls))
             ],
             enableGlobalObjectIdentification: false);
@@ -1777,7 +1982,10 @@ public sealed class RequireTests : FusionTestBase
     private Task<Gateway> CreateNodeOwnerLabelGatewayAsync(Action<IRequestExecutorBuilder> configureQuery)
         => CreateCompositeSchemaAsync(
             [
-                ("b", CreateSourceSchema("b", b => b.AddQueryType<OwnerNameProvider.Query>())),
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<OwnerNameProvider.Query>(),
+                    configureServices: services => services.AddSingleton(new ResolverCalls(changeItemOrder: false)))),
                 ("c", CreateSourceSchema(
                     "c",
                     b =>
@@ -1799,7 +2007,10 @@ public sealed class RequireTests : FusionTestBase
                 .AddType<MediaOwnerCatalog.Video>(),
             configureServices: services => services.AddSingleton(calls));
 
-        var provider = CreateSourceSchema("b", b => b.AddQueryType<MediaOwnerProvider.Query>());
+        var provider = CreateSourceSchema(
+            "b",
+            b => b.AddQueryType<MediaOwnerProvider.Query>(),
+            configureServices: services => services.AddSingleton(calls));
 
         return await CreateCompositeSchemaAsync(
             [("b", provider), ("c", catalog)],
@@ -1808,14 +2019,19 @@ public sealed class RequireTests : FusionTestBase
 
     private async Task<Gateway> CreateMediaOwnerGatewayAsync()
     {
+        var calls = new ResolverCalls(changeItemOrder: false);
         var catalog = CreateSourceSchema(
             "c",
             b => b
                 .AddQueryType<MediaOwnerCatalog.Query>()
                 .AddType<MediaOwnerCatalog.Photo>()
-                .AddType<MediaOwnerCatalog.Video>());
+                .AddType<MediaOwnerCatalog.Video>(),
+            configureServices: services => services.AddSingleton(calls));
 
-        var provider = CreateSourceSchema("b", b => b.AddQueryType<MediaOwnerProvider.Query>());
+        var provider = CreateSourceSchema(
+            "b",
+            b => b.AddQueryType<MediaOwnerProvider.Query>(),
+            configureServices: services => services.AddSingleton(calls));
 
         return await CreateCompositeSchemaAsync(
             [("b", provider), ("c", catalog)],
@@ -2345,7 +2561,8 @@ public sealed class RequireTests : FusionTestBase
     {
         public sealed class Query
         {
-            public List<Item> GetItems() => [new("i1"), new("i2")];
+            public List<Item> GetItems([Service] ResolverCalls calls)
+                => calls.GetItems<Item>(new("i1"), new("i2"));
 
             [Lookup]
             [Internal]
@@ -2394,14 +2611,15 @@ public sealed class RequireTests : FusionTestBase
         public sealed record Owner(string Id);
     }
 
-    // Counts the calls of the resolvers of c. With changeItemOrder, every second call of items
-    // returns the items in reverse order.
+    // Counts the calls of the resolvers of c and of the lookups of b. With changeItemOrder, every
+    // second call of items returns the items in reverse order.
     public sealed class ResolverCalls(bool changeItemOrder)
     {
         private int _items;
         private int _createItem;
         private int _createItemPayload;
         private int _onItem;
+        private int _providerLookups;
 
         public int Items => _items;
 
@@ -2411,16 +2629,20 @@ public sealed class RequireTests : FusionTestBase
 
         public int OnItem => _onItem;
 
-        public List<OwnerLabelCatalog.Item> GetItems()
+        public int ProviderLookups => _providerLookups;
+
+        public List<TItem> GetItems<TItem>(TItem first, TItem second)
             => Interlocked.Increment(ref _items) % 2 == 0 && changeItemOrder
-                ? [new("i2"), new("i1")]
-                : [new("i1"), new("i2")];
+                ? [second, first]
+                : [first, second];
 
         public void CountCreateItem() => Interlocked.Increment(ref _createItem);
 
         public void CountCreateItemPayload() => Interlocked.Increment(ref _createItemPayload);
 
         public void CountOnItem() => Interlocked.Increment(ref _onItem);
+
+        public void CountProviderLookup() => Interlocked.Increment(ref _providerLookups);
     }
 
     // c serves the owner o1 of i1 and o2 of i2 and requires the owner name, which only b serves.
@@ -2428,7 +2650,8 @@ public sealed class RequireTests : FusionTestBase
     {
         public sealed class Query
         {
-            public List<Item> GetItems([Service] ResolverCalls calls) => calls.GetItems();
+            public List<Item> GetItems([Service] ResolverCalls calls)
+                => calls.GetItems<Item>(new("i1"), new("i2"));
 
             [Lookup]
             [Internal]
@@ -2530,7 +2753,11 @@ public sealed class RequireTests : FusionTestBase
         {
             [Lookup]
             [Internal]
-            public Owner? GetOwnerById(string id) => new(id, id == "o1" ? "Ola" : "Ada");
+            public Owner? GetOwnerById(string id, [Service] ResolverCalls calls)
+            {
+                calls.CountProviderLookup();
+                return new Owner(id, id == "o1" ? "Ola" : "Ada");
+            }
         }
 
         [EntityKey("id")]
@@ -2543,10 +2770,18 @@ public sealed class RequireTests : FusionTestBase
         public sealed class Query
         {
             [Lookup]
-            public Photo? GetPhotoById(string id) => new(id);
+            public Photo? GetPhotoById(string id, [Service] ResolverCalls calls)
+            {
+                calls.CountProviderLookup();
+                return new Photo(id);
+            }
 
             [Lookup]
-            public Owner? GetOwnerById(string id) => new(id, id == "o1" ? "Ola" : "Ada");
+            public Owner? GetOwnerById(string id, [Service] ResolverCalls calls)
+            {
+                calls.CountProviderLookup();
+                return new Owner(id, id == "o1" ? "Ola" : "Ada");
+            }
         }
 
         [EntityKey("id")]
