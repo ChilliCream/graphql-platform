@@ -214,6 +214,37 @@ public sealed class RequireTypeConditionTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_NullEachItemWithError_When_PhotoLookupSchemaIsOffline()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>(), isOffline: true),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<NullableItemsCatalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<NonNullLabels.Query>()
+                    .AddType<NonNullLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
     public async Task Require_Should_DeferNullItemWithError_When_TypeConditionDoesNotMatchNonNullField()
     {
         // arrange
@@ -370,9 +401,12 @@ public sealed class RequireTypeConditionTests : FusionTestBase
     }
 
     private Task<Gateway> CreateGatewayAsync(TestServer c, TestServer r)
+        => CreateGatewayAsync(CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()), c, r);
+
+    private Task<Gateway> CreateGatewayAsync(TestServer b, TestServer c, TestServer r)
         => CreateCompositeSchemaAsync(
             [
-                ("b", CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>())),
+                ("b", b),
                 ("c", c),
                 ("r", r)
             ],
