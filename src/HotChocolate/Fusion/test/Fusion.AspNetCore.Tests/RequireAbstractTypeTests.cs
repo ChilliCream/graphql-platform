@@ -270,6 +270,45 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Require_Should_CreateItemOnce_When_MutationFieldHasRequirementThroughInterface()
+    {
+        // arrange
+        var counter = new CatalogMutation.CallCounter();
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddMutationType<CatalogMutation.Mutation>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>(),
+                configureServices: services => services.AddSingleton(counter)),
+            CreateSourceSchema("r", b => b.AddQueryType<Labels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            mutation {
+              createItem {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+        Assert.Equal(1, counter.Calls);
+    }
+
     private Task<Gateway> CreateGatewayAsync(TestServer b, TestServer c, TestServer r)
         => CreateCompositeSchemaAsync(
             [("b", b), ("c", c), ("r", r)],
@@ -324,6 +363,28 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
 
         [EntityKey("id")]
         public sealed record Owner(string Id, [property: Shareable] string? Name);
+    }
+
+    // c creates the item i1 with the photo m1 and counts the calls of createItem.
+    public static class CatalogMutation
+    {
+        public sealed class Mutation
+        {
+            public Catalog.Item CreateItem([Service] CallCounter counter)
+            {
+                counter.Increment();
+                return new Catalog.Item("i1");
+            }
+        }
+
+        public sealed class CallCounter
+        {
+            private int _calls;
+
+            public int Calls => _calls;
+
+            public void Increment() => Interlocked.Increment(ref _calls);
+        }
     }
 
     // Like Catalog, and Item.photoOwner keeps Photo.owner as an external field of c.

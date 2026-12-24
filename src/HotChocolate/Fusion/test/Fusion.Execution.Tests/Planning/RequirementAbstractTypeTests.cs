@@ -166,6 +166,48 @@ public sealed class RequirementAbstractTypeTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_FetchMutationFieldOnce_When_RequirementPassesExternalInterfaceField()
+    {
+        // arrange
+        var schema = ComposeSchema(ProviderSchema, CatalogSchemaWithRootFields, LabelSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createItem {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchFieldPerType_When_RequirementBelowSubscriptionField()
+    {
+        // arrange
+        var schema = ComposeSchema(ProviderSchema, CatalogSchemaWithRootFields, LabelSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            subscription {
+              itemCreated {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private const string ProviderSchema =
         """
         # name: b
@@ -216,6 +258,48 @@ public sealed class RequirementAbstractTypeTests : FusionTestBase
         type Query {
           items: [Item!]!
           itemById(id: String!): Item @lookup @internal
+        }
+
+        type Item @key(fields: "id") {
+          id: String!
+          media: Media
+        }
+
+        interface Media {
+          id: String!
+          owner: Owner
+        }
+
+        type Photo implements Media @key(fields: "id") {
+          id: String!
+          owner: Owner @external
+        }
+
+        type Video implements Media {
+          id: String!
+          owner: Owner
+        }
+
+        type Owner @key(fields: "id") {
+          id: String!
+          name: String @shareable
+        }
+        """;
+
+    private const string CatalogSchemaWithRootFields =
+        """
+        # name: c
+        type Query {
+          items: [Item!]!
+          itemById(id: String!): Item @lookup @internal
+        }
+
+        type Mutation {
+          createItem: Item!
+        }
+
+        type Subscription {
+          itemCreated: Item!
         }
 
         type Item @key(fields: "id") {
