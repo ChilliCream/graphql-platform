@@ -1318,6 +1318,9 @@
   <data name="SatisfiabilityValidator_NoLookupsFoundForType" xml:space="preserve">
     <value>No lookups found for type '{0}' in schema '{1}'.</value>
   </data>
+  <data name="SatisfiabilityValidator_NoNodeLookup_Resolution" xml:space="preserve">
+    <value>Add a non-internal 'node(id: ID!): Node' lookup field to the Query type of a source schema.</value>
+  </data>
   <data name="SatisfiabilityValidator_ProvidedSelectionSetOmitsLookupKey" xml:space="preserve">
     <value>The lookup '{0}' in schema '{1}' reads its key '{2}' from the selection set that schema '{3}' provides for type '{4}', which omits it.</value>
   </data>
@@ -1339,8 +1342,26 @@
   <data name="SatisfiabilityValidator_UnableToTransitionBetweenSchemas" xml:space="preserve">
     <value>Unable to transition between schemas '{0}' and '{1}' for access to field '{2}'.</value>
   </data>
+  <data name="SchemaComposer_InvalidEnumValuesMergeBehavior_Resolution" xml:space="preserve">
+    <value>Set the enum values merge behavior to 'Auto', 'Strict' or 'Union'.</value>
+  </data>
+  <data name="SchemaComposer_InvalidNodeResolution_Resolution" xml:space="preserve">
+    <value>Set the node resolution mode to 'Gateway' or 'SourceSchema'.</value>
+  </data>
+  <data name="SchemaComposer_InvalidShareableFieldRuntimeTypeRouting_Resolution" xml:space="preserve">
+    <value>Set the shareable field runtime type routing mode to 'SourceLocal' or 'CommonRuntimeTypes'.</value>
+  </data>
+  <data name="SchemaComposer_NodeResolutionRequiresGlobalObjectIdentification_Resolution" xml:space="preserve">
+    <value>Enable global object identification, or set the node resolution mode to 'Gateway'.</value>
+  </data>
   <data name="SchemaHttpResponseReader_ResponseTooLarge" xml:space="preserve">
     <value>Source schema '{0}' returned a response larger than the maximum allowed size of {1} bytes.</value>
+  </data>
+  <data name="SettingsComposer_DevUrlMissing_Resolution" xml:space="preserve">
+    <value>Add a 'devUrl' to the HTTP transport settings of the source schema '{0}' if its 'url' is not reachable from the local development environment.</value>
+  </data>
+  <data name="SettingsComposer_UrlVariableUnresolved_Resolution" xml:space="preserve">
+    <value>Define the missing variables for the environment '{0}' in the 'environments' section of the settings of the source schema '{1}'.</value>
   </data>
   <data name="ShareableMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @shareable directive allows multiple source schemas to define the same field, ensuring that this decision is both intentional and coordinated by requiring fields to be explicitly marked.</value>
