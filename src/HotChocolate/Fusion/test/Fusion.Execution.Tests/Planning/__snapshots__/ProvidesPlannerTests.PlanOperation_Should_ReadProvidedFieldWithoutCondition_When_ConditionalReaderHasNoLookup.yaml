@@ -1,0 +1,82 @@
+id: ecc6043968b1fe599633b3c54b7bdf1a38d98b62214145a79985b4fda2e91979
+operation:
+  - document: |
+      query($withCost: Boolean!) {
+        orders {
+          item {
+            sku
+            weight @fusion__requirement
+            shippingCost @include(if: $withCost)
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            item {
+              sku
+              weight
+            }
+            id
+          }
+        }
+      hash: 43009a59b51aec723106940104f660230f7ee6e0b45ac01674eff89ed9a08203
+      shortHash: 43009a59
+      xxHash: 7279260182358154661
+    resultSelectionSet: >-
+      { orders }
+  - id: 2
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2(
+          $withCost: Boolean!
+          $__fusion_1_id: ID!
+          $__fusion_2_weight: Int
+        ) {
+          orderById(id: $__fusion_1_id) {
+            item {
+              shippingCost(weight: $__fusion_2_weight) @include(if: $withCost)
+            }
+          }
+        }
+      hash: eb8181e9fd6c395676a4332725302ffa04be63eb15787e200ad5e069f09e67a9
+      shortHash: eb8181e9
+      xxHash: 7421459281107151563
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { item }
+    source: $.orderById
+    target: $.orders
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.orders
+        selectionMap: >-
+          id
+      - name: __fusion_2_weight
+        type: Int
+        path: $.orders.item
+        selectionMap: >-
+          weight
+    forwardedVariables:
+      - withCost
+    dependencies:
+      - id: 1

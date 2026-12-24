@@ -1,0 +1,74 @@
+id: d7544e42d662b237828dbf2b89dbcd1f94967aba8d31c0e14dad82ac4e59264a
+operation:
+  - document: |
+      {
+        orders {
+          item {
+            shippingCost
+            weight @fusion__requirement
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            item {
+              weight
+            }
+            id
+          }
+        }
+      hash: f582f5164773096fcd9a69adc10fc0d4f703ff68bc90a4435cfda48c181501a5
+      shortHash: f582f516
+      xxHash: 9217587062681019389
+    resultSelectionSet: >-
+      { orders }
+  - id: 2
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!, $__fusion_2_weight: Int) {
+          orderById(id: $__fusion_1_id) {
+            item {
+              shippingCost(weight: $__fusion_2_weight)
+            }
+          }
+        }
+      hash: 69e08f1accc459d7a16bfb5ad0bc1271b2e10f1ca6acfdf472149f411716ff06
+      shortHash: 69e08f1a
+      xxHash: 3832585948834700089
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { item }
+    source: $.orderById
+    target: $.orders
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.orders
+        selectionMap: >-
+          id
+      - name: __fusion_2_weight
+        type: Int
+        path: $.orders.item
+        selectionMap: >-
+          weight
+    dependencies:
+      - id: 1

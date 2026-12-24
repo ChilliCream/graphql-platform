@@ -1994,6 +1994,7 @@ public sealed partial class OperationPlanner
         var success =
             TryInlineFieldRequirements(
                     workItem,
+                    new ProvidesReader(workItem, currentStep, IsInlined: true),
                     stepConsumer.StepId,
                     ref current,
                     currentStep,
@@ -2212,6 +2213,7 @@ public sealed partial class OperationPlanner
             leftoverRequirements =
                 TryInlineFieldRequirements(
                     workItem,
+                    new ProvidesReader(workItem, currentStep, IsInlined: false),
                     stepId,
                     ref current,
                     mergeWithExistingStep ? existingStep : currentStep,
@@ -2564,6 +2566,89 @@ public sealed partial class OperationPlanner
         }
 
         return false;
+    }
+
+    // Gets the conditions under which the field needs the provided fields, or null if its requirement
+    // must not read them.
+    private ExecutionNodeCondition[]? GetProvidesConditions(ProvidesReader reader, SelectionSetIndexBuilder index)
+    {
+        var (workItem, step, isInlined) = reader;
+
+        if (isInlined && !HasSingleValuePerEntity(step, workItem.Selection.SelectionSetId, index))
+        {
+            return null;
+        }
+
+        if (!isInlined || HasConditions(step, workItem.Conditions))
+        {
+            return [.. step.Conditions.Union(workItem.Conditions)];
+        }
+
+        // The other fields of the step must not depend on a value that is only read under the
+        // conditions of this field. So the field gets a lookup of its own, and only when there is
+        // none, the value is read whenever the step runs.
+        return _schema.GetPossibleLookups(workItem.Selection.Field.DeclaringType, step.SchemaName).IsEmpty
+            ? step.Conditions
+            : null;
+    }
+
+    // Determines whether the step is a lookup whose entity holds the selection set at most once, so
+    // that one variable per entity can carry a value for it.
+    private bool HasSingleValuePerEntity(
+        OperationPlanStep step,
+        uint selectionSetId,
+        SelectionSetIndexBuilder index)
+        => step.Lookup is not null
+            && FindSelectionSet(step.Definition.SelectionSet, index, step.RootSelectionSetId) is { } entity
+            && !IsBelowList(entity, step.Type, selectionSetId, index);
+
+    private bool IsBelowList(
+        SelectionSetNode selectionSet,
+        ITypeDefinition type,
+        uint targetSelectionSetId,
+        SelectionSetIndexBuilder index)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            if (selection is InlineFragmentNode fragment)
+            {
+                var fragmentType = fragment.TypeCondition is null
+                    ? type
+                    : _schema.Types.GetType(fragment.TypeCondition.Name.Value, allowInaccessibleFields: true);
+
+                if (IsBelowList(fragment.SelectionSet, fragmentType, targetSelectionSetId, index))
+                {
+                    return true;
+                }
+            }
+            else if (selection is FieldNode { SelectionSet: { } children } fieldNode
+                && type is FusionComplexTypeDefinition complexType
+                && complexType.Fields.TryGetField(
+                    fieldNode.Name.Value,
+                    allowInaccessibleFields: true,
+                    out var field)
+                && (field.Type.IsListType()
+                    ? FindSelectionSet(children, index, targetSelectionSetId) is not null
+                    : IsBelowList(children, field.Type.AsTypeDefinition(), targetSelectionSetId, index)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasConditions(OperationPlanStep step, ExecutionNodeCondition[] conditions)
+    {
+        foreach (var condition in conditions)
+        {
+            if (Array.IndexOf(step.Conditions, condition) < 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool ConditionsEqual(
@@ -3190,6 +3275,7 @@ public sealed partial class OperationPlanner
 
     private SelectionSetNode? TryInlineFieldRequirements(
         FieldRequirementWorkItem workItem,
+        ProvidesReader providesReader,
         int dependentStepId,
         ref PlanNode current,
         OperationPlanStep currentStep,
@@ -3213,7 +3299,10 @@ public sealed partial class OperationPlanner
             new RequirementTarget(
                 workItem.Selection.SelectionSetId,
                 workItem.Selection.Field.DeclaringType,
-                workItem.Selection.Path),
+                workItem.Selection.Path)
+            {
+                ProvidesReader = providesReader
+            },
             workItem.SourceSchemaNodePolicy,
             dependentStepId,
             ref current,
@@ -3323,7 +3412,7 @@ public sealed partial class OperationPlanner
                 dependentStepId,
                 index,
                 requirementAliases,
-                GetProvidedFields(current, step, target.SelectionSetId, index),
+                GetProvidesScope(current, step, target, index),
                 out var updatedStep,
                 out var unresolvable,
                 out var nestedFieldsWithRequirements,
@@ -3427,7 +3516,8 @@ public sealed partial class OperationPlanner
         {
             if (TryInlineIntoAncestorStep(
                 ancestorMatch, requirements, target.Path,
-                dependentStepId, index, GetProvidedFields(current, ancestorMatch, index), ref steps, out var unresolvable,
+                dependentStepId, index, GetProvidesScope(current, ancestorMatch, target, index),
+                ref steps, out var unresolvable,
                 out var nestedAncestorFieldsWithRequirements,
                 treatSourceExternalAsUnresolvable: sourceSchemaNodePolicy is not null))
             {
@@ -3496,7 +3586,7 @@ public sealed partial class OperationPlanner
         int dependentStepId,
         SelectionSetIndexBuilder index,
         RequirementAliasContext requirementAliases,
-        SelectionSetNode? providesScope,
+        ProvidesScope? providesScope,
         out OperationPlanStep updatedStep,
         out ImmutableStack<ConditionedSelectionSet> unresolvable,
         out ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
@@ -3674,6 +3764,101 @@ public sealed partial class OperationPlanner
         }
 
         return _partitioner.GetProvidedFields(step.SchemaName!, root, step.Type, selectionSetId, index);
+    }
+
+    // Gets what the parent fields in the step provide to the target, or null if they provide nothing
+    // or the target must not read it.
+    private ProvidesScope? GetProvidesScope(
+        PlanNode current,
+        OperationPlanStep step,
+        RequirementTarget target,
+        SelectionSetIndexBuilder index)
+        => GetProvidedFields(current, step, target.SelectionSetId, index) is { } fields
+            ? CreateProvidesScope(fields, target.ProvidesReader, step, target.SelectionSetId, index)
+            : null;
+
+    // Gets what the parent fields in the step and the connectors provide to the target, or null if
+    // they provide nothing or the target must not read it.
+    private ProvidesScope? GetProvidesScope(
+        PlanNode current,
+        AncestorStepMatch match,
+        RequirementTarget target,
+        SelectionSetIndexBuilder index)
+        => GetProvidedFields(current, match, index) is { } fields
+            ? CreateProvidesScope(fields, target.ProvidesReader, match.Step, match.SelectionSetId, index)
+            : null;
+
+    // Creates the scope with the conditions of the reader that the step and the parents of the
+    // provided fields do not carry already, or null if the reader must not read provided fields.
+    private ProvidesScope? CreateProvidesScope(
+        SelectionSetNode fields,
+        ProvidesReader? providesReader,
+        OperationPlanStep step,
+        uint selectionSetId,
+        SelectionSetIndexBuilder index)
+    {
+        if (providesReader is not { } reader)
+        {
+            return new ProvidesScope(fields, []);
+        }
+
+        if (GetProvidesConditions(reader, index) is not { } readerConditions)
+        {
+            return null;
+        }
+
+        ExecutionNodeCondition[] conditions = [.. readerConditions.Except(step.Conditions)];
+
+        if (conditions.Length > 0)
+        {
+            var parentConditions =
+                GetCommonConditions(step.Definition.SelectionSet, selectionSetId, index, []) ?? [];
+            conditions = [.. conditions.Except(parentConditions)];
+        }
+
+        return new ProvidesScope(fields, conditions);
+    }
+
+    // Gets the conditions that every occurrence of the target selection set is below, or null if it
+    // does not occur.
+    private static ExecutionNodeCondition[]? GetCommonConditions(
+        SelectionSetNode selectionSet,
+        uint targetSelectionSetId,
+        SelectionSetIndexBuilder index,
+        ExecutionNodeCondition[] conditions)
+    {
+        if (index.IsRegistered(selectionSet) && index.GetId(selectionSet) == targetSelectionSetId)
+        {
+            return conditions;
+        }
+
+        ExecutionNodeCondition[]? common = null;
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            var child = selection switch
+            {
+                FieldNode field => field.SelectionSet,
+                InlineFragmentNode fragment => fragment.SelectionSet,
+                _ => null
+            };
+
+            if (child is null)
+            {
+                continue;
+            }
+
+            var childConditions = ExtractConditions(selection.Directives) is { } added
+                ? [.. conditions, .. added]
+                : conditions;
+
+            if (GetCommonConditions(child, targetSelectionSetId, index, childConditions) is { } found)
+            {
+                common = common is null ? found : [.. common.Intersect(found)];
+            }
+        }
+
+        return common;
     }
 
     private bool HasProvides(string schemaName)
@@ -4931,7 +5116,7 @@ public sealed partial class OperationPlanner
         SelectionPath path,
         int dependentStepId,
         SelectionSetIndexBuilder index,
-        SelectionSetNode? providesScope,
+        ProvidesScope? providesScope,
         ref ImmutableList<PlanStep> steps,
         out ImmutableStack<ConditionedSelectionSet> unresolvable,
         out ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
@@ -5099,7 +5284,18 @@ public sealed partial class OperationPlanner
     private readonly record struct RequirementTarget(
         uint SelectionSetId,
         ITypeDefinition Type,
-        SelectionPath Path);
+        SelectionPath Path)
+    {
+        // The field that needs the requirement, or null if the requirement is not read for a field.
+        public ProvidesReader? ProvidesReader { get; init; }
+    }
+
+    // The field that needs a requirement, and the step that holds it. The field is either inlined
+    // into that step or gets a lookup of its own.
+    private readonly record struct ProvidesReader(
+        FieldRequirementWorkItem WorkItem,
+        OperationPlanStep Step,
+        bool IsInlined);
 
     private readonly record struct AncestorStepMatch(
         OperationPlanStep Step,

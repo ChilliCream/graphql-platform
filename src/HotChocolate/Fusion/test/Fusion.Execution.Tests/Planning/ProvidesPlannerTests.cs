@@ -938,4 +938,446 @@ public sealed class ProvidesPlannerTests : FusionTestBase
             }
             """);
     }
+
+    [Fact]
+    public void PlanOperation_Should_ReadProvidedField_When_ReaderIsBelowLookupOfParent()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orders: [Order!]
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              item: Item @shareable @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              item: Item @shareable
+            }
+
+            type Item {
+              sku: String! @shareable
+              shippingCost(weight: Int @require(field: "weight")): Float
+            }
+            """,
+            """
+            # name: inventory
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                item {
+                  shippingCost
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void PlanOperation_Should_ReadProvidedFieldWithoutCondition_When_ConditionalReaderHasNoLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orders: [Order!]
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              item: Item @shareable @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              item: Item @shareable
+            }
+
+            type Item {
+              sku: String! @shareable
+              shippingCost(weight: Int @require(field: "weight")): Float
+            }
+            """,
+            """
+            # name: inventory
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query ($withCost: Boolean!) {
+              orders {
+                item {
+                  sku
+                  shippingCost @include(if: $withCost)
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void PlanOperation_Should_ReadProvidedFieldWithCondition_When_ConditionalReaderHasLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orders: [Order!]
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              item: Item @shareable @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              shippingCost(weight: Int @require(field: "weight")): Float
+            }
+            """,
+            """
+            # name: inventory
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query ($withCost: Boolean!) {
+              orders {
+                item {
+                  sku
+                  shippingCost @include(if: $withCost)
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void PlanOperation_Should_NotRepeatCondition_When_ParentOfProvidedFieldCarriesIt()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orders: [Order!]
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              item: Item @shareable @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              shippingCost(weight: Int @require(field: "weight")): Float
+            }
+            """,
+            """
+            # name: inventory
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query ($withCost: Boolean!) {
+              orders {
+                item @include(if: $withCost) {
+                  sku
+                  shippingCost @include(if: $withCost)
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void PlanOperation_Should_Fail_When_ReaderOfProvidedFieldIsNotBelowLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orders: [Order!] @shareable
+            }
+
+            type Order {
+              note: String
+              item: Item @shareable @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orders: [Order!] @shareable
+            }
+
+            type Order {
+              item: Item @shareable
+            }
+
+            type Item {
+              sku: String! @shareable
+              shippingCost(weight: Int @require(field: "weight")): Float
+            }
+            """,
+            """
+            # name: inventory
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int
+            }
+            """);
+
+        // act
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => PlanOperation(schema, "{ orders { item { shippingCost } } }"));
+
+        // assert
+        Assert.Equal("No possible plan was found.", exception.Message);
+    }
+
+    [Fact]
+    public void PlanOperation_Should_Fail_When_ListIsBetweenLookupAndReaderOfProvidedField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orders: [Order!]
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              items: [Item!] @shareable @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID! @shareable
+              items: [Item!] @shareable
+            }
+
+            type Item {
+              sku: String! @shareable
+              shippingCost(weight: Int @require(field: "weight")): Float
+            }
+            """,
+            """
+            # name: inventory
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
+              weight: Int
+            }
+            """);
+
+        // act
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => PlanOperation(schema, "{ orders { items { shippingCost } } }"));
+
+        // assert
+        Assert.Equal("No possible plan was found.", exception.Message);
+    }
 }

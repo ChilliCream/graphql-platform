@@ -20,12 +20,12 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
         => Partition(input, providesScope: null);
 
     /// <summary>
-    /// Partitions the selection set of a nested path. <paramref name="providesScope"/> holds the fields
-    /// that the <c>@provides</c> directives above the path provide, or <c>null</c> if there are none.
+    /// Partitions the selection set of a nested path. <paramref name="providesScope"/> holds what the
+    /// <c>@provides</c> directives above the path provide, or <c>null</c> if they provide nothing.
     /// </summary>
     public SelectionSetPartitionerResult Partition(
         SelectionSetPartitionerInput input,
-        SelectionSetNode? providesScope)
+        ProvidesScope? providesScope)
     {
         var context = new Context
         {
@@ -41,7 +41,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
                 context,
                 input.SelectionSet.Type,
                 input.SelectionSet.Node,
-                input.ProvidedSelectionSet ?? providesScope,
+                input.ProvidedSelectionSet ?? providesScope?.Fields,
                 // An incoming provided set is the complete data an event stream message already
                 // delivers, so fields it does not cover are spilled. A @provides scope, in
                 // contrast, is partial: it is layered on native ownership.
@@ -53,6 +53,11 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
                         ? ImmutableHashSet.Create(StringComparer.Ordinal, input.SchemaName)
                         : null,
                 entryKeyCoverage: input.EntryKeyCoverage);
+
+        if (providesScope is { Conditions.Length: > 0 } && resolvable is not null)
+        {
+            resolvable = AddProvidesConditions(context, input.SelectionSet.Type, resolvable, providesScope);
+        }
 
         return new SelectionSetPartitionerResult(
             resolvable,
@@ -172,6 +177,89 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
                 childProvided = null;
                 return false;
         }
+    }
+
+    // Adds the conditions of the scope to the selections that the source schema can only resolve
+    // because of a field in the scope.
+    private SelectionSetNode AddProvidesConditions(
+        Context context,
+        ITypeDefinition type,
+        SelectionSetNode selectionSet,
+        ProvidesScope scope)
+    {
+        var selections = new List<ISelectionNode>(selectionSet.Selections.Count);
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            selections.Add(
+                NeedsProvidedField(context.SchemaName, type, selection, scope.Fields)
+                    ? AddConditions(context, selection, scope.Conditions)
+                    : selection);
+        }
+
+        var conditional = selectionSet.WithSelections(selections);
+        context.Register(selectionSet, conditional);
+        return conditional;
+    }
+
+    private bool NeedsProvidedField(
+        string schemaName,
+        ITypeDefinition type,
+        ISelectionNode selection,
+        SelectionSetNode? provided)
+    {
+        if (selection is InlineFragmentNode fragment)
+        {
+            var fragmentType = fragment.TypeCondition is null
+                ? type
+                : schema.Types.GetType(fragment.TypeCondition.Name.Value, allowInaccessibleFields: true);
+
+            return fragment.SelectionSet.Selections.Any(
+                child => NeedsProvidedField(schemaName, fragmentType, child, provided));
+        }
+
+        if (selection is not FieldNode fieldNode
+            || GetProvidedField(fieldNode, GetProvidedSelectionSet(type, provided)) is not { } providedField
+            || !((FusionComplexTypeDefinition)type).Fields.TryGetField(
+                fieldNode.Name.Value,
+                allowInaccessibleFields: true,
+                out var field))
+        {
+            return false;
+        }
+
+        if (!field.Sources.TryGetMember(schemaName, out var source) || source.IsExternal)
+        {
+            return true;
+        }
+
+        return fieldNode.SelectionSet?.Selections.Any(
+            child => NeedsProvidedField(
+                schemaName,
+                field.Type.AsTypeDefinition(),
+                child,
+                providedField.SelectionSet)) == true;
+    }
+
+    // A directive can only occur once on a selection, so each of several conditions gets a
+    // fragment of its own.
+    private static ISelectionNode AddConditions(
+        Context context,
+        ISelectionNode selection,
+        ExecutionNodeCondition[] conditions)
+    {
+        if (conditions is [var condition])
+        {
+            return selection switch
+            {
+                FieldNode field => field.WithDirectives([.. field.Directives, condition.Directive!]),
+                InlineFragmentNode fragment
+                    => fragment.WithDirectives([.. fragment.Directives, condition.Directive!]),
+                _ => selection
+            };
+        }
+
+        return WrapInExtraConditions(context, new SelectionSetNode([selection]), conditions, 0).Selections[0];
     }
 
     private static ExecutionNodeCondition[]? ExtractDirectiveConditions(

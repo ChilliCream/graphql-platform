@@ -89,13 +89,17 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_237bb65e_1 {
+            query Op_237bb65e_1($withCost: Boolean!) {
               orders {
                 item {
                   sku
-                  weight
+                  weight @include(if: $withCost)
                 }
               }
+            }
+          variables: |
+            {
+              "withCost": true
             }
         response:
           results:
@@ -160,35 +164,47 @@ sourceSchemas:
     interactions:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query Op_237bb65e_2(
-              $withCost: Boolean!
-              $__fusion_1_sku: String!
-              $__fusion_2_weight: Int
-            ) {
-              itemBySku(sku: $__fusion_1_sku) {
-                name
-                shippingCost(weight: $__fusion_2_weight) @include(if: $withCost)
-              }
-            }
-          variables: |
-            [
-              {
-                "withCost": true,
-                "__fusion_1_sku": "s1",
-                "__fusion_2_weight": 1
-              },
-              {
-                "withCost": true,
-                "__fusion_1_sku": "s2",
-                "__fusion_2_weight": 2
-              },
-              {
-                "withCost": true,
-                "__fusion_1_sku": "s3",
-                "__fusion_2_weight": 3
-              }
-            ]
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_237bb65e_2($__fusion_1_sku: String!) {
+                  itemBySku(sku: $__fusion_1_sku) {
+                    name
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_1_sku": "s1"
+                  },
+                  {
+                    "__fusion_1_sku": "s2"
+                  },
+                  {
+                    "__fusion_1_sku": "s3"
+                  }
+                ]
+            - document: |
+                query Op_237bb65e_3($__fusion_2_weight: Int, $__fusion_3_sku: String!) {
+                  itemBySku(sku: $__fusion_3_sku) {
+                    shippingCost(weight: $__fusion_2_weight)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_2_weight": 1,
+                    "__fusion_3_sku": "s1"
+                  },
+                  {
+                    "__fusion_2_weight": 2,
+                    "__fusion_3_sku": "s2"
+                  },
+                  {
+                    "__fusion_2_weight": 3,
+                    "__fusion_3_sku": "s3"
+                  }
+                ]
         response:
           contentType: application/jsonl; charset=utf-8
           results:
@@ -196,7 +212,30 @@ sourceSchemas:
               {
                 "data": {
                   "itemBySku": {
-                    "name": "name of s1",
+                    "name": "name of s1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "name": "name of s2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "name": "name of s3"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
                     "shippingCost": 11
                   }
                 }
@@ -205,7 +244,6 @@ sourceSchemas:
               {
                 "data": {
                   "itemBySku": {
-                    "name": "name of s2",
                     "shippingCost": 22
                   }
                 }
@@ -214,7 +252,6 @@ sourceSchemas:
               {
                 "data": {
                   "itemBySku": {
-                    "name": "name of s3",
                     "shippingCost": 33
                   }
                 }
@@ -252,7 +289,7 @@ sourceSchemas:
         dimensions: Dimensions
       }
 operationPlan:
-  id: 7042f0ecc403be405b3d4ca26648b895ae7322dc50164f2bf1260d4aa8587dd4
+  id: 6ada7d660fcd64514780b41f936a3cf3db065a6b9b3a44b506c35f0fdd2dac6c
   operation:
     - document: |
         query($withCost: Boolean!) {
@@ -269,8 +306,8 @@ operationPlan:
       id: 6449c3ea0bb5533ddab2e6b2e67b0dde
       hash: 237bb65e8e5bca546669c0da853794b0
       shortHash: 237bb65e
-  searchSpace: 1
-  expandedNodes: 2
+  searchSpace: 2
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Operation
@@ -279,19 +316,21 @@ operationPlan:
         name: Op_237bb65e_1
         kind: Query
         document: |
-          query Op_237bb65e_1 {
+          query Op_237bb65e_1($withCost: Boolean!) {
             orders {
               item {
                 sku
-                weight
+                weight @include(if: $withCost)
               }
             }
           }
-        hash: b2e7f10f12cca81d41a1e81a88705efa6786aa6c0cd76f63244e30eecafabfd3
-        shortHash: b2e7f10f
-        xxHash: 4807806568297816970
+        hash: b1b221b3bcda4cd3a44a9519edd899cc746c8e23a14bd48397c7263c8cc8f2f9
+        shortHash: b1b221b3
+        xxHash: 14255818096677555500
       resultSelectionSet: >-
         { orders }
+      forwardedVariables:
+        - withCost
     - id: 2
       type: Operation
       schema: shipping
@@ -299,36 +338,62 @@ operationPlan:
         name: Op_237bb65e_2
         kind: Query
         document: |
-          query Op_237bb65e_2(
-            $withCost: Boolean!
-            $__fusion_1_sku: String!
-            $__fusion_2_weight: Int
-          ) {
+          query Op_237bb65e_2($__fusion_1_sku: String!) {
             itemBySku(sku: $__fusion_1_sku) {
               name
-              shippingCost(weight: $__fusion_2_weight) @include(if: $withCost)
             }
           }
-        hash: fb4aad47dc894b5824839722f3fcdf84b4b19140741b45d18bfccb5fb7cff3f9
-        shortHash: fb4aad47
-        xxHash: 11981007902976384220
+        hash: f0396d98ad887c20db480cb8e419918e02d1a3da0d2d0b06490eda82169bf944
+        shortHash: f0396d98
+        xxHash: 5500398430941298813
       lookupTypeName: Item
       resultSelectionSet: >-
-        { name shippingCost }
+        { name }
       source: $.itemBySku
       target: $.orders.item
+      batchingGroupId: 4
       requirements:
         - name: __fusion_1_sku
           type: String!
           path: $.orders.item
           selectionMap: >-
             sku
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_237bb65e_3
+        kind: Query
+        document: |
+          query Op_237bb65e_3($__fusion_2_weight: Int, $__fusion_3_sku: String!) {
+            itemBySku(sku: $__fusion_3_sku) {
+              shippingCost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: 0a1d66ceee13592dc6aaedcd54e02505b72226a145841af6ddcb5b069ee78203
+        shortHash: 0a1d66ce
+        xxHash: 17084353013964239835
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { shippingCost }
+      source: $.itemBySku
+      target: $.orders.item
+      batchingGroupId: 4
+      requirements:
         - name: __fusion_2_weight
           type: Int
           path: $.orders.item
           selectionMap: >-
             weight
-      forwardedVariables:
-        - withCost
+        - name: __fusion_3_sku
+          type: String!
+          path: $.orders.item
+          selectionMap: >-
+            sku
+      conditions:
+        - variable: $withCost
+          passingValue: true
       dependencies:
         - id: 1

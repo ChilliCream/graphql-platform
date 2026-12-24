@@ -1,0 +1,78 @@
+id: 4a1fc66c57c6c7b6358144cbd32d4a81aacc5a5db6cd722733f37fdf4cd527e6
+operation:
+  - document: |
+      query($withCost: Boolean!) {
+        orders {
+          item {
+            sku
+            sku @fusion__requirement
+            weight @fusion__requirement
+            shippingCost @include(if: $withCost)
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 5
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1($withCost: Boolean!) {
+          orders {
+            item {
+              sku
+              weight @include(if: $withCost)
+            }
+          }
+        }
+      hash: 06ec1bd11d6de15f95cfd58f129296b01bcb3a062435ffe5f9ac4e0af7a1129b
+      shortHash: 06ec1bd1
+      xxHash: 16620673629123950563
+    resultSelectionSet: >-
+      { orders }
+    forwardedVariables:
+      - withCost
+  - id: 3
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_weight: Int, $__fusion_3_sku: String!) {
+          itemBySku(sku: $__fusion_3_sku) {
+            shippingCost(weight: $__fusion_2_weight)
+          }
+        }
+      hash: e30233fd5c5389558d192846d0f466659be1855f627d239ba5ac49cc3df6d9ec
+      shortHash: e30233fd
+      xxHash: 3473432173047051175
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { shippingCost }
+    source: $.itemBySku
+    target: $.orders.item
+    requirements:
+      - name: __fusion_2_weight
+        type: Int
+        path: $.orders.item
+        selectionMap: >-
+          weight
+      - name: __fusion_3_sku
+        type: String!
+        path: $.orders.item
+        selectionMap: >-
+          sku
+    conditions:
+      - variable: $withCost
+        passingValue: true
+    dependencies:
+      - id: 1
