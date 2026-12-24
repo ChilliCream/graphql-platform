@@ -694,6 +694,81 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_Reenter_Requiring_Schema_When_Client_Selects_Remote_First_Level_Below_Mutation()
+    {
+        // arrange
+        var schema = CreateNestedReentryRequireSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createOrders {
+                id
+                customer {
+                  id
+                }
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Requirement_Unconditionally_When_Client_Selects_Remote_First_Level_Conditionally()
+    {
+        // arrange
+        var schema = CreateNestedReentryRequireSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                id
+                customer @include(if: $a) {
+                  id
+                }
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Select_Remote_First_Level_Unconditionally_When_Requiring_Field_Is_Conditional()
+    {
+        // arrange
+        var schema = CreateNestedReentryRequireSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                id
+                customer {
+                  id
+                }
+                price @include(if: $a)
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_Reenter_Requiring_Schema_When_Abstract_First_Level_Has_No_Type_Condition()
     {
         // arrange
@@ -917,6 +992,10 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
             # name: b
             type Query {
               orders: [Order]
+            }
+
+            type Mutation {
+              createOrders: [Order]
             }
 
             type Order {

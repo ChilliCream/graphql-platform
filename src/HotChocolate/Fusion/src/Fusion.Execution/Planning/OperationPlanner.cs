@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 19, 0);
+    public static Version Version { get; } = new(2, 28, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -3625,6 +3625,18 @@ public sealed partial class OperationPlanner
             index.Register(targetSelectionSetId, resolvable);
         }
 
+        List<(SelectionSetNode Node, uint Id)>? resolvableSelectionSets = null;
+
+        foreach (var entry in partitionUnresolvable)
+        {
+            if (entry.SelectionSet.Id != targetSelectionSetId)
+            {
+                resolvableSelectionSets = [];
+                CollectChildSelectionSetIds(resolvable, index, resolvableSelectionSets);
+                break;
+            }
+        }
+
         var operation =
             InlineSelections(
                 step.Definition,
@@ -3632,6 +3644,14 @@ public sealed partial class OperationPlanner
                 selectionSetType,
                 targetSelectionSetId,
                 resolvable);
+
+        if (resolvableSelectionSets is not null)
+        {
+            partitionUnresolvable = RedirectToMergedSelectionSets(
+                partitionUnresolvable,
+                resolvableSelectionSets,
+                index);
+        }
 
         updatedStep = step with
         {
@@ -3647,6 +3667,79 @@ public sealed partial class OperationPlanner
 
         unresolvable = partitionUnresolvable;
         return true;
+    }
+
+    private static void CollectChildSelectionSetIds(
+        SelectionSetNode selectionSet,
+        SelectionSetIndexBuilder index,
+        List<(SelectionSetNode Node, uint Id)> selectionSets)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            var child = selection switch
+            {
+                FieldNode field => field.SelectionSet,
+                InlineFragmentNode inlineFragment => inlineFragment.SelectionSet,
+                _ => null
+            };
+
+            if (child is null)
+            {
+                continue;
+            }
+
+            if (index.IsRegistered(child))
+            {
+                selectionSets.Add((child, index.GetId(child)));
+            }
+
+            CollectChildSelectionSetIds(child, index, selectionSets);
+        }
+    }
+
+    // A selection set of a requirement that merged into a selection set the step already had now
+    // has the id of that selection set, so its unresolvable parts are planned against that id.
+    private static ImmutableStack<ConditionedSelectionSet> RedirectToMergedSelectionSets(
+        ImmutableStack<ConditionedSelectionSet> unresolvable,
+        List<(SelectionSetNode Node, uint Id)> selectionSetsBeforeInlining,
+        SelectionSetIndexBuilder index)
+    {
+        Dictionary<uint, uint>? mergedIds = null;
+
+        foreach (var (node, id) in selectionSetsBeforeInlining)
+        {
+            var mergedId = index.GetId(node);
+
+            if (mergedId != id)
+            {
+                mergedIds ??= [];
+                mergedIds.TryAdd(id, mergedId);
+            }
+        }
+
+        if (mergedIds is null)
+        {
+            return unresolvable;
+        }
+
+        var entries = new List<ConditionedSelectionSet>();
+
+        foreach (var entry in unresolvable)
+        {
+            entries.Add(
+                mergedIds.TryGetValue(entry.SelectionSet.Id, out var mergedId)
+                    ? entry with { SelectionSet = entry.SelectionSet with { Id = mergedId } }
+                    : entry);
+        }
+
+        var redirected = ImmutableStack<ConditionedSelectionSet>.Empty;
+
+        for (var i = entries.Count - 1; i >= 0; i--)
+        {
+            redirected = redirected.Push(entries[i]);
+        }
+
+        return redirected;
     }
 
     private static SelectionSetNode? FindSelectionSet(

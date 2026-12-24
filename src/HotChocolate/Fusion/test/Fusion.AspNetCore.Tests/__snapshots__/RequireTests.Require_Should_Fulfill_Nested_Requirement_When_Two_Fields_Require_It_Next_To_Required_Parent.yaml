@@ -173,7 +173,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 5bb83b2a8948818aca8bcc906e734f0c62a9990cf9ae443ce322e6f8469ebd1e
+  id: 1183572a464ccd43c0ca69dfd2c938ce95c8531eaea8890f4a9620dec08910af
   operation:
     - document: |
         {
@@ -195,7 +195,7 @@ operationPlan:
       hash: d59199f16408e91778f6578aefb97905
       shortHash: d59199f1
   searchSpace: 2
-  expandedNodes: 11
+  expandedNodes: 10
   nodes:
     - id: 1
       type: Operation
@@ -257,8 +257,8 @@ operationPlan:
             product.discountedPrice
       dependencies:
         - id: 1
+        - id: 8
         - id: 9
-        - id: 10
     - id: 3
       type: OperationBatch
       schema: catalog
@@ -283,8 +283,7 @@ operationPlan:
       targets:
         - $.item
         - $.item
-        - $.item
-      batchingGroupId: 9
+      batchingGroupId: 8
       requirements:
         - name: __fusion_3_id
           type: Int!
@@ -315,7 +314,7 @@ operationPlan:
       targets:
         - $.item.product
         - $.item.product
-      batchingGroupId: 10
+      batchingGroupId: 9
       requirements:
         - name: __fusion_4_id
           type: Int!

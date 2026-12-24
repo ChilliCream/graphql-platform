@@ -436,7 +436,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 88e16f73dd22cd0cf7f38d6fc11dc18253aad3aadd5cae1c5fc4034c4b1f79e0
+  id: ed744478e13cf8ed1e2727c23fcab369827b1d8cd7b144055f79e96e8e349329
   operation:
     - document: |
         {
@@ -456,8 +456,8 @@ operationPlan:
       id: 489935a89c943b85e8302957c24751fb
       hash: 7a8ebb169cbd3e415c3e7607c1076509
       shortHash: 7a8ebb16
-  searchSpace: 17
-  expandedNodes: 47
+  searchSpace: 4
+  expandedNodes: 17
   nodes:
     - id: 1
       type: Operation
@@ -511,9 +511,9 @@ operationPlan:
             id
       dependencies:
         - id: 1
-        - id: 13
+        - id: 11
     - id: 5
-      type: ApolloOperationBatch
+      type: ApolloOperation
       schema: b
       operation:
         name: Op_7a8ebb16_5
@@ -535,10 +535,7 @@ operationPlan:
       resultSelectionSet: >-
         { author }
       source: $._entities
-      targets:
-        - $.feed
-        - $.feed
-      batchingGroupId: 11
+      target: $.feed
       requirements:
         - name: __fusion_6_id
           type: ID!
@@ -571,7 +568,7 @@ operationPlan:
       targets:
         - $.feed.author
         - $.feed.author
-      batchingGroupId: 12
+      batchingGroupId: 10
       requirements:
         - name: __fusion_7_id
           type: ID!
@@ -604,7 +601,7 @@ operationPlan:
       targets:
         - $.feed
         - $.feed
-      batchingGroupId: 13
+      batchingGroupId: 11
       requirements:
         - name: __fusion_4_author
           type: AuthorInput_2497249615
