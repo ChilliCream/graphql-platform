@@ -1,0 +1,455 @@
+title: Require_Should_WithholdOnlyItemWithMissingValue_When_RequiringFieldIsDeferred
+request:
+  document: |
+    {
+      items {
+        id
+        ... @defer {
+          ownerLabel
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "items": [
+          {
+            "id": "i1"
+          },
+          {
+            "id": "i2"
+          }
+        ]
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ],
+        "subPath": [
+          0
+        ],
+        "data": {
+          "ownerLabel": "Label: Owner of m1"
+        },
+        "errors": [
+          {
+            "message": "A value that this field requires is not available.",
+            "path": [
+              "items",
+              1,
+              "ownerLabel"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ],
+        "subPath": [
+          1
+        ],
+        "data": {
+          "ownerLabel": null
+        },
+        "errors": [
+          {
+            "message": "A value that this field requires is not available.",
+            "path": [
+              "items",
+              1,
+              "ownerLabel"
+            ]
+          }
+        ]
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "ownerLabel": "Label: Owner of m1"
+          },
+          {
+            "id": "i2",
+            "ownerLabel": null
+          }
+        ]
+      }
+    }
+  }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        mediaById(id: String!): Media @lookup @internal
+      }
+
+      type Media @key(fields: "id") {
+        owner: Owner
+        id: String! @shareable
+      }
+
+      type Owner {
+        name: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_4($__fusion_4_id: String!) {
+              mediaById(id: $__fusion_4_id) {
+                owner {
+                  name
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_4_id": "m1"
+              },
+              {
+                "__fusion_4_id": "lookup-null"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "mediaById": {
+                    "owner": {
+                      "name": "Owner of m1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "mediaById": null
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Item {
+        id: String! @shareable
+        media: Media
+      }
+
+      type Media {
+        id: String @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_0ba9a61d_1 {
+              items {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1"
+                    },
+                    {
+                      "id": "i2"
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_defer_3 {
+                  items {
+                    media {
+                      id
+                    }
+                  }
+                }
+            - document: |
+                query Op_defer_5 {
+                  items {
+                    id
+                  }
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "media": {
+                        "id": "m1"
+                      }
+                    },
+                    {
+                      "media": {
+                        "id": "lookup-null"
+                      }
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1"
+                    },
+                    {
+                      "id": "i2"
+                    }
+                  ]
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        title: String
+        ownerLabel(name: String @require(field: "media.owner.name")): String
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_2($__fusion_2_name: String, $__fusion_3_id: String!) {
+              itemById(id: $__fusion_3_id) {
+                ownerLabel(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_2_name": "Owner of m1",
+              "__fusion_3_id": "i1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: Owner of m1"
+                  }
+                }
+              }
+operationPlan:
+  id: 14ef70760462f3fb4d3f3d1ad70df8a11356eb6c08270cf7a74a8b99a71a11df
+  operation:
+    - document: |
+        {
+          items {
+            id
+          }
+        }
+      kind: Query
+      id: 7f7166bf92bf3642480d8b7c00e8baa8
+      hash: 0ba9a61dd3aaa51f6740f3d7f0dd454a
+      shortHash: 0ba9a61d
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_0ba9a61d_1
+        kind: Query
+        document: |
+          query Op_0ba9a61d_1 {
+            items {
+              id
+            }
+          }
+        hash: 1ca695aef76dc3cbde3ffeff53d4c518f0da9765660e1ba1e963a0b6ce40a0ed
+        shortHash: 1ca695ae
+        xxHash: 14345342148312966537
+      resultSelectionSet: >-
+        { items }
+  deliveryGroups:
+    - id: 0
+      path: $.items
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 1
+      operation:
+        - document: |
+            {
+              items {
+                ownerLabel
+                id @fusion__requirement
+                media @fusion__requirement {
+                  owner @fusion__requirement {
+                    name @fusion__requirement
+                  }
+                  id @fusion__requirement
+                }
+              }
+            }
+          kind: Query
+          id: 7f7166bf92bf3642480d8b7c00e8baa8#defer_0
+          hash: 0ba9a61dd3aaa51f6740f3d7f0dd454a#defer_0
+          shortHash: 0ba9a61d
+      nodes:
+        - id: 2
+          type: Operation
+          schema: r
+          operation:
+            name: Op_defer_2
+            kind: Query
+            document: |
+              query Op_defer_2($__fusion_2_name: String, $__fusion_3_id: String!) {
+                itemById(id: $__fusion_3_id) {
+                  ownerLabel(name: $__fusion_2_name)
+                }
+              }
+            hash: d29393d6a49d196ee5502913943f0bf36eed048c33d962d7099acfb27b3b1742
+            shortHash: d29393d6
+            xxHash: 4018678588428817294
+          lookupTypeName: Item
+          resultSelectionSet: >-
+            { ownerLabel }
+          source: $.itemById
+          target: $.items
+          requirements:
+            - name: __fusion_2_name
+              type: String
+              path: $.items
+              selectionMap: >-
+                media.owner.name
+            - name: __fusion_3_id
+              type: String!
+              path: $.items
+              selectionMap: >-
+                id
+          dependencies:
+            - id: 4
+            - id: 7
+        - id: 4
+          type: Operation
+          schema: b
+          operation:
+            name: Op_defer_4
+            kind: Query
+            document: |
+              query Op_defer_4($__fusion_4_id: String!) {
+                mediaById(id: $__fusion_4_id) {
+                  owner {
+                    name
+                  }
+                }
+              }
+            hash: 0c80cc06f84a6cac5a2f9f31473f8dca44185a9fdf4ed9fdb4d1e69ea551d643
+            shortHash: 0c80cc06
+            xxHash: 15596904845397203957
+          lookupTypeName: Media
+          resultSelectionSet: >-
+            { owner }
+          source: $.mediaById
+          target: $.items.media
+          requirements:
+            - name: __fusion_4_id
+              type: String!
+              path: $.items.media
+              selectionMap: >-
+                id
+          dependencies:
+            - id: 7
+        - id: 3
+          type: Operation
+          schema: c
+          operation:
+            name: Op_defer_3
+            kind: Query
+            document: |
+              query Op_defer_3 {
+                items {
+                  media {
+                    id
+                  }
+                }
+              }
+            hash: b925beb1a2f1a305f5e76a6c21ba1a3e9eab718f3255f3e26fcbb96d5c4dd417
+            shortHash: b925beb1
+            xxHash: 18021642222341977309
+          resultSelectionSet: >-
+            { items }
+          batchingGroupId: 7
+        - id: 5
+          type: OperationBatch
+          schema: c
+          operation:
+            name: Op_defer_5
+            kind: Query
+            document: |
+              query Op_defer_5 {
+                items {
+                  id
+                }
+              }
+            hash: fc7ef9579e6824855a04cfb35a411006c0b04145cf32db59f3cf6ff7897e2b7e
+            shortHash: fc7ef957
+            xxHash: 6477329722012515998
+          resultSelectionSet: >-
+            { items }
+          targets:
+            - $
+            - $
+          batchingGroupId: 7

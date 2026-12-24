@@ -11,13 +11,8 @@ internal static class ResultDataMapper
 {
     /// <summary>
     /// Maps a value selection from the composite result and writes it directly as JSON.
-    /// Returns <c>true</c> if the value was written successfully, <c>false</c> if the
-    /// value could not be resolved (undefined/null for required paths) or a null value
-    /// landed in a non-null position of the declared requirement type. A context path
-    /// that names no element of <paramref name="contextRoots"/> cannot be resolved.
-    /// If no alternative of the selection accepts the type of the element that sets a
-    /// typed context reference, a nullable <paramref name="type"/> receives <c>null</c>
-    /// and a non-null <paramref name="type"/> cannot be resolved.
+    /// Returns <c>true</c> if the value was written, and <c>false</c> if
+    /// <see cref="Map"/> reports anything other than <see cref="RequirementMapResult.Mapped"/>.
     /// </summary>
     public static bool TryMap(
         CompositeResultElement result,
@@ -27,16 +22,34 @@ internal static class ResultDataMapper
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
         JsonWriter writer)
+        => Map(result, valueSelection, type, schema, contextRoots, internalAlias, writer)
+            is RequirementMapResult.Mapped;
+
+    /// <summary>
+    /// Maps a value selection from the composite result and writes it to <paramref name="writer"/>, or
+    /// only classifies it when <paramref name="writer"/> is <c>null</c>; a nullable <paramref name="type"/>
+    /// receives <c>null</c> when no alternative accepts the element that sets a typed context reference.
+    /// Whatever was written is incomplete unless the result is <see cref="RequirementMapResult.Mapped"/>,
+    /// and a part that is not applicable outweighs a missing value.
+    /// </summary>
+    public static RequirementMapResult Map(
+        CompositeResultElement result,
+        IValueSelectionNode valueSelection,
+        ITypeNode type,
+        ISchemaDefinition schema,
+        ReadOnlySpan<ContextRootElement> contextRoots,
+        string? internalAlias,
+        JsonWriter? writer)
     {
         if (!contextRoots.IsEmpty && !Applies(valueSelection, schema, contextRoots))
         {
             if (IsNonNullPosition(type))
             {
-                return false;
+                return RequirementMapResult.NotApplicable;
             }
 
-            writer.WriteNullValue();
-            return true;
+            writer?.WriteNullValue();
+            return RequirementMapResult.Mapped;
         }
 
         return Visit(valueSelection, result, type, schema, contextRoots, internalAlias, writer);
@@ -116,14 +129,14 @@ internal static class ResultDataMapper
         return type.IsAssignableFrom(root.AssertSelectionSet().Type);
     }
 
-    private static bool Visit(
+    private static RequirementMapResult Visit(
         IValueSelectionNode node,
         CompositeResultElement result,
         ITypeNode? type,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter? writer)
     {
         switch (node)
         {
@@ -147,69 +160,87 @@ internal static class ResultDataMapper
         }
     }
 
-    private static bool VisitChoice(
+    private static RequirementMapResult VisitChoice(
         ChoiceValueSelectionNode node,
         CompositeResultElement result,
         ITypeNode? type,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter? writer)
     {
+        // A branch that does not apply leaves the choice to the next one, so the choice is only
+        // missing a value when no branch maps and one of them is missing a value.
+        var choiceResult = RequirementMapResult.NotApplicable;
+
         foreach (var branch in node.Branches)
         {
-            if (Visit(branch, result, type, schema, contextRoots, internalAlias, writer))
+            var branchResult = Visit(branch, result, type, schema, contextRoots, internalAlias, writer);
+
+            if (branchResult is RequirementMapResult.Mapped)
             {
-                return true;
+                return branchResult;
+            }
+
+            if (branchResult is RequirementMapResult.Missing)
+            {
+                choiceResult = branchResult;
             }
         }
 
-        return false;
+        return choiceResult;
     }
 
-    private static bool VisitPath(
+    private static RequirementMapResult VisitPath(
         PathNode node,
         CompositeResultElement result,
         ITypeNode? type,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter? writer)
     {
-        var resolved = ResolvePath(schema, contextRoots, result, node, internalAlias);
-        var valueKind = resolved.ValueKind;
+        var pathResult = ResolvePath(schema, contextRoots, result, node, internalAlias, out var resolved);
 
-        if (valueKind is JsonValueKind.Undefined)
+        if (pathResult is not RequirementMapResult.Mapped)
         {
-            return false;
+            return pathResult;
         }
+
+        var valueKind = resolved.ValueKind;
 
         if (valueKind is JsonValueKind.Null)
         {
             if (IsNonNullPosition(type))
             {
-                return false;
+                return RequirementMapResult.NotApplicable;
             }
 
-            writer.WriteNullValue();
-            return true;
+            writer?.WriteNullValue();
+            return RequirementMapResult.Mapped;
         }
 
         if (valueKind is JsonValueKind.Array)
         {
-            return TryWriteLeafArray(resolved, GetElementType(type), writer);
+            return TryWriteLeafArray(resolved, GetElementType(type), writer)
+                ? RequirementMapResult.Mapped
+                : RequirementMapResult.NotApplicable;
         }
 
-        WriteLeafValue(resolved, valueKind, writer);
-        return true;
+        if (writer is not null)
+        {
+            WriteLeafValue(resolved, valueKind, writer);
+        }
+
+        return RequirementMapResult.Mapped;
     }
 
     private static bool TryWriteLeafArray(
         CompositeResultElement array,
         ITypeNode? elementType,
-        JsonWriter writer)
+        JsonWriter? writer)
     {
-        writer.WriteStartArray();
+        writer?.WriteStartArray();
 
         foreach (var item in array.EnumerateArray())
         {
@@ -222,7 +253,7 @@ internal static class ResultDataMapper
                     return false;
                 }
 
-                writer.WriteNullValue();
+                writer?.WriteNullValue();
             }
             else if (itemKind is JsonValueKind.Array)
             {
@@ -231,13 +262,13 @@ internal static class ResultDataMapper
                     return false;
                 }
             }
-            else
+            else if (writer is not null)
             {
                 WriteLeafValue(item, itemKind, writer);
             }
         }
 
-        writer.WriteEndArray();
+        writer?.WriteEndArray();
         return true;
     }
 
@@ -257,20 +288,22 @@ internal static class ResultDataMapper
         writer.WriteRawValue(value.GetRawValue(includeQuotes: true));
     }
 
-    private static bool VisitObject(
+    private static RequirementMapResult VisitObject(
         ObjectValueSelectionNode node,
         CompositeResultElement result,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter? writer)
     {
         if (result.ValueKind is not JsonValueKind.Object)
         {
             throw new InvalidOperationException("Only object results are supported.");
         }
 
-        writer.WriteStartObject();
+        writer?.WriteStartObject();
+
+        var objectResult = RequirementMapResult.Mapped;
 
         foreach (var field in node.Fields)
         {
@@ -279,56 +312,72 @@ internal static class ResultDataMapper
                     ? internalAlias
                     : null;
 
-            writer.WritePropertyName(field.Name.Value);
+            writer?.WritePropertyName(field.Name.Value);
 
-            bool written;
+            RequirementMapResult fieldResult;
 
             if (field.ValueSelection is null)
             {
                 var pathNode = new PathNode(new PathSegmentNode(field.Name));
-                written = VisitPath(pathNode, result, null, schema, contextRoots, fieldInternalAlias, writer);
+                fieldResult = VisitPath(pathNode, result, null, schema, contextRoots, fieldInternalAlias, writer);
             }
             else
             {
-                written = Visit(field.ValueSelection, result, null, schema, contextRoots, fieldInternalAlias, writer);
+                fieldResult = Visit(
+                    field.ValueSelection,
+                    result,
+                    null,
+                    schema,
+                    contextRoots,
+                    fieldInternalAlias,
+                    writer);
             }
 
-            if (!written)
+            if (fieldResult is RequirementMapResult.NotApplicable)
             {
-                return false;
+                return fieldResult;
+            }
+
+            // The remaining fields are only classified, so that a field that is not applicable
+            // still rules the object out.
+            if (fieldResult is RequirementMapResult.Missing)
+            {
+                objectResult = fieldResult;
+                writer = null;
             }
         }
 
-        writer.WriteEndObject();
-        return true;
+        writer?.WriteEndObject();
+        return objectResult;
     }
 
-    private static bool VisitPathObject(
+    private static RequirementMapResult VisitPathObject(
         PathObjectValueSelectionNode node,
         CompositeResultElement result,
         ITypeNode? type,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter? writer)
     {
-        var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias);
-        var valueKind = resolved.ValueKind;
+        var pathResult = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, out var resolved);
 
-        if (valueKind is JsonValueKind.Undefined)
+        if (pathResult is not RequirementMapResult.Mapped)
         {
-            return false;
+            return pathResult;
         }
+
+        var valueKind = resolved.ValueKind;
 
         if (valueKind is JsonValueKind.Null)
         {
             if (IsNonNullPosition(type))
             {
-                return false;
+                return RequirementMapResult.NotApplicable;
             }
 
-            writer.WriteNullValue();
-            return true;
+            writer?.WriteNullValue();
+            return RequirementMapResult.Mapped;
         }
 
         if (valueKind is not JsonValueKind.Object)
@@ -336,57 +385,60 @@ internal static class ResultDataMapper
             throw new InvalidOperationException("Only object results are supported.");
         }
 
-        return VisitObject(node.ObjectValueSelection, resolved, schema, contextRoots, internalAlias: null, writer: writer);
+        return VisitObject(node.ObjectValueSelection, resolved, schema, contextRoots, internalAlias: null, writer);
     }
 
-    private static bool VisitPathList(
+    private static RequirementMapResult VisitPathList(
         PathListValueSelectionNode node,
         CompositeResultElement result,
         ITypeNode? type,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter? writer)
     {
-        var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias);
-        var valueKind = resolved.ValueKind;
+        var pathResult = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, out var resolved);
 
-        switch (valueKind)
+        if (pathResult is not RequirementMapResult.Mapped)
         {
-            case JsonValueKind.Undefined:
-                return false;
+            return pathResult;
+        }
 
+        switch (resolved.ValueKind)
+        {
             case JsonValueKind.Null:
                 if (IsNonNullPosition(type))
                 {
-                    return false;
+                    return RequirementMapResult.NotApplicable;
                 }
 
-                writer.WriteNullValue();
-                return true;
+                writer?.WriteNullValue();
+                return RequirementMapResult.Mapped;
 
             case JsonValueKind.Array:
                 return VisitList(node.ListValueSelection, resolved, GetElementType(type), schema, contextRoots, writer);
 
             default:
-                return false;
+                return RequirementMapResult.NotApplicable;
         }
     }
 
-    private static bool VisitList(
+    private static RequirementMapResult VisitList(
         ListValueSelectionNode node,
         CompositeResultElement result,
         ITypeNode? elementType,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
-        JsonWriter writer)
+        JsonWriter? writer)
     {
         if (result.ValueKind is not JsonValueKind.Array)
         {
-            return false;
+            return RequirementMapResult.NotApplicable;
         }
 
-        writer.WriteStartArray();
+        writer?.WriteStartArray();
+
+        var listResult = RequirementMapResult.Mapped;
 
         foreach (var item in result.EnumerateArray())
         {
@@ -394,21 +446,38 @@ internal static class ResultDataMapper
             {
                 if (IsNonNullPosition(elementType))
                 {
-                    return false;
+                    return RequirementMapResult.NotApplicable;
                 }
 
-                writer.WriteNullValue();
+                writer?.WriteNullValue();
                 continue;
             }
 
-            if (!Visit(node.ElementSelection, item, elementType, schema, contextRoots, internalAlias: null, writer: writer))
+            var itemResult = Visit(
+                node.ElementSelection,
+                item,
+                elementType,
+                schema,
+                contextRoots,
+                internalAlias: null,
+                writer: writer);
+
+            if (itemResult is RequirementMapResult.NotApplicable)
             {
-                return false;
+                return itemResult;
+            }
+
+            // The remaining elements are only classified, so that an element that is not
+            // applicable still rules the list out.
+            if (itemResult is RequirementMapResult.Missing)
+            {
+                listResult = itemResult;
+                writer = null;
             }
         }
 
-        writer.WriteEndArray();
-        return true;
+        writer?.WriteEndArray();
+        return listResult;
     }
 
     private static bool IsNonNullPosition(ITypeNode? type)
@@ -435,13 +504,20 @@ internal static class ResultDataMapper
         return false;
     }
 
-    private static CompositeResultElement ResolvePath(
+    /// <summary>
+    /// Resolves <paramref name="path"/> from <paramref name="result"/>. A value that is present but
+    /// is not an object where the path goes on is an invalid path and throws.
+    /// </summary>
+    private static RequirementMapResult ResolvePath(
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         CompositeResultElement result,
         PathNode path,
-        string? internalAlias)
+        string? internalAlias,
+        out CompositeResultElement value)
     {
+        value = default;
+
         if (path.ContextName is not null)
         {
             // A context path starts at the element that sets the context. That element is
@@ -449,7 +525,7 @@ internal static class ResultDataMapper
             // requirement does not apply to it.
             if (!TryGetContextRoot(contextRoots, path.ContextName.Value, out result))
             {
-                return default;
+                return RequirementMapResult.NotApplicable;
             }
 
             internalAlias = null;
@@ -466,27 +542,34 @@ internal static class ResultDataMapper
 
             if (!type.IsAssignableFrom(result.AssertSelectionSet().Type))
             {
-                return default;
+                return RequirementMapResult.NotApplicable;
             }
         }
 
         var currentSegment = path.PathSegment;
         var currentResult = result;
-        var currentValueKind = result.ValueKind;
         var currentFieldName = internalAlias ?? currentSegment.FieldName.Value;
 
-        while (currentSegment is not null && currentValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined)
+        while (true)
         {
             if (!currentResult.TryGetProperty(currentFieldName, out var fieldResult))
             {
-                return default;
+                return RequirementMapResult.NotApplicable;
             }
 
             var fieldResultValueKind = fieldResult.ValueKind;
 
+            // A field that was never written, for instance because its lookup returned no entity,
+            // failed or could not be called, has no value for any of the segments below it.
+            if (fieldResultValueKind is JsonValueKind.Undefined)
+            {
+                return RequirementMapResult.Missing;
+            }
+
             if (fieldResultValueKind is JsonValueKind.Null)
             {
-                return fieldResult;
+                value = fieldResult;
+                return RequirementMapResult.Mapped;
             }
 
             if (currentSegment.TypeName is not null)
@@ -496,44 +579,29 @@ internal static class ResultDataMapper
                     throw new InvalidSelectionMapPathException(path);
                 }
 
-                currentResult = fieldResult;
-                currentValueKind = fieldResultValueKind;
-
                 var type = schema.Types.GetType<IOutputTypeDefinition>(currentSegment.TypeName.Value);
 
-                if (!type.IsAssignableFrom(currentResult.AssertSelectionSet().Type))
+                if (!type.IsAssignableFrom(fieldResult.AssertSelectionSet().Type))
                 {
-                    return default;
+                    return RequirementMapResult.NotApplicable;
                 }
-
-                currentSegment = currentSegment.PathSegment;
-                if (currentSegment is not null)
-                {
-                    currentFieldName = currentSegment.FieldName.Value;
-                }
-                continue;
             }
 
-            if (currentSegment.PathSegment is not null)
+            if (currentSegment.PathSegment is null)
             {
-                if (fieldResultValueKind is not JsonValueKind.Object)
-                {
-                    throw new InvalidSelectionMapPathException(path);
-                }
-
-                currentResult = fieldResult;
-                currentSegment = currentSegment.PathSegment;
-                if (currentSegment is not null)
-                {
-                    currentFieldName = currentSegment.FieldName.Value;
-                }
-                continue;
+                value = fieldResult;
+                return RequirementMapResult.Mapped;
             }
 
-            return fieldResult;
-        }
+            if (fieldResultValueKind is not JsonValueKind.Object)
+            {
+                throw new InvalidSelectionMapPathException(path);
+            }
 
-        return currentResult;
+            currentResult = fieldResult;
+            currentSegment = currentSegment.PathSegment;
+            currentFieldName = currentSegment.FieldName.Value;
+        }
     }
 }
 

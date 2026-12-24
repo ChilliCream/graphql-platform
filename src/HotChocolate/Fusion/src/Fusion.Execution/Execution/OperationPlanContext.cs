@@ -973,8 +973,10 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     /// <summary>
-    /// Creates the variable value sets of a lookup and reports a non-null violation for every
-    /// non-null field of <paramref name="resultSelectionSet"/> on a target that gets no variable set.
+    /// Creates the variable value sets of a lookup and completes every target that gets no variable set:
+    /// each field of <paramref name="resultSelectionSet"/> on a target that misses a required value
+    /// reports that the requirement is not available, and every other non-null field reports a non-null
+    /// violation.
     /// </summary>
     /// <returns>
     /// <c>true</c>, if the execution can continue.

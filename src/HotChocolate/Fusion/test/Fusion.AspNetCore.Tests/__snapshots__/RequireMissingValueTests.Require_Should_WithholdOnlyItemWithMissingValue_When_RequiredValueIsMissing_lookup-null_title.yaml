@@ -15,8 +15,8 @@ response:
         "items": [
           {
             "id": "i1",
-            "ownerLabel": null,
-            "title": null
+            "ownerLabel": "Label: Owner of m1",
+            "title": "Title of i1"
           },
           {
             "id": "i2",
@@ -24,7 +24,25 @@ response:
             "title": null
           }
         ]
-      }
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            1,
+            "ownerLabel"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            1,
+            "title"
+          ]
+        }
+      ]
     }
 sourceSchemas:
   - name: b
@@ -178,6 +196,32 @@ sourceSchemas:
         ownerLabel(name: String @require(field: "media.owner.name")): String
         id: String! @shareable
       }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b33f14dd_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+              itemById(id: $__fusion_1_id) {
+                title
+                ownerLabel(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "i1",
+              "__fusion_2_name": "Owner of m1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "title": "Title of i1",
+                    "ownerLabel": "Label: Owner of m1"
+                  }
+                }
+              }
 operationPlan:
   id: ea5eee85ae76300bb7513a8afe7a1a99c159ae9eb148e49fa1886934997add93
   operation:

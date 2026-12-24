@@ -15,16 +15,26 @@ response:
         "items": [
           {
             "id": "i1",
-            "ownerLabel": null,
-            "coverLabel": null
+            "ownerLabel": "Label: Owner of m1",
+            "coverLabel": "Cover: Owner of c1"
           },
           {
             "id": "i2",
             "ownerLabel": null,
-            "coverLabel": null
+            "coverLabel": "Cover: Owner of c2"
           }
         ]
-      }
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            1,
+            "ownerLabel"
+          ]
+        }
+      ]
     }
 sourceSchemas:
   - name: b
@@ -262,6 +272,66 @@ sourceSchemas:
         coverLabel(name: String @require(field: "cover.owner.name")): String
         id: String! @shareable
       }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_919a3869_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+                  itemById(id: $__fusion_1_id) {
+                    coverLabel(name: $__fusion_2_name)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_1_id": "i1",
+                    "__fusion_2_name": "Owner of c1"
+                  },
+                  {
+                    "__fusion_1_id": "i2",
+                    "__fusion_2_name": "Owner of c2"
+                  }
+                ]
+            - document: |
+                query Op_919a3869_5($__fusion_4_name: String, $__fusion_5_id: String!) {
+                  itemById(id: $__fusion_5_id) {
+                    ownerLabel(name: $__fusion_4_name)
+                  }
+                }
+              variables: |
+                {
+                  "__fusion_4_name": "Owner of m1",
+                  "__fusion_5_id": "i1"
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "coverLabel": "Cover: Owner of c1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "coverLabel": "Cover: Owner of c2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: Owner of m1"
+                  }
+                }
+              }
 operationPlan:
   id: 2d1cb9a54793c01c344e1baf3060232da3e9ef87f62d5213db841421a49416a3
   operation:

@@ -95,6 +95,34 @@ public sealed class RequireMissingValueTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_WithholdOnlyItemWithMissingValue_When_RequiringFieldIsDeferred()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
+            CreateCatalog<Catalog.Query>("m1", "lookup-null"),
+            CreateSourceSchema("r", b => b.AddQueryType<Labels.Query>()));
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ... @defer {
+                  ownerLabel
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
     public async Task Require_Should_ReportOneErrorPerField_When_NonNullTitleOfWithheldItemIsNull()
     {
         // arrange
@@ -196,7 +224,7 @@ public sealed class RequireMissingValueTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Require_Should_KeepTypeConditionRule_When_TypedMediaIsNull()
+    public async Task Require_Should_NullItemWithOneError_When_TypedMediaWithoutLookupIsNull()
     {
         // arrange
         using var gateway = await CreateGatewayAsync(
