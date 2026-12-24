@@ -508,20 +508,20 @@ With `#!graphql reviews(first: 10)`, the field cost drops to `1 611` and the typ
 
 ## Cost Options
 
-| Option                             | Default  | Contract                                                                                                                                                             |
-| ---------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MaxFieldCost`                     | `1_000`  | Maximum allowed field cost. Valid range: non-negative finite values or `Infinity`.                                                                                   |
-| `MaxTypeCost`                      | `10_000` | Maximum allowed type cost. Valid range: non-negative finite values or `Infinity`.                                                                                    |
-| `EnforceCostLimits`                | `true`   | Reject operations that exceed a configured limit.                                                                                                                    |
-| `SkipAnalyzer`                     | `false`  | Bypass cost analysis and reporting.                                                                                                                                  |
-| `ApplyCostDefaults`                | `true`   | Apply Hot Chocolate cost metadata to the schema.                                                                                                                     |
-| `ApplySlicingArgumentDefaultValue` | `true`   | Apply the paging default to argument-less evaluated requests.                                                                                                        |
-| `DefaultResolverCost`              | `10.0`   | Weight applied to fields without a pure resolver. `null` disables the default.                                                                                       |
-| `DefaultListSize`                  | `50`     | Size used for list fields without applicable `@listSize` metadata, sourced from `PagingDefaults.MaxPageSize`. Valid range: non-negative finite values or `Infinity`. |
-| `CostPlanCacheSize`                | `256`    | Maximum compiled cost plans cached per schema.                                                                                                                       |
-| `MaxResponseSize`                  | `null`   | Maximum response-object-field count. `null` disables the check and metric. Valid range: `null`, non-negative finite values, or `Infinity`.                           |
-| `CaseBudget`                       | `null`   | Exact cases compiled per operation before `CaseBudgetExceededBehavior` decides the fallback. `null` uses the default (510).                                          |
-| `CaseBudgetExceededBehavior`       | `null`   | Behavior once compiling one operation exhausts `CaseBudget`. `null` uses the default (`EvaluatePerRequest`).                                                         |
+| Option                             | Default  | Contract                                                                                                                                   |
+| ---------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MaxFieldCost`                     | `1_000`  | Maximum allowed field cost. Valid range: non-negative finite values or `Infinity`.                                                         |
+| `MaxTypeCost`                      | `10_000` | Maximum allowed type cost. Valid range: non-negative finite values or `Infinity`.                                                          |
+| `EnforceCostLimits`                | `true`   | Reject operations that exceed a configured limit.                                                                                          |
+| `SkipAnalyzer`                     | `false`  | Bypass cost analysis and reporting.                                                                                                        |
+| `ApplyCostDefaults`                | `true`   | Apply Hot Chocolate cost metadata to the schema.                                                                                           |
+| `ApplySlicingArgumentDefaultValue` | `true`   | Apply the paging default to argument-less evaluated requests.                                                                              |
+| `DefaultResolverCost`              | `10.0`   | Weight applied to fields without a pure resolver. `null` disables the default.                                                             |
+| `DefaultListSize`                  | `1`      | Size used for list fields without applicable `@listSize` metadata. Valid range: non-negative finite values or `Infinity`.                  |
+| `CostPlanCacheSize`                | `256`    | Maximum compiled cost plans cached per schema.                                                                                             |
+| `MaxResponseSize`                  | `null`   | Maximum response-object-field count. `null` disables the check and metric. Valid range: `null`, non-negative finite values, or `Infinity`. |
+| `CaseBudget`                       | `null`   | Exact cases compiled per operation before `CaseBudgetExceededBehavior` decides the fallback. `null` uses the default (510).                |
+| `CaseBudgetExceededBehavior`       | `null`   | Behavior once compiling one operation exhausts `CaseBudget`. `null` uses the default (`EvaluatePerRequest`).                               |
 
 ```csharp
 builder
