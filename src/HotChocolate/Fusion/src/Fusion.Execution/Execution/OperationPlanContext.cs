@@ -949,33 +949,43 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     /// <summary>
-    /// Reports a non-null violation for every non-null field of <paramref name="resultSelectionSet"/>
-    /// on a lookup target at <paramref name="selectionSets"/> that <paramref name="variableValueSets"/>
-    /// do not fetch and entity reuse did not fill.
+    /// Creates the variable value sets of a lookup and reports a non-null violation for every
+    /// non-null field of <paramref name="resultSelectionSet"/> on a target that gets no variable set.
     /// </summary>
     /// <returns>
     /// <c>true</c>, if the execution can continue.
     /// <c>false</c>, if the execution was halted.
     /// </returns>
-    internal bool CompleteUnfetchedTargets(
+    internal bool TryCreateLookupVariableValueSets(
         ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
-        ImmutableArray<VariableValues> variableValueSets,
-        int reusedCount,
-        ResultSelectionSet resultSelectionSet)
+        EntityReuseCandidateList? candidates,
+        ResultSelectionSet resultSelectionSet,
+        out ImmutableArray<VariableValues> variableValueSets,
+        out int reusedCount)
     {
         // Imported requirements carry the variable sets of the enclosing scope, which this
         // result's targets cannot be matched against.
         if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
         {
+            variableValueSets = CreateVariableValueSets(
+                selectionSets,
+                forwardedVariables,
+                requirements,
+                candidates,
+                out reusedCount);
             return true;
         }
 
-        var canExecutionContinue = _resultStore.CompleteUnfetchedTargets(
+        variableValueSets = _resultStore.CreateLookupVariableValueSets(
             selectionSets,
-            variableValueSets,
-            reusedCount,
-            resultSelectionSet);
+            GetPathThroughVariables(forwardedVariables),
+            requirements,
+            forwardedVariables.Length == 0 ? candidates : null,
+            resultSelectionSet,
+            out reusedCount,
+            out var canExecutionContinue);
 
         if (!canExecutionContinue)
         {
@@ -986,57 +996,28 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     /// <summary>
-    /// Reports a non-null violation for every non-null field of <paramref name="operation"/> on a lookup
-    /// target that <paramref name="variableValueSets"/> do not fetch and entity reuse did not fill.
+    /// Reports a non-null violation for every non-null field without a value on the lookup
+    /// targets of <paramref name="node"/>, which a skipped or failed dependency kept from running.
     /// </summary>
-    /// <returns>
-    /// <c>true</c>, if the execution can continue.
-    /// <c>false</c>, if the execution was halted.
-    /// </returns>
-    internal bool CompleteUnfetchedTargets(
-        OperationDefinition operation,
-        ImmutableArray<VariableValues> variableValueSets,
-        int reusedCount)
-        => operation switch
-        {
-            SingleOperationDefinition single
-                => CompleteUnfetchedTargets(
-                    [single.Target],
-                    single.Requirements,
-                    variableValueSets,
-                    reusedCount,
-                    single.ResultSelectionSet),
-            BatchOperationDefinition batch
-                => CompleteUnfetchedTargets(
-                    batch.Targets,
-                    batch.Requirements,
-                    variableValueSets,
-                    reusedCount,
-                    batch.ResultSelectionSet),
-            _ => true
-        };
-
-    /// <summary>
-    /// Reports a non-null violation for every non-null field of the lookup targets of
-    /// <paramref name="node"/>, which a skipped or failed dependency kept from running.
-    /// </summary>
-    internal void CompleteSkippedNodeTargets(ExecutionNode node)
+    internal void CompleteSkippedTargets(ExecutionNode node)
     {
         switch (node)
         {
             case OperationExecutionNode operation:
-                CompleteUnfetchedTargets(
-                    [operation.Target],
-                    operation.Requirements,
-                    [],
-                    reusedCount: 0,
-                    operation.ResultSelectionSet);
+                if (!ExecutionNode.IsSkipped(Variables, operation.Conditions, operation.ConditionAlternatives))
+                {
+                    CompleteSkippedTargets(
+                        [operation.Target],
+                        operation.Requirements,
+                        operation.ResultSelectionSet);
+                }
+
                 break;
 
             case OperationBatchExecutionNode batch:
                 foreach (var operation in batch.Operations)
                 {
-                    if (!CompleteUnfetchedTargets(operation, [], reusedCount: 0))
+                    if (!CompleteSkippedTargets(operation))
                     {
                         return;
                     }
@@ -1044,6 +1025,50 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
 
                 break;
         }
+    }
+
+    /// <summary>
+    /// Reports a non-null violation for every non-null field without a value on the lookup
+    /// targets of <paramref name="operation"/>, which a skipped or failed dependency kept from running.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution was halted.
+    /// </returns>
+    internal bool CompleteSkippedTargets(OperationDefinition operation)
+    {
+        if (ExecutionNode.IsSkipped(Variables, operation.Conditions, operation.ConditionAlternatives))
+        {
+            return true;
+        }
+
+        return operation switch
+        {
+            SingleOperationDefinition single
+                => CompleteSkippedTargets([single.Target], single.Requirements, single.ResultSelectionSet),
+            BatchOperationDefinition batch
+                => CompleteSkippedTargets(batch.Targets, batch.Requirements, batch.ResultSelectionSet),
+            _ => true
+        };
+    }
+
+    private bool CompleteSkippedTargets(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<OperationRequirement> requirements,
+        ResultSelectionSet resultSelectionSet)
+    {
+        if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
+        {
+            return true;
+        }
+
+        if (!_resultStore.CompleteSkippedTargets(selectionSets, resultSelectionSet))
+        {
+            ExecutionState.CancelProcessing();
+            return false;
+        }
+
+        return true;
     }
 
     internal ImmutableArray<CompactPath> GetResultPaths(SelectionPath selectionSet)

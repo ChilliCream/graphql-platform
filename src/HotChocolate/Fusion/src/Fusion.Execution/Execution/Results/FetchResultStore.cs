@@ -667,18 +667,83 @@ AddErrors_Next:
     }
 
     /// <summary>
-    /// Completes the targets at <paramref name="selectionSets"/> that neither
-    /// <paramref name="variableValueSets"/> fetch nor entity reuse filled, so that their
-    /// non-null fields of <paramref name="resultSelectionSet"/> report a non-null violation.
+    /// Creates the variable value sets of a lookup and completes every target that gets no
+    /// variable set, so that its non-null fields of <paramref name="resultSelectionSet"/> without
+    /// a value report a non-null violation. With <paramref name="candidates"/>, targets whose
+    /// entity the result already holds are filled instead of fetched.
+    /// </summary>
+    /// <returns>
+    /// The variable value sets of the entities that still have to be fetched.
+    /// </returns>
+    internal ImmutableArray<VariableValues> CreateLookupVariableValueSets(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        IReadOnlyList<ObjectFieldNode> requestVariables,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        EntityReuseCandidateList? candidates,
+        ResultSelectionSet resultSelectionSet,
+        out int reusedCount,
+        out bool canExecutionContinue)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(requestVariables);
+        ArgumentNullException.ThrowIfNull(resultSelectionSet);
+
+        if (requiredData.Length == 0)
+        {
+            throw new ArgumentException(
+                "The required data span must contain at least one requirement.",
+                nameof(requiredData));
+        }
+
+        lock (_lock)
+        {
+            if (candidates is not null)
+            {
+                return CreateVariableValueSetsUnsafe(
+                    selectionSets,
+                    requestVariables,
+                    requiredData,
+                    candidates,
+                    resultSelectionSet,
+                    out reusedCount,
+                    out canExecutionContinue);
+            }
+
+            reusedCount = 0;
+            AssertEqualTargetDepth(selectionSets, requiredData);
+
+            var targetCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
+
+            if (targetCount == 0)
+            {
+                canExecutionContinue = true;
+                return [];
+            }
+
+            var targets = _collectTargetCombined.AsSpan(0, targetCount);
+            var variableValueSets = BuildVariableValueSetsUnsafe(
+                targets,
+                selectionSets[0],
+                requestVariables,
+                requiredData);
+            var mappedPaths = CollectMappedPathsUnsafe(targets, variableValueSets, resultSelectionSet);
+
+            canExecutionContinue = CompleteUnmappedTargetsUnsafe(targets, mappedPaths, resultSelectionSet);
+            return variableValueSets;
+        }
+    }
+
+    /// <summary>
+    /// Completes every target at <paramref name="selectionSets"/> of a lookup that does not run,
+    /// so that its non-null fields of <paramref name="resultSelectionSet"/> without a value report
+    /// a non-null violation.
     /// </summary>
     /// <returns>
     /// <c>true</c>, if the execution can continue.
     /// <c>false</c>, if the execution needs to be halted.
     /// </returns>
-    public bool CompleteUnfetchedTargets(
+    internal bool CompleteSkippedTargets(
         ReadOnlySpan<SelectionPath> selectionSets,
-        ImmutableArray<VariableValues> variableValueSets,
-        int reusedCount,
         ResultSelectionSet resultSelectionSet)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -686,48 +751,105 @@ AddErrors_Next:
         lock (_lock)
         {
             var targetCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
-            var fetchedCount = reusedCount;
 
-            foreach (var variableValues in variableValueSets)
-            {
-                fetchedCount += 1 + variableValues.AdditionalPaths.Length;
-            }
+            return CompleteUnmappedTargetsUnsafe(
+                _collectTargetCombined.AsSpan(0, targetCount),
+                [],
+                resultSelectionSet);
+        }
+    }
 
-            if (fetchedCount >= targetCount)
+    /// <summary>
+    /// Returns <c>true</c> if an error is already reported for <paramref name="path"/>.
+    /// </summary>
+    internal bool HasError(Path path)
+    {
+        if (_pocketedErrors?.ContainsKey(path) == true)
+        {
+            return true;
+        }
+
+        if (_errors is null)
+        {
+            return false;
+        }
+
+        foreach (var error in _errors)
+        {
+            if (path.Equals(error.Path))
             {
                 return true;
             }
+        }
 
-            var fetchedPaths = new HashSet<CompactPath>(fetchedCount);
+        return false;
+    }
 
-            foreach (var variableValues in variableValueSets)
+    // Gets the paths of the targets that got a variable set, or null when every target got one
+    // or nothing is to be completed.
+    private static HashSet<CompactPath>? CollectMappedPathsUnsafe(
+        ReadOnlySpan<CompositeResultElement> targets,
+        ImmutableArray<VariableValues> variableValueSets,
+        ResultSelectionSet? resultSelectionSet)
+    {
+        if (resultSelectionSet is null)
+        {
+            return null;
+        }
+
+        var mappedCount = 0;
+
+        foreach (var variableValues in variableValueSets)
+        {
+            mappedCount += 1 + variableValues.AdditionalPaths.Length;
+        }
+
+        if (mappedCount >= targets.Length)
+        {
+            return null;
+        }
+
+        var mappedPaths = new HashSet<CompactPath>(mappedCount);
+
+        foreach (var variableValues in variableValueSets)
+        {
+            mappedPaths.Add(variableValues.Path);
+
+            foreach (var additionalPath in variableValues.AdditionalPaths.AsSpan())
             {
-                fetchedPaths.Add(variableValues.Path);
-
-                foreach (var additionalPath in variableValues.AdditionalPaths.AsSpan())
-                {
-                    fetchedPaths.Add(additionalPath);
-                }
+                mappedPaths.Add(additionalPath);
             }
+        }
 
-            var resultData = _result.Data;
+        return mappedPaths;
+    }
 
-            foreach (var target in _collectTargetCombined.AsSpan(0, targetCount))
-            {
-                if (target.ValueKind is not JsonValueKind.Object || fetchedPaths.Contains(target.CompactPath))
-                {
-                    continue;
-                }
-
-                if (!_valueCompletion.CompleteUnfetchedTarget(target, resultSelectionSet))
-                {
-                    resultData.Invalidate();
-                    return false;
-                }
-            }
-
+    // Completes the targets whose path is not in mappedPaths; null mappedPaths completes nothing.
+    private bool CompleteUnmappedTargetsUnsafe(
+        ReadOnlySpan<CompositeResultElement> targets,
+        HashSet<CompactPath>? mappedPaths,
+        ResultSelectionSet? resultSelectionSet)
+    {
+        if (mappedPaths is null || resultSelectionSet is null)
+        {
             return true;
         }
+
+        foreach (var target in targets)
+        {
+            if (target.ValueKind is not JsonValueKind.Object || mappedPaths.Contains(target.CompactPath))
+            {
+                continue;
+            }
+
+            if (!_valueCompletion.CompleteUnfetchedTarget(target, resultSelectionSet))
+            {
+                _result.Data.Invalidate();
+                return false;
+            }
+        }
+
+        return true;
     }
 
     internal void PocketError(Path path, IError error)
@@ -1384,74 +1506,112 @@ AddErrors_Next:
 
         lock (_lock)
         {
-            AssertEqualTargetDepth(selectionSets, requiredData);
+            return CreateVariableValueSetsUnsafe(
+                selectionSets,
+                requestVariables,
+                requiredData,
+                candidates,
+                resultSelectionSet: null,
+                out reusedCount,
+                out _);
+        }
+    }
 
-            var targetCount = CollectCombinedCursorsUnsafe(selectionSets, ref _reuseTargetCursors);
+    // A non-null resultSelectionSet completes the targets that get no variable set.
+    private ImmutableArray<VariableValues> CreateVariableValueSetsUnsafe(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        IReadOnlyList<ObjectFieldNode> requestVariables,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        EntityReuseCandidateList candidates,
+        ResultSelectionSet? resultSelectionSet,
+        out int reusedCount,
+        out bool canExecutionContinue)
+    {
+        reusedCount = 0;
+        canExecutionContinue = true;
+        AssertEqualTargetDepth(selectionSets, requiredData);
 
-            if (targetCount == 0)
+        var targetCount = CollectCombinedCursorsUnsafe(selectionSets, ref _reuseTargetCursors);
+
+        if (targetCount == 0)
+        {
+            return [];
+        }
+
+        // Entities are only reused while the result has no errors and the requirements
+        // read no context roots.
+        if (_errors is { Count: > 0 }
+            || _pocketedErrors is { Count: > 0 }
+            || HasContextRoots(requiredData))
+        {
+            var unreusedTargets = CreateElementsUnsafe(
+                _reuseTargetCursors.AsSpan(0, targetCount),
+                ref _collectTargetCombined);
+            var unreusedValueSets = BuildVariableValueSetsUnsafe(
+                unreusedTargets,
+                selectionSets[0],
+                requestVariables,
+                requiredData);
+
+            canExecutionContinue = CompleteUnmappedTargetsUnsafe(
+                unreusedTargets,
+                CollectMappedPathsUnsafe(unreusedTargets, unreusedValueSets, resultSelectionSet),
+                resultSelectionSet);
+            return unreusedValueSets;
+        }
+
+        var candidateCount = CollectCombinedCursorsUnsafe(candidates.Paths, ref _reuseProducerCursors);
+
+        if (requestVariables.Count == 0
+            && TryReuseAllEntitiesUnsafe(
+                _reuseTargetCursors.AsSpan(0, targetCount),
+                _reuseProducerCursors.AsSpan(0, candidateCount),
+                requiredData,
+                candidates,
+                out reusedCount))
+        {
+            return [];
+        }
+
+        var targets = CreateElementsUnsafe(
+            _reuseTargetCursors.AsSpan(0, targetCount),
+            ref _collectTargetCombined);
+        var producers = CreateElementsUnsafe(
+            _reuseProducerCursors.AsSpan(0, candidateCount),
+            ref _collectProducerCombined);
+
+        var variableValueSets = BuildVariableValueSetsUnsafe(
+            targets,
+            selectionSets[0],
+            requestVariables,
+            requiredData);
+
+        // The mapped paths are taken before the reuse compacts the value sets, and the targets
+        // are completed after it, so that the completion cannot null a producer of the reuse.
+        var mappedPaths = CollectMappedPathsUnsafe(targets, variableValueSets, resultSelectionSet);
+
+        if (!variableValueSets.IsEmpty)
+        {
+            var producerCount = FilterEntityReuseProducersUnsafe(producers, candidates);
+
+            if (producerCount > 0)
             {
-                return [];
-            }
-
-            // Entities are only reused while the result has no errors and the requirements
-            // read no context roots.
-            if (_errors is { Count: > 0 }
-                || _pocketedErrors is { Count: > 0 }
-                || HasContextRoots(requiredData))
-            {
-                return BuildVariableValueSetsUnsafe(
-                    CreateElementsUnsafe(_reuseTargetCursors.AsSpan(0, targetCount), ref _collectTargetCombined),
+                var producerValueSets = BuildVariableValueSetsUnsafe(
+                    producers[..producerCount],
                     selectionSets[0],
                     requestVariables,
                     requiredData);
+
+                variableValueSets = ReuseEntitiesUnsafe(
+                    variableValueSets,
+                    producerValueSets,
+                    candidates.ResponseNames,
+                    out reusedCount);
             }
-
-            var candidateCount = CollectCombinedCursorsUnsafe(candidates.Paths, ref _reuseProducerCursors);
-
-            if (requestVariables.Count == 0
-                && TryReuseAllEntitiesUnsafe(
-                    _reuseTargetCursors.AsSpan(0, targetCount),
-                    _reuseProducerCursors.AsSpan(0, candidateCount),
-                    requiredData,
-                    candidates,
-                    out reusedCount))
-            {
-                return [];
-            }
-
-            var targets = CreateElementsUnsafe(
-                _reuseTargetCursors.AsSpan(0, targetCount),
-                ref _collectTargetCombined);
-            var producers = CreateElementsUnsafe(
-                _reuseProducerCursors.AsSpan(0, candidateCount),
-                ref _collectProducerCombined);
-
-            var variableValueSets = BuildVariableValueSetsUnsafe(
-                targets,
-                selectionSets[0],
-                requestVariables,
-                requiredData);
-
-            if (variableValueSets.IsEmpty)
-            {
-                return variableValueSets;
-            }
-
-            var producerCount = FilterEntityReuseProducersUnsafe(producers, candidates);
-
-            if (producerCount == 0)
-            {
-                return variableValueSets;
-            }
-
-            var producerValueSets = BuildVariableValueSetsUnsafe(
-                producers[..producerCount],
-                selectionSets[0],
-                requestVariables,
-                requiredData);
-
-            return ReuseEntitiesUnsafe(variableValueSets, producerValueSets, candidates.ResponseNames, out reusedCount);
         }
+
+        canExecutionContinue = CompleteUnmappedTargetsUnsafe(targets, mappedPaths, resultSelectionSet);
+        return variableValueSets;
     }
 
     private int CollectCombinedElementsUnsafe(

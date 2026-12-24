@@ -21,6 +21,18 @@ public sealed class RequireTypeConditionTests : FusionTestBase
         }
         """;
 
+    private const string DeferredOwnerLabelQuery =
+        """
+        {
+          items {
+            id
+            ... @defer {
+              ownerLabel
+            }
+          }
+        }
+        """;
+
     [Fact]
     public async Task Require_Should_ReturnNullWithoutError_When_TypeConditionDoesNotMatchNullableField()
     {
@@ -171,6 +183,66 @@ public sealed class RequireTypeConditionTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Require_Should_NullVideoItemWithErrorAndKeepNullItemWithoutError_When_ListHoldsNullItem()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<NullItemCatalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<NonNullLabels.Query>()
+                    .AddType<NonNullLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_DeferNullItemWithError_When_TypeConditionDoesNotMatchNonNullField()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<CatalogWithoutItemLookup.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<NonNullLabels.Query>()
+                    .AddType<NonNullLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(DeferredOwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
     private Task<Gateway> CreateGatewayAsync(TestServer c, TestServer r)
         => CreateCompositeSchemaAsync(
             [
@@ -267,6 +339,28 @@ public sealed class RequireTypeConditionTests : FusionTestBase
             [Lookup]
             [Internal]
             public Catalog.Item? GetItemById(string id) => new(id);
+        }
+    }
+
+    // c lists i1 with the photo m1, i2 with the video m2 and a null item.
+    public static class NullItemCatalog
+    {
+        public sealed class Query
+        {
+            public List<Catalog.Item?>? GetItems() => [new("i1"), new("i2"), null];
+
+            [Lookup]
+            [Internal]
+            public Catalog.Item? GetItemById(string id) => new(id);
+        }
+    }
+
+    // c lists i1 with the photo m1 and i2 with the video m2, and has no lookup for Item.
+    public static class CatalogWithoutItemLookup
+    {
+        public sealed class Query
+        {
+            public List<Catalog.Item?>? GetItems() => [new("i1"), new("i2")];
         }
     }
 

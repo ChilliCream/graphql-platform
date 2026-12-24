@@ -52,9 +52,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         var schemaName = SchemaName;
         var operation = _operations[0];
 
-        var variables = CreateVariableValueSets(context, operation, out var reusedCount);
-
-        if (!context.CompleteUnfetchedTargets(operation, variables, reusedCount))
+        if (!TryCreateVariableValueSets(context, operation, out var variables, out var reusedCount))
         {
             return ExecutionStatus.Failed;
         }
@@ -157,7 +155,14 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
                 requestBuilder,
                 operationByIndex,
                 variablesByIndex,
-                out var hasReusedEntities);
+                out var hasReusedEntities,
+                out var isHalted);
+
+            // A halted execution sends none of the requests that were built before.
+            if (isHalted)
+            {
+                return ExecutionStatus.Failed;
+            }
 
             if (operationCount == 0)
             {
@@ -283,10 +288,12 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         ImmutableArray<SourceSchemaClientRequest>.Builder requestBuilder,
         OperationDefinition[] operationByIndex,
         ImmutableArray<VariableValues>[] variablesByIndex,
-        out bool hasReusedEntities)
+        out bool hasReusedEntities,
+        out bool isHalted)
     {
         var operationCount = 0;
         hasReusedEntities = false;
+        isHalted = false;
 
         foreach (var operation in _operations)
         {
@@ -300,21 +307,19 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
             {
                 context.TrackSkippedDefinition(this, operation);
 
-                // A halted execution cancels the requests that were built before.
-                if (!context.CompleteUnfetchedTargets(operation, [], reusedCount: 0))
+                if (!context.CompleteSkippedTargets(operation))
                 {
-                    break;
+                    isHalted = true;
+                    return operationCount;
                 }
 
                 continue;
             }
 
-            var variables = CreateVariableValueSets(context, operation, out var reusedCount);
-
-            // A halted execution cancels the requests that were built before.
-            if (!context.CompleteUnfetchedTargets(operation, variables, reusedCount))
+            if (!TryCreateVariableValueSets(context, operation, out var variables, out var reusedCount))
             {
-                break;
+                isHalted = true;
+                return operationCount;
             }
 
             if (reusedCount > 0)
@@ -444,39 +449,44 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         return false;
     }
 
-    private static ImmutableArray<VariableValues> CreateVariableValueSets(
+    private static bool TryCreateVariableValueSets(
         OperationPlanContext context,
         OperationDefinition operation,
+        out ImmutableArray<VariableValues> variables,
         out int reusedCount)
     {
-        reusedCount = 0;
-
-        if (context.GetEntityReuseCandidates(operation.Id) is not { } candidates)
+        if (operation.Requirements.Length == 0)
         {
-            return CreateVariableValueSets(context, operation);
+            reusedCount = 0;
+            variables = CreateVariableValueSets(context, operation);
+            return true;
         }
 
-        if (operation is SingleOperationDefinition single)
-        {
-            return context.CreateVariableValueSets(
-                [single.Target],
-                single.ForwardedVariables,
-                single.Requirements,
-                candidates,
-                out reusedCount);
-        }
+        var candidates = context.GetEntityReuseCandidates(operation.Id);
 
-        if (operation is BatchOperationDefinition batch)
+        return operation switch
         {
-            return context.CreateVariableValueSets(
-                batch.Targets,
-                batch.ForwardedVariables,
-                batch.Requirements,
-                candidates,
-                out reusedCount);
-        }
-
-        return CreateVariableValueSets(context, operation);
+            SingleOperationDefinition single
+                => context.TryCreateLookupVariableValueSets(
+                    [single.Target],
+                    single.ForwardedVariables,
+                    single.Requirements,
+                    candidates,
+                    single.ResultSelectionSet,
+                    out variables,
+                    out reusedCount),
+            BatchOperationDefinition batch
+                => context.TryCreateLookupVariableValueSets(
+                    batch.Targets,
+                    batch.ForwardedVariables,
+                    batch.Requirements,
+                    candidates,
+                    batch.ResultSelectionSet,
+                    out variables,
+                    out reusedCount),
+            _ => throw new InvalidOperationException(
+                $"Unknown operation definition type: '{operation.GetType().Name}'")
+        };
     }
 
     private static ImmutableArray<VariableValues> CreateVariableValueSets(

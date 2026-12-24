@@ -412,7 +412,7 @@ internal sealed class ValueCompletion
 
     /// <summary>
     /// Completes a target that its lookup does not fetch: every non-null field of
-    /// <paramref name="resultSelectionSet"/> without a value reports a non-null violation.
+    /// <paramref name="resultSelectionSet"/> without a value and without an error reports a non-null violation.
     /// </summary>
     /// <returns>
     /// <c>true</c>, if the execution can continue.
@@ -434,7 +434,8 @@ internal sealed class ValueCompletion
                 || fieldResult.IsExcluded
                 || fieldResult.ValueKind is not JsonValueKind.Undefined
                 || fieldResult.Selection is not { IsNonNull: true } selection
-                || !IsLookupField(resultSelectionSet, selection))
+                || !IsLookupField(resultSelectionSet, selection)
+                || _store.HasError(fieldResult.CompactPath.ToPath(fieldResult.Operation)))
             {
                 continue;
             }

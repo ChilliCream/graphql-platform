@@ -396,7 +396,7 @@ internal sealed class ExecutionState
                 && !ReferenceEquals(current, node)
                 && !_cts.IsCancellationRequested)
             {
-                _context.CompleteSkippedNodeTargets(current);
+                _context.CompleteSkippedTargets(current);
             }
 
             // When a batch node is skipped without executing, every operation

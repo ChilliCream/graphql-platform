@@ -129,11 +129,20 @@ public sealed class OperationExecutionNode : ExecutionNode
     {
         var diagnosticEvents = context.DiagnosticEvents;
         var reusedCount = 0;
-        var variables = context.GetEntityReuseCandidates(Id) is { } candidates
-            ? context.CreateVariableValueSets([_target], _forwardedVariables, _requirements, candidates, out reusedCount)
-            : context.CreateVariableValueSets(_target, _forwardedVariables, _requirements);
+        ImmutableArray<VariableValues> variables;
 
-        if (!context.CompleteUnfetchedTargets([_target], _requirements, variables, reusedCount, _resultSelectionSet))
+        if (_requirements.Length == 0)
+        {
+            variables = context.CreateVariableValueSets(_target, _forwardedVariables, _requirements);
+        }
+        else if (!context.TryCreateLookupVariableValueSets(
+            [_target],
+            _forwardedVariables,
+            _requirements,
+            context.GetEntityReuseCandidates(Id),
+            _resultSelectionSet,
+            out variables,
+            out reusedCount))
         {
             return ExecutionStatus.Failed;
         }
