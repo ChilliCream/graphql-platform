@@ -550,6 +550,105 @@ public sealed class ProvidesPlannerTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void PlanOperation_Should_ReadRequiredFieldWithParent_When_InterfaceHasProvidedField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.11"
+                import: ["@external", "@key", "@provides"])
+
+            type Query {
+              orders: [Order!]!
+            }
+
+            type Order {
+              media: Media @provides(fields: "dimensions { weight }")
+            }
+
+            interface Media {
+              sku: String!
+              dimensions: Dimensions
+            }
+
+            type Book implements Media @key(fields: "sku") {
+              sku: String!
+              dimensions: Dimensions @external
+            }
+
+            type Film implements Media @key(fields: "sku") {
+              sku: String!
+              dimensions: Dimensions @external
+            }
+
+            type Dimensions {
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            type Query {
+              bookBySku(sku: String!): Book @lookup @internal
+              filmBySku(sku: String!): Film @lookup @internal
+            }
+
+            interface Media {
+              shippingCost(weight: Int): Int
+            }
+
+            type Book implements Media @key(fields: "sku") {
+              sku: String!
+              shippingCost(weight: Int @require(field: "dimensions.weight")): Int
+            }
+
+            type Film implements Media @key(fields: "sku") {
+              sku: String!
+              shippingCost(weight: Int @require(field: "dimensions.weight")): Int
+            }
+            """,
+            """
+            # name: inventory
+            type Query {
+              bookBySku(sku: String!): Book @lookup @internal
+              filmBySku(sku: String!): Film @lookup @internal
+            }
+
+            type Book @key(fields: "sku") {
+              sku: String!
+              dimensions: Dimensions
+            }
+
+            type Film @key(fields: "sku") {
+              sku: String!
+              dimensions: Dimensions
+            }
+
+            type Dimensions {
+              weight: Int @shareable
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                media {
+                  shippingCost
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreatePartialProvidesSchema()
     {
         return ComposeSchema(

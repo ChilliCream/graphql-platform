@@ -69,18 +69,45 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
     /// <summary>
     /// Gets the fields that the <c>@provides</c> directives above a selection set of
     /// <paramref name="root"/> provide to it in the source schema, or <c>null</c> if there are none
-    /// or if the selection set occurs more than once with different provided fields.
+    /// or if the selection set occurs more than once with different provided fields. The
+    /// <paramref name="type"/> is the type of the selection set when there are provided fields.
     /// </summary>
     public SelectionSetNode? GetProvidedFields(
         string schemaName,
         SelectionSetNode root,
         ITypeDefinition rootType,
         uint selectionSetId,
-        ISelectionSetIndex index)
+        ISelectionSetIndex index,
+        out ITypeDefinition type)
     {
         SelectionSetNode? fields = null;
-        TryCollectProvidedFields(schemaName, root, rootType, provided: null, selectionSetId, index, ref fields);
+        type = rootType;
+        TryCollectProvidedFields(
+            schemaName,
+            root,
+            rootType,
+            provided: null,
+            selectionSetId,
+            index,
+            ref fields,
+            ref type);
         return fields;
+    }
+
+    /// <summary>
+    /// Gets the <paramref name="provided"/> fields that a selection set of <paramref name="type"/>
+    /// can select itself, or <c>null</c> if there are none. A field provided below a type condition
+    /// for a narrower type is not one of them.
+    /// </summary>
+    public SelectionSetNode? GetFieldsProvidedOnType(ITypeDefinition type, SelectionSetNode? provided)
+    {
+        if (provided is null || !type.IsAbstractType())
+        {
+            return provided;
+        }
+
+        var fields = GetProvidedSelectionSet(type, provided)!.Selections.OfType<FieldNode>().ToArray();
+        return fields.Length > 0 ? new SelectionSetNode(fields) : null;
     }
 
     // Returns false when the fields are settled as null and no other occurrence can change that.
@@ -91,7 +118,8 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
         SelectionSetNode? provided,
         uint selectionSetId,
         ISelectionSetIndex index,
-        ref SelectionSetNode? fields)
+        ref SelectionSetNode? fields,
+        ref ITypeDefinition fieldsType)
     {
         if (index.IsRegistered(selectionSet) && index.GetId(selectionSet) == selectionSetId)
         {
@@ -103,6 +131,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             }
 
             fields = provided;
+            fieldsType = type;
             return true;
         }
 
@@ -123,7 +152,8 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
                     childProvided,
                     selectionSetId,
                     index,
-                    ref fields))
+                    ref fields,
+                    ref fieldsType))
             {
                 return false;
             }

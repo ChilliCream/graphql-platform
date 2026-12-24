@@ -1,0 +1,440 @@
+title: Require_Should_ReadProvidedFieldOfEachType_When_InterfaceDoesNotHaveIt
+request:
+  document: |
+    {
+      orders {
+        media {
+          sku
+          shippingCost
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "media": {
+              "sku": "s1",
+              "shippingCost": 11
+            }
+          },
+          {
+            "media": {
+              "sku": "s2",
+              "shippingCost": 202
+            }
+          },
+          {
+            "media": {
+              "sku": "s3",
+              "shippingCost": 33
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Book implements Media @key(fields: "sku") {
+        sku: String!
+        weight: Int @external
+      }
+
+      type Film implements Media @key(fields: "sku") {
+        sku: String!
+        weight: Int @external
+      }
+
+      type Order {
+        media: Media!
+          @provides(fields: "... on Book { weight } ... on Film { weight }")
+      }
+
+      interface Media {
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_8662eb8a_1 {
+                  orders {
+                    media {
+                      __typename
+                      sku
+                    }
+                  }
+                }
+            - document: |
+                query Op_8662eb8a_4 {
+                  orders {
+                    media {
+                      __typename
+                      ... on Film {
+                        weight
+                      }
+                    }
+                  }
+                }
+            - document: |
+                query Op_8662eb8a_7 {
+                  orders {
+                    media {
+                      __typename
+                      ... on Book {
+                        weight
+                      }
+                    }
+                  }
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "media": {
+                        "__typename": "Book",
+                        "sku": "s1"
+                      }
+                    },
+                    {
+                      "media": {
+                        "__typename": "Film",
+                        "sku": "s2"
+                      }
+                    },
+                    {
+                      "media": {
+                        "__typename": "Book",
+                        "sku": "s3"
+                      }
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "media": {
+                        "__typename": "Book"
+                      }
+                    },
+                    {
+                      "media": {
+                        "__typename": "Film",
+                        "weight": 2
+                      }
+                    },
+                    {
+                      "media": {
+                        "__typename": "Book"
+                      }
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "media": {
+                        "__typename": "Book",
+                        "weight": 1
+                      }
+                    },
+                    {
+                      "media": {
+                        "__typename": "Film"
+                      }
+                    },
+                    {
+                      "media": {
+                        "__typename": "Book",
+                        "weight": 3
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        bookBySku(sku: String!): Book @lookup @internal
+        filmBySku(sku: String!): Film @lookup @internal
+      }
+
+      type Book implements Media @key(fields: "sku") {
+        shippingCost(weight: Int @require(field: "weight")): Int
+        sku: String!
+      }
+
+      type Film implements Media @key(fields: "sku") {
+        shippingCost(weight: Int @require(field: "weight")): Int
+        sku: String!
+      }
+
+      interface Media {
+        shippingCost(weight: Int): Int
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_8662eb8a_3($__fusion_2_weight: Int, $__fusion_3_sku: String!) {
+                  filmBySku(sku: $__fusion_3_sku) {
+                    shippingCost(weight: $__fusion_2_weight)
+                  }
+                }
+              variables: |
+                {
+                  "__fusion_2_weight": 2,
+                  "__fusion_3_sku": "s2"
+                }
+            - document: |
+                query Op_8662eb8a_6($__fusion_5_weight: Int, $__fusion_6_sku: String!) {
+                  bookBySku(sku: $__fusion_6_sku) {
+                    shippingCost(weight: $__fusion_5_weight)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_5_weight": 1,
+                    "__fusion_6_sku": "s1"
+                  },
+                  {
+                    "__fusion_5_weight": 3,
+                    "__fusion_6_sku": "s3"
+                  }
+                ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "filmBySku": {
+                    "shippingCost": 202
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "bookBySku": {
+                    "shippingCost": 11
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "bookBySku": {
+                    "shippingCost": 33
+                  }
+                }
+              }
+  - name: inventory
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        bookBySku(sku: String!): Book @lookup @internal
+        filmBySku(sku: String!): Film @lookup @internal
+      }
+
+      type Book @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Film @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+operationPlan:
+  id: 8e97cb37555f2f702ed43ad28a5ef2cdf2e14bc3779679923f0234173a153677
+  operation:
+    - document: |
+        {
+          orders {
+            media {
+              __typename @fusion__requirement
+              sku
+              sku @fusion__requirement
+              shippingCost
+              weight @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 1b5ca3cc5b9560b66f4c09ea45df3b1e
+      hash: 8662eb8aec955ac51dc1c82aead40c7c
+      shortHash: 8662eb8a
+  searchSpace: 3
+  expandedNodes: 12
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_8662eb8a_1
+        kind: Query
+        document: |
+          query Op_8662eb8a_1 {
+            orders {
+              media {
+                __typename
+                sku
+              }
+            }
+          }
+        hash: fb6c33498033c12b751b0a48daddc2f01a55be233aaa66ab1ee0fdb363b35993
+        shortHash: fb6c3349
+        xxHash: 16048251018903094735
+      resultSelectionSet: >-
+        { orders { media { __typename sku } } }
+      batchingGroupId: 8
+    - id: 4
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_8662eb8a_4
+        kind: Query
+        document: |
+          query Op_8662eb8a_4 {
+            orders {
+              media {
+                __typename
+                ... on Film {
+                  weight
+                }
+              }
+            }
+          }
+        hash: 25740574bd49d61c115959bb9a0854a6381b024c3719361d75e1852e3080967b
+        shortHash: "25740574"
+        xxHash: 3801965847487684748
+      resultSelectionSet: >-
+        { orders { media { __typename ... on Film { weight } } } }
+      batchingGroupId: 8
+    - id: 7
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_8662eb8a_7
+        kind: Query
+        document: |
+          query Op_8662eb8a_7 {
+            orders {
+              media {
+                __typename
+                ... on Book {
+                  weight
+                }
+              }
+            }
+          }
+        hash: 5b555bc324abf20532e9ff8efa2682c8e882dd5212003e0d3c3e1b5c7c90f05c
+        shortHash: 5b555bc3
+        xxHash: 12343034568986765524
+      resultSelectionSet: >-
+        { orders { media { __typename ... on Book { weight } } } }
+      batchingGroupId: 8
+    - id: 3
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_8662eb8a_3
+        kind: Query
+        document: |
+          query Op_8662eb8a_3($__fusion_2_weight: Int, $__fusion_3_sku: String!) {
+            filmBySku(sku: $__fusion_3_sku) {
+              shippingCost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: f5cecc8f5a65fca839c205e037d123e3891e6ce2f81fb2096e8a9fb5cd40f175
+        shortHash: f5cecc8f
+        xxHash: 4286782306866709093
+      lookupTypeName: Film
+      resultSelectionSet: >-
+        { shippingCost }
+      source: $.filmBySku
+      target: $.orders.media<Film>
+      batchingGroupId: 9
+      requirements:
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.media<Film>
+          selectionMap: >-
+            weight
+        - name: __fusion_3_sku
+          type: String!
+          path: $.orders.media<Film>
+          selectionMap: >-
+            sku
+      dependencies:
+        - id: 1
+        - id: 4
+    - id: 6
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_8662eb8a_6
+        kind: Query
+        document: |
+          query Op_8662eb8a_6($__fusion_5_weight: Int, $__fusion_6_sku: String!) {
+            bookBySku(sku: $__fusion_6_sku) {
+              shippingCost(weight: $__fusion_5_weight)
+            }
+          }
+        hash: 6e26bbca4b86b8c15cbabfac6a5d48a928b02b6f6c1e076994a4368f06b39c9d
+        shortHash: 6e26bbca
+        xxHash: 4820575344512292119
+      lookupTypeName: Book
+      resultSelectionSet: >-
+        { shippingCost }
+      source: $.bookBySku
+      target: $.orders.media<Book>
+      batchingGroupId: 9
+      requirements:
+        - name: __fusion_5_weight
+          type: Int
+          path: $.orders.media<Book>
+          selectionMap: >-
+            weight
+        - name: __fusion_6_sku
+          type: String!
+          path: $.orders.media<Book>
+          selectionMap: >-
+            sku
+      dependencies:
+        - id: 1
+        - id: 7

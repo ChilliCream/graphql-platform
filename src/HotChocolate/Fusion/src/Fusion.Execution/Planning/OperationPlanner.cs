@@ -3750,8 +3750,11 @@ public sealed partial class OperationPlanner
         PlanNode current,
         OperationPlanStep step,
         uint selectionSetId,
-        SelectionSetIndexBuilder index)
+        SelectionSetIndexBuilder index,
+        out ITypeDefinition type)
     {
+        type = step.Type;
+
         if (!HasProvides(step.SchemaName!)
             || (current.EventStreamDirective is not null
                 && step.Definition.Operation is OperationType.Subscription)
@@ -3763,7 +3766,7 @@ public sealed partial class OperationPlanner
             return null;
         }
 
-        return _partitioner.GetProvidedFields(step.SchemaName!, root, step.Type, selectionSetId, index);
+        return _partitioner.GetProvidedFields(step.SchemaName!, root, step.Type, selectionSetId, index, out type);
     }
 
     // Gets what the parent fields in the step provide to the target, or null if they provide nothing
@@ -3773,9 +3776,13 @@ public sealed partial class OperationPlanner
         OperationPlanStep step,
         RequirementTarget target,
         SelectionSetIndexBuilder index)
-        => GetProvidedFields(current, step, target.SelectionSetId, index) is { } fields
+    {
+        var provided = GetProvidedFields(current, step, target.SelectionSetId, index, out var type);
+
+        return _partitioner.GetFieldsProvidedOnType(type, provided) is { } fields
             ? CreateProvidesScope(fields, target.ProvidesReader, step, target.SelectionSetId, index)
             : null;
+    }
 
     // Gets what the parent fields in the step and the connectors provide to the target, or null if
     // they provide nothing or the target must not read it.
@@ -5195,7 +5202,7 @@ public sealed partial class OperationPlanner
             return null;
         }
 
-        var fields = GetProvidedFields(current, match.Step, match.SelectionSetId, index);
+        var fields = GetProvidedFields(current, match.Step, match.SelectionSetId, index, out _);
         var type = match.Type;
 
         foreach (var connector in match.Connectors)
@@ -5215,7 +5222,7 @@ public sealed partial class OperationPlanner
             type = childType;
         }
 
-        return fields;
+        return _partitioner.GetFieldsProvidedOnType(type, fields);
     }
 
     private static SelectionSetNode WrapSelectionsInConnectors(
