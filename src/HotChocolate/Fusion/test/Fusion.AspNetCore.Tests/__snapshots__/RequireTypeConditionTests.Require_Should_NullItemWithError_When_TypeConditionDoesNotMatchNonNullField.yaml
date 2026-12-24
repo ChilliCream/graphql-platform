@@ -16,12 +16,22 @@ response:
             "id": "i1",
             "ownerLabel": "Owner Ola"
           },
-          {
-            "id": "i2",
-            "ownerLabel": null
-          }
+          null
         ]
-      }
+      },
+      "errors": [
+        {
+          "message": "Cannot return null for non-nullable field.",
+          "path": [
+            "items",
+            1,
+            "ownerLabel"
+          ],
+          "extensions": {
+            "code": "HC0018"
+          }
+        }
+      ]
     }
 sourceSchemas:
   - name: b

@@ -10,18 +10,19 @@ request:
 response:
   body: |
     {
-      "data": {
-        "items": [
-          {
-            "id": "i1",
-            "ownerLabel": "Owner Ola"
-          },
-          {
-            "id": "i2",
-            "ownerLabel": null
+      "errors": [
+        {
+          "message": "Cannot return null for non-nullable field.",
+          "path": [
+            "items",
+            1,
+            "ownerLabel"
+          ],
+          "extensions": {
+            "code": "HC0018"
           }
-        ]
-      }
+        }
+      ]
     }
 sourceSchemas:
   - name: b
@@ -201,30 +202,6 @@ sourceSchemas:
       interface Media {
         owner: Owner
       }
-    interactions:
-      - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query Op_cd94dc03_2($__fusion_1_id: String!, $__fusion_2_name: String) {
-              itemById(id: $__fusion_1_id) {
-                ownerLabel(name: $__fusion_2_name)
-              }
-            }
-          variables: |
-            {
-              "__fusion_1_id": "i1",
-              "__fusion_2_name": "Ola"
-            }
-        response:
-          results:
-            - |
-              {
-                "data": {
-                  "itemById": {
-                    "ownerLabel": "Owner Ola"
-                  }
-                }
-              }
 operationPlan:
   id: 03cd08db01042ffaba10ff58968695b5b82d8cd299d6ba88684122dabbe854eb
   operation:

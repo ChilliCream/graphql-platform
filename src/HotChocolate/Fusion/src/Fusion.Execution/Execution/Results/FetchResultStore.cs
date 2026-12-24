@@ -666,6 +666,70 @@ AddErrors_Next:
         return true;
     }
 
+    /// <summary>
+    /// Completes the targets at <paramref name="selectionSets"/> that neither
+    /// <paramref name="variableValueSets"/> fetch nor entity reuse filled, so that their
+    /// non-null fields of <paramref name="resultSelectionSet"/> report a non-null violation.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution needs to be halted.
+    /// </returns>
+    public bool CompleteUnfetchedTargets(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ImmutableArray<VariableValues> variableValueSets,
+        int reusedCount,
+        ResultSelectionSet resultSelectionSet)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        lock (_lock)
+        {
+            var targetCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
+            var fetchedCount = reusedCount;
+
+            foreach (var variableValues in variableValueSets)
+            {
+                fetchedCount += 1 + variableValues.AdditionalPaths.Length;
+            }
+
+            if (fetchedCount >= targetCount)
+            {
+                return true;
+            }
+
+            var fetchedPaths = new HashSet<CompactPath>(fetchedCount);
+
+            foreach (var variableValues in variableValueSets)
+            {
+                fetchedPaths.Add(variableValues.Path);
+
+                foreach (var additionalPath in variableValues.AdditionalPaths.AsSpan())
+                {
+                    fetchedPaths.Add(additionalPath);
+                }
+            }
+
+            var resultData = _result.Data;
+
+            foreach (var target in _collectTargetCombined.AsSpan(0, targetCount))
+            {
+                if (target.ValueKind is not JsonValueKind.Object || fetchedPaths.Contains(target.CompactPath))
+                {
+                    continue;
+                }
+
+                if (!_valueCompletion.CompleteUnfetchedTarget(target, resultSelectionSet))
+                {
+                    resultData.Invalidate();
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
     internal void PocketError(Path path, IError error)
     {
         _pocketedErrors ??= [];

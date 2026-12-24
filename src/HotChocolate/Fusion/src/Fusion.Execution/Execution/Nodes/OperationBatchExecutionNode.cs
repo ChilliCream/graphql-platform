@@ -54,6 +54,11 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
 
         var variables = CreateVariableValueSets(context, operation, out var reusedCount);
 
+        if (!CompleteUnfetchedTargets(context, operation, variables, reusedCount))
+        {
+            return ExecutionStatus.Failed;
+        }
+
         if (variables.Length == 0
             && (operation.Requirements.Length > 0
                 || operation.ForwardedVariables.Length > 0))
@@ -299,6 +304,12 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
 
             var variables = CreateVariableValueSets(context, operation, out var reusedCount);
 
+            // A halted execution cancels the requests that were built before.
+            if (!CompleteUnfetchedTargets(context, operation, variables, reusedCount))
+            {
+                break;
+            }
+
             if (reusedCount > 0)
             {
                 hasReusedEntities = true;
@@ -460,6 +471,30 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
 
         return CreateVariableValueSets(context, operation);
     }
+
+    private static bool CompleteUnfetchedTargets(
+        OperationPlanContext context,
+        OperationDefinition operation,
+        ImmutableArray<VariableValues> variables,
+        int reusedCount)
+        => operation switch
+        {
+            SingleOperationDefinition single
+                => context.CompleteUnfetchedTargets(
+                    [single.Target],
+                    single.Requirements,
+                    variables,
+                    reusedCount,
+                    single.ResultSelectionSet),
+            BatchOperationDefinition batch
+                => context.CompleteUnfetchedTargets(
+                    batch.Targets,
+                    batch.Requirements,
+                    variables,
+                    reusedCount,
+                    batch.ResultSelectionSet),
+            _ => true
+        };
 
     private static ImmutableArray<VariableValues> CreateVariableValueSets(
         OperationPlanContext context,

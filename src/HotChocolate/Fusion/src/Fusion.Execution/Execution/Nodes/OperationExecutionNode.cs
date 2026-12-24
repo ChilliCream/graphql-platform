@@ -133,6 +133,11 @@ public sealed class OperationExecutionNode : ExecutionNode
             ? context.CreateVariableValueSets([_target], _forwardedVariables, _requirements, candidates, out reusedCount)
             : context.CreateVariableValueSets(_target, _forwardedVariables, _requirements);
 
+        if (!context.CompleteUnfetchedTargets([_target], _requirements, variables, reusedCount, _resultSelectionSet))
+        {
+            return ExecutionStatus.Failed;
+        }
+
         if (variables.Length == 0 && (_requirements.Length > 0 || _forwardedVariables.Length > 0))
         {
             // When every entity was taken from the result, the node completed its work.

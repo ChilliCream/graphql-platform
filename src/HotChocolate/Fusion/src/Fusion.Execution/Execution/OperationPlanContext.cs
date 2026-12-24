@@ -948,6 +948,43 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         }
     }
 
+    /// <summary>
+    /// Reports a non-null violation for every non-null field of <paramref name="resultSelectionSet"/>
+    /// on a lookup target at <paramref name="selectionSets"/> that <paramref name="variableValueSets"/>
+    /// do not fetch and entity reuse did not fill.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution was halted.
+    /// </returns>
+    internal bool CompleteUnfetchedTargets(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<OperationRequirement> requirements,
+        ImmutableArray<VariableValues> variableValueSets,
+        int reusedCount,
+        ResultSelectionSet resultSelectionSet)
+    {
+        // Imported requirements carry the variable sets of the enclosing scope, which this
+        // result's targets cannot be matched against.
+        if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
+        {
+            return true;
+        }
+
+        var canExecutionContinue = _resultStore.CompleteUnfetchedTargets(
+            selectionSets,
+            variableValueSets,
+            reusedCount,
+            resultSelectionSet);
+
+        if (!canExecutionContinue)
+        {
+            ExecutionState.CancelProcessing();
+        }
+
+        return canExecutionContinue;
+    }
+
     internal ImmutableArray<CompactPath> GetResultPaths(SelectionPath selectionSet)
         => _resultStore.GetResultPaths(selectionSet);
 

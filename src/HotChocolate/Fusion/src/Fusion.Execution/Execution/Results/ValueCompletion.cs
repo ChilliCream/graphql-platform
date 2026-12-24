@@ -410,6 +410,46 @@ internal sealed class ValueCompletion
         return true;
     }
 
+    /// <summary>
+    /// Completes a target that its lookup does not fetch: every non-null field of
+    /// <paramref name="resultSelectionSet"/> without a value reports a non-null violation.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution needs to be halted.
+    /// </returns>
+    public bool CompleteUnfetchedTarget(
+        CompositeResultElement target,
+        ResultSelectionSet resultSelectionSet)
+    {
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (target.IsNullOrInvalidated)
+            {
+                return true;
+            }
+
+            if (!target.TryGetProperty(responseName, out var fieldResult)
+                || fieldResult.IsInternal
+                || fieldResult.IsExcluded
+                || fieldResult.ValueKind is not JsonValueKind.Undefined
+                || fieldResult.Selection is not { IsNonNull: true } selection
+                || !IsLookupField(resultSelectionSet, selection))
+            {
+                continue;
+            }
+
+            if (!TryCompleteNullValue(JsonValueKind.Null, fieldResult, errorTrie: null, selection, null)
+                && _errorHandlingMode is ErrorHandlingMode.Propagate
+                && PropagateNullValues(fieldResult))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public void FinalizePocketedErrors(CompositeResultElement resultData)
     {
         if (!_store.HasPocketedErrors)
