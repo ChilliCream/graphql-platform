@@ -145,6 +145,176 @@ public sealed class ConnectorSelectionCompositionTests
         Assert.Equal("Query.userById", entry.Coordinate?.ToString());
     }
 
+    [Fact]
+    public void Compose_Should_KeepMapField_When_BracedSelectionProvidesData()
+    {
+        // arrange
+        var schema = CreateMapSchema(
+            "stats: Stats @map(selection: \"{ count: $(1) }\")",
+            "type Stats { count: Int }");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        result.Value.ToString().MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query @fusion__type(schema: CRM_QUERY_STATS_0) {
+              stats: Stats
+                @fusion__field(schema: CRM_QUERY_STATS_0)
+                @fusion__map(schema: CRM_QUERY_STATS_0, selection: "{ count: $(1) }")
+            }
+
+            type Stats @fusion__type(schema: CRM_QUERY_STATS_0) {
+              count: Int @fusion__field(schema: CRM_QUERY_STATS_0)
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_KeepMapField_When_ObjectLiteralProvidesData()
+    {
+        // arrange
+        var schema = CreateMapSchema(
+            "stats: Stats @map(selection: \"$({ count: 1 })\")",
+            "type Stats { count: Int }");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        result.Value.ToString().MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query @fusion__type(schema: CRM_QUERY_STATS_0) {
+              stats: Stats
+                @fusion__field(schema: CRM_QUERY_STATS_0)
+                @fusion__map(schema: CRM_QUERY_STATS_0, selection: "$({ count: 1 })")
+            }
+
+            type Stats @fusion__type(schema: CRM_QUERY_STATS_0) {
+              count: Int @fusion__field(schema: CRM_QUERY_STATS_0)
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("{ total: $(1) }")]
+    [InlineData("$({ total: 1 })")]
+    public void Compose_Should_ReportMissingKey_When_MapFieldWithDataHasConnectorsBelow(string selection)
+    {
+        // arrange
+        var schema = CreateMapSchema(
+            $"user: UserQueries @map(selection: \"{selection}\")",
+            """
+            type UserQueries {
+                total: Int
+                byId(id: ID!): User
+                    @http(route: "https://crm.example.com/users/{$args.id}", selection: "{ id }")
+            }
+
+            type User {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorParentKeyMissing, entry.Code);
+        Assert.Equal("UserQueries.byId", entry.Coordinate?.ToString());
+        Assert.Equal(
+            "The connector on 'UserQueries.byId' in schema 'crm' needs a key for 'UserQueries': "
+            + "require a field of 'UserQueries' or declare a @lookup for it.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Compose_Should_KeepMapField_When_DataProvidesKeyForConnectorsBelow()
+    {
+        // arrange
+        var schema = CreateMapSchema(
+            """
+            user: UserQueries @map(selection: "{ id: $(1) }")
+                userQueriesById(id: ID!): UserQueries
+                    @lookup
+                    @http(route: "https://crm.example.com/user-queries/{$args.id}", selection: "{ id }")
+            """,
+            """
+            type UserQueries {
+                id: ID!
+                byId(id: ID!): User
+                    @http(route: "https://crm.example.com/users/{$args.id}", selection: "{ id }")
+            }
+
+            type User {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        Assert.Equal(
+            ["user", "userQueriesById"],
+            result.Value.QueryType!.Fields.AsEnumerable().Select(f => f.Name).Order());
+    }
+
+    [Fact]
+    public void Compose_Should_ReportMissingKey_When_HttpFieldWithoutDataHasConnectorsBelow()
+    {
+        // arrange
+        var schema = CreateMapSchema(
+            "user: UserQueries @http(route: \"https://crm.example.com/me\", selection: \"{}\")",
+            """
+            type UserQueries {
+                byId(id: ID!): User
+                    @http(route: "https://crm.example.com/users/{$args.id}", selection: "{ id }")
+            }
+
+            type User {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorParentKeyMissing, entry.Code);
+        Assert.Equal("UserQueries.byId", entry.Coordinate?.ToString());
+    }
+
+    private static SourceSchemaText CreateMapSchema(string queryFields, string types)
+        => new(
+            "crm",
+            $$"""
+            type Query {
+                {{queryFields}}
+            }
+
+            {{types}}
+            """);
+
     private static SourceSchemaText CreateSchema(string selection, string sibling)
         => new(
             "crm",

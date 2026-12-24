@@ -122,7 +122,10 @@ internal static class ConnectorSchemaSplitter
         List<MutableSchemaDefinition> result)
     {
         var document = SchemaFormatter.FormatAsDocument(schema, s_formatterOptions);
-        var groupingFields = GetGroupingFields(schema);
+        var occurrences = GetConnectorOccurrences(schema)
+            .Select(o => (Occurrence: o, ProvidedFields: CollectProvidedFields(schema, o)))
+            .ToArray();
+        var groupingFields = GetGroupingFields(occurrences);
         var groupingTypes = GetGroupingTypes(schema, groupingFields);
         var invalidBatchFields = ValidateBatchLookups(schema, log, out var batchMaxSizes);
         var generatedSchemas = new List<MutableSchemaDefinition>();
@@ -130,7 +133,7 @@ internal static class ConnectorSchemaSplitter
         var plans = new List<(SplitPlan Plan, ProvidedSelectionSet Selections, string[] KeyFieldNames,
             ImmutableArray<ConnectorRequirement> Requirements)>();
 
-        foreach (var occurrence in GetConnectorOccurrences(schema))
+        foreach (var (occurrence, providedFields) in occurrences)
         {
             if (groupingFields.Contains(occurrence.Field)
                 || invalidBatchFields.Contains(occurrence.Field))
@@ -142,18 +145,7 @@ internal static class ConnectorSchemaSplitter
             var providedSelections = new ProvidedSelectionSet();
 
             plan.KeepField(occurrence.Type, occurrence.Field);
-
-            if (occurrence.Directive.Arguments.TryGetValue(ArgumentNames.Selection, out var selection)
-                && selection is StringValueNode { Value: { Length: > 0 } selectionText }
-                && TryParse(selectionText, out var selectionMap))
-            {
-                var providedFields = ProvidedFieldsSyntaxWalker.Instance.Collect(
-                    schema,
-                    selectionMap,
-                    occurrence.Field.Type.AsTypeDefinition());
-
-                AddProvidedFields(providedFields, plan, providedSelections);
-            }
+            AddProvidedFields(providedFields, plan, providedSelections);
 
             string[] keyFieldNames = [];
             ImmutableArray<ConnectorRequirement> requirements = [];
@@ -680,23 +672,39 @@ internal static class ConnectorSchemaSplitter
         => type is MutableObjectTypeDefinition objectType && schema.IsRootOperationType(objectType);
 
     /// <summary>
-    /// Gets the <c>@map</c> fields that group other fields: fields without arguments that
-    /// return a single object.
+    /// Gets the fields that the selection of a connector provides on the type its field
+    /// returns.
     /// </summary>
-    private static HashSet<MutableOutputFieldDefinition> GetGroupingFields(MutableSchemaDefinition schema)
+    private static ImmutableArray<ConnectorProvidedField> CollectProvidedFields(
+        MutableSchemaDefinition schema,
+        ConnectorOccurrence occurrence)
+        => occurrence.Directive.Arguments.TryGetValue(ArgumentNames.Selection, out var selection)
+            && selection is StringValueNode { Value: { Length: > 0 } selectionText }
+            && TryParse(selectionText, out var selectionMap)
+                ? ProvidedFieldsSyntaxWalker.Instance.Collect(
+                    schema,
+                    selectionMap,
+                    occurrence.Field.Type.AsTypeDefinition())
+                : [];
+
+    /// <summary>
+    /// Gets the <c>@map</c> fields that group other fields: fields without arguments that
+    /// return a single object and whose selection provides none of its fields.
+    /// </summary>
+    private static HashSet<MutableOutputFieldDefinition> GetGroupingFields(
+        (ConnectorOccurrence Occurrence, ImmutableArray<ConnectorProvidedField> ProvidedFields)[]
+            occurrences)
     {
         var groupingFields = new HashSet<MutableOutputFieldDefinition>();
 
-        foreach (var type in schema.Types.OfType<MutableObjectTypeDefinition>())
+        foreach (var (occurrence, providedFields) in occurrences)
         {
-            foreach (var field in type.Fields)
+            if (occurrence.Directive.Name == Map
+                && providedFields.IsEmpty
+                && occurrence.Field.Arguments.Count == 0
+                && occurrence.Field.Type.NullableType() is MutableObjectTypeDefinition)
             {
-                if (field.Directives.ContainsName(Map)
-                    && field.Arguments.Count == 0
-                    && field.Type.NullableType() is MutableObjectTypeDefinition)
-                {
-                    groupingFields.Add(field);
-                }
+                groupingFields.Add(occurrence.Field);
             }
         }
 
