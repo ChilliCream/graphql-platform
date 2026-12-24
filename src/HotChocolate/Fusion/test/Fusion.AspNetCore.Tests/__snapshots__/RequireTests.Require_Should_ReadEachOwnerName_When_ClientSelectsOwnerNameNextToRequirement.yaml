@@ -61,44 +61,22 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query Op_466e3ddc_8($__fusion_6_id: String!) {
-              ownerById(id: $__fusion_6_id) {
-                name
-              }
-            }
-          variables: |
-            {
-              "__fusion_6_id": "o2"
-            }
-        response:
-          results:
-            - |
-              {
-                "data": {
-                  "ownerById": {
-                    "name": "Ada"
-                  }
-                }
-              }
-      - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           kind: OperationBatch
           items:
             - document: |
-                query Op_466e3ddc_4($__fusion_4_id: String!) {
-                  ownerById(id: $__fusion_4_id) {
+                query Op_466e3ddc_3($__fusion_3_id: String!) {
+                  ownerById(id: $__fusion_3_id) {
                     name
                   }
                 }
               variables: |
                 {
-                  "__fusion_4_id": "o2"
+                  "__fusion_3_id": "o2"
                 }
             - document: |
-                query Op_466e3ddc_5($__fusion_5_id: String!) {
-                  photoById(id: $__fusion_5_id) {
+                query Op_466e3ddc_4($__fusion_4_id: String!) {
+                  photoById(id: $__fusion_4_id) {
                     owner {
                       name
                     }
@@ -106,7 +84,7 @@ sourceSchemas:
                 }
               variables: |
                 {
-                  "__fusion_5_id": "m1"
+                  "__fusion_4_id": "m1"
                 }
         response:
           contentType: application/jsonl; charset=utf-8
@@ -166,6 +144,59 @@ sourceSchemas:
       }
     interactions:
       - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_466e3ddc_1 {
+              items {
+                id
+                media {
+                  __typename
+                  ... on Photo {
+                    __typename
+                  }
+                  ... on Video {
+                    owner {
+                      __typename
+                    }
+                  }
+                  ... on Photo {
+                    id
+                  }
+                  ... on Video {
+                    owner {
+                      id
+                    }
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "media": {
+                        "__typename": "Photo",
+                        "id": "m1"
+                      }
+                    },
+                    {
+                      "id": "i2",
+                      "media": {
+                        "__typename": "Video",
+                        "owner": {
+                          "__typename": "Owner",
+                          "id": "o2"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+      - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
             query Op_466e3ddc_2($__fusion_1_name: String, $__fusion_2_id: String!) {
@@ -203,128 +234,8 @@ sourceSchemas:
                   }
                 }
               }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query Op_466e3ddc_3($__fusion_3_id: String!) {
-              itemById(id: $__fusion_3_id) {
-                media {
-                  __typename
-                  ... on Photo {
-                    id
-                  }
-                  ... on Video {
-                    owner {
-                      id
-                    }
-                  }
-                }
-              }
-            }
-          variables: |
-            [
-              {
-                "__fusion_3_id": "i1"
-              },
-              {
-                "__fusion_3_id": "i2"
-              }
-            ]
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "itemById": {
-                    "media": {
-                      "__typename": "Photo",
-                      "id": "m1"
-                    }
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "itemById": {
-                    "media": {
-                      "__typename": "Video",
-                      "owner": {
-                        "id": "o2"
-                      }
-                    }
-                  }
-                }
-              }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_466e3ddc_1 {
-                  items {
-                    id
-                    media {
-                      __typename
-                      ... on Photo {
-                        id
-                      }
-                      ... on Video {
-                        owner {
-                          id
-                        }
-                      }
-                    }
-                  }
-                }
-            - document: |
-                query Op_466e3ddc_6 {
-                  items {
-                    id
-                  }
-                }
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
-                      "id": "i1",
-                      "media": {
-                        "__typename": "Photo",
-                        "id": "m1"
-                      }
-                    },
-                    {
-                      "id": "i2",
-                      "media": {
-                        "__typename": "Video",
-                        "owner": {
-                          "id": "o2"
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
-                      "id": "i1"
-                    },
-                    {
-                      "id": "i2"
-                    }
-                  ]
-                }
-              }
 operationPlan:
-  id: f99f147faf6d02b18e51c442c022c6fa4492856665ff177167202eb9b2865d5e
+  id: 155e206ac07e7b6b286640a13d4001779f61179f7581382acd80bb5c92aee487
   operation:
     - document: |
         {
@@ -371,8 +282,44 @@ operationPlan:
       hash: 466e3ddca395ed197138bab9ecc0be71
       shortHash: 466e3ddc
   searchSpace: 2
-  expandedNodes: 13
+  expandedNodes: 8
   nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_466e3ddc_1
+        kind: Query
+        document: |
+          query Op_466e3ddc_1 {
+            items {
+              id
+              media {
+                __typename
+                ... on Photo {
+                  __typename
+                }
+                ... on Video {
+                  owner {
+                    __typename
+                  }
+                }
+                ... on Photo {
+                  id
+                }
+                ... on Video {
+                  owner {
+                    id
+                  }
+                }
+              }
+            }
+          }
+        hash: 5fb7ababfcc3e75c59f86a81340c9b1d56da300bec3bb90b45ae39ca9981c820
+        shortHash: 5fb7abab
+        xxHash: 12285415609041826165
+      resultSelectionSet: >-
+        { items }
     - id: 2
       type: Operation
       schema: c
@@ -405,172 +352,56 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 3
-        - id: 10
-        - id: 11
+        - id: 1
+        - id: 7
     - id: 3
-      type: Operation
-      schema: c
+      type: OperationBatch
+      schema: b
       operation:
         name: Op_466e3ddc_3
         kind: Query
         document: |
           query Op_466e3ddc_3($__fusion_3_id: String!) {
-            itemById(id: $__fusion_3_id) {
-              media {
-                __typename
-                ... on Photo {
-                  id
-                }
-                ... on Video {
-                  owner {
-                    id
-                  }
-                }
-              }
-            }
-          }
-        hash: 54a337872952cb271f29f3ddf7dd0b74b90a2e43c3dd02d8ec8df85100577e53
-        shortHash: 54a33787
-        xxHash: 7751917650087055749
-      lookupTypeName: Item
-      resultSelectionSet: >-
-        { media }
-      source: $.itemById
-      target: $.items
-      requirements:
-        - name: __fusion_3_id
-          type: String!
-          path: $.items
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 10
-    - id: 8
-      type: Operation
-      schema: b
-      operation:
-        name: Op_466e3ddc_8
-        kind: Query
-        document: |
-          query Op_466e3ddc_8($__fusion_6_id: String!) {
-            ownerById(id: $__fusion_6_id) {
+            ownerById(id: $__fusion_3_id) {
               name
             }
           }
-        hash: 5a5adc3fdaa47559a6fd04735ddd46eec3d308b2bcd92c760c9e3936eb88eecc
-        shortHash: 5a5adc3f
-        xxHash: 7540844973952126046
+        hash: 2d8abc4ec1ab853a2b18b62e6e7f64c96ec190355bafef7e1a9e8ee8adbda942
+        shortHash: 2d8abc4e
+        xxHash: 18100319817600157917
       lookupTypeName: Owner
       resultSelectionSet: >-
         { name }
       source: $.ownerById
-      target: $.items.media<Video>.owner
+      targets:
+        - $.items.media<Video>.owner
+        - $.items.media<Video>.owner
+      batchingGroupId: 7
       requirements:
-        - name: __fusion_6_id
+        - name: __fusion_3_id
           type: String!
           path: $.items.media<Video>.owner
           selectionMap: >-
             id
       dependencies:
-        - id: 10
-    - id: 1
-      type: Operation
-      schema: c
-      operation:
-        name: Op_466e3ddc_1
-        kind: Query
-        document: |
-          query Op_466e3ddc_1 {
-            items {
-              id
-              media {
-                __typename
-                ... on Photo {
-                  id
-                }
-                ... on Video {
-                  owner {
-                    id
-                  }
-                }
-              }
-            }
-          }
-        hash: 621b88740bb6734509cc653510a1887a5f473548f4132abb5d7a0667266cf477
-        shortHash: 621b8874
-        xxHash: 9073905249219919134
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 10
-    - id: 6
-      type: OperationBatch
-      schema: c
-      operation:
-        name: Op_466e3ddc_6
-        kind: Query
-        document: |
-          query Op_466e3ddc_6 {
-            items {
-              id
-            }
-          }
-        hash: 24935b309d36423c5909eec98017664aeed92ef5cb49ff345414e2cc484bde0d
-        shortHash: 24935b30
-        xxHash: 7633765246849328700
-      resultSelectionSet: >-
-        { items }
-      targets:
-        - $
-        - $
-      batchingGroupId: 10
+        - id: 1
     - id: 4
-      type: Operation
+      type: OperationBatch
       schema: b
       operation:
         name: Op_466e3ddc_4
         kind: Query
         document: |
           query Op_466e3ddc_4($__fusion_4_id: String!) {
-            ownerById(id: $__fusion_4_id) {
-              name
-            }
-          }
-        hash: 86f1b7c75431333d34202de961f3e99eefb563f5a32d22726a799e4f0f13726a
-        shortHash: 86f1b7c7
-        xxHash: 6884541059038771952
-      lookupTypeName: Owner
-      resultSelectionSet: >-
-        { name }
-      source: $.ownerById
-      target: $.items.media<Video>.owner
-      batchingGroupId: 11
-      requirements:
-        - name: __fusion_4_id
-          type: String!
-          path: $.items.media<Video>.owner
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 3
-        - id: 8
-    - id: 5
-      type: OperationBatch
-      schema: b
-      operation:
-        name: Op_466e3ddc_5
-        kind: Query
-        document: |
-          query Op_466e3ddc_5($__fusion_5_id: String!) {
-            photoById(id: $__fusion_5_id) {
+            photoById(id: $__fusion_4_id) {
               owner {
                 name
               }
             }
           }
-        hash: 27fefb14e479274ef7615cb8303c1bfdeff51cedd8de05c66b610b1299e14c7a
-        shortHash: 27fefb14
-        xxHash: 7731025946658352006
+        hash: 9b487c138fe4c1d4caf28eb390779e326e013bf8d20fffbbf8e706ab22be24e9
+        shortHash: 9b487c13
+        xxHash: 1973891316700173073
       lookupTypeName: Photo
       resultSelectionSet: >-
         { owner }
@@ -578,13 +409,12 @@ operationPlan:
       targets:
         - $.items.media<Photo>
         - $.items.media<Photo>
-      batchingGroupId: 11
+      batchingGroupId: 7
       requirements:
-        - name: __fusion_5_id
+        - name: __fusion_4_id
           type: String!
           path: $.items.media<Photo>
           selectionMap: >-
             id
       dependencies:
         - id: 1
-        - id: 3

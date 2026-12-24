@@ -112,6 +112,8 @@ public sealed partial class OperationPlanner
                     ref current,
                     excludedStep,
                     allowRequiringSchemaSteps: true,
+                    parentStep: null,
+                    parentStepConditions: [],
                     index,
                     ref backlog,
                     ref steps,

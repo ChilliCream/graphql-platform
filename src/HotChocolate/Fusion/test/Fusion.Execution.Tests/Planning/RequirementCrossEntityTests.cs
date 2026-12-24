@@ -478,8 +478,7 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
     public void Plan_Should_Read_Photo_Owner_From_Other_Schema_When_Requiring_Schema_Keeps_It_External()
     {
         // arrange
-        // c requires media.owner.name, serves Video.owner and declares Photo.owner external, so the
-        // owner of a photo has to come from b through photoById.
+        // c keeps Photo.owner external, so the owner of a photo comes from b through photoById.
         var schema = CreateInterfaceFieldServedForOneTypeSchema();
 
         // act
@@ -490,6 +489,98 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
               items {
                 id
                 ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Owner_In_Root_Fetch_When_Requirement_Path_Starts_In_Requiring_Schema()
+    {
+        // arrange
+        var schema = CreateOwnerLabelSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Send_Mutation_Field_Once_When_Requirement_Path_Starts_In_Requiring_Schema()
+    {
+        // arrange
+        var schema = CreateOwnerLabelSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createItem(id: "i1") {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Owner_In_Root_Fetch_When_Client_Selects_Owner_Next_To_Requirement()
+    {
+        // arrange
+        var schema = CreateOwnerLabelSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+                owner {
+                  id
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Owner_In_Root_Fetch_When_Two_Requiring_Fields_Have_Different_Paths()
+    {
+        // arrange
+        var schema = CreateOwnerLabelSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+                cityLabel
               }
             }
             """);
@@ -1797,6 +1888,64 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
             interface Media {
               id: ID!
               owner: Owner
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateOwnerLabelSchema()
+    {
+        return ComposeSchema(
+            """
+            # name: b
+            schema {
+              query: Query
+            }
+
+            type Query {
+              ownerById(id: ID! @is(field: "id")): Owner @lookup @internal
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+              name: String
+              address: Address
+            }
+
+            type Address @key(fields: "id") {
+              id: ID!
+            }
+            """,
+            """
+            # name: c
+            schema {
+              query: Query
+              mutation: Mutation
+            }
+
+            type Query {
+              items: [Item!]!
+              itemById(id: ID! @is(field: "id")): Item @lookup @internal
+              addressById(id: ID! @is(field: "id")): Address @lookup @internal
+            }
+
+            type Mutation {
+              createItem(id: ID!): Item!
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              owner: Owner
+              ownerLabel(name: String @require(field: "owner.name")): String!
+              cityLabel(city: String @require(field: "owner.address.city")): String!
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+            }
+
+            type Address @key(fields: "id") {
+              id: ID!
+              city: String!
             }
             """);
     }

@@ -1,0 +1,287 @@
+title: Require_Should_ReadOwnerName_When_RequiringFieldIsSelectedOnNodeField
+request:
+  document: |
+    {
+      node(id: "SXRlbTppMQ==") {
+        id
+        ... on Item {
+          ownerLabel
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "node": {
+          "id": "SXRlbTppMQ==",
+          "ownerLabel": "Owner Ola"
+        }
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        ownerById(id: String!): Owner @lookup @internal
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_f2bb645a_5($__fusion_3_id: String!) {
+              ownerById(id: $__fusion_3_id) {
+                name
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "o1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ola"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        "Fetches an object given its ID."
+        node("ID of the object." id: ID!): Node @lookup @shareable
+        "Lookup nodes by a list of IDs."
+        nodes("The list of node IDs." ids: [ID!]!): [Node]! @shareable
+        items: [Item!]!
+      }
+
+      type Item implements Node @key(fields: "id") {
+        owner: Owner
+        ownerLabel(name: String @require(field: "owner.name")): String!
+        id: ID!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+      }
+
+      "The node interface is implemented by entities that have a global unique identifier."
+      interface Node {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_f2bb645a_3 {
+              node(id: "SXRlbTppMQ==") {
+                __typename
+                ... on Item {
+                  __typename
+                  id
+                  owner {
+                    id
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Item",
+                    "id": "SXRlbTppMQ==",
+                    "owner": {
+                      "id": "o1"
+                    }
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_f2bb645a_4($__fusion_1_name: String, $__fusion_2_id: ID!) {
+              node(id: $__fusion_2_id) {
+                __typename
+                ... on Item {
+                  ownerLabel(name: $__fusion_1_name)
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_name": "Ola",
+              "__fusion_2_id": "SXRlbTppMQ=="
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Item",
+                    "ownerLabel": "Owner Ola"
+                  }
+                }
+              }
+operationPlan:
+  id: 4f48f063bb6966d990cd9a431f9f6fcc1bb511901f1b5f90a6cb0a3648f6f668
+  operation:
+    - document: |
+        {
+          node(id: "SXRlbTppMQ==") {
+            __typename @fusion__requirement
+            id
+            ... on Item {
+              ownerLabel
+              id @fusion__requirement
+              owner @fusion__requirement {
+                name @fusion__requirement
+                id @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: b0c4f870a8f5c62190ce77597f125c96
+      hash: f2bb645a3846e3ddae129c8ae98ca66e
+      shortHash: f2bb645a
+  searchSpace: 2
+  expandedNodes: 6
+  nodes:
+    - id: 1
+      type: Node
+      idValue: "\"SXRlbTppMQ==\""
+      responseName: node
+      branches:
+        Item: 3
+      fallback: 2
+    - id: 2
+      type: Operation
+      operation:
+        name: Op_f2bb645a_2
+        kind: Query
+        document: |
+          query Op_f2bb645a_2 {
+            node(id: "SXRlbTppMQ==") {
+              __typename
+              id
+            }
+          }
+        hash: bda34d824875223deb3c315e3419029da91b6b83b1141a9b0900dd48057e4e0c
+        shortHash: bda34d82
+        xxHash: 14655823418727461193
+      resultSelectionSet: >-
+        { node }
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: c
+      operation:
+        name: Op_f2bb645a_3
+        kind: Query
+        document: |
+          query Op_f2bb645a_3 {
+            node(id: "SXRlbTppMQ==") {
+              __typename
+              ... on Item {
+                __typename
+                id
+                owner {
+                  id
+                }
+              }
+            }
+          }
+        hash: a2fa144cfeade74e64b48d2bee1411b3c5e76bdd9dc255988c2ff66ddc616932
+        shortHash: a2fa144c
+        xxHash: 17033568472006360137
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { node { __typename ... on Item { __typename id owner { __typename id } } } }
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: c
+      operation:
+        name: Op_f2bb645a_4
+        kind: Query
+        document: |
+          query Op_f2bb645a_4($__fusion_1_name: String, $__fusion_2_id: ID!) {
+            node(id: $__fusion_2_id) {
+              __typename
+              ... on Item {
+                ownerLabel(name: $__fusion_1_name)
+              }
+            }
+          }
+        hash: 3087791e001d582812ed475efa9bc39e25e3cb10d4e34f08a8ec009e03ea0348
+        shortHash: 3087791e
+        xxHash: 12540322347604895695
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.node<Item>
+      target: $.node<Item>
+      requirements:
+        - name: __fusion_1_name
+          type: String
+          path: $.node<Item>
+          selectionMap: >-
+            owner.name
+        - name: __fusion_2_id
+          type: ID!
+          path: $.node<Item>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 3
+        - id: 5
+    - id: 5
+      type: Operation
+      schema: b
+      operation:
+        name: Op_f2bb645a_5
+        kind: Query
+        document: |
+          query Op_f2bb645a_5($__fusion_3_id: String!) {
+            ownerById(id: $__fusion_3_id) {
+              name
+            }
+          }
+        hash: ae4878d0721dcad030308b2aa8d5f349a8ac393abae0086a712deb0a8f1cbdb5
+        shortHash: ae4878d0
+        xxHash: 12407343529723705201
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      target: $.node<Item>.owner
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.node<Item>.owner
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 3

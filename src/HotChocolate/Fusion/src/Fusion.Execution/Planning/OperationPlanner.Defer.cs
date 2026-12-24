@@ -1385,6 +1385,7 @@ public sealed partial class OperationPlanner
                     [],
                     RequirementAliasRegistry.Empty,
                     aliasTypeConditions: false),
+                redirectMergedSelectionSets: false,
                 out var updatedParentStep,
                 out var unresolvable,
                 out var fieldsWithRequirements))

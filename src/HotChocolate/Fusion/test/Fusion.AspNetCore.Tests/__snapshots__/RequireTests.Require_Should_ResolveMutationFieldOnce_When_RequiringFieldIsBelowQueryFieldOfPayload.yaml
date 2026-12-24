@@ -1,0 +1,312 @@
+title: Require_Should_ResolveMutationFieldOnce_When_RequiringFieldIsBelowQueryFieldOfPayload
+request:
+  document: |
+    mutation {
+      createItemPayload(id: "i1") {
+        query {
+          items {
+            id
+            ownerLabel
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "createItemPayload": {
+          "query": {
+            "items": [
+              {
+                "id": "i1",
+                "ownerLabel": "Owner Ola"
+              },
+              {
+                "id": "i2",
+                "ownerLabel": "Owner Ada"
+              }
+            ]
+          }
+        }
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        ownerById(id: String!): Owner @lookup @internal
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_fc03144e_3($__fusion_3_id: String!) {
+              ownerById(id: $__fusion_3_id) {
+                name
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_id": "o1"
+              },
+              {
+                "__fusion_3_id": "o2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ola"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ada"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+        subscription: Subscription
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Mutation {
+        createItem(id: String!): Item!
+        createItemPayload(id: String!): Payload!
+      }
+
+      type Subscription {
+        onItem: Item!
+      }
+
+      type Item @key(fields: "id") {
+        owner: Owner
+        ownerLabel(name: String @require(field: "owner.name")): String!
+        id: String!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+      }
+
+      type Payload {
+        query: Query!
+        item: Item!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            mutation Op_fc03144e_1 {
+              createItemPayload(id: "i1") {
+                query {
+                  items {
+                    id
+                    owner {
+                      id
+                    }
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "createItemPayload": {
+                    "query": {
+                      "items": [
+                        {
+                          "id": "i1",
+                          "owner": {
+                            "id": "o1"
+                          }
+                        },
+                        {
+                          "id": "i2",
+                          "owner": {
+                            "id": "o2"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_fc03144e_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+              itemById(id: $__fusion_2_id) {
+                ownerLabel(name: $__fusion_1_name)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_name": "Ola",
+                "__fusion_2_id": "i1"
+              },
+              {
+                "__fusion_1_name": "Ada",
+                "__fusion_2_id": "i2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ola"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ada"
+                  }
+                }
+              }
+operationPlan:
+  id: 9580711ca976ade185305a5c096a37b31c63865eb80a452a644d784510a6fd68
+  operation:
+    - document: |
+        mutation {
+          createItemPayload(id: "i1") {
+            query {
+              items {
+                id
+                id @fusion__requirement
+                ownerLabel
+                owner @fusion__requirement {
+                  name @fusion__requirement
+                  id @fusion__requirement
+                }
+              }
+            }
+          }
+        }
+      kind: Mutation
+      id: 98a16f9a4eabec853ed2932cd258e82d
+      hash: fc03144ebbf9d84873510d2098fde005
+      shortHash: fc03144e
+  searchSpace: 2
+  expandedNodes: 5
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_fc03144e_1
+        kind: Mutation
+        document: |
+          mutation Op_fc03144e_1 {
+            createItemPayload(id: "i1") {
+              query {
+                items {
+                  id
+                  owner {
+                    id
+                  }
+                }
+              }
+            }
+          }
+        hash: 8e06543d541c5e0bb24af86271bfe49a8a2214f008a256129a4bf4fdbe884cc0
+        shortHash: 8e06543d
+        xxHash: 13470856335256510763
+      resultSelectionSet: >-
+        { createItemPayload { query { items } } }
+    - id: 2
+      type: Operation
+      schema: c
+      operation:
+        name: Op_fc03144e_2
+        kind: Query
+        document: |
+          query Op_fc03144e_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+            itemById(id: $__fusion_2_id) {
+              ownerLabel(name: $__fusion_1_name)
+            }
+          }
+        hash: d71dfa5375a68fcd68d62e68bdcc605573c73da93c1a6d241695d53a77b7d8c6
+        shortHash: d71dfa53
+        xxHash: 7278476805218075872
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.createItemPayload.query.items
+      requirements:
+        - name: __fusion_1_name
+          type: String
+          path: $.createItemPayload.query.items
+          selectionMap: >-
+            owner.name
+        - name: __fusion_2_id
+          type: String!
+          path: $.createItemPayload.query.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_fc03144e_3
+        kind: Query
+        document: |
+          query Op_fc03144e_3($__fusion_3_id: String!) {
+            ownerById(id: $__fusion_3_id) {
+              name
+            }
+          }
+        hash: 9e43d815185470f794d5b6e83e03fa5f3f9d0f1afade4e06b63916450c9282f8
+        shortHash: 9e43d815
+        xxHash: 2031558054377274804
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      target: $.createItemPayload.query.items.owner
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.createItemPayload.query.items.owner
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
