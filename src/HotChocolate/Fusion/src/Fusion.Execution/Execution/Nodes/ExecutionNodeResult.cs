@@ -12,4 +12,5 @@ internal readonly record struct ExecutionNodeResult(
     ImmutableArray<ExecutionNode> DependentsToExecute,
     ImmutableArray<IOperationPlanNode> SkippedDefinitions,
     ImmutableArray<VariableValues> VariableValueSets,
+    bool HadNothingToFetch,
     (Uri? Uri, string? ContentType) TransportDetails = default);

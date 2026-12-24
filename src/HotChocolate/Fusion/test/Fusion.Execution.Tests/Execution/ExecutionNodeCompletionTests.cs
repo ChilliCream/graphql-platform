@@ -150,6 +150,87 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
     }
 
     [Fact]
+    public async Task CompleteNode_Should_ScheduleDependent_When_NodeHadNothingToFetch()
+    {
+        // arrange
+        var (source, dependent) = CreateChain(TestOutcome.NothingToFetch);
+        await using var fixture = await ExecutionTestFixture.CreateAsync(false, source, dependent);
+        fixture.State.FillBacklog(fixture.Plan);
+        var sourceResult = await ExecuteNodeAsync(fixture, source, CancellationToken.None);
+
+        // act
+        fixture.State.CompleteNode(fixture.Plan, source, sourceResult);
+        var scheduled = fixture.State.EnqueueNextNodes(fixture.Context, CancellationToken.None);
+        fixture.State.CompleteNode(fixture.Plan, dependent, await WaitForCompletedResultAsync(fixture.State));
+
+        // assert
+        Assert.Equal((ExecutionStatus.Skipped, true), (sourceResult.Status, sourceResult.HadNothingToFetch));
+        Assert.False(fixture.State.IsNodeSkipped(source.Id));
+        Assert.True(scheduled);
+        Assert.Equal(1, dependent.ExecutionCount);
+        Assert.False(fixture.State.IsProcessing());
+    }
+
+    [Fact]
+    public async Task CompleteNode_Should_SkipDependent_When_NodeIsSkippedByCondition()
+    {
+        // arrange
+        var (source, dependent) = CreateChain(TestOutcome.Skipped);
+        await using var fixture = await ExecutionTestFixture.CreateAsync(false, source, dependent);
+        fixture.State.FillBacklog(fixture.Plan);
+        var sourceResult = await ExecuteNodeAsync(fixture, source, CancellationToken.None);
+
+        // act
+        fixture.State.CompleteNode(fixture.Plan, source, sourceResult);
+
+        // assert
+        Assert.Equal((ExecutionStatus.Skipped, false), (sourceResult.Status, sourceResult.HadNothingToFetch));
+        Assert.True(fixture.State.IsNodeSkipped(dependent.Id));
+        Assert.False(fixture.State.EnqueueNextNodes(fixture.Context, CancellationToken.None));
+        Assert.Equal(0, dependent.ExecutionCount);
+        Assert.False(fixture.State.IsProcessing());
+    }
+
+    [Theory]
+    [InlineData(TestOutcome.Failed, true)]
+    [InlineData(TestOutcome.Failed, false)]
+    [InlineData(TestOutcome.Skipped, true)]
+    [InlineData(TestOutcome.Skipped, false)]
+    public async Task CompleteNode_Should_SkipDependent_When_OtherDependencyDoesNotComplete(
+        TestOutcome otherOutcome,
+        bool nothingToFetchCompletesFirst)
+    {
+        // arrange
+        var nothingToFetch = new TestExecutionNode(0, TestOutcome.NothingToFetch);
+        var other = new TestExecutionNode(1, otherOutcome);
+        var dependent = new TestExecutionNode(2, TestOutcome.Success);
+        nothingToFetch.AddDependent(dependent);
+        other.AddDependent(dependent);
+        dependent.AddDependency(nothingToFetch);
+        dependent.AddDependency(other);
+        nothingToFetch.Seal();
+        other.Seal();
+        dependent.Seal();
+        await using var fixture = await ExecutionTestFixture.CreateAsync(false, nothingToFetch, other, dependent);
+        fixture.State.FillBacklog(fixture.Plan);
+        TestExecutionNode[] order = nothingToFetchCompletesFirst ? [nothingToFetch, other] : [other, nothingToFetch];
+
+        // act
+        foreach (var node in order)
+        {
+            var result = await ExecuteNodeAsync(fixture, node, CancellationToken.None);
+            fixture.State.CompleteNode(fixture.Plan, node, result);
+        }
+
+        // assert
+        Assert.True(fixture.State.IsNodeSkipped(dependent.Id));
+        Assert.False(fixture.State.IsNodeSkipped(nothingToFetch.Id));
+        Assert.False(fixture.State.EnqueueNextNodes(fixture.Context, CancellationToken.None));
+        Assert.Equal(0, dependent.ExecutionCount);
+        Assert.False(fixture.State.IsProcessing());
+    }
+
+    [Fact]
     public void ApplyPendingMergeFailure_Should_CopyStructWithFailureStatus_When_NodeHasPendingMergeFailure()
     {
         var state = new ExecutionState();
@@ -163,6 +244,7 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
             DependentsToExecute: [],
             SkippedDefinitions: [],
             VariableValueSets: [],
+            HadNothingToFetch: false,
             TransportDetails: (new Uri("https://example.com/graphql"), "application/json"));
 
         state.EnqueueForCompletion(result);
@@ -191,6 +273,17 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
         Assert.Null(result.Exception);
     }
 
+    private static (TestExecutionNode Source, TestExecutionNode Dependent) CreateChain(TestOutcome sourceOutcome)
+    {
+        var source = new TestExecutionNode(0, sourceOutcome);
+        var dependent = new TestExecutionNode(1, TestOutcome.Success);
+        source.AddDependent(dependent);
+        dependent.AddDependency(source);
+        source.Seal();
+        dependent.Seal();
+        return (source, dependent);
+    }
+
     private static async Task<ExecutionNodeResult> ExecuteNodeAsync(
         ExecutionTestFixture fixture,
         TestExecutionNode node,
@@ -212,10 +305,11 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
         return result;
     }
 
-    private enum TestOutcome
+    public enum TestOutcome
     {
         Success,
         Skipped,
+        NothingToFetch,
         Failed,
         Canceled
     }
@@ -280,6 +374,12 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
             if (SkippedDefinition is { } skippedDefinition)
             {
                 context.TrackSkippedDefinition(this, skippedDefinition);
+            }
+
+            if (Outcome is TestOutcome.NothingToFetch)
+            {
+                context.TrackNothingToFetch(this);
+                return ExecutionStatus.Skipped;
             }
 
             return Outcome switch
