@@ -317,6 +317,8 @@ internal sealed class ExecutionState
                 });
         }
 
+        var hasFailed = result.Status is ExecutionStatus.Failed;
+
         // When a batch node executes it may skip some of its individual operations
         // because their specific dependencies failed. We record those operation
         // definition identifiers here so that downstream nodes that depend on a
@@ -325,7 +327,9 @@ internal sealed class ExecutionState
         {
             foreach (var def in result.SkippedDefinitions)
             {
-                MarkNodeAsSkipped(def.Id, HasFailedDependency(def));
+                var hasFailedDependency = HasFailedDependency(def);
+                MarkNodeAsSkipped(def.Id, hasFailedDependency);
+                hasFailed |= hasFailedDependency;
             }
         }
 
@@ -386,12 +390,8 @@ internal sealed class ExecutionState
         }
         else if (result.Status is ExecutionStatus.Skipped or ExecutionStatus.Failed)
         {
-            // A batch whose operations were all skipped because a dependency failed passes the failure on.
-            SkipNode(
-                plan,
-                node,
-                completeDependents: true,
-                hasFailed: result.Status is ExecutionStatus.Failed || HasFailedDependency(node));
+            // A batch that skipped all its operations passes on that a dependency of one of them failed.
+            SkipNode(plan, node, completeDependents: true, hasFailed);
         }
     }
 
