@@ -1,0 +1,195 @@
+# Test steps
+
+Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. The tests use xUnit, and nothing in Foam depends on the test framework. For depth, see the guide on [replacing a step in a test](../testing.md).
+
+**In a test project of its own, add two global usings.** Such a project references the project of the steps and needs `global using Foam;`, and one `global using static Projects.Steps;` for each namespace whose steps the tests call. Without them the test class below does not compile: the build reports CS0246 for `StepReplacement`, then CS1955 at each factory call. The `Projects` project of this page has both.
+
+**Pass `TestContext.Current.CancellationToken` to `ExecuteAsync` in a test.** xunit.v3 reports the warning xUnit1051 at a call without a token, and a test project that treats warnings as errors then does not build.
+
+| To test | Do |
+|---|---|
+| A leaf | Run it alone with `new StepExecutor(services)` and give it real or fake services. A check such as `CanWrite` needs one test that passes and one that fails, because the build trusts its `[Post]`. |
+| A use case | Run the composition and **replace** the steps that touch the outside world, or the one step whose outcome the test is about. The composition under test does not change: its generated code runs, as in production. |
+| That a use case handles an error | Replace the step that can return it with a function that returns it |
+| That code builds without a FOAM diagnostic | The build of the project. The package `Foam.Testing.Compilation` is for tests that compile source text, see the end of this page. |
+
+## Replace a step
+
+Every step has a generated static `Replace` method. It takes a function that runs instead of the step, and returns a `StepReplacement`. Pass the replacements to a `StepRuntime`, the runtime to a `StepExecutor`, and run the use case as the application does.
+
+```csharp
+// CopyName.cs
+namespace Projects;
+
+[Step]
+public sealed partial record CopyName(int From, int To)
+{
+    private IStep<Project> Execute()
+        => from source in GetProjectById(From)
+           from target in GetProjectById(To)
+           where CanWrite(target)
+           from renamed in Rename(target, source.Name)
+           select renamed;
+}
+```
+
+```csharp
+// RenameProjectTests.cs
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Projects.Tests;
+
+public sealed class RenameProjectTests
+{
+    // The lookup returns a read-only project, the check passes and the write saves nothing, so these tests need no store.
+    private static readonly StepReplacement s_found =
+        GetProjectById.Replace((step, context) => new(new Project(step.Id, $"Project {step.Id}", IsWritable: false)));
+    private static readonly StepReplacement s_allowed = CanWrite.Replace((step, context) => new(default(Unit)));
+    private static readonly StepReplacement s_saved =
+        Rename.Replace((step, context) => new(step.Project with { Name = step.Name }));
+
+    [Fact]
+    public async Task RenameProject_Should_ReturnTheRenamedProject_When_EveryStepSucceeds()
+    {
+        var executor = new StepExecutor(new StepRuntime(s_found, s_allowed, s_saved));
+
+        var result = await executor.ExecuteAsync(RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Project(1, "Launch", false), result.Value);
+    }
+
+    [Fact]
+    public async Task RenameProject_Should_FailWithAccessDenied_When_TheCheckFails()
+    {
+        // One test changes one step. `denied` comes first, because the first match in the list runs.
+        var denied = CanWrite.Replace((step, context) => new(new AccessDenied(step.Project.Id)));
+        var executor = new StepExecutor(new StepRuntime(denied, s_found, s_allowed, s_saved));
+
+        var result = await executor.ExecuteAsync(RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
+
+        Assert.True(result is AccessDenied { Id: 1 });
+    }
+
+    [Fact]
+    public async Task CopyName_Should_FailWithProjectNotFound_When_TheTargetIsMissing()
+    {
+        // Only the second lookup that CopyName makes is replaced by this one. The first match in the list runs.
+        var missing = GetProjectById.Replace((step, context) => new(new ProjectNotFound(step.Id))).In<CopyName>(call: 2);
+        var executor = new StepExecutor(new StepRuntime(missing, s_found, s_saved));
+
+        var result = await executor.ExecuteAsync(CopyName(1, 2), TestContext.Current.CancellationToken);
+
+        Assert.True(result is ProjectNotFound { Id: 2 });
+    }
+
+    [Fact]
+    public async Task RenameProject_Should_Stop_When_TheCallerCancelsDuringTheCheck()
+    {
+        using var caller = new CancellationTokenSource();
+        var waiting = CanWrite.Replace(async (step, context) =>
+        {
+            caller.Cancel();
+            await Task.Delay(Timeout.Infinite, context.CancellationToken);
+            return new AccessDenied(step.Project.Id);
+        });
+        var executor = new StepExecutor(new StepRuntime(s_found, s_saved, waiting));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await executor.ExecuteAsync(RenameProject(1, "Launch"), caller.Token));
+    }
+
+    [Fact]
+    public async Task Replacement_Should_NotApply_When_TheStepIsPassedToTheExecutor()
+    {
+        var denied = CanWrite.Replace((step, context) => new(new AccessDenied(step.Project.Id)));
+        var executor = new StepExecutor(new StepRuntime(denied));
+
+        var result = await executor.ExecuteAsync(
+            CanWrite(new Project(1, "Draft", IsWritable: true)), TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsOk);
+    }
+
+    [Fact]
+    public async Task Replacement_Should_Throw_When_ItReturnsNoOutcome()
+    {
+        var executor = new StepExecutor(new StepRuntime(GetProjectById.Replace((step, context) => default)));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await executor.ExecuteAsync(RenameProject(1, "Launch"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task RenameProject_Should_UseTheReplacements_When_TheContainerHoldsTheRuntime()
+    {
+        // AddFoam keeps a StepRuntime that is already registered.
+        var services = new ServiceCollection();
+        services.AddSingleton(new StepRuntime(s_found, s_allowed, s_saved)).AddFoam();
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+
+        var executor = scope.ServiceProvider.GetRequiredService<IStepExecutor>();
+
+        var result = await executor.ExecuteAsync(RenameProject(7, "Launch"), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Launch", result.Value.Name);
+    }
+
+    [Fact]
+    public async Task GetProjectById_Should_FailWithProjectNotFound_When_TheStoreHasNoSuchProject()
+    {
+        // A leaf alone: no replacement, and the real store as its service.
+        await using var services = new ServiceCollection().AddSingleton<ProjectStore>().BuildServiceProvider();
+
+        var result = await new StepExecutor(services).ExecuteAsync(GetProjectById(3), TestContext.Current.CancellationToken);
+
+        Assert.True(result is ProjectNotFound { Id: 3 });
+    }
+}
+```
+
+**The function** receives the step with the inputs of this call, and the `StepContext`. It returns a `ValueTask` of the step's own result type. A value and each error that the step declares convert to that type, so `new(value)` and `new(error)` are complete outcomes, and an `async` function returns the value or the error itself. An error that the step does not declare does not compile, so a test cannot simulate a failure that the step never returns. `Unit` is `default(Unit)`.
+
+**The name.** `CanWrite.Replace` needs the step type. In a file that imports `Projects.Steps`, the short name `CanWrite` means the type only inside the namespace `Projects` or a namespace below it, such as `Projects.Tests` above. Everywhere else it means the factory method, and the build reports CS0119. Write the namespace in front there:
+
+```csharp
+// Wrong.cs
+namespace Billing.Tests;
+
+public static class Replacements
+{
+    public static StepReplacement Denied { get; } = Projects.CanWrite.Replace((step, context) => new(new Projects.AccessDenied(step.Project.Id)));
+
+    // Wrong: CS0119. Outside of Projects, CanWrite is the factory method. Write Projects.CanWrite.Replace(...).
+    public static StepReplacement Short { get; } = CanWrite.Replace((step, context) => new(new Projects.AccessDenied(step.Project.Id)));
+
+    // Wrong: CS1503. GetProjectById cannot fail with AccessDenied.
+    public static StepReplacement Undeclared { get; } = Projects.GetProjectById.Replace((step, context) => new(new Projects.AccessDenied(step.Id)));
+}
+```
+
+## Limit a replacement
+
+- **A replacement applies to every call of its step**, in every composition that the run reaches.
+- **`.In<TComposition>()`** limits it to the calls that this composition makes itself, not the calls of the compositions that it calls.
+- **`.In<TComposition>(call: n)`** selects one of those calls. The calls of one step are counted from 1 in the order in which the composition is written. A call in a loop has one number for all items, and calls in different branches have different numbers.
+- **The first match wins.** List the limited replacement before the general one, as `CopyName_Should_FailWithProjectNotFound_When_TheTargetIsMissing` does.
+
+## Know the rules
+
+- **The step that you pass to the executor runs itself.** Only the steps that it calls are replaced. To run a function instead of the whole use case, call the use case from the composition under test and replace it there: `RenameProject.Replace(...)` works like any other.
+- **A replaced step does not start.** Its services are not resolved, so a test needs only the services of the steps that still run. The arguments of the call are still computed.
+- **The type of the step decides.** A replacement also applies to a step that a wrapper such as `Retry` receives.
+- **An exception from the function** ends the run like an exception from the step. Returning `default` throws an `InvalidOperationException`.
+- **To wait in the function, make it `async`**, and pass `context.CancellationToken` to what it awaits. The composition waits for it even when every step is synchronous.
+- **The function can run concurrently**, in `ParallelForEach` or when tests share a runtime. A `StepRuntime` holds no state of a run, so tests can share one.
+- **A replacement that nothing calls reports nothing.** Assert something that only the replacement can produce.
+- **A runtime has replacements or [listeners](observing.md), not both.**
+- **A step has no `Replace`** when it is named `Replace` or declares a member with that name.
+
+## Use the other tools when you need them
+
+- **A retry or a deadline without real waiting.** `Retry` and `Timeout` read the clock from the scope, and jitter reads a `Random`. Provide your own around the step: `Provide(step, (TimeProvider)clock)` and `Provide(step, new Random(42))`. Foam ships no fake clock.
+- **The package `Foam.Testing`** rewrites the plan of a step. `RecordCalls` records the calls of a run, `SuspendStep` holds a call at a gate until the test releases it, `PlanParity.CompareAsync` compares a plan with and without its generated code, and `ReplaceStep` and `FailStep` replace a step in a rewritten plan. The helpers are experimental and will change, and a rewritten composition does not run its generated code. Prefer `Replace`, and read the README of the package before you use one.
+- **The package `Foam.Testing.Compilation`** compiles source text with the Foam compiler in a test: `FoamCompilation.Verify(source).ShouldHaveNoFoamDiagnostics()`, with the diagnostics in `result.Diagnostics`. Use it to test a code generator or a template that writes steps. For the steps of the project itself, the build already is that test.

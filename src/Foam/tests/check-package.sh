@@ -1,0 +1,446 @@
+#!/usr/bin/env bash
+# Run after restoring the solution. Test the nupkg without project references
+# or a previously cached copy of the same version.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+
+cd "$root"
+dotnet pack src/Foam -c Release --no-restore -o "$work/feed" -m:1
+dotnet pack src/Foam.Resilience -c Release --no-restore -o "$work/feed" -m:1
+dotnet pack src/Foam.Testing/Foam.Testing.csproj -c Release --no-restore -o "$work/feed" -m:1
+dotnet pack src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj -c Release --no-restore -o "$work/feed" -m:1
+cp global.json "$work/"
+export DOTNET_CLI_HOME="$work/home"
+cache="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
+export NUGET_PACKAGES="$work/packages"
+export DOTNET_NOLOGO=1
+cd "$work"
+dotnet new console --no-restore --framework net11.0 -o Consumer
+cd Consumer
+dotnet add package Foam --version 0.1.0 --source "$work/feed"
+features="$(dotnet msbuild -getProperty:Features)"
+if [[ "$features" == *runtime-async* ]]; then
+    echo 'Expected the Foam package consumer to build without runtime async.'
+    exit 1
+fi
+if grep -Eqi 'Foam[.]Resilience|Foam[.]Testing|Mocha[.]Mediator' obj/project.assets.json; then
+    echo 'Core pulled in an optional package.'
+    exit 1
+fi
+
+# Check the instructions available to someone with only the package.
+package="$NUGET_PACKAGES/foam/0.1.0"
+docs="$package/docs"
+for entry in diagnostics/FOAM401.md agents/{SKILL,composition,conditions,diagnostics,mocha,observing,recovery,resources,running,testing,wrappers}.md observing-steps.md testing.md llms.txt; do
+    if [[ ! -f "$docs/$entry" ]]; then
+        echo "Missing package entry: docs/$entry"
+        exit 1
+    fi
+done
+if [[ "$(dotnet msbuild -getProperty:FoamDocsPath)" != "$docs/" ]]; then
+    echo 'FoamDocsPath does not point to the installed documentation.'
+    exit 1
+fi
+
+guide="$package/README.md"
+awk '/^```csharp$/ { block++; next } /^```$/ { blockEnd = block; next }
+    block > blockEnd { print > ("part" block ".txt") }' "$guide"
+cp part1.txt Program.cs
+dotnet build --no-restore -m:1 -v:n > build.log 2>&1 || { cat build.log; exit 1; }
+if [[ "$(grep -Fc "Foam docs: $docs/" build.log)" != 1 ]]; then
+    cat build.log
+    echo 'Expected the installed documentation path once at normal verbosity.'
+    exit 1
+fi
+dotnet run --no-build > actual.txt
+printf 'Draft\nProject 2 is missing\n' > expected.txt
+diff -u expected.txt actual.txt
+sed '/^var executor = /r part3.txt' part1.txt > Program.cs
+cat part2.txt >> Program.cs
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+printf 'Draft\nDraft\nProject 2 is missing\n' > expected.txt
+diff -u expected.txt actual.txt
+
+cat > DeadlineProbe.cs <<'PROBE'
+using Foam;
+static class DeadlineProbe
+{
+    public static IStep<int> Wrap(IStep<int> next) => next.Timeout(TimeSpan.FromSeconds(1));
+}
+PROBE
+if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error CS1061' build.log; then
+    cat build.log
+    exit 1
+fi
+mv DeadlineProbe.cs "$work/"
+
+# Compile the runnable composition examples as printed in the installed guide.
+composition_block() {
+    awk -v heading="## $1" -v fence="\`\`\`$2" '
+        $0 == heading { section = 1; next }
+        section && /^## / { exit }
+        section && $0 == fence { block = 1; next }
+        block && /^```$/ { closed = 1; exit }
+        block { print }
+        END { if (!closed) exit 1 }
+    ' "$docs/composition.md"
+}
+for heading in 'Run a step for each item with ForEach' 'Overlap independent steps with WhenAll' \
+    'Overlap item steps with ParallelForEach' 'Collect every failure with Validate'; do
+    echo "Checking packaged composition example: $heading"
+    composition_block "$heading" csharp > Program.cs
+    composition_block "$heading" text > expected.txt
+    dotnet build --no-restore -m:4 -p:TreatWarningsAsErrors=true
+    dotnet run --no-build > actual.txt
+    diff -u expected.txt actual.txt
+    cat actual.txt
+done
+
+cp "$root"/examples/Projects/{*.cs,*/*.cs} .
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+cat > expected.txt <<'OUTPUT'
+Before: Draft
+Renamed to Launch
+Project 2 is read-only
+Project 3 is missing
+Launch
+Preview
+Plan: Then
+OUTPUT
+diff -u expected.txt actual.txt
+
+# The packaged suppressor defers the authored open switch to its exact plan copy.
+cat > Exhaustive.cs <<'EXHAUSTIVE'
+using Foam;
+using static Exhaustiveness.Steps;
+using static Foam.Flow;
+
+namespace Exhaustiveness;
+
+public sealed record Missing;
+public sealed record Denied;
+
+[Step]
+public sealed partial record Load(bool Exists)
+{
+    private Result<int> Execute() => Exists ? Error(new Denied()) : Error(new Missing());
+}
+
+[Step]
+public sealed partial record Recover(bool Exists)
+{
+    private IStep<int> Execute() => Load(Exists).OrElse(error => error switch
+    {
+        Missing => Ok(1),
+        Denied => Ok(2)
+    });
+}
+EXHAUSTIVE
+dotnet build --no-restore -m:4 -p:TreatWarningsAsErrors=true
+
+# Check that a per-file .editorconfig also silences a warning in its generated copy.
+bash "$root/tests/Foam.Analyzers.Tests/check-mapped-warnings.sh" "$work/feed"
+
+# The generator reports the catalog ID for a missing check.
+sed '/where CanWrite(project)/d' "$root/examples/Projects/Compositions/RenameProject.cs" > RenameProject.cs
+if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error FOAM401' build.log; then
+    cat build.log
+    exit 1
+fi
+
+# The separate diagnostic analyzer must see a step nested in a projection.
+cp "$root/examples/Projects/Compositions/RenameProject.cs" .
+cat > Broken.cs <<'BROKEN'
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record Broken(int Id)
+{
+    private IStep<GetProjectById> Execute()
+        => GetProjectById(Id).Map(project => GetProjectById(project.Id));
+}
+BROKEN
+if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error FOAM205' build.log; then
+    cat build.log
+    exit 1
+fi
+# Install only the optional package. Its transitive Foam dependency must
+# provide both the runtime and the compiler to a clean consumer.
+cd "$work"
+dotnet new console --no-restore --framework net11.0 -o Optional
+cd Optional
+dotnet add package Foam.Resilience --version 0.1.0 --source "$work/feed"
+guide="$NUGET_PACKAGES/foam.resilience/0.1.0/README.md"
+awk '/^```csharp$/ { code = 1; next } /^```$/ { code = 0 } code' "$guide" > Program.cs
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+printf 'Ready (2 calls)\n' > expected.txt
+diff -u expected.txt actual.txt
+
+# An unmatched retry filter leaves the original failure untouched.
+sed -i 's/On<Busy>/On<InvalidOperationException>/' Program.cs
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+printf 'Busy (1 call)\n' > expected.txt
+diff -u expected.txt actual.txt
+
+# The error switch rejects a case the source cannot produce.
+sed -i 's/\.Retry(On<InvalidOperationException>(RetrySchedule()));/.Retry(On<Busy>(RetrySchedule())).OrElse(error => error switch { InvalidOperationException => Ok("unexpected"), _ => error });/' Program.cs
+if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error CS8121' build.log; then
+    cat build.log
+    exit 1
+fi
+
+cp "$root"/examples/Transactions/{*.cs,*/*.cs} .
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+cat > expected.txt <<'OUTPUT'
+1: Existing (begin, find, commit, release)
+2: New (begin, begin, find, stage, commit, release)
+3: invalid name (begin, find, release)
+4: commit failed (begin, find, stage, commit, release)
+Project 4 persisted: False
+OUTPUT
+diff -u expected.txt actual.txt
+cd "$work"
+dotnet new console --no-restore --framework net11.0 -o Testing
+cd Testing
+dotnet add package Foam.Testing --version 0.1.0 --source "$work/feed"
+test -f "$NUGET_PACKAGES/foam.testing/0.1.0/README.md"
+cat > Program.cs <<'PROGRAM'
+using Foam;
+using Foam.Testing;
+using static Steps;
+
+// arrange
+var plan = Lookup.Plan;
+var recording = plan.RecordCalls(out var log);
+
+// act
+var result = await StepRuntime.Default.RunAsync(recording, new Lookup(42), default);
+var parity = await PlanParity.CompareAsync(plan, () => new(new Lookup(42), default));
+
+// assert
+parity.EnsureEquivalent();
+Console.WriteLine(result.Value);
+Console.WriteLine(string.Join(", ", log.Calls.Select(call => call.StepType.Name)));
+Console.WriteLine($"Compiled: {parity.HasCompiledRoot}");
+
+[Step]
+public sealed partial record ReadNumber(int Number)
+{
+    private Result<int> Execute() => Flow.Ok(Number);
+}
+
+[Step]
+public sealed partial record Lookup(int Number)
+{
+    private IStep<int> Execute() => ReadNumber(Number);
+}
+PROGRAM
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+printf '42\nReadNumber\nCompiled: True\n' > expected.txt
+diff -u expected.txt actual.txt
+
+cd "$work"
+dotnet new console --no-restore --framework net11.0 -o Compilation
+cd Compilation
+# Resolve Foam only from this run's feed, even if the cache has the same version.
+ln -s "$cache" "$work/restore-cache"
+cat > NuGet.Config <<'CONFIG'
+<configuration>
+  <packageSources>
+    <add key="feed" value="../feed" />
+    <add key="cache" value="../restore-cache" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="feed">
+      <package pattern="Foam" />
+      <package pattern="Foam.*" />
+    </packageSource>
+    <packageSource key="cache">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+CONFIG
+dotnet add package Foam.Testing.Compilation --version 0.1.0 --no-restore
+dotnet restore --configfile NuGet.Config -p:NuGetAudit=false -m:1
+guide="$NUGET_PACKAGES/foam.testing.compilation/0.1.0/README.md"
+awk '/^```csharp$/ { code = 1; next } /^```$/ { code = 0 } code' "$guide" > Program.cs
+dotnet build --no-restore -m:1
+dotnet run --no-build
+
+# Change the README step to a static Execute, which Foam rejects.
+sed -i 's/private Result<int> Execute() => Flow.Ok(Number);/private static Result<int> Execute() => Flow.Ok(0);/;
+    s/result.ShouldHaveNoFoamDiagnostics();/Console.WriteLine(string.Join(", ", result.Diagnostics.Select(diagnostic => diagnostic.Id)));/' Program.cs
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+printf 'FOAM102\n' > expected.txt
+diff -u expected.txt actual.txt
+
+# The feature and host also work in one project without Mocha.Analyzers.
+mkdir "$work/Mocha"
+cd "$work/Mocha"
+cp "$root"/Directory.Packages.props .
+cat > Mocha.csproj <<'PROJECT'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Foam" VersionOverride="0.1.0" />
+    <PackageReference Include="Mocha.Mediator" />
+  </ItemGroup>
+</Project>
+PROJECT
+dotnet restore --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1
+awk '/^```csharp$/ { first = 1; next }
+    /^```$/ { first = 0; file = ""; next }
+    first { first = 0; if ($0 ~ /^\/\/ (Projects|Program|RecordProjectRead)\.cs$/) file = $2; next }
+    file { print > file }' "$root/docs/mocha.md"
+mv RecordProjectRead.cs "$work/GuideCommand.cs"
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+echo 'Draft' > expected.txt
+diff -u expected.txt actual.txt
+
+cp "$work/GuideCommand.cs" RecordProjectRead.cs
+cat >> Program.cs <<'PROGRAM'
+await sender.SendAsync(new RecordProjectRead());
+var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+if (store.ReadCount != 1)
+{
+    throw new InvalidOperationException("The void command did not update the scoped store.");
+}
+PROGRAM
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+diff -u expected.txt actual.txt
+
+mv Projects.cs "$work/Guide.cs"
+mv RecordProjectRead.cs "$work/"
+cp "$root"/examples/Mocha/{Host,Features,Features/Projects}/*.cs .
+dotnet build --no-restore -m:1
+dotnet run --no-build > actual.txt
+echo 'Draft, Missing, Launch, InvalidName, Missing, Launch' > expected.txt
+diff -u expected.txt actual.txt
+sed -i 's/Mocha.Mediator.ICommand<RenameProject.Result>/Mocha.Mediator.ICommand<string>/' RenameProject.cs
+if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error FOAM601' build.log; then
+    cat build.log
+    exit 1
+fi
+
+# A host checks the steps of the projects it references, not those of packages. The host gets Foam only through
+# its project reference. Both libraries have the same step, which needs a service of its library.
+startup="$work/Startup"
+mkdir -p "$startup"/{Library,Packaged,Host}
+cd "$startup"
+for name in Library Packaged; do
+    cat > "$name/$name.csproj" <<'PROJECT'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Foam" Version="0.1.0" />
+  </ItemGroup>
+</Project>
+PROJECT
+    cat > "$name/Steps.cs" <<STEPS
+using Foam;
+
+namespace $name;
+
+public interface ICatalog;
+
+[Step]
+public sealed partial record CountProducts
+{
+    private int Execute(ICatalog catalog) => 1;
+}
+STEPS
+done
+cat > Host/Host.csproj <<'PROJECT'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Library/Library.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+    <PackageReference Include="Packaged" Version="1.0.0" />
+  </ItemGroup>
+</Project>
+PROJECT
+cat > Host/Program.cs <<'PROGRAM'
+using Foam;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+var builder = Host.CreateApplicationBuilder();
+builder.Logging.ClearProviders();
+var foam = builder.Services.AddFoam();
+if (args.Contains("validate"))
+{
+    foam.ValidateOnStart();
+}
+
+if (args.Contains("register"))
+{
+    builder.Services.AddSingleton<Library.ICatalog, Catalog>();
+}
+
+using var host = builder.Build();
+try
+{
+    await host.StartAsync();
+    Console.WriteLine($"Started next to {typeof(Packaged.CountProducts).FullName}");
+    await host.StopAsync();
+}
+catch (InvalidOperationException error)
+{
+    Console.WriteLine(error.Message);
+}
+
+sealed class Catalog : Library.ICatalog;
+PROGRAM
+dotnet restore Packaged --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1
+dotnet pack Packaged -c Release --no-restore -o "$startup/feed" -m:1
+cd Host
+dotnet restore --source "$work/feed" --source "$startup/feed" --source "$cache" -p:NuGetAudit=false -m:1
+dotnet build --no-restore -m:1
+dotnet run --no-build -- validate > actual.txt
+missing="[FOAM928] Services needed by the application's steps are not registered. "
+missing+="No service of type 'Library.ICatalog' is registered for 'Library.CountProducts' at "
+if ! grep -Fq "$missing" actual.txt || grep -Fq Packaged actual.txt; then
+    cat actual.txt
+    exit 1
+fi
+echo 'Started next to Packaged.CountProducts' > expected.txt
+dotnet run --no-build > actual.txt
+diff -u expected.txt actual.txt
+dotnet run --no-build -- validate register > actual.txt
+diff -u expected.txt actual.txt
+
+echo 'Verified Foam, Foam.Resilience, Foam.Testing and Foam.Testing.Compilation packages, Mocha dispatch, the startup check across references, examples and compiler diagnostics.'

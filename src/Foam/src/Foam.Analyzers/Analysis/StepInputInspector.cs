@@ -1,0 +1,183 @@
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Inspectors;
+using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Foam.Analyzers.Analysis;
+
+/// <summary>
+/// Reads positional inputs and the contracts on each factory parameter.
+/// </summary>
+internal static class StepInputInspector
+{
+    public static EquatableArray<StepInputInfo>? Inspect(InspectionContext context, RecordDeclarationSyntax record)
+    {
+        var type = context.Type;
+        var model = context.SemanticModel;
+        var symbols = context.Symbols;
+        var site = context.Site;
+        var diagnostics = context.Diagnostics;
+        var cancellationToken = context.CancellationToken;
+        if (record.ParameterList is null)
+        {
+            foreach (var part in type.DeclaringSyntaxReferences)
+            {
+                if (part.GetSyntax(cancellationToken) is RecordDeclarationSyntax { ParameterList: not null } other)
+                {
+                    record = other;
+                    model = model.Compilation.GetSemanticModel(record.SyntaxTree);
+                    break;
+                }
+            }
+        }
+        if (record.ParameterList is null)
+        {
+            return default(EquatableArray<StepInputInfo>);
+        }
+
+        var count = record.ParameterList.Parameters.Count;
+        var result = new List<StepInputInfo>(count);
+        var factoryNames = count > 1 ? new Dictionary<string, string>(StringComparer.Ordinal) : null;
+        foreach (var parameter in record.ParameterList.Parameters)
+        {
+            if (model.GetDeclaredSymbol(parameter, cancellationToken) is not IParameterSymbol symbol)
+            {
+                continue;
+            }
+
+            if (!type.GetMembers(symbol.Name)
+                    .OfType<IPropertySymbol>()
+                    .Any(property =>
+                        property.DeclaringSyntaxReferences.Any(reference =>
+                            reference.SyntaxTree == parameter.SyntaxTree && reference.Span == parameter.Span
+                        )
+                    ))
+            {
+                diagnostics.Add(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.NonPositionalStorage, site)
+                        .Step(type.TypeName())
+                        .Input(symbol.Name)
+                        .What($"'{type.Name}' does not use its positional inputs directly.")
+                        .Found($"'{symbol.Name}' bypasses the input list '{record.ParameterList}'.")
+                        .Guide(
+                            $"Use only the record's own positional inputs: '{RecordDeclaration(record)}'. Move custom construction logic into Execute.")
+                        .Avoid("Do not redeclare a positional property.")
+                        .Build());
+                return null;
+            }
+
+            if (symbol.RefKind != RefKind.None || symbol.IsParams)
+            {
+                var replacement = FoamMessage.SingleLine(parameter.WithModifiers(default).ToString());
+                diagnostics.Add(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.NonValueInput, parameter.GetLocation())
+                        .Step(type.TypeName())
+                        .Input(symbol.Name)
+                        .What($"Input '{symbol.Name}' of '{type.Name}' must be passed by value.")
+                        .Found($"Found '{parameter}'.")
+                        .FixWithMessage(replacement, $"Declare it as '{replacement}'.")
+                        .Build());
+            }
+            var factoryName = CSharpIdentifier.GetParameterName(symbol.Name);
+            if (factoryNames is not null
+                && factoryNames.TryGetValue(factoryName, out var otherInput))
+            {
+                diagnostics.Add(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.FactoryNameCollision, parameter.GetLocation())
+                        .Step(type.TypeName())
+                        .Input(symbol.Name)
+                        .What($"Inputs '{symbol.Name}' and '{otherInput}' of '{type.Name}' collide.")
+                        .Found($"Both generate '{factoryName}'.")
+                        .Guide(
+                            $"Rename '{symbol.Name}' to a name that generates a distinct factory parameter and update its uses.")
+                        .Build());
+            }
+            else
+            {
+                factoryNames?.Add(factoryName, symbol.Name);
+            }
+            var siteType = parameter.Type ?? (SyntaxNode)parameter;
+            if (context.WriteType(symbol.Type, siteType, signature: true) is not { } name)
+            {
+                return null;
+            }
+
+            var attributes = symbol.GetAttributes();
+            var input = CreateInput(
+                symbol,
+                model.Compilation,
+                symbols,
+                name,
+                context.ReadConditions(attributes, symbols.PreAttribute, parameter),
+                context.ReadConditions(attributes, symbols.PostAttribute, parameter));
+            if (context.HasUnnameableType)
+            {
+                return null;
+            }
+
+            if (input.IsChild && symbol.Type is INamedTypeSymbol step)
+            {
+                input = input with { ChildValue = context.WriteType(step.TypeArguments[0], siteType) };
+            }
+            result.Add(input);
+        }
+        return new EquatableArray<StepInputInfo>(result);
+    }
+
+    internal static string RecordDeclaration(RecordDeclarationSyntax record)
+        => FoamMessage.SingleLine(
+            (
+                record.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword)
+                    ? "readonly partial record struct "
+                    : "partial record ")
+                + record.Identifier.Text
+                + record.TypeParameterList
+                + record.ParameterList);
+
+    internal static StepInputInfo CreateInput(
+        IParameterSymbol symbol,
+        Compilation compilation,
+        KnownTypeSymbols symbols,
+        string? typeName = null,
+        EquatableArray<string>? requires = null,
+        EquatableArray<string>? ensures = null)
+    {
+        var child =
+            symbol.OriginalDefinition.Type.IsDefinition(symbols.Step) && symbol.Type is INamedTypeSymbol step
+                ? step.TypeArguments[0]
+                : null;
+        return new(
+            symbol.Name,
+            typeName ?? GeneratedTypeNames.For(compilation).Format(symbol.Type),
+            SymbolExtensions.DefaultFor(symbol, typeName),
+            child is null ? null : GeneratedTypeNames.For(compilation).Format(child),
+            requires ?? ReadConditions(symbol, symbols.PreAttribute, compilation))
+        {
+            Ensures = ensures ?? ReadConditions(symbol, symbols.PostAttribute, compilation),
+            IsScalar = symbol.Type.IsScalar(),
+            StaticType = FlowTypeInspector.Read(compilation, symbol.Type),
+            ChildResultType = FlowTypeInspector.Read(compilation, child)
+        };
+    }
+
+    internal static EquatableArray<string> ReadConditions(
+        ISymbol symbol,
+        System.Collections.Immutable.ImmutableArray<INamedTypeSymbol> definitions,
+        Compilation compilation)
+    {
+        List<string>? conditions = null;
+        foreach (var attribute in symbol.GetAttributes())
+        {
+            if (attribute.AttributeClass is { } type && type.IsDefinition(definitions))
+            {
+                (conditions ??= []).Add(GeneratedTypeNames.For(compilation).Format(type.TypeArguments[0]));
+            }
+        }
+        return conditions is null ? default : new(conditions);
+    }
+}

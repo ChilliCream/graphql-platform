@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <IsPackable>false</IsPackable>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Authors>Foam</Authors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <!-- dotnet format runs generators but its design-time build only resolves their paths. -->
+  <Target Name="BuildFoamAnalyzerForDesignTime"
+          BeforeTargets="ResolveProjectReferences"
+          Condition="'$(DesignTimeBuild)' == 'true' and '$(BuildProjectReferences)' != 'true' and '$(BuildingInsideVisualStudio)' != 'true'">
+    <ItemGroup>
+      <_FoamAnalyzerReference Include="@(ProjectReference->WithMetadataValue('OutputItemType', 'Analyzer')->WithMetadataValue('Filename', 'Foam.Analyzers'))" />
+    </ItemGroup>
+    <MSBuild Projects="@(_FoamAnalyzerReference)"
+             Targets="Build"
+             Properties="Configuration=$(Configuration);Platform=$(Platform)"
+             RemoveProperties="DesignTimeBuild;BuildingProject;BuildProjectReferences;SkipCompilerExecution;ProvideCommandLineArgs;TargetFramework;RuntimeIdentifier;SelfContained"
+             Condition="'@(_FoamAnalyzerReference)' != ''" />
+  </Target>
+</Project>

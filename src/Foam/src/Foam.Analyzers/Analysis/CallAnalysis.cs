@@ -1,0 +1,361 @@
+using Foam.Analyzers.Binding;
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
+
+namespace Foam.Analyzers.Analysis;
+
+/// <summary>
+/// Checks call bindings and applies the callee's contract around any child computation.
+/// </summary>
+internal sealed class CallAnalysis(
+    PlanAnalysisState analysis,
+    PlanAnalysis walker,
+    ConditionAnalysis conditions,
+    ResourceAnalysis resources)
+{
+    public FlowResult AnalyzeCall(CallOperationInfo operation, FlowState state, Region region)
+    {
+        var binding = analysis.Plan.GetBinding(operation);
+        var contract = binding.Contract;
+        var call = operation.Source ?? operation.Name ?? contract?.Name ?? "call";
+        if (contract is null)
+        {
+            return AnalyzeUnboundCall(operation, call, binding);
+        }
+        if (operation is { IsHiddenByMember: true, HiddenOperation: { } member })
+        {
+            return RejectHiddenByMember(
+                operation,
+                call,
+                member,
+                ConditionAnalysis.CannotTakeVariable(operation, contract, state) ? null : contract);
+        }
+        if (operation.HiddenOperation is { } hidden
+            && (
+                operation.IsRejectedByHidingStep
+                || operation.CanFallBackToFlow && ConditionAnalysis.CannotTakeVariable(operation, contract, state)))
+        {
+            analysis.Diagnostics.Add(conditions.ReportRejectedByHidingStep(operation, contract, hidden));
+            return UnknownCallResult();
+        }
+
+        analysis.HasUnreliableErrors |= contract.HasUnreliableErrors;
+        if (contract.IsPlanUnavailable)
+        {
+            return AnalyzeInvalidCall(operation, contract, state);
+        }
+
+        foreach (var error in contract.ErrorTypes)
+        {
+            if (error.AccessScopes.Count != 0 && !CanAccessError(analysis.Plan.Owner, error))
+            {
+                return analysis.Reject(
+                    TypeNameDiagnostic.Build(
+                        operation.Location.ToLocation(),
+                        analysis.Plan.Owner.Contract.DisplayName,
+                        TypeNameDiagnostic.Inaccessible,
+                        error.Name));
+            }
+        }
+
+        var scope = resources.CheckCall(operation, contract, state, region);
+        analysis.IncludeDiagnostics(scope.Diagnostics);
+        var constructedResult = ConditionAnalysis.FindConstructedTypes(operation, contract)?.Result;
+        var result = CreateCallResult(contract, constructedResult, operation.Location, binding.Imported);
+        if (contract.HasOpenErrorContract
+            || (contract.MessageErrorSource & (MessageErrorSource.UnknownCall | MessageErrorSource.ObjectArm)) != 0)
+        {
+            result.MessageErrorSource |= MessageErrorSource.UnknownCall;
+            if (analysis.Plan.Owner.Shape.Message is not null)
+            {
+                result.UnknownErrorCall = operation.Source ?? analysis.AuthoredText(operation.Location) ?? call;
+            }
+        }
+        if (!binding.Imported && analysis is RecursivePlanAnalysisState recursion)
+        {
+            result.CanSucceed = recursion.Context.CanSucceed(contract.Identity);
+        }
+        var arguments = conditions.CheckArguments(operation, contract, state);
+        analysis.IncludeDiagnostics(arguments.Diagnostics);
+        if (arguments.ChildArgument is null && contract.HasChild)
+        {
+            ReportOmittedChild(operation, contract, call);
+        }
+        analysis.IncludeDiagnostics(conditions.CheckOmittedInputs(operation, contract));
+
+        // All requirements apply at entry. A child that checks another
+        // argument cannot satisfy a precondition of its own wrapper.
+        if (arguments.ChildArgument is { } child)
+        {
+            AnalyzeChild(
+                child.Argument,
+                child.InputIndex,
+                contract,
+                constructedResult,
+                state,
+                region,
+                result,
+                binding.Imported);
+            result.Node = result.Node with { ChildInputIndex = child.InputIndex };
+        }
+        // A postcondition cannot satisfy another argument's precondition on the same call.
+        if (arguments.Ensures is { } ensures)
+        {
+            foreach (var (value, facts) in ensures)
+            {
+                state.Establish(value, facts);
+            }
+        }
+        state.Establish(result.Value, contract.Ensures);
+        return result;
+    }
+
+    internal static bool CanAccessError(DeclarationInfo owner, ErrorTypeInfo error)
+    {
+        var identity = owner.Contract.Identity;
+        var name = identity.DisplayName.Replace("@", "") + (identity.Arity == 0 ? "" : "`" + identity.Arity);
+        foreach (var scope in error.AccessScopes)
+        {
+            if (scope.DeclaringType != name
+                && (!scope.AllowsDerived || !owner.Body!.BaseTypes.Contains(scope.DeclaringType)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private FlowResult AnalyzeUnboundCall(CallOperationInfo operation, string call, StepBinding binding)
+    {
+        var step = analysis.Plan.Owner.Contract.DisplayName;
+        if (binding.Ambiguous)
+        {
+            var choices = binding.Candidates;
+            analysis.Diagnostics.Add(
+                FoamDiagnosticBuilder
+                    .Create(Errors.AmbiguousStep, operation.Location)
+                    .Step(step)
+                    .What($"'{call}' in '{step}' matches multiple steps.")
+                    .Found($"Candidates: {DiagnosticChoices.List(choices.Select(DiagnosticChoices.Identity))}.")
+                    .Guide(DiagnosticChoices.QualifyCall(operation, choices))
+                    .Avoid("Do not rely on import order.")
+                    .Build()
+                    .WithCandidates(choices.Select(DiagnosticChoices.Identity)));
+            return UnknownCallResult();
+        }
+        if (operation.BindingDiagnostic is { } diagnostic)
+        {
+            analysis.Diagnostics.Add(diagnostic);
+            return UnknownCallResult();
+        }
+        if (operation is { IsHiddenByMember: true, HiddenOperation: { } hidden })
+        {
+            return RejectHiddenByMember(operation, call, hidden, hiddenStep: null);
+        }
+        if (operation.FactoryReceiver is not null
+            || operation.Extension is not null
+            || operation.FactoryName is not null && analysis.Plan.Owner.Body!.Imports.Count != 0)
+        {
+            return analysis.UnsupportedExpression(
+                operation,
+                call,
+                operation.IsFactoryMethodGroup ? "method group" : "InvocationExpression");
+        }
+        if (operation.BoundStepHelper is { } helper)
+        {
+            analysis.Diagnostics.Add(
+                FoamDiagnosticBuilder
+                    .Create(Errors.StepReturningHelper, operation.Location)
+                    .Step(step)
+                    .What($"'{step}' composes the result of helper '{helper}'.")
+                    .Found($"'{call}' returns '{operation.HelperResultType}', not a declared plan call.")
+                    .Guide("Compose the helper's steps directly at this call site.")
+                    .Avoid("Do not replace the helper with another method that returns a step.")
+                    .PlanRejection("step-returning helper", step)
+                    .Build());
+            return FlowResult.Leaf(PlanOperationKind.Unknown);
+        }
+        var result = analysis.Reject(
+            FoamDiagnosticBuilder
+                .Create(Errors.UnknownStep, operation.Location)
+                .Step(step)
+                .What($"'{call}' in '{step}' does not name a known step.")
+                .Found($"No visible Foam factory matches '{operation.FactoryName ?? operation.Name ?? call}'.")
+                .Guide("Call the intended '[Step]' record through its namespace's 'Steps' factory.")
+                .Avoid("Do not substitute an arbitrary helper that returns 'IStep<T>'."));
+        result.HasUnknownCalleeErrors = true;
+        result.MessageErrorSource = MessageErrorSource.InvalidCallee;
+        return result;
+    }
+
+    private FlowResult RejectHiddenByMember(
+        CallOperationInfo operation,
+        string call,
+        string hidden,
+        StepContract? hiddenStep)
+    {
+        var step = analysis.Plan.Owner.Contract.DisplayName;
+        return analysis.Reject(
+            FoamDiagnosticBuilder
+                .Create(Errors.UnrecognizedPlanConstruct, operation.Location)
+                .Step(step)
+                .What($"'{step}' cannot compose '{call}'.")
+                .Found($"C# finds the member '{hidden}' of '{step}' before 'Flow.{hidden}'.")
+                .Guide(
+                    operation.CanStepBehindMemberTakeCall && hiddenStep is not null
+                        ? $"Write 'Flow.{hidden}(...)' for Foam's operation, or '{DiagnosticChoices.Factory(hiddenStep.Identity)}(...)' for the step '{hiddenStep.DisplayName}'."
+                        : $"Write 'Flow.{hidden}(...)'."));
+    }
+
+    private static FlowResult UnknownCallResult()
+    {
+        var result = FlowResult.Leaf(PlanOperationKind.Unknown);
+        result.HasUnknownCalleeErrors = true;
+        result.MessageErrorSource = MessageErrorSource.InvalidCallee;
+        return result;
+    }
+
+    private static FlowResult AnalyzeInvalidCall(CallOperationInfo operation, StepContract contract, FlowState state)
+    {
+        var value = new FlowValue(contract.Value) { HasUnknownFacts = true };
+        var unknown = FlowResult.Leaf(PlanOperationKind.Call, contract.DisplayName, value);
+        unknown.HasUnknownCalleeErrors = true;
+        unknown.MessageErrorSource = MessageErrorSource.InvalidCallee;
+        for (var i = 0; i < operation.Arguments.Count; i++)
+        {
+            var argument = operation.Arguments[i];
+            if (contract.FindInput(argument, i) is { IsChild: true }
+                && state.Lookup(argument.Variable) is { IsChild: true })
+            {
+                state.VisitUnknownChild();
+            }
+        }
+        return unknown;
+    }
+
+    private void ReportOmittedChild(CallOperationInfo operation, StepContract contract, string call)
+    {
+        var child = contract.Inputs.First(static input => input.IsChild);
+        analysis.Diagnostics.Add(
+            FoamDiagnosticBuilder
+                .Create(Errors.OmittedWrapperChild, operation.Location)
+                .Step(contract.DisplayName)
+                .Input(child.Name)
+                .What($"'{call}' omits child input '{child.Name}'.")
+                .Found($"'{contract.DisplayName}' has no explicit child argument here.")
+                .Guide($"Pass the child directly as argument '{child.Name}'.")
+                .Build());
+    }
+
+    private void AnalyzeChild(
+        CallArgumentInfo childArgument,
+        int inputIndex,
+        StepContract contract,
+        FlowTypeInfo? constructedResult,
+        FlowState state,
+        Region region,
+        FlowResult result,
+        bool imported)
+    {
+        var nested = new Region(region, default, contract.Supplies, contract.ScopeType);
+        FlowResult part;
+        if (childArgument.Computation is { } child)
+        {
+            part = walker.Analyze(child, state, nested);
+        }
+        else
+        {
+            var variable = new VariableOperationInfo(childArgument.Location, childArgument.Variable)
+            {
+                ExpressionOperands = childArgument.Operand is { } operand ? new(operand) : null
+            };
+            var value = state.Lookup(childArgument.Variable);
+            part = walker.RecordSite(variable, AnalyzeVariable(variable, value, state, nested));
+        }
+        // Local wrappers reject recovery of child errors. Imported wrappers may handle
+        // them, so only trust those that promise to return the child's value.
+        if (analysis is RecursivePlanAnalysisState recursion
+            && (!imported || contract.PreservesChildValue))
+        {
+            result.CanSucceed &= part.CanSucceed;
+            if (!imported
+                && !part.CanSucceed
+                && recursion.Context.GetSuccessOnlyErrors(contract) is { } errors)
+            {
+                result.Errors.ExceptWith(errors);
+                foreach (var error in errors)
+                {
+                    result.ErrorTypes?.Remove(error);
+                }
+            }
+        }
+        result.Include(part);
+        result.Node = FlowOperationInfo.Create(PlanOperationKind.Call, contract.DisplayName, new([part.Node]));
+        if (contract.PreservesChildValue)
+        {
+            result.Value = part.Value;
+        }
+        else if (constructedResult is null
+            && contract.UsesChildResultParameter(inputIndex)
+            && part.Value.Type is { } childType)
+        {
+            // A projection can preserve the child's type without preserving its value or facts.
+            result.Value = new(childType, valueType: part.Value.StaticType)
+            {
+                HasUnknownFacts = contract.HasUnknownResultFacts
+            };
+        }
+    }
+
+    public FlowResult AnalyzeVariable(VariableOperationInfo operation, FlowValue? value, FlowState state, Region region)
+    {
+        if (value is not { IsChild: true })
+        {
+            var step = analysis.Plan.Owner.Contract.DisplayName;
+            var expression = operation.Name is { Name.Length: > 0 } variable ? variable.Name : "missing expression";
+            return analysis.Reject(
+                FoamDiagnosticBuilder
+                    .Create(Errors.IndirectStepValue, operation.Location)
+                    .Step(step)
+                    .What($"'{step}' composes stored step value '{expression}'.")
+                    .Found($"'{expression}' is not a declared wrapper child.")
+                    .Guide("Replace the stored value with a direct step expression at this site."));
+        }
+
+        state.VisitChild();
+        resources.RecordChildSupplies(region);
+        var next = FlowResult.Leaf(PlanOperationKind.Variable, operation.Name?.Name, analysis.ChildResult);
+        next.HasOpenErrors = true;
+        next.HasOpenChildErrors = true;
+        next.CanSucceed = analysis is not RecursivePlanAnalysisState { ChildCannotSucceed: true };
+        return next;
+    }
+
+    private FlowResult CreateCallResult(
+        StepContract contract,
+        FlowTypeInfo? constructedResult,
+        LocationInfo site,
+        bool imported)
+    {
+        var result = FlowResult.Leaf(
+            PlanOperationKind.Call,
+            contract.DisplayName,
+            new FlowValue(
+                constructedResult?.DisplayName ?? contract.Value,
+                valueType: constructedResult ?? contract.ResultType)
+            {
+                HasUnknownFacts = contract.HasUnknownResultFacts,
+                HasDeclaredType = contract.Arity == 0
+            });
+        result.HasUnknownCalleeErrors = contract.HasUnknownCalleeErrors;
+        result.HasOpenErrorContract = contract.HasOpenErrorContract;
+        result.MessageErrorSource = contract.MessageErrorSource & MessageErrorSource.InvalidCallee;
+        result.Errors.UnionWith(contract.Errors);
+        foreach (var type in contract.ErrorTypes)
+        {
+            result.AddErrorType(imported ? type : type.AtExposure(analysis.Plan.Owner.Shape.Visibility, site));
+        }
+        return result;
+    }
+}

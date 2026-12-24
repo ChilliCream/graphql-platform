@@ -1,0 +1,199 @@
+# Branches, loops, groups and recursion
+
+Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the [composition guide](../composition.md).
+
+A composition is one expression, and that expression is all Foam sees. Each shape below keeps every step call in it, so the build still knows the errors and the checks of each path. A statement, a loop of your own or a helper that returns a step hides calls: the build rejects it, see [diagnostics](diagnostics.md).
+
+## Pick the shape
+
+| The use case | Shape | Steps run | Errors of the result |
+|---|---|---|---|
+| A step needs the value or the check of an earlier one | `from` clauses, or `Then` and `Do` | In order. The first error ends the plan. | Each step's errors |
+| The next step depends on a value | A conditional or a `switch` inside `Then` or `from` | The branch that matches | The errors of all branches |
+| A step that returns no value runs only sometimes | `step.When(condition)` | The step, or nothing | The step's errors |
+| The same step for each item, in order | `ForEach(items, item => ...)` | One item after the other. The first error ends the loop. | The item step's errors |
+| The same step for each item, and each waits for I/O | `ParallelForEach(items, item => ..., maxDegreeOfParallelism: n)` | Up to `n` at a time. An error cancels the others. | The item step's errors |
+| Two to four different steps that wait for I/O | `WhenAll(a, b)` | At the same time. An error cancels the others. | Each step's errors |
+| The caller should see every problem at once, such as the fields of a form | `Validate(a, b)`, two to eight steps | All of them, in order | One `ValidationFailed` that holds all errors |
+| The data is a tree | A composition that calls itself | Until a branch returns without the call | Found by Foam |
+
+## Branch on a value
+
+A branch is a C# conditional or `switch` whose arms are steps. Put it in the lambda of `Then`, or in a `from` clause.
+
+```csharp
+// Branches.cs
+namespace Projects;
+
+public sealed class Outbox
+{
+    public List<string> Messages { get; } = [];
+}
+
+[Step]
+public readonly partial record struct NotifyOwner(Project Project)
+{
+    private void Execute(Outbox outbox) => outbox.Messages.Add($"{Project.Name} was renamed");
+}
+
+[Step]
+public sealed partial record RenameIfNeeded(int Id, string Name, bool Notify)
+{
+    private IStep<Project> Execute()
+        => GetProjectById(Id)
+            .Then(IStep<Project> (project) => project.Name == Name
+                ? Ok(project)
+                : CanWrite(project)
+                    .Then(_ => Rename(project, Name))
+                    .Do(renamed => NotifyOwner(renamed).When(Notify)));
+}
+
+[Step]
+public sealed partial record RenameIfNeededQuery(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => from project in GetProjectById(Id)
+           from result in (IStep<Project>)(project.Name == Name
+               ? Ok(project)
+               : CanWrite(project).Then(_ => Rename(project, Name)))
+           select result;
+}
+```
+
+- **Name the result type when the arms have different types.** `Ok(project)` is a `Result<Project>` and `Rename(...)` is a `Rename`, so C# finds no common type. Write the lambda as `IStep<Project> (project) => ...`, or cast the branch in a query to `(IStep<Project>)(...)`.
+- **`Ok(value)` is the arm that does nothing**, and `Error(new X())` is the arm that fails.
+- **A check in one arm proves nothing for the code after the branch.** A write after the branch needs the check on every arm, or after the branch. See [conditions](conditions.md).
+- **`When(false)` skips the step and succeeds.** It exists for steps that return no value, such as a notification. Never use it on a check.
+
+## Run a step for each item, overlap steps, collect all errors
+
+```csharp
+// Groups.cs
+using System.Collections.Immutable;
+
+namespace Projects;
+
+public sealed record InvalidId(string Text);
+public sealed record InvalidName(string Text);
+
+[Step]
+public readonly partial record struct ParseId(string Text)
+{
+    private Result<int> Execute() => int.TryParse(Text, out var id) ? Ok(id) : Error(new InvalidId(Text));
+}
+
+[Step]
+public readonly partial record struct ParseName(string Text)
+{
+    private Result<string> Execute() => Text.Trim() is { Length: > 0 } name ? Ok(name) : Error(new InvalidName(Text));
+}
+
+[Step]
+public sealed partial record RenameFromForm(string Id, string Name)
+{
+    private IStep<Project> Execute()
+        => Validate(ParseId(Id), ParseName(Name)).Then((id, name) => RenameProject(id, name));
+}
+
+[Step]
+public sealed partial record GetProjects(int[] Ids)
+{
+    private IStep<ImmutableArray<Project>> Execute() => ForEach(Ids, id => GetProjectById(id));
+}
+
+[Step]
+public sealed partial record RenameAll(int[] Ids, string Name)
+{
+    private IStep<ImmutableArray<Project>> Execute()
+        => ParallelForEach(Ids, id => RenameProject(id, Name), maxDegreeOfParallelism: 4);
+}
+
+[Step]
+public sealed partial record HaveSameName(int First, int Second)
+{
+    private IStep<bool> Execute()
+        => WhenAll(GetProjectById(First), GetProjectById(Second)).Map((first, second) => first.Name == second.Name);
+}
+```
+
+- **`ForEach` and `ParallelForEach` return the values in the order of the items**, as an `ImmutableArray<T>`. When the body returns no value, the loop returns `IStep<Unit>`.
+- **Call `ForEach(items, ...)`, never `items.ForEach(...)` or `items.Select(...)`.** The list's own methods create steps and do not run them ([FOAM221](../diagnostics/FOAM221.md), [FOAM220](../diagnostics/FOAM220.md)).
+- **`ParallelForEach` adds no threads.** It overlaps the time that the items wait. A body in which nothing waits runs one item at a time ([FOAM226](../diagnostics/FOAM226.md)): use `ForEach` there. Without `maxDegreeOfParallelism` the limit is the processor count, which is 1 on one CPU, so set it for I/O.
+- **Items and branches that overlap share what they are given.** A `DbContext` from the service provider is one instance for all of them and is not safe for concurrent use, and the build cannot see it. Use `ForEach`, or [give each item its own](../resources.md#share-scoped-resources-safely). The build does see a shared `[Scoped]` resource ([FOAM512](../diagnostics/FOAM512.md)).
+- **`WhenAll` and `Validate` return a tuple.** Take it apart with one lambda parameter for each value: `.Map((first, second) => ...)` or `.Then((id, name) => ...)`.
+- **`Validate` is for steps that do not depend on each other.** After it, the errors of the steps inside are one `ValidationFailed`, and `failed.Errors` holds them as objects, in written order. A handler or a retry for one of those errors goes on the step inside.
+- **Prefer one leaf with one query** when a loop would make one database call for each item.
+
+## Call a composition from itself
+
+```csharp
+// Folders.cs
+namespace Projects;
+
+public sealed record Folder(string Name, Folder? Parent = null);
+
+[Step]
+public sealed partial record GetPath(Folder Folder)
+{
+    private IStep<string> Execute()
+        => ParseName(Folder.Name)
+            .Then(name => Folder.Parent is null ? Ok(name) : GetPath(Folder.Parent).Map(path => $"{path}/{name}"));
+}
+```
+
+- **Give the recursion a branch that returns without the call.** The build reports [FOAM203](../diagnostics/FOAM203.md) only when no path of the cycle can return or fail. `GetPath` without its `null` branch still builds, because `ParseName` can fail. So a clean build does not prove that a recursion ends: check the branch yourself.
+- **Declare nothing extra.** Foam finds the errors of the cycle, here `InvalidName`.
+- **Data with a cycle or a very deep tree ends in the exception [FOAM927](../diagnostics/FOAM927.md).** When the data can be read as a flat list, prefer a leaf that loops.
+
+## Know when a step is created
+
+A factory call creates a step, and creating runs nothing. What differs is when the arguments are read:
+
+- `source.Do(Save(name))` creates `Save` when the composition starts, with the `name` of that moment.
+- `source.Do(_ => Save(name))` creates `Save` after `source` succeeded. A query clause after the first does the same: `from saved in Save(name)` and `where Save(name)` create `Save` when the clause is reached.
+- An arm of a branch or of an error handler creates its step only when the arm is chosen.
+
+So keep I/O out of arguments and constructors, and put it in the `Execute` of a leaf.
+
+## Run it
+
+```csharp
+// Program.cs
+using System.Collections.Immutable;
+using Microsoft.Extensions.DependencyInjection;
+using Projects;
+
+var outbox = new Outbox();
+await using var services = new ServiceCollection().AddSingleton<ProjectStore>().AddSingleton(outbox).BuildServiceProvider();
+var executor = new StepExecutor(services);
+
+Console.WriteLine(await executor.ExecuteAsync(RenameFromForm("one", " ")) switch
+{
+    Project project => $"Renamed to {project.Name}",
+    ValidationFailed failed => string.Join(" and ", failed.Errors),
+    ProjectNotFound or AccessDenied => "Not renamed"
+});
+await executor.ExecuteAsync(RenameIfNeeded(1, "Draft", notify: true));
+await executor.ExecuteAsync(RenameIfNeeded(1, "Launch", notify: true));
+Console.WriteLine($"Messages: {string.Join(", ", outbox.Messages)}");
+
+var projects = await executor.ExecuteAsync(GetProjects([1, 2]));
+Console.WriteLine(string.Join(", ", projects.Value.Select(project => project.Name)));
+Console.WriteLine(await executor.ExecuteAsync(RenameAll([1, 2], "Plan")) switch
+{
+    ImmutableArray<Project> all => $"Renamed {all.Length}",
+    ProjectNotFound missing => $"Project {missing.Id} is missing",
+    AccessDenied denied => $"Project {denied.Id} is read-only"
+});
+Console.WriteLine($"Same name: {(await executor.ExecuteAsync(HaveSameName(1, 2))).Value}");
+Console.WriteLine((await executor.ExecuteAsync(GetPath(new Folder("specs", new Folder("docs"))))).Value);
+```
+
+```text
+InvalidId { Text = one } and InvalidName { Text =   }
+Messages: Launch was renamed
+Launch, Locked
+Project 2 is read-only
+Same name: False
+docs/specs
+```

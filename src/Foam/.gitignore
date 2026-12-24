@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/__snapshots__/__mismatch__/
+**/BenchmarkDotNet.Artifacts/
+**/.generated/
+artifacts/
+.vs/
+.idea/
+*.user
+*.suo

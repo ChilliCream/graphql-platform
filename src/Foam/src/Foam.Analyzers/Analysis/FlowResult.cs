@@ -1,0 +1,63 @@
+using Foam.Analyzers.Models;
+
+namespace Foam.Analyzers.Analysis;
+
+/// <summary>
+/// Effects that escape an expression and the binding passed to the next operation.
+/// </summary>
+internal sealed class FlowResult(FlowValue value, PlanOperationInfo node)
+{
+    public LocationInfo? SuccessEnd { get; set; }
+
+    public FlowValue Value { get; set; } = value;
+
+    public PlanOperationInfo Node { get; set; } = node;
+
+    public HashSet<string> Errors { get; } = new(StringComparer.Ordinal);
+
+    public Dictionary<string, ErrorTypeInfo>? ErrorTypes { get; private set; }
+
+    public bool HasOpenErrors { get; set; }
+
+    public bool HasOpenChildErrors { get; set; }
+
+    public bool HasOpenErrorContract { get; set; }
+
+    public bool HasUnknownCalleeErrors { get; set; }
+
+    public MessageErrorSource MessageErrorSource { get; set; }
+
+    public string? UnknownErrorCall { get; set; }
+
+    public bool CanSucceed { get; set; } = true;
+
+    public void AddErrorType(ErrorTypeInfo type)
+    {
+        var types = ErrorTypes ??= new(StringComparer.Ordinal);
+        types[type.Name] = types.TryGetValue(type.Name, out var previous) ? previous.Join(type) : type;
+    }
+
+    public void Include(FlowResult other)
+    {
+        Errors.UnionWith(other.Errors);
+        if (other.ErrorTypes is { } types)
+        {
+            foreach (var name in other.Errors)
+            {
+                if (types.TryGetValue(name, out var type))
+                {
+                    AddErrorType(type);
+                }
+            }
+        }
+        HasOpenErrors |= other.HasOpenErrors;
+        HasOpenChildErrors |= other.HasOpenChildErrors;
+        HasOpenErrorContract |= other.HasOpenErrorContract;
+        HasUnknownCalleeErrors |= other.HasUnknownCalleeErrors;
+        MessageErrorSource |= other.MessageErrorSource;
+        UnknownErrorCall ??= other.UnknownErrorCall;
+    }
+
+    public static FlowResult Leaf(PlanOperationKind kind, string? name = null, FlowValue? value = null)
+        => new(value ?? new FlowValue(null), FlowOperationInfo.Create(kind, name, default));
+}

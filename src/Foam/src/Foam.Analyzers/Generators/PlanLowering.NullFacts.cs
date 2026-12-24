@@ -1,0 +1,366 @@
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Foam.Analyzers.Generators;
+
+internal sealed partial class PlanLowering
+{
+    // The lowered conditionals and the slots their conditions read, by the start of the condition.
+    private readonly Dictionary<int, (ConditionalOperandsInfo Conditional, Slot[] Reads)> _conditions = [];
+    private string? _assumeMethod;
+    private string? _bindMethod;
+
+    private void AddConditionReads(ConditionalOperandsInfo conditional, IReadOnlyList<Slot> scope)
+        => _conditions[conditional.Condition.Span.Start] = (conditional, Reads(conditional.Condition.Span, scope));
+
+    // A branch is copied away from its condition and loses the flow state C# derived from it.
+    // State the condition again, in a call the compiler analyses but never emits, so that the
+    // copied text stays as authored. Rewriting it would change what CallerArgumentExpression reads.
+    private string? NullFacts(OperandInfo copy, IReadOnlyList<Slot> parameters)
+    {
+        if (!copy.ContainsIdentifiers || EnclosingBranches(copy.Span) is not { } branches)
+        {
+            return null;
+        }
+
+        var unreceived = FindUnreceivedVariables(copy.Span, branches, parameters);
+        // Without null checks, only a name that no member gives a meaning needs the statement.
+        if (!source.WarningsEnabled && unreceived.All(source.MemberNames.Contains))
+        {
+            return null;
+        }
+
+        var declared = copy
+            .Declarations.Where(static item => item.ConflictsWithParameter)
+            .Select(static item => item.Name);
+        return NullFacts(
+            branches,
+            copy.Span,
+            copy.Names.Concat(copy.OtherNames),
+            parameters,
+            declared,
+            FindSharedLocals(copy),
+            unreceived);
+    }
+
+    // The locals of the copy that are in scope where the statement stands. An authored block nests below the statement,
+    // and a lambda keeps its variables to itself.
+    private static IEnumerable<string> FindSharedLocals(OperandInfo copy)
+        => (copy.Flags & (OperandFlags.Block | OperandFlags.AnonymousFunction)) != 0
+            ? []
+            : copy.Declarations.Where(item => item.Scope.Contains(copy.Span)).Select(static item => item.Name);
+
+    // The condition variables that a copy only names, or reads where it never runs. No parameter gives it their
+    // value, so the restated condition has to declare them.
+    private HashSet<string> FindUnreceivedVariables(
+        TextSpan copy,
+        List<EnclosingBranch> branches,
+        IReadOnlyList<Slot> parameters)
+        => [
+            .. source
+                .References.Where(reference =>
+                    copy.Contains(reference.Identifier.Start)
+                    && !reference.NamesType
+                    && !parameters.Any(parameter => parameter.Declaration == reference.Declaration)
+                    && branches.Any(branch =>
+                        branch.Conditional.Variables.Any(variable => variable.Identifier.Start == reference.Declaration)
+                    )
+                )
+                .Select(static reference => reference.Name)
+        ];
+
+    // The inner condition may depend on the outer one, so the outer branch comes first.
+    private List<EnclosingBranch>? EnclosingBranches(TextSpan copy)
+    {
+        List<EnclosingBranch>? branches = null;
+        foreach (var (conditional, reads) in _conditions.Values)
+        {
+            if (conditional.WhenTrue.Contains(copy))
+            {
+                (branches ??= []).Add(new(conditional, conditional.WhenTrue, reads));
+            }
+            else if (conditional.WhenFalse.Contains(copy))
+            {
+                (branches ??= []).Add(new(conditional, conditional.WhenFalse, reads));
+            }
+        }
+        branches?.Sort(static (left, right) => right.Branch.Length.CompareTo(left.Branch.Length));
+        return branches;
+    }
+
+    private string? NullFacts(
+        IReadOnlyList<EnclosingBranch> branches,
+        TextSpan copy,
+        IEnumerable<string> copiedNames,
+        IReadOnlyList<Slot> parameters,
+        IEnumerable<string> declared,
+        IEnumerable<string> shared,
+        IEnumerable<string> unreceived)
+    {
+        var taken = new HashSet<string>(
+            parameters.Select(static parameter => parameter.Name.TrimStart('@')),
+            StringComparer.Ordinal);
+        // The names that mean a variable of the copy where the statement stands.
+        var hidden = new HashSet<string>(taken, StringComparer.Ordinal);
+        hidden.UnionWith(shared);
+        taken.UnionWith(declared);
+
+        var copied = new HashSet<string>(copiedNames, StringComparer.Ordinal);
+        // A condition narrows nothing in a copy that shares no variable or member name with it. An outer
+        // one can reach the copy through an inner one, so decide from the innermost branch outward.
+        var stated = new Stack<EnclosingBranch>();
+        foreach (var item in branches.Reverse())
+        {
+            var names = ReadNarrowedNames(item.Conditional).ToList();
+            if (names.Any(copied.Contains))
+            {
+                stated.Push(item);
+                copied.UnionWith(names);
+            }
+        }
+        var text = "";
+        var facts = new List<(string Locals, string Condition, bool Holds, string Binds)>();
+        // The local that stands for a variable, by the declaration of the variable.
+        var earlier = new Dictionary<int, string>();
+        // Names that a condition reads as they are, which a local of a later one would capture.
+        var bare = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var branch in stated)
+        {
+            if (NullFact(branch, copy, parameters, taken, hidden, bare, earlier) is { } fact)
+            {
+                text += fact.Locals;
+                facts.Add(fact);
+            }
+        }
+        var neverRuns = branches.Any(static item =>
+            item.Conditional.Constant is { } value && value != (item.Branch == item.Conditional.WhenTrue)
+        );
+        if (facts.Count == 0 && !neverRuns)
+        {
+            return null;
+        }
+
+        _assumeMethod ??= UniqueName("__FoamAssume");
+        if (facts.Count != 0)
+        {
+            text += StateFacts(facts);
+        }
+        if (neverRuns)
+        {
+            // C# checks neither assignments nor null values in the authored branch. It ignores the calls above when
+            // it checks assignments, and a false assumption ends the null checks of the copy.
+            var assigned = unreceived.Where(earlier.ContainsValue);
+            text += string.Concat(assigned.Select(static name => $"{CSharpIdentifier.Escape(name)} = default!;\n"));
+            text += $"{_assumeMethod}(false);\n";
+        }
+        return text;
+    }
+
+    private string StateFacts(List<(string Locals, string Condition, bool Holds, string Binds)> facts)
+    {
+        // One call states them all: a variable that a condition declares is only definitely assigned
+        // for a later condition within the same expression.
+        var argument =
+            facts.Count == 1 && facts[0] is { Holds: true, Binds: "" }
+                ? facts[0].Condition
+                : string.Join(
+                    " && ",
+                    facts.Select(static fact => $"{(fact.Holds ? "" : "!")}({fact.Condition}){fact.Binds}"));
+        return $"{_assumeMethod}({argument});\n";
+    }
+
+    private IEnumerable<string> ReadNarrowedNames(ConditionalOperandsInfo conditional)
+        => source
+            .ConditionNames.Where(item => item.Name is not null && conditional.Condition.Span.Contains(item.Start))
+            .Select(static item => item.Name!)
+            .Concat(conditional.Variables.Select(static variable => variable.Name));
+
+    // A variable keeps its authored name unless it is taken. The names of this fact are then taken too,
+    // and a later fact reads the same variable through them.
+    private (string Locals, string Condition, bool Holds, string Binds)? NullFact(
+        EnclosingBranch enclosing,
+        TextSpan copy,
+        IReadOnlyList<Slot> parameters,
+        HashSet<string> taken,
+        HashSet<string> hidden,
+        HashSet<string> bare,
+        Dictionary<int, string> earlier)
+    {
+        var (conditional, branch, reads) = enclosing;
+        var condition = conditional.Condition.Span;
+        // A query of the condition can declare the name of an outer variable again, so the name alone does not tell
+        // which variable is read.
+        var names = new Dictionary<int, string>();
+        var changes = new List<TextChange>();
+        var assignments = new List<string>();
+        foreach (
+            var declared in conditional.Variables.GroupBy(static variable => variable.Name, StringComparer.Ordinal))
+        {
+            var name = declared.Key;
+            var local = taken.Contains(name) || bare.Contains(name) ? UniqueName("__foam_" + name) : name;
+            foreach (var declaration in declared)
+            {
+                names[declaration.Identifier.Start] = local;
+                if (local == name)
+                {
+                    continue;
+                }
+                changes.Add(new(declaration.Identifier, local));
+
+                // The branch reads a pattern or out variable through a parameter, which a renamed one does not narrow.
+                if (declaration.IsPatternVariable
+                    && parameters.LastOrDefault(item => item.Declaration == declaration.Identifier.Start)
+                        is { } parameter)
+                {
+                    assignments.Add($"{parameter.Name} = {local}");
+                }
+            }
+        }
+
+        var locals = "";
+        var typeNames = new HashSet<string>(StringComparer.Ordinal);
+        var receivers = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var use in conditional.Uses)
+        {
+            var name = use.Name;
+            var slot = reads.LastOrDefault(read => read.Name.TrimStart('@') == name);
+            var parameter = parameters.LastOrDefault(item => item.Name.TrimStart('@') == name);
+            if ((use.Flags & ConditionUseFlags.TypeName) != 0)
+            {
+                typeNames.Add(name);
+                // Beside an authored variable of its name, the type keeps its meaning wherever that variable is read.
+                if (Qualifier(use) is null
+                    || slot is not null && (parameter is null || parameter == slot))
+                {
+                    continue;
+                }
+
+                if (!hidden.Contains(name))
+                {
+                    bare.Add(name);
+                    continue;
+                }
+                if (!Qualify(use))
+                {
+                    return null;
+                }
+                continue;
+            }
+
+            // Outside the scope of a variable, its name means a member, which keeps its name.
+            var declaration = source
+                .References.Where(reference => reference.Identifier == use.Span)
+                .Select(static reference => (int?)reference.Declaration)
+                .FirstOrDefault();
+            string? local = null;
+            if (declaration is null || !names.TryGetValue(declaration.Value, out local))
+            {
+                // The branch reads the same value under this name, or the name is no variable of the scope
+                // and nothing in the helper takes it.
+                if (parameter == slot && (slot is not null || !taken.Contains(name)))
+                {
+                    if (slot is null)
+                    {
+                        bare.Add(name);
+                    }
+                    continue;
+                }
+
+                if (declaration is { } variable && earlier.TryGetValue(variable, out var held))
+                {
+                    local = held;
+                }
+                else if (slot is null)
+                {
+                    // The helper binds the name to another value, which leaves only a qualified member. A variable of an
+                    // earlier condition does not: the name means the member, so that variable sits in a query.
+                    if (!earlier.ContainsValue(name) && !Qualify(use))
+                    {
+                        return null;
+                    }
+                    continue;
+                }
+                else
+                {
+                    local = names[slot.Declaration] =
+                        taken.Contains(name) || bare.Contains(name) ? UniqueName("__foam_" + name) : name;
+                    var value = slot.Type.EndsWith("?", StringComparison.Ordinal) ? "default" : "default!";
+                    locals += $"{slot.Type} {(local == name ? slot.Name : local)} = {value};\n";
+                }
+            }
+            if (local == name)
+            {
+                continue;
+            }
+
+            if ((use.Flags & ConditionUseFlags.Receiver) != 0)
+            {
+                // A variable named like its type also gives the static members, which a renamed one cannot.
+                if ((slot ?? parameter)?.Type.TrimEnd('?') is { } type
+                    && (
+                        type.EndsWith("." + name, StringComparison.Ordinal)
+                        || type.EndsWith("::" + name, StringComparison.Ordinal)))
+                {
+                    return null;
+                }
+                receivers.Add(name);
+            }
+            changes.Add(new(use.Span, KeepMemberName(use, local)));
+        }
+        if (receivers.Overlaps(typeNames))
+        {
+            return null;
+        }
+
+        var text = _text
+            .GetSubText(condition)
+            .WithChanges(
+                changes
+                    .OrderBy(static change => change.Span.Start)
+                    .Select(change => new TextChange(
+                        new(change.Span.Start - condition.Start, change.Span.Length),
+                        change.NewText!)))
+            .ToString();
+        var binds = "";
+        if (assignments.Count != 0)
+        {
+            _bindMethod ??= UniqueName("__FoamBind");
+            binds = string.Concat(assignments.Select(assignment => $" && {_bindMethod}({assignment})"));
+        }
+        taken.UnionWith(names.Values);
+        foreach (var item in names)
+        {
+            earlier[item.Key] = item.Value;
+        }
+        return (locals, text, branch == conditional.WhenTrue, binds);
+
+        bool Qualify(ConditionUseInfo use)
+        {
+            var qualifier = Qualifier(use);
+            // A variable named like the start of the qualifier would capture it, and `::` in an
+            // interpolation reads as a format specifier.
+            if (qualifier?.Split('.')[0] is not { Length: > 0 } start
+                || start.Contains("::") && (use.Flags & ConditionUseFlags.Interpolated) != 0
+                || taken.Contains(start)
+                || reads.Any(read => read.Name.TrimStart('@') == start))
+            {
+                return false;
+            }
+            changes.Add(new(use.Span, KeepMemberName(use, qualifier + _text.ToString(use.Span))));
+            return true;
+        }
+    }
+
+    private string? Qualifier(ConditionUseInfo use)
+        => source
+            .ConditionNames.FirstOrDefault(item => item.Start == use.Span.Start && item.Qualifier is not null)
+            .Qualifier;
+
+    // An anonymous object member or a tuple element takes its name from a bare variable.
+    private string KeepMemberName(ConditionUseInfo use, string local)
+        => (use.Flags & ConditionUseFlags.AnonymousMember) != 0 ? $"{_text.ToString(use.Span)} = {local}"
+        : (use.Flags & ConditionUseFlags.TupleElement) != 0 ? $"{_text.ToString(use.Span)}: {local}" : local;
+
+    private readonly record struct EnclosingBranch(ConditionalOperandsInfo Conditional, TextSpan Branch, Slot[] Reads);
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Workloads/*.cs" Link="Workloads/%(Filename)%(Extension)" />
+    <Compile Include="../Foam.Analyzers.Tests/FoamAnalyzerSet.cs" Link="FoamAnalyzerSet.cs" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+</Project>

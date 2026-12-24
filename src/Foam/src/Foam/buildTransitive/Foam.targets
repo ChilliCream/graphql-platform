@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="Foam.ProjectReferences.targets" />
+  <PropertyGroup>
+    <FoamDocsPath>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'docs'))</FoamDocsPath>
+  </PropertyGroup>
+  <Target Name="FoamReportDocsPath" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Message Importance="Normal" Text="Foam docs: $(FoamDocsPath)" />
+  </Target>
+</Project>

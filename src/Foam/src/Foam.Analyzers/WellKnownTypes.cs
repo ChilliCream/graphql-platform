@@ -1,0 +1,47 @@
+namespace Foam.Analyzers;
+
+/// <summary>
+/// Names the metadata types used when binding Foam plans and Mocha messages.
+/// </summary>
+internal static class WellKnownTypes
+{
+    public const string StepAttribute = "Foam.StepAttribute";
+    public const string StepContractAttribute = "Foam.StepContractAttribute";
+    public const string StepFactoryAttribute = "Foam.StepFactoryAttribute";
+    public const string StepListAttribute = "Foam.StepListAttribute";
+    public const string EmbeddedAttribute = "Microsoft.CodeAnalysis.EmbeddedAttribute";
+    public const string GeneratedCode = "System.CodeDom.Compiler.GeneratedCode";
+    public const string GeneratedCodeAttribute = GeneratedCode + "Attribute";
+    public const string ResilienceForwardingAttribute = "Foam.Resilience.ForwardsPrimaryConstructorInputsAttribute";
+    public const string ResilienceAssembly = "Foam.Resilience";
+    public const string FactoryGenerator = "Foam";
+    public const string FactoryGeneratorVersion = "1";
+    public const string ScopedAttribute = "Foam.ScopedAttribute";
+    public const string PreAttribute = "Foam.PreAttribute`1";
+    public const string PostAttribute = "Foam.PostAttribute`1";
+    public const string Step = "Foam.IStep`1";
+    public const string Result = "Foam.Result`1";
+    public const string Plan = "Foam.Plan`2";
+    public const string Flow = "Foam.Flow";
+    public const string Unit = "Foam.Unit";
+    public const string StepExtensions = "Foam.StepExtensions";
+    public const string StepContext = "Foam.StepContext";
+    public const string Failure = "Foam.Failure";
+    public const string ValidationFailed = "Foam.ValidationFailed";
+    public const string StepRuntime = "Foam.StepRuntime";
+    public const string StepExecutor = "Foam.IStepExecutor";
+    public const string Func = "System.Func`2";
+    public const string AsyncDisposable = "System.IAsyncDisposable";
+    public const string Task = "System.Threading.Tasks.Task";
+    public const string ValueTask = "System.Threading.Tasks.ValueTask";
+    public const string ServiceCollection = "Microsoft.Extensions.DependencyInjection.IServiceCollection";
+    public const string MediatorHost = "Mocha.Mediator.IMediatorHostBuilder";
+    public const string Query = "Mocha.Mediator.IQuery`1";
+    public const string Command = "Mocha.Mediator.ICommand";
+    public const string CommandResponse = "Mocha.Mediator.ICommand`1";
+    public const string Sender = "Mocha.Mediator.ISender";
+    public const string QueryHandler = "Mocha.Mediator.IQueryHandler`2";
+    public const string CommandHandler = "Mocha.Mediator.ICommandHandler`1";
+    public const string CommandResponseHandler = "Mocha.Mediator.ICommandHandler`2";
+    public const string MediatorModuleAttributeName = "MediatorModuleAttribute";
+}

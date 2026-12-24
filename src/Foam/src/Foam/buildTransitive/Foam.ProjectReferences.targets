@@ -1,0 +1,19 @@
+<Project>
+  <!-- ValidateOnStart() checks the steps of the referenced projects, not of packages. The compiler sees both as
+       assemblies, so tell the generator which ones come from projects. A ';' would cut the value off. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="FoamProjectReferences" />
+  </ItemGroup>
+  <Target
+    Name="FoamCollectProjectReferences"
+    BeforeTargets="GenerateMSBuildEditorConfigFileCore"
+    DependsOnTargets="ResolveAssemblyReferences"
+  >
+    <ItemGroup>
+      <_FoamProjectReference Include="@(ReferencePath->WithMetadataValue('ReferenceSourceTarget', 'ProjectReference')->'%(Filename)')" />
+    </ItemGroup>
+    <PropertyGroup>
+      <FoamProjectReferences>@(_FoamProjectReference, '|')</FoamProjectReferences>
+    </PropertyGroup>
+  </Target>
+</Project>

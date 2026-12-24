@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Foam.Analyzers.Tests" />
+    <ProjectReference Include="../../src/Foam/Foam.csproj" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="../Projects/Model/Project.cs;../Projects/Model/ProjectStore.cs;../Projects/Model/ProjectNotFound.cs" />
+    <Compile Include="../Projects/Steps/GetProjectById.cs;../Projects/Compositions/FindOrPreview.cs" />
+  </ItemGroup>
+</Project>

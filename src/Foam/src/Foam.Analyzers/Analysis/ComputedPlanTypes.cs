@@ -1,0 +1,1932 @@
+using Foam.Analyzers.Binding;
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+using static Foam.Analyzers.Models.PlanOperationKind;
+
+namespace Foam.Analyzers.Analysis;
+
+/// <summary>
+/// Supplies missing scalar types using the linked plan's lexical bindings.
+/// </summary>
+internal partial class ComputedPlanTypes(
+    SemanticModel model,
+    MethodDeclarationSyntax method,
+    CancellationToken cancellationToken)
+{
+    private readonly GeneratedTypeNames _names = GeneratedTypeNames.For(model.Compilation);
+    private readonly VariableWrites _writes = new(model, method, cancellationToken);
+    private Dictionary<string, List<ProjectionNames.Declaration>>? _declaredNames;
+
+    // The types of the pattern variables and resources, by declaration. Their copies receive them as slots.
+    private readonly Dictionary<int, string> _variableTypes = new();
+    private List<ComputedPlanTypeInfo>? _types;
+    private (TextSpan Span, string Name)? _copiedWrite;
+
+    // Put the optional capture state on the gated path, not on every composition.
+    internal sealed class WithLinkedInputs(
+        SemanticModel model,
+        MethodDeclarationSyntax method,
+        CancellationToken cancellationToken) : ComputedPlanTypes(model, method, cancellationToken)
+    {
+        public Dictionary<int, string>? LinkedInputs { get; private set; }
+
+        public void Capture(SyntaxToken identifier, string? type)
+        {
+            if (type is not null)
+            {
+                (LinkedInputs ??= new())[identifier.SpanStart] = type;
+            }
+        }
+    }
+
+    public EquatableArray<ComputedPlanTypeInfo> Read(PlanOperationInfo root)
+    {
+        Visit(root, [], needsType: false);
+        CheckConditionVariables(root);
+        return _copiedWrite is { } write
+                ? new([new(root.Address, null, "expression writes slot") { RejectionSite = write }])
+            : _types is null ? default : new(_types);
+    }
+
+    private (string? Type, bool IsRebound) Visit(
+        PlanOperationInfo node,
+        IReadOnlyList<Slot> scope,
+        bool needsType = true,
+        bool recoverySource = false,
+        IReadOnlyList<Slot>? writeScope = null,
+        bool isWrapperChild = false)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        CheckCopiedExpressions(node, writeScope ?? scope);
+        return node.Accept(Walker, new(scope, needsType, recoverySource, writeScope, isWrapperChild));
+    }
+
+    private (string? Type, bool IsRebound) VisitChildren(PlanOperationInfo node, TypeSite context)
+    {
+        var (scope, _, _, writeScope, _) = context;
+        var known = node.ValueType;
+        foreach (var child in node.FlowChildren)
+        {
+            Visit(child, scope, writeScope: writeScope);
+        }
+
+        return (known, false);
+    }
+
+    private (string? Type, bool IsRebound) ReadContinuation(PlanOperationInfo node, TypeSite context)
+    {
+        var (scope, needsType, recoverySource, writeScope, _) = context;
+        var known = node.ValueType;
+        var input = Visit(
+            node.FlowChildren[0],
+            scope,
+            recoverySource: recoverySource && node.FlowKind == Do,
+            writeScope: writeScope);
+        var tupleItems =
+            node.LocalNames.Count > 1 && input.Type is { } tuple
+                ? TupleItems.Types(tuple, node.LocalNames.Count)
+                : null;
+        var inner = BindContinuation(scope, node, input.Type, tupleItems);
+        var innerWrites = writeScope is null ? null : BindContinuation(writeScope, node, input.Type, tupleItems);
+        if (node.Form == PlanForm.Map
+            && node.FlowChildren[1] is { Site: { } projectionSite } projection)
+        {
+            var site = FindSite(projectionSite);
+            if (this is WithLinkedInputs capture && site is not null)
+            {
+                CaptureInputs(capture, site, input.Type, tupleItems);
+            }
+
+            return (
+                ReadProjection(
+                    node,
+                    site,
+                    inner,
+                    needsType,
+                    projection.ValueType,
+                    recoverySource: recoverySource,
+                    writeScope: innerWrites),
+                false);
+        }
+
+        if (this is WithLinkedInputs continuation
+            && node.Form == PlanForm.Lambda
+            && input.Type is not null
+            && node.Site is { } callSite
+            && FindSite(callSite) is InvocationExpressionSyntax call
+            && SymbolExtensions.Unwrap(call.ArgumentList.Arguments[0].Expression) is LambdaExpressionSyntax lambda)
+        {
+            CaptureInputs(continuation, lambda.Body, input.Type, tupleItems);
+        }
+
+        var output = Visit(
+            node.FlowChildren[1],
+            inner,
+            needsType || node.FlowKind == Do,
+            recoverySource && node.FlowKind == Bind,
+            innerWrites);
+        var result = node.FlowKind == Do ? input : output;
+        return result.IsRebound || tupleItems is not null && known is null && result.Type is not null
+            ? SaveResult(node, result.Type)
+            : (known ?? result.Type, false);
+    }
+
+    private (string? Type, bool IsRebound) ReadGroup(PlanOperationInfo node, TypeSite context)
+    {
+        var (scope, _, _, writeScope, _) = context;
+        var known = node.ValueType;
+        var types = new string?[node.FlowChildren.Count];
+        for (var i = 0; i < types.Length; i++)
+        {
+            types[i] = Visit(node.FlowChildren[i], scope, writeScope: writeScope).Type;
+        }
+        return known is null && TupleItems.Format(types) is { } inferred ? SaveResult(node, inferred) : (known, false);
+    }
+
+    private (string? Type, bool IsRebound) ReadUsing(PlanOperationInfo node, TypeSite context)
+    {
+        var (scope, _, _, writeScope, _) = context;
+        var known = node.ValueType;
+        var resource = Visit(node.FlowChildren[0], scope, writeScope: writeScope).Type;
+        for (var i = 1; i < node.FlowChildren.Count; i++)
+        {
+            if (resource is not null)
+            {
+                _variableTypes[node.LocalDeclarations[i - 1]] = resource;
+            }
+            Visit(
+                node.FlowChildren[i],
+                scope,
+                writeScope: BindSlot(
+                    writeScope ?? scope,
+                    node.LocalNames[i - 1],
+                    resource,
+                    node.LocalDeclarations[i - 1]));
+        }
+        return (known, false);
+    }
+
+    private (string? Type, bool IsRebound) ReadPattern(PlanOperationInfo node, TypeSite context)
+    {
+        var (scope, _, _, writeScope, _) = context;
+        var known = node.ValueType;
+        foreach (var child in node.FlowChildren)
+        {
+            Visit(child, scope, writeScope: writeScope);
+            if (child.FlowKind == Let)
+            {
+                writeScope = BindSlot(writeScope ?? scope, child, ReadPatternType(child, scope));
+            }
+        }
+        return (known, false);
+    }
+
+    private (string? Type, bool IsRebound) ReadRecovery(PlanOperationInfo node, TypeSite context)
+    {
+        var (scope, _, _, writeScope, _) = context;
+        var known = node.ValueType;
+        var sourceNode = node.FlowChildren[0];
+        var source = Visit(sourceNode, scope, recoverySource: true, writeScope: writeScope);
+        if (_types?.Find(type => type.Address == sourceNode.Address).Rejection is { } rejection)
+        {
+            // A rejected source cannot reach the recovery callback.
+            _types!.Add(new(node.Address, null, rejection));
+            return default;
+        }
+        var handlerWrites = BindSlot(writeScope ?? scope, node, "global::Foam.Failure");
+        if (node.Form == PlanForm.OrElse && source.Type is { } expected)
+        {
+            VisitRecoveryArm(node.FlowChildren[1], expected, scope, handlerWrites);
+        }
+        else
+        {
+            Visit(node.FlowChildren[1], scope, writeScope: handlerWrites);
+        }
+        // Recovery preserves the source value. Its authored TResult can still be unbound.
+        return source.Type is not null ? SaveResult(node, source.Type) : (known, false);
+    }
+
+    // A condition variable is in scope for the whole composition, so a copy anywhere outside the choice can
+    // carry it, but a copy has its own parameter for it: a write there would be lost. So would a write in a
+    // lambda of the condition, which can run after the copies are made. The branches have their own checks.
+    private void CheckConditionVariables(PlanOperationInfo node)
+    {
+        if (_copiedWrite is not null)
+        {
+            return;
+        }
+
+        if (node.FlowKind == Choice && node.Site is { } site)
+        {
+            switch (FindSite(site))
+            {
+                case ConditionalExpressionSyntax conditional
+                    when ReadConditionVariables(node.FlowChildren) is { } variables:
+                    _copiedWrite = FindWrite(
+                        method,
+                        variables,
+                        includes: name =>
+                            !conditional.Span.Contains(name.Span)
+                            || conditional.Condition.Span.Contains(name.Span)
+                                && RunsLater(name, conditional.Condition));
+                    break;
+                case SwitchExpressionSyntax match:
+                    for (var i = 0; i < node.FlowChildren.Count; i++)
+                    {
+                        var arm = match.Arms[i];
+                        if (arm.WhenClause is { } guard
+                            && ReadConditionVariables([node.FlowChildren[i]]) is { } captured)
+                        {
+                            var reads = ReadOuterVariables(arm.Expression);
+                            _copiedWrite ??= FindWrite(
+                                guard,
+                                [
+                                    .. captured.Where(variable =>
+                                        reads.Any(read => read.Declaration == variable.Declaration)
+                                    )
+                                ],
+                                includes: name => RunsLater(name, guard));
+                        }
+                    }
+                    break;
+            }
+        }
+
+        foreach (var child in node.FlowChildren)
+        {
+            CheckConditionVariables(child);
+        }
+
+        static bool RunsLater(SyntaxNode name, SyntaxNode condition)
+        {
+            for (var part = name; part != condition; part = part.Parent!)
+            {
+                // A query runs its clauses when it is enumerated. Only its first source is evaluated at once.
+                if (part is AnonymousFunctionExpressionSyntax or QueryBodySyntax)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private List<Slot>? ReadConditionVariables(IEnumerable<PlanOperationInfo> branches)
+    {
+        List<Slot>? variables = null;
+        foreach (var branch in branches)
+        {
+            if (branch is not { FlowKind: Sequence, Form: PlanForm.Pattern })
+            {
+                continue;
+            }
+
+            foreach (var binding in branch.FlowChildren.Take(branch.FlowChildren.Count - 1))
+            {
+                if (binding.LocalNames.Count == 1
+                    && variables?.Any(variable => variable.Declaration == binding.LocalDeclarations[0]) != true)
+                {
+                    var declaration = binding.LocalDeclarations[0];
+                    _variableTypes.TryGetValue(declaration, out var type);
+                    (variables ??= []).Add(new(binding.LocalNames[0], type, declaration));
+                }
+            }
+        }
+        return variables;
+    }
+
+    private void VisitRecoveryArm(
+        PlanOperationInfo node,
+        string expected,
+        IReadOnlyList<Slot> scope,
+        IReadOnlyList<Slot> writeScope)
+    {
+        if (node.FlowKind == Choice)
+        {
+            CheckCopiedExpressions(node, writeScope);
+            foreach (var child in node.FlowChildren)
+            {
+                VisitRecoveryArm(child, expected, scope, writeScope);
+            }
+            return;
+        }
+        if (node.Form == PlanForm.Pattern)
+        {
+            for (var i = 0; i < node.FlowChildren.Count - 1; i++)
+            {
+                var binding = node.FlowChildren[i];
+                Visit(binding, scope, writeScope: writeScope);
+                writeScope = BindSlot(writeScope, binding, ReadPatternType(binding, scope));
+            }
+            VisitRecoveryArm(node.FlowChildren[node.FlowChildren.Count - 1], expected, scope, writeScope);
+            return;
+        }
+
+        var result = Visit(node, scope, writeScope: writeScope);
+        if (result.Type is not { } actual
+            || actual == expected
+            || node.FlowKind is Fail or FailureRead
+            || node.Site is not { } expression
+            || FindSite(expression) is not ExpressionSyntax site)
+        {
+            return;
+        }
+
+        var sourceType = BindType(expected);
+        var armType = BindType(actual);
+        if (sourceType is null
+            || FlowTypeInspector.Read(model.Compilation, sourceType) is not { HasIncompleteIdentity: false } source
+            || FlowTypeInspector.Read(model.Compilation, armType) is not { HasIncompleteIdentity: false } arm
+            || source.IsSameType(arm))
+        {
+            return;
+        }
+
+        var rejection = new ComputedPlanTypeInfo(node.Address, null, Errors.ErrorFromOrElse.Id)
+        {
+            RejectionSite = (
+                Relative(site.Span),
+                sourceType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat))
+        };
+        var index = _types?.FindIndex(entry => entry.Address == node.Address) ?? -1;
+        if (index < 0)
+        {
+            (_types ??= []).Add(rejection);
+        }
+        else if (_types![index].Rejection is null)
+        {
+            _types[index] = rejection;
+        }
+
+        ITypeSymbol? BindType(string type)
+            => model
+                .GetSpeculativeTypeInfo(
+                    site.SpanStart,
+                    SyntaxFactory.ParseTypeName(type),
+                    SpeculativeBindingOption.BindAsTypeOrNamespace)
+                .Type;
+    }
+
+    private (string? Type, bool IsRebound) ReadForEach(
+        PlanOperationInfo node,
+        string? known,
+        IReadOnlyList<Slot> scope,
+        IReadOnlyList<Slot>? writeScope)
+    {
+        if (node.Site is not { } site || FindSite(site) is not InvocationExpressionSyntax call)
+        {
+            return (known, false);
+        }
+
+        var source = SymbolExtensions.ArgumentFor(call.ArgumentList.Arguments, 0, "source");
+        _copiedWrite ??= FindWrite(source, writeScope ?? scope);
+        if (ForEachTypes.FindLimit(call) is { } limit)
+        {
+            _copiedWrite ??= FindWrite(limit, writeScope ?? scope);
+        }
+
+        var item = node.OperationType;
+        if (item is null)
+        {
+            var inferred = ForEachSourceBinding.ReadItem(
+                model,
+                method,
+                source,
+                name => FindVariableType(name, scope),
+                cancellationToken);
+            if (inferred is null)
+            {
+                var operation = node.FlowKind == ParallelForEach ? "ParallelForEach" : "ForEach";
+                (_types ??= []).Add(
+                    new(node.Address, null, ForEachTypes.MissingItem)
+                    {
+                        RejectionSite = (Relative(source.Span), operation)
+                    });
+                return (known, false);
+            }
+
+            item = _names.Format(inferred);
+            (_types ??= []).Add(new(node.Address + ForEachTypes.ItemSuffix, item, null));
+        }
+
+        var inner = BindSlot(scope, node, item);
+        var body = node.FlowChildren[0];
+        var output = Visit(body, inner, writeScope: writeScope is null ? null : BindSlot(writeScope, node, item));
+        if (known is not null
+            && (!output.IsRebound || node.Form is PlanForm.ForEachUnit or PlanForm.ForEachArray))
+        {
+            return (known, false);
+        }
+
+        var bodyType = output.Type;
+        if (bodyType is null
+            && body.FlowKind == Ok
+            && body.Site is { } ok
+            && FindSite(ok) is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 1 } invocation
+            && ForEachSourceBinding.Bind(
+                model,
+                invocation.ArgumentList.Arguments[0].Expression,
+                name => FindVariableType(name, inner),
+                cancellationToken)
+                is { } value
+            && IsWritableSlotType(value))
+        {
+            bodyType = _names.Format(value);
+        }
+
+        var type =
+            node.Form == PlanForm.ForEachUnit
+                ? ForEachTypes.Unit
+                : ForEachTypes.Result(bodyType, node.Form == PlanForm.ForEachArray);
+        return type is not null && type != known ? SaveResult(node, type) : (known, false);
+    }
+
+    private (string? Type, bool IsRebound) ReadOk(
+        PlanOperationInfo node,
+        InvocationExpressionSyntax invocation,
+        string? known,
+        IReadOnlyList<Slot> scope,
+        bool isWrapperChild,
+        bool needsType)
+    {
+        if (invocation.ArgumentList.Arguments is not { Count: 1 } arguments)
+        {
+            return (known, false);
+        }
+
+        var site = arguments[0].Expression;
+        var result = model.GetTypeInfo(invocation, cancellationToken).Type as INamedTypeSymbol;
+        if (result is { TypeArguments.Length: 1 })
+        {
+            var value = result.TypeArguments[0].WithNullableAnnotation(result.TypeArgumentNullableAnnotations[0]);
+            if (_names.FindUnavailable(value) is { } unavailable)
+            {
+                RejectType(node, site, unavailable);
+                return default;
+            }
+            if (!IsWritableSlotType(value))
+            {
+                if (isWrapperChild)
+                {
+                    return (known, false);
+                }
+                if (needsType
+                    && known is not null
+                    && value
+                        is IArrayTypeSymbol
+                            or INamedTypeSymbol { IsTupleType: false, TypeKind: not TypeKind.Error })
+                {
+                    // The flow model already recorded the compound shape, including its unbound element.
+                    AddTypeRejection(
+                        node,
+                        invocation,
+                        "unresolved Ok argument",
+                        $"{invocation.Expression}<T>{invocation.ArgumentList}");
+                    return default;
+                }
+            }
+            else if (_names.WriteAlias(value, out _) is { } named)
+            {
+                return SaveResult(node, named);
+            }
+            else if (value is INamedTypeSymbol { IsTupleType: true })
+            {
+                return known == value.TypeName() ? (known, false) : SaveResult(node, value.TypeName());
+            }
+        }
+        if (known?.IndexOf("<anonymous type:", StringComparison.Ordinal) >= 0)
+        {
+            // Roslyn can preserve the anonymous shape even when a field uses an unbound lambda parameter.
+            AddTypeRejection(node, site, TypeNameDiagnostic.Anonymous, "");
+            return default;
+        }
+        if (scope.Count != 0
+            && (
+                !isWrapperChild && SymbolExtensions.Unwrap(site) is TupleExpressionSyntax
+                || known is null
+                    && (
+                        scope.Any(static slot => slot.IsTupleItem)
+                        || site.DescendantNodesAndSelf()
+                            .Any(static item => item is AnonymousObjectCreationExpressionSyntax))))
+        {
+            var inferred = Infer(site, scope, out var rejection, out _, requireWritableTuple: true);
+            if (rejection is
+                {
+                    Reason: TypeNameDiagnostic.FileLocal or TypeNameDiagnostic.Anonymous or TypeNameDiagnostic.Dynamic
+                } issue)
+            {
+                AddTypeRejection(node, site, issue.Reason, issue.Type ?? "");
+                return default;
+            }
+            if (inferred is not null && inferred != known)
+            {
+                return SaveResult(node, inferred);
+            }
+        }
+        return (known, false);
+    }
+
+    private void CheckCopiedExpressions(PlanOperationInfo node, IReadOnlyList<Slot> scope)
+    {
+        if (_copiedWrite is not null || scope.Count == 0 || node.Site is not { } site)
+        {
+            return;
+        }
+
+        switch (node.FlowKind)
+        {
+            case Call or Wrapper or Variable or Ok or Fail:
+                var syntax = FindSite(site);
+                if (syntax is InvocationExpressionSyntax invocation
+                    && node.FlowKind is Call or Wrapper)
+                {
+                    // The linked child is visited separately, with its own plan scopes.
+                    var childSite =
+                        node.FlowKind == Wrapper && node.FlowChildren.Count == 1 ? node.FlowChildren[0].Site : null;
+                    foreach (var argument in invocation.ArgumentList.Arguments)
+                    {
+                        if (childSite is not { } child
+                            || !argument.Expression.Span.Contains(
+                                new TextSpan(method.SpanStart + child.Start, child.Length)))
+                        {
+                            Check(argument);
+                        }
+                    }
+                }
+                else if (syntax is ExpressionSyntax expression)
+                {
+                    Check(expression);
+                }
+                break;
+            case Choice:
+                switch (FindSite(site))
+                {
+                    case ConditionalExpressionSyntax conditional:
+                        Check(conditional.Condition);
+                        break;
+                    case SwitchExpressionSyntax match:
+                        Check(match.GoverningExpression);
+                        foreach (var arm in match.Arms)
+                        {
+                            if (arm.WhenClause is { } guard)
+                            {
+                                Check(guard.Condition);
+                            }
+                        }
+                        break;
+                }
+                break;
+            case Provide or When when FindSite(site) is InvocationExpressionSyntax call:
+                var arguments = call.ArgumentList.Arguments;
+                if (node.FlowKind == Provide && arguments.Count is 2 or 3)
+                {
+                    Check(SymbolExtensions.ArgumentFor(arguments, 1, "resource"));
+                }
+                else if (node.FlowKind == When && arguments.Count == 1)
+                {
+                    Check(arguments[0].Expression);
+                }
+                break;
+        }
+
+        void Check(SyntaxNode syntax) => _copiedWrite ??= FindWrite(syntax, scope);
+    }
+
+    private (string? Type, bool IsRebound) ReadWrapper(
+        PlanOperationInfo wrapper,
+        PlanOperationInfo child,
+        IReadOnlyList<Slot> scope,
+        IReadOnlyList<Slot>? writeScope)
+    {
+        var (known, rebound) = Visit(child, scope, writeScope: writeScope, isWrapperChild: true);
+        if (wrapper.Call?.HasUnsubstitutedChildResult == true
+            && known is not null
+            && known != wrapper.ValueType)
+        {
+            // Some child types, such as a Map over a generated factory, become known only here.
+            return SaveResult(wrapper, known);
+        }
+        if (known is not null
+            && known != wrapper.ValueType
+            && (
+                known.EndsWith("?", StringComparison.Ordinal)
+                    && (rebound || child is { FlowKind: Bind, Form: PlanForm.Map })
+                || child is { FlowKind: Call, Call.Step.Arity: > 0 } && ReadWrapperTypeArguments(child) is not null)
+            && ReturnsChildType(wrapper, out _)
+            && ReadWrapperTypeArguments(wrapper) is null)
+        {
+            return SaveResult(wrapper, known);
+        }
+        if (scope.Count == 0
+            || child.FlowKind != Ok
+            || _types?.Exists(item => item.Address == child.Address) == true
+            || child.Site is not { } site
+            || FindSite(site) is not InvocationExpressionSyntax { ArgumentList.Arguments.Count: 1 } ok)
+        {
+            return (wrapper.ValueType, false);
+        }
+
+        if ((ok.Expression is MemberAccessExpressionSyntax member ? member.Name : ok.Expression)
+            is GenericNameSyntax generic)
+        {
+            // Carry the child's annotation only if the wrapper does not specify a different one.
+            if (known is not null
+                && generic.TypeArgumentList.Arguments is { Count: 1 } arguments
+                && arguments[0] is NullableTypeSyntax argument
+                && HasNullableAnnotations(argument.SpanStart)
+                && ReturnsChildType(wrapper, out var ordinal)
+                && MatchesWrapperTypeArgument(wrapper, ordinal, argument))
+            {
+                return SaveResult(wrapper, ReadExplicitOkType(known, IsExplicitNullableOk(ok)));
+            }
+
+            return (wrapper.ValueType, false);
+        }
+
+        var value = ok.ArgumentList.Arguments[0].Expression;
+        // The linked slot is authoritative for a direct reference. Rebinding a
+        // member access can pick a different tuple element while its receiver is open.
+        var inferred = SymbolExtensions.Unwrap(value) is IdentifierNameSyntax read
+            ? FindVariableType(read, scope)
+            : null;
+        if (known is not null
+            && model.GetTypeInfo(value, cancellationToken).Type is { } authored
+            && !ContainsErrorType(authored, value.SpanStart))
+        {
+            // The flow type of a generic value can be T? even when C# has bound
+            // Ok<T>. Use the bound annotation when it agrees with the linked slot.
+            if (authored is not ITypeParameterSymbol
+                || inferred is null
+                || inferred == known
+                || model.GetSymbolInfo(ok, cancellationToken).Symbol
+                    is not IMethodSymbol { TypeArguments.Length: 1 } outcome
+                || outcome
+                    .TypeArguments[0]
+                    .WithNullableAnnotation(outcome.TypeArgumentNullableAnnotations[0])
+                    .TypeName() != inferred)
+            {
+                return (wrapper.ValueType, false);
+            }
+        }
+        if (inferred is not null
+            || known is not null
+            || SymbolExtensions.Unwrap(value) is not IdentifierNameSyntax)
+        {
+            (_types ??= []).Add(new(child.Address, inferred, inferred is null ? "unresolved Ok argument" : null));
+        }
+
+        if (inferred is not null && ReturnsChildType(wrapper, out _))
+        {
+            return SaveResult(wrapper, inferred);
+        }
+
+        return (wrapper.ValueType, false);
+    }
+
+    internal static string ReadExplicitOkType(string type, bool isExplicitNullable)
+        // The scalar type may omit the nullable annotation of an explicit Ok<T?>.
+        => !type.EndsWith("?", StringComparison.Ordinal) && isExplicitNullable ? type + "?" : type;
+
+    internal static bool IsExplicitNullableOk(InvocationExpressionSyntax invocation)
+        => (invocation.Expression is MemberAccessExpressionSyntax member ? member.Name : invocation.Expression)
+            is GenericNameSyntax { TypeArgumentList.Arguments: { Count: 1 } arguments }
+        && arguments[0] is NullableTypeSyntax;
+
+    private bool MatchesWrapperTypeArgument(PlanOperationInfo wrapper, int ordinal, TypeSyntax okArgument)
+    {
+        var generic = ReadWrapperTypeArguments(wrapper);
+        if (generic is null)
+        {
+            return true;
+        }
+
+        // Source factories do not exist yet. Bind their written type arguments, not the call.
+        return ordinal >= 0
+            && generic.Arity == wrapper.Call!.Step.Arity
+            && generic.TypeArgumentList.Arguments[ordinal] is NullableTypeSyntax argument
+            && HasNullableAnnotations(argument.SpanStart)
+            && model.GetTypeInfo(argument, cancellationToken).Type is { TypeKind: not TypeKind.Error } wrapperType
+            && SymbolEqualityComparer.IncludeNullability.Equals(
+                wrapperType,
+                model.GetTypeInfo(okArgument, cancellationToken).Type);
+    }
+
+    private GenericNameSyntax? ReadWrapperTypeArguments(PlanOperationInfo wrapper)
+        => (wrapper.Site is { } site ? FindSite(site) : null) switch
+        {
+            InvocationExpressionSyntax
+            {
+                Expression: MemberAccessExpressionSyntax { Name: GenericNameSyntax member }
+            } => member,
+            InvocationExpressionSyntax { Expression: GenericNameSyntax invocation } => invocation,
+            ObjectCreationExpressionSyntax { Type: QualifiedNameSyntax { Right: GenericNameSyntax qualified } } =>
+                qualified,
+            ObjectCreationExpressionSyntax { Type: AliasQualifiedNameSyntax { Name: GenericNameSyntax aliased } } =>
+                aliased,
+            ObjectCreationExpressionSyntax { Type: GenericNameSyntax creation } => creation,
+            _ => null
+        };
+
+    private bool ReturnsChildType(PlanOperationInfo wrapper, out int ordinal)
+    {
+        ordinal = -1;
+        if (wrapper.Call is not { ExternAlias: null } call
+            || wrapper.ChildInputIndex < 0
+            || model.Compilation.GetTypeByMetadataName($"{call.Step.DisplayName.Replace("@", "")}`{call.Step.Arity}")
+                is not { } step)
+        {
+            return false;
+        }
+
+        var constructor = step
+            .InstanceConstructors.OrderByDescending(static candidate => candidate.Parameters.Length)
+            .FirstOrDefault();
+        var child = constructor?.Parameters.ElementAtOrDefault(wrapper.ChildInputIndex);
+        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
+        if (child?.Type is not INamedTypeSymbol { TypeArguments.Length: 1 } childStep
+            || !childStep.IsDefinition(symbols.Step)
+            || childStep.TypeArguments[0] is not ITypeParameterSymbol parameter)
+        {
+            return false;
+        }
+
+        if (SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, step))
+        {
+            ordinal = parameter.Ordinal;
+        }
+        if (!SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, model.Compilation.Assembly))
+        {
+            // The generated result interface is visible even through a reference assembly.
+            return step.AllInterfaces.Any(result =>
+                result.IsDefinition(symbols.Step)
+                && SymbolEqualityComparer.IncludeNullability.Equals(result.TypeArguments[0], parameter)
+            );
+        }
+
+        return step.GetMembers("Execute")
+            .OfType<IMethodSymbol>()
+            .Any(method =>
+                method.ReturnType is INamedTypeSymbol { TypeArguments.Length: 1 } result
+                && result.IsDefinition(symbols.Step)
+                && SymbolEqualityComparer.Default.Equals(result.TypeArguments[0], parameter)
+            );
+    }
+
+    private (string? Type, bool IsRebound) SaveResult(PlanOperationInfo node, string? type)
+    {
+        (_types ??= []).Add(new(node.Address, type, null));
+        return (type, true);
+    }
+
+    private string? Query(
+        PlanOperationInfo node,
+        IReadOnlyList<Slot> scope,
+        bool needsType,
+        bool recoverySource,
+        IReadOnlyList<Slot>? writeScope)
+    {
+        for (var i = 0; i < node.FlowChildren.Count; i++)
+        {
+            var clause = node.FlowChildren[i];
+            switch (clause.FlowKind)
+            {
+                case From when clause.FlowChildren.Count == 1:
+                    var input = Visit(clause.FlowChildren[0], scope, writeScope: writeScope).Type;
+                    if (this is WithLinkedInputs range
+                        && input is not null
+                        && clause.Site is { } fromSite
+                        && FindSite(fromSite) is FromClauseSyntax { Type: null } from)
+                    {
+                        range.Capture(from.Identifier, input);
+                    }
+                    scope = BindSlot(scope, clause, input);
+                    if (writeScope is not null)
+                    {
+                        writeScope = BindSlot(writeScope, clause, input);
+                    }
+                    break;
+                case Let when clause.Site is { } site:
+                    var let = FindSite(site) as LetClauseSyntax;
+                    var type = ReadProjection(
+                        clause,
+                        let?.Expression,
+                        scope,
+                        preserveNullability: false,
+                        writeScope: writeScope);
+                    if (this is WithLinkedInputs binding && let is not null)
+                    {
+                        binding.Capture(let.Identifier, type);
+                    }
+                    scope = BindSlot(scope, clause, type);
+                    if (writeScope is not null)
+                    {
+                        writeScope = BindSlot(writeScope, clause, type);
+                    }
+                    break;
+                case Where when clause.FlowChildren.Count == 1:
+                    Visit(clause.FlowChildren[0], scope, writeScope: writeScope);
+                    break;
+                case Select when clause.Site is { } projection:
+                    var selection = (FindSite(projection) as SelectClauseSyntax)?.Expression;
+                    // The query's compiler-inferred type can still contain an unbound range variable.
+                    // Reuse the type already recovered for the final let that lowering folds into select.
+                    if (needsType
+                        && i > 0
+                        && node.FlowChildren[i - 1].FlowKind == Let
+                        && selection is IdentifierNameSyntax read
+                        && node.FlowChildren[i - 1].LocalNames is { Count: 1 } names
+                        && read.Identifier.ValueText == names[0]
+                        && scope.LastOrDefault(slot => slot.Name == names[0])?.Type is { } letType)
+                    {
+                        return SaveResult(node, letType).Type;
+                    }
+                    if (recoverySource && RejectBrokenSelect(node))
+                    {
+                        return null;
+                    }
+                    return ReadProjection(
+                        node,
+                        selection,
+                        scope,
+                        needsType: needsType,
+                        preserveNullability: false,
+                        writeScope: writeScope);
+            }
+        }
+
+        return node.ValueType;
+    }
+
+    private bool RejectBrokenSelect(PlanOperationInfo node)
+    {
+        if (node.ValueType is not null
+            && node.Site is { } querySite
+            && FindSite(querySite)
+                is QueryExpressionSyntax
+                {
+                    Body: { Continuation: null, SelectOrGroup: SelectClauseSyntax select } body
+                })
+        {
+            // Lowering folds a final let/select pair into one projection.
+            var projection =
+                body.Clauses.LastOrDefault() is LetClauseSyntax let
+                && select.Expression is IdentifierNameSyntax name
+                && name.Identifier.ValueText == let.Identifier.ValueText
+                    ? let.Expression
+                    : select.Expression;
+            var rejection = model.GetTypeInfo(projection, cancellationToken).Type switch
+            {
+                { } type when ContainsAnonymousType(type) => TypeNameDiagnostic.Anonymous,
+                { TypeKind: not TypeKind.Error } type when ContainsErrorType(type, projection.SpanStart) =>
+                    "unnameable computed value",
+                _ => null
+            };
+            if (rejection is not null)
+            {
+                (_types ??= []).Add(new(node.Address, null, rejection));
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private string? ReadProjection(
+        PlanOperationInfo node,
+        SyntaxNode? expression,
+        IReadOnlyList<Slot> scope,
+        bool needsType = true,
+        string? projectionType = null,
+        bool preserveNullability = true,
+        bool recoverySource = false,
+        IReadOnlyList<Slot>? writeScope = null)
+    {
+        var known = node.ValueType ?? projectionType;
+        if (expression is null)
+        {
+            return known;
+        }
+
+        // A direct read of an unannotated slot needs neither a projection check
+        // nor a conversion at the query boundary.
+        if (!preserveNullability
+            && known is not null
+            && !known.EndsWith("?", StringComparison.Ordinal)
+            && expression is ExpressionSyntax valueRead
+            && SymbolExtensions.Unwrap(valueRead) is IdentifierNameSyntax read
+            && FindVariableType(read, scope) == known)
+        {
+            return known;
+        }
+
+        if (FindWrite(expression, writeScope ?? scope, isMap: preserveNullability) is { } write)
+        {
+            (_types ??= []).Add(new(node.Address, null, "projection writes slot") { RejectionSite = write });
+            return null;
+        }
+
+        if (FindHiddenSlot(expression, scope) is { } hidden)
+        {
+            (_types ??= []).Add(new(node.Address, null, "projection hides slot") { RejectionSite = hidden });
+            return null;
+        }
+
+        if (expression is BlockSyntax block && ReadBlockRejection(node, block) is { } reason)
+        {
+            (_types ??= []).Add(new(node.Address, null, reason));
+            return null;
+        }
+
+        var target = ReadExplicitMapResult(node, expression);
+        if (target is not null
+            && model.GetTypeInfo(target, cancellationToken).Type is { TypeKind: not TypeKind.Error } explicitType)
+        {
+            if (_names.FindUnavailable(explicitType) is { } unavailableTarget)
+            {
+                RejectType(node, expression, unavailableTarget);
+                return null;
+            }
+
+            if (target is NullableTypeSyntax)
+            {
+                explicitType = explicitType.WithNullableAnnotation(NullableAnnotation.Annotated);
+            }
+
+            if (ComposedReceiverType.ReadTypeName(model, target.SpanStart, explicitType) is { } explicitName)
+            {
+                var resultName = explicitName.ToString();
+                if (resultName != node.ValueType)
+                {
+                    (_types ??= []).Add(new(node.Address, resultName, null));
+                }
+
+                return resultName;
+            }
+        }
+
+        var typeInfo = expression is ExpressionSyntax value ? model.GetTypeInfo(value, cancellationToken) : default;
+        var authored = typeInfo.Type;
+        var queryWarnings =
+            !preserveNullability
+            && (model.GetNullableContext(expression.SpanStart) & NullableContext.WarningsEnabled) != 0;
+        var queryType = queryWarnings ? ReadQueryType(expression, authored, known) : null;
+        var forgivesNull = queryType is not null && CanContainNullability(queryType);
+        if (queryType is not null && CanBeNull(queryType))
+        {
+            known = known?.TrimEnd('?');
+        }
+        if (preserveNullability
+            && !needsType
+            && (
+                expression is BlockSyntax
+                    && target is null
+                    && HasNullableAnnotations(expression.SpanStart)
+                    && (model.GetNullableContext(expression.SpanStart) & NullableContext.WarningsEnabled) != 0
+                || expression is ExpressionSyntax valueExpression
+                    && (
+                        ReadNullableMapReturn(valueExpression, typeInfo)
+                        || HasNullableAnnotations(expression.SpanStart)
+                            && SymbolExtensions.Unwrap(valueExpression)
+                                is MemberAccessExpressionSyntax
+                                    or ElementAccessExpressionSyntax))
+            && HasNarrowerReturn())
+        {
+            (_types ??= []).Add(new(node.Address, known, null) { ForgivesNull = true });
+            return known;
+        }
+        if (!preserveNullability && !needsType)
+        {
+            if (forgivesNull)
+            {
+                (_types ??= []).Add(new(node.Address, known, null) { ForgivesNull = true });
+            }
+            return known;
+        }
+
+        // An authored target type controls the conversion, not the projection body's natural type.
+        var hasErrors =
+            target is null
+            && authored is { TypeKind: not TypeKind.Error }
+            && ContainsErrorType(authored, expression.SpanStart);
+        if (target is null && authored is { TypeKind: not TypeKind.Error } && !hasErrors)
+        {
+            var aliased = _names.WriteAlias(authored, out var unavailable);
+            if (unavailable is not null
+                && (!unavailable.IsAnonymousType || known is null || known == authored.TypeName()))
+            {
+                RejectType(node, expression, unavailable);
+                return null;
+            }
+            if (needsType && aliased is not null)
+            {
+                return SaveResult(node, aliased).Type;
+            }
+        }
+
+        var invalidKnown = known is not null && hasErrors;
+        if (known is not null && !invalidKnown)
+        {
+            if (needsType
+                && preserveNullability
+                && target is null
+                && authored is not null
+                && CanContainNullability(authored)
+                && HasNullableAnnotations(expression.SpanStart)
+                && (ReadAnnotatedType(node, typeInfo, known, expression) ?? Infer(expression, scope, out _, out _))
+                    is { } annotated
+                && annotated != known)
+            {
+                (_types ??= []).Add(new(node.Address, annotated, null));
+                return annotated;
+            }
+
+            if (forgivesNull)
+            {
+                (_types ??= []).Add(new(node.Address, known, null) { ForgivesNull = true });
+            }
+            return known;
+        }
+
+        var result = Infer(expression, scope, out var rejection, out var mayContainNull, preserveNullability);
+        if (rejection?.Reason == TypeNameDiagnostic.Dynamic)
+        {
+            AddTypeRejection(node, expression, TypeNameDiagnostic.Dynamic, "");
+            return null;
+        }
+        if (rejection is { Type: { } rejected })
+        {
+            AddTypeRejection(node, expression, rejection.Value.Reason, rejected);
+            return null;
+        }
+
+        if (result is not null || rejection is not null || invalidKnown)
+        {
+            (_types ??= []).Add(
+                new(node.Address, result, result is null ? rejection?.Reason ?? "unnameable computed value" : null)
+                {
+                    ForgivesNull = queryWarnings && (forgivesNull || mayContainNull)
+                });
+        }
+
+        return result;
+    }
+
+    private void RejectType(PlanOperationInfo node, SyntaxNode expression, ITypeSymbol unavailable)
+    {
+        if (unavailable.IsAnonymousType)
+        {
+            if (node.FlowKind is Let or Ok)
+            {
+                AddTypeRejection(node, expression, TypeNameDiagnostic.Anonymous, "");
+            }
+            else
+            {
+                (_types ??= []).Add(new(node.Address, null, TypeNameDiagnostic.Anonymous));
+            }
+        }
+        else
+        {
+            AddTypeRejection(node, expression, TypeNameDiagnostic.Reason(unavailable), unavailable.TypeName());
+        }
+    }
+
+    private void AddTypeRejection(PlanOperationInfo node, SyntaxNode expression, string reason, string detail)
+        => (_types ??= []).Add(
+            new(node.Address, null, reason)
+            {
+                RejectionSite = (new(expression.SpanStart - method.SpanStart, expression.Span.Length), detail)
+            });
+
+    private (TextSpan Span, string Name)? FindHiddenSlot(SyntaxNode projection, IReadOnlyList<Slot> scope)
+    {
+        if (scope.Count == 0
+            || ProjectionNames.ReadDeclarations(projection) is not { } declarations)
+        {
+            return null;
+        }
+        foreach (var slot in scope)
+        {
+            if (!declarations.TryGetValue(slot.Name, out var locals))
+            {
+                continue;
+            }
+            foreach (var local in locals)
+            {
+                if (local.ConflictsWithParameter
+                    && projection
+                        .DescendantNodesAndSelf()
+                        .OfType<IdentifierNameSyntax>()
+                        .Any(name =>
+                            name.Identifier.ValueText == slot.Name
+                            && ProjectionNames.IsUnqualifiedName(name)
+                            && !locals.Any(declaration => declaration.Scope.Contains(name.Span))
+                        ))
+                {
+                    return (Relative(local.Name), slot.Name);
+                }
+            }
+        }
+        return null;
+    }
+
+    private TextSpan Relative(TextSpan span) => new(span.Start - method.SpanStart, span.Length);
+
+    private (TextSpan Span, string Name)? FindWrite(
+        SyntaxNode projection,
+        IReadOnlyList<Slot> scope,
+        bool isMap = false,
+        Func<IdentifierNameSyntax, bool>? includes = null)
+    {
+        if (scope.Count == 0 || isMap && scope.Count == 1)
+        {
+            return null;
+        }
+
+        var ownInput = isMap ? ReadMapInput(projection)?.Identifier.ValueText : null;
+        var ownTuple =
+            isMap
+            && projection.Parent is ParenthesizedLambdaExpressionSyntax { ParameterList.Parameters.Count: > 1 } tuple
+                ? tuple.ParameterList.Parameters
+                : default;
+        foreach (var (name, uses) in _writes.Variables)
+        {
+            var slotName = name.Identifier.ValueText;
+            if (!projection.Span.Contains(name.Span)
+                || slotName == ownInput
+                || IsParameter(ownTuple, slotName)
+                || !scope.Any(slot => slot.Name == slotName)
+                || includes?.Invoke(name) == false
+                // Another variable can have the name of the slot.
+                || VariableReferences.Find(model, name, cancellationToken) is not { } reference
+                || scope.FirstOrDefault(slot => slot.Declaration == reference.Declaration - method.SpanStart)
+                    is not { } slot)
+            {
+                continue;
+            }
+
+            foreach (var use in uses)
+            {
+                // Code that never runs uses no member.
+                if (use.Path.Length == 0
+                    || (use.IsAssignment || reference.IsRequired)
+                        && slot.Type is { } typeName
+                        && ReadSlotType(slot, typeName, name) is { } type
+                        && _writes.IsWrite(use, type, access => BindUse(access, name, typeName, scope)))
+                {
+                    return (Relative(use.Node.Span), slotName);
+                }
+            }
+        }
+        return null;
+    }
+
+    // Generated factories do not exist yet, which can leave the variable without a type where it is written.
+    private ISymbol? BindUse(
+        ExpressionSyntax access,
+        IdentifierNameSyntax receiver,
+        string typeName,
+        IReadOnlyList<Slot> scope)
+    {
+        var replacements = new Dictionary<ExpressionSyntax, ExpressionSyntax> { [receiver] = MakeTyped(typeName) };
+        var selected = Bind();
+        BaseArgumentListSyntax? arguments = access switch
+        {
+            InvocationExpressionSyntax call => call.ArgumentList,
+            ElementAccessExpressionSyntax element => element.ArgumentList,
+            _ => null
+        };
+        if (selected is not null || arguments is null)
+        {
+            return selected;
+        }
+
+        // The factory can also leave a lambda parameter untyped. Retry with linked argument types so generic
+        // calls such as HashCode.Add(x) bind.
+        foreach (var argument in arguments.Arguments)
+        {
+            if (argument.RefKindKeyword.RawKind == 0
+                && SymbolExtensions.Unwrap(argument.Expression) is IdentifierNameSyntax identifier
+                && model.GetTypeInfo(identifier, cancellationToken).Type is not { TypeKind: not TypeKind.Error }
+                && FindVariableType(identifier, scope) is { } argumentType)
+            {
+                replacements[identifier] = MakeTyped(argumentType);
+            }
+        }
+        return replacements.Count > 1 ? Bind() : null;
+
+        ISymbol? Bind()
+        {
+            var binding = model.GetSpeculativeSymbolInfo(
+                receiver.SpanStart,
+                access.ReplaceNodes(replacements.Keys, (node, _) => replacements[node]),
+                SpeculativeBindingOption.BindAsExpression);
+            return binding.Symbol ?? (binding.CandidateSymbols.Length == 1 ? binding.CandidateSymbols[0] : null);
+        }
+
+        static ExpressionSyntax MakeTyped(string type)
+            => SyntaxFactory.DefaultExpression(SyntaxFactory.ParseTypeName(type));
+    }
+
+    private ITypeSymbol? ReadSlotType(Slot slot, string typeName, IdentifierNameSyntax use)
+    {
+        // A generic local function can shadow a type parameter in the linked spelling.
+        for (var ancestor = use.Parent; ancestor is not null && ancestor != method; ancestor = ancestor.Parent)
+        {
+            if (ancestor is LocalFunctionStatementSyntax { TypeParameterList: not null })
+            {
+                return ReadLinkedType(typeName, use.SpanStart);
+            }
+        }
+        if (!slot.HasBoundType)
+        {
+            slot.BoundType = ReadLinkedType(typeName, use.SpanStart);
+            slot.HasBoundType = true;
+        }
+        return slot.BoundType;
+    }
+
+    private bool HasNarrowerReturn()
+        => model.GetDeclaredSymbol(method, cancellationToken)?.ReturnType
+            is INamedTypeSymbol { TypeArguments.Length: 1 } step
+        && step.TypeArgumentNullableAnnotations[0] == NullableAnnotation.NotAnnotated
+        && CanBeNull(step.TypeArguments[0]);
+
+    private bool ReadNullableMapReturn(ExpressionSyntax value, TypeInfo info)
+    {
+        if (info.Nullability.FlowState == NullableFlowState.MaybeNull)
+        {
+            return true;
+        }
+        if (SymbolExtensions.Unwrap(value) is not InvocationExpressionSyntax call)
+        {
+            return false;
+        }
+        var binding = model.GetSymbolInfo(call, cancellationToken);
+        var symbol = binding.Symbol ?? (binding.CandidateSymbols.Length == 1 ? binding.CandidateSymbols[0] : null);
+        return symbol is IMethodSymbol { ReturnNullableAnnotation: NullableAnnotation.Annotated };
+    }
+
+    private ITypeSymbol? ReadQueryType(SyntaxNode expression, ITypeSymbol? authored, string? known)
+    {
+        // Query range variables don't expose the projection's top-level nullability.
+        // The linked type remains usable even when the authored callback was unbound.
+        return authored is not null && !ContainsErrorType(authored, expression.SpanStart) ? authored
+            : known is null ? null : ReadLinkedType(known, expression.SpanStart);
+    }
+
+    private ITypeSymbol? ReadLinkedType(string type, int position)
+        => model
+            .GetSpeculativeTypeInfo(
+                position,
+                SyntaxFactory.ParseTypeName(type),
+                SpeculativeBindingOption.BindAsTypeOrNamespace)
+            .Type;
+
+    private static bool CanBeNull(ITypeSymbol type)
+        => type.IsReferenceType || type is ITypeParameterSymbol { IsValueType: false };
+
+    private string? ReadAnnotatedType(PlanOperationInfo node, TypeInfo info, string known, SyntaxNode expression)
+    {
+        // A bound Map has already inferred its continuation type. A generic body
+        // can be MaybeNull even when the bound type argument is unannotated.
+        if (info.Type is ITypeParameterSymbol
+            && node.Site is { } site
+            && FindSite(site) is InvocationExpressionSyntax map
+            && model.GetSymbolInfo(map, cancellationToken).Symbol
+                is IMethodSymbol { ReturnType: INamedTypeSymbol { TypeArguments.Length: 1 } resultStep }
+            && resultStep.IsDefinition(KnownTypeSymbols.GetOrCreate(model.Compilation).Step)
+            && resultStep.TypeArguments[0] is ITypeParameterSymbol parameter)
+        {
+            return parameter.WithNullableAnnotation(resultStep.TypeArgumentNullableAnnotations[0]).TypeName();
+        }
+
+        if (info.Type is not { } type
+            || info.Nullability.FlowState == NullableFlowState.None
+            || ContainsErrorType(type, expression.SpanStart)
+            || !HasBoundMapInput(expression)
+            || type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).TypeName() != known.TrimEnd('?'))
+        {
+            return null;
+        }
+
+        // Roslyn's flow state supplies the outer annotation; the symbol keeps nested annotations.
+        return type.WithNullableAnnotation(
+                info.Nullability.FlowState == NullableFlowState.MaybeNull
+                    ? NullableAnnotation.Annotated
+                    : NullableAnnotation.NotAnnotated)
+            .TypeName();
+    }
+
+    private bool HasBoundMapInput(SyntaxNode body)
+    {
+        var parameter = ReadMapInput(body);
+        return parameter is not null
+            && model.GetDeclaredSymbol(parameter, cancellationToken) is IParameterSymbol input
+            && !ContainsErrorType(input.Type, parameter.SpanStart);
+    }
+
+    private static ParameterSyntax? ReadMapInput(SyntaxNode body)
+        => body.Parent switch
+        {
+            SimpleLambdaExpressionSyntax lambda => lambda.Parameter,
+            ParenthesizedLambdaExpressionSyntax { ParameterList.Parameters: { Count: 1 } parameters } => parameters[0],
+            _ => null
+        };
+
+    private string? ReadBlockRejection(PlanOperationInfo node, BlockSyntax block)
+    {
+        var hasValueReturn = false;
+        var hasBareReturn = false;
+        foreach (
+            var statement in block.DescendantNodes(static node =>
+                node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)
+            ))
+        {
+            switch (statement)
+            {
+                case YieldStatementSyntax:
+                    return "projection contains yield";
+                case ReturnStatementSyntax { Expression: null }:
+                    hasBareReturn = true;
+                    break;
+                case ReturnStatementSyntax:
+                    hasValueReturn = true;
+                    break;
+            }
+        }
+
+        var boundInput = HasBoundMapInput(block);
+        foreach (var diagnostic in model.GetDiagnostics(block.Span, cancellationToken))
+        {
+            if (diagnostic.Severity != DiagnosticSeverity.Error || diagnostic.IsWarningAsError)
+            {
+                continue;
+            }
+
+            // Generated step factories do not exist in the input compilation. Leave
+            // those references to Foam's separate step-usage and factory checks.
+            if (diagnostic.Id == "CS0103")
+            {
+                if (block.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true)
+                    is not IdentifierNameSyntax { Identifier.ValueText: "Steps" })
+                {
+                    return "projection binding error";
+                }
+            }
+            else if (boundInput)
+            {
+                return "projection binding error";
+            }
+        }
+
+        if (!boundInput)
+        {
+            // These errors would otherwise surface on the generated helper signature
+            // or plan plumbing, outside the mapped body.
+            if (hasBareReturn || !hasValueReturn && ReadExplicitMapResult(node, block) is null)
+            {
+                return "projection binding error";
+            }
+            if (block.Statements.Count > 0
+                && model.AnalyzeControlFlow(block.Statements[0], block.Statements.Last())
+                    is { Succeeded: true, EndPointIsReachable: true })
+            {
+                return "projection binding error";
+            }
+        }
+        return null;
+    }
+
+    private string? Infer(
+        SyntaxNode expression,
+        IReadOnlyList<Slot> scope,
+        out InferenceRejection? rejection,
+        out bool mayContainNull,
+        bool preserveNullability = true,
+        bool requireWritableTuple = false,
+        string? text = null)
+    {
+        rejection = null;
+        mayContainNull = false;
+        if (scope.Count == 0 || scope.Any(static slot => slot.Type is null))
+        {
+            return null;
+        }
+
+        // A naturally typed lambda supplies the earlier range and continuation variables.
+        // Binding its return type needs only authored syntax and the linked result types.
+        // Do not introduce a probe parameter for a name declared in the copied body.
+        var declarations = expression is BlockSyntax ? ProjectionNames.ReadDeclarations(expression) : null;
+        // A parameter stands for one variable of the authored code. Another variable of its name hides it, and
+        // a variable without a planned type must be bound where the expression is written, not at the method
+        // start, where its name can mean a member or another slot.
+        var reads = ReadOuterVariables(expression);
+        var others = reads.Where(read => !scope.Any(slot => slot.Declaration == read.Declaration)).ToArray();
+        var readsOtherVariable = others.Any(read => !_variableTypes.ContainsKey(read.Declaration));
+        var visible = scope
+            .Where(slot => !reads.Any(read => read.Name == slot.Name && read.Declaration != slot.Declaration))
+            .Select(static slot => (slot.Name, Type: slot.Type!))
+            .Concat(
+                others
+                    .Where(read => _variableTypes.ContainsKey(read.Declaration))
+                    .Select(read => (read.Name, Type: ReadVariableType(expression, read, scope))));
+        var parameters = (
+            declarations is null
+                ? visible
+                : visible.Where(variable =>
+                    !declarations.TryGetValue(variable.Name, out var locals)
+                    || !locals.Any(static local => local.ConflictsWithParameter)
+                )).Select(static variable => $"{variable.Type} {CSharpIdentifier.Escape(variable.Name)}");
+        // Read the expression's type and flow state together instead of inferring
+        // its natural return type and then binding it again for nullability.
+        const NullableContext nullable = NullableContext.AnnotationsEnabled | NullableContext.WarningsEnabled;
+        if (preserveNullability
+            && !readsOtherVariable
+            && expression is ExpressionSyntax value
+            && (model.GetNullableContext(value.SpanStart) & nullable) == nullable
+            && InferExpression(text ?? value.ToString(), parameters) is { } inferred)
+        {
+            return ReadInferredType(inferred, value.SpanStart, out rejection, requireWritableTuple);
+        }
+
+        var probe = SyntaxFactory.ParseExpression(
+            $"new[] {{ ({string.Join(", ", parameters)}) => {text ?? expression.ToString()} }}");
+        var type = model
+            .GetSpeculativeTypeInfo(expression.SpanStart, probe, SpeculativeBindingOption.BindAsExpression)
+            .Type;
+        if (type is not IArrayTypeSymbol { ElementType: INamedTypeSymbol { DelegateInvokeMethod: { } invoke } })
+        {
+            return null;
+        }
+
+        var result = invoke.ReturnType.WithNullableAnnotation(invoke.ReturnNullableAnnotation);
+        mayContainNull = !preserveNullability && CanContainNullability(result);
+        if (preserveNullability
+            && !readsOtherVariable
+            && CanContainNullability(result)
+            && HasNullableAnnotations(expression.SpanStart)
+            && InferNullable(text ?? expression.ToString(), expression.SpanStart, parameters) is { } annotated)
+        {
+            return annotated;
+        }
+        if (!preserveNullability && !result.IsValueType)
+        {
+            result = result.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
+        }
+        return ReadInferredType(result, expression.SpanStart, out rejection, requireWritableTuple);
+    }
+
+    internal readonly record struct InferenceRejection(string Reason, string? Type = null);
+
+    // The linked type of a pattern variable. Flow analysis does not know the type of a computed value or of a
+    // part of a value from a generated factory, so infer that one from the pattern.
+    private string? ReadPatternType(PlanOperationInfo binding, IReadOnlyList<Slot> scope)
+    {
+        if (binding.Site is not { } site
+            || FindSite(site) is not SingleVariableDesignationSyntax variable)
+        {
+            return null;
+        }
+
+        var type = binding.ValueType;
+        // The planned type of a value from a generated factory does not say that a var pattern can match null.
+        var mayBeNull =
+            variable.Parent is VarPatternSyntax
+            && model.GetDeclaredSymbol(variable, cancellationToken) is ILocalSymbol { Type.TypeKind: TypeKind.Error };
+        var inferred = type is null || mayBeNull ? InferPatternType(variable, scope) : null;
+        if (type is null && inferred is not null)
+        {
+            SaveResult(binding, inferred);
+        }
+        if (type is null || inferred == type + "?")
+        {
+            type = inferred;
+        }
+        if (type is not null)
+        {
+            _variableTypes[binding.LocalDeclarations[0]] = type;
+        }
+        return type;
+    }
+
+    private string? InferPatternType(SingleVariableDesignationSyntax variable, IReadOnlyList<Slot> scope)
+    {
+        var name = variable.Identifier.Text;
+        return variable
+            .Ancestors()
+            .FirstOrDefault(static node => node is IsPatternExpressionSyntax or SwitchExpressionArmSyntax) switch
+        {
+            IsPatternExpressionSyntax pattern => Infer(
+                pattern,
+                scope,
+                out _,
+                out _,
+                text: $"({pattern}) ? {name} : throw null!"),
+            // Another part of an arm can declare the variable, where its pattern says nothing about the type.
+            SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax match } arm
+                when arm.Pattern.Span.Contains(variable.Span) => Infer(
+                match,
+                scope,
+                out _,
+                out _,
+                text: $"({match.GoverningExpression}) switch {{ {arm.Pattern} => {name}, _ => throw null! }}"),
+            _ => null
+        };
+    }
+
+    // The planned type of a variable. Another variable or a member can have its name.
+    private string? FindVariableType(IdentifierNameSyntax identifier, IReadOnlyList<Slot> scope)
+    {
+        if (FindDeclaration(identifier) is not { } declaration)
+        {
+            return null;
+        }
+
+        _variableTypes.TryGetValue(declaration, out var type);
+        return scope.FirstOrDefault(slot => slot.Declaration == declaration)?.Type ?? type;
+    }
+
+    // The planned type does not say what the conditions around a copy prove about null, nor that a var pattern
+    // or an out argument can give null. The copy keeps the null state that the variable has there.
+    private string ReadVariableType(
+        SyntaxNode expression,
+        (string Name, int Declaration) variable,
+        IReadOnlyList<Slot> scope)
+    {
+        var type = _variableTypes[variable.Declaration];
+        return
+            InferVariableType(expression, variable, scope) is { } inferred && inferred.TrimEnd('?') == type.TrimEnd('?')
+            ? inferred
+            : type;
+    }
+
+    // Generated factories can leave the null state of a variable unknown, so read it again from the conditions
+    // that lead to the expression, with the types of the plan. A copy from a switch arm does not state what the
+    // arm proves, so the arm is not read either.
+    private string? InferVariableType(
+        SyntaxNode expression,
+        (string Name, int Declaration) variable,
+        IReadOnlyList<Slot> scope)
+    {
+        const NullableContext nullable = NullableContext.AnnotationsEnabled | NullableContext.WarningsEnabled;
+        if ((model.GetNullableContext(expression.SpanStart) & nullable) != nullable)
+        {
+            return null;
+        }
+
+        var declaration = method.SpanStart + variable.Declaration;
+        var name = CSharpIdentifier.Escape(variable.Name);
+        var text = name;
+        var conditions = new List<SyntaxNode>();
+        for (var node = expression; !DeclaresVariable() && node != method; node = node.Parent!)
+        {
+            switch (node.Parent)
+            {
+                case ConditionalExpressionSyntax conditional when node == conditional.WhenTrue:
+                    text = $"({conditional.Condition}) ? ({text}) : throw null!";
+                    conditions.Add(conditional.Condition);
+                    break;
+                case ConditionalExpressionSyntax conditional when node == conditional.WhenFalse:
+                    text = $"({conditional.Condition}) ? throw null! : ({text})";
+                    conditions.Add(conditional.Condition);
+                    break;
+            }
+        }
+        if (!DeclaresVariable())
+        {
+            // After the conditional, both of its outcomes count.
+            var condition = method
+                .FindToken(declaration)
+                .Parent!.Ancestors()
+                .OfType<ConditionalExpressionSyntax>()
+                .FirstOrDefault(conditional => conditional.Condition.Span.Contains(declaration))
+                ?.Condition;
+            if (condition is null)
+            {
+                return null;
+            }
+            text = $"({condition}) ? {name} : {name}";
+            conditions = [condition];
+        }
+
+        var parameters = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var read in conditions.SelectMany(ReadOuterVariables))
+        {
+            if (!conditions.Any(condition => condition.Span.Contains(method.SpanStart + read.Declaration)))
+            {
+                _variableTypes.TryGetValue(read.Declaration, out var other);
+                if ((scope.FirstOrDefault(slot => slot.Declaration == read.Declaration)?.Type ?? other) is not { } type)
+                {
+                    return null;
+                }
+                parameters[read.Name] = $"{type} {CSharpIdentifier.Escape(read.Name)}";
+            }
+        }
+        return InferExpression(text, parameters.Values) is { } result
+            ? ReadInferredType(result, expression.SpanStart, out _, requireWritableTuple: false)
+            : null;
+
+        bool DeclaresVariable() => conditions.Any(condition => condition.Span.Contains(declaration));
+    }
+
+    private int? FindDeclaration(IdentifierNameSyntax identifier)
+        => VariableReferences.Find(model, identifier, cancellationToken)?.Declaration - method.SpanStart;
+
+    // The variables that the expression reads and the method declares outside of it, by declaration.
+    private List<(string Name, int Declaration)> ReadOuterVariables(SyntaxNode expression)
+    {
+        var reads = new List<(string Name, int Declaration)>();
+        if ((_declaredNames ??= ProjectionNames.ReadDeclarations(method)) is not { } declared)
+        {
+            return reads;
+        }
+
+        foreach (var identifier in expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+        {
+            var name = identifier.Identifier.ValueText;
+            if (declared.ContainsKey(name)
+                && VariableReferences.Find(model, identifier, cancellationToken) is { } reference
+                && !expression.Span.Contains(reference.Declaration)
+                && method.Span.Contains(reference.Declaration))
+            {
+                var declaration = reference.Declaration - method.SpanStart;
+                if (!reads.Contains((name, declaration)))
+                {
+                    reads.Add((name, declaration));
+                }
+            }
+        }
+        return reads;
+    }
+
+    internal string? ReadInferredType(
+        ITypeSymbol result,
+        int position,
+        out InferenceRejection? rejection,
+        bool requireWritableTuple)
+    {
+        if (result.TypeKind == TypeKind.Dynamic)
+        {
+            rejection = new(TypeNameDiagnostic.Dynamic);
+            return null;
+        }
+
+        rejection = null;
+        if (ContainsErrorType(result, position))
+        {
+            return null;
+        }
+
+        if (_names.FindUnavailable(result) is { } unavailable)
+        {
+            rejection = unavailable.IsAnonymousType
+                ? new(TypeNameDiagnostic.Anonymous)
+                : new(TypeNameDiagnostic.Reason(unavailable), unavailable.TypeName());
+            return null;
+        }
+
+        if (requireWritableTuple && result is INamedTypeSymbol { IsTupleType: true })
+        {
+            return IsWritableSlotType(result) ? _names.Format(result) : null;
+        }
+
+        if (ComposedReceiverType.ReadTypeName(model, position, result) is { } name)
+        {
+            return name.ToString();
+        }
+
+        rejection = new(ContainsAnonymousType(result) ? TypeNameDiagnostic.Anonymous : "unnameable computed value");
+        return null;
+    }
+
+    private ITypeSymbol? InferExpression(string expression, IEnumerable<string> parameters)
+    {
+        var probe = SyntaxFactory.ParseStatement(
+            $"{{ _ = new[] {{ ({string.Join(", ", parameters)}) => {expression} }}; }}");
+        if (probe is not BlockSyntax { ContainsDiagnostics: false } block
+            || (method.Body?.OpenBraceToken.Span.End ?? method.ExpressionBody?.Expression.SpanStart)
+                is not { } position)
+        {
+            return null;
+        }
+
+        var replacement = method.WithExpressionBody(null).WithSemicolonToken(default).WithBody(block);
+        if (replacement.Body is not { Statements: { Count: 1 } statements }
+            || statements[0]
+                is not ExpressionStatementSyntax
+                {
+                    Expression: AssignmentExpressionSyntax
+                    {
+                        Right: ImplicitArrayCreationExpressionSyntax { Initializer.Expressions: { Count: 1 } items }
+                    }
+                }
+            || items[0] is not LambdaExpressionSyntax { Body: ExpressionSyntax body }
+            || !model.TryGetSpeculativeSemanticModelForMethodBody(position, replacement, out var rebound))
+        {
+            return null;
+        }
+
+        var info = rebound.GetTypeInfo(body, cancellationToken);
+        if (info.Type is not { TypeKind: not TypeKind.Error } type
+            || info.Nullability.FlowState == NullableFlowState.None)
+        {
+            return null;
+        }
+
+        return CanBeNull(type)
+            ? type.WithNullableAnnotation(
+                info.Nullability.FlowState == NullableFlowState.MaybeNull
+                    ? NullableAnnotation.Annotated
+                    : NullableAnnotation.NotAnnotated)
+            : type;
+    }
+
+    private string? InferNullable(string body, int bodyStart, IEnumerable<string> parameters)
+    {
+        // A natural lambda type omits nullable flow information. Generic method inference
+        // incorporates it, including when several returns contribute to one result type.
+        var probeName = "__foamProbe";
+        var authored = method.ToString();
+        while (authored.IndexOf(probeName, StringComparison.Ordinal) >= 0)
+        {
+            probeName += "_";
+        }
+
+        var block = (BlockSyntax)
+            SyntaxFactory.ParseStatement(
+                $$"""
+                {
+                    static TResult {{probeName}}<TResult>(global::System.Func<TResult> projection) => default!;
+                    _ = new[] { ({{string.Join(", ", parameters)}}) => {{probeName}}(() => {{body}}) };
+                }
+                """);
+        var replacement = method.WithExpressionBody(null).WithSemicolonToken(default).WithBody(block);
+        var position = method.Body?.OpenBraceToken.Span.End ?? method.ExpressionBody!.Expression.SpanStart;
+        if (!model.TryGetSpeculativeSemanticModelForMethodBody(position, replacement, out var rebound))
+        {
+            return null;
+        }
+
+        var invocation = replacement.Body!.Statements[1].DescendantNodes().OfType<InvocationExpressionSyntax>().First();
+        if (rebound.GetSymbolInfo(invocation, cancellationToken).Symbol
+            is not IMethodSymbol { TypeArguments.Length: 1 } inferred)
+        {
+            return null;
+        }
+
+        var result = inferred.TypeArguments[0].WithNullableAnnotation(inferred.TypeArgumentNullableAnnotations[0]);
+        return ComposedReceiverType.ReadTypeName(model, bodyStart, result)?.ToString();
+    }
+
+    private bool HasNullableAnnotations(int position)
+        => (model.GetNullableContext(position) & NullableContext.AnnotationsEnabled) != 0;
+
+    private static bool CanContainNullability(ITypeSymbol type)
+        => type.IsReferenceType
+        || type is ITypeParameterSymbol
+        || type is INamedTypeSymbol named && named.TypeArguments.Any(CanContainNullability);
+
+    private SyntaxNode? FindSite(TextSpan site)
+        => site is { Start: >= 0, Length: > 0 }
+            ? method.FindNode(new TextSpan(method.SpanStart + site.Start, site.Length), getInnermostNodeForTie: true)
+            : null;
+
+    private static IReadOnlyList<Slot> BindContinuation(
+        IReadOnlyList<Slot> scope,
+        PlanOperationInfo node,
+        string? input,
+        string[]? items)
+    {
+        if (items is null)
+        {
+            return BindSlot(scope, node, input);
+        }
+
+        var names = node.LocalNames;
+        var discard = names.Count(static name => name == "_") > 1;
+        for (var i = 0; i < names.Count; i++)
+        {
+            if (!discard || names[i] != "_")
+            {
+                scope = BindSlot(scope, names[i], items[i], node.LocalDeclarations[i], isTupleItem: true);
+            }
+        }
+        return scope;
+    }
+
+    private static void CaptureInputs(WithLinkedInputs capture, SyntaxNode body, string? input, string[]? items)
+    {
+        if (items is not null && body.Parent is ParenthesizedLambdaExpressionSyntax lambda)
+        {
+            for (var i = 0; i < items.Length; i++)
+            {
+                var parameter = lambda.ParameterList.Parameters[i];
+                if (parameter.Type is null)
+                {
+                    capture.Capture(parameter.Identifier, items[i]);
+                }
+            }
+        }
+        else if (ReadMapInput(body) is { Type: null } parameter)
+        {
+            capture.Capture(parameter.Identifier, input);
+        }
+    }
+
+    private static IReadOnlyList<Slot> BindSlot(IReadOnlyList<Slot> scope, PlanOperationInfo node, string? type)
+    {
+        if (node.LocalNames.Count != 1)
+        {
+            return scope;
+        }
+
+        return BindSlot(scope, node.LocalNames[0], type, node.LocalDeclarations[0]);
+    }
+
+    private static IReadOnlyList<Slot> BindSlot(
+        IReadOnlyList<Slot> scope,
+        string name,
+        string? type,
+        int declaration,
+        bool isTupleItem = false)
+    {
+        var slot = new Slot(name, type, declaration) { IsTupleItem = isTupleItem };
+        for (var i = 0; i < scope.Count; i++)
+        {
+            if (scope[i].Name == slot.Name)
+            {
+                // The probe declares only the names the authored projection can see.
+                Slot[] visible = [.. scope];
+                visible[i] = slot;
+                return visible;
+            }
+        }
+
+        return [.. scope, slot];
+    }
+
+    private TypeSyntax? ReadExplicitMapResult(PlanOperationInfo node, SyntaxNode expression)
+    {
+        if (node.Form != PlanForm.Map)
+        {
+            return null;
+        }
+
+        if (node.Site is { } site
+            && FindSite(site) is InvocationExpressionSyntax call
+            && call.Expression is MemberAccessExpressionSyntax { Name: GenericNameSyntax generic }
+            && generic.Arity == node.LocalNames.Count + 1)
+        {
+            return generic.TypeArgumentList.Arguments[node.LocalNames.Count];
+        }
+
+        return (expression.Parent as ParenthesizedLambdaExpressionSyntax)?.ReturnType;
+    }
+
+    private static bool IsParameter(SeparatedSyntaxList<ParameterSyntax> parameters, string name)
+    {
+        foreach (var parameter in parameters)
+        {
+            if (parameter.Identifier.ValueText == name)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool IsWritableSlotType(ITypeSymbol type) => ForEachSourceBinding.CanWrite(type, method);
+
+    private bool ContainsErrorType(ITypeSymbol type, int position)
+        => type.TypeKind == TypeKind.Error
+        || type switch
+        {
+            ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } parameter => !model
+                .LookupSymbols(position, name: parameter.Name)
+                .Any(symbol => SymbolEqualityComparer.Default.Equals(symbol, parameter)),
+            INamedTypeSymbol named => named.TypeArguments.Any(argument => ContainsErrorType(argument, position))
+                || named.ContainingType is { } container && ContainsErrorType(container, position),
+            IArrayTypeSymbol array => ContainsErrorType(array.ElementType, position),
+            _ => false
+        };
+
+    private static bool ContainsAnonymousType(ITypeSymbol type)
+        => type switch
+        {
+            INamedTypeSymbol named => named.IsAnonymousType || named.TypeArguments.Any(ContainsAnonymousType),
+            IArrayTypeSymbol array => ContainsAnonymousType(array.ElementType),
+            _ => false
+        };
+
+    // Declaration is where the method declares the variable, relative to the method start.
+    private sealed record Slot(string Name, string? Type, int Declaration)
+    {
+        public bool IsTupleItem { get; init; }
+        public bool HasBoundType { get; set; }
+        public ITypeSymbol? BoundType { get; set; }
+    }
+}

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../examples/Inspection/Inspection.csproj" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" />
+    <ProjectReference Include="../../src/Foam.Resilience/Foam.Resilience.csproj" />
+    <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
+    <PackageReference Include="CookieCrumble.Xunit3" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Mocha.Mediator" />
+    <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />
+    <None Include="../../docs/*.md" Link="docs/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/diagnostics/FOAM401.md" Link="docs/diagnostics/FOAM401.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/diagnostics/README.md" Link="docs/diagnostics/README.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../README.md" Link="docs/README.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/Inspection/PreviewProject.cs" Link="examples/Inspection/PreviewProject.cs"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/Projects/**/*.cs" Exclude="../../examples/Projects/obj/**;../../examples/Projects/bin/**"
+          Link="examples/Projects/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/Transactions/**/*.cs" Exclude="../../examples/Transactions/obj/**;../../examples/Transactions/bin/**"
+          Link="examples/Transactions/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

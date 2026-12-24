@@ -1,0 +1,139 @@
+using CookieCrumble;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Foam.Analyzers.Tests;
+
+public sealed class NamedConstructorTests
+{
+    private const string Application = """
+        using Foam;
+        using static Foam.Flow;
+
+        namespace Application;
+
+        [Step]
+        public partial record Child
+        {
+            private Result<int> Execute() => Ok(42);
+        }
+
+        [Step]
+        public partial record Run
+        {
+            private IStep<int> Execute() => new Wrappers.Wrap(ARGUMENT);
+        }
+        """;
+
+    [Fact]
+    public async Task Link_Should_CarryTheCheckedInput_When_NamedArgumentsAreReordered()
+    {
+        // arrange
+        const string declarations = """
+            using Foam;
+            using static Foam.Flow;
+
+            namespace Wrappers;
+
+            public record Writable;
+
+            [Step]
+            public partial record Check([Post<Writable>] int Item)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
+
+            [Step]
+            public partial record Save([Pre<Writable>] int Item)
+            {
+                private Result<int> Execute() => Ok(Item);
+            }
+
+            [Step]
+            public partial record Wrap(IStep<int> Next, int Item)
+            {
+                private IStep<int> Execute() => Steps.Check(Item).Then(_ => Next);
+            }
+            """;
+        var source = Application.Replace("record Run", "record Run(int Item)", StringComparison.Ordinal)
+            .Replace("Wrap(ARGUMENT)", "Wrap(Item: Item, Next: new Child()).Then(_ => Wrappers.Steps.Save(Item))",
+                StringComparison.Ordinal);
+        var test = new CompilationTest(source);
+        test.Add(declarations, "Wrap.cs");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+        Assert.Equal(("Next", "Foam.IStep<int>"), GetSelectedParameter(run.Output));
+        await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("LocalReordered", false, "Bonus: 5, Next: new Child()")]
+    [InlineData("ImportedReordered", true, "Bonus: 5, Next: new Child()")]
+    [InlineData("LocalOptional", false, "Next: new Child()")]
+    [InlineData("ImportedOptional", true, "Next: new Child()")]
+    [InlineData("LocalPositional", false, "new Child(), 5")]
+    [InlineData("ImportedPositional", true, "new Child(), 5")]
+    [InlineData("LocalFactoryPositional", false, "Steps.Child(), 5")]
+    [InlineData("ImportedFactoryPositional", true, "Steps.Child(), 5")]
+    [InlineData("LocalFactoryNamed", false, "Bonus: 5, Next: Steps.Child()")]
+    [InlineData("ImportedFactoryNamed", true, "Bonus: 5, Next: Steps.Child()")]
+    public async Task Link_Should_BindThePositionalConstructor_When_AReadonlyStructTakesAGeneratedChild(
+        string caseName,
+        bool useReference,
+        string arguments)
+    {
+        // arrange
+        const string declarations = """
+            using Foam;
+
+            namespace Wrappers;
+
+            [Step]
+            public readonly partial record struct Wrap(IStep<int> Next, int Bonus = 0)
+            {
+                private IStep<int> Execute() => Next;
+            }
+            """;
+        var producer = new CompilationTest(declarations, "WrapperLibrary").Run();
+        var source = Application.Replace("ARGUMENT", arguments, StringComparison.Ordinal);
+        var test = new CompilationTest(source,
+            reference: useReference ? producer.EmitReference(metadataOnly: true) : null);
+        if (!useReference)
+        {
+            test.Add(declarations, "Wrap.cs");
+        }
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+        Assert.Equal(("Next", "Foam.IStep<int>"), GetSelectedParameter(run.Output));
+        await run.GetSnapshot(caseName, reference: useReference ? producer : null)
+            .MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static (string Name, string Type) GetSelectedParameter(Compilation compilation)
+    {
+        var constructor = (IMethodSymbol)GetConstructorInfo(compilation).Symbol!;
+        var parameter = constructor.Parameters[0];
+        return (parameter.Name, parameter.Type.ToDisplayString());
+    }
+
+    private static SymbolInfo GetConstructorInfo(Compilation compilation)
+    {
+        var creation = GetConstructorCreation(compilation);
+        return compilation.GetSemanticModel(creation.SyntaxTree).GetSymbolInfo(creation);
+    }
+
+    private static ObjectCreationExpressionSyntax GetConstructorCreation(Compilation compilation)
+        => compilation.SyntaxTrees.Single(static tree => tree.FilePath == "Steps.cs").GetRoot()
+            .DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
+            .Single(static site => site.Type is QualifiedNameSyntax { Right.Identifier.ValueText: "Wrap" });
+}

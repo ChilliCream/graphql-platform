@@ -1,0 +1,151 @@
+using System.Collections.Immutable;
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Foam.Analyzers.Inspectors;
+
+/// <summary>
+/// Holds semantic inputs and collectors for one marked declaration.
+/// </summary>
+internal sealed class InspectionContext(
+    TypeDeclarationSyntax syntax,
+    INamedTypeSymbol type,
+    SemanticModel model,
+    KnownTypeSymbols symbols,
+    CancellationToken cancellationToken)
+{
+    public TypeDeclarationSyntax Syntax { get; } = syntax;
+
+    public INamedTypeSymbol Type { get; } = type;
+
+    public SemanticModel SemanticModel { get; private set; } = model;
+
+    public KnownTypeSymbols Symbols { get; } = symbols;
+
+    public CancellationToken CancellationToken { get; } = cancellationToken;
+
+    public LocationInfo Site { get; } = LocationInfo.At(syntax.Identifier.GetLocation());
+
+    public List<DiagnosticInfo> Diagnostics { get; } = [];
+
+    private SortedSet<string>? _aliases;
+
+    public EquatableArray<string> ExternAliases => _aliases is null ? default : new(_aliases);
+
+    public bool HasUnnameableType { get; private set; }
+
+    public string? WriteType(
+        ITypeSymbol type,
+        SyntaxNode site,
+        bool runtime = false,
+        bool signature = false,
+        bool insideDeclaringType = false)
+    {
+        var name = GeneratedTypeNames
+            .For(SemanticModel.Compilation)
+            .Write(type, out var unavailable, out var aliases, runtime);
+        var reason = unavailable is null ? null : TypeNameDiagnostic.Reason(unavailable);
+        if (unavailable is null
+            && FindInaccessible(type, signature) is { } inaccessible
+            && (!insideDeclaringType || !SemanticModel.Compilation.IsSymbolAccessibleWithin(type, Type)))
+        {
+            unavailable = inaccessible;
+            reason = TypeNameDiagnostic.Inaccessible;
+        }
+        if (unavailable is not null)
+        {
+            if (!HasUnnameableType)
+            {
+                HasUnnameableType = true;
+                Diagnostics.Add(
+                    TypeNameDiagnostic
+                        .Build(site.GetLocation(), Type.GetStepIdentity().DisplayName, reason!, unavailable.TypeName())
+                        .Build());
+            }
+            return null;
+        }
+        if (aliases is not null)
+        {
+            foreach (var alias in aliases.Values)
+            {
+                (_aliases ??= new(StringComparer.Ordinal)).Add(CSharpIdentifier.Escape(alias));
+            }
+        }
+        return name;
+    }
+
+    private ITypeSymbol? FindInaccessible(ITypeSymbol type, bool signature)
+    {
+        switch (type)
+        {
+            case IArrayTypeSymbol array:
+                return FindInaccessible(array.ElementType, signature);
+            case INamedTypeSymbol named when named.SpecialType == SpecialType.None && named.TypeKind != TypeKind.Error:
+                if (named.DeclaredAccessibility
+                        is Accessibility.Private
+                            or Accessibility.Protected
+                            or Accessibility.ProtectedAndInternal
+                    || named.DeclaredAccessibility == Accessibility.ProtectedOrInternal
+                        && !named.IsInternalVisibleTo(SemanticModel.Compilation)
+                    || signature
+                        && Type.DeclaredAccessibility == Accessibility.Public
+                        && named.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal)
+                {
+                    return named;
+                }
+                if (named.ContainingType is { } parent
+                    && FindInaccessible(parent, signature) is { } inaccessible)
+                {
+                    return inaccessible;
+                }
+                foreach (var argument in named.TypeArguments)
+                {
+                    if (FindInaccessible(argument, signature) is { } item)
+                    {
+                        return item;
+                    }
+                }
+                break;
+        }
+        return null;
+    }
+
+    public EquatableArray<string> ReadConditions(
+        ImmutableArray<AttributeData> attributes,
+        ImmutableArray<INamedTypeSymbol> definitions,
+        SyntaxNode site)
+    {
+        List<string>? names = null;
+        foreach (var attribute in attributes)
+        {
+            if (attribute.AttributeClass is { } condition
+                && condition.IsDefinition(definitions))
+            {
+                var authored = attribute.ApplicationSyntaxReference?.GetSyntax(CancellationToken) ?? site;
+                if (WriteType(condition.TypeArguments[0], authored) is { } name)
+                {
+                    (names ??= []).Add(name);
+                }
+            }
+        }
+        return names is null ? default : new(names);
+    }
+
+    public HashSet<SyntaxTree>? Dependencies { get; private set; }
+
+    public void AddDependency(SyntaxTree tree) => (Dependencies ??= []).Add(tree);
+
+    public void UseModelFor(SyntaxNode node)
+    {
+        if (node.SyntaxTree != SemanticModel.SyntaxTree)
+        {
+            SemanticModel = SemanticModel.Compilation.GetSemanticModel(node.SyntaxTree);
+        }
+    }
+
+    public TSyntax? Inspect<TSyntax>(ISyntaxInspector inspector, SyntaxNode node)
+        where TSyntax : SyntaxInfo
+        => inspector.TryHandle(Symbols, node, SemanticModel, CancellationToken, out var info) ? (TSyntax?)info : null;
+}

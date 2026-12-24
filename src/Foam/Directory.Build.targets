@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <Features>$(Features);runtime-async=on</Features>
+  </PropertyGroup>
+  <!-- The projects here reference Foam as a project, so no package imports this for them. -->
+  <Import Project="src/Foam/buildTransitive/Foam.ProjectReferences.targets" />
+</Project>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Compilation assertions for Foam steps and compositions.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeFoamAnalyzerInPackage</TargetsForTfmSpecificBuildOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Foam/Foam.csproj" />
+    <ProjectReference Include="../../Foam.Analyzers/Foam.Analyzers.csproj" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+  <!-- Load the compiler in the test process, not as another MSBuild analyzer. -->
+  <Target Name="IncludeFoamAnalyzerInPackage" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths->WithMetadataValue('Filename', 'Foam.Analyzers'))" />
+    </ItemGroup>
+  </Target>
+</Project>

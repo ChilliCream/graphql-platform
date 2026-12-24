@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PlanStartupProbe)' == 'true'">
+    <PublishAot>true</PublishAot>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectExtensionsPath)packages.plan-startup.lock.json</NuGetLockFilePath>
+    <DefineConstants>$(DefineConstants);PLAN_STARTUP_AOT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Workloads/CompilerWorkload.cs" Link="Workloads/CompilerWorkload.cs"
+             Condition="'$(PlanStartupProbe)' != 'true'" />
+    <Compile Remove="CompilerBenchmarks.cs" Condition="'$(PlanStartupProbe)' == 'true'" />
+    <ProjectReference Include="../../src/Foam/Foam.csproj" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+</Project>

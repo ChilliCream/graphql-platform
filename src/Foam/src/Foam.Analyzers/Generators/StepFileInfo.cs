@@ -1,0 +1,282 @@
+using System.Collections.Immutable;
+using Foam.Analyzers.FileBuilders;
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis.CSharp;
+
+namespace Foam.Analyzers.Generators;
+
+/// <summary>
+/// Selects the members and signatures for a step before the file builder prints them.
+/// </summary>
+internal sealed class StepFileInfo
+{
+    public const string FailureCase = "global::Foam.Failure";
+
+    // A step named RunAsync cannot declare a member of that name, so it implements the interface explicitly.
+    private readonly string? _explicitEntry;
+
+    public StepFileInfo(RecordGenerationInfo record)
+    {
+        var shape = record.Shape;
+        var contract = record.Contract;
+        var flags = shape.Flags;
+        Value = contract.Value;
+        Type = CSharpIdentifier.Escape(contract.Name) + shape.TypeParameters;
+        TypeParameterConstraints = shape.TypeParameterConstraints;
+        QualifiedType = CSharpIdentifier.GetQualifiedName(contract.Namespace, contract.Name) + shape.TypeParameters;
+        DisplayName = contract.DisplayName;
+        Visibility = shape.Visibility;
+        Errors = contract.Errors;
+        RuntimeTagBounds = new(
+            contract.ErrorTypes.Where(static error => error.IsRuntimeTagBound).Select(static error => error.Name));
+        var step = $"global::Foam.IStep<{Value}>";
+        var typed = $"global::Foam.IStep<{Value}, {(Errors.Count == 0 ? "global::Foam.Never" : Type + ".Error")}>";
+        IsSynchronousLeaf = shape.Kind == ExecutionMethodKind.Sync;
+        HasOpenErrorContract = contract.HasOpenErrorContract;
+        IsInvalid = contract.IsInvalid;
+        // An invalid signature's empty error set does not mean the step cannot fail.
+        var hasRejectedErrorSignature =
+            IsInvalid
+            && record.BindingErrors.Any(static issue =>
+                issue.DescriptorId == Foam.Analyzers.Errors.TypeCannotBeNamed.Id
+            );
+        var hasTypedErrors =
+            !hasRejectedErrorSignature
+            && !contract.HasChild
+            && !HasOpenErrorContract
+            && (shape.Message is null || contract.CanProjectMessageResponse);
+        var hasValidResultContract = !IsInvalid && (shape.Message is null || contract.CanProjectMessageResponse);
+        // A typed step keeps its Error type bound even when an earlier diagnostic rejects the rest of the contract.
+        if (hasValidResultContract || hasTypedErrors && Errors.Count != 0)
+        {
+            ErrorCases = CreateErrorCases(contract);
+            if (HasOpenErrorContract && !Errors.Contains(FailureCase))
+            {
+                var canHoldFailure = contract.ErrorTypes.Any(error =>
+                    error.CanContainBoxedFailure && IsReferenceError(contract, error.Name)
+                );
+                ErrorCases = ErrorCases.Add(new(FailureCase, IsReference: false, OverlapsOtherStorage: canHoldFailure));
+            }
+        }
+
+        var canFail = !ErrorCases.IsDefaultOrEmpty;
+        var isTypeParameter = contract.ResultType is { IsTypeParameter: true };
+        var runtimeValue = contract.ResultType?.RuntimeName ?? shape.RuntimeValue;
+        var useUntypedResult = canFail && (isTypeParameter || ErrorCases.Any(item => item.Type == runtimeValue));
+        var hasTypedResult = hasValidResultContract && !useUntypedResult;
+        // Keep the response type bound when an earlier diagnostic rejects message dispatch.
+        if (hasTypedResult || shape.Message is { HasResult: true } && !useUntypedResult)
+        {
+            var isReference = contract.ResultType?.IsReferenceType ?? Value is "dynamic" or "dynamic?";
+            var isNullable = isTypeParameter || Value.EndsWith("?", StringComparison.Ordinal) || Value is "dynamic";
+            var valueCase = new UnionStructWriter.Case(
+                Value,
+                isReference,
+                IsSuccess: true,
+                CanBeNull: isReference || isNullable,
+                IsNullable: isNullable);
+            ResultCases = [valueCase, .. (canFail ? ErrorCases : [])];
+        }
+        var resultInterface = hasTypedResult ? $", global::Foam.ITypedStep<{Value}, {Type}.Result>" : "";
+        Declaration = $"partial {shape.Declaration} {Type} : {(hasTypedErrors ? typed : step)}{resultInterface}";
+        var result = $"global::Foam.Result<{Value}>";
+        _explicitEntry = contract.Name == "RunAsync" ? step : null;
+        var method = _explicitEntry is null ? "RunAsync" : $"{step}.RunAsync";
+        var prefix =
+            _explicitEntry is not null ? ""
+            : flags.HasFlag(RecordFlags.HidesRunAsync) ? "public new " : "public ";
+        RunAsyncSignature = $"{prefix}global::System.Threading.Tasks.ValueTask<{result}> {method}";
+        AsyncRunSignature = RunAsyncSignature.Insert(prefix.Length, "async ");
+        ResultVisibility =
+            contract.CanProjectMessageResponse || hasTypedResult && Visibility == "public" ? "public" : "internal";
+        Handler =
+            shape.Message is { } message
+            && contract.CanProjectMessageResponse
+            && (!message.HasResult || !useUntypedResult)
+                ? MochaHandlerInfo.Create(message, record, Type)
+                : null;
+        MayHidePlan = flags.HasFlag(RecordFlags.MayHaveGeneratedBasePlan);
+        if (shape.Kind != ExecutionMethodKind.Composition)
+        {
+            HasLeaf = true;
+            var location = shape.PlanLocation is { } source
+                ? SymbolDisplay.FormatLiteral(
+                    FormattableString.Invariant($"{source.Path}({source.Line},{source.Column})"),
+                    quote: true)
+                : "null";
+            var arguments = string.Join(
+                ", ",
+                shape.ExecutionParameters.Select(parameter =>
+                    parameter.Kind switch
+                    {
+                        ParameterSource.Context => "context",
+                        ParameterSource.Cancellation => "context.CancellationToken",
+                        ParameterSource.Scoped => $"context.GetScoped<{parameter.Type}, {QualifiedType}>({location})",
+                        ParameterSource.OptionalScope => $"context.FindScoped<{parameter.Type}>()",
+                        _ => $"context.Get<{parameter.Type}, {QualifiedType}>({location})"
+                    }
+                ));
+            LeafCall = $"Execute({arguments})";
+            LeafOperation = WriteLeafOperation(shape.Kind, contract.Return, "owner." + LeafCall);
+            if (!IsSynchronousLeaf && contract.Return is ExecutionReturn.Value or ExecutionReturn.Nothing)
+            {
+                var task = shape.Kind == ExecutionMethodKind.Task ? "Task" : "ValueTask";
+                AwaitedLeafType =
+                    "global::System.Threading.Tasks."
+                    + task
+                    + (contract.Return == ExecutionReturn.Value ? $"<{Value}>" : "");
+            }
+            Returns = contract.Return;
+            LeafDependencies = PlanDependencyInfo.From(contract, contract.HasChild);
+            LeafLocation = shape.PlanLocation;
+        }
+        Ensures = contract.Ensures;
+        Resources = contract.Resources;
+        Supplies = contract.Supplies;
+        PreservesChildValue = contract.PreservesChildValue ? "true" : "false";
+        HasDetailedContract =
+            Ensures.Count != 0 || Resources.Count != 0 || Supplies.Count != 0 || contract.PreservesChildValue;
+        HasReplace = !flags.HasFlag(RecordFlags.HasReplaceMember);
+        HasAsyncResultExecute = flags.HasFlag(RecordFlags.AsyncResultExecute);
+        CanReplace = flags.HasFlag(RecordFlags.CanReplace);
+        HasChild = contract.HasChild;
+        FactoryParameters = contract.Inputs.Select(static input => FormatParameter(input, "")).ToImmutableArray();
+        if (contract.Inputs is { Count: > 0 } && contract.Inputs[0].IsChild)
+        {
+            // Parameter attributes precede the extension receiver modifier.
+            ExtensionParameters = FactoryParameters.SetItem(0, FormatParameter(contract.Inputs[0], "this "));
+        }
+        FactoryArguments = contract
+            .Inputs.Select(static input =>
+            {
+                var name = CSharpIdentifier.GetParameterName(input.Name);
+                // A dynamic argument would leave constructor selection to runtime.
+                return input.Type switch
+                {
+                    "dynamic" => "(object)" + name,
+                    "dynamic?" => "(object?)" + name,
+                    _ => name
+                };
+            })
+            .ToImmutableArray();
+    }
+
+    public string Value { get; }
+    public string Type { get; }
+    public string TypeParameterConstraints { get; }
+    public string QualifiedType { get; }
+    public string DisplayName { get; }
+    public string Visibility { get; }
+    public string Declaration { get; }
+    public EquatableArray<string> Errors { get; }
+    public EquatableArray<string> RuntimeTagBounds { get; }
+    public ImmutableArray<UnionStructWriter.Case> ErrorCases { get; }
+    public ImmutableArray<UnionStructWriter.Case> ResultCases { get; }
+    public string RunAsyncSignature { get; }
+    public string AsyncRunSignature { get; }
+    public string ResultVisibility { get; }
+    public MochaHandlerInfo? Handler { get; }
+    public bool MayHidePlan { get; }
+    public bool HasLeaf { get; }
+
+    /// <summary>
+    /// Gets whether the author wrote the step as a synchronous leaf.
+    /// </summary>
+    public bool IsSynchronousLeaf { get; }
+    public string? LeafCall { get; }
+
+    /// <summary>
+    /// Gets the operation that starts an asynchronous leaf.
+    /// </summary>
+    public string? LeafOperation { get; }
+
+    /// <summary>
+    /// Gets the task type consumed by the generated adapter, when one is needed.
+    /// </summary>
+    public string? AwaitedLeafType { get; }
+
+    /// <summary>
+    /// Gets the authored return shape.
+    /// </summary>
+    public ExecutionReturn Returns { get; }
+    public PlanDependencyInfo? LeafDependencies { get; }
+    public LocationInfo? LeafLocation { get; }
+    public EquatableArray<string> Ensures { get; }
+    public EquatableArray<string> Resources { get; }
+    public EquatableArray<string> Supplies { get; }
+    public bool IsInvalid { get; }
+
+    public string PreservesChildValue { get; }
+    public bool HasDetailedContract { get; }
+    public bool HasOpenErrorContract { get; }
+
+    /// <summary>
+    /// Gets whether the step gets the generated Replace. It does not when the author uses the name.
+    /// </summary>
+    public bool HasReplace { get; }
+
+    /// <summary>
+    /// Gets whether RunAsync hands out the task of Execute: Execute is an async method that returns its Result and
+    /// is compiled without runtime async.
+    /// </summary>
+    public bool HasAsyncResultExecute { get; }
+
+    public bool CanReplace { get; }
+    public bool HasChild { get; }
+    public ImmutableArray<string> FactoryParameters { get; }
+    public ImmutableArray<string> ExtensionParameters { get; }
+    public ImmutableArray<string> FactoryArguments { get; }
+
+    /// <summary>
+    /// Writes a call of the generated entry on a receiver of the step's own type.
+    /// </summary>
+    public string InvokeRunAsync(string receiver)
+        => (_explicitEntry is null ? receiver : $"(({_explicitEntry}){receiver})") + ".RunAsync(context)";
+
+    private static bool IsReferenceError(StepContract contract, string name)
+        => contract.ErrorTypes.Any(type =>
+            type.Name == name
+            // IsClass excludes arrays and interfaces; only value cases have ValueType as a base.
+            && (type.IsClass || !type.Bases.Contains("global::System.ValueType"))
+        );
+
+    private static string WriteLeafOperation(ExecutionMethodKind kind, ExecutionReturn returns, string operation)
+        => (kind, returns) switch
+        {
+            (_, ExecutionReturn.Value or ExecutionReturn.Nothing) => $"WrapLeaf({operation})",
+            (ExecutionMethodKind.Task, _) => $"new({operation})",
+            _ => operation
+        };
+
+    private static string FormatParameter(StepInputInfo input, string modifier)
+    {
+        var annotations =
+            string.Concat(input.Requires.Select(static t => $"[global::Foam.PreAttribute<{t}>] "))
+            + string.Concat(input.Ensures.Select(static t => $"[global::Foam.PostAttribute<{t}>] "));
+        var suffix = input.Default is null ? "" : " = " + input.Default;
+        return annotations + modifier + input.Type + " " + CSharpIdentifier.GetParameterName(input.Name) + suffix;
+    }
+
+    private static ImmutableArray<UnionStructWriter.Case> CreateErrorCases(StepContract contract)
+    {
+        var errors = contract
+            .Errors.Select(name =>
+                (
+                    Name: name,
+                    IsReference: IsReferenceError(contract, name),
+                    Type: contract.ErrorTypes.FirstOrDefault(type => type.Name == name))
+            )
+            .ToArray();
+        // Reference cases share one field, so an object that is both types can sit in either storage.
+        return errors
+            .Select(error => new UnionStructWriter.Case(
+                error.Name,
+                error.IsReference,
+                errors.Any(other =>
+                    other.IsReference != error.IsReference
+                    && (error.Type is null || other.Type is null || error.Type.CanShareInstanceWith(other.Type))
+                )))
+            .ToImmutableArray();
+    }
+}

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Features/Features.csproj" />
+    <PackageReference Include="Mocha.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

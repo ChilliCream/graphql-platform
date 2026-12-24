@@ -1,0 +1,79 @@
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Inspectors;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace Foam.Analyzers.Analyzers;
+
+/// <summary>
+/// Classifies final composition operations for the independent rule groups.
+/// </summary>
+internal static class CompositionOperations
+{
+    public static bool IsHiddenExecution(
+        SyntaxNodeAnalysisContext context,
+        InvocationExpressionSyntax call,
+        IMethodSymbol method,
+        INamedTypeSymbol marker,
+        KnownTypeSymbols symbols)
+    {
+        var invocation =
+            !method.IsStatic
+            && method.Name is "ExecuteAsync" or "RunAsync" or "SendAsync" or "QueryAsync" or "HandleAsync"
+                ? context.SemanticModel.GetOperation(call, context.CancellationToken) as IInvocationOperation
+                : null;
+        var receiver = invocation?.Instance?.Type;
+        return IsStepExecution(method, receiver, marker, symbols)
+            || MochaMessageInspector.IsDispatch(method, receiver, symbols);
+    }
+
+    public static bool IsUnexpectedInvocation(
+        SyntaxNodeAnalysisContext context,
+        InvocationExpressionSyntax call,
+        IMethodSymbol method,
+        INamedTypeSymbol marker,
+        KnownTypeSymbols symbols)
+        => IsFactory(method, symbols)
+            ? !CompositionFactoryCheck.IsFactory(method, context.Compilation, symbols)
+                && !IsRejectedStep(method.ReturnType, symbols)
+                || method.ReducedFrom is not null
+                    && call.ArgumentList.Arguments.Count == 1
+                    && CompositionOperationTable.Has(method.Name, CompositionOperationFlags.Fluent)
+            : !IsFramework(method, marker)
+                && (IsComputation(method.ReturnType, symbols) || method.ReturnType.IsDefinition(symbols.Result));
+
+    public static bool IsFactory(IMethodSymbol method, KnownTypeSymbols symbols)
+        => (method.ReducedFrom ?? method).HasAttribute(symbols.StepFactoryAttribute);
+
+    // The generator writes no contract for a step that it reports an error on.
+    private static bool IsRejectedStep(ITypeSymbol type, KnownTypeSymbols symbols)
+        => type.HasAttribute(symbols.StepAttribute) && !type.HasAttribute(symbols.StepContractAttribute);
+
+    public static bool IsFramework(IMethodSymbol method, INamedTypeSymbol marker)
+        => SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, marker.ContainingAssembly);
+
+    public static bool IsComputation(ITypeSymbol? type, KnownTypeSymbols symbols)
+        => type is not null
+        && (type.IsDefinition(symbols.Step) || type.AllInterfaces.Any(i => i.IsDefinition(symbols.Step)));
+
+    private static bool IsStepExecution(
+        IMethodSymbol method,
+        ITypeSymbol? receiver,
+        INamedTypeSymbol marker,
+        KnownTypeSymbols symbols)
+        => method.Name switch
+        {
+            "ExecuteAsync" or "RunAsync" when method.ContainingType.IsDefinition(symbols.StepRuntime) => true,
+            "Execute" => method
+                .ContainingType.GetAttributes()
+                .Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker)),
+            "ExecuteAsync" => method.ImplementsInterfaceMethod(
+                receiver,
+                symbols.FindStepExecutorIn(marker.ContainingAssembly)),
+            "RunAsync" => method.ImplementsInterfaceMethod(receiver, symbols.FindStepIn(marker.ContainingAssembly)),
+            "InvokeAsync" or "CallAsync" => method.ContainingType.IsDefinition(symbols.StepContext),
+            _ => false
+        };
+}

@@ -1,0 +1,134 @@
+using Foam.Analyzers.Generators;
+using Foam.Analyzers.Helpers;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Foam.Analyzers.Analyzers;
+
+/// <summary>
+/// Checks authored calls against the constructions used by the emitted plan.
+/// </summary>
+internal sealed class CompositionFactoryCheck
+{
+    private readonly Dictionary<LinePositionSpan, ITypeSymbol?> _targets = [];
+    private readonly HashSet<string>? _unmappedFactories;
+    private readonly SemanticModel _model;
+    private readonly CancellationToken _cancellationToken;
+    private readonly KnownTypeSymbols _symbols;
+
+    public CompositionFactoryCheck(
+        SemanticModel model,
+        MethodDeclarationSyntax syntax,
+        INamedTypeSymbol owner,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+    {
+        _model = model;
+        _cancellationToken = cancellationToken;
+        _symbols = symbols;
+        var authoredTree = syntax.SyntaxTree;
+        var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
+        var planTree = owner
+            .GetMembers("__FoamSharedPlan")
+            .OfType<IPropertySymbol>()
+            .FirstOrDefault()
+            ?.DeclaringSyntaxReferences.FirstOrDefault()
+            ?.SyntaxTree;
+        foreach (var member in owner.GetMembers())
+        {
+            if (member is not IMethodSymbol method
+                || !method.Name.StartsWith("Execute_Call_", StringComparison.Ordinal)
+                || !method.ReturnType.HasAttribute(symbols.StepContractAttribute)
+                || method.DeclaringSyntaxReferences.FirstOrDefault() is not { } reference
+                || reference.SyntaxTree == authoredTree
+                || reference.GetSyntax(cancellationToken)
+                    is not MethodDeclarationSyntax { Body.Statements: { Count: 1 } statements }
+                || statements[0] is not ReturnStatementSyntax statement)
+            {
+                continue;
+            }
+            var directive = statement
+                .GetLeadingTrivia()
+                .Select(static trivia => trivia.GetStructure())
+                .OfType<LineSpanDirectiveTriviaSyntax>()
+                .FirstOrDefault();
+            if (directive is { ContainsDiagnostics: false })
+            {
+                var span = new LinePositionSpan(Position(directive.Start), Position(directive.End, inclusiveEnd: true));
+                if (directive.File.ValueText == path)
+                {
+                    _targets[span] = method.ReturnType;
+                }
+                else if (reference.SyntaxTree == planTree && !_targets.ContainsKey(span))
+                {
+                    // The coordinates still locate the call, but the witness cannot be trusted.
+                    _targets[span] = null;
+                }
+            }
+            else if (reference.SyntaxTree == planTree)
+            {
+                // Without coordinates, use the factory name rather than rejecting unrelated calls.
+                (_unmappedFactories ??= new(StringComparer.Ordinal)).Add(method.ReturnType.Name);
+            }
+        }
+    }
+
+    public ITypeSymbol? ExpectedTarget(ExpressionSyntax expression)
+        => _targets.TryGetValue(expression.GetLocation().GetMappedLineSpan().Span, out var expected) ? expected : null;
+
+    public bool HasMismatch(ExpressionSyntax expression)
+    {
+        if (_targets.Count == 0
+            || !_targets.TryGetValue(expression.GetLocation().GetMappedLineSpan().Span, out var expected))
+        {
+            var target = expression is InvocationExpressionSyntax call ? call.Expression : expression;
+            return _unmappedFactories?.Contains(SymbolExtensions.NameOf(target)) is true;
+        }
+        if (expected is null)
+        {
+            return true;
+        }
+        var selected = _model.GetSymbolInfo(expression, _cancellationToken).Symbol as IMethodSymbol;
+        return selected is null
+            || !IsFactory(selected, _model.Compilation, _symbols)
+            || !SymbolEqualityComparer.Default.Equals(selected.ReturnType, expected);
+    }
+
+    public static bool IsFactory(IMethodSymbol method, Compilation compilation, KnownTypeSymbols symbols)
+    {
+        var definition = (method.ReducedFrom ?? method).OriginalDefinition;
+        if (!definition.HasAttribute(symbols.StepFactoryAttribute)
+            || definition.ReturnType is not INamedTypeSymbol { OriginalDefinition: { } record }
+            || !record.HasAttribute(symbols.StepContractAttribute))
+        {
+            return false;
+        }
+        if (definition is not { IsStatic: true, ContainingType: { ContainingType: null } container }
+            || container.Name != (definition.IsExtensionMethod ? "StepExtensions" : "Steps")
+            || !SymbolEqualityComparer.Default.Equals(container.ContainingNamespace, record.ContainingNamespace)
+            || !SymbolEqualityComparer.Default.Equals(container.ContainingAssembly, record.ContainingAssembly))
+        {
+            return false;
+        }
+        if (!SymbolEqualityComparer.Default.Equals(definition.ContainingAssembly, compilation.Assembly))
+        {
+            // The closed return symbol already includes the factory's substitution,
+            // including any containing types. Imported wrappers need not mirror generated signatures.
+            return true;
+        }
+        return record.Name == definition.Name
+            && record.Arity == definition.Arity
+            && record.HasAttribute(symbols.StepAttribute)
+            && definition.DeclaringSyntaxReferences.FirstOrDefault() is { } declaration
+            && record
+                .GetAttributes()
+                .Any(attribute =>
+                    attribute.AttributeClass.IsDefinition(symbols.StepContractAttribute)
+                    && attribute.ApplicationSyntaxReference?.SyntaxTree == declaration.SyntaxTree
+                );
+    }
+
+    private static LinePosition Position(LineDirectivePositionSyntax position, bool inclusiveEnd = false)
+        => new((int)position.Line.Value! - 1, (int)position.Character.Value! - (inclusiveEnd ? 0 : 1));
+}
