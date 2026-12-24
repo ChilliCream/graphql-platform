@@ -2937,4 +2937,181 @@ public sealed class DeferPlannerTests : FusionTestBase
         // assert
         MatchSnapshot(plan);
     }
+
+    [Fact]
+    public void Defer_Should_PlanLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        var schema = ComposeSchema(CatalogSchema, ReviewsSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              productBySlug(slug: "table") {
+                id
+                ... @defer(label: "A") {
+                  name
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_ListAnchor_Should_PlanInternalLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            CreateItemSchema("itemById(id: String!): Item @lookup @internal"),
+            ItemLabelSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ... @defer {
+                  flatTags {
+                    name
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_ListAnchor_Should_PlanPublicLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            CreateItemSchema("item(id: String!): Item @lookup"),
+            ItemLabelSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ... @defer {
+                  flatTags {
+                    name
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_ListAnchor_Should_PlanLookupOfParentSchema_When_OtherSchemaHasNoRequirement()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            CreateItemSchema("itemById(id: String!): Item @lookup @internal"),
+            """
+            # name: r
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              other: String
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ... @defer {
+                  flatTags {
+                    name
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    private const string CatalogSchema =
+        """
+        # name: catalog
+        type Query {
+          productById(id: Int!): Product @lookup @shareable
+          productBySlug(slug: String!): Product
+        }
+
+        type Product {
+          id: Int!
+          slug: String!
+          name: String!
+        }
+        """;
+
+    private const string ReviewsSchema =
+        """
+        # name: reviews
+        type Query {
+          productById(id: Int!): Product @lookup @shareable
+        }
+
+        type Product {
+          id: Int!
+          rating: Float!
+        }
+        """;
+
+    private const string ItemLabelSchema =
+        """
+        # name: r
+        type Query {
+          itemById(id: String!): Item @lookup @internal
+        }
+
+        type Item @key(fields: "id") {
+          id: String!
+          flatLabel(v: [String] @require(field: "flatTags[name]")): String!
+        }
+        """;
+
+    private static string CreateItemSchema(string lookupField)
+        => $$"""
+            # name: c
+            type Query {
+              items: [Item!]!
+              {{lookupField}}
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              flatTags: [Tag!]!
+            }
+
+            type Tag {
+              name: String!
+            }
+            """;
 }

@@ -1,0 +1,394 @@
+title: Defer_ListAnchor_Should_FetchFromLookupOfParentSchema_When_OtherSchemaHasNoRequirement
+request:
+  document: |
+    {
+      items {
+        id
+        ... @defer {
+          flatTags {
+            name
+          }
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "items": [
+          {
+            "id": "Item: SXRlbTo5OTkwNzE4OTY="
+          },
+          {
+            "id": "Item: SXRlbToyNjYxNDAxMzY0"
+          },
+          {
+            "id": "Item: SXRlbTo1NTcyOTAwNDE="
+          }
+        ]
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ],
+        "subPath": [
+          0
+        ],
+        "data": {
+          "flatTags": [
+            {
+              "name": "Tag: VGFnOjE2OTk4OTc4MjY="
+            },
+            {
+              "name": "Tag: VGFnOjI2OTgyMTM4NQ=="
+            },
+            {
+              "name": "Tag: VGFnOjExMjQxNDQ1MjQ="
+            }
+          ]
+        }
+      },
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ],
+        "subPath": [
+          1
+        ],
+        "data": {
+          "flatTags": [
+            {
+              "name": "Tag: VGFnOjgzNTgwNDMxOA=="
+            },
+            {
+              "name": "Tag: VGFnOjIwOTkzMjEwMTI="
+            },
+            {
+              "name": "Tag: VGFnOjI0NzA3OTU2"
+            }
+          ]
+        }
+      },
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ],
+        "subPath": [
+          2
+        ],
+        "data": {
+          "flatTags": [
+            {
+              "name": "Tag: VGFnOjYyNjI2MDc5Nw=="
+            },
+            {
+              "name": "Tag: VGFnOjE2MTA2MDk4MTU="
+            },
+            {
+              "name": "Tag: VGFnOjg4NzgwNTQw"
+            }
+          ]
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "items": [
+          {
+            "flatTags": [
+              {
+                "name": "Tag: VGFnOjE2OTk4OTc4MjY="
+              },
+              {
+                "name": "Tag: VGFnOjI2OTgyMTM4NQ=="
+              },
+              {
+                "name": "Tag: VGFnOjExMjQxNDQ1MjQ="
+              }
+            ],
+            "id": "Item: SXRlbTo5OTkwNzE4OTY="
+          },
+          {
+            "flatTags": [
+              {
+                "name": "Tag: VGFnOjgzNTgwNDMxOA=="
+              },
+              {
+                "name": "Tag: VGFnOjIwOTkzMjEwMTI="
+              },
+              {
+                "name": "Tag: VGFnOjI0NzA3OTU2"
+              }
+            ],
+            "id": "Item: SXRlbToyNjYxNDAxMzY0"
+          },
+          {
+            "flatTags": [
+              {
+                "name": "Tag: VGFnOjYyNjI2MDc5Nw=="
+              },
+              {
+                "name": "Tag: VGFnOjE2MTA2MDk4MTU="
+              },
+              {
+                "name": "Tag: VGFnOjg4NzgwNTQw"
+              }
+            ],
+            "id": "Item: SXRlbTo1NTcyOTAwNDE="
+          }
+        ]
+      }
+    }
+  }
+sourceSchemas:
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: String!
+        flatTags: [Tag!]!
+      }
+
+      type Tag {
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_404d767f_1 {
+              items {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "Item: SXRlbTo5OTkwNzE4OTY="
+                    },
+                    {
+                      "id": "Item: SXRlbToyNjYxNDAxMzY0"
+                    },
+                    {
+                      "id": "Item: SXRlbTo1NTcyOTAwNDE="
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_1($__fusion_1_id: String!) {
+              itemById(id: $__fusion_1_id) {
+                flatTags {
+                  name
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "Item: SXRlbTo5OTkwNzE4OTY="
+              },
+              {
+                "__fusion_1_id": "Item: SXRlbToyNjYxNDAxMzY0"
+              },
+              {
+                "__fusion_1_id": "Item: SXRlbTo1NTcyOTAwNDE="
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "flatTags": [
+                      {
+                        "name": "Tag: VGFnOjE2OTk4OTc4MjY="
+                      },
+                      {
+                        "name": "Tag: VGFnOjI2OTgyMTM4NQ=="
+                      },
+                      {
+                        "name": "Tag: VGFnOjExMjQxNDQ1MjQ="
+                      }
+                    ]
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "flatTags": [
+                      {
+                        "name": "Tag: VGFnOjgzNTgwNDMxOA=="
+                      },
+                      {
+                        "name": "Tag: VGFnOjIwOTkzMjEwMTI="
+                      },
+                      {
+                        "name": "Tag: VGFnOjI0NzA3OTU2"
+                      }
+                    ]
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "flatTags": [
+                      {
+                        "name": "Tag: VGFnOjYyNjI2MDc5Nw=="
+                      },
+                      {
+                        "name": "Tag: VGFnOjE2MTA2MDk4MTU="
+                      },
+                      {
+                        "name": "Tag: VGFnOjg4NzgwNTQw"
+                      }
+                    ]
+                  }
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: String!
+        other: String
+      }
+operationPlan:
+  id: b7afaf3d6f10d4928fa82f01664ad9140cfd163dcd119f8d897c97b9f2a9020b
+  operation:
+    - document: |
+        {
+          items {
+            id
+            id @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 79f2605bbcb549d91f6556c63edd6a45
+      hash: 404d767f21fdbf920c14f74627dd17b9
+      shortHash: 404d767f
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_404d767f_1
+        kind: Query
+        document: |
+          query Op_404d767f_1 {
+            items {
+              id
+            }
+          }
+        hash: fd025fe63443229adacb69b0759162d73ae8ffed9aea4f59113dcf1ba7bd707f
+        shortHash: fd025fe6
+        xxHash: 15220743457610565838
+      resultSelectionSet: >-
+        { items }
+  deliveryGroups:
+    - id: 0
+      path: $.items
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 1
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      operation:
+        - document: |
+            {
+              items {
+                flatTags {
+                  name
+                }
+                id @fusion__requirement
+              }
+            }
+          kind: Query
+          id: 79f2605bbcb549d91f6556c63edd6a45#defer_0
+          hash: 404d767f21fdbf920c14f74627dd17b9#defer_0
+          shortHash: 404d767f
+      nodes:
+        - id: 1
+          type: Operation
+          schema: c
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($__fusion_1_id: String!) {
+                itemById(id: $__fusion_1_id) {
+                  flatTags {
+                    name
+                  }
+                }
+              }
+            hash: 0d2e36cf9c4ecf6ee215d43f048ee4390a10ead6fde4ffd270e7b82956ba16fa
+            shortHash: 0d2e36cf
+            xxHash: 3201840834944533074
+          lookupTypeName: Item
+          resultSelectionSet: >-
+            { flatTags }
+          source: $.itemById
+          target: $.items
+          requirements:
+            - name: __fusion_1_id
+              type: String!
+              path: $.items
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1

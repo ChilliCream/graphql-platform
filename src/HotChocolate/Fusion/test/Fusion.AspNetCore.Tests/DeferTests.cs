@@ -2270,6 +2270,232 @@ public sealed class DeferTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result, stableStream: true);
     }
 
+    [Fact]
+    public async Task Defer_Should_FetchFromParentSchemaLookup_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema("catalog", CatalogSchema);
+        using var server2 = CreateSourceSchema("reviews", ReviewsSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("catalog", server1),
+            ("reviews", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                productBySlug(slug: "table") {
+                    id
+                    ... @defer(label: "A") {
+                        name
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_ListAnchor_Should_FetchFromInternalLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            CreateItemSchema("itemById(id: String!): Item @lookup @internal"));
+        using var server2 = CreateSourceSchema("r", ItemLabelSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                items {
+                    id
+                    ... @defer {
+                        flatTags {
+                            name
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_ListAnchor_Should_FetchFromPublicLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            CreateItemSchema("item(id: String!): Item @lookup"));
+        using var server2 = CreateSourceSchema("r", ItemLabelSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                items {
+                    id
+                    ... @defer {
+                        flatTags {
+                            name
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_ListAnchor_Should_FetchFromLookupOfParentSchema_When_OtherSchemaHasNoRequirement()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            CreateItemSchema("itemById(id: String!): Item @lookup @internal"));
+        using var server2 = CreateSourceSchema(
+            "r",
+            """
+            type Query {
+                itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+                id: String!
+                other: String
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                items {
+                    id
+                    ... @defer {
+                        flatTags {
+                            name
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    private const string CatalogSchema =
+        """
+        type Query {
+            productById(id: Int!): Product @lookup @shareable
+            productBySlug(slug: String!): Product
+        }
+
+        type Product {
+            id: Int!
+            slug: String!
+            name: String!
+        }
+        """;
+
+    private const string ReviewsSchema =
+        """
+        type Query {
+            productById(id: Int!): Product @lookup @shareable
+        }
+
+        type Product {
+            id: Int!
+            rating: Float!
+        }
+        """;
+
+    private const string ItemLabelSchema =
+        """
+        type Query {
+            itemById(id: String!): Item @lookup @internal
+        }
+
+        type Item @key(fields: "id") {
+            id: String!
+            flatLabel(v: [String] @require(field: "flatTags[name]")): String!
+        }
+        """;
+
+    private static string CreateItemSchema(string lookupField)
+        => $$"""
+            type Query {
+                items: [Item!]!
+                {{lookupField}}
+            }
+
+            type Item @key(fields: "id") {
+                id: String!
+                flatTags: [Tag!]!
+            }
+
+            type Tag {
+                name: String!
+            }
+            """;
+
     private static class NestedLookupSourceA
     {
         public sealed class Query
