@@ -6,6 +6,7 @@ using System.Globalization;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Execution.Rewriters;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Policies;
@@ -73,7 +74,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 18, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -96,6 +97,17 @@ public sealed partial class OperationPlanner
         }
 
         return names.ToFrozenSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Removes every <c>@defer</c> directive from the normalized operation and normalizes the
+    /// result, so it equals the normalized operation written without the directives.
+    /// </summary>
+    private OperationDefinitionNode RemoveDeferDirectives(OperationDefinitionNode operationDefinition)
+    {
+        var rewriter = new DocumentRewriter(_schema, removeStaticallyExcludedSelections: true);
+        var document = new DocumentNode([DeferOperationRewriter.RemoveDeferDirectives(operationDefinition)]);
+        return rewriter.RewriteDocument(document).GetOperation(operationDefinition.Name?.Value);
     }
 
     /// <summary>
@@ -205,6 +217,14 @@ public sealed partial class OperationPlanner
 
         try
         {
+            // @defer is not applied in subscription operations, so the fields of a deferred
+            // fragment are planned as part of the operation and arrive with every event.
+            if (operationDefinition.Operation is OperationType.Subscription
+                && DeferOperationRewriter.HasDeferDirective(operationDefinition))
+            {
+                operationDefinition = RemoveDeferDirectives(operationDefinition);
+            }
+
             var reservedVariableNames = CollectReservedVariableNames(operationDefinition);
             var reservedRequirementIds = GetReservedRequirementIds(reservedVariableNames);
             var policyContext = _protectedFieldNames is null

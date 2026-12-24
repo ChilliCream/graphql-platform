@@ -1,0 +1,64 @@
+id: 1647e679fa80e58ee724cbf1f2df445f42a4fa1cb2950fda996f04c80e5fef73
+operation:
+  - document: |
+      subscription {
+        onBookCreated {
+          id
+          id @fusion__requirement
+          title
+          format
+        }
+      }
+    kind: Subscription
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Subscription
+      document: |
+        subscription Op_123456789101112_1 {
+          onBookCreated {
+            id
+            format
+          }
+        }
+      hash: 2e2ae52b2a63c5154fdf4a77ae950731fa6fbb181ee119112775e0938beb587e
+      shortHash: 2e2ae52b
+      xxHash: 4158274573077882292
+    resultSelectionSet: >-
+      { onBookCreated }
+  - id: 2
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: Int!) {
+          bookById(id: $__fusion_1_id) {
+            title
+          }
+        }
+      hash: db1f0da284398c948b779a059b50339cfc4a6e884a60714487e1a5a829d5eedf
+      shortHash: db1f0da2
+      xxHash: 304068345981462194
+    lookupTypeName: Book
+    resultSelectionSet: >-
+      { title }
+    source: $.bookById
+    target: $.onBookCreated
+    requirements:
+      - name: __fusion_1_id
+        type: Int!
+        path: $.onBookCreated
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

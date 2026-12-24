@@ -1,0 +1,204 @@
+title: Subscribe_Should_DeliverDeferredField_When_DeferIfIsVariable
+request:
+  document: |
+    subscription($flag: Boolean!) {
+      onBookCreated {
+        id
+        ... @defer(if: $flag) {
+          title
+        }
+      }
+    }
+  variables: |
+    {
+      "flag": false
+    }
+responseStream:
+  - body: |
+      {
+        "data": {
+          "onBookCreated": {
+            "id": 1,
+            "title": "Title 1"
+          }
+        }
+      }
+  - body: |
+      {
+        "data": {
+          "onBookCreated": {
+            "id": 2,
+            "title": "Title 2"
+          }
+        }
+      }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+        subscription: Subscription
+      }
+
+      type Query {
+        foo: String!
+      }
+
+      type Subscription {
+        onBookCreated: Book!
+      }
+
+      type Book @key(fields: "id") {
+        id: Int!
+        format: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            subscription Op_5da290fd_1 {
+              onBookCreated {
+                id
+              }
+            }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "onBookCreated": {
+                    "id": 1
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "onBookCreated": {
+                    "id": 2
+                  }
+                }
+              }
+  - name: B
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        bookById(id: Int!): Book @internal @lookup
+      }
+
+      type Book @key(fields: "id") {
+        id: Int!
+        title: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_5da290fd_2($__fusion_1_id: Int!) {
+              bookById(id: $__fusion_1_id) {
+                title
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": 1
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "bookById": {
+                    "title": "Title 1"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_5da290fd_2($__fusion_1_id: Int!) {
+              bookById(id: $__fusion_1_id) {
+                title
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": 2
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "bookById": {
+                    "title": "Title 2"
+                  }
+                }
+              }
+operationPlan:
+  id: ff89922c73cf8825c8972b89a8c587dc111516c4924c5976c29f9baa9af1fafe
+  operation:
+    - document: |
+        subscription($flag: Boolean!) {
+          onBookCreated {
+            id
+            id @fusion__requirement
+            title
+          }
+        }
+      kind: Subscription
+      id: 5da290fd01207e1be10b959cd7249363
+      hash: 5da290fd01207e1be10b959cd7249363
+      shortHash: 5da290fd
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_5da290fd_1
+        kind: Subscription
+        document: |
+          subscription Op_5da290fd_1 {
+            onBookCreated {
+              id
+            }
+          }
+        hash: d1ebe3e25ecd9f3fffa097695e060a2dc5f609bf6473def7fa53c37579e84e3f
+        shortHash: d1ebe3e2
+        xxHash: 17898226930045611867
+      resultSelectionSet: >-
+        { onBookCreated }
+    - id: 2
+      type: Operation
+      schema: B
+      operation:
+        name: Op_5da290fd_2
+        kind: Query
+        document: |
+          query Op_5da290fd_2($__fusion_1_id: Int!) {
+            bookById(id: $__fusion_1_id) {
+              title
+            }
+          }
+        hash: 97883f1ec0ba6140330426f79243b94d2ec7c9dd82c6c1ea1942719867f35a54
+        shortHash: 97883f1e
+        xxHash: 7374284102824322617
+      lookupTypeName: Book
+      resultSelectionSet: >-
+        { title }
+      source: $.bookById
+      target: $.onBookCreated
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.onBookCreated
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
