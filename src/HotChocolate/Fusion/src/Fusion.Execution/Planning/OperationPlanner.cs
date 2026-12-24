@@ -2164,7 +2164,7 @@ public sealed partial class OperationPlanner
                 out var existingStepIndex);
 
         var depthUpdates = CreateDependencyDepthUpdates(current);
-        var requirementParentStep = GetRequirementParentStep(current, currentStep);
+        var requirementParentStep = GetRequirementParentStep(current, currentStep, workItem.Selection.Field);
         SelectionSetNode? unresolvedKey = null;
 
         if (!mergeWithExistingStep)
@@ -3541,13 +3541,42 @@ public sealed partial class OperationPlanner
     // The step that selects the parent of a field resolved through a lookup of the requiring schema
     // reads the parts of the requirement that its schema serves, so no parent is fetched again.
     // A step of an event stream root only delivers the broker message, so it reads none of them,
-    // and an incremental plan of a deferred fragment has no parent step.
-    private static OperationPlanStep? GetRequirementParentStep(PlanNode current, OperationPlanStep consumerStep)
+    // and an incremental plan of a deferred fragment has no parent step. There is none either when
+    // the requiring schema serves no field a path of the requirement starts with.
+    private static OperationPlanStep? GetRequirementParentStep(
+        PlanNode current,
+        OperationPlanStep consumerStep,
+        FusionOutputFieldDefinition field)
         => current.DeferAnchorPath is null
             && string.Equals(consumerStep.SchemaName, current.SchemaName, StringComparison.Ordinal)
             && !(current.EventStreamDirective is not null && consumerStep.Target.IsRoot)
+            && field.Sources[current.SchemaName].Requirements?.Requirements is { } requirements
+            && ServesAnySelection(requirements, field.DeclaringType, current.SchemaName)
                 ? consumerStep
                 : null;
+
+    // Selections other than fields of the type itself count as served.
+    private static bool ServesAnySelection(
+        SelectionSetNode selections,
+        FusionComplexTypeDefinition type,
+        string schemaName)
+    {
+        foreach (var selection in selections.Selections)
+        {
+            if (type is not FusionObjectTypeDefinition
+                || selection is not FieldNode fieldNode
+                || !type.Fields.TryGetField(
+                    fieldNode.Name.Value,
+                    allowInaccessibleFields: true,
+                    out var field)
+                || (field.Sources.TryGetMember(schemaName, out var source) && !source.IsExternal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // The top-level selections carry the skip and include directives of the conditions, so a
     // condition that excludes the requiring field also excludes the selections read for it.
