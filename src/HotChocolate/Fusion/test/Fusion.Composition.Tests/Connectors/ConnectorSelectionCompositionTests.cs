@@ -359,6 +359,107 @@ public sealed class ConnectorSelectionCompositionTests
         ]);
     }
 
+    [Fact]
+    public void Compose_Should_ReportUnsatisfiableQueryPath_When_MapFieldDoesNotProvideKeyOfLookup()
+    {
+        // arrange
+        var schema = new SourceSchemaText(
+            "crm",
+            """
+            type Query {
+                viewer: User @map(selection: "{ name: $('a') }")
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "https://crm.example.com/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        log.Select(entry => $"{entry.Code}: {entry.Message}").MatchInlineSnapshots(
+        [
+            """
+            UNSATISFIABLE_QUERY_PATH: Unable to access the field 'User.id' on path 'CRM_QUERY_VIEWER_0:Query.viewer<User>'.
+              Unable to transition between schemas 'CRM_QUERY_VIEWER_0' and 'CRM_QUERY_USER_BY_ID_0' for access to field 'CRM_QUERY_USER_BY_ID_0:User.id<ID>'.
+                Unable to satisfy the requirement '{ id }' for lookup 'userById' in schema 'CRM_QUERY_USER_BY_ID_0'.
+                  Unable to satisfy the requirement 'id'.
+                    Unable to access the required field 'User.id' on path 'CRM_QUERY_VIEWER_0:Query.viewer<User>'.
+                      No other schemas contain the field 'User.id'.
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportInvalidFieldSharing_When_MapFieldAndOtherSchemaProvideSameField()
+    {
+        // arrange
+        var schemas = CreateSharedFieldSchemas("");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(schemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        log.Select(entry => $"{entry.Code}: {entry.Message}").MatchInlineSnapshots(
+        [
+            "INVALID_FIELD_SHARING: The field 'Stats.count' in schema 'crm_Query_stats_0' must be shareable.",
+            "INVALID_FIELD_SHARING: The field 'Stats.count' in schema 'other_Query_otherStats_0' must be shareable."
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_KeepBothFields_When_MapFieldAndOtherSchemaShareTheField()
+    {
+        // arrange
+        var schemas = CreateSharedFieldSchemas(" @shareable");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(schemas);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        Assert.Equal(
+            ["otherStats", "stats"],
+            result.Value.QueryType!.Fields.AsEnumerable().Select(f => f.Name).Order());
+    }
+
+    private static SourceSchemaText[] CreateSharedFieldSchemas(string shareable)
+        =>
+        [
+            new(
+                "crm",
+                $$"""
+                type Query {
+                    stats: Stats @map(selection: "{ count: $(1) }")
+                }
+
+                type Stats {
+                    count: Int{{shareable}}
+                }
+                """),
+            new(
+                "other",
+                $$"""
+                type Query {
+                    otherStats: Stats
+                        @http(route: "https://other.example.com/stats", selection: "{ count }")
+                }
+
+                type Stats {
+                    count: Int{{shareable}}
+                }
+                """)
+        ];
+
     private static SourceSchemaText CreateMapSchema(string queryFields, string types)
         => new(
             "crm",
