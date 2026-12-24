@@ -8,9 +8,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Mocha.Mediator" />
     <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />
-    <None Include="../../docs/*.md" Link="docs/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../docs/diagnostics/FOAM401.md" Link="docs/diagnostics/FOAM401.md" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../docs/diagnostics/README.md" Link="docs/diagnostics/README.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- These tests read the guides, which this repository keeps in website/content/docs/foam. -->
+    <Compile Remove="GuideTests*.cs" />
     <None Include="../../README.md" Link="docs/README.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/Inspection/PreviewProject.cs" Link="examples/Inspection/PreviewProject.cs"
           CopyToOutputDirectory="PreserveNewest" />

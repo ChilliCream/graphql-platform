@@ -22,8 +22,6 @@
       PrivateAssets="all"
     />
     <None Update="README.md" Pack="true" PackagePath="/" />
-    <None Include="../../docs/**/*.md" Pack="true" PackagePath="docs/" />
-    <None Include="../../docs/llms.txt" Pack="true" PackagePath="docs/" />
     <None Update="skill/*.md" Pack="true" PackagePath="docs/agents/%(Filename)%(Extension)" />
     <!-- NuGet would add the source folder of the default items to their package path. -->
     <None Remove="buildTransitive/**" />

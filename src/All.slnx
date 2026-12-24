@@ -22,6 +22,39 @@
   <Folder Name="/CookieCrumble/test/">
     <Project Path="CookieCrumble/test/CookieCrumble.Tests/CookieCrumble.Tests.csproj" />
   </Folder>
+  <Folder Name="/Foam/" />
+  <Folder Name="/Foam/examples/">
+    <Project Path="Foam/examples/Catalog/Catalog.csproj" />
+    <Project Path="Foam/examples/Inspection/Inspection.csproj" />
+    <Project Path="Foam/examples/Projects/Projects.csproj" />
+    <Project Path="Foam/examples/Transactions/Transactions.csproj" />
+  </Folder>
+  <Folder Name="/Foam/examples/Mocha/">
+    <Project Path="Foam/examples/Mocha/Features/Features.csproj" />
+    <Project Path="Foam/examples/Mocha/Host/Host.csproj" />
+  </Folder>
+  <Folder Name="/Foam/src/">
+    <Project Path="Foam/src/Foam.Analyzers/Foam.Analyzers.csproj" />
+    <Project Path="Foam/src/Foam.CodeFixes/Foam.CodeFixes.csproj" />
+    <Project Path="Foam/src/Foam.Resilience/Foam.Resilience.csproj" />
+    <Project Path="Foam/src/Foam.Testing/Foam.Testing.csproj" />
+    <Project Path="Foam/src/Foam/Foam.csproj" />
+  </Folder>
+  <Folder Name="/Foam/tests/">
+    <Project Path="Foam/tests/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj" />
+    <Project Path="Foam/tests/Foam.AotTests/Foam.AotTests.csproj" />
+    <Project Path="Foam/tests/Foam.Benchmarks/Foam.Benchmarks.csproj" />
+    <Project Path="Foam/tests/Foam.CodeFixes.Tests/Foam.CodeFixes.Tests.csproj" />
+    <Project Path="Foam/tests/Foam.Hosting.Tests/Foam.Hosting.Tests.csproj" />
+    <Project Path="Foam/tests/Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
+    <Project Path="Foam/tests/Foam.HostingFixtures/Foam.HostingFixtures.csproj" />
+    <Project Path="Foam/tests/Foam.Mocha.Tests/Foam.Mocha.Tests.csproj" />
+    <Project Path="Foam/tests/Foam.Resilience.Tests/Foam.Resilience.Tests.csproj" />
+    <Project Path="Foam/tests/Foam.ScaleTests/Foam.ScaleTests.csproj" />
+    <Project Path="Foam/tests/Foam.Testing.Tests/Foam.Testing.Tests.csproj" />
+    <Project Path="Foam/tests/Foam.Tests/Foam.Tests.csproj" />
+    <Project Path="Foam/tests/Foam.WrapperFixtures/Foam.WrapperFixtures.csproj" />
+  </Folder>
   <Folder Name="/GreenDonut/" />
   <Folder Name="/GreenDonut/src/">
     <Project Path="GreenDonut/src/GreenDonut.Abstractions/GreenDonut.Abstractions.csproj" />

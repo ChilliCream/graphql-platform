@@ -4,6 +4,8 @@
     <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Reads the diagnostic pages, which this repository keeps in website/content/docs/foam. -->
+    <Compile Remove="RuntimeDiagnosticCatalogTests.cs" />
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/Foam.Resilience/Foam.Resilience.csproj" />
     <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
