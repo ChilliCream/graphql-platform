@@ -111,6 +111,66 @@ public sealed class RequireTypeConditionTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Require_Should_NullEachItemWithError_When_NoItemMatchesTypeConditionOfNonNullField()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<NullableVideoItemsCatalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<NonNullLabels.Query>()
+                    .AddType<NonNullLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_NullDataWithError_When_NoItemMatchesTypeConditionOfNonNullFieldInNonNullList()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<VideoItemsCatalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<NonNullLabels.Query>()
+                    .AddType<NonNullLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
     private Task<Gateway> CreateGatewayAsync(TestServer c, TestServer r)
         => CreateCompositeSchemaAsync(
             [
@@ -177,6 +237,32 @@ public sealed class RequireTypeConditionTests : FusionTestBase
         public sealed class Query
         {
             public List<Catalog.Item?>? GetItems() => [new("i1"), new("i2")];
+
+            [Lookup]
+            [Internal]
+            public Catalog.Item? GetItemById(string id) => new(id);
+        }
+    }
+
+    // c lists only the videos i2 and i3, as a nullable list of nullable items.
+    public static class NullableVideoItemsCatalog
+    {
+        public sealed class Query
+        {
+            public List<Catalog.Item?>? GetItems() => [new("i2"), new("i3")];
+
+            [Lookup]
+            [Internal]
+            public Catalog.Item? GetItemById(string id) => new(id);
+        }
+    }
+
+    // c lists only the videos i2 and i3.
+    public static class VideoItemsCatalog
+    {
+        public sealed class Query
+        {
+            public List<Catalog.Item> GetItems() => [new("i2"), new("i3")];
 
             [Lookup]
             [Internal]

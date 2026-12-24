@@ -54,7 +54,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
 
         var variables = CreateVariableValueSets(context, operation, out var reusedCount);
 
-        if (!CompleteUnfetchedTargets(context, operation, variables, reusedCount))
+        if (!context.CompleteUnfetchedTargets(operation, variables, reusedCount))
         {
             return ExecutionStatus.Failed;
         }
@@ -299,13 +299,20 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
             if (HasSkippedDependencies(context, operation))
             {
                 context.TrackSkippedDefinition(this, operation);
+
+                // A halted execution cancels the requests that were built before.
+                if (!context.CompleteUnfetchedTargets(operation, [], reusedCount: 0))
+                {
+                    break;
+                }
+
                 continue;
             }
 
             var variables = CreateVariableValueSets(context, operation, out var reusedCount);
 
             // A halted execution cancels the requests that were built before.
-            if (!CompleteUnfetchedTargets(context, operation, variables, reusedCount))
+            if (!context.CompleteUnfetchedTargets(operation, variables, reusedCount))
             {
                 break;
             }
@@ -471,30 +478,6 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
 
         return CreateVariableValueSets(context, operation);
     }
-
-    private static bool CompleteUnfetchedTargets(
-        OperationPlanContext context,
-        OperationDefinition operation,
-        ImmutableArray<VariableValues> variables,
-        int reusedCount)
-        => operation switch
-        {
-            SingleOperationDefinition single
-                => context.CompleteUnfetchedTargets(
-                    [single.Target],
-                    single.Requirements,
-                    variables,
-                    reusedCount,
-                    single.ResultSelectionSet),
-            BatchOperationDefinition batch
-                => context.CompleteUnfetchedTargets(
-                    batch.Targets,
-                    batch.Requirements,
-                    variables,
-                    reusedCount,
-                    batch.ResultSelectionSet),
-            _ => true
-        };
 
     private static ImmutableArray<VariableValues> CreateVariableValueSets(
         OperationPlanContext context,

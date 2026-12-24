@@ -27,6 +27,7 @@ internal sealed class ExecutionState
     private bool _collectTelemetry;
     private bool _processingCompletedEarly;
     private CancellationTokenSource _cts = default!;
+    private OperationPlanContext _context = default!;
     private byte[] _nodeStates = [];
     private int[] _remainingDependencies = [];
     private int _backlogCount;
@@ -35,8 +36,9 @@ internal sealed class ExecutionState
     public readonly OrderedDictionary<int, ExecutionNodeTrace> Traces = [];
     public readonly AsyncAutoResetEvent Signal = new();
 
-    public void Initialize(bool collectTelemetry, CancellationTokenSource cts)
+    public void Initialize(OperationPlanContext context, bool collectTelemetry, CancellationTokenSource cts)
     {
+        _context = context;
         _collectTelemetry = collectTelemetry;
         _cts = cts;
     }
@@ -59,6 +61,7 @@ internal sealed class ExecutionState
     {
         Reset();
         _cts = default!;
+        _context = default!;
     }
 
     public void Destroy()
@@ -330,7 +333,7 @@ internal sealed class ExecutionState
 
                     if (!ContainsDependent(dependentsToExecute, executionDependent))
                     {
-                        SkipNode(plan, executionDependent);
+                        SkipNode(plan, executionDependent, completeDependents: false);
                     }
                 }
             }
@@ -370,11 +373,15 @@ internal sealed class ExecutionState
 
         if (result.Status is ExecutionStatus.Skipped or ExecutionStatus.Failed)
         {
-            SkipNode(plan, node);
+            SkipNode(plan, node, completeDependents: true);
         }
     }
 
-    public void SkipNode(IOperationPlan plan, ExecutionNode node)
+    /// <summary>
+    /// Skips <paramref name="node"/> and every dependent that requires it. With
+    /// <paramref name="completeDependents"/>, the lookup targets of each skipped dependent are completed.
+    /// </summary>
+    public void SkipNode(IOperationPlan plan, ExecutionNode node, bool completeDependents)
     {
         _stack.Clear();
         _stack.Push(node);
@@ -382,6 +389,15 @@ internal sealed class ExecutionState
         while (_stack.TryPop(out var current))
         {
             MarkNodeAsSkipped(current.Id);
+
+            // A dependent that a skipped or failed dependency keeps from running leaves its
+            // non-null fields without a value, unless the execution already halted.
+            if (completeDependents
+                && !ReferenceEquals(current, node)
+                && !_cts.IsCancellationRequested)
+            {
+                _context.CompleteSkippedNodeTargets(current);
+            }
 
             // When a batch node is skipped without executing, every operation
             // definition inside it is also skipped. We mark each of their

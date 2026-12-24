@@ -985,6 +985,67 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         return canExecutionContinue;
     }
 
+    /// <summary>
+    /// Reports a non-null violation for every non-null field of <paramref name="operation"/> on a lookup
+    /// target that <paramref name="variableValueSets"/> do not fetch and entity reuse did not fill.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution was halted.
+    /// </returns>
+    internal bool CompleteUnfetchedTargets(
+        OperationDefinition operation,
+        ImmutableArray<VariableValues> variableValueSets,
+        int reusedCount)
+        => operation switch
+        {
+            SingleOperationDefinition single
+                => CompleteUnfetchedTargets(
+                    [single.Target],
+                    single.Requirements,
+                    variableValueSets,
+                    reusedCount,
+                    single.ResultSelectionSet),
+            BatchOperationDefinition batch
+                => CompleteUnfetchedTargets(
+                    batch.Targets,
+                    batch.Requirements,
+                    variableValueSets,
+                    reusedCount,
+                    batch.ResultSelectionSet),
+            _ => true
+        };
+
+    /// <summary>
+    /// Reports a non-null violation for every non-null field of the lookup targets of
+    /// <paramref name="node"/>, which a skipped or failed dependency kept from running.
+    /// </summary>
+    internal void CompleteSkippedNodeTargets(ExecutionNode node)
+    {
+        switch (node)
+        {
+            case OperationExecutionNode operation:
+                CompleteUnfetchedTargets(
+                    [operation.Target],
+                    operation.Requirements,
+                    [],
+                    reusedCount: 0,
+                    operation.ResultSelectionSet);
+                break;
+
+            case OperationBatchExecutionNode batch:
+                foreach (var operation in batch.Operations)
+                {
+                    if (!CompleteUnfetchedTargets(operation, [], reusedCount: 0))
+                    {
+                        return;
+                    }
+                }
+
+                break;
+        }
+    }
+
     internal ImmutableArray<CompactPath> GetResultPaths(SelectionPath selectionSet)
         => _resultStore.GetResultPaths(selectionSet);
 
