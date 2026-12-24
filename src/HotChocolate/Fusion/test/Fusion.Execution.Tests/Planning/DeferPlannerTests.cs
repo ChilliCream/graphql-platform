@@ -3372,6 +3372,184 @@ public sealed class DeferPlannerTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Defer_Should_PlanLookupOfParentSchema_When_DeferredFieldReturnsInterface()
+    {
+        // arrange
+        var schema = ComposeSchema(AbstractFieldSchemaC, AbstractFieldSchemaR);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              item(id: "i2") {
+                id
+                ... @defer {
+                  media {
+                    id
+                    title
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_ListAnchor_Should_PlanLookupOfParentSchema_When_DeferredFieldReturnsInterface()
+    {
+        // arrange
+        var schema = ComposeSchema(AbstractFieldSchemaC, AbstractFieldSchemaR);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ... @defer {
+                  media {
+                    id
+                    title
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_Should_PlanLookupOfParentSchema_When_DeferredFieldReturnsUnion()
+    {
+        // arrange
+        var schema = ComposeSchema(AbstractFieldSchemaC, AbstractFieldSchemaR);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              item(id: "i2") {
+                id
+                ... @defer {
+                  asset {
+                    ... on Photo {
+                      id
+                      title
+                    }
+                    ... on Video {
+                      id
+                      title
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_ListAnchor_Should_PlanLookupOfParentSchema_When_DeferredFieldReturnsUnion()
+    {
+        // arrange
+        var schema = ComposeSchema(AbstractFieldSchemaC, AbstractFieldSchemaR);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ... @defer {
+                  asset {
+                    ... on Photo {
+                      id
+                      title
+                    }
+                    ... on Video {
+                      id
+                      title
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    private const string AbstractFieldSchemaC =
+        """
+        # name: c
+        type Query {
+          items: [Item!]!
+          item(id: String!): Item
+          itemById(id: String!): Item @lookup @internal
+        }
+
+        type Item @key(fields: "id") {
+          id: String!
+          media: Media
+          asset: Asset
+        }
+
+        interface Media {
+          id: String!
+          title: String!
+        }
+
+        union Asset = Photo | Video
+
+        type Photo implements Media @key(fields: "id") {
+          id: String!
+          title: String!
+        }
+
+        type Video implements Media @key(fields: "id") {
+          id: String!
+          title: String!
+        }
+        """;
+
+    private const string AbstractFieldSchemaR =
+        """
+        # name: r
+        type Query {
+          itemById(id: String!): Item @lookup @internal
+          photoById(id: String!): Photo @lookup @internal
+          videoById(id: String!): Video @lookup @internal
+        }
+
+        type Item @key(fields: "id") {
+          id: String!
+          stock: Int!
+        }
+
+        type Photo @key(fields: "id") {
+          id: String!
+          rating: Int!
+        }
+
+        type Video @key(fields: "id") {
+          id: String!
+          rating: Int!
+        }
+        """;
+
     private const string CatalogSchema =
         """
         # name: catalog
