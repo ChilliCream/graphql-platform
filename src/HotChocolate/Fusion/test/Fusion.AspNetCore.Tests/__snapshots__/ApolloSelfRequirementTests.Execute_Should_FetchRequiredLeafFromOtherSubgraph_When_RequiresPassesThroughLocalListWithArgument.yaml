@@ -1,4 +1,4 @@
-title: Execute_Should_FetchRequiredLeafFromOtherSubgraph_When_RequiresPassesThroughLocalFieldWithArgument
+title: Execute_Should_FetchRequiredLeafFromOtherSubgraph_When_RequiresPassesThroughLocalListWithArgument
 request:
   document: |
     {
