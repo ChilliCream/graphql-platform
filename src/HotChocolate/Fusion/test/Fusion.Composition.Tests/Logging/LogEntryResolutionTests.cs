@@ -123,6 +123,40 @@ public sealed class LogEntryResolutionTests
     }
 
     [Fact]
+    public void Compose_Should_NameConstantSchemaName_When_FusionDefinitionsAreNotAdded()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new(
+                "Catalog",
+                """
+                type Query { productById(id: ID!): Product @lookup }
+
+                type Product @key(fields: "id") { id: ID! name: String }
+                """),
+            new(
+                "Pricing",
+                """
+                type Query { products: [Product] }
+
+                type Product @key(fields: "id") { id: ID! price: Float }
+                """)
+        ];
+
+        // act
+        var (_, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal("UNSATISFIABLE_QUERY_PATH", entry.Code);
+        Assert.Equal(
+            "Add a lookup for type 'Product' to schema 'PRICING', so that the gateway can enter "
+            + "that schema to resolve 'Product.price'.",
+            entry.Resolution);
+    }
+
+    [Fact]
     public void Compose_Should_ProposeLookupInOneOfSchemas_When_SeveralSchemasLackALookup()
     {
         // arrange

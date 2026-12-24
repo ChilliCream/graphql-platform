@@ -103,6 +103,38 @@ public sealed class SatisfiabilityValidatorInterfaceObjectTests
     }
 
     [Fact]
+    public void Validate_Should_KeepGenericFix_When_FieldComesFromInterfaceObjectStandIn()
+    {
+        // arrange
+        var (_, log) = ValidateSatisfiability(
+        [
+            """
+            # name: a
+            interface Media { id: ID! title: String! }
+            type Book implements Media { id: ID! title: String! }
+            type Movie implements Media { id: ID! title: String! }
+            type Query { mediaById(id: ID!): Media @lookup }
+            """,
+            """
+            # name: b
+            type Media @interfaceObject @key(fields: "id") { id: ID! reviews: [Review!]! }
+            type Review { body: String! }
+            """
+        ]);
+
+        // act
+        var entry = log.First(
+            e => e.Message.StartsWith("Unable to access the field 'Book.reviews'", StringComparison.Ordinal));
+
+        // assert
+        Assert.Equal(
+            "Add a lookup for the type that declares 'Book.reviews' to the source schema that "
+            + "defines the field, or align the keys of that type across the source schemas. The "
+            + "nested entries name the step that failed.",
+            entry.Resolution);
+    }
+
+    [Fact]
     public void Validate_Should_Fail_When_NoSingleSchemaCoversPossibleTypes()
     {
         // arrange
