@@ -53,6 +53,7 @@ public sealed class ExternalMissingOnBaseRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Product.name' in schema 'B' is not defined (non-external) in any other schema.",
+                    "resolution": "Define 'Product.name' without @external in the source schema that resolves it, or remove @external from the field in schema 'B' if that schema resolves it.",
                     "code": "EXTERNAL_MISSING_ON_BASE",
                     "severity": "Error",
                     "coordinate": "Product.name",
@@ -89,6 +90,7 @@ public sealed class ExternalMissingOnBaseRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Product.name' in schema 'A' is not defined (non-external) in any other schema.",
+                    "resolution": "Define 'Product.name' without @external in the source schema that resolves it, or remove @external from the field in schema 'A' if that schema resolves it.",
                     "code": "EXTERNAL_MISSING_ON_BASE",
                     "severity": "Error",
                     "coordinate": "Product.name",
@@ -100,6 +102,7 @@ public sealed class ExternalMissingOnBaseRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Product.name' in schema 'B' is not defined (non-external) in any other schema.",
+                    "resolution": "Define 'Product.name' without @external in the source schema that resolves it, or remove @external from the field in schema 'B' if that schema resolves it.",
                     "code": "EXTERNAL_MISSING_ON_BASE",
                     "severity": "Error",
                     "coordinate": "Product.name",

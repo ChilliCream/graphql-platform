@@ -139,6 +139,7 @@ public sealed class ReferenceToInaccessibleTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged input field 'field2' in type 'Input1' cannot reference the inaccessible type 'Input2'.",
+                    "resolution": "Remove @inaccessible from the type 'Input2', or change the type of the input field 'Input1.field2' to an accessible type.",
                     "code": "REFERENCE_TO_INACCESSIBLE_TYPE",
                     "severity": "Error",
                     "coordinate": "Input1.field2",
@@ -171,6 +172,7 @@ public sealed class ReferenceToInaccessibleTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged output field 'field2' in type 'Object1' cannot reference the inaccessible type 'Object2'.",
+                    "resolution": "Remove @inaccessible from the type 'Object2', or mark the field 'Object1.field2' as @inaccessible as well.",
                     "code": "REFERENCE_TO_INACCESSIBLE_TYPE",
                     "severity": "Error",
                     "coordinate": "Object1.field2",
@@ -203,6 +205,7 @@ public sealed class ReferenceToInaccessibleTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged field argument 'arg' on field 'Object1.field2' cannot reference the inaccessible type 'Input2'.",
+                    "resolution": "Remove @inaccessible from the type 'Input2', or change the type of the argument 'arg' on 'Object1.field2' to an accessible type.",
                     "code": "REFERENCE_TO_INACCESSIBLE_TYPE",
                     "severity": "Error",
                     "coordinate": "Object1.field2(arg:)",

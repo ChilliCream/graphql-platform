@@ -130,6 +130,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Query.field(arg:)' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Query.field(arg:)' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Query.field(arg:)",
@@ -141,6 +142,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Input1.field' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Input1.field' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Input1.field",
@@ -184,6 +186,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Query.field(arg:)' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Query.field(arg:)' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Query.field(arg:)",
@@ -195,6 +198,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Input1.field2' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Input1.field2' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Input1.field2",
@@ -233,6 +237,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Query.field(arg:)' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Query.field(arg:)' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Query.field(arg:)",
@@ -244,6 +249,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Input1.field' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Input1.field' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Input1.field",
@@ -283,6 +289,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Query.field(arg:)' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Query.field(arg:)' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Query.field(arg:)",
@@ -294,6 +301,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Input1.field' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Input1.field' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Input1.field",
@@ -333,6 +341,7 @@ public sealed class EnumTypeDefaultValueInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value of 'Query.field(arg:)' references the inaccessible enum value 'Enum1.FOO'.",
+                    "resolution": "Change the default value of 'Query.field(arg:)' to an accessible enum value, or remove @inaccessible from 'Enum1.FOO'.",
                     "code": "ENUM_TYPE_DEFAULT_VALUE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Query.field(arg:)",

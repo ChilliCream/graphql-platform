@@ -55,6 +55,7 @@ public sealed class ExternalOverrideCollisionRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Payment.amount' in schema 'B' must not be annotated with the @override directive.",
+                    "resolution": "Keep only one of the two directives on 'Payment.amount' in schema 'B': @external if another source schema resolves the field, @override if schema 'B' takes it over.",
                     "code": "EXTERNAL_OVERRIDE_COLLISION",
                     "severity": "Error",
                     "coordinate": "Payment.amount",

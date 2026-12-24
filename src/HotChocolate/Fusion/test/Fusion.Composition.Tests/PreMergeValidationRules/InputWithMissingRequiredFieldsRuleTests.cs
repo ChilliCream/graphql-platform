@@ -78,6 +78,7 @@ public sealed class InputWithMissingRequiredFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input type 'BookFilter' in schema 'B' must define the required field 'title'.",
+                    "resolution": "Add the field 'title' to the input type 'BookFilter' in schema 'B', with the type that it has in the other source schemas.",
                     "code": "INPUT_WITH_MISSING_REQUIRED_FIELDS",
                     "severity": "Error",
                     "coordinate": "BookFilter",
@@ -114,6 +115,7 @@ public sealed class InputWithMissingRequiredFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input type 'BookFilter' in schema 'A' must define the required field 'author'.",
+                    "resolution": "Add the field 'author' to the input type 'BookFilter' in schema 'A', with the type that it has in the other source schemas.",
                     "code": "INPUT_WITH_MISSING_REQUIRED_FIELDS",
                     "severity": "Error",
                     "coordinate": "BookFilter",
@@ -125,6 +127,7 @@ public sealed class InputWithMissingRequiredFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input type 'BookFilter' in schema 'B' must define the required field 'title'.",
+                    "resolution": "Add the field 'title' to the input type 'BookFilter' in schema 'B', with the type that it has in the other source schemas.",
                     "code": "INPUT_WITH_MISSING_REQUIRED_FIELDS",
                     "severity": "Error",
                     "coordinate": "BookFilter",

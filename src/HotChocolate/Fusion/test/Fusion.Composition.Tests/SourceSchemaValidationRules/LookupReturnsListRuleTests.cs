@@ -45,6 +45,7 @@ public sealed class LookupReturnsListRuleTests : RuleTestBase
                 """
                 {
                     "message": "The lookup field 'Query.usersByIds' in schema 'A' must not return a list.",
+                    "resolution": "Change 'Query.usersByIds' in schema 'A' to return a single nullable entity, or remove @lookup from the field.",
                     "code": "LOOKUP_RETURNS_LIST",
                     "severity": "Error",
                     "coordinate": "Query.usersByIds",
@@ -77,6 +78,7 @@ public sealed class LookupReturnsListRuleTests : RuleTestBase
                 """
                 {
                     "message": "The lookup field 'Query.usersByIds' in schema 'A' must not return a list.",
+                    "resolution": "Change 'Query.usersByIds' in schema 'A' to return a single nullable entity, or remove @lookup from the field.",
                     "code": "LOOKUP_RETURNS_LIST",
                     "severity": "Error",
                     "coordinate": "Query.usersByIds",

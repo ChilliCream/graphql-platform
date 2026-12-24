@@ -50,6 +50,7 @@ public sealed class ExternalArgumentTypeMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'language' on external field 'Product.name' in schema 'B' has a different type (String) than it does in schema 'A' (Language).",
+                    "resolution": "Change the type of the argument 'language' on 'Product.name' in schema 'B' to 'Language', the type that it has in schema 'A'.",
                     "code": "EXTERNAL_ARGUMENT_TYPE_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Product.name(language:)",

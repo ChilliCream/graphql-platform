@@ -98,6 +98,7 @@ public sealed class InvalidProjectedFieldSharingRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default field 'reviews' on type 'Chair' is contributed by unrelated interfaces 'DigitalProduct', 'PhysicalProduct'; every contributing @interfaceObject declaration must be marked @shareable.",
+                    "resolution": "Mark the field 'reviews' as @shareable on every @interfaceObject type that contributes it, or remove the default from all but one interface.",
                     "code": "INVALID_PROJECTED_FIELD_SHARING",
                     "severity": "Error",
                     "schema": "default",

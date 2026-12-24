@@ -53,6 +53,7 @@ public sealed class UnreachableSourceFieldTests
             """
             {
                 "message": "The field 'Product.reviewCount' in schema 'A' cannot be resolved, because the type 'Product' is not reachable from the root types of schema 'A' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Product' to schema 'A', or remove 'Product.reviewCount' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Product.reviewCount",
@@ -228,6 +229,7 @@ public sealed class UnreachableSourceFieldTests
             """
             {
                 "message": "The field 'Author.name' in schema 'catalog' cannot be resolved, because the type 'Author' is not reachable from the root types of schema 'catalog' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Author' to schema 'catalog', or remove 'Author.name' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Author.name",
@@ -322,6 +324,7 @@ public sealed class UnreachableSourceFieldTests
             """
             {
                 "message": "The field 'Warehouse.address' in schema 'catalog' cannot be resolved, because the type 'Warehouse' is not reachable from the root types of schema 'catalog' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Warehouse' to schema 'catalog', or remove 'Warehouse.address' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Warehouse.address",
@@ -380,6 +383,7 @@ public sealed class UnreachableSourceFieldTests
             """
             {
                 "message": "The field 'Author.awards' in schema 'awards' cannot be resolved, because the type 'Author' is not reachable from the root types of schema 'awards' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Author' to schema 'awards', or remove 'Author.awards' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Author.awards",

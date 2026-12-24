@@ -46,6 +46,7 @@ public sealed class ProvidesInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'User.details' in schema 'A' specifies an invalid field selection.",
+                    "resolution": "Change the 'fields' argument of @provides on 'User.details' in schema 'A' so that it selects fields that the return type defines.",
                     "code": "PROVIDES_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "User.details",
@@ -116,6 +117,7 @@ public sealed class ProvidesInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Product.dimension' in schema 'A' specifies an invalid field selection.",
+                    "resolution": "Change the 'fields' argument of @provides on 'Product.dimension' in schema 'A' so that it selects fields that the return type defines.",
                     "code": "PROVIDES_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Product.dimension",
@@ -157,6 +159,7 @@ public sealed class ProvidesInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Product.info' in schema 'A' specifies an invalid field selection.",
+                    "resolution": "Change the 'fields' argument of @provides on 'Product.info' in schema 'A' so that it selects fields that the return type defines.",
                     "code": "PROVIDES_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Product.info",
@@ -197,6 +200,7 @@ public sealed class ProvidesInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Query.media' in schema 'A' specifies an invalid field selection.",
+                    "resolution": "Change the 'fields' argument of @provides on 'Query.media' in schema 'A' so that it selects fields that the return type defines.",
                     "code": "PROVIDES_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.media",
@@ -241,6 +245,7 @@ public sealed class ProvidesInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Query.media' in schema 'A' specifies an invalid field selection.",
+                    "resolution": "Change the 'fields' argument of @provides on 'Query.media' in schema 'A' so that it selects fields that the return type defines.",
                     "code": "PROVIDES_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.media",

@@ -161,6 +161,7 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Product.name' in schema 'A' is not referenced by a @provides directive in the schema.",
+                    "resolution": "Remove the external field 'Product.name' from schema 'A', or reference it from a @provides directive in that schema.",
                     "code": "EXTERNAL_UNUSED",
                     "severity": "Error",
                     "coordinate": "Product.name",
@@ -194,6 +195,7 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Product.title' in schema 'A' is not referenced by a @provides directive in the schema.",
+                    "resolution": "Remove the external field 'Product.title' from schema 'A', or reference it from a @provides directive in that schema.",
                     "code": "EXTERNAL_UNUSED",
                     "severity": "Error",
                     "coordinate": "Product.title",
@@ -234,6 +236,7 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Product.sku' in schema 'A' is not referenced by a @provides directive in the schema.",
+                    "resolution": "Remove the external field 'Product.sku' from schema 'A', or reference it from a @provides directive in that schema.",
                     "code": "EXTERNAL_UNUSED",
                     "severity": "Error",
                     "coordinate": "Product.sku",
@@ -245,6 +248,7 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'ProductVariation.size' in schema 'A' is not referenced by a @provides directive in the schema.",
+                    "resolution": "Remove the external field 'ProductVariation.size' from schema 'A', or reference it from a @provides directive in that schema.",
                     "code": "EXTERNAL_UNUSED",
                     "severity": "Error",
                     "coordinate": "ProductVariation.size",
@@ -302,6 +306,7 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Book.author' in schema 'A' is not referenced by a @provides directive in the schema.",
+                    "resolution": "Remove the external field 'Book.author' from schema 'A', or reference it from a @provides directive in that schema.",
                     "code": "EXTERNAL_UNUSED",
                     "severity": "Error",
                     "coordinate": "Book.author",
@@ -313,6 +318,7 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Clothing.size' in schema 'A' is not referenced by a @provides directive in the schema.",
+                    "resolution": "Remove the external field 'Clothing.size' from schema 'A', or reference it from a @provides directive in that schema.",
                     "code": "EXTERNAL_UNUSED",
                     "severity": "Error",
                     "coordinate": "Clothing.size",

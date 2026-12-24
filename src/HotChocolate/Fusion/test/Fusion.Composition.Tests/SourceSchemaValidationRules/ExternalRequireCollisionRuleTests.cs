@@ -56,6 +56,7 @@ public sealed class ExternalRequireCollisionRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Book.title' in schema 'B' must not have arguments that are annotated with the @require directive.",
+                    "resolution": "Remove @require from the arguments of 'Book.title' in schema 'B', or remove @external from the field if schema 'B' resolves it.",
                     "code": "EXTERNAL_REQUIRE_COLLISION",
                     "severity": "Error",
                     "coordinate": "Book.title",

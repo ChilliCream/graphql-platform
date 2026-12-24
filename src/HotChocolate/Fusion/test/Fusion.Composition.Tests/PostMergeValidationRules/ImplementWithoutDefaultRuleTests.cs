@@ -71,6 +71,7 @@ public sealed class ImplementWithoutDefaultRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'PhysicalProduct.weight' is marked with @implement in schema 'B', but no applicable default implementation exists for it.",
+                    "resolution": "Remove @implement from 'PhysicalProduct.weight' in schema 'B', or contribute a default for the field through an @interfaceObject type.",
                     "code": "IMPLEMENT_WITHOUT_DEFAULT",
                     "severity": "Error",
                     "coordinate": "PhysicalProduct.weight",

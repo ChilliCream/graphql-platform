@@ -45,6 +45,7 @@ public sealed class LookupReturnsNonNullableTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The lookup field 'Query.userById' in schema 'A' should return a nullable type.",
+                    "resolution": "Change the return type of 'Query.userById' in schema 'A' to a nullable type.",
                     "code": "LOOKUP_RETURNS_NON_NULLABLE_TYPE",
                     "severity": "Warning",
                     "coordinate": "Query.userById",

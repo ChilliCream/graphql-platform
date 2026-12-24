@@ -44,6 +44,7 @@ public sealed class LookupMustHaveArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The lookup field 'Query.product' in schema 'A' must declare at least one argument.",
+                    "resolution": "Add an argument for the key of the returned entity to 'Query.product' in schema 'A', or remove @lookup from the field.",
                     "code": "LOOKUP_MUST_HAVE_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "Query.product",

@@ -55,6 +55,7 @@ public sealed class ExternalProvidesCollisionRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Invoice.description' in schema 'B' must not be annotated with the @provides directive.",
+                    "resolution": "Remove either @external or @provides from 'Invoice.description' in schema 'B'.",
                     "code": "EXTERNAL_PROVIDES_COLLISION",
                     "severity": "Error",
                     "coordinate": "Invoice.description",

@@ -153,6 +153,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Book.pages(pageSize:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Book.pages(pageSize:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Book.pages(pageSize:)",
@@ -187,6 +188,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Book.pages(pageSize:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Book.pages(pageSize:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Book.pages(pageSize:)",
@@ -256,6 +258,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Product.shippingCost(size:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Product.shippingCost(size:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Product.shippingCost(size:)",
@@ -296,6 +299,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Book.pages(pageSize:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Book.pages(pageSize:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Book.pages(pageSize:)",
@@ -419,6 +423,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Order.price(discount:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Order.price(discount:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Order.price(discount:)",
@@ -461,6 +466,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Order.price(discount:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Order.price(discount:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Order.price(discount:)",
@@ -508,6 +514,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Order.price(discount:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Order.price(discount:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Order.price(discount:)",
@@ -564,6 +571,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Product.shippingCost(input:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Product.shippingCost(input:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Product.shippingCost(input:)",
@@ -729,6 +737,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
             """
             {
                 "message": "The @require directive on argument 'Order.price(discount:)' in schema 'a' specifies an invalid field selection against the composed schema.",
+                "resolution": "Change the 'field' argument of @require on 'Order.price(discount:)' in schema 'a' so that it selects fields of the declaring type that another source schema resolves.",
                 "code": "REQUIRE_INVALID_FIELDS",
                 "severity": "Error",
                 "coordinate": "Order.price(discount:)",
@@ -796,6 +805,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
             """
             {
                 "message": "The @require directive on argument 'Order.price(discount:)' in schema 'a' specifies an invalid field selection against the composed schema.",
+                "resolution": "Change the 'field' argument of @require on 'Order.price(discount:)' in schema 'a' so that it selects fields of the declaring type that another source schema resolves.",
                 "code": "REQUIRE_INVALID_FIELDS",
                 "severity": "Error",
                 "coordinate": "Order.price(discount:)",
@@ -864,6 +874,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
             """
             {
                 "message": "The @require directive on argument 'Order.price(discount:)' in schema 'a' specifies an invalid field selection against the composed schema.",
+                "resolution": "Change the 'field' argument of @require on 'Order.price(discount:)' in schema 'a' so that it selects fields of the declaring type that another source schema resolves.",
                 "code": "REQUIRE_INVALID_FIELDS",
                 "severity": "Error",
                 "coordinate": "Order.price(discount:)",
@@ -948,6 +959,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Transaction.amount(locale:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Transaction.amount(locale:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Transaction.amount(locale:)",
@@ -1010,6 +1022,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Transaction.amount(currency:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @require on 'Transaction.amount(currency:)' in schema 'A' so that it selects fields of the declaring type that another source schema resolves.",
                     "code": "REQUIRE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Transaction.amount(currency:)",

@@ -60,6 +60,7 @@ public sealed class EventStreamTopicsEmptyRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @eventStream directive on field 'Subscription.bookChanged' in schema 'A' must not declare an empty list of topics. Omit the 'topics' argument to derive topics automatically.",
+                    "resolution": "Add at least one topic to the 'topics' argument of @eventStream on 'Subscription.bookChanged' in schema 'A', or omit the argument to derive the topics.",
                     "code": "EVENT_STREAM_TOPICS_EMPTY",
                     "severity": "Error",
                     "coordinate": "Subscription.bookChanged",

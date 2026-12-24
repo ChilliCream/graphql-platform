@@ -48,6 +48,7 @@ public sealed class ExternalOnInterfaceRuleTests : RuleTestBase
                 """
                 {
                     "message": "The interface field 'Node.id' in schema 'A' must not be marked as external.",
+                    "resolution": "Remove @external from the interface field 'Node.id' in schema 'A'. To mark an implementation as external, apply @external to the field on the implementing object type.",
                     "code": "EXTERNAL_ON_INTERFACE",
                     "severity": "Error",
                     "coordinate": "Node.id",

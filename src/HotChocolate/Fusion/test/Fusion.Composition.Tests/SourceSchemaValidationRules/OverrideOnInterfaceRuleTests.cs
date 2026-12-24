@@ -48,6 +48,7 @@ public sealed class OverrideOnInterfaceRuleTests : RuleTestBase
                 """
                 {
                     "message": "The interface field 'Bill.amount' in schema 'A' must not be annotated with the @override directive.",
+                    "resolution": "Remove @override from the interface field 'Bill.amount' in schema 'A' and apply it to the field on the implementing object types instead.",
                     "code": "OVERRIDE_ON_INTERFACE",
                     "severity": "Error",
                     "coordinate": "Bill.amount",

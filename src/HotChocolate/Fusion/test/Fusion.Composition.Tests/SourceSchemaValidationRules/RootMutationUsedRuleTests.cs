@@ -52,6 +52,7 @@ public sealed class RootMutationUsedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The root mutation type in schema 'A' must be named 'Mutation'.",
+                    "resolution": "Rename the root mutation type in schema 'A' to 'Mutation'. No other type may use that name.",
                     "code": "ROOT_MUTATION_USED",
                     "severity": "Error",
                     "member": "A",
@@ -74,6 +75,7 @@ public sealed class RootMutationUsedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The root mutation type in schema 'A' must be named 'Mutation'.",
+                    "resolution": "Rename the root mutation type in schema 'A' to 'Mutation'. No other type may use that name.",
                     "code": "ROOT_MUTATION_USED",
                     "severity": "Error",
                     "member": "A",

@@ -46,6 +46,7 @@ public sealed class IsInvalidUsageRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personById(id:)' in schema 'A' is invalid because the declaring field is not a lookup field.",
+                    "resolution": "Mark the field that declares 'Query.personById(id:)' in schema 'A' with @lookup, or remove @is from the argument.",
                     "code": "IS_INVALID_USAGE",
                     "severity": "Error",
                     "coordinate": "Query.personById(id:)",
