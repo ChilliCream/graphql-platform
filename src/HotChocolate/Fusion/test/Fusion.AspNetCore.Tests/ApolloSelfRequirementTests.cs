@@ -247,7 +247,7 @@ public sealed class ApolloSelfRequirementTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Execute_Should_FetchRequiredLeafFromOtherSubgraph_When_RequiresPassesThroughLocalListWithArgument()
+    public async Task Execute_Should_FetchRequiredLeaf_When_RequiresPassesThroughLocalListWithArgument()
     {
         // arrange
         using var c = CreateSourceSchema(
