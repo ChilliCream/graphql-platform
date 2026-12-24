@@ -265,6 +265,42 @@ public sealed class RequireMissingValueTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Theory]
+    [InlineData("lookup-null")]
+    [InlineData("lookup-error")]
+    [InlineData("all")]
+    public async Task Require_Should_LeaveDetailsNull_When_LookupOfAnchorObjectHasNoEntity(string mode)
+    {
+        // arrange
+        using var a = CreateSourceSchema("a", b => b.AddQueryType<AnchorProducts.Query>());
+        using var c = CreateSourceSchema(
+            "c",
+            b => b.AddQueryType<AnchorDetails.Query>(),
+            configureServices: services => services.AddSingleton(new AnchorDetails.Setup(mode)));
+        using var b = CreateSourceSchema("b", b => b.AddQueryType<AnchorEstimates.Query>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("a", a), ("c", c), ("b", b)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              products {
+                id
+                details {
+                  shippingEstimate
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: mode);
+    }
+
     [Fact]
     public async Task Require_Should_NullItemWithOneError_When_TypedMediaWithoutLookupIsNull()
     {
@@ -584,6 +620,66 @@ public sealed class RequireMissingValueTests : FusionTestBase
 
             public string? GetCoverLabel([Require("cover.owner.name")] string? name)
                 => $"Cover: {name ?? "none"}";
+        }
+    }
+
+    // a lists the products 1 and 2.
+    public static class AnchorProducts
+    {
+        public sealed class Query
+        {
+            public List<Product> GetProducts() => [new(1), new(2)];
+        }
+
+        public sealed record Product([property: Shareable] int Id);
+    }
+
+    // c serves the weight of the details of each product; the setup names what goes wrong for product 2.
+    public static class AnchorDetails
+    {
+        public sealed record Setup(string Mode);
+
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Product? GetProductById(int id, [Service] Setup setup)
+                => (id, setup.Mode) switch
+                {
+                    (2, "lookup-null") => null,
+                    (2, "lookup-error") => throw new GraphQLException("The product could not be loaded."),
+                    _ => new Product(id)
+                };
+        }
+
+        public sealed record Product([property: Shareable] int Id)
+        {
+            [Shareable]
+            public Details? GetDetails() => new(Id * 10);
+        }
+
+        public sealed record Details(int Weight);
+    }
+
+    // b serves the shipping estimate of the details of each product from their weight.
+    public static class AnchorEstimates
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Product? GetProductById(int id) => new(id);
+        }
+
+        public sealed record Product([property: Shareable] int Id)
+        {
+            [Shareable]
+            public Details? GetDetails() => new();
+        }
+
+        public sealed class Details
+        {
+            public int? GetShippingEstimate([Require("weight")] int weight) => weight * 2;
         }
     }
 

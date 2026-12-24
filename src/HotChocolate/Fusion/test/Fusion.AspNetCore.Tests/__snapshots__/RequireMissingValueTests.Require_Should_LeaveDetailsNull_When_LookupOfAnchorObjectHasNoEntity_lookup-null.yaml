@@ -1,0 +1,274 @@
+title: Require_Should_LeaveDetailsNull_When_LookupOfAnchorObjectHasNoEntity
+request:
+  document: |
+    {
+      products {
+        id
+        details {
+          shippingEstimate
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "products": [
+          {
+            "id": 1,
+            "details": {
+              "shippingEstimate": 20
+            }
+          },
+          {
+            "id": 2,
+            "details": null
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        products: [Product!]!
+      }
+
+      type Product {
+        id: Int! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b4bb855f_1 {
+              products {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "products": [
+                    {
+                      "id": 1
+                    },
+                    {
+                      "id": 2
+                    }
+                  ]
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productById(id: Int!): Product @lookup @internal
+      }
+
+      type Details {
+        weight: Int!
+      }
+
+      type Product @key(fields: "id") {
+        details: Details @shareable
+        id: Int! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_b4bb855f_2($__fusion_1_id: Int!) {
+              productById(id: $__fusion_1_id) {
+                details {
+                  weight
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": 1
+              },
+              {
+                "__fusion_1_id": 2
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "details": {
+                      "weight": 10
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": null
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productById(id: Int!): Product @lookup @internal
+      }
+
+      type Details {
+        shippingEstimate(weight: Int! @require(field: "weight")): Int
+      }
+
+      type Product @key(fields: "id") {
+        details: Details @shareable
+        id: Int! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b4bb855f_3($__fusion_2_id: Int!, $__fusion_3_weight: Int!) {
+              productById(id: $__fusion_2_id) {
+                details {
+                  shippingEstimate(weight: $__fusion_3_weight)
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_2_id": 1,
+              "__fusion_3_weight": 10
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "details": {
+                      "shippingEstimate": 20
+                    }
+                  }
+                }
+              }
+operationPlan:
+  id: c82d414204c1a46e865a1c1cb7735124aacb320bb58589f396e750a18cf70f44
+  operation:
+    - document: |
+        {
+          products {
+            id
+            id @fusion__requirement
+            details {
+              shippingEstimate
+              weight @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: a376330ac7d38f54161eacf8938dc778
+      hash: b4bb855f8531296bdd0870d76d064a2d
+      shortHash: b4bb855f
+  searchSpace: 2
+  expandedNodes: 7
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_b4bb855f_1
+        kind: Query
+        document: |
+          query Op_b4bb855f_1 {
+            products {
+              id
+            }
+          }
+        hash: 961ba65d490bd1d8ef723a2106aadbc9da507e011ad3eacd758b0516efe0da8a
+        shortHash: 961ba65d
+        xxHash: 14627646397681843904
+      resultSelectionSet: >-
+        { products }
+    - id: 2
+      type: Operation
+      schema: c
+      operation:
+        name: Op_b4bb855f_2
+        kind: Query
+        document: |
+          query Op_b4bb855f_2($__fusion_1_id: Int!) {
+            productById(id: $__fusion_1_id) {
+              details {
+                weight
+              }
+            }
+          }
+        hash: ec2d3e78acad44fcf5dec22490427bca1e7db49a00d356868e6d5dec81778336
+        shortHash: ec2d3e78
+        xxHash: 567129409557625320
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { details { weight } }
+      source: $.productById
+      target: $.products
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.products
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_b4bb855f_3
+        kind: Query
+        document: |
+          query Op_b4bb855f_3($__fusion_2_id: Int!, $__fusion_3_weight: Int!) {
+            productById(id: $__fusion_2_id) {
+              details {
+                shippingEstimate(weight: $__fusion_3_weight)
+              }
+            }
+          }
+        hash: 938ee4cf02b708f97aef1f1e584e240c95ec773cb967a209d88a8b84986c5f91
+        shortHash: 938ee4cf
+        xxHash: 17905200572687646888
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { details { shippingEstimate } }
+      source: $.productById
+      target: $.products
+      requirements:
+        - name: __fusion_2_id
+          type: Int!
+          path: $.products
+          selectionMap: >-
+            id
+        - name: __fusion_3_weight
+          type: Int!
+          path: $.products.details
+          selectionMap: >-
+            weight
+      dependencies:
+        - id: 1
+        - id: 2
