@@ -489,6 +489,12 @@ internal static class ResultDataMapper
                 return fieldResult;
             }
 
+            // A field without a value, for example after its fetch failed, selects no value.
+            if (fieldResultValueKind is JsonValueKind.Undefined)
+            {
+                return default;
+            }
+
             if (currentSegment.TypeName is not null)
             {
                 if (fieldResultValueKind is not JsonValueKind.Object)

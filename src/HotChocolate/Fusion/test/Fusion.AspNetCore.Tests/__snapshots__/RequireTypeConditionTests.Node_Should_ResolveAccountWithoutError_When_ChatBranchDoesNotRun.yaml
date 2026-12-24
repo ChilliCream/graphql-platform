@@ -1,0 +1,395 @@
+title: Node_Should_ResolveAccountWithoutError_When_ChatBranchDoesNotRun
+request:
+  document: |
+    {
+      node(id: "QWNjb3VudDox") {
+        __typename
+        ... on Account {
+          displayName
+        }
+        ... on Chat {
+          displayName
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "node": {
+          "__typename": "Account",
+          "displayName": "Account: QWNjb3VudDox"
+        }
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+        accountById(id: ID! @is(field: "id")): Account @lookup @internal
+      }
+
+      type Account implements Node @key(fields: "id") {
+        id: ID!
+        accountRequirement: String! @external
+        displayName(requirement: String @require(field: "accountRequirement")): String!
+      }
+
+      type Chat implements Node @key(fields: "chatId") {
+        id: ID! @shareable
+        chatId: ID!
+        chatRequirement: String!
+        displayName(requirement: String): String! @external
+      }
+
+      interface Node {
+        id: ID!
+        displayName(requirement: String): String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b5289071_6 {
+              node(id: "QWNjb3VudDox") {
+                __typename
+                ... on Account {
+                  __typename
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Account",
+                    "id": "QWNjb3VudDox"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b5289071_7($__fusion_4_requirement: String, $__fusion_5_id: ID!) {
+              node(id: $__fusion_5_id) {
+                __typename
+                ... on Account {
+                  displayName(requirement: $__fusion_4_requirement)
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_4_requirement": "Account: QWNjb3VudDox",
+              "__fusion_5_id": "QWNjb3VudDox"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Account",
+                    "displayName": "Account: QWNjb3VudDox"
+                  }
+                }
+              }
+  - name: B
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+        chatById(chatId: ID! @is(field: "chatId")): Chat @lookup @internal
+      }
+
+      type Account implements Node @key(fields: "id") {
+        id: ID!
+        accountRequirement: String!
+        displayName(requirement: String): String! @external
+      }
+
+      type Chat implements Node @key(fields: "chatId") {
+        id: ID! @shareable
+        chatId: ID!
+        chatRequirement: String! @external
+        displayName(requirement: String @require(field: "chatRequirement")): String!
+      }
+
+      interface Node {
+        id: ID!
+        displayName(requirement: String): String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b5289071_8($__fusion_6_id: ID!) {
+              node(id: $__fusion_6_id) {
+                __typename
+                ... on Account {
+                  accountRequirement
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_6_id": "QWNjb3VudDox"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Account",
+                    "accountRequirement": "Account: QWNjb3VudDox"
+                  }
+                }
+              }
+operationPlan:
+  id: fa9f31cfc7b48e2c1b29c1c00c4818e3152ed55f782d91a67d05f96ea4d42e20
+  operation:
+    - document: |
+        {
+          node(id: "QWNjb3VudDox") {
+            __typename
+            ... on Account {
+              displayName
+              id @fusion__requirement
+              accountRequirement @fusion__requirement
+            }
+            ... on Chat {
+              displayName
+              id @fusion__requirement
+              chatRequirement @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: cf20664dc57524672f3b3c699b1dbf66
+      hash: b5289071d807e314c301d4b199aa4ec9
+      shortHash: b5289071
+  searchSpace: 4
+  expandedNodes: 13
+  nodes:
+    - id: 1
+      type: Node
+      idValue: "\"QWNjb3VudDox\""
+      responseName: node
+      branches:
+        Account: 6
+        Chat: 3
+      fallback: 2
+    - id: 2
+      type: Operation
+      operation:
+        name: Op_b5289071_2
+        kind: Query
+        document: |
+          query Op_b5289071_2 {
+            node(id: "QWNjb3VudDox") {
+              __typename
+            }
+          }
+        hash: 671f970ab4d424f0eb2009c0eac286e06b82bbbd07bc11280e8b84df13eab2e4
+        shortHash: 671f970a
+        xxHash: 17909726266327775221
+      resultSelectionSet: >-
+        { node }
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: B
+      operation:
+        name: Op_b5289071_3
+        kind: Query
+        document: |
+          query Op_b5289071_3 {
+            node(id: "QWNjb3VudDox") {
+              __typename
+              ... on Chat {
+                __typename
+                id
+              }
+            }
+          }
+        hash: 3e3b78b2584b0ad256c2805a2a82e9764223dbbab16d3102bf94b7a0a440df29
+        shortHash: 3e3b78b2
+        xxHash: 10195483760210456173
+      lookupTypeName: Chat
+      resultSelectionSet: >-
+        { node { __typename ... on Chat { __typename id } } }
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: B
+      operation:
+        name: Op_b5289071_4
+        kind: Query
+        document: |
+          query Op_b5289071_4($__fusion_1_requirement: String, $__fusion_2_id: ID!) {
+            node(id: $__fusion_2_id) {
+              __typename
+              ... on Chat {
+                displayName(requirement: $__fusion_1_requirement)
+              }
+            }
+          }
+        hash: 9401c8cf42107109f5211b9554f7107fe9cde93dc1b0cdc9ba3d93d254827c7a
+        shortHash: 9401c8cf
+        xxHash: 16845697792621472602
+      lookupTypeName: Chat
+      resultSelectionSet: >-
+        { displayName }
+      source: $.node<Chat>
+      target: $.node<Chat>
+      requirements:
+        - name: __fusion_1_requirement
+          type: String
+          path: $.node<Chat>
+          selectionMap: >-
+            chatRequirement
+        - name: __fusion_2_id
+          type: ID!
+          path: $.node<Chat>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 3
+        - id: 5
+    - id: 5
+      type: Operation
+      schema: A
+      operation:
+        name: Op_b5289071_5
+        kind: Query
+        document: |
+          query Op_b5289071_5($__fusion_3_id: ID!) {
+            node(id: $__fusion_3_id) {
+              __typename
+              ... on Chat {
+                chatRequirement
+              }
+            }
+          }
+        hash: db6c24d6b7e400ea4ebd883076b1fd4196eb7f1186cb461cc899e043edccd7c6
+        shortHash: db6c24d6
+        xxHash: 16965041389939001956
+      lookupTypeName: Chat
+      resultSelectionSet: >-
+        { chatRequirement }
+      source: $.node<Chat>
+      target: $.node<Chat>
+      requirements:
+        - name: __fusion_3_id
+          type: ID!
+          path: $.node<Chat>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 3
+    - id: 6
+      type: Operation
+      schema: A
+      operation:
+        name: Op_b5289071_6
+        kind: Query
+        document: |
+          query Op_b5289071_6 {
+            node(id: "QWNjb3VudDox") {
+              __typename
+              ... on Account {
+                __typename
+                id
+              }
+            }
+          }
+        hash: 9aaaf5153bdf5e0329b2b46480790e5cfed37c56ea4b4109735ae32082d149a9
+        shortHash: 9aaaf515
+        xxHash: 2893829572754706212
+      lookupTypeName: Account
+      resultSelectionSet: >-
+        { node { __typename ... on Account { __typename id } } }
+      dependencies:
+        - id: 1
+    - id: 7
+      type: Operation
+      schema: A
+      operation:
+        name: Op_b5289071_7
+        kind: Query
+        document: |
+          query Op_b5289071_7($__fusion_4_requirement: String, $__fusion_5_id: ID!) {
+            node(id: $__fusion_5_id) {
+              __typename
+              ... on Account {
+                displayName(requirement: $__fusion_4_requirement)
+              }
+            }
+          }
+        hash: 75c3d83c63d80e5eb431cd9167c72e09a0a53e50560cadd0777d1523aae0ffea
+        shortHash: 75c3d83c
+        xxHash: 3750699350609060844
+      lookupTypeName: Account
+      resultSelectionSet: >-
+        { displayName }
+      source: $.node<Account>
+      target: $.node<Account>
+      requirements:
+        - name: __fusion_4_requirement
+          type: String
+          path: $.node<Account>
+          selectionMap: >-
+            accountRequirement
+        - name: __fusion_5_id
+          type: ID!
+          path: $.node<Account>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 6
+        - id: 8
+    - id: 8
+      type: Operation
+      schema: B
+      operation:
+        name: Op_b5289071_8
+        kind: Query
+        document: |
+          query Op_b5289071_8($__fusion_6_id: ID!) {
+            node(id: $__fusion_6_id) {
+              __typename
+              ... on Account {
+                accountRequirement
+              }
+            }
+          }
+        hash: a226142db59ab387b4d5c1fe57d0bda66c1e56b3cd15229d2a54ba536bb87357
+        shortHash: a226142d
+        xxHash: 3988898495023752929
+      lookupTypeName: Account
+      resultSelectionSet: >-
+        { accountRequirement }
+      source: $.node<Account>
+      target: $.node<Account>
+      requirements:
+        - name: __fusion_6_id
+          type: ID!
+          path: $.node<Account>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 6
