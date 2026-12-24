@@ -46,12 +46,12 @@ internal static class TransformRequiresToRequire
         var requireDef = FusionBuiltIns.SourceSchemaDirectives[WellKnownDirectiveNames.Require];
         var pendingInputTypes = new List<MutableInputObjectTypeDefinition>();
 
-        // Snapshot the object types to avoid modifying the collection during iteration.
-        var objectTypes = schema.Types
-            .OfType<MutableObjectTypeDefinition>()
+        // Snapshot the types to avoid modifying the collection during iteration.
+        var complexTypes = schema.Types
+            .OfType<MutableComplexTypeDefinition>()
             .ToList();
 
-        foreach (var type in objectTypes)
+        foreach (var type in complexTypes)
         {
             foreach (var field in type.Fields)
             {
@@ -65,7 +65,11 @@ internal static class TransformRequiresToRequire
 
                 var context = new RequiresContext(schema, field, requireDef, log);
 
-                if (TryParseFields(requiresDirective, out var selectionSet))
+                if (type is MutableInterfaceTypeDefinition)
+                {
+                    context.Report(TransformRequiresToRequire_InterfaceField, type.Name);
+                }
+                else if (TryParseFields(requiresDirective, out var selectionSet))
                 {
                     ProcessSelections(selectionSet, type, context);
                 }

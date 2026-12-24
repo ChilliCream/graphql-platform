@@ -411,6 +411,53 @@ public sealed class FederationSchemaTransformerTests
     }
 
     [Fact]
+    public void Transform_Should_ReturnError_When_RequiresSelectsUnknownField()
+    {
+        // arrange
+        const string federationSdl =
+            """
+            schema @link(url: "https://specs.apollo.dev/federation/v2.6", import: ["@key", "@requires", "@external"]) {
+              query: Query
+            }
+
+            type Product @key(fields: "id") {
+              id: ID!
+              price: Float @external
+              shippingEstimate: Float @requires(fields: "prce")
+            }
+
+            type Query {
+              product(id: ID!): Product
+              _service: _Service!
+              _entities(representations: [_Any!]!): [_Entity]!
+            }
+
+            type _Service { sdl: String! }
+
+            union _Entity = Product
+
+            scalar FieldSet
+            scalar _Any
+
+            directive @key(fields: FieldSet! resolvable: Boolean = true) repeatable on OBJECT | INTERFACE
+            directive @external on OBJECT | FIELD_DEFINITION
+            directive @requires(fields: FieldSet!) on FIELD_DEFINITION
+            directive @link(url: String! import: [String!]) repeatable on SCHEMA
+            """;
+
+        // act
+        var result = FederationSchemaTransformer.Transform(federationSdl);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(
+            "The '@requires' directive on 'Product.shippingEstimate' in schema 'default' selects the field "
+            + "'prce', which does not exist on the type 'Product'.",
+            error.Message);
+    }
+
+    [Fact]
     public void Transform_Should_UseListSyntax_When_RequiresPathCrossesListIntermediate()
     {
         // arrange

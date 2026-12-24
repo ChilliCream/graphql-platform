@@ -278,6 +278,48 @@ public sealed class RequiresValidationTests
     }
 
     [Fact]
+    public void Compose_Should_ReportRequiresInvalid_When_RequiresSelectsSameFieldNameUnderTwoTypeConditions()
+    {
+        // arrange
+        var log = new CompositionLog();
+
+        // act
+        var result = Compose(
+            log,
+            "\"author { place { ... on WorkAddress { id } ... on HomeAddress { id } } }\"");
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(RequiresInvalid, entry.Code);
+        Assert.Equal(
+            "The '@requires' directive on 'Product.shippingEstimate' in schema 'A' selects the field "
+            + "'id' more than once with different paths or selections, which is not supported.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportRequiresInvalid_When_RequiresHasUnionTypeCondition()
+    {
+        // arrange
+        var log = new CompositionLog();
+
+        // act
+        var result = Compose(
+            log,
+            "\"author { favoriteBook { ... on Media { ... on Book { title } } } }\"");
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(RequiresInvalid, entry.Code);
+        Assert.Equal(
+            "The '@requires' directive on 'Product.shippingEstimate' in schema 'A' has the type "
+            + "condition 'Media', which is not an object or interface type.",
+            entry.Message);
+    }
+
+    [Fact]
     public void Compose_Should_ReportRequiresInvalid_When_RequiresNestsInlineFragmentInTopLevelFragment()
     {
         // arrange
@@ -349,6 +391,49 @@ public sealed class RequiresValidationTests
             """);
     }
 
+    [Fact]
+    public void Apply_Should_ReportRequiresInvalid_When_RequiresIsDeclaredOnInterfaceField()
+    {
+        // arrange
+        var schema = SchemaParser.Parse(
+            """
+            interface Product {
+              id: ID!
+              price: Int @external
+              shippingEstimate: Int @requires(fields: "price")
+            }
+
+            directive @external on FIELD_DEFINITION
+
+            directive @requires(fields: String!) on FIELD_DEFINITION
+            """);
+        schema.Name = "A";
+        var log = new CompositionLog();
+
+        // act
+        TransformRequiresToRequire.Apply(schema, log);
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal(RequiresInvalid, entry.Code);
+        Assert.Equal(
+            "The '@requires' directive on 'Product.shippingEstimate' in schema 'A' is declared on a "
+            + "field of the interface type 'Product', which is not supported.",
+            entry.Message);
+        SchemaFormatter.FormatAsString(schema).MatchInlineSnapshot(
+            """
+            interface Product {
+              id: ID!
+              price: Int @external
+              shippingEstimate: Int
+            }
+
+            directive @external on FIELD_DEFINITION
+
+            directive @requires(fields: String!) on FIELD_DEFINITION
+            """);
+    }
+
     private static CompositionResult<MutableSchemaDefinition> Compose(
         CompositionLog log,
         string fields)
@@ -371,10 +456,24 @@ public sealed class RequiresValidationTests
               name: String
               address: Address
               office: Address
+              place: Place
+              favoriteBook: Book
             }
 
             type Address @shareable {
               city: String
+            }
+
+            interface Place {
+              id: ID!
+            }
+
+            type WorkAddress implements Place @shareable {
+              id: ID!
+            }
+
+            type HomeAddress implements Place @shareable {
+              id: ID!
             }
 
             union Media = Book
@@ -404,10 +503,24 @@ public sealed class RequiresValidationTests
               name: String
               address: Address
               office: Address
+              place: Place
+              favoriteBook: Book
             }
 
             type Address @shareable {
               city: String
+            }
+
+            interface Place {
+              id: ID!
+            }
+
+            type WorkAddress implements Place @shareable {
+              id: ID!
+            }
+
+            type HomeAddress implements Place @shareable {
+              id: ID!
             }
 
             union Media = Book

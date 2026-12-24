@@ -85,6 +85,9 @@
   <data name="TransformRequiresToRequire_InlineFragmentWithoutTypeCondition" xml:space="preserve">
     <value>The '@requires' directive on '{0}' in schema '{1}' contains an inline fragment without a type condition, which is not supported.</value>
   </data>
+  <data name="TransformRequiresToRequire_InterfaceField" xml:space="preserve">
+    <value>The '@requires' directive on '{0}' in schema '{1}' is declared on a field of the interface type '{2}', which is not supported.</value>
+  </data>
   <data name="TransformRequiresToRequire_InvalidSelection" xml:space="preserve">
     <value>The '@requires' directive on '{0}' in schema '{1}' has a 'fields' argument that is not a valid selection.</value>
   </data>
