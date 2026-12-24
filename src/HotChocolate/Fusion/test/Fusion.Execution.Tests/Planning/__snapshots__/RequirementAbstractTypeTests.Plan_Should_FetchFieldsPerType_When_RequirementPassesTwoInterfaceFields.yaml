@@ -1,4 +1,4 @@
-id: 518ee9051c90a6e7db63274d890692c5820e9bfd5bb77081350de033166f97c6
+id: f30b51c0988ee4e130ce7b43d6baa7ace7a8d82447e57fa56eab5d596ff392d7
 operation:
   - document: |
       {
@@ -43,6 +43,40 @@ operation:
 searchSpace: 1
 expandedNodes: 2
 nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+            media {
+              __typename
+              ... on Photo {
+                id
+              }
+              ... on Video {
+                owner {
+                  __typename
+                  ... on Company {
+                    id
+                  }
+                  ... on Person {
+                    name
+                  }
+                }
+              }
+            }
+          }
+        }
+      hash: ba7c43644dfa871eb9f395c7bae2ed32eb4cfa404ecdfa0bc3a9963b6d305327
+      shortHash: ba7c4364
+      xxHash: 8096808439424728480
+    resultSelectionSet: >-
+      { items { id media { __typename ... on Photo { __typename id } ... on Video { owner { __typename ... on Company { __typename id } ... on Person { name } } } } } }
   - id: 2
     type: Operation
     schema: r
@@ -75,74 +109,8 @@ nodes:
         selectionMap: >-
           media.owner.name
     dependencies:
-      - id: 6
-      - id: 7
-  - id: 1
-    type: Operation
-    schema: c
-    operation:
-      name: Op_123456789101112_1
-      kind: Query
-      document: |
-        query Op_123456789101112_1 {
-          items {
-            id
-            media {
-              __typename
-              ... on Photo {
-                __typename
-              }
-              ... on Video {
-                owner {
-                  __typename
-                  ... on Company {
-                    __typename
-                  }
-                  ... on Person {
-                    name
-                  }
-                }
-              }
-            }
-          }
-        }
-      hash: 332f873b12f0aa98854fe4f14921e6e1f5ab864b75770c22db6aea0e8d078e3a
-      shortHash: 332f873b
-      xxHash: 5066768027220791131
-    resultSelectionSet: >-
-      { items { id media { __typename ... on Photo { __typename } ... on Video { owner { __typename ... on Company { __typename } ... on Person { name } } } } } }
-    batchingGroupId: 6
-  - id: 4
-    type: Operation
-    schema: c
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query Op_123456789101112_4 {
-          items {
-            media {
-              __typename
-              ... on Video {
-                owner {
-                  __typename
-                  ... on Company {
-                    id
-                  }
-                }
-              }
-              ... on Photo {
-                id
-              }
-            }
-          }
-        }
-      hash: ce28cb7b19861a7d6d1ff15fa75cdc4319e5eb92e1973ed8be1dc16f032a5ccd
-      shortHash: ce28cb7b
-      xxHash: 10618131719808623295
-    resultSelectionSet: >-
-      { items { media { __typename ... on Video { owner { __typename ... on Company { id } } } ... on Photo { id } } } }
-    batchingGroupId: 6
+      - id: 1
+      - id: 5
   - id: 3
     type: Operation
     schema: b
@@ -163,7 +131,7 @@ nodes:
       { name }
     source: $.companyById
     target: $.items.media<Video>.owner<Company>
-    batchingGroupId: 7
+    batchingGroupId: 5
     requirements:
       - name: __fusion_3_id
         type: String!
@@ -171,15 +139,15 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 4
-  - id: 5
+      - id: 1
+  - id: 4
     type: Operation
     schema: b
     operation:
-      name: Op_123456789101112_5
+      name: Op_123456789101112_4
       kind: Query
       document: |
-        query Op_123456789101112_5($__fusion_4_id: String!) {
+        query Op_123456789101112_4($__fusion_4_id: String!) {
           photoById(id: $__fusion_4_id) {
             owner {
               __typename
@@ -189,15 +157,15 @@ nodes:
             }
           }
         }
-      hash: 5a18ce38b42b08f66ec65c93b416b2e0f92f861bdc72ced43e9be2b2274a92c3
-      shortHash: 5a18ce38
-      xxHash: 14769917233420065913
+      hash: f25c72a69d5d728315c8472689fa37ee2e030d5e9e7d2a2923a555f66d79bb37
+      shortHash: f25c72a6
+      xxHash: 13818579736717333414
     lookupTypeName: Photo
     resultSelectionSet: >-
       { owner { __typename ... on Company { name } } }
     source: $.photoById
     target: $.items.media<Photo>
-    batchingGroupId: 7
+    batchingGroupId: 5
     requirements:
       - name: __fusion_4_id
         type: String!
@@ -205,4 +173,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 4
+      - id: 1

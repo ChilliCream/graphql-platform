@@ -108,39 +108,25 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_3880b11a_1 {
-                  items {
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_3880b11a_1 {
+              items {
+                id
+                medias {
+                  __typename
+                  ... on Photo {
                     id
-                    medias {
-                      __typename
-                      ... on Photo {
-                        __typename
-                      }
-                      ... on Video {
-                        owner {
-                          name
-                        }
-                      }
+                  }
+                  ... on Video {
+                    owner {
+                      name
                     }
                   }
                 }
-            - document: |
-                query Op_3880b11a_4 {
-                  items {
-                    medias {
-                      __typename
-                      ... on Photo {
-                        id
-                      }
-                    }
-                  }
-                }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -150,7 +136,8 @@ sourceSchemas:
                       "id": "i1",
                       "medias": [
                         {
-                          "__typename": "Photo"
+                          "__typename": "Photo",
+                          "id": "m1"
                         },
                         {
                           "__typename": "Video",
@@ -168,31 +155,6 @@ sourceSchemas:
                           "owner": {
                             "name": "Ada"
                           }
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
-                      "medias": [
-                        {
-                          "__typename": "Photo",
-                          "id": "m1"
-                        },
-                        {
-                          "__typename": "Video"
-                        }
-                      ]
-                    },
-                    {
-                      "medias": [
-                        {
-                          "__typename": "Video"
                         }
                       ]
                     }
@@ -258,7 +220,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: c5fb75b1037ce3ca0a9b3ead47c3c32a72f588e75d67fbbcb6c4af3cd02e06ef
+  id: 1e25dc73d28a8aaf35ae3a885ce76dbbd2b0d2a9e6b2581baac6e16cc07fc994
   operation:
     - document: |
         {
@@ -289,6 +251,34 @@ operationPlan:
   searchSpace: 1
   expandedNodes: 2
   nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_3880b11a_1
+        kind: Query
+        document: |
+          query Op_3880b11a_1 {
+            items {
+              id
+              medias {
+                __typename
+                ... on Photo {
+                  id
+                }
+                ... on Video {
+                  owner {
+                    name
+                  }
+                }
+              }
+            }
+          }
+        hash: 067160a4c5444aa4364f86a897785e660317b3d5a18b2a4a89494cc74c646ebd
+        shortHash: 067160a4
+        xxHash: 1309805091153620730
+      resultSelectionSet: >-
+        { items }
     - id: 2
       type: Operation
       schema: r
@@ -321,8 +311,8 @@ operationPlan:
           selectionMap: >-
             medias[owner.name]
       dependencies:
+        - id: 1
         - id: 3
-        - id: 5
     - id: 3
       type: Operation
       schema: b
@@ -352,56 +342,4 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 5
-    - id: 1
-      type: Operation
-      schema: c
-      operation:
-        name: Op_3880b11a_1
-        kind: Query
-        document: |
-          query Op_3880b11a_1 {
-            items {
-              id
-              medias {
-                __typename
-                ... on Photo {
-                  __typename
-                }
-                ... on Video {
-                  owner {
-                    name
-                  }
-                }
-              }
-            }
-          }
-        hash: 3b6151e0976610962065b22d89d5c04d3ee6187fd10567351239d1dd39b8f86a
-        shortHash: 3b6151e0
-        xxHash: 5988574652658932522
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 5
-    - id: 4
-      type: Operation
-      schema: c
-      operation:
-        name: Op_3880b11a_4
-        kind: Query
-        document: |
-          query Op_3880b11a_4 {
-            items {
-              medias {
-                __typename
-                ... on Photo {
-                  id
-                }
-              }
-            }
-          }
-        hash: 8f05e49e7eeee1165d8706c282606e3e1ee4eaea04aff648b8d0662ba33ccc9d
-        shortHash: 8f05e49e
-        xxHash: 1515943626332940757
-      resultSelectionSet: >-
-        { items }
-      batchingGroupId: 5
+        - id: 1

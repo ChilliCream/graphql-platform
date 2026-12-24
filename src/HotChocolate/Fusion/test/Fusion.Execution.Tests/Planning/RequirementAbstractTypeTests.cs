@@ -170,7 +170,10 @@ public sealed class RequirementAbstractTypeTests : FusionTestBase
     public void Plan_Should_FetchMutationFieldOnce_When_RequirementPassesExternalInterfaceField()
     {
         // arrange
-        var schema = ComposeSchema(ProviderSchema, CatalogSchemaWithRootFields, LabelSchema);
+        var schema = ComposeSchema(
+            ProviderSchema,
+            CreateCatalogSchemaWithRootFields(withItemLookup: true),
+            LabelSchema);
 
         // act
         var plan = PlanOperation(
@@ -191,7 +194,82 @@ public sealed class RequirementAbstractTypeTests : FusionTestBase
     public void Plan_Should_FetchFieldPerType_When_RequirementBelowSubscriptionField()
     {
         // arrange
-        var schema = ComposeSchema(ProviderSchema, CatalogSchemaWithRootFields, LabelSchema);
+        var schema = ComposeSchema(
+            ProviderSchema,
+            CreateCatalogSchemaWithRootFields(withItemLookup: true),
+            LabelSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            subscription {
+              itemCreated {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchQueryFieldOnce_When_CatalogHasNoItemLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            ProviderSchema,
+            CreateCatalogSchemaWithRootFields(withItemLookup: false),
+            LabelSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchMutationFieldOnce_When_CatalogHasNoItemLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            ProviderSchema,
+            CreateCatalogSchemaWithRootFields(withItemLookup: false),
+            LabelSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createItem {
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchSubscriptionFieldOnce_When_CatalogHasNoItemLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            ProviderSchema,
+            CreateCatalogSchemaWithRootFields(withItemLookup: false),
+            LabelSchema);
 
         // act
         var plan = PlanOperation(
@@ -286,12 +364,12 @@ public sealed class RequirementAbstractTypeTests : FusionTestBase
         }
         """;
 
-    private const string CatalogSchemaWithRootFields =
-        """
+    private static string CreateCatalogSchemaWithRootFields(bool withItemLookup)
+        => $$"""
         # name: c
         type Query {
           items: [Item!]!
-          itemById(id: String!): Item @lookup @internal
+          {{(withItemLookup ? "itemById(id: String!): Item @lookup @internal" : string.Empty)}}
         }
 
         type Mutation {

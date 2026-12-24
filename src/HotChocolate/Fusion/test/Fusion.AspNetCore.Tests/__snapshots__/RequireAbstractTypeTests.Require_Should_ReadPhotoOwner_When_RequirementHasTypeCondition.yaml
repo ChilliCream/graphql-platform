@@ -108,34 +108,20 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_cd94dc03_1 {
-                  items {
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cd94dc03_1 {
+              items {
+                id
+                media {
+                  __typename
+                  ... on Photo {
                     id
-                    media {
-                      __typename
-                      ... on Photo {
-                        __typename
-                      }
-                    }
                   }
                 }
-            - document: |
-                query Op_cd94dc03_4 {
-                  items {
-                    media {
-                      __typename
-                      ... on Photo {
-                        id
-                      }
-                    }
-                  }
-                }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -144,29 +130,12 @@ sourceSchemas:
                     {
                       "id": "i1",
                       "media": {
-                        "__typename": "Photo"
-                      }
-                    },
-                    {
-                      "id": "i2",
-                      "media": {
-                        "__typename": "Video"
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "items": [
-                    {
-                      "media": {
                         "__typename": "Photo",
                         "id": "m1"
                       }
                     },
                     {
+                      "id": "i2",
                       "media": {
                         "__typename": "Video"
                       }
@@ -226,7 +195,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 03cd08db01042ffaba10ff58968695b5b82d8cd299d6ba88684122dabbe854eb
+  id: 4bc650ab55fd22d57d086b31a0ba0b2aa869a83808cb7a4c9321d1dcfe9cf27e
   operation:
     - document: |
         {
@@ -252,6 +221,29 @@ operationPlan:
   searchSpace: 1
   expandedNodes: 2
   nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_cd94dc03_1
+        kind: Query
+        document: |
+          query Op_cd94dc03_1 {
+            items {
+              id
+              media {
+                __typename
+                ... on Photo {
+                  id
+                }
+              }
+            }
+          }
+        hash: 18d155a77d3e7336da921966aea0b2f035aa9cf74eb0f6f5b4001e4e2293407e
+        shortHash: 18d155a7
+        xxHash: 16675303966258621951
+      resultSelectionSet: >-
+        { items { id media { __typename ... on Photo { __typename id } } } }
     - id: 2
       type: Operation
       schema: r
@@ -284,8 +276,8 @@ operationPlan:
           selectionMap: >-
             media<Photo>.owner.name
       dependencies:
+        - id: 1
         - id: 3
-        - id: 5
     - id: 3
       type: Operation
       schema: b
@@ -315,51 +307,4 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 5
-    - id: 1
-      type: Operation
-      schema: c
-      operation:
-        name: Op_cd94dc03_1
-        kind: Query
-        document: |
-          query Op_cd94dc03_1 {
-            items {
-              id
-              media {
-                __typename
-                ... on Photo {
-                  __typename
-                }
-              }
-            }
-          }
-        hash: da3c837f6dd74998e1c1c61b9cc877f54dbd0ce84b4ed1bb43f4305edc663e56
-        shortHash: da3c837f
-        xxHash: 4901991985394109430
-      resultSelectionSet: >-
-        { items { id media { __typename ... on Photo { __typename } } } }
-      batchingGroupId: 5
-    - id: 4
-      type: Operation
-      schema: c
-      operation:
-        name: Op_cd94dc03_4
-        kind: Query
-        document: |
-          query Op_cd94dc03_4 {
-            items {
-              media {
-                __typename
-                ... on Photo {
-                  id
-                }
-              }
-            }
-          }
-        hash: 3f64723853f01ced38d8969aa6b58f0d5b606cab7c6cf05641c46f5f102dd0cf
-        shortHash: 3f647238
-        xxHash: 17412040914870934387
-      resultSelectionSet: >-
-        { items { media { __typename ... on Photo { id } } } }
-      batchingGroupId: 5
+        - id: 1

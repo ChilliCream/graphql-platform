@@ -1,4 +1,4 @@
-id: de448deb9deb7d8dce5803f49607e601263adeb336cf3bfddafd5a237d2604de
+id: 51e11728a0a41c2589815cea737f7b561453af682805f4eb4ea0ac94010d5a28
 operation:
   - document: |
       mutation {
@@ -25,8 +25,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 2
-expandedNodes: 10
+searchSpace: 1
+expandedNodes: 2
 nodes:
   - id: 1
     type: Operation
@@ -41,7 +41,7 @@ nodes:
             media {
               __typename
               ... on Photo {
-                __typename
+                id
               }
               ... on Video {
                 owner {
@@ -51,104 +51,71 @@ nodes:
             }
           }
         }
-      hash: 2a2431c0a78dcb9f4209dd04833becdc6f9ab20f72634937c959a4915405e1e2
-      shortHash: 2a2431c0
-      xxHash: 5307169625350506500
+      hash: a989c7ccac29988634f0a2bf9b5dfac3652be56abfb9094f200417ebeceb323d
+      shortHash: a989c7cc
+      xxHash: 342414986479237386
     resultSelectionSet: >-
       { createItem }
-  - id: 3
+  - id: 2
     type: Operation
     schema: r
     operation:
-      name: Op_123456789101112_3
+      name: Op_123456789101112_2
       kind: Query
       document: |
-        query Op_123456789101112_3($__fusion_2_name: String, $__fusion_3_id: String!) {
-          itemById(id: $__fusion_3_id) {
+        query Op_123456789101112_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+          itemById(id: $__fusion_1_id) {
             ownerLabel(name: $__fusion_2_name)
           }
         }
-      hash: 3ddf0bfe928b2f66912ea1cd45f27092cad24307637b2614930d5a2255c84ccb
-      shortHash: 3ddf0bfe
-      xxHash: 12348641768958706595
+      hash: 9259850f0d5da4fc07bfcc9c7b46d06394edd24f2e705c44c1e7fed229ea4ef2
+      shortHash: 9259850f
+      xxHash: 17166614313324369227
     lookupTypeName: Item
     resultSelectionSet: >-
       { ownerLabel }
     source: $.itemById
     target: $.createItem
     requirements:
+      - name: __fusion_1_id
+        type: String!
+        path: $.createItem
+        selectionMap: >-
+          id
       - name: __fusion_2_name
         type: String
         path: $.createItem
         selectionMap: >-
           media.owner.name
-      - name: __fusion_3_id
-        type: String!
-        path: $.createItem
-        selectionMap: >-
-          id
     dependencies:
       - id: 1
-      - id: 4
-  - id: 4
+      - id: 3
+  - id: 3
     type: Operation
     schema: b
     operation:
-      name: Op_123456789101112_4
+      name: Op_123456789101112_3
       kind: Query
       document: |
-        query Op_123456789101112_4($__fusion_4_id: String!) {
-          photoById(id: $__fusion_4_id) {
+        query Op_123456789101112_3($__fusion_3_id: String!) {
+          photoById(id: $__fusion_3_id) {
             owner {
               name
             }
           }
         }
-      hash: 4da3270ecf32d95c4f9d59f952f8753a067d116e64d0a95f12dba8dd4b5f8633
-      shortHash: 4da3270e
-      xxHash: 14886999691853105665
+      hash: d64b3f59c6e584681dfef098e9d5879387792976d421dd0c63fb4a38764d97c4
+      shortHash: d64b3f59
+      xxHash: 7358072201757847639
     lookupTypeName: Photo
     resultSelectionSet: >-
       { owner }
     source: $.photoById
     target: $.createItem.media<Photo>
     requirements:
-      - name: __fusion_4_id
+      - name: __fusion_3_id
         type: String!
         path: $.createItem.media<Photo>
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 5
-  - id: 5
-    type: Operation
-    schema: c
-    operation:
-      name: Op_123456789101112_5
-      kind: Query
-      document: |
-        query Op_123456789101112_5($__fusion_5_id: String!) {
-          itemById(id: $__fusion_5_id) {
-            media {
-              __typename
-              ... on Photo {
-                id
-              }
-            }
-          }
-        }
-      hash: 731404de5fca676ebe5d2000cb2b80e063f14b5ffc8507ba130998e59d7009d0
-      shortHash: 731404de
-      xxHash: 16319628211201001022
-    lookupTypeName: Item
-    resultSelectionSet: >-
-      { media }
-    source: $.itemById
-    target: $.createItem
-    requirements:
-      - name: __fusion_5_id
-        type: String!
-        path: $.createItem
         selectionMap: >-
           id
     dependencies:

@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 18, 0);
+    public static Version Version { get; } = new(2, 19, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -3628,34 +3628,34 @@ public sealed partial class OperationPlanner
             switch (selection)
             {
                 case FieldNode { SelectionSet: not null } field:
-                {
-                    var result = FindSelectionSet(
-                        field.SelectionSet,
-                        index,
-                        targetSelectionSetId);
-
-                    if (result is not null)
                     {
-                        return result;
-                    }
+                        var result = FindSelectionSet(
+                            field.SelectionSet,
+                            index,
+                            targetSelectionSetId);
 
-                    break;
-                }
+                        if (result is not null)
+                        {
+                            return result;
+                        }
+
+                        break;
+                    }
 
                 case InlineFragmentNode inlineFragment:
-                {
-                    var result = FindSelectionSet(
-                        inlineFragment.SelectionSet,
-                        index,
-                        targetSelectionSetId);
-
-                    if (result is not null)
                     {
-                        return result;
-                    }
+                        var result = FindSelectionSet(
+                            inlineFragment.SelectionSet,
+                            index,
+                            targetSelectionSetId);
 
-                    break;
-                }
+                        if (result is not null)
+                        {
+                            return result;
+                        }
+
+                        break;
+                    }
             }
         }
 
