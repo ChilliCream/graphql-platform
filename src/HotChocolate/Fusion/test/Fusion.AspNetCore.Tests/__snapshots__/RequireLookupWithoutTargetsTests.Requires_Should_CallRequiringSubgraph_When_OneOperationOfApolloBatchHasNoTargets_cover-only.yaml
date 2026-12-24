@@ -1,0 +1,707 @@
+title: Requires_Should_CallRequiringSubgraph_When_OneOperationOfApolloBatchHasNoTargets
+request:
+  document: |
+    {
+      items {
+        id
+        ownerLabel
+        coverLabel
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "ownerLabel": "Label: none",
+            "coverLabel": "Cover: none"
+          },
+          {
+            "id": "i2",
+            "ownerLabel": "Label: none",
+            "coverLabel": "Cover: Owner of c2"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@key", "@shareable", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Cover @key(fields: "id") {
+        owner: Owner
+        id: ID!
+      }
+
+      type Media @key(fields: "id") {
+        owner: Owner
+        id: ID!
+      }
+
+      type Owner @shareable {
+        name: String
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = Media | Cover
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification URL."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query($representations: [_Any!]!) {
+              _entities(representations: $representations) {
+                ... on Cover {
+                  owner {
+                    name
+                  }
+                }
+              }
+            }
+          variables: |
+            {
+              "representations": [
+                {
+                  "__typename": "Cover",
+                  "id": "c2"
+                }
+              ]
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "owner": {
+                        "name": "Owner of c2"
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: c
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@key", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Cover @key(fields: "id") {
+        id: ID!
+      }
+
+      type Item @key(fields: "id") {
+        id: ID!
+        media: Media
+        cover: Cover
+      }
+
+      type Media @key(fields: "id") {
+        id: ID!
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = Item | Media | Cover
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification URL."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_919a3869_1 {
+              items {
+                id
+                cover {
+                  __typename
+                }
+                media {
+                  __typename
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "cover": null,
+                      "media": null
+                    },
+                    {
+                      "id": "i2",
+                      "cover": {
+                        "__typename": "Cover"
+                      },
+                      "media": null
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Item {
+                      cover {
+                        id
+                      }
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Item",
+                      "id": "i1"
+                    },
+                    {
+                      "__typename": "Item",
+                      "id": "i2"
+                    }
+                  ]
+                }
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Item {
+                      media {
+                        id
+                      }
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Item",
+                      "id": "i1"
+                    },
+                    {
+                      "__typename": "Item",
+                      "id": "i2"
+                    }
+                  ]
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "cover": null
+                    },
+                    {
+                      "cover": {
+                        "id": "c2"
+                      }
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "media": null
+                    },
+                    {
+                      "media": null
+                    }
+                  ]
+                }
+              }
+  - name: r
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@external", "@key", "@requires", "@shareable", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Cover @key(fields: "id", resolvable: false) {
+        id: ID!
+        owner: Owner @external
+      }
+
+      type Item @key(fields: "id") {
+        ownerLabel: String! @requires(fields: "media { owner { name } }")
+        coverLabel: String! @requires(fields: "cover { owner { name } }")
+        id: ID!
+        media: Media @external
+        cover: Cover @external
+      }
+
+      type Media @key(fields: "id", resolvable: false) {
+        id: ID!
+        owner: Owner @external
+      }
+
+      type Owner @shareable {
+        name: String @external
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = Item
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification URL."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      "Used to annotate the required input fieldset from a base type for a resolver."
+      directive @requires(fields: FieldSet!) on FIELD_DEFINITION
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query($representations: [_Any!]!) {
+              _entities(representations: $representations) {
+                ... on Item {
+                  coverLabel
+                  ownerLabel
+                }
+              }
+            }
+          variables: |
+            {
+              "representations": [
+                {
+                  "__typename": "Item",
+                  "cover": {
+                    "owner": {
+                      "name": null
+                    }
+                  },
+                  "id": "i1",
+                  "media": {
+                    "owner": {
+                      "name": null
+                    }
+                  }
+                },
+                {
+                  "__typename": "Item",
+                  "cover": {
+                    "owner": {
+                      "name": "Owner of c2"
+                    }
+                  },
+                  "id": "i2",
+                  "media": {
+                    "owner": {
+                      "name": null
+                    }
+                  }
+                }
+              ]
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "coverLabel": "Cover: none",
+                      "ownerLabel": "Label: none"
+                    },
+                    {
+                      "coverLabel": "Cover: Owner of c2",
+                      "ownerLabel": "Label: none"
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: 913dbb2aa351e9418ecccb58d389a1ecfc12237182009f7be1bb92cc2fb3c82d
+  operation:
+    - document: |
+        {
+          items {
+            id
+            id @fusion__requirement
+            ownerLabel
+            coverLabel
+            cover @fusion__requirement {
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+            media @fusion__requirement {
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: a5edf1b65ab6fee79cac2af8f9238dd3
+      hash: 919a3869662c8ae4ef51162b03e30b88
+      shortHash: 919a3869
+  searchSpace: 21
+  expandedNodes: 59
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_919a3869_1
+        kind: Query
+        document: |
+          query Op_919a3869_1 {
+            items {
+              id
+              cover {
+                __typename
+              }
+              media {
+                __typename
+              }
+            }
+          }
+        hash: b55a95f973dcaf4387931bc2c2e1339b423f7f37011ece41c211a4d0ea54efd5
+        shortHash: b55a95f9
+        xxHash: 17915232218862143600
+      resultSelectionSet: >-
+        { items }
+    - id: 3
+      type: ApolloOperation
+      schema: r
+      operation:
+        name: Op_919a3869_3
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Item {
+                coverLabel
+                ownerLabel
+              }
+            }
+          }
+        hash: b17ab766c1e7f037ff7af5492104e7e1dc05a75785333cb184f7f4dc2d84f1b7
+        shortHash: b17ab766
+        xxHash: 6069276474831891293
+      entityType: Item
+      resultSelectionSet: >-
+        { coverLabel ownerLabel }
+      source: $._entities
+      target: $.items
+      requirements:
+        - name: __fusion_2_cover
+          type: CoverInput_1920209096
+          path: $.items
+          selectionMap: >-
+            {
+              name: cover.owner.name
+            }
+        - name: __fusion_3_id
+          type: ID!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_6_media
+          type: MediaInput_1240974175
+          path: $.items
+          selectionMap: >-
+            {
+              name: media.owner.name
+            }
+      dependencies:
+        - id: 1
+        - id: 9
+    - id: 5
+      type: ApolloOperationBatch
+      schema: c
+      operation:
+        name: Op_919a3869_5
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Item {
+                cover {
+                  id
+                }
+              }
+            }
+          }
+        hash: 253ae59d5879004c6efe14aac83698604b9bdddc2607603a09cfb1b6f427540f
+        shortHash: 253ae59d
+        xxHash: 2962942913623573779
+      entityType: Item
+      resultSelectionSet: >-
+        { cover }
+      source: $._entities
+      target: $.items
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_5_id
+          type: ID!
+          path: $.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 7
+      type: ApolloOperationBatch
+      schema: c
+      operation:
+        name: Op_919a3869_7
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Item {
+                media {
+                  id
+                }
+              }
+            }
+          }
+        hash: 2c92ef02e9a04d49628ad9a5d08ea254d545bf31e6e24ee90211bf663b396f10
+        shortHash: 2c92ef02
+        xxHash: 13359243299684707245
+      entityType: Item
+      resultSelectionSet: >-
+        { media }
+      source: $._entities
+      target: $.items
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_8_id
+          type: ID!
+          path: $.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: ApolloOperationBatch
+      schema: b
+      operation:
+        name: Op_919a3869_4
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Cover {
+                owner {
+                  name
+                }
+              }
+            }
+          }
+        hash: ee72012be7f5bd1d19613941cf89e16a71c9259005031b690a62b7abf648835b
+        shortHash: ee72012b
+        xxHash: 12938585104443431977
+      entityType: Cover
+      resultSelectionSet: >-
+        { owner { name } }
+      source: $._entities
+      target: $.items.cover
+      batchingGroupId: 9
+      requirements:
+        - name: __fusion_4_id
+          type: ID!
+          path: $.items.cover
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 5
+    - id: 6
+      type: ApolloOperationBatch
+      schema: b
+      operation:
+        name: Op_919a3869_6
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Media {
+                owner {
+                  name
+                }
+              }
+            }
+          }
+        hash: d51942ecdc654720401b1f134b1947602084d7ab4cb3bdd4d966534c1384246d
+        shortHash: d51942ec
+        xxHash: 16815574316854702010
+      entityType: Media
+      resultSelectionSet: >-
+        { owner { name } }
+      source: $._entities
+      target: $.items.media
+      batchingGroupId: 9
+      requirements:
+        - name: __fusion_7_id
+          type: ID!
+          path: $.items.media
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 7

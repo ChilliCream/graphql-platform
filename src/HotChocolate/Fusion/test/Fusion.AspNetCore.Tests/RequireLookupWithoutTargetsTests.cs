@@ -37,6 +37,21 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
         }
         """;
 
+    private const string IncludeCoverQuery =
+        """
+        query($withCover: Boolean!) {
+          items {
+            id
+            ownerLabel
+            cover @include(if: $withCover) {
+              owner {
+                name
+              }
+            }
+          }
+        }
+        """;
+
     [Fact]
     public async Task Require_Should_CallRequiringSchemaWithNull_When_NoItemHasMedia()
     {
@@ -156,6 +171,34 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
 
         // assert
         await MatchSnapshotAsync(gateway, request, result, postFix: name);
+    }
+
+    [Fact]
+    public async Task Require_Should_CallRequiringSchema_When_OtherOperationOfBatchIsSkippedByCondition()
+    {
+        // arrange
+        var data = new TwoLookupCatalog.Data(
+            [
+                new("i1", null, new TwoLookupCatalog.Cover("c1")),
+                new("i2", null, new TwoLookupCatalog.Cover("c2"))
+            ]);
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<TwoLookupProvider.Query>()),
+            CreateSourceSchema(
+                "c",
+                b => b.AddQueryType<TwoLookupCatalog.Query>(),
+                configureServices: services => services.AddSingleton(data)),
+            CreateSourceSchema("r", b => b.AddQueryType<CoverLabels.Query>()));
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            IncludeCoverQuery,
+            variables: new Dictionary<string, object?> { ["withCover"] = false });
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
     }
 
     [Theory]
@@ -352,27 +395,10 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
     public async Task Requires_Should_NotCallRequiringSubgraph_When_NoApolloEntityHasMedia()
     {
         // arrange
-        using var gateway = await CreateCompositeSchemaAsync(
-            [
-                ("b", CreateSourceSchema(
-                    "b",
-                    b => b
-                        .AddApolloFederation()
-                        .AddQueryType<ApolloProvider.Query>(d => d.Name("Query"))
-                        .AddType<ApolloProvider.Media>())),
-                ("c", CreateSourceSchema(
-                    "c",
-                    b => b
-                        .AddApolloFederation()
-                        .AddQueryType<ApolloCatalog.Query>(d => d.Name("Query")))),
-                ("r", CreateSourceSchema(
-                    "r",
-                    b => b
-                        .AddApolloFederation()
-                        .AddQueryType<ApolloLabels.Query>(d => d.Name("Query"))
-                        .AddType<ApolloLabels.Item>()))
-            ],
-            enableGlobalObjectIdentification: false);
+        using var gateway = await CreateGatewayAsync(
+            CreateApolloProvider(),
+            CreateApolloCatalog(new ApolloCatalog.Data([new() { Id = "i1" }, new() { Id = "i2" }])),
+            CreateApolloLabels());
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());
         var request = new OperationRequest(OwnerLabelQuery);
 
@@ -382,6 +408,211 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
         // assert
         await MatchSnapshotAsync(gateway, request, result);
     }
+
+    [Fact]
+    public async Task Requires_Should_CallRequiringSubgraphForEachItem_When_OneApolloEntityHasNoMedia()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateApolloProvider(),
+            CreateApolloCatalog(
+                new ApolloCatalog.Data(
+                    [
+                        new() { Id = "i1", Media = new() { Id = "m1" } },
+                        new() { Id = "i2" }
+                    ])),
+            CreateApolloLabels());
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Theory]
+    [InlineData("none", null)]
+    [InlineData("cover-only", "c2")]
+    public async Task Requires_Should_CallRequiringSubgraph_When_OneOperationOfApolloBatchHasNoTargets(
+        string name,
+        string? coverId)
+    {
+        // arrange
+        var data = new ApolloCoverCatalog.Data(
+            [
+                new() { Id = "i1" },
+                new() { Id = "i2", Cover = coverId is null ? null : new() { Id = coverId } }
+            ]);
+        using var gateway = await CreateApolloCoverGatewayAsync(data);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(CoverLabelQuery);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: name);
+    }
+
+    [Theory]
+    [InlineData("none", null)]
+    [InlineData("cover-only", "c2")]
+    public async Task Requires_Should_CallRequiringSubgraph_When_DependencyInApolloBatchHasNoTargets(
+        string name,
+        string? coverId)
+    {
+        // arrange
+        var data = new ApolloCoverCatalog.Data(
+            [
+                new() { Id = "i1" },
+                new() { Id = "i2", Cover = coverId is null ? null : new() { Id = coverId } }
+            ]);
+        using var gateway = await CreateApolloCoverGatewayAsync(data);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              owners: items {
+                id
+                ownerLabel
+              }
+              covers: items {
+                id
+                coverLabel
+              }
+            }
+            """);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: name);
+    }
+
+    [Fact]
+    public async Task Requires_Should_CallRequiringSubgraph_When_OtherApolloBatchOperationIsSkippedByCondition()
+    {
+        // arrange
+        var data = new ApolloCoverCatalog.Data(
+            [
+                new() { Id = "i1", Cover = new() { Id = "c1" } },
+                new() { Id = "i2", Cover = new() { Id = "c2" } }
+            ]);
+        using var gateway = await CreateApolloCoverGatewayAsync(data);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            IncludeCoverQuery,
+            variables: new Dictionary<string, object?> { ["withCover"] = false });
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Requires_Should_NotCallRequiringSubgraph_When_ApolloLookupFails()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "b",
+                b => b
+                    .AddApolloFederation()
+                    .AddQueryType<ApolloProvider.Query>(d => d.Name("Query"))
+                    .AddType<ApolloFailingProvider.Media>()),
+            CreateApolloCatalog(
+                new ApolloCatalog.Data(
+                    [
+                        new() { Id = "i1", Media = new() { Id = "m1" } },
+                        new() { Id = "i2", Media = new() { Id = "m2" } }
+                    ])),
+            CreateApolloLabels());
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Requires_Should_NotCallRequiringSubgraph_When_RequiringFieldIsSkipped()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateApolloProvider(),
+            CreateApolloCatalog(new ApolloCatalog.Data([new() { Id = "i1" }, new() { Id = "i2" }])),
+            CreateApolloLabels());
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel @skip(if: true)
+              }
+            }
+            """);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    private TestServer CreateApolloProvider()
+        => CreateSourceSchema(
+            "b",
+            b => b
+                .AddApolloFederation()
+                .AddQueryType<ApolloProvider.Query>(d => d.Name("Query"))
+                .AddType<ApolloProvider.Media>());
+
+    private TestServer CreateApolloCatalog(ApolloCatalog.Data data)
+        => CreateSourceSchema(
+            "c",
+            b => b
+                .AddApolloFederation()
+                .AddQueryType<ApolloCatalog.Query>(d => d.Name("Query")),
+            configureServices: services => services.AddSingleton(data));
+
+    private TestServer CreateApolloLabels()
+        => CreateSourceSchema(
+            "r",
+            b => b
+                .AddApolloFederation()
+                .AddQueryType<ApolloLabels.Query>(d => d.Name("Query"))
+                .AddType<ApolloLabels.Item>());
+
+    private Task<Gateway> CreateApolloCoverGatewayAsync(ApolloCoverCatalog.Data data)
+        => CreateGatewayAsync(
+            CreateSourceSchema(
+                "b",
+                b => b
+                    .AddApolloFederation()
+                    .AddQueryType<ApolloProvider.Query>(d => d.Name("Query"))
+                    .AddType<ApolloProvider.Media>()
+                    .AddType<ApolloCoverProvider.Cover>()),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddApolloFederation()
+                    .AddQueryType<ApolloCoverCatalog.Query>(d => d.Name("Query")),
+                configureServices: services => services.AddSingleton(data)),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddApolloFederation()
+                    .AddQueryType<ApolloLabels.Query>(d => d.Name("Query"))
+                    .AddType<ApolloCoverLabels.Item>()));
 
     private TestServer CreateCatalog(Catalog.Data data)
         => CreateSourceSchema(
@@ -646,12 +877,14 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
         public sealed record Owner(string Id, [property: Shareable] string? Name);
     }
 
-    // The Apollo subgraph c lists i1 and i2, both without media.
+    // The Apollo subgraph c lists the items it is given with their media.
     public static class ApolloCatalog
     {
+        public sealed record Data(List<Item> Items);
+
         public sealed class Query
         {
-            public List<Item> GetItems() => [new() { Id = "i1" }, new() { Id = "i2" }];
+            public List<Item> GetItems([Service] Data data) => data.Items;
         }
 
         [GraphQLName("Item")]
@@ -661,10 +894,11 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
             [GraphQLType<NonNullType<IdType>>]
             public required string Id { get; init; }
 
-            public Media? Media => null;
+            public Media? Media { get; init; }
 
             [ReferenceResolver]
-            public static Item ResolveReference(string id) => new() { Id = id };
+            public static Item? ResolveReference(string id, [Service] Data data)
+                => data.Items.Find(item => item.Id == id);
         }
 
         [GraphQLName("Media")]
@@ -744,6 +978,117 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
         {
             [ApolloExternal]
             public string? Name { get; set; }
+        }
+    }
+
+    // Like ApolloProvider, and the media lookup fails for every media.
+    public static class ApolloFailingProvider
+    {
+        [GraphQLName("Media")]
+        [ApolloKey("id")]
+        public sealed class Media
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            public ApolloProvider.Owner? GetOwner() => new() { Name = "Owner of " + Id };
+
+            [ReferenceResolver]
+            public static Media ResolveReference(string id)
+                => throw new GraphQLException("The media could not be loaded.");
+        }
+    }
+
+    // The Apollo subgraph c lists the items it is given with their media and a cover of its own type.
+    public static class ApolloCoverCatalog
+    {
+        public sealed record Data(List<Item> Items);
+
+        public sealed class Query
+        {
+            public List<Item> GetItems([Service] Data data) => data.Items;
+        }
+
+        [GraphQLName("Item")]
+        [ApolloKey("id")]
+        public sealed class Item
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            public ApolloCatalog.Media? Media { get; init; }
+
+            public Cover? Cover { get; init; }
+
+            [ReferenceResolver]
+            public static Item? ResolveReference(string id, [Service] Data data)
+                => data.Items.Find(item => item.Id == id);
+        }
+
+        [GraphQLName("Cover")]
+        [ApolloKey("id")]
+        public sealed class Cover
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            [ReferenceResolver]
+            public static Cover ResolveReference(string id) => new() { Id = id };
+        }
+    }
+
+    // The Apollo subgraph b serves the owner of each cover next to the owner of each media.
+    public static class ApolloCoverProvider
+    {
+        [GraphQLName("Cover")]
+        [ApolloKey("id")]
+        public sealed class Cover
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            public ApolloProvider.Owner? GetOwner() => new() { Name = "Owner of " + Id };
+
+            [ReferenceResolver]
+            public static Cover ResolveReference(string id) => new() { Id = id };
+        }
+    }
+
+    // The Apollo subgraph r labels each item with the owner names of its media and its cover.
+    public static class ApolloCoverLabels
+    {
+        [GraphQLName("Item")]
+        [ApolloKey("id")]
+        public sealed class Item
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            [ApolloExternal]
+            public ApolloLabels.Media? Media { get; set; }
+
+            [ApolloExternal]
+            public Cover? Cover { get; set; }
+
+            [ApolloRequires("media { owner { name } }")]
+            public string GetOwnerLabel() => $"Label: {Media?.Owner?.Name ?? "none"}";
+
+            [ApolloRequires("cover { owner { name } }")]
+            public string GetCoverLabel() => $"Cover: {Cover?.Owner?.Name ?? "none"}";
+
+            [ReferenceResolver]
+            public static Item ResolveReference(string id) => new() { Id = id };
+        }
+
+        [GraphQLName("Cover")]
+        [ApolloKey("id", resolvable: false)]
+        public sealed class Cover
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            [ApolloExternal]
+            public ApolloLabels.Owner? Owner { get; set; }
         }
     }
 
