@@ -1,0 +1,292 @@
+using System.Reflection;
+using HotChocolate.Transport;
+using HotChocolate.Transport.Http;
+using HotChocolate.Types;
+using HotChocolate.Types.Composite;
+using HotChocolate.Types.Descriptors;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HotChocolate.Fusion;
+
+public sealed class RequireTypeConditionTests : FusionTestBase
+{
+    private const string OwnerLabelQuery =
+        """
+        {
+          items {
+            id
+            ownerLabel
+          }
+        }
+        """;
+
+    [Fact]
+    public async Task Require_Should_ReturnNullWithoutError_When_TypeConditionDoesNotMatchNullableField()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<NullableLabels.Query>()
+                    .AddType<NullableLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_NullItemWithError_When_TypeConditionDoesNotMatchNonNullField()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<NullableItemsCatalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<NonNullLabels.Query>()
+                    .AddType<NonNullLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_NullDataWithError_When_TypeConditionDoesNotMatchNonNullFieldInNonNullList()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddQueryType<NonNullLabels.Query>()
+                    .AddType<NonNullLabels.Photo>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    private Task<Gateway> CreateGatewayAsync(TestServer c, TestServer r)
+        => CreateCompositeSchemaAsync(
+            [
+                ("b", CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>())),
+                ("c", c),
+                ("r", r)
+            ],
+            enableGlobalObjectIdentification: false);
+
+    public sealed class ExternalFieldAttribute : ObjectFieldDescriptorAttribute
+    {
+        protected override void OnConfigure(
+            IDescriptorContext context,
+            IObjectFieldDescriptor descriptor,
+            MemberInfo? member)
+            => descriptor.Directive(External.Instance);
+    }
+
+    // c lists i1 with the photo m1 and i2 with the video m2.
+    public static class Catalog
+    {
+        public sealed class Query
+        {
+            public List<Item> GetItems() => [new("i1"), new("i2")];
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public IMedia? GetMedia() => Id == "i1" ? new Photo("m1") : new Video("m2");
+        }
+
+        [InterfaceType("Media")]
+        public interface IMedia
+        {
+            string Id { get; }
+
+            Owner? Owner { get; }
+        }
+
+        [EntityKey("id")]
+        public sealed record Photo(string Id) : IMedia
+        {
+            [ExternalField]
+            public Owner? Owner => null;
+        }
+
+        public sealed record Video(string Id) : IMedia
+        {
+            public Owner? Owner => new("o2", "Ada");
+        }
+
+        [EntityKey("id")]
+        public sealed record Owner(string Id, [property: Shareable] string? Name);
+    }
+
+    // Like Catalog, with items as a nullable list of nullable items.
+    public static class NullableItemsCatalog
+    {
+        public sealed class Query
+        {
+            public List<Catalog.Item?>? GetItems() => [new("i1"), new("i2")];
+
+            [Lookup]
+            [Internal]
+            public Catalog.Item? GetItemById(string id) => new(id);
+        }
+    }
+
+    // b serves the owner Ola of the photo m1.
+    public static class Provider
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            public Photo? GetPhotoById(string id) => new(id);
+
+            [Lookup]
+            public Owner? GetOwnerById(string id) => new(id, id == "o1" ? "Ola" : "Ada");
+        }
+
+        [EntityKey("id")]
+        public sealed record Photo(string Id)
+        {
+            public Owner? Owner => new("o1", "Ola");
+        }
+
+        [EntityKey("id")]
+        public sealed record Owner(string Id, [property: Shareable] string? Name);
+    }
+
+    // r serves the nullable Item.ownerLabel from the owner name of a photo.
+    public static class NullableLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            [ExternalField]
+            public IMedia? Media => null;
+
+            public string? GetOwnerLabel([Require("media<Photo>.owner.name")] string? name)
+                => name is null ? "no owner name received" : $"Owner {name}";
+        }
+
+        [InterfaceType("Media")]
+        public interface IMedia
+        {
+            [GraphQLType<ObjectType<Owner>>]
+            Owner? Owner { get; }
+        }
+
+        public sealed record Photo : IMedia
+        {
+            [ExternalField]
+            [GraphQLType<ObjectType<Owner>>]
+            public Owner? Owner => null;
+        }
+
+        public sealed record Owner
+        {
+            [ExternalField]
+            [GraphQLType<StringType>]
+            public string? Name => null;
+        }
+    }
+
+    // r serves the non-null Item.ownerLabel from the owner name of a photo.
+    public static class NonNullLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            [ExternalField]
+            public IMedia? Media => null;
+
+            public string GetOwnerLabel([Require("media<Photo>.owner.name")] string? name)
+                => name is null ? "no owner name received" : $"Owner {name}";
+        }
+
+        [InterfaceType("Media")]
+        public interface IMedia
+        {
+            [GraphQLType<ObjectType<Owner>>]
+            Owner? Owner { get; }
+        }
+
+        public sealed record Photo : IMedia
+        {
+            [ExternalField]
+            [GraphQLType<ObjectType<Owner>>]
+            public Owner? Owner => null;
+        }
+
+        public sealed record Owner
+        {
+            [ExternalField]
+            [GraphQLType<StringType>]
+            public string? Name => null;
+        }
+    }
+}
