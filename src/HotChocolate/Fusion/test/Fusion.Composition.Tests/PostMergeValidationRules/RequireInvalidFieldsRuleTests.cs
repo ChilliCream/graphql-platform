@@ -650,43 +650,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
     }
 
     [Fact]
-    public void Validate_Should_Succeed_When_InterfaceFieldIsExternalInImplementingTypeOfRequiringSchema()
-    {
-        AssertValid(
-        [
-            """
-            type Order {
-                id: ID!
-                item: Item
-                price(itemPrice: Int @require(field: "item.price")): Int
-            }
-
-            interface Item {
-                id: ID!
-                price: Int
-            }
-
-            type Book implements Item {
-                id: ID!
-                price: Int @external
-            }
-            """,
-            """
-            interface Item {
-                id: ID!
-                price: Int
-            }
-
-            type Book implements Item {
-                id: ID!
-                price: Int
-            }
-            """
-        ]);
-    }
-
-    [Fact]
-    public void Validate_Should_Fail_When_ImplementingTypesOfRequiringSchemaServeInterfaceField()
+    public void Validate_Should_Fail_When_InterfaceFieldIsExternalInImplementingTypeOfRequiringSchema()
     {
         AssertInvalid(
             [
@@ -704,7 +668,7 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
 
                 type Book implements Item {
                     id: ID!
-                    price: Int
+                    price: Int @external
                 }
                 """,
                 """
@@ -731,6 +695,69 @@ public sealed class RequireInvalidFieldsRuleTests : RuleTestBase
                     "extensions": {
                         "errors": [
                             "The required path 'Order.item.price' selects only fields that the requiring source schema 'A' serves."
+                        ]
+                    }
+                }
+                """
+            ]);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_InterfaceFieldIsExternalOnOneImplementingTypeAndServedOnAnother()
+    {
+        AssertInvalid(
+            [
+                """
+                type Item {
+                    id: ID!
+                    media: Media
+                    ownerLabel(ownerName: String @require(field: "media.owner.name")): String
+                }
+
+                interface Media {
+                    id: ID!
+                    owner: Owner
+                }
+
+                type Photo implements Media {
+                    id: ID!
+                    owner: Owner @external
+                }
+
+                type Video implements Media {
+                    id: ID!
+                    owner: Owner
+                }
+
+                type Owner {
+                    id: ID!
+                    name: String
+                }
+                """,
+                """
+                type Photo {
+                    id: ID!
+                    owner: Owner
+                }
+
+                type Owner {
+                    id: ID!
+                    name: String
+                }
+                """
+            ],
+            [
+                """
+                {
+                    "message": "The @require directive on argument 'Item.ownerLabel(ownerName:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "code": "REQUIRE_INVALID_FIELDS",
+                    "severity": "Error",
+                    "coordinate": "Item.ownerLabel(ownerName:)",
+                    "member": "require",
+                    "schema": "A",
+                    "extensions": {
+                        "errors": [
+                            "The required path 'Item.media.owner.name' selects only fields that the requiring source schema 'A' serves."
                         ]
                     }
                 }
