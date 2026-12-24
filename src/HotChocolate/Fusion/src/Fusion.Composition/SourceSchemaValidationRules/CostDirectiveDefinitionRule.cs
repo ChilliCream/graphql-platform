@@ -36,6 +36,7 @@ internal sealed class CostDirectiveDefinitionRule : IEventHandler<SchemaEvent>
                         .SetSeverity(LogSeverity.Error)
                         .SetTypeSystemMember(member)
                         .SetSchema(schema)
+                        .SetResolution(CostDirective_WeightArgument_Invalid_Resolution, schema.Name)
                         .Build());
             }
         }

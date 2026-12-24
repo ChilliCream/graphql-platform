@@ -8,6 +8,73 @@ namespace HotChocolate.Fusion;
 public sealed class CompositionHelperTests
 {
     [Fact]
+    public async Task ComposeAsync_Should_ProposeRename_When_SourceSchemaNameConflictsWithExistingName()
+    {
+        // arrange
+        using var existingSettings = JsonDocument.Parse("""{ "name": "some-service" }""");
+        var existing = new Dictionary<string, LocalSourceSchema>
+        {
+            ["some-service"] = new(
+                new SourceSchemaText("some-service", "type Query { product: String }"),
+                existingSettings,
+                urlOverride: null)
+        };
+        var stream = new MemoryStream();
+
+        using (var archive = FusionArchive.Create(stream, leaveOpen: true))
+        {
+            await CompositionHelper.ComposeAsync(
+                new CompositionLog(),
+                existing,
+                archive,
+                "Development",
+                preferDevUrls: false,
+                compositionSettings: null,
+                legacyArchive: null,
+                TestContext.Current.CancellationToken);
+        }
+
+        stream.Position = 0;
+        using var conflictingSettings = JsonDocument.Parse("""{ "name": "SomeService" }""");
+        var conflicting = new Dictionary<string, LocalSourceSchema>
+        {
+            ["SomeService"] = new(
+                new SourceSchemaText("SomeService", "type Query { product: String }"),
+                conflictingSettings,
+                urlOverride: null)
+        };
+        var log = new CompositionLog();
+        using var updateArchive = FusionArchive.Open(
+            stream,
+            FusionArchiveMode.Update,
+            leaveOpen: true);
+
+        // act
+        var result = await CompositionHelper.ComposeAsync(
+            log,
+            conflicting,
+            updateArchive,
+            "Development",
+            preferDevUrls: false,
+            compositionSettings: null,
+            legacyArchive: null,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Single(log).ToString().MatchInlineSnapshot(
+            """
+            {
+              "message": "'SomeService' conflicts with the existing source schema name 'some-service'.",
+              "resolution": "Rename 'SomeService' to 'some-service' if both names refer to the same source schema, or give 'SomeService' a different name.",
+              "code": "CONFLICTING_SOURCE_SCHEMA_NAME",
+              "severity": "Error",
+              "extensions": {}
+            }
+            """);
+    }
+
+    [Fact]
     public async Task ComposeAsync_Should_NotTransferCarriedSettingsOwnership_When_ArchiveHasExistingSchema()
     {
         // arrange

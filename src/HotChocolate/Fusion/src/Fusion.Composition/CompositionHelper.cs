@@ -11,6 +11,7 @@ using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Packaging;
 using HotChocolate.Fusion.Results;
 using HotChocolate.Types.Mutable;
+using static HotChocolate.Fusion.Properties.CompositionResources;
 
 namespace HotChocolate.Fusion;
 
@@ -50,13 +51,15 @@ internal static class CompositionHelper
                 compositionLog.Write(
                     LogEntryBuilder.New()
                         .SetMessage(
-                            "'{0}' conflicts with the existing source schema name '{1}'. "
-                            + "Either rename '{0}' to '{1}' if they are the same, "
-                            + "or rename '{0}' to something else if they are different.",
+                            CompositionHelper_ConflictingSourceSchemaName,
                             newSourceSchemaName,
                             existingSchemaName)
                         .SetCode(LogEntryCodes.ConflictingSourceSchemaName)
                         .SetSeverity(LogSeverity.Error)
+                        .SetResolution(
+                            CompositionHelper_ConflictingSourceSchemaName_Resolution,
+                            newSourceSchemaName,
+                            existingSchemaName)
                         .Build());
 
                 return (ImmutableArray<CompositionError>)[new("❌ Composition failed")];

@@ -188,6 +188,9 @@ internal sealed class SourceSchemaParser(
                     .SetCode(FusionLogEntryCodes.ConflictingApolloFederationVersion)
                     .SetSeverity(LogSeverity.Error)
                     .SetSchema(schema)
+                    .SetResolution(
+                        SourceSchemaParser_ConflictingApolloFederationVersion_Resolution,
+                        schema.Name)
                     .Build());
         }
 
