@@ -8,8 +8,16 @@ namespace Foam.Analyzers.Models;
 /// </summary>
 internal sealed record ConditionalOperandsInfo(OperandInfo Condition, TextSpan WhenTrue, TextSpan WhenFalse)
 {
+    /// <summary>
+    /// The semantic read found that the condition can be <c>dynamic</c>, so C# can test its value at run time.
+    /// </summary>
+    public bool IsDynamic { get; init; }
+
     // The tested value of a condition that is an `is` pattern.
     public SelectorInfo? PatternSubject { get; init; }
+
+    // Whether C# decides the condition with `operator true`, because its type does not convert to bool.
+    public bool UsesTrueOperator { get; init; }
 
     // The value of a constant condition. The branch for the other value never runs.
     public bool? Constant { get; init; }

@@ -1,4 +1,5 @@
 using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Inspectors;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -61,12 +62,28 @@ internal sealed class ForEachSourceBinding(
         Func<IdentifierNameSyntax, string?> lookup,
         CancellationToken cancellationToken)
     {
-        Dictionary<IdentifierNameSyntax, ExpressionSyntax>? replacements = null;
+        Dictionary<SyntaxNode, Func<SyntaxNode, SyntaxNode>>? replacements = null;
         foreach (var name in Names(expression))
         {
             if (IsExternalSlot(model, name, expression.Span, cancellationToken) && lookup(name) is { } type)
             {
-                (replacements ??= new()).Add(name, SyntaxFactory.ParseExpression($"(default({type})!)"));
+                (replacements ??= new()).Add(name, _ => SyntaxFactory.ParseExpression($"(default({type})!)"));
+                // A tuple element or an anonymous member takes its name from the variable.
+                var use = OperandInspector.ReadUseFlags(name);
+                if ((use & ConditionUseFlags.TupleElement) != 0)
+                {
+                    replacements.Add(
+                        name.Parent!,
+                        node => ((ArgumentSyntax)node).WithNameColon(SyntaxFactory.NameColon(name.WithoutTrivia())));
+                }
+                else if ((use & ConditionUseFlags.AnonymousMember) != 0)
+                {
+                    replacements.Add(
+                        name.Parent!,
+                        node =>
+                            ((AnonymousObjectMemberDeclaratorSyntax)node).WithNameEquals(
+                                SyntaxFactory.NameEquals(name.WithoutTrivia())));
+                }
             }
         }
 
@@ -75,7 +92,7 @@ internal sealed class ForEachSourceBinding(
             : model
                 .GetSpeculativeTypeInfo(
                     expression.SpanStart,
-                    expression.ReplaceNodes(replacements.Keys, (original, _) => replacements[original]),
+                    expression.ReplaceNodes(replacements.Keys, (original, node) => replacements[original](node)),
                     SpeculativeBindingOption.BindAsExpression)
                 .Type;
     }

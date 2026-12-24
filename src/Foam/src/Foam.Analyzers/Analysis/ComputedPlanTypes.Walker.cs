@@ -47,7 +47,7 @@ internal partial class ComputedPlanTypes
                 PlanForm.Pattern => types.ReadPattern(node, site),
                 PlanForm.Query => (
                     types.Query(node, site.Scope, site.NeedsType, site.RecoverySource, site.WriteScope),
-                    false),
+                    types.IsCorrected(node)),
                 _ => types.VisitChildren(node, site)
             };
 
@@ -60,7 +60,7 @@ internal partial class ComputedPlanTypes
             => node.FlowKind == Fallback
             && node.Form is PlanForm.OrElse or PlanForm.OrElseStep or PlanForm.WholeMapError
                 ? types.ReadRecovery(node, site)
-                : types.VisitChildren(node, site);
+                : types.ReadProtected(node, site);
 
         public override (string? Type, bool IsRebound) VisitProjection(ProjectionOperationInfo node, TypeSite site)
             => node.FlowKind == Ok && node.Site is { } ok && types.FindSite(ok) is InvocationExpressionSyntax invocation
@@ -76,19 +76,19 @@ internal partial class ComputedPlanTypes
             => types.VisitChildren(node, site);
 
         public override (string? Type, bool IsRebound) VisitFail(FailOperationInfo node, TypeSite site)
-            => types.VisitChildren(node, site);
+            => types.ReadFail(node, site);
 
         public override (string? Type, bool IsRebound) VisitFailureRead(FailureReadOperationInfo node, TypeSite site)
             => types.VisitChildren(node, site);
 
         public override (string? Type, bool IsRebound) VisitChoice(ChoiceOperationInfo node, TypeSite site)
-            => types.VisitChildren(node, site);
+            => types.ReadChoice(node, site);
 
         public override (string? Type, bool IsRebound) VisitProvide(ProvideOperationInfo node, TypeSite site)
-            => types.VisitChildren(node, site);
+            => types.ReadProvide(node, site);
 
         public override (string? Type, bool IsRebound) VisitFinally(FinallyOperationInfo node, TypeSite site)
-            => types.VisitChildren(node, site);
+            => types.ReadScope(node, site);
 
         public override (string? Type, bool IsRebound) VisitWhen(WhenOperationInfo node, TypeSite site)
             => types.VisitChildren(node, site);

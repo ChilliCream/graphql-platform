@@ -143,7 +143,7 @@ internal static class OperandInspector
         };
     }
 
-    private static ConditionUseFlags ReadUseFlags(IdentifierNameSyntax identifier)
+    internal static ConditionUseFlags ReadUseFlags(IdentifierNameSyntax identifier)
     {
         var flags = identifier.FirstAncestorOrSelf<InterpolationSyntax>() is null
             ? ConditionUseFlags.None

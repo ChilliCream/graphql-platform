@@ -13,6 +13,9 @@ internal sealed record PlanSyntaxInfo
     // Whether the operation is a query whose select suppresses a null warning.
     public bool HasSuppressedSelect { get; init; }
 
+    // Whether the variable of a pattern names a part of the matched value, such as a property of it.
+    public bool NamesPart { get; init; }
+
     // The body of a branch, relative to the method. It is unset when no expression stands for the body.
     public TextSpan? BranchBody { get; init; }
 

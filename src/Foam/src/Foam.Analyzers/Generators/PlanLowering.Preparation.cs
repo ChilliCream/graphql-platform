@@ -225,7 +225,8 @@ internal sealed partial class PlanLowering
         var slot = Parameter(variable?.Name ?? UniqueName("__prepared"), type, location) with
         {
             Declaration = variable?.Declaration ?? -1,
-            FactoryReturnType = site.FactoryReturnType
+            FactoryReturnType = site.FactoryReturnType,
+            IsDynamic = site.IsDynamic
         };
         var body = next(slot, [.. scope, slot], value);
         return body is null ? null : AddSequence("Then", value, slot, body, (location, location));
@@ -234,6 +235,8 @@ internal sealed partial class PlanLowering
     private readonly record struct CaptureSite(string Type, LocationInfo? Location)
     {
         public string? FactoryReturnType { get; init; }
+
+        public bool IsDynamic { get; init; }
     }
 
     private static CaptureSite CaptureAt(CallTarget target, LocationInfo? location)

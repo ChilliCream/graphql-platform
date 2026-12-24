@@ -1383,8 +1383,8 @@ public sealed class CopiedNameDiagnosticTests
         Assert.Equal("FOAM401", Assert.Single(writesAgain.GeneratorDiagnostics).Id);
     }
 
-    // No pattern gives the type of these variables before the factories exist. The type of the member that has
-    // their name must not stand in for it.
+    // No pattern gives the type of these variables before the factories exist, only the condition that declares them.
+    // The type of the member that has their name must not stand in for it.
     [Theory]
     [InlineData(
         "Steps.Number(Count).Map(i => i + 1).Then(v => Count switch { 7 when Same(v, out var Field) => "
@@ -1392,17 +1392,14 @@ public sealed class CopiedNameDiagnosticTests
     [InlineData(
         "Steps.Number(Count).Map(i => i + 1).Then(v => Count switch { 7 => Same(v, out var Field) ? "
             + "Steps.Number(0).Map(x => Field + x).Map(y => y + 1) : Ok(0), _ => Ok(0) })")]
-    public void Generate_Should_RejectTheComposition_When_TheTypeOfTheVariableIsUnknown(string body)
+    public Task Generate_Should_UseTheTypeOfTheVariable_When_AMemberHasItsName(string body)
     {
-        // arrange
-        var test = Compose(body);
-
         // act
-        var run = test.Run();
+        var run = Compose(body).Run();
 
         // assert
-        var rejection = Assert.Single(run.GeneratorDiagnostics, static d => d.Severity == DiagnosticSeverity.Error);
-        Assert.Equal("FOAM201", rejection.Id);
+        run.AssertValid();
+        return AuthoredResult.AssertSameAsync<int>(run.Output, "Report", "text", 7, null, null, null, null);
     }
 
     // The member has the name of the variable. A copy that takes its type for the variable's loses the null.

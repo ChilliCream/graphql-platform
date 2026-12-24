@@ -35,5 +35,11 @@ internal sealed class FlowValue(
             HasUnknownFacts = preservesIdentity && HasUnknownFacts
         };
 
+    /// <summary>
+    /// The value as a lambda parameter that differs from it in dynamic only.
+    /// </summary>
+    public FlowValue WithParameterType(ParameterTypeInfo parameter)
+        => new(parameter.Name, IsChild, parameter.Type, Identity) { HasUnknownFacts = HasUnknownFacts };
+
     public FlowValue Replace() => new(Type, valueType: StaticType);
 }

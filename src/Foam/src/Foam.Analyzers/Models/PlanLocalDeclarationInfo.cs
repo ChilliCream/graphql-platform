@@ -6,4 +6,6 @@ namespace Foam.Analyzers.Models;
 internal readonly record struct PlanLocalDeclarationInfo(string Name, int Position, PlanRole Role, int Child)
 {
     public ValueReference Reference => new(Name, Position);
+
+    public ParameterTypeInfo? ParameterType { get; init; }
 }

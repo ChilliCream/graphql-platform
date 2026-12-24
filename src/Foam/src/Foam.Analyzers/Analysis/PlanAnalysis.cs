@@ -380,10 +380,12 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             return new FlowValue(type.DisplayName, valueType: type);
         }
 
-        // An upcast or a downcast is a reference conversion, so both keep the value.
+        // An upcast or a downcast is a reference conversion, so both keep the value. A cast from dynamic can run
+        // a conversion that a type declares.
         var preservesIdentity =
             expression.PreservesIdentity
-            ?? original.StaticType is { } source && (source.CanPassTo(type) || type.CanPassTo(source));
+            ?? original.StaticType is { } source
+                && (source.CanPassTo(type) || !source.IsDynamic && type.CanPassTo(source));
         return original.WithType(type, preservesIdentity);
     }
 

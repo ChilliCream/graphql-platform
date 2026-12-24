@@ -347,7 +347,7 @@ internal static class SymbolExtensions
             || HaveSameRuntimeErrorType(leftNamed.ContainingType, rightNamed.ContainingType!);
     }
 
-    private static bool ContainsDynamic(ITypeSymbol type)
+    public static bool ContainsDynamic(ITypeSymbol type)
     {
         switch (type)
         {

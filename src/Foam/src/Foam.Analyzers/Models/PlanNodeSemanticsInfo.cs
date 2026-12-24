@@ -17,6 +17,11 @@ internal sealed record PlanNodeSemanticsInfo(PlanOperationInfo Plan, LinePositio
     public EquatableArray<PlanNodeTypedExpressionInfo> Captures { get; init; }
 
     /// <summary>
+    /// The variables that a copy does not take as any other, because C# or the plan has <c>dynamic</c> for them.
+    /// </summary>
+    public EquatableArray<DynamicVariableInfo> DynamicVariables { get; init; }
+
+    /// <summary>
     /// The first reason that the read found why the plan cannot be lowered.
     /// </summary>
     public PlanNodeSemanticRejection? Rejection { get; init; }

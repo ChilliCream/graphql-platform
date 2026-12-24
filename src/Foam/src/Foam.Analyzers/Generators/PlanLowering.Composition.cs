@@ -126,7 +126,15 @@ internal sealed partial class PlanLowering
         IReadOnlyList<Slot> scope,
         ConditionalOperandsInfo conditional,
         LocationInfo? location)
-        => AddScalar("bool", Function(new("Condition", type, "bool"), scope, conditional.Condition), location);
+        => Scalar(
+            new("Condition", type, "bool"),
+            scope,
+            conditional.Condition,
+            location,
+            // C# tests such a condition with its operator true, which a conversion to bool does not use.
+            conditional.IsDynamic || conditional.UsesTrueOperator
+                ? new("(", ") ? true : false")
+                : default);
 
     private LoweredNode? WriteUsing(PlanOperationInfo node, string type, IReadOnlyList<Slot> scope)
     {

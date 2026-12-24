@@ -17,6 +17,11 @@ internal sealed record FlowTypeInfo(
 
     public bool IsObject { get; init; }
 
+    /// <summary>
+    /// The type is <c>dynamic</c>, described as the <c>object</c> that it is at run time.
+    /// </summary>
+    public bool IsDynamic { get; init; }
+
     public bool IsArray { get; init; }
 
     public bool IsSZArray { get; init; }
@@ -49,6 +54,10 @@ internal sealed record FlowTypeInfo(
     /// The paths of the members through which a use of the value can change it.
     /// </summary>
     public EquatableArray<string> WritingMembers { get; init; }
+
+    public bool ContainsDynamic => IsDynamic || Arguments.Any(static argument => argument.ContainsDynamic);
+
+    public bool ContainsObject => IsObject || Arguments.Any(static argument => argument.ContainsObject);
 
     public bool CanPassTo(FlowTypeInfo target)
     {

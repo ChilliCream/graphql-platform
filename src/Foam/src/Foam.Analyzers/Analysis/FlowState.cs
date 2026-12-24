@@ -117,6 +117,11 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
     public void Bind(PlanLocalDeclarationInfo local, FlowValue value)
     {
         var variable = local.Reference;
+        if (local.ParameterType is { } parameter
+            && (parameter.ContainsDynamic || value.StaticType is { ContainsDynamic: true }))
+        {
+            value = value.WithParameterType(parameter);
+        }
         _bindings.TryGetValue(variable, out var previous);
         (_changes ??= []).Add((variable, previous));
         _bindings[variable] = new(value, IsWritten(variable, value));

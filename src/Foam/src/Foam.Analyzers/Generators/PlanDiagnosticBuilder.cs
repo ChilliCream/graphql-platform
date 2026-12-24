@@ -1,3 +1,4 @@
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Analyzers;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
@@ -128,6 +129,11 @@ internal static class PlanDiagnosticBuilder
                 .What($"'{owner}' cannot compose '{expression}'.")
                 .Found("Generated code cannot name the type of the computed value.")
                 .Guide("Use a named type or tuple for the computed value."),
+            ComputedPlanTypes.GuessedTypeRejection => FoamDiagnosticBuilder
+                .Create(Errors.UnrecognizedPlanConstruct, location)
+                .What($"'{owner}' cannot compose '{expression}'.")
+                .Found("An extension method hides the type of this expression until the step factories exist.")
+                .Guide($"Cast the value to its type: '({rejection.Detail})({expression})'."),
             "no liftable composition" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
                 .What($"'{owner}.Execute' has no liftable composition plan.")

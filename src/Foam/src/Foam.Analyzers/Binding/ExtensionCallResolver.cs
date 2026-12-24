@@ -145,7 +145,10 @@ internal sealed class ExtensionCallResolver(
         var selected = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
         if (selected is not null
             && SymbolEqualityComparer.Default.Equals((selected.ReducedFrom ?? selected).OriginalDefinition, factory)
-            && !ImportedStepContracts.HasUnboundMethodTypeArguments(selected))
+            && !ImportedStepContracts.HasUnboundMethodTypeArguments(selected)
+            && !selected.TypeArguments.Any(type =>
+                ValueExpressionInspector.HasUnboundPart(type) || IsGuess(call, type)
+            ))
         {
             factory = factory!.Arity == 0 ? factory : factory.Construct(selected!.TypeArguments.ToArray());
         }
@@ -157,9 +160,11 @@ internal sealed class ExtensionCallResolver(
         }
         else if (receiver is { } receiverValue && factory.Arity != 0)
         {
+            var receiverStep = _step!.Construct(receiverValue);
+            var receiverType =
+                GeneratedTypeNames.For(_compilation).WriteAlias(receiverStep, out _) ?? receiverStep.TypeName();
             var receiverArgument = SyntaxFactory.Argument(
-                SyntaxFactory.DefaultExpression(
-                    SyntaxFactory.ParseTypeName(_step!.Construct(receiverValue).TypeName())));
+                SyntaxFactory.DefaultExpression(SyntaxFactory.ParseTypeName(receiverType)));
             var qualifier = factory.ContainingType.TypeName();
             var invocation = call.WithExpression(SyntaxFactory.ParseExpression(qualifier + "." + member.Name))
                 .WithArgumentList(
@@ -192,6 +197,13 @@ internal sealed class ExtensionCallResolver(
         if (GetValueType(factory.ReturnType) is { } importedValue)
         {
             _receivers[call.Span] = importedValue;
+            if (contract is { PreservesChildValue: false }
+                && ImportedStepContracts.HasUnboundMethodTypeArguments(factory)
+                && SymbolExtensions.HasOpenType(importedValue, TypeParameterKind.Method))
+            {
+                // The value would be written with the type parameter of the factory.
+                contract = contract with { HasUnresolvedFactoryType = true };
+            }
         }
         return (new(Target: null) { RetriedError = ReadRetriedError(call, factory) }, contract, default);
     }
@@ -374,9 +386,14 @@ internal sealed class ExtensionCallResolver(
             _ => null
         };
 
+    private bool IsGuess(ExpressionSyntax expression, ITypeSymbol type)
+        => GuessedLoopTypes.Contains(Model, Symbols, expression, type, CancellationToken);
+
     private bool HasUsableValue(ExpressionSyntax expression, ITypeSymbol value)
     {
-        if (value.TypeKind == TypeKind.Error)
+        if (value.TypeKind == TypeKind.Error
+            || ValueExpressionInspector.HasUnboundPart(value)
+            || IsGuess(expression, value))
         {
             return false;
         }

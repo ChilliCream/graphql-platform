@@ -25,7 +25,8 @@ internal readonly struct ValueExpressionInspector(
         {
             return null;
         }
-        var type = ReadInferredType(variable.Type);
+        var declared = PatternVariableTypes.Read(model, pattern, variable.Type, cancellationToken);
+        var type = ReadInferredType(matched, declared);
         if (matched is null)
         {
             return type is null ? null : new(null, type, false);
@@ -44,8 +45,8 @@ internal readonly struct ValueExpressionInspector(
         bool? preservesIdentity =
             !keepsValue ? false
             : IsUnbound(matchedType) ? null
-            : SymbolEqualityComparer.Default.Equals(matchedType, variable.Type)
-                || matchedType!.IsReferenceType && variable.Type.IsReferenceType;
+            : SymbolEqualityComparer.Default.Equals(matchedType, declared)
+                || matchedType!.IsReferenceType && declared.IsReferenceType;
         return new(binding, type, preservesIdentity);
     }
 
@@ -69,7 +70,8 @@ internal readonly struct ValueExpressionInspector(
             {
                 return
                     mode == TypeRead.InferBinding
-                    && ReadInferredType(model.GetTypeInfo(expression, cancellationToken).Type) is { } inferred
+                    && ReadInferredType(expression, model.GetTypeInfo(expression, cancellationToken).Type)
+                        is { } inferred
                     ? new(binding, inferred, true)
                     : null;
             }
@@ -106,7 +108,12 @@ internal readonly struct ValueExpressionInspector(
         var valueType = targetType;
         if (valueType is null && mode != TypeRead.OmitType)
         {
-            valueType = ReadInferredType(model.GetTypeInfo(expression, cancellationToken).Type);
+            var type = model.GetTypeInfo(expression, cancellationToken).Type;
+            // A type with an unbound part, such as a tuple that takes in a lambda parameter, is computed after linking.
+            if (mode == TypeRead.OpenShape || type is null || !HasUnboundPart(type))
+            {
+                valueType = ReadInferredType(expression, type);
+            }
         }
         return valueType is null ? null : new(null, valueType, false);
     }
@@ -126,13 +133,21 @@ internal readonly struct ValueExpressionInspector(
             : null;
     }
 
-    private FlowTypeInfo? ReadInferredType(ITypeSymbol? type)
-        => IsUnbound(type) ? null : FlowTypeInspector.Read(model.Compilation, type);
+    private FlowTypeInfo? ReadInferredType(ExpressionSyntax? source, ITypeSymbol? type)
+        => IsUnbound(type)
+        || source is not null && GuessedLoopTypes.Contains(model, symbols, source, type!, cancellationToken)
+            ? null
+            : FlowTypeInspector.Read(model.Compilation, type);
 
     // The generator runs before Steps exists. A value from a factory then has an error type, or keeps a type
     // parameter of the extension method that could not bind. Neither is the type of the value.
     internal static bool IsUnbound(ITypeSymbol? type)
         => type is null or { TypeKind: TypeKind.Error } || SymbolExtensions.HasOpenType(type, TypeParameterKind.Method);
+
+    internal static bool HasUnboundPart(ITypeSymbol type) => SymbolExtensions.HasTypePart(type, IsUninferred);
+
+    // The type of a value the compiler could not infer has no name. A type that Foam generates has one.
+    internal static bool IsUninferred(ITypeSymbol type) => type is { TypeKind: TypeKind.Error, Name.Length: 0 };
 
     public ValueReference? FindReference(ExpressionSyntax expression)
         => UnwrapRead(expression) switch
@@ -165,6 +180,11 @@ internal readonly struct ValueExpressionInspector(
     {
         Default,
         InferBinding,
-        OmitType
+        OmitType,
+
+        /// <summary>
+        /// Keeps the known shape of a type with an unbound part, for the diagnostics that name it.
+        /// </summary>
+        OpenShape
     }
 }

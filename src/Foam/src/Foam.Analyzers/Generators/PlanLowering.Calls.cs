@@ -76,7 +76,11 @@ internal sealed partial class PlanLowering
             return inferred.Type;
         }
 
-        var type = node.FlowKind == When ? Unit : node.ValueType ?? (node.FlowKind == Fail ? null : node.OperationType);
+        // The type of a failure is its error, and the one of a provided scope is its resource.
+        var type =
+            node.FlowKind == When
+                ? Unit
+                : node.ValueType ?? (node.FlowKind is Fail or Provide ? null : node.OperationType);
         if (node.FlowKind == Ok
             && type is not null
             && source.AnnotationsEnabled
@@ -210,6 +214,8 @@ internal sealed partial class PlanLowering
             {
                 if (node.CallTarget is { Rejection: not null } binding)
                 {
+                    // No type argument can be written for a value whose type has no name.
+                    RejectComputedValue(node.FlowChildren[0]);
                     var site = call.Expression.Span;
                     // An unresolved child can be the reason the outer wrapper could not bind.
                     for (var child = node.FlowChildren[0]; ; child = child.FlowChildren[0])
@@ -261,7 +267,7 @@ internal sealed partial class PlanLowering
             }
             return Capture(
                 current,
-                new(argumentType, node.MappedLocation),
+                new(argumentType, node.MappedLocation) { IsDynamic = argument.Typed is { IsDynamic: true } },
                 Function(new("Argument", node.Call?.Step.Name ?? type, argumentType), current, argument),
                 (slot, inner, _) => CaptureArguments(index + 1, inner, [.. captured, new(argument.Span, slot)]));
         }
@@ -295,7 +301,7 @@ internal sealed partial class PlanLowering
                 helperChild = helperChild with { Name = PadChildName(parameter.Name, childSite.Length) };
             }
             arguments[arguments.Length - 1] = helperChild;
-            var parameters = string.Join(", ", arguments.Select(static slot => $"{slot.Type} {slot.Name}"));
+            var parameters = string.Join(", ", arguments.Select(DeclareCopy));
             arguments[arguments.Length - 1] = parameter;
             var span = _text.Lines.GetLinePositionSpan(site);
             var changes = new TextChange[preceding.Length + 1];
@@ -330,7 +336,7 @@ internal sealed partial class PlanLowering
             var create = declaredValue is null
                 ? ComputeHelper(helper, arguments)
                 : Compute(
-                    $"{ScopedCompute.Receiver}{helper}({string.Join(", ", arguments.Select(Read))}!)",
+                    $"{ScopedCompute.Receiver}{helper}({string.Join(", ", arguments.Select(ReadArgument))}!)",
                     arguments) with
                 {
                     UsesReceiver = true

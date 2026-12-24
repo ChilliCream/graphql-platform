@@ -16,7 +16,7 @@ internal sealed partial class PlanInspector
         => new WhenAllOperationInfo(
             site,
             ReadBranches(args),
-            ReadTupleType(Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol, call.SpanStart));
+            ReadTupleType(Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol, call));
 
     private EquatableArray<PlanOperationInfo> ReadBranches(SeparatedSyntaxList<ArgumentSyntax> args)
     {
@@ -31,9 +31,10 @@ internal sealed partial class PlanInspector
 
     // While a branch's factory receiver is still ungenerated, the compiler can put that factory's own type
     // parameter into the tuple. Leave such a type out and let the branches supply it.
-    private string? ReadTupleType(IMethodSymbol? method, int position)
+    private string? ReadTupleType(IMethodSymbol? method, InvocationExpressionSyntax call)
         => method?.ReturnType is INamedTypeSymbol { TypeArguments.Length: 1 } result
-        && PlanNodeSemanticInspector.CanNameHere(Model, result.TypeArguments[0], position)
+        && PlanNodeSemanticInspector.CanNameHere(Model, result.TypeArguments[0], call.SpanStart)
+        && !GuessedLoopTypes.Contains(Model, Symbols, call, result.TypeArguments[0], CancellationToken)
             ? FormatType(result.TypeArguments[0])
             : null;
 

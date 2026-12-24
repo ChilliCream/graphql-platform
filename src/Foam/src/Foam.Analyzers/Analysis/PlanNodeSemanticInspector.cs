@@ -23,6 +23,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
     private Dictionary<string, bool>? _childTypes;
     private PlanOperationInfo? _root;
     private Dictionary<int, string>? _linkedInputs;
+    private ComputedPlanTypes? _computed;
 
     private Compilation Compilation => model.Compilation;
 
@@ -85,7 +86,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             fileLocal.ExtensionMethods is not null || !omittedStaticImports.IsEmpty
                 ? new ComputedPlanTypes.WithLinkedInputs(model, method, cancellationToken)
                 : null;
-        var computedTypes = (capture ?? new ComputedPlanTypes(model, method, cancellationToken)).Read(root);
+        _computed = capture ?? new ComputedPlanTypes(model, method, cancellationToken);
+        var computedTypes = _computed.Read(root);
         _root = root;
         Visit(root);
         if (rejectedCalls is { Count: > 1 })
@@ -114,7 +116,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             }
             var span = new TextSpan(expression.SpanStart - method.SpanStart, expression.Span.Length);
             var typeInfo = model.GetTypeInfo(expression, cancellationToken);
-            var type = typeInfo.Type;
+            var type = _computed.FindChangedType(expression) ?? typeInfo.Type;
             if (type is null
                 && typeInfo.ConvertedType?.TypeKind == TypeKind.Delegate
                 && SymbolExtensions.Unwrap(expression) is SimpleNameSyntax or MemberAccessExpressionSyntax)
@@ -131,7 +133,10 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             }
             else if (type is { TypeKind: not TypeKind.Error })
             {
-                var typed = new PlanNodeTypedExpressionInfo(span, names.Format(type));
+                var typed = new PlanNodeTypedExpressionInfo(span, names.Format(type))
+                {
+                    IsDynamic = type.TypeKind == TypeKind.Dynamic
+                };
                 ReadAlias(typed.Type);
                 if (captures?.Contains(span) == true
                     && (names.FindUnavailable(type) is { } || !CanNameHere(model, type, method.SpanStart)))
@@ -142,9 +147,13 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     typed = typed with
                     {
                         UnwritableSpan = invalid,
-                        TypeRejection = names.FindUnavailable(type) is { } unavailable
-                            ? (TypeNameDiagnostic.Reason(unavailable), unavailable.TypeName())
-                            : null,
+                        // Only the call of a step has type arguments that could supply a missing part.
+                        TypeRejection =
+                            names.FindUnavailable(type) is { } unavailable
+                                ? (TypeNameDiagnostic.Reason(unavailable), unavailable.TypeName())
+                            : ValueExpressionInspector.HasUnboundPart(type)
+                            && !type.HasAttribute(_symbols.StepContractAttribute)
+                                ? ("unnameable computed value", type.TypeName()) : null,
                         TypeArgumentsExample =
                             value is InvocationExpressionSyntax invocation
                             && type is INamedTypeSymbol named
@@ -194,10 +203,16 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 ReadAlias(item.Type);
             }
         }
-        var attachment = new PlanSemanticAttachment(calls, computedTypes, types, delegateMethodGroups);
+        var attachment = new PlanSemanticAttachment(
+            calls,
+            computedTypes,
+            types,
+            delegateMethodGroups,
+            _computed.DynamicConditions);
         return new(attachment.Attach(root), method.GetLocation().GetLineSpan().StartLinePosition)
         {
             Captures = new(types.Where(static item => item.UnwritableSpan is not null)),
+            DynamicVariables = _computed.DynamicVariables,
             ExternAliases = aliases is null ? default : new(aliases),
             Rejection = FindRejection(root, computedTypes, calls)
         };
@@ -424,6 +439,17 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 RejectedType = unavailable.TypeName()
             };
         }
+        if (identity.Arity != 0
+            && symbol is not null
+            && expression is InvocationExpressionSyntax generated
+            && FindWrittenTypeArguments(generated) is null
+            && ChangesTypeArguments(symbol, generated, FindChildType(node, computedTypes, generated.SpanStart)))
+        {
+            return RejectedTarget(node, "unresolved factory construction") with
+            {
+                TypeArgumentsExample = ShowExplicitTypeArguments(expression, symbol)
+            };
+        }
         var external =
             symbol is not null
             && !SymbolEqualityComparer.Default.Equals(symbol.ContainingAssembly, Compilation.Assembly);
@@ -520,13 +546,23 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     : null;
             if (bound is INamedTypeSymbol returned
                 && SymbolEqualityComparer.Default.Equals(returned.OriginalDefinition, symbol)
-                && returned.TypeArguments.All(argument => CanNameHere(model, argument, ownerPosition)))
+                && returned.TypeArguments.All(argument =>
+                    CanNameHere(model, argument, ownerPosition)
+                    && !GuessedLoopTypes.Contains(model, _symbols, expression, argument, cancellationToken)
+                ))
             {
                 name +=
                     $"<{string.Join(", ", returned.TypeArguments.Select(argument => GeneratedTypeNames.For(Compilation).Format(argument)))}>";
             }
             else if (generic is not null && generic.Arity == identity.Arity)
             {
+                if (node.FlowKind == Call
+                    && symbol is not null
+                    && HasUnknownValueType(symbol, methods, generic))
+                {
+                    return RejectedTarget(node, "unresolved factory construction");
+                }
+
                 name += generic.TypeArgumentList.ToString();
             }
             else if (!contradicted
@@ -716,7 +752,12 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             if (constructed is INamedTypeSymbol named
                 && SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, step?.OriginalDefinition))
             {
-                return names.FindUnavailable(named);
+                return names.FindUnavailable(named)
+                    ?? (
+                        SymbolExtensions.ContainsDynamic(named)
+                        && PatternVariableTypes.CanMistakeDynamic(model, expression, cancellationToken)
+                            ? Compilation.DynamicType
+                            : null);
             }
         }
         if (step is not null)
@@ -779,9 +820,15 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 inferred[input.Ordinal] = childType ?? PlanNodeCallTargetInfo.ResultType;
                 candidates[input.Ordinal] = null;
             }
-            else if (model.GetTypeInfo(arg.Expression, cancellationToken).Type is
-                { TypeKind: not TypeKind.Error } actual)
+            else if (model.GetTypeInfo(arg.Expression, cancellationToken).Type
+                    is { TypeKind: not TypeKind.Error } actual
+                && !GuessedLoopTypes.Contains(model, _symbols, arg.Expression, actual, cancellationToken))
             {
+                if (SymbolExtensions.ContainsDynamic(actual)
+                    && PatternVariableTypes.CanMistakeDynamic(model, arg.Expression, cancellationToken))
+                {
+                    rejectedType ??= Compilation.DynamicType;
+                }
                 CollectArgumentTypes(parameter.Type, actual, expression.SpanStart, candidates, ref rejectedType);
             }
         }
@@ -860,7 +907,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             {
                 continue;
             }
-            if (model.GetTypeInfo(argument, cancellationToken).Type is { TypeKind: not TypeKind.Error } actual)
+            if (model.GetTypeInfo(argument, cancellationToken).Type is { TypeKind: not TypeKind.Error } actual
+                && !ValueExpressionInspector.HasUnboundPart(actual))
             {
                 CollectArgumentTypes(
                     parameter.Type,
@@ -903,6 +951,147 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         return false;
     }
 
+    // The plan takes the type arguments from what C# binds before generation. An extension method can hide the member
+    // that an argument calls until then, so C# can infer other ones from the generated call.
+    private bool ChangesTypeArguments(INamedTypeSymbol step, InvocationExpressionSyntax call, ITypeSymbol? childType)
+    {
+        if (FindStepConstructor(step) is not { } constructor)
+        {
+            return false;
+        }
+
+        var arguments = call.ArgumentList.Arguments;
+        // The receiver of an extension call is the first argument of the constructor.
+        var offset =
+            constructor.Parameters.Length == arguments.Count + 1
+            && constructor.Parameters[0].Type.IsDefinition(_symbols.Step)
+                ? 1
+                : 0;
+        var inputs = FindOpenInputs(constructor, arguments, offset);
+        if (inputs.All(input => _computed!.FindChangedType(input.Argument) is null))
+        {
+            return false;
+        }
+
+        var candidates = new List<ITypeSymbol>?[step.Arity];
+        ITypeSymbol? rejectedType = null;
+        foreach (var (type, argument) in inputs)
+        {
+            if (model.GetTypeInfo(argument, cancellationToken).Type is { TypeKind: not TypeKind.Error } authored)
+            {
+                CollectArgumentTypes(type, authored, call.SpanStart, candidates, ref rejectedType);
+            }
+        }
+
+        // 'IStep<T>' is invariant, so C# takes this type argument from the child step alone.
+        if (childType is not null && FindChildParameter(constructor) is { } childParameter)
+        {
+            // An extension call with one type parameter is planned with the type of its receiver. Any other call is
+            // planned with the types of the plain arguments.
+            if ((offset == 0 || step.Arity != 1)
+                && candidates[childParameter.Ordinal] is { } others
+                && !SymbolEqualityComparer.Default.Equals(
+                    LocalExtensionInference.FindCommonType(Compilation, others),
+                    childType))
+            {
+                return true;
+            }
+
+            var closed = step.OriginalDefinition.Construct([
+                .. step.TypeParameters.Select(parameter =>
+                    SymbolEqualityComparer.Default.Equals(parameter, childParameter) ? childType : parameter
+                )
+            ]);
+            inputs = FindOpenInputs(FindStepConstructor(closed)!, arguments, offset);
+            if (inputs.Count == 0)
+            {
+                return false;
+            }
+        }
+
+        var typeParameters = step
+            .TypeParameters.Where(parameter =>
+                inputs.Any(input =>
+                    SymbolExtensions.HasTypePart(
+                        input.Type,
+                        part => SymbolEqualityComparer.Default.Equals(part, parameter))
+                )
+            )
+            .ToArray();
+        // C# has already bound the factory of a referenced step.
+        var bound =
+            model.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol { ReturnType: INamedTypeSymbol result }
+            && SymbolEqualityComparer.Default.Equals(result.OriginalDefinition, step)
+                ? result
+                : null;
+        if (_computed!.InferTypeArguments(typeParameters, inputs) is not { } linked)
+        {
+            return true;
+        }
+
+        for (var i = 0; i < typeParameters.Length; i++)
+        {
+            var ordinal = typeParameters[i].Ordinal;
+            // Without candidates, only a lambda gives the type argument, and the plan has no guess for it.
+            var guessed =
+                bound is not null ? bound.TypeArguments[ordinal]
+                : candidates[ordinal] is { } types ? LocalExtensionInference.FindCommonType(Compilation, types)
+                : linked[i];
+            if (!SymbolEqualityComparer.Default.Equals(guessed, linked[i]))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The plain arguments whose parameter still has an open type. A child step is no plain argument.
+    private List<(ITypeSymbol Type, ExpressionSyntax Argument)> FindOpenInputs(
+        IMethodSymbol constructor,
+        SeparatedSyntaxList<ArgumentSyntax> arguments,
+        int offset)
+    {
+        var inputs = new List<(ITypeSymbol Type, ExpressionSyntax Argument)>();
+        for (var i = 0; i < arguments.Count; i++)
+        {
+            if (FindParameter(constructor, arguments[i], i + offset) is { } parameter
+                && !parameter.Type.IsDefinition(_symbols.Step)
+                && SymbolExtensions.HasOpenType(parameter.Type))
+            {
+                inputs.Add((parameter.Type, arguments[i].Expression));
+            }
+        }
+        return inputs;
+    }
+
+    private ITypeParameterSymbol? FindChildParameter(IMethodSymbol constructor)
+        => constructor
+            .Parameters.Select(static parameter => parameter.Type)
+            .OfType<INamedTypeSymbol>()
+            .FirstOrDefault(type => type.IsDefinition(_symbols.Step))
+            ?.TypeArguments[0] as ITypeParameterSymbol;
+
+    private ITypeSymbol? FindChildType(
+        PlanOperationInfo node,
+        EquatableArray<ComputedPlanTypeInfo> computedTypes,
+        int position)
+    {
+        if (node.FlowKind != Wrapper || node.FlowChildren.Count != 1)
+        {
+            return null;
+        }
+
+        var child = node.FlowChildren[0];
+        var type = computedTypes.LastOrDefault(computed => computed.Address == child.Address).Type ?? child.ValueType;
+        return type is not null && _computed!.ReadLinkedType(type, position) is { TypeKind: not TypeKind.Error } linked
+            ? linked
+            : null;
+    }
+
+    private static GenericNameSyntax? FindWrittenTypeArguments(InvocationExpressionSyntax call)
+        => (call.Expression is MemberAccessExpressionSyntax member ? member.Name : call.Expression)
+        as GenericNameSyntax;
+
     // A generated factory does not exist yet. Its call returns a step, never a type parameter.
     private bool IsStepCall(ExpressionSyntax expression)
         => SymbolExtensions.Unwrap(expression) is InvocationExpressionSyntax call
@@ -940,7 +1129,14 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     ? linked
                     : null,
             cancellationToken);
-        return type is { TypeKind: not TypeKind.Error } ? type : null;
+        if (type is { TypeKind: not TypeKind.Error })
+        {
+            return type;
+        }
+
+        // The linked inputs leave out the pattern variables and the resources. The planned types have them. A lambda or
+        // a method group takes the type of its target, so its own type says nothing here.
+        return _computed!.FindPlannedType(expression) is { TypeKind: not TypeKind.Delegate } planned ? planned : null;
     }
 
     private static IMethodSymbol? FindStepConstructor(INamedTypeSymbol step)
@@ -963,6 +1159,18 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             || result.IsDefinition(_symbols.Result)
             || ExecutionMethod.TaskKind(result) != ExecutionMethodKind.Sync)
         && SymbolEqualityComparer.Default.Equals(result.TypeArguments[0], parameter);
+
+    // Another generator supplies the written type argument, so the plan cannot name the type of the step's value.
+    private bool HasUnknownValueType(INamedTypeSymbol step, IMethodSymbol[] methods, GenericNameSyntax written)
+        => step.TypeParameters.Any(parameter =>
+            methods.Any(method =>
+                IsResultParameter(method, parameter)
+                || SymbolEqualityComparer.Default.Equals(method.ReturnType, parameter)
+            )
+            && model.GetTypeInfo(written.TypeArgumentList.Arguments[parameter.Ordinal], cancellationToken).Type
+                is null
+                    or { TypeKind: TypeKind.Error }
+        );
 
     private ITypeParameterSymbol? FindTypeParameter(string name, int position)
         => model.LookupSymbols(position, name: name).OfType<ITypeParameterSymbol>().FirstOrDefault();
@@ -1043,6 +1251,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 .Any(symbol => SymbolEqualityComparer.Default.Equals(symbol, parameter)),
             // Syntax such as Leaf.Error may refer to a symbol Foam will generate.
             INamedTypeSymbol named => !named.IsAnonymousType
+                && !ValueExpressionInspector.IsUninferred(named)
                 && (named.ContainingType is null || CanNameHere(model, named.ContainingType, position))
                 && named.TypeArguments.All(argument => CanNameHere(model, argument, position)),
             IArrayTypeSymbol array => CanNameHere(model, array.ElementType, position),

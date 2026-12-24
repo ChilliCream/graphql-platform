@@ -27,6 +27,16 @@ internal sealed partial class PlanInspector
         var item = explicitItem is not null
             ? Model.GetTypeInfo(explicitItem, CancellationToken).Type
             : ForEachTypes.ElementType(Model.Compilation, Model.GetTypeInfo(source, CancellationToken).Type);
+        // Without a type, the linked plan reads the item again or reports the source.
+        if (explicitItem is null
+            && item is not null
+            && (
+                ValueExpressionInspector.IsUnbound(item)
+                || !PlanNodeSemanticInspector.CanNameHere(Model, item, source.SpanStart)))
+        {
+            item = null;
+        }
+
         var output = FindTypeArgument(call.Expression, 1);
         var arity = FindFactoryArity(call.Expression);
         var binding = body.Input.Identifier.ValueText;

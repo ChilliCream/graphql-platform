@@ -12,8 +12,11 @@ internal sealed class PlanSemanticAttachment(
     IReadOnlyList<PlanNodeCallTargetInfo> calls,
     EquatableArray<ComputedPlanTypeInfo> computedTypes,
     IReadOnlyList<PlanNodeTypedExpressionInfo> expressions,
-    IReadOnlyCollection<TextSpan>? delegateMethodGroups)
+    IReadOnlyCollection<TextSpan>? delegateMethodGroups,
+    IReadOnlyCollection<TextSpan>? dynamicConditions)
 {
+    public const string ConditionSuffix = ".condition";
+
     private readonly Dictionary<string, PlanNodeCallTargetInfo> _calls = ReadCalls(calls);
     private readonly Dictionary<string, ComputedPlanTypeInfo> _computed = ReadComputed(computedTypes);
     private readonly Dictionary<TextSpan, PlanNodeTypedExpressionInfo> _expressions = ReadExpressions(expressions);
@@ -40,8 +43,15 @@ internal sealed class PlanSemanticAttachment(
             {
                 SwitchOperands = match with { Subject = Attach(match.Subject) }
             },
-            ChoiceOperationInfo { ConditionalOperands: { PatternSubject: { } subject } conditional } choice =>
-                choice with { ConditionalOperands = conditional with { PatternSubject = Attach(subject) } },
+            ChoiceOperationInfo { ConditionalOperands: { } conditional } choice => choice with
+            {
+                ConditionalOperands = conditional with
+                {
+                    IsDynamic = dynamicConditions?.Contains(conditional.Condition.Span) == true,
+                    PatternSubject = conditional.PatternSubject is { } subject ? Attach(subject) : null,
+                    UsesTrueOperator = _computed.ContainsKey(node.Address + ConditionSuffix)
+                }
+            },
             ForEachOperationInfo loop => loop with
             {
                 ComputedItemType = _computed.TryGetValue(node.Address + ForEachTypes.ItemSuffix, out var item)

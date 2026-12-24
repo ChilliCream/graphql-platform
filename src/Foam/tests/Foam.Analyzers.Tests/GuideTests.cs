@@ -208,6 +208,7 @@ public partial class GuideTests
     [InlineData("FOAM201", "bool Validate, string Email)")]
     [InlineData("FOAM201", "public sealed partial record Validate(string Name, string City)")]
     [InlineData("FOAM204", "public sealed partial record Validate(string Order)")]
+    [InlineData("FOAM206", "public static double Total(this Box box)")]
     public async Task HiddenOperationPage_Should_MatchTheDiagnostic_When_TheCallIsBare(string id, string marker)
     {
         // arrange

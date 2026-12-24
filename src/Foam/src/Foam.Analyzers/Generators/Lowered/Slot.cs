@@ -12,6 +12,9 @@ internal sealed record Slot(string Name, string Type, string Field)
 
     public string CaptureType => FactoryReturnType ?? Type;
 
+    // The generated slot holds a dynamic value. The semantic read knows it for the variables that are declared.
+    public bool IsDynamic { get; init; }
+
     // Where the method declares the variable of this slot. A generated slot has none.
     public int Declaration { get; init; } = -1;
 

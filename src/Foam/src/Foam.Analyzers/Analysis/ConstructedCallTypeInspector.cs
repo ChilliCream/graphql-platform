@@ -69,10 +69,12 @@ internal static class ConstructedCallTypeInspector
             return null;
         }
 
-        var flow = FlowTypeInspector.Read(compilation, result);
+        // A dynamic value passes to the same types as an object.
+        var isDynamic = result.TypeKind == TypeKind.Dynamic;
+        var flow = FlowTypeInspector.Read(compilation, isDynamic ? compilation.ObjectType : result);
         // The constructed result's display name is also the emitted plan type.
-        return flow is not null && result.NullableAnnotation == NullableAnnotation.Annotated
-            ? flow with { DisplayName = GeneratedTypeNames.For(compilation).Format(result) }
+        return flow is not null && (isDynamic || result.NullableAnnotation == NullableAnnotation.Annotated)
+            ? flow with { DisplayName = GeneratedTypeNames.For(compilation).Format(result), IsDynamic = isDynamic }
             : flow;
     }
 

@@ -130,6 +130,8 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
 
     public bool HasSuppressedSelect => Syntax?.HasSuppressedSelect == true;
 
+    public bool NamesPart => Syntax?.NamesPart == true;
+
     public string? Rejection => Syntax?.Form == PlanForm.DynamicallyBuiltStep ? "dynamically built step" : null;
 
     public bool IsMethodGroup => this is CallOperationInfo { IsFactoryMethodGroup: true };

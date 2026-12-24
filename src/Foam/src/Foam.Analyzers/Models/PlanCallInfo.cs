@@ -20,6 +20,4 @@ internal sealed record PlanCallInfo(StepIdentityInfo Step, string? ExternAlias, 
     /// Whether the step can return an error, also one that its contract does not name.
     /// </summary>
     public bool CanFail { get; init; }
-
-    public bool HasUnsubstitutedChildResult { get; init; }
 }

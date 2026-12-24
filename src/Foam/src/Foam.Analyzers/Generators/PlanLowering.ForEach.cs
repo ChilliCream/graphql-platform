@@ -8,11 +8,9 @@ internal sealed partial class PlanLowering
 {
     private LoweredNode? WriteForEach(PlanOperationInfo node, string type, IReadOnlyList<Slot> scope, OperandInfo items)
     {
-        var itemType = node.OperationType;
-        if (itemType is null && node is ForEachOperationInfo { ComputedItemType: { } inferred })
-        {
-            itemType = inferred.Type;
-        }
+        var itemType = node is ForEachOperationInfo { ComputedItemType: { } inferred }
+            ? inferred.Type
+            : node.OperationType;
 
         var output = ValueType(node) ?? type;
         var unit = output == Unit;

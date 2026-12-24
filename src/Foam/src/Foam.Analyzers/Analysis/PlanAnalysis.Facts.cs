@@ -47,7 +47,7 @@ internal sealed partial class PlanAnalysis
                 authored is not null && operation is CallOperationInfo call
                     ? ReadImportedArgumentTypes(call, authored.Start)
                     : default,
-            Call = target is not null ? ReadCall(target, node, result, authored is not null) : null
+            Call = target is not null ? ReadCall(target, node, authored is not null) : null
         };
         return result;
     }
@@ -55,7 +55,7 @@ internal sealed partial class PlanAnalysis
     // Analysis keeps the authored kind of a call that has a child argument; the normalizer makes it a wrapper.
     private static bool HasChildArgument(PlanOperationInfo node) => node is { FlowKind: Call, FlowChildren.Count: 1 };
 
-    private static PlanCallInfo ReadCall(StepContract target, PlanOperationInfo node, FlowResult result, bool authored)
+    private static PlanCallInfo ReadCall(StepContract target, PlanOperationInfo node, bool authored)
         => new(target.Identity, target.ExternAlias, GetCallDependencies(target, node.FlowChildren))
         {
             IsReferenced = target.IsReferenced,
@@ -65,12 +65,6 @@ internal sealed partial class PlanAnalysis
             OmitTypeArgumentsExample = target.OmitTypeArgumentsExample,
             IsInvalid = target.IsPlanUnavailable,
             IsSynchronous = authored && target.IsSynchronous,
-            HasUnsubstitutedChildResult =
-                authored
-                && HasChildArgument(node)
-                && target.UsesChildResultParameter(node.ChildInputIndex)
-                && result.Value.StaticType is { } value
-                && value.Name == target.ResultType!.Name,
             CanFail = CanFail(target)
         };
 

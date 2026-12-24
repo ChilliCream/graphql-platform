@@ -377,8 +377,21 @@ internal sealed partial class PlanLowering(
 
     internal static string Read(Slot slot) => $"scope.Get({slot.Field}){slot.Item}";
 
+    // A dynamic argument would bind the call of the helper at run time and make its result dynamic too.
+    private string ReadArgument(Slot slot) => IsDynamic(slot) ? $"(object){Read(slot)}" : Read(slot);
+
+    private bool IsDynamic(Slot slot) => slot.IsDynamic || FindDynamicVariable(slot.Declaration).IsDynamic;
+
+    private string DeclareCopy(Slot slot)
+        => $"{FindDynamicVariable(slot.Declaration).ParameterType ?? (IsDynamic(slot) ? "dynamic" : slot.Type)} {slot.Name}";
+
+    private DynamicVariableInfo FindDynamicVariable(int declaration)
+        => semantics.DynamicVariables.FirstOrDefault(variable => variable.Declaration == declaration);
+
     private ScopedCompute ComputeHelper(string helper, Slot[] reads, string suffix = "")
-        => Compute($"{ScopedCompute.Receiver}{helper}({string.Join(", ", reads.Select(Read))}){suffix}", reads) with
+        => Compute(
+            $"{ScopedCompute.Receiver}{helper}({string.Join(", ", reads.Select(ReadArgument))}){suffix}",
+            reads) with
         {
             UsesReceiver = true
         };
@@ -395,7 +408,7 @@ internal sealed partial class PlanLowering(
     {
         RejectHiddenVariable(operand, reads);
         var helper = UniqueName("Execute_" + name.Operation + "_" + ShortName(name.Name));
-        var parameters = string.Join(", ", reads.Select(static slot => $"{slot.Type} {slot.Name}"));
+        var parameters = string.Join(", ", reads.Select(DeclareCopy));
         var span = _text.Lines.GetLinePositionSpan(operand.Span);
         var declaration = $"private {name.Type} {helper}({parameters})";
         var directive = DirectiveSpan(span, inclusiveEnd: true);
@@ -573,6 +586,11 @@ internal sealed partial class PlanLowering(
 
     private void RejectComputedValue(PlanOperationInfo node)
     {
+        // A wrapper has no type because of the value it wraps.
+        while (node is { FlowKind: Wrapper, FlowChildren.Count: 1, ComputedType: null })
+        {
+            node = node.FlowChildren[0];
+        }
         while (node.ComputedType is { Rejection: { } reason } && node.Site is { } site)
         {
             if (node is { FlowKind: Fallback, Form: PlanForm.OrElse or PlanForm.OrElseStep or PlanForm.WholeMapError })

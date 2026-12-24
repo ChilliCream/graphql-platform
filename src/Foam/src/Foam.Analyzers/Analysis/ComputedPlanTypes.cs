@@ -77,6 +77,44 @@ internal partial class ComputedPlanTypes(
         return (known, false);
     }
 
+    private (string? Type, bool IsRebound) ReadScope(PlanOperationInfo node, TypeSite context)
+    {
+        var (scope, _, _, writeScope, _) = context;
+        string? body = null;
+        for (var i = 0; i < node.FlowChildren.Count; i++)
+        {
+            var type = Visit(node.FlowChildren[i], scope, writeScope: writeScope).Type;
+            body = i == 0 ? type : body;
+        }
+        return (node.FlowChildren.Count == 0 ? null : ReadCorrection(node, 0)) ?? PassOn(node, body);
+    }
+
+    private (string? Type, bool IsRebound) ReadChoice(PlanOperationInfo node, TypeSite context)
+    {
+        var (scope, _, _, writeScope, _) = context;
+        CheckCondition(node);
+        ReadCondition(node, scope);
+        string? result = null;
+        foreach (var branch in node.FlowChildren)
+        {
+            var type = Visit(branch, scope, writeScope: writeScope).Type;
+            result ??= type;
+        }
+
+        for (var i = 0; i < node.FlowChildren.Count; i++)
+        {
+            if (ReadCorrection(node, i) is { } corrected)
+            {
+                return corrected;
+            }
+        }
+        return PassOn(node, result);
+    }
+
+    // An operation whose value is the one of a child has no type of its own while the child's was not known.
+    private (string? Type, bool IsRebound) PassOn(PlanOperationInfo node, string? child)
+        => node.ValueType is null && child is not null ? SaveResult(node, child) : (node.ValueType, false);
+
     private (string? Type, bool IsRebound) ReadContinuation(PlanOperationInfo node, TypeSite context)
     {
         var (scope, needsType, recoverySource, writeScope, _) = context;
@@ -110,7 +148,7 @@ internal partial class ComputedPlanTypes(
                     projection.ValueType,
                     recoverySource: recoverySource,
                     writeScope: innerWrites),
-                false);
+                IsCorrected(node));
         }
 
         if (this is WithLinkedInputs continuation
@@ -140,49 +178,55 @@ internal partial class ComputedPlanTypes(
         var (scope, _, _, writeScope, _) = context;
         var known = node.ValueType;
         var types = new string?[node.FlowChildren.Count];
+        var rebound = false;
         for (var i = 0; i < types.Length; i++)
         {
-            types[i] = Visit(node.FlowChildren[i], scope, writeScope: writeScope).Type;
+            var branch = Visit(node.FlowChildren[i], scope, writeScope: writeScope);
+            types[i] = branch.Type;
+            rebound |= branch.IsRebound;
         }
-        return known is null && TupleItems.Format(types) is { } inferred ? SaveResult(node, inferred) : (known, false);
+        return (known is null || rebound) && TupleItems.Format(types) is { } inferred
+            ? SaveResult(node, inferred)
+            : (known, false);
     }
 
     private (string? Type, bool IsRebound) ReadUsing(PlanOperationInfo node, TypeSite context)
     {
         var (scope, _, _, writeScope, _) = context;
-        var known = node.ValueType;
         var resource = Visit(node.FlowChildren[0], scope, writeScope: writeScope).Type;
+        string? body = null;
         for (var i = 1; i < node.FlowChildren.Count; i++)
         {
-            if (resource is not null)
+            if (ReadAuthoredType(resource, node.LocalDeclarations[i - 1]) is { } authored)
             {
-                _variableTypes[node.LocalDeclarations[i - 1]] = resource;
+                _variableTypes[node.LocalDeclarations[i - 1]] = authored;
             }
-            Visit(
+            var type = Visit(
                 node.FlowChildren[i],
                 scope,
                 writeScope: BindSlot(
                     writeScope ?? scope,
                     node.LocalNames[i - 1],
                     resource,
-                    node.LocalDeclarations[i - 1]));
+                    node.LocalDeclarations[i - 1])).Type;
+            body = i == 1 ? type : body;
         }
-        return (known, false);
+        return ReadCorrection(node, 1) ?? PassOn(node, body);
     }
 
     private (string? Type, bool IsRebound) ReadPattern(PlanOperationInfo node, TypeSite context)
     {
         var (scope, _, _, writeScope, _) = context;
-        var known = node.ValueType;
+        string? branch = null;
         foreach (var child in node.FlowChildren)
         {
-            Visit(child, scope, writeScope: writeScope);
+            branch = Visit(child, scope, writeScope: writeScope).Type;
             if (child.FlowKind == Let)
             {
                 writeScope = BindSlot(writeScope ?? scope, child, ReadPatternType(child, scope));
             }
         }
-        return (known, false);
+        return ReadCorrection(node, node.FlowChildren.Count - 1) ?? PassOn(node, branch);
     }
 
     private (string? Type, bool IsRebound) ReadRecovery(PlanOperationInfo node, TypeSite context)
@@ -308,6 +352,8 @@ internal partial class ComputedPlanTypes(
         if (node.FlowKind == Choice)
         {
             CheckCopiedExpressions(node, writeScope);
+            CheckCondition(node);
+            ReadCondition(node, writeScope);
             foreach (var child in node.FlowChildren)
             {
                 VisitRecoveryArm(child, expected, scope, writeScope);
@@ -400,17 +446,43 @@ internal partial class ComputedPlanTypes(
                 cancellationToken);
             if (inferred is null)
             {
-                var operation = node.FlowKind == ParallelForEach ? "ParallelForEach" : "ForEach";
-                (_types ??= []).Add(
-                    new(node.Address, null, ForEachTypes.MissingItem)
-                    {
-                        RejectionSite = (Relative(source.Span), operation)
-                    });
+                RejectItem(node, source, scope);
                 return (known, false);
             }
 
             item = _names.Format(inferred);
             (_types ??= []).Add(new(node.Address + ForEachTypes.ItemSuffix, item, null));
+        }
+        else if (InfersItem(call)
+            && FindChangedType(source, ForEachTypes.Enumerable(item), preserveNullability: true, out _)
+                is { } sourceType)
+        {
+            var changed = ReadLinkedType(sourceType, source.SpanStart)!;
+            var linked = ForEachTypes.ElementType(model.Compilation, changed);
+            if (linked is null
+                || _names.FindUnavailable(linked) is not null
+                || !IsWritableSlotType(linked))
+            {
+                AddTypeRejection(
+                    node,
+                    source,
+                    GuessedTypeRejection,
+                    changed.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat));
+                return (known, false);
+            }
+
+            if (_names.Format(linked) != item)
+            {
+                item = _names.Format(linked);
+                (_types ??= []).Add(new(node.Address + ForEachTypes.ItemSuffix, item, null));
+            }
+        }
+
+        if (this is WithLinkedInputs capture
+            && SymbolExtensions.Unwrap(SymbolExtensions.ArgumentFor(call.ArgumentList.Arguments, 1, "body"))
+                is LambdaExpressionSyntax lambda)
+        {
+            CaptureInputs(capture, lambda.Body, item, items: null);
         }
 
         var inner = BindSlot(scope, node, item);
@@ -443,6 +515,15 @@ internal partial class ComputedPlanTypes(
                 ? ForEachTypes.Unit
                 : ForEachTypes.Result(bodyType, node.Form == PlanForm.ForEachArray);
         return type is not null && type != known ? SaveResult(node, type) : (known, false);
+
+        static bool InfersItem(InvocationExpressionSyntax call)
+            => FindGenericName(call.Expression) is null
+            && SymbolExtensions
+                .ArgumentFor(call.ArgumentList.Arguments, 1, "body")
+                .DescendantNodesAndSelf()
+                .OfType<ParameterSyntax>()
+                .FirstOrDefault()
+                is { Type: null };
     }
 
     private (string? Type, bool IsRebound) ReadOk(
@@ -459,8 +540,20 @@ internal partial class ComputedPlanTypes(
         }
 
         var site = arguments[0].Expression;
+        if (FindGenericName(invocation.Expression) is null
+            && FindChangedType(site, known, preserveNullability: true, out _) is { } changed)
+        {
+            return SaveCorrection(node, changed);
+        }
+
         var result = model.GetTypeInfo(invocation, cancellationToken).Type as INamedTypeSymbol;
-        if (result is { TypeArguments.Length: 1 })
+        if (result is { TypeArguments.Length: 1 }
+            && !GuessedLoopTypes.Contains(
+                model,
+                KnownTypeSymbols.GetOrCreate(model.Compilation),
+                site,
+                result.TypeArguments[0],
+                cancellationToken))
         {
             var value = result.TypeArguments[0].WithNullableAnnotation(result.TypeArgumentNullableAnnotations[0]);
             if (_names.FindUnavailable(value) is { } unavailable)
@@ -603,18 +696,21 @@ internal partial class ComputedPlanTypes(
         IReadOnlyList<Slot>? writeScope)
     {
         var (known, rebound) = Visit(child, scope, writeScope: writeScope, isWrapperChild: true);
-        if (wrapper.Call?.HasUnsubstitutedChildResult == true
-            && known is not null
-            && known != wrapper.ValueType)
+        if (known is not null && wrapper.ValueType is null)
         {
             // Some child types, such as a Map over a generated factory, become known only here.
-            return SaveResult(wrapper, known);
+            // A written type argument can only differ from the child's type in nullability.
+            var written = ReturnsChildType(wrapper, out var position)
+                ? ReadWrittenTypeArgument(wrapper, position)
+                : null;
+            return SaveResult(wrapper, written ?? known);
         }
         if (known is not null
             && known != wrapper.ValueType
             && (
-                known.EndsWith("?", StringComparison.Ordinal)
-                    && (rebound || child is { FlowKind: Bind, Form: PlanForm.Map })
+                rebound
+                || child.FlowKind != Ok && wrapper.Call?.HasUnresolvedFactoryType == true
+                || known.EndsWith("?", StringComparison.Ordinal) && child is { FlowKind: Bind, Form: PlanForm.Map }
                 || child is { FlowKind: Call, Call.Step.Arity: > 0 } && ReadWrapperTypeArguments(child) is not null)
             && ReturnsChildType(wrapper, out _)
             && ReadWrapperTypeArguments(wrapper) is null)
@@ -731,6 +827,22 @@ internal partial class ComputedPlanTypes(
             _ => null
         };
 
+    private string? ReadWrittenTypeArgument(PlanOperationInfo wrapper, int ordinal)
+    {
+        if (ordinal < 0
+            || ReadWrapperTypeArguments(wrapper)?.TypeArgumentList.Arguments[ordinal] is not { } argument
+            || model.GetTypeInfo(argument, cancellationToken).Type is not { TypeKind: not TypeKind.Error } type)
+        {
+            return null;
+        }
+
+        if (argument is NullableTypeSyntax)
+        {
+            type = type.WithNullableAnnotation(NullableAnnotation.Annotated);
+        }
+        return ComposedReceiverType.ReadTypeName(model, argument.SpanStart, type)?.ToString();
+    }
+
     private bool ReturnsChildType(PlanOperationInfo wrapper, out int ordinal)
     {
         ordinal = -1;
@@ -779,6 +891,10 @@ internal partial class ComputedPlanTypes(
     private (string? Type, bool IsRebound) SaveResult(PlanOperationInfo node, string? type)
     {
         (_types ??= []).Add(new(node.Address, type, null));
+        if (type != node.ValueType && node.FlowChildren.Any(IsCorrected))
+        {
+            _corrected!.Add(node.Address);
+        }
         return (type, true);
     }
 
@@ -863,8 +979,7 @@ internal partial class ComputedPlanTypes(
 
     private bool RejectBrokenSelect(PlanOperationInfo node)
     {
-        if (node.ValueType is not null
-            && node.Site is { } querySite
+        if (node.Site is { } querySite
             && FindSite(querySite)
                 is QueryExpressionSyntax
                 {
@@ -880,9 +995,9 @@ internal partial class ComputedPlanTypes(
                     : select.Expression;
             var rejection = model.GetTypeInfo(projection, cancellationToken).Type switch
             {
+                { } type when ValueExpressionInspector.IsUnbound(type) => null,
                 { } type when ContainsAnonymousType(type) => TypeNameDiagnostic.Anonymous,
-                { TypeKind: not TypeKind.Error } type when ContainsErrorType(type, projection.SpanStart) =>
-                    "unnameable computed value",
+                { } type when ContainsErrorType(type, projection.SpanStart) => "unnameable computed value",
                 _ => null
             };
             if (rejection is not null)
@@ -973,6 +1088,18 @@ internal partial class ComputedPlanTypes(
         var queryWarnings =
             !preserveNullability
             && (model.GetNullableContext(expression.SpanStart) & NullableContext.WarningsEnabled) != 0;
+        if (target is null
+            && expression is ExpressionSyntax guessed
+            && FindChangedType(guessed, known, preserveNullability, out var mayBeNull) is { } changed)
+        {
+            SaveCorrection(node, changed);
+            if (queryWarnings && mayBeNull)
+            {
+                _types![_types.Count - 1] = _types[_types.Count - 1] with { ForgivesNull = true };
+            }
+            return changed;
+        }
+
         var queryType = queryWarnings ? ReadQueryType(expression, authored, known) : null;
         var forgivesNull = queryType is not null && CanContainNullability(queryType);
         if (queryType is not null && CanBeNull(queryType))
@@ -1027,7 +1154,7 @@ internal partial class ComputedPlanTypes(
             }
         }
 
-        var invalidKnown = known is not null && hasErrors;
+        var invalidKnown = hasErrors && (known is not null || !ValueExpressionInspector.IsUnbound(authored));
         if (known is not null && !invalidKnown)
         {
             if (needsType
@@ -1092,6 +1219,22 @@ internal partial class ComputedPlanTypes(
         {
             AddTypeRejection(node, expression, TypeNameDiagnostic.Reason(unavailable), unavailable.TypeName());
         }
+    }
+
+    private void RejectItem(PlanOperationInfo loop, ExpressionSyntax source, IReadOnlyList<Slot> scope)
+    {
+        var type =
+            ForEachSourceBinding.Bind(model, source, name => FindVariableType(name, scope), cancellationToken)
+            ?? model.GetTypeInfo(source, cancellationToken).Type;
+        if (ForEachTypes.ElementType(model.Compilation, type) is { } item
+            && _names.FindUnavailable(item) is { } unavailable)
+        {
+            AddTypeRejection(loop, source, TypeNameDiagnostic.Reason(unavailable), unavailable.TypeName());
+            return;
+        }
+
+        var operation = loop.FlowKind == ParallelForEach ? "ParallelForEach" : "ForEach";
+        AddTypeRejection(loop, source, ForEachTypes.MissingItem, operation);
     }
 
     private void AddTypeRejection(PlanOperationInfo node, SyntaxNode expression, string reason, string detail)
@@ -1273,12 +1416,14 @@ internal partial class ComputedPlanTypes(
     private ITypeSymbol? ReadQueryType(SyntaxNode expression, ITypeSymbol? authored, string? known)
     {
         // Query range variables don't expose the projection's top-level nullability.
-        // The linked type remains usable even when the authored callback was unbound.
+        // The linked type remains usable even when the authored callback was unbound. An authored type
+        // that is only partly bound still tells whether the value can contain null.
         return authored is not null && !ContainsErrorType(authored, expression.SpanStart) ? authored
-            : known is null ? null : ReadLinkedType(known, expression.SpanStart);
+            : known is not null ? ReadLinkedType(known, expression.SpanStart)
+            : ValueExpressionInspector.IsUnbound(authored) ? null : authored;
     }
 
-    private ITypeSymbol? ReadLinkedType(string type, int position)
+    public ITypeSymbol? ReadLinkedType(string type, int position)
         => model
             .GetSpeculativeTypeInfo(
                 position,
@@ -1492,17 +1637,29 @@ internal partial class ComputedPlanTypes(
             return null;
         }
 
-        var type = binding.ValueType;
-        // The planned type of a value from a generated factory does not say that a var pattern can match null.
-        var mayBeNull =
-            variable.Parent is VarPatternSyntax
-            && model.GetDeclaredSymbol(variable, cancellationToken) is ILocalSymbol { Type.TypeKind: TypeKind.Error };
-        var inferred = type is null || mayBeNull ? InferPatternType(variable, scope) : null;
-        if (type is null && inferred is not null)
+        // A guessed type can be dynamic too, so the correction comes first.
+        if (FindChangedPatternType(variable, binding.ValueType) is { } changed)
         {
-            SaveResult(binding, inferred);
+            SaveCorrection(binding, changed);
+            _variableTypes[binding.LocalDeclarations[0]] = changed;
+            return changed;
         }
-        if (type is null || inferred == type + "?")
+
+        var declared = (model.GetDeclaredSymbol(variable, cancellationToken) as ILocalSymbol)?.Type;
+        var dynamicType = declared is null ? null : ReadDynamicPatternType(variable, declared);
+        var type = dynamicType is null ? binding.ValueType : null;
+        // The planned type of a value from a generated factory does not say that a var pattern can match null.
+        var mayBeNull = variable.Parent is VarPatternSyntax && declared is { TypeKind: TypeKind.Error };
+        var inferred = dynamicType ?? (type is null || mayBeNull ? InferPatternType(variable, scope) : null);
+        if (type is null)
+        {
+            type = inferred ?? InferDeclaredType(variable);
+            if ((type ?? (binding.NamesPart ? ReadWrittenType(variable) : null)) is { } supplied)
+            {
+                SaveResult(binding, supplied);
+            }
+        }
+        else if (inferred == type + "?")
         {
             type = inferred;
         }
@@ -1516,9 +1673,7 @@ internal partial class ComputedPlanTypes(
     private string? InferPatternType(SingleVariableDesignationSyntax variable, IReadOnlyList<Slot> scope)
     {
         var name = variable.Identifier.Text;
-        return variable
-            .Ancestors()
-            .FirstOrDefault(static node => node is IsPatternExpressionSyntax or SwitchExpressionArmSyntax) switch
+        return variable.Ancestors().FirstOrDefault(DeclaresPattern) switch
         {
             IsPatternExpressionSyntax pattern => Infer(
                 pattern,
@@ -1537,6 +1692,9 @@ internal partial class ComputedPlanTypes(
             _ => null
         };
     }
+
+    private static bool DeclaresPattern(SyntaxNode node)
+        => node is IsPatternExpressionSyntax or SwitchExpressionArmSyntax;
 
     // The planned type of a variable. Another variable or a member can have its name.
     private string? FindVariableType(IdentifierNameSyntax identifier, IReadOnlyList<Slot> scope)
@@ -1749,6 +1907,19 @@ internal partial class ComputedPlanTypes(
     {
         // A natural lambda type omits nullable flow information. Generic method inference
         // incorporates it, including when several returns contribute to one result type.
+        if (BindProbe("<TResult>(global::System.Func<TResult> projection)", $"() => {body}", parameters)
+            is not { TypeArguments.Length: 1 } inferred)
+        {
+            return null;
+        }
+
+        var result = inferred.TypeArguments[0].WithNullableAnnotation(inferred.TypeArgumentNullableAnnotations[0]);
+        return ComposedReceiverType.ReadTypeName(model, bodyStart, result)?.ToString();
+    }
+
+    // Binds a call of a generic local function with this signature, in a lambda with these parameters.
+    private IMethodSymbol? BindProbe(string signature, string arguments, IEnumerable<string> parameters)
+    {
         var probeName = "__foamProbe";
         var authored = method.ToString();
         while (authored.IndexOf(probeName, StringComparison.Ordinal) >= 0)
@@ -1760,8 +1931,8 @@ internal partial class ComputedPlanTypes(
             SyntaxFactory.ParseStatement(
                 $$"""
                 {
-                    static TResult {{probeName}}<TResult>(global::System.Func<TResult> projection) => default!;
-                    _ = new[] { ({{string.Join(", ", parameters)}}) => {{probeName}}(() => {{body}}) };
+                    static void {{probeName}}{{signature}} { }
+                    _ = new[] { ({{string.Join(", ", parameters)}}) => {{probeName}}({{arguments}}) };
                 }
                 """);
         var replacement = method.WithExpressionBody(null).WithSemicolonToken(default).WithBody(block);
@@ -1772,14 +1943,7 @@ internal partial class ComputedPlanTypes(
         }
 
         var invocation = replacement.Body!.Statements[1].DescendantNodes().OfType<InvocationExpressionSyntax>().First();
-        if (rebound.GetSymbolInfo(invocation, cancellationToken).Symbol
-            is not IMethodSymbol { TypeArguments.Length: 1 } inferred)
-        {
-            return null;
-        }
-
-        var result = inferred.TypeArguments[0].WithNullableAnnotation(inferred.TypeArgumentNullableAnnotations[0]);
-        return ComposedReceiverType.ReadTypeName(model, bodyStart, result)?.ToString();
+        return rebound.GetSymbolInfo(invocation, cancellationToken).Symbol as IMethodSymbol;
     }
 
     private bool HasNullableAnnotations(int position)
@@ -1795,7 +1959,7 @@ internal partial class ComputedPlanTypes(
             ? method.FindNode(new TextSpan(method.SpanStart + site.Start, site.Length), getInnermostNodeForTie: true)
             : null;
 
-    private static IReadOnlyList<Slot> BindContinuation(
+    private IReadOnlyList<Slot> BindContinuation(
         IReadOnlyList<Slot> scope,
         PlanOperationInfo node,
         string? input,
@@ -1837,7 +2001,7 @@ internal partial class ComputedPlanTypes(
         }
     }
 
-    private static IReadOnlyList<Slot> BindSlot(IReadOnlyList<Slot> scope, PlanOperationInfo node, string? type)
+    private IReadOnlyList<Slot> BindSlot(IReadOnlyList<Slot> scope, PlanOperationInfo node, string? type)
     {
         if (node.LocalNames.Count != 1)
         {
@@ -1847,14 +2011,20 @@ internal partial class ComputedPlanTypes(
         return BindSlot(scope, node.LocalNames[0], type, node.LocalDeclarations[0]);
     }
 
-    private static IReadOnlyList<Slot> BindSlot(
+    private IReadOnlyList<Slot> BindSlot(
         IReadOnlyList<Slot> scope,
         string name,
         string? type,
         int declaration,
         bool isTupleItem = false)
     {
-        var slot = new Slot(name, type, declaration) { IsTupleItem = isTupleItem };
+        var authored = ReadAuthoredType(type, declaration);
+        if (authored is not null)
+        {
+            _slotTypes[declaration] = authored;
+        }
+
+        var slot = new Slot(name, authored, declaration) { IsTupleItem = isTupleItem };
         for (var i = 0; i < scope.Count; i++)
         {
             if (scope[i].Name == slot.Name)

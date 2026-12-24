@@ -143,6 +143,7 @@ internal static class FlowTypeInspector
         {
             IsReferenceType = type.IsReferenceType,
             IsObject = type.SpecialType == SpecialType.System_Object,
+            IsDynamic = type.TypeKind == TypeKind.Dynamic,
             IsArray = type is IArrayTypeSymbol,
             IsSZArray = type is IArrayTypeSymbol { IsSZArray: true },
             IsInvariantArrayInterface =

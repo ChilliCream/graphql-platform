@@ -24,7 +24,7 @@ internal sealed partial class PlanInspector
         return new ValidateOperationInfo(
             site,
             ReadBranches(args),
-            ReadTupleType(method, call.SpanStart),
+            ReadTupleType(method, call),
             ErrorTypeInfo.From(error, Model.Compilation));
     }
 }

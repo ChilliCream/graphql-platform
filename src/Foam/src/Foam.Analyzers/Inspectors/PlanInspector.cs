@@ -490,6 +490,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
                 {
                     Syntax = new()
                     {
+                        NamesPart = NamesPart(binding, test),
                         Locals = new([Declare(binding.Identifier, binding.Identifier.ValueText, PlanRole.Pattern)])
                     }
                 });
@@ -514,6 +515,15 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
         }
         return true;
     }
+
+    // Below 'not', a designation still names the whole value, although NamesWholeValue does not accept it.
+    private static bool NamesPart(SingleVariableDesignationSyntax designation, SyntaxNode test)
+        => designation
+            .Ancestors()
+            .TakeWhile(node => node != test.Parent)
+            .Any(static node =>
+                node is SubpatternSyntax or ListPatternSyntax or ParenthesizedVariableDesignationSyntax
+            );
 
     private PlanOperationInfo CompleteBranch(
         ExpressionSyntax expression,
@@ -567,7 +577,10 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
             At(site ?? expression),
             _values.FindReference(expression),
             Binding: null,
-            _values.Read(expression, target));
+            _values.Read(
+                expression,
+                target,
+                kind == Ok ? ValueExpressionInspector.TypeRead.OpenShape : ValueExpressionInspector.TypeRead.Default));
 
     private PlanOperationInfo ReadLet(LetClauseSyntax let)
     {
@@ -1293,6 +1306,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
             && LocalExtensionInference.TryConstruct(context, input, out var constructed)
             && constructed.TypeArguments.All(argument =>
                 PlanNodeSemanticInspector.CanNameHere(Model, argument, input.Call.SpanStart)
+                && !GuessedLoopTypes.Contains(Model, Symbols, input.Call, argument, CancellationToken)
             )
             && ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, constructed, CancellationToken)
                 is { Result: { } result })
@@ -1575,7 +1589,25 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
 
     // VariableReferences reports a variable at the position of the token that declares it.
     private PlanLocalDeclarationInfo Declare(SyntaxToken token, string name, PlanRole role, int child = -1)
-        => new(name, token.SpanStart - _methodStart, role, child);
+        => new(name, token.SpanStart - _methodStart, role, child)
+        {
+            ParameterType = token.Parent is ParameterSyntax parameter ? ReadParameterType(parameter) : null
+        };
+
+    private ParameterTypeInfo? ReadParameterType(ParameterSyntax parameter)
+    {
+        if (Model.GetDeclaredSymbol(parameter, CancellationToken)
+            is not { Type: { TypeKind: not TypeKind.Error } type })
+        {
+            return null;
+        }
+
+        var flow = FlowTypeInspector.Read(Model.Compilation, type);
+        var containsDynamic = SymbolExtensions.ContainsDynamic(type);
+        return containsDynamic || flow is { ContainsObject: true }
+            ? new(GeneratedTypeNames.For(Model.Compilation).Format(type), flow) { ContainsDynamic = containsDynamic }
+            : null;
+    }
 
     private static LocationInfo At(SyntaxNode node) => LocationInfo.AtPlanSite(node.GetLocation());
 

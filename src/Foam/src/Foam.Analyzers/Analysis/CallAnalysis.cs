@@ -296,12 +296,11 @@ internal sealed class CallAnalysis(
         {
             result.Value = part.Value;
         }
-        else if (constructedResult is null
-            && contract.UsesChildResultParameter(inputIndex)
-            && part.Value.Type is { } childType)
+        else if (constructedResult is null && contract.UsesChildResultParameter(inputIndex))
         {
-            // A projection can preserve the child's type without preserving its value or facts.
-            result.Value = new(childType, valueType: part.Value.StaticType)
+            // A projection can preserve the child's type without preserving its value or facts. The type is
+            // unknown while the child's is, because the contract only has the wrapper's own type parameter.
+            result.Value = new(part.Value.Type, valueType: part.Value.StaticType)
             {
                 HasUnknownFacts = contract.HasUnknownResultFacts
             };

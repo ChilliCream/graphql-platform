@@ -90,7 +90,7 @@ internal sealed partial class PlanLowering
             tuple,
             scope,
             condition,
-            $"{_text.ToString(condition.Span)} ? {PatternValue(patterns, 0, "!")} : {PatternValue(patterns, 1, "!")}");
+            $"{_text.ToString(condition.Span)} ? {PatternValue(patterns, 0, mayBeNull: true)} : {PatternValue(patterns, 1, mayBeNull: true)}");
         return Capture(
             scope,
             new(tuple, node.MappedLocation),
@@ -138,7 +138,12 @@ internal sealed partial class PlanLowering
                     {
                         continue;
                     }
-                    if ((ValueType(binding) ?? selectorType) is not { } type)
+                    // A variable for a part of the value does not have the type of the selector, but 'object' takes any part.
+                    var fallback =
+                        binding.NamesPart && selectorType?.TrimEnd('?') is not ("object" or "global::System.Object")
+                            ? null
+                            : selectorType;
+                    if ((ValueType(binding) ?? fallback) is not { } type)
                     {
                         return null;
                     }
@@ -213,7 +218,7 @@ internal sealed partial class PlanLowering
         var parameters = string.Join(
             ", ",
             reads.Select(read =>
-                read != failure ? $"{read.Type} {read.Name}"
+                read != failure ? DeclareCopy(read)
                 : originalFailure is null ? $"{selector} {read.Name}" : $"{read.Type} {originalFailure}"
             ));
         var span = _text.Lines.GetLinePositionSpan(expression.Span);
@@ -239,7 +244,7 @@ internal sealed partial class PlanLowering
         }
         var arguments = string.Join(
             ", ",
-            reads.Select(read => read != failure ? Read(read) : SelectorValue(Read(read))));
+            reads.Select(read => read != failure ? ReadArgument(read) : SelectorValue(Read(read))));
         return Compute($"{ScopedCompute.Receiver}{helper}({arguments})", reads) with { UsesReceiver = true };
 
         string SelectorValue(string input)
@@ -278,12 +283,19 @@ internal sealed partial class PlanLowering
         return types.Length == 0 ? "int" : $"(int, {string.Join(", ", types)})";
     }
 
-    private static string PatternValue(PatternSlot[][] patterns, int arm, string suffix = "")
+    // A variable from a dynamic value has a type without a null annotation, though it may be null.
+    private string PatternValue(PatternSlot[][] patterns, int arm, bool mayBeNull = false)
     {
         var index = arm.ToString(CultureInfo.InvariantCulture);
         var values = patterns
             .SelectMany(
-                (bindings, rank) => bindings.Select(binding => rank == arm ? binding.Name + suffix : "default!"))
+                (bindings, rank) =>
+                    bindings.Select(binding =>
+                        rank != arm ? "default!"
+                        : mayBeNull
+                        || semantics.DynamicVariables.Any(variable => variable.Declaration == binding.Declaration)
+                            ? binding.Name + "!" : binding.Name
+                    ))
             .ToArray();
         return values.Length == 0 ? index : $"({index}, {string.Join(", ", values)})";
     }

@@ -213,7 +213,8 @@ internal sealed partial class PlanLowering
                     && parameters.LastOrDefault(item => item.Declaration == declaration.Identifier.Start)
                         is { } parameter)
                 {
-                    assignments.Add($"{parameter.Name} = {local}");
+                    var assignment = $"{parameter.Name} = {local}";
+                    assignments.Add(IsDynamic(parameter) ? $"(object)({assignment})" : assignment);
                 }
             }
         }
@@ -286,7 +287,7 @@ internal sealed partial class PlanLowering
                     local = names[slot.Declaration] =
                         taken.Contains(name) || bare.Contains(name) ? UniqueName("__foam_" + name) : name;
                     var value = slot.Type.EndsWith("?", StringComparison.Ordinal) ? "default" : "default!";
-                    locals += $"{slot.Type} {(local == name ? slot.Name : local)} = {value};\n";
+                    locals += $"{DeclareCopy(local == name ? slot : slot with { Name = local })} = {value};\n";
                 }
             }
             if (local == name)
@@ -327,6 +328,12 @@ internal sealed partial class PlanLowering
         {
             _bindMethod ??= UniqueName("__FoamBind");
             binds = string.Concat(assignments.Select(assignment => $" && {_bindMethod}({assignment})"));
+        }
+        if (conditional.IsDynamic || conditional.UsesTrueOperator)
+        {
+            // The assumption takes a bool, which operator true does not give. A call with a dynamic argument binds at run
+            // time, so the compiler emits it despite its attribute.
+            text = $"({text}) ? true : false";
         }
         taken.UnionWith(names.Values);
         foreach (var item in names)
