@@ -198,6 +198,159 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_ReadCompositeKeyInObjectTypeFragment_When_InterfaceDeclaresOnlyPartOfKey()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order {
+              id: ID! @shareable
+              price(discount: Int @require(field: "customer.discount")): Int
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              orders: [Order]
+            }
+
+            interface Person {
+              id: ID!
+              name: String
+            }
+
+            type Order {
+              id: ID! @shareable
+              customer: Person
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              kind: String! @shareable
+              name: String @shareable
+            }
+            """,
+            """
+            # name: c
+            type Query {
+              customerByKey(id: ID!, kind: String!): Customer @lookup @internal
+            }
+
+            interface Person {
+              discount: Int
+            }
+
+            type Customer implements Person @key(fields: "id kind") {
+              id: ID! @shareable
+              kind: String! @shareable
+              name: String @shareable
+              discount: Int
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                id
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadEachKeyInObjectTypeFragment_When_TwoTypesNeedKeyNotDeclaredOnInterface()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order {
+              id: ID! @shareable
+              price(discount: Int @require(field: "customer.discount")): Int
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              orders: [Order]
+            }
+
+            interface Person {
+              name: String
+            }
+
+            type Order {
+              id: ID! @shareable
+              customer: Person
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              name: String @shareable
+            }
+
+            type Employee implements Person {
+              id: ID! @shareable
+              name: String @shareable
+            }
+            """,
+            """
+            # name: c
+            type Query {
+              customerById(id: ID!): Customer @lookup @internal
+              employeeById(id: ID!): Employee @lookup @internal
+            }
+
+            interface Person {
+              discount: Int
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              name: String @shareable
+              discount: Int
+            }
+
+            type Employee implements Person {
+              id: ID! @shareable
+              name: String @shareable
+              discount: Int
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                id
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreateInterfaceWithoutKeySchema()
         => ComposeSchema(
             """
