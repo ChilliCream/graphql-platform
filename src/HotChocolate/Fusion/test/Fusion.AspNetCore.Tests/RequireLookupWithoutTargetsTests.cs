@@ -272,7 +272,7 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Require_Should_LeaveFieldNull_When_LookupFails()
+    public async Task Require_Should_ReportOneErrorPerItem_When_LookupFails()
     {
         // arrange
         using var gateway = await CreateGatewayAsync(
@@ -291,7 +291,7 @@ public sealed class RequireLookupWithoutTargetsTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Require_Should_LeaveFieldNull_When_LookupSchemaIsOffline()
+    public async Task Require_Should_ReportOneErrorPerItem_When_LookupSchemaIsOffline()
     {
         // arrange
         using var gateway = await CreateGatewayAsync(

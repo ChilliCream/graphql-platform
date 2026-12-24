@@ -82,7 +82,11 @@ public sealed class FetchResultStoreLookupCompletionTests : FusionTestBase
         scenario.Store.AddError(CreateError("existing", 1));
 
         // act
-        var canExecutionContinue = scenario.Store.CompleteSkippedTargets([s_items], s_lookupSelections);
+        var canExecutionContinue = scenario.Store.CompleteSkippedTargets(
+            [s_items],
+            s_requirements,
+            s_lookupSelections,
+            hasFailedDependency: false);
 
         // assert
         Assert.True(canExecutionContinue);
@@ -100,7 +104,11 @@ public sealed class FetchResultStoreLookupCompletionTests : FusionTestBase
         using var scenario = new Scenario(ErrorHandlingMode.Null);
 
         // act
-        var canExecutionContinue = scenario.Store.CompleteSkippedTargets([s_items, s_items], s_lookupSelections);
+        var canExecutionContinue = scenario.Store.CompleteSkippedTargets(
+            [s_items, s_items],
+            s_requirements,
+            s_lookupSelections,
+            hasFailedDependency: false);
 
         // assert
         Assert.True(canExecutionContinue);

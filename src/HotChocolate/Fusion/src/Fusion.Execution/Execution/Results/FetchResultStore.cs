@@ -741,9 +741,10 @@ AddErrors_Next:
     }
 
     /// <summary>
-    /// Completes every target at <paramref name="selectionSets"/> of a lookup that does not run,
-    /// so that its non-null fields of <paramref name="resultSelectionSet"/> without a value report
-    /// a non-null violation.
+    /// Completes every target at <paramref name="selectionSets"/> of a lookup that does not run. With
+    /// <paramref name="hasFailedDependency"/>, each field of <paramref name="resultSelectionSet"/> on a target
+    /// whose requirements apply reports that the requirement is not available; on any other target its
+    /// non-null fields without a value report a non-null violation.
     /// </summary>
     /// <returns>
     /// <c>true</c>, if the execution can continue.
@@ -751,19 +752,21 @@ AddErrors_Next:
     /// </returns>
     internal bool CompleteSkippedTargets(
         ReadOnlySpan<SelectionPath> selectionSets,
-        ResultSelectionSet resultSelectionSet)
+        ReadOnlySpan<OperationRequirement> requiredData,
+        ResultSelectionSet resultSelectionSet,
+        bool hasFailedDependency)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         lock (_lock)
         {
             var targetCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
+            var targets = _collectTargetCombined.AsSpan(0, targetCount);
+            var withheldPaths = hasFailedDependency && targetCount > 0
+                ? CollectApplicableTargetPathsUnsafe(targets, selectionSets[0], requiredData)
+                : null;
 
-            return CompleteUnmappedTargetsUnsafe(
-                _collectTargetCombined.AsSpan(0, targetCount),
-                [],
-                withheldPaths: null,
-                resultSelectionSet);
+            return CompleteUnmappedTargetsUnsafe(targets, [], withheldPaths, resultSelectionSet);
         }
     }
 
@@ -2879,47 +2882,13 @@ AddErrors_Next:
             _jsonWriter.WriteStartObject();
             WriteForwardedVariablesUnsafe(requestVariables, forwardedVariables);
 
-            // Write requirement fields. Once a value is missing, the remaining requirements are
-            // only classified, since one that is not applicable still rules the element out.
-            var mapResult = RequirementMapResult.Mapped;
-            var writer = _jsonWriter;
-            var anchorSegmentOffset = 0;
-
-            for (var i = 0; i < requiredData.Length; i++)
-            {
-                var requirement = requiredData[i];
-                var requirementAnchorSegmentCount = Math.Max(requirement.Path.Length - targetPathLength, 0);
-                var requirementAnchorSegments = anchorSegments.AsSpan(
-                    anchorSegmentOffset,
-                    requirementAnchorSegmentCount);
-                anchorSegmentOffset += requirementAnchorSegmentCount;
-
-                writer?.WritePropertyName(requirement.Key);
-
-                var contextRoots = ContextRootResolver.Resolve(contextRootResolvers?[i], result);
-                var requirementResult = TryGetRequirementAnchor(result, requirementAnchorSegments, out var anchor)
-                    ? ResultDataMapper.Map(
-                        anchor,
-                        requirement.Map,
-                        requirement.Type,
-                        _schema,
-                        contextRoots,
-                        requirement.InternalAlias,
-                        writer)
-                    : RequirementMapResult.NotApplicable;
-
-                if (requirementResult is RequirementMapResult.NotApplicable)
-                {
-                    mapResult = requirementResult;
-                    break;
-                }
-
-                if (requirementResult is RequirementMapResult.Missing)
-                {
-                    mapResult = requirementResult;
-                    writer = null;
-                }
-            }
+            var mapResult = MapRequirementsUnsafe(
+                result,
+                requiredData,
+                targetPathLength,
+                anchorSegments,
+                contextRootResolvers,
+                _jsonWriter);
 
             if (mapResult is not RequirementMapResult.Mapped)
             {
@@ -2955,6 +2924,98 @@ AddErrors_Next:
         }
 
         return FinalizeVariableValueSetsUnsafe(variableValueSets, ref additionalPaths, nextIndex);
+    }
+
+    /// <summary>
+    /// Maps the requirements of <paramref name="result"/> as properties to <paramref name="writer"/>, or only
+    /// classifies them when <paramref name="writer"/> is <c>null</c>. Requirements after a missing value are only
+    /// classified, and a requirement that is not applicable ends the mapping.
+    /// </summary>
+    private RequirementMapResult MapRequirementsUnsafe(
+        CompositeResultElement result,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        int targetPathLength,
+        RequirementAnchorSegment[] anchorSegments,
+        ContextRootResolver?[]? contextRootResolvers,
+        JsonWriter? writer)
+    {
+        var mapResult = RequirementMapResult.Mapped;
+        var anchorSegmentOffset = 0;
+
+        for (var i = 0; i < requiredData.Length; i++)
+        {
+            var requirement = requiredData[i];
+            var requirementAnchorSegmentCount = Math.Max(requirement.Path.Length - targetPathLength, 0);
+            var requirementAnchorSegments = anchorSegments.AsSpan(
+                anchorSegmentOffset,
+                requirementAnchorSegmentCount);
+            anchorSegmentOffset += requirementAnchorSegmentCount;
+
+            writer?.WritePropertyName(requirement.Key);
+
+            var contextRoots = ContextRootResolver.Resolve(contextRootResolvers?[i], result);
+            var requirementResult = TryGetRequirementAnchor(result, requirementAnchorSegments, out var anchor)
+                ? ResultDataMapper.Map(
+                    anchor,
+                    requirement.Map,
+                    requirement.Type,
+                    _schema,
+                    contextRoots,
+                    requirement.InternalAlias,
+                    writer)
+                : RequirementMapResult.NotApplicable;
+
+            if (requirementResult is RequirementMapResult.NotApplicable)
+            {
+                return requirementResult;
+            }
+
+            if (requirementResult is RequirementMapResult.Missing)
+            {
+                mapResult = requirementResult;
+                writer = null;
+            }
+        }
+
+        return mapResult;
+    }
+
+    // Gets the paths of the targets whose requirements apply, or null when there is none; a target
+    // below a failed dependency misses its values even where the result holds a value for them.
+    private HashSet<CompactPath>? CollectApplicableTargetPathsUnsafe(
+        ReadOnlySpan<CompositeResultElement> targets,
+        SelectionPath targetPath,
+        ReadOnlySpan<OperationRequirement> requiredData)
+    {
+        var targetPathLength = targetPath.Length;
+        var anchorSegmentCount = CountRequirementAnchorSegments(requiredData, targetPathLength);
+        var anchorSegments = RentRequirementAnchorSegments(requiredData, targetPathLength, anchorSegmentCount);
+        var contextRootResolvers = HasContextRoots(requiredData)
+            ? CreateContextRootResolvers(requiredData, targetPath)
+            : null;
+        HashSet<CompactPath>? applicablePaths = null;
+
+        foreach (var target in targets)
+        {
+            if (target.ValueKind is JsonValueKind.Object
+                && MapRequirementsUnsafe(
+                    target,
+                    requiredData,
+                    targetPathLength,
+                    anchorSegments,
+                    contextRootResolvers,
+                    writer: null) is not RequirementMapResult.NotApplicable)
+            {
+                (applicablePaths ??= []).Add(target.CompactPath);
+            }
+        }
+
+        if (anchorSegmentCount > 0)
+        {
+            ArrayPool<RequirementAnchorSegment>.Shared.Return(anchorSegments, clearArray: true);
+        }
+
+        return applicablePaths;
     }
 
     [Conditional("DEBUG")]

@@ -224,6 +224,48 @@ public sealed class RequireMissingValueTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_ReportOneErrorPerField_When_FirstLookupOfChainIsOffline()
+    {
+        // arrange
+        using var b = CreateSourceSchema("b", b => b.AddQueryType<ChainProvider.Query>(), isOffline: true);
+        using var c = CreateCatalog<Catalog.Query>("m1", "m2");
+        using var d = CreateSourceSchema("d", b => b.AddQueryType<ChainOwners.Query>());
+        using var r = CreateSourceSchema("r", b => b.AddQueryType<Labels.Query>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("b", b), ("c", c), ("d", d), ("r", r)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelAndTitleQuery);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_ReportErrorOnlyForOperationOfOfflineLookup_When_RequiringSchemaRunsBatch()
+    {
+        // arrange
+        using var b = CreateSourceSchema("b", b => b.AddQueryType<MediaOnlyProvider.Query>(), isOffline: true);
+        using var c = CreateCatalog<CoverCatalog.Query>("m1", "m2");
+        using var e = CreateSourceSchema("e", b => b.AddQueryType<CoverOnlyProvider.Query>());
+        using var r = CreateSourceSchema("r", b => b.AddQueryType<CoverLabels.Query>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("b", b), ("c", c), ("e", e), ("r", r)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(CoverLabelQuery);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
     public async Task Require_Should_NullItemWithOneError_When_TypedMediaWithoutLookupIsNull()
     {
         // arrange
@@ -488,6 +530,40 @@ public sealed class RequireMissingValueTests : FusionTestBase
         public sealed record Cover([property: Shareable] string Id)
         {
             public Provider.Owner? GetOwner() => new("Owner of " + Id);
+        }
+    }
+
+    // b serves the owner of each media.
+    public static class MediaOnlyProvider
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Media? GetMediaById(string id) => new(id);
+        }
+
+        public sealed record Media([property: Shareable] string Id)
+        {
+            public Owner? GetOwner() => new("Owner of " + Id);
+        }
+
+        public sealed record Owner([property: Shareable] string? Name);
+    }
+
+    // e serves the owner of each cover.
+    public static class CoverOnlyProvider
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Cover? GetCoverById(string id) => new(id);
+        }
+
+        public sealed record Cover([property: Shareable] string Id)
+        {
+            public MediaOnlyProvider.Owner? GetOwner() => new("Owner of " + Id);
         }
     }
 
