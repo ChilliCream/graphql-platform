@@ -290,7 +290,8 @@ internal static class RemoveExternalFields
     /// Collects every field referenced by a <c>@require</c> field-selection map in the
     /// schema, including intermediate path fields and leaf fields. This is the single
     /// source of truth for "referenced by <c>@require</c>", shared with
-    /// <c>ExternalUnusedRule</c>.
+    /// <c>ExternalUnusedRule</c>. A field selected on an interface also references the field
+    /// of each implementing type.
     /// </summary>
     internal static HashSet<(string TypeName, string FieldName)> CollectRequireReferences(
         MutableSchemaDefinition schema)
@@ -385,6 +386,13 @@ internal static class RemoveExternalFields
                             if (coordinate.MemberName is { } memberName)
                             {
                                 referenced.Add((coordinate.Name, memberName));
+
+                                if (schema.Types.TryGetType<MutableInterfaceTypeDefinition>(
+                                    coordinate.Name, out var interfaceType))
+                                {
+                                    AddImplementingFields(
+                                        interfaceType, memberName, schema, referenced);
+                                }
                             }
                         }
                     }
@@ -470,6 +478,21 @@ internal static class RemoveExternalFields
         return referenced;
     }
 
+    private static void AddImplementingFields(
+        MutableInterfaceTypeDefinition interfaceType,
+        string fieldName,
+        MutableSchemaDefinition schema,
+        HashSet<(string, string)> referenced)
+    {
+        foreach (var possibleType in schema.GetPossibleTypes(interfaceType))
+        {
+            if (possibleType.Fields.ContainsName(fieldName))
+            {
+                referenced.Add((possibleType.Name, fieldName));
+            }
+        }
+    }
+
     private static void CollectReferencedFields(
         SelectionSetNode selectionSet,
         ITypeDefinition currentType,
@@ -488,13 +511,8 @@ internal static class RemoveExternalFields
                     if (includeInterfaceRuntimeFields
                         && complexType is MutableInterfaceTypeDefinition interfaceType)
                     {
-                        foreach (var possibleType in schema.GetPossibleTypes(interfaceType))
-                        {
-                            if (possibleType.Fields.ContainsName(fieldNode.Name.Value))
-                            {
-                                referenced.Add((possibleType.Name, fieldNode.Name.Value));
-                            }
-                        }
+                        AddImplementingFields(
+                            interfaceType, fieldNode.Name.Value, schema, referenced);
                     }
 
                     if (fieldNode.SelectionSet?.Selections.Count > 0
