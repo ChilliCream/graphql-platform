@@ -1302,6 +1302,70 @@ public sealed class InaccessibleTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Theory]
+    [InlineData("direct", "{ items { info { name } } }")]
+    [InlineData("inline-fragment", "{ items { ... on Item { info { name } } } }")]
+    [InlineData("named-fragment", "{ items { ...F } } fragment F on Item { info { name } }")]
+    [InlineData("scalar", "{ items { note } }")]
+    [InlineData("hidden-type-field", "{ items { hidden { value } } }")]
+    [InlineData("hidden-type-root-field", "{ hiddenRoot { value } }")]
+    [InlineData("hidden-type-condition", "{ items { ... on Hidden { value } } }")]
+    [InlineData("hidden-type-fragment", "{ items { ...H } } fragment H on Hidden { value }")]
+    public async Task Execute_Should_RejectQuery_When_ClientSelectsInaccessibleMember(string name, string query)
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "C",
+            """
+            type Query {
+              items: [Item!]
+              hiddenRoot: Hidden @inaccessible
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              info: Info @inaccessible
+              note: String @inaccessible
+              hidden: Hidden @inaccessible
+              visible: Info
+            }
+
+            type Info {
+              name: String
+            }
+
+            type Hidden @inaccessible {
+              value: String
+            }
+            """);
+        using var r = CreateSourceSchema(
+            "R",
+            """
+            type Query {
+              itemById(id: ID!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              label(name: String @require(field: "info.name")): String
+              noteLabel(note: String @require(field: "note")): String
+              visibleLabel(name: String @require(field: "visible.name")): String
+            }
+            """);
+        using var gateway = await CreateCompositeSchemaAsync([("C", c), ("R", r)]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(query);
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: name);
+    }
+
     private static bool HasQueryField(string sdl, string fieldName)
     {
         var queryType = Utf8GraphQLParser.Parse(sdl).Definitions
