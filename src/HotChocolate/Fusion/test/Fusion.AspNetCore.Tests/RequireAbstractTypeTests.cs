@@ -309,6 +309,113 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
         Assert.Equal(1, counter.Calls);
     }
 
+    [Theory]
+    [InlineData("i1", "Photo", true)]
+    [InlineData("i2", "Video", true)]
+    [InlineData("i1", "Photo", false)]
+    [InlineData("i2", "Video", false)]
+    public async Task Require_Should_ReadOwnerOfMedia_When_ItemListHoldsOneMediaType(
+        string itemId,
+        string mediaType,
+        bool hasItemLookup)
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
+            CreateSingleItemCatalog(hasItemLookup, new CatalogMutation.CallCounter()),
+            CreateSourceSchema("r", b => b.AddQueryType<Labels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            $$"""
+            {
+              items(id: "{{itemId}}") {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            postFix: GetSingleItemPostFix(mediaType, hasItemLookup));
+    }
+
+    [Theory]
+    [InlineData("i1", "Photo", true)]
+    [InlineData("i2", "Video", true)]
+    [InlineData("i1", "Photo", false)]
+    [InlineData("i2", "Video", false)]
+    public async Task Require_Should_ReadOwnerOfMedia_When_MutationFieldCreatesOneMediaType(
+        string itemId,
+        string mediaType,
+        bool hasItemLookup)
+    {
+        // arrange
+        var counter = new CatalogMutation.CallCounter();
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
+            CreateSingleItemCatalog(hasItemLookup, counter),
+            CreateSourceSchema("r", b => b.AddQueryType<Labels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            $$"""
+            mutation {
+              createItem(id: "{{itemId}}") {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            postFix: GetSingleItemPostFix(mediaType, hasItemLookup));
+        Assert.Equal(1, counter.Calls);
+    }
+
+    private TestServer CreateSingleItemCatalog(bool hasItemLookup, CatalogMutation.CallCounter counter)
+        => CreateSourceSchema(
+            "c",
+            b =>
+            {
+                if (hasItemLookup)
+                {
+                    b.AddQueryType<SingleItemCatalog.QueryWithItemLookup>(d => d.Name("Query"));
+                }
+                else
+                {
+                    b.AddQueryType<SingleItemCatalog.Query>();
+                }
+
+                b.AddMutationType<SingleItemCatalog.Mutation>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>();
+            },
+            configureServices: services => services.AddSingleton(counter));
+
+    private static string GetSingleItemPostFix(string mediaType, bool hasItemLookup)
+        => hasItemLookup ? $"{mediaType}_WithItemLookup" : $"{mediaType}_WithoutItemLookup";
+
     private Task<Gateway> CreateGatewayAsync(TestServer b, TestServer c, TestServer r)
         => CreateCompositeSchemaAsync(
             [("b", b), ("c", c), ("r", r)],
@@ -384,6 +491,33 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
             public int Calls => _calls;
 
             public void Increment() => Interlocked.Increment(ref _calls);
+        }
+    }
+
+    // Like Catalog, with items(id) listing only the item with that id and createItem(id) creating it.
+    public static class SingleItemCatalog
+    {
+        public sealed class Query
+        {
+            public List<Catalog.Item> GetItems(string id) => [new(id)];
+        }
+
+        public sealed class QueryWithItemLookup
+        {
+            public List<Catalog.Item> GetItems(string id) => [new(id)];
+
+            [Lookup]
+            [Internal]
+            public Catalog.Item? GetItemById(string id) => new(id);
+        }
+
+        public sealed class Mutation
+        {
+            public Catalog.Item CreateItem(string id, [Service] CatalogMutation.CallCounter counter)
+            {
+                counter.Increment();
+                return new Catalog.Item(id);
+            }
         }
     }
 
