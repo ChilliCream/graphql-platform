@@ -2094,8 +2094,7 @@ public sealed class ConnectSchemaTranslatorTests
         Assert.Equal("Mutation.user", error.Coordinate?.ToString());
         Assert.Equal(
             "The Apollo connector on 'Mutation.user' in schema 'users' omits 'http', but a root "
-            + "mutation field must be resolved by a call. Add 'http' to it, resolve the field with "
-            + "a source schema, or declare its fields directly on 'Mutation'.",
+            + "mutation field must be resolved by a call. Declare its fields directly on 'Mutation'.",
             error.Message);
     }
 

@@ -1301,14 +1301,34 @@ public sealed class ConnectorSchemaSplitterTests
         Assert.True(result.IsSuccess);
     }
 
-    [Fact]
-    public void Compose_Should_FailWithOneError_When_GroupingFieldIsOnMutation()
+    [Theory]
+    [InlineData(
+        """
+        user: UserMutations @map(selection: "{}")
+        """,
+        LogEntryCodes.ConnectorMapOnMutationRoot,
+        "Mutation.user",
+        "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
+        + "resolved by a call. Declare its fields directly on 'Mutation'.")]
+    [InlineData(
+        """
+        user: UserMutations @http(source: "crm", method: POST, route: "/user", selection: "{}")
+        """,
+        LogEntryCodes.ConnectorParentKeyMissing,
+        "UserMutations.rename",
+        "The connector on 'UserMutations.rename' in schema 'crm' needs a key for 'UserMutations': "
+        + "require a field of 'UserMutations' or declare a @lookup for it.")]
+    public void Compose_Should_FailWithOneError_When_NamespaceTypeIsUnderMutation(
+        string namespaceField,
+        string code,
+        string coordinate,
+        string message)
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
             "crm",
             // lang=graphql
-            """
+            $$"""
             schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
                 query: Query
                 mutation: Mutation
@@ -1321,68 +1341,7 @@ public sealed class ConnectorSchemaSplitterTests
             }
 
             type Mutation {
-                user: UserMutations @map(selection: "{}")
-            }
-
-            type UserMutations {
-                rename(id: ID!, name: String!): User
-                    @http(
-                        source: "crm"
-                        method: PATCH
-                        route: "/users/{$args.id}"
-                        body: "{ name: $args.name }"
-                        selection: "{ id name }"
-                    )
-                delete(id: ID!): Boolean
-                    @http(
-                        source: "crm"
-                        method: DELETE
-                        route: "/users/{$args.id}"
-                        selection: "deleted"
-                    )
-            }
-
-            type User {
-                id: ID!
-                name: String
-            }
-            """);
-
-        // act
-        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
-
-        // assert
-        Assert.True(result.IsFailure);
-        var entry = Assert.Single(log);
-        Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
-        Assert.Equal("Mutation.user", entry.Coordinate?.ToString());
-        Assert.Equal(
-            "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
-            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
-            + "its fields directly on 'Mutation'.",
-            entry.Message);
-    }
-
-    [Fact]
-    public void Split_Should_Fail_When_ChildOfHttpMutationFieldHasNoKey()
-    {
-        // arrange
-        var sourceSchemaText = new SourceSchemaText(
-            "crm",
-            // lang=graphql
-            """
-            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
-                query: Query
-                mutation: Mutation
-            }
-
-            type Query {
-                ping: Int @http(source: "crm", route: "/ping", selection: "value")
-            }
-
-            type Mutation {
-                user: UserMutations
-                    @http(source: "crm", method: POST, route: "/user", selection: "{}")
+                {{namespaceField}}
             }
 
             type UserMutations {
@@ -1408,11 +1367,9 @@ public sealed class ConnectorSchemaSplitterTests
         // assert
         Assert.True(result.IsFailure);
         var entry = Assert.Single(log);
-        Assert.Equal(LogEntryCodes.ConnectorParentKeyMissing, entry.Code);
-        Assert.Equal(
-            "The connector on 'UserMutations.rename' in schema 'crm' needs a key for 'UserMutations': "
-            + "require a field of 'UserMutations' or declare a @lookup for it.",
-            entry.Message);
+        Assert.Equal(code, entry.Code);
+        Assert.Equal(coordinate, entry.Coordinate?.ToString());
+        Assert.Equal(message, entry.Message);
     }
 
     [Fact]

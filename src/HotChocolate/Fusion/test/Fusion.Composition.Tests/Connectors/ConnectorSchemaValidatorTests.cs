@@ -863,8 +863,7 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal("Mutation.user", entry.Coordinate?.ToString());
         Assert.Equal(
             "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
-            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
-            + "its fields directly on 'Mutation'.",
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
             entry.Message);
     }
 
@@ -1082,8 +1081,7 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal("Changes.user", entry.Coordinate?.ToString());
         Assert.Equal(
             "The field 'Changes.user' in schema 'crm' uses '@map', but a root mutation field must be "
-            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
-            + "its fields directly on 'Changes'.",
+            + "resolved by a call. Declare its fields directly on 'Changes'.",
             entry.Message);
     }
 
@@ -1230,8 +1228,7 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.Equal(LogEntryCodes.ConnectorMapOnMutationRoot, entry.Code);
         Assert.Equal(
             "The field 'Mutation.user' in schema 'crm' uses '@map', but a root mutation field must be "
-            + "resolved by a call. Resolve it with a connector call or a source schema, or declare "
-            + "its fields directly on 'Mutation'.",
+            + "resolved by a call. Declare its fields directly on 'Mutation'.",
             entry.Message);
     }
 
