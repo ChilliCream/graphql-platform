@@ -115,6 +115,9 @@
   <data name="ErrorHelper_OperationKindNotAllowed" xml:space="preserve">
     <value>The specified operation kind is not allowed.</value>
   </data>
+  <data name="ErrorHelper_RequirementNotAvailable" xml:space="preserve">
+    <value>A value that this field requires is not available.</value>
+  </data>
   <data name="ErrorHelper_ResponseSizeAnalysisNotEnabled" xml:space="preserve">
     <value>The request cost options set MaxResponseSize, but the schema does not enable the response-size analysis.</value>
   </data>
