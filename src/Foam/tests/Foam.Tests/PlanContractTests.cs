@@ -392,6 +392,8 @@ public sealed class PlanContractTests
         Assert.Equal(0, starts);
     }
 
+    // The figure is that of an optimized build.
+#if !DEBUG
     [Fact]
     public void ExecuteAsync_Should_NotAllocateForAPrebuiltInlineAsyncLeaf()
     {
@@ -411,6 +413,7 @@ public sealed class PlanContractTests
 
         Assert.Equal(0, allocated);
     }
+#endif
 
     [Fact]
     public async Task RunAsync_Should_IsolateAPendingAsyncLeafAndConsumeItOnce()

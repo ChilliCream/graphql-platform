@@ -6,6 +6,8 @@ namespace Foam.Resilience.Tests;
 
 public sealed class WrapperAllocationTests
 {
+    // The figures are those of an optimized build.
+#if !DEBUG
     private const int Iterations = 1024;
 
     [Fact]
@@ -74,6 +76,7 @@ public sealed class WrapperAllocationTests
                 return pending.IsCompletedSuccessfully && pending.Result.IsOk;
             },
             Iterations);
+#endif
 }
 
 [Step]
