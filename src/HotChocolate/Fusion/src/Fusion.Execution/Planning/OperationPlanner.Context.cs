@@ -23,6 +23,7 @@ public sealed partial class OperationPlanner
     // only its root is returned.
     private Dictionary<string, List<RequirementContextRoot>>? InlineContextRequirements(
         FieldRequirementWorkItem workItem,
+        ProvidesReader providesReader,
         Lookup lookup,
         int dependentStepId,
         int stepDepth,
@@ -106,7 +107,7 @@ public sealed partial class OperationPlanner
 
                 var leftover = TryInlineRequirements(
                     selections,
-                    target,
+                    target with { ProvidesReader = providesReader },
                     workItem.SourceSchemaNodePolicy,
                     dependentStepId,
                     ref current,

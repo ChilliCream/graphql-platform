@@ -649,6 +649,98 @@ public sealed class ProvidesPlannerTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void PlanOperation_Should_ReadProvidedFieldWithCondition_When_ConditionIsBetweenContextAndReader()
+    {
+        // arrange
+        // part and maker are read from other schemas, so the step of makerCost has no condition.
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            type Query {
+              orders: [Order!]!
+            }
+
+            type Order {
+              item: Item @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+              makerById(id: String!): Maker @lookup @internal
+            }
+
+            type Item @key(fields: "sku") @context(name: "item") {
+              sku: String!
+              name: String
+            }
+
+            type Maker @key(fields: "id") {
+              id: String!
+              makerCost(weight: Int @require(field: "$item.weight")): Int
+            }
+            """,
+            """
+            # name: inventory
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              weight: Int
+              part: Part
+            }
+
+            type Part @key(fields: "id") {
+              id: String!
+            }
+            """,
+            """
+            # name: parts
+            type Query {
+              partById(id: String!): Part @lookup @internal
+            }
+
+            type Part @key(fields: "id") {
+              id: String!
+              maker: Maker
+            }
+
+            type Maker @key(fields: "id") {
+              id: String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query ($withPart: Boolean!) {
+              orders {
+                item {
+                  name
+                  part @include(if: $withPart) {
+                    maker {
+                      makerCost
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreatePartialProvidesSchema()
     {
         return ComposeSchema(

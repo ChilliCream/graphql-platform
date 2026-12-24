@@ -2232,6 +2232,7 @@ public sealed partial class OperationPlanner
             contextAliases = [with(StringComparer.Ordinal)];
             contextRoots = InlineContextRequirements(
                 workItem,
+                new ProvidesReader(workItem, currentStep, IsInlined: false),
                 lookup,
                 stepId,
                 stepDepth,
@@ -3780,7 +3781,7 @@ public sealed partial class OperationPlanner
         var provided = GetProvidedFields(current, step, target.SelectionSetId, index, out var type);
 
         return _partitioner.GetFieldsProvidedOnType(type, provided) is { } fields
-            ? CreateProvidesScope(fields, target.ProvidesReader, step, target.SelectionSetId, index)
+            ? CreateProvidesScope(current, fields, target, step, target.SelectionSetId, index)
             : null;
     }
 
@@ -3792,19 +3793,20 @@ public sealed partial class OperationPlanner
         RequirementTarget target,
         SelectionSetIndexBuilder index)
         => GetProvidedFields(current, match, index) is { } fields
-            ? CreateProvidesScope(fields, target.ProvidesReader, match.Step, match.SelectionSetId, index)
+            ? CreateProvidesScope(current, fields, target, match.Step, match.SelectionSetId, index)
             : null;
 
     // Creates the scope with the conditions of the reader that the step and the parents of the
     // provided fields do not carry already, or null if the reader must not read provided fields.
     private ProvidesScope? CreateProvidesScope(
+        PlanNode current,
         SelectionSetNode fields,
-        ProvidesReader? providesReader,
+        RequirementTarget target,
         OperationPlanStep step,
         uint selectionSetId,
         SelectionSetIndexBuilder index)
     {
-        if (providesReader is not { } reader)
+        if (target.ProvidesReader is not { } reader)
         {
             return new ProvidesScope(fields, []);
         }
@@ -3812,6 +3814,20 @@ public sealed partial class OperationPlanner
         if (GetProvidesConditions(reader, index) is not { } readerConditions)
         {
             return null;
+        }
+
+        var readerSelectionSetId = reader.WorkItem.Selection.SelectionSetId;
+
+        // A field that reads the value through a context is below the target, so the conditions on
+        // the path to the field apply to the value too.
+        if (readerSelectionSetId != target.SelectionSetId
+            && GetCommonConditions(
+                current.InternalOperationDefinition.SelectionSet,
+                readerSelectionSetId,
+                index,
+                []) is { } pathConditions)
+        {
+            readerConditions = [.. readerConditions.Union(pathConditions)];
         }
 
         ExecutionNodeCondition[] conditions = [.. readerConditions.Except(step.Conditions)];
