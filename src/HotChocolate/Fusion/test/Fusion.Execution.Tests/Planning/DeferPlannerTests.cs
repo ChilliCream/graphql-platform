@@ -3056,6 +3056,322 @@ public sealed class DeferPlannerTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Defer_Should_PlanLookupOfEachSchema_When_FragmentSelectsFieldsOfBothSchemas()
+    {
+        // arrange
+        var schema = ComposeSchema(CatalogSchema, ReviewsSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              productBySlug(slug: "table") {
+                id
+                ... @defer(label: "A") {
+                  name
+                  rating
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_ListAnchor_Should_PlanLookupOfParentSchema_When_ParentIsListAndAnotherSchemaHasLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: catalog
+            type Query {
+              productById(id: Int!): Product @lookup @shareable
+              products: [Product!]!
+            }
+
+            type Product {
+              id: Int!
+              name: String!
+            }
+            """,
+            ReviewsSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              products {
+                id
+                ... @defer {
+                  name
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_NestedDefer_Should_PlanLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        var schema = ComposeSchema(CatalogSchema, ReviewsSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              productBySlug(slug: "table") {
+                id
+                ... @defer(label: "A") {
+                  name
+                  ... @defer(label: "B") {
+                    slug
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_Should_PlanLookupOfParentSchema_When_TwoOtherSchemasHaveLookupForType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            CatalogSchema,
+            ReviewsSchema,
+            """
+            # name: inventory
+            type Query {
+              productById(id: Int!): Product @lookup @shareable
+            }
+
+            type Product {
+              id: Int!
+              stock: Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              productBySlug(slug: "table") {
+                id
+                ... @defer(label: "A") {
+                  name
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_Should_PlanLookupOfParentSchema_When_OtherSchemaLooksUpByAnotherKey()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: catalog
+            type Query {
+              productById(id: Int!): Product @lookup
+              productBySlug(slug: String!): Product
+            }
+
+            type Product {
+              id: Int!
+              slug: String! @shareable
+              name: String!
+            }
+            """,
+            """
+            # name: reviews
+            type Query {
+              reviewedProductBySlug(slug: String!): Product @lookup @internal
+            }
+
+            type Product {
+              slug: String! @shareable
+              rating: Float!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              productBySlug(slug: "table") {
+                id
+                ... @defer(label: "A") {
+                  name
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_Should_PlanLookupOfParentSchema_When_ParentSchemaLooksUpByAnotherKey()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: catalog
+            type Query {
+              productBySlug(slug: String!): Product @lookup
+            }
+
+            type Product {
+              id: Int! @shareable
+              slug: String! @shareable
+              name: String!
+            }
+            """,
+            """
+            # name: reviews
+            type Query {
+              productById(id: Int!): Product @lookup
+            }
+
+            type Product {
+              id: Int!
+              slug: String! @shareable
+              rating: Float!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              productBySlug(slug: "table") {
+                id
+                ... @defer(label: "A") {
+                  name
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_OnMutationResult_Should_ThrowPlannerError_When_FragmentSelectsOnlyParentSchemaFields()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: catalog
+            type Query {
+              productById(id: Int!): Product @lookup @shareable
+            }
+
+            type Mutation {
+              createProduct: Product!
+            }
+
+            type Product {
+              id: Int!
+              name: String!
+            }
+            """,
+            ReviewsSchema);
+
+        // act
+        var error = Assert.Throws<DeferredMutationLookupRequiredException>(() => PlanOperation(
+            schema,
+            """
+            mutation {
+              createProduct {
+                id
+                ... @defer(label: "A") {
+                  name
+                }
+              }
+            }
+            """));
+
+        // assert
+        Assert.Equal("$.createProduct", error.Path.ToString());
+        Assert.Equal("Product", error.TypeName);
+    }
+
+    [Fact]
+    public void Defer_NodeField_Should_PlanLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: catalog
+            type Query {
+              node(id: ID!): Node @lookup
+              productById(id: ID!): Product @lookup @shareable
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            type Product implements Node {
+              id: ID!
+              name: String!
+            }
+            """,
+            """
+            # name: reviews
+            type Query {
+              productById(id: ID!): Product @lookup @shareable
+            }
+
+            type Product {
+              id: ID!
+              rating: Float!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              node(id: "UHJvZHVjdDox") {
+                id
+                ... @defer(label: "A") {
+                  ... on Product {
+                    name
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private const string CatalogSchema =
         """
         # name: catalog

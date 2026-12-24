@@ -2441,6 +2441,107 @@ public sealed class DeferTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result, stableStream: true);
     }
 
+    [Fact]
+    public async Task Defer_NestedDefer_Should_FetchFromParentSchemaLookup_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema("catalog", CatalogSchema);
+        using var server2 = CreateSourceSchema("reviews", ReviewsSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("catalog", server1),
+            ("reviews", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                productBySlug(slug: "table") {
+                    id
+                    ... @defer(label: "A") {
+                        name
+                        ... @defer(label: "B") {
+                            slug
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_Should_FetchFromParentSchemaLookup_When_ParentSchemaLooksUpByAnotherKey()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "catalog",
+            """
+            type Query {
+                productBySlug(slug: String!): Product @lookup
+            }
+
+            type Product {
+                id: Int! @shareable
+                slug: String! @shareable
+                name: String!
+            }
+            """);
+        using var server2 = CreateSourceSchema(
+            "reviews",
+            """
+            type Query {
+                productById(id: Int!): Product @lookup
+            }
+
+            type Product {
+                id: Int!
+                slug: String! @shareable
+                rating: Float!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("catalog", server1),
+            ("reviews", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                productBySlug(slug: "table") {
+                    id
+                    ... @defer(label: "A") {
+                        name
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
     private const string CatalogSchema =
         """
         type Query {

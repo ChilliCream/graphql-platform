@@ -1,0 +1,87 @@
+id: 0503f6b259bff364f591c325c2c242c6d06f628c160430bda9a1ef83386af843
+operation:
+  - document: |
+      {
+        products {
+          id
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: catalog
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          products {
+            id
+          }
+        }
+      hash: f991ee77bf09e4eaf8786949bcc441cd46d16baa24b422a6c1d66a03854fa31c
+      shortHash: f991ee77
+      xxHash: 11674115490493392138
+    resultSelectionSet: >-
+      { products }
+deliveryGroups:
+  - id: 0
+    path: $.products
+incrementalPlans:
+  - deliveryGroupIds:
+      - 0
+    parentNodeId: 1
+    requirements:
+      - name: __fusion_1_id
+        type: Int!
+        path: $.products
+        selectionMap: >-
+          id
+    operation:
+      - document: |
+          {
+            products {
+              name
+              id @fusion__requirement
+            }
+          }
+        kind: Query
+        id: 123456789101112#defer_0
+        hash: 123456789101112#defer_0
+        shortHash: "123456789101112"
+    nodes:
+      - id: 1
+        type: Operation
+        schema: catalog
+        operation:
+          name: Op_defer_1
+          kind: Query
+          document: |
+            query Op_defer_1($__fusion_1_id: Int!) {
+              productById(id: $__fusion_1_id) {
+                name
+              }
+            }
+          hash: d411c7f9beea21fd70feb3b6022ee3d5fe27555d8fd96fdbbc446b14c285b49b
+          shortHash: d411c7f9
+          xxHash: 2300477923113642178
+        lookupTypeName: Product
+        resultSelectionSet: >-
+          { name }
+        source: $.productById
+        target: $.products
+        requirements:
+          - name: __fusion_1_id
+            type: Int!
+            path: $.products
+            selectionMap: >-
+              id
+        dependencies:
+          - parentNodeId: 1
