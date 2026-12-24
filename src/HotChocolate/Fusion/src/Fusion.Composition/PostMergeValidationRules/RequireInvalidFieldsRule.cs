@@ -73,6 +73,7 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
                     selectionSet,
                     complexType,
                     complexType.Name,
+                    hasFieldAbove: false,
                     allServed: true,
                     schema,
                     requiringSchemaName,
@@ -104,12 +105,14 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
     /// <summary>
     /// Adds the distinct field paths of <paramref name="selectionSet"/>, selected on
     /// <paramref name="type"/> below <paramref name="path"/>, on which the requiring schema serves
-    /// every field to <paramref name="servedPaths"/>, in selection order.
+    /// every field to <paramref name="servedPaths"/>, in selection order. A <c>__typename</c> leaf
+    /// comes from the schema that resolved the field above it.
     /// </summary>
     private static void CollectServedPaths(
         SelectionSetNode selectionSet,
         ITypeDefinition type,
         string path,
+        bool hasFieldAbove,
         bool allServed,
         MutableSchemaDefinition schema,
         string requiringSchemaName,
@@ -133,6 +136,7 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
                             fieldNode.SelectionSet,
                             field.Type.AsTypeDefinition(),
                             fieldPath,
+                            hasFieldAbove: true,
                             fieldServed,
                             schema,
                             requiringSchemaName,
@@ -141,6 +145,17 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
                     else if (fieldServed && !servedPaths.Contains(fieldPath))
                     {
                         servedPaths.Add(fieldPath);
+                    }
+
+                    break;
+
+                case FieldNode { Name.Value: WellKnownFieldNames.TypeName }
+                    when hasFieldAbove && allServed:
+                    var typeNamePath = $"{path}.{WellKnownFieldNames.TypeName}";
+
+                    if (!servedPaths.Contains(typeNamePath))
+                    {
+                        servedPaths.Add(typeNamePath);
                     }
 
                     break;
@@ -156,6 +171,7 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
                         inlineFragment.SelectionSet,
                         typeInScope,
                         path,
+                        hasFieldAbove,
                         allServed,
                         schema,
                         requiringSchemaName,

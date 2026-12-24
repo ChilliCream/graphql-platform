@@ -339,10 +339,11 @@ internal sealed class SatisfiabilityFactsBuilder
         string? excludeSchema,
         SelectionSetResolutionMode mode)
     {
-        // The type name is available wherever the value holding it is, so it needs no schema.
+        // The type name is available wherever the value holding it is, so it needs no schema. Like
+        // any other leaf, it does not end a path on which the excluded schema resolved every field.
         if (fieldNode.Name.Value == WellKnownFieldNames.TypeName)
         {
-            return true;
+            return mode != SelectionSetResolutionMode.FieldRequireBelowExcludedSchema;
         }
 
         if (!contextType.Fields.TryGetField(fieldNode.Name.Value, out var field))
@@ -352,7 +353,7 @@ internal sealed class SatisfiabilityFactsBuilder
 
         // A field-level @require may resolve fields from the excluded schema as long as every path
         // takes a field from another schema, while a lookup key must avoid it at every level.
-        var isPathExclusion = mode == SelectionSetResolutionMode.FieldRequire;
+        var isPathExclusion = mode != SelectionSetResolutionMode.LookupKey;
 
         foreach (var schemaName in field.GetSchemaNames())
         {
@@ -368,12 +369,18 @@ internal sealed class SatisfiabilityFactsBuilder
                 return true;
             }
 
+            var childMode = isPathExclusion
+                ? schemaName == excludeSchema
+                    ? SelectionSetResolutionMode.FieldRequireBelowExcludedSchema
+                    : SelectionSetResolutionMode.FieldRequire
+                : mode;
+
             if (CanResolveChildSelectionSet(
                 field,
                 schemaName,
                 fieldNode.SelectionSet,
                 isPathExclusion && schemaName != excludeSchema ? null : excludeSchema,
-                mode))
+                childMode))
             {
                 return true;
             }
@@ -449,6 +456,11 @@ internal sealed class SatisfiabilityFactsBuilder
     private enum SelectionSetResolutionMode
     {
         FieldRequire,
+
+        /// <summary>
+        /// A field-level requirement below fields that the excluded schema resolved.
+        /// </summary>
+        FieldRequireBelowExcludedSchema,
         LookupKey
     }
 
