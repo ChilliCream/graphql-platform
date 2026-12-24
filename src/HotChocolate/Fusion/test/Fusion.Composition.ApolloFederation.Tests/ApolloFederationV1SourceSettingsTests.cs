@@ -92,7 +92,7 @@ public sealed class ApolloFederationV1SourceSettingsTests
         Assert.Equal("HCV0026", entry.Code);
         Assert.Equal(
             "If schema 'Products' is an Apollo Federation v1 subgraph, set "
-            + "'extensions.chillicream.apolloFederationSupport.version' to \"1.0\" in its source "
+            + "'extensions.chillicream.apolloFederationSupport.version' to '1.0' in its source "
             + "schema settings. Otherwise remove @extends.",
             entry.Resolution);
     }
@@ -113,7 +113,7 @@ public sealed class ApolloFederationV1SourceSettingsTests
         Assert.Equal("HCV0026", entry.Code);
         Assert.Equal(
             "If schema 'Shipping' is an Apollo Federation v1 subgraph, set "
-            + "'extensions.chillicream.apolloFederationSupport.version' to \"1.0\" in its source "
+            + "'extensions.chillicream.apolloFederationSupport.version' to '1.0' in its source "
             + "schema settings. Otherwise replace @requires with @require on a field argument.",
             entry.Resolution);
     }

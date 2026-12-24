@@ -30,7 +30,7 @@ public sealed class FederationSchemaAnalyzerTests
         Assert.Equal(LogEntryCodes.FederationV1NotSupported, entry.Code);
         Assert.Equal(
             "Link schema 'products' to a versioned Apollo Federation v2 specification URL with "
-            + "@link, for example \"https://specs.apollo.dev/federation/v2.3\".",
+            + "@link, for example 'https://specs.apollo.dev/federation/v2.3'.",
             entry.Resolution);
     }
 
