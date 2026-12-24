@@ -181,7 +181,7 @@ public sealed class RequiresPathCompositionTests
     }
 
     [Fact]
-    public void Compose_Should_FailWithRequireInvalidFields_When_RequiresReachesExternalFieldOfImplementingTypeThroughInterfaceField()
+    public void Compose_Should_Fail_When_RequiresReachesExternalFieldThroughInterfaceField()
     {
         // arrange
         const string a =
