@@ -1,0 +1,7 @@
+<Project>
+  <Import Project="../Directory.Build.targets" />
+  <!-- The release packs and publishes every packable project of src/All.slnx. Foam is not released with it. -->
+  <PropertyGroup Condition="'$(SolutionFileName)' == 'All.slnx'">
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>
