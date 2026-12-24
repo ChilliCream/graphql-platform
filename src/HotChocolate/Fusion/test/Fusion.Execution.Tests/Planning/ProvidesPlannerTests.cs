@@ -158,7 +158,85 @@ public sealed class ProvidesPlannerTests : FusionTestBase
             """);
 
         // assert
-        // op4 fetches 'weight' from 'orders' via the @provides inlining path, not despite @external.
+        // op1 fetches 'weight' from 'orders' because 'Order.item' provides it, despite @external.
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void PlanOperation_Should_ReadRequirementThroughLookup_When_EventStreamMessageLacksProvidedField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            schema {
+              query: Query
+              subscription: Subscription
+            }
+
+            type Query {
+              orderById(id: ID!): Order @lookup
+            }
+
+            type Subscription {
+              orderChanged: Order @eventStream(message: "id item { sku }", topics: ["orderChanged"])
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              item: Item @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              weight: Int @external
+            }
+            """,
+            """
+            # name: shipping
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              shippingCost(weight: Int @require(field: "weight")): Float
+            }
+            """,
+            """
+            # name: inventory
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              weight: Int
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            subscription {
+              orderChanged {
+                item {
+                  shippingCost
+                }
+              }
+            }
+            """);
+
+        // assert
         MatchSnapshot(plan);
     }
 

@@ -1,0 +1,90 @@
+id: 9d8e10bcfceb098b69948adc1eb0174da970c43f94635673d71a00faac89cc25
+operation:
+  - document: |
+      subscription {
+        orderChanged {
+          item {
+            shippingCost
+            sku @fusion__requirement
+            weight @fusion__requirement
+          }
+        }
+      }
+    kind: Subscription
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 7
+nodes:
+  - id: 1
+    type: EventStream
+    fieldName: orderChanged
+    resultSelectionSet: >-
+      { orderChanged }
+    eventStream:
+      schema: orders
+      topics: [orderChanged]
+      message: "{ id item { sku } }"
+  - id: 3
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_weight: Int, $__fusion_3_sku: String!) {
+          itemBySku(sku: $__fusion_3_sku) {
+            shippingCost(weight: $__fusion_2_weight)
+          }
+        }
+      hash: e30233fd5c5389558d192846d0f466659be1855f627d239ba5ac49cc3df6d9ec
+      shortHash: e30233fd
+      xxHash: 3473432173047051175
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { shippingCost }
+    source: $.itemBySku
+    target: $.orderChanged.item
+    requirements:
+      - name: __fusion_2_weight
+        type: Int
+        path: $.orderChanged.item
+        selectionMap: >-
+          weight
+      - name: __fusion_3_sku
+        type: String!
+        path: $.orderChanged.item
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1
+      - id: 4
+  - id: 4
+    type: Operation
+    schema: inventory
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_sku: String!) {
+          itemBySku(sku: $__fusion_4_sku) {
+            weight
+          }
+        }
+      hash: 8e16f0890abb8142b39d6ca0892ac4c2da2a5d5182781cd9f921cdd46b000aac
+      shortHash: 8e16f089
+      xxHash: 14344985570057516155
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { weight }
+    source: $.itemBySku
+    target: $.orderChanged.item
+    requirements:
+      - name: __fusion_4_sku
+        type: String!
+        path: $.orderChanged.item
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1

@@ -1,0 +1,111 @@
+id: 13d6c324ab38578c995e13e9e355befff441d303e1d37b3fc266fdbaa4724396
+operation:
+  - document: |
+      {
+        root {
+          a {
+            b {
+              l {
+                f
+                x @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+            id @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          root {
+            a {
+              id
+            }
+          }
+        }
+      hash: 582be4e91d6f4c337cc689055501d3580838c7a9a90dcda2a70f74f327ea751f
+      shortHash: 582be4e9
+      xxHash: 3115987816502534980
+    resultSelectionSet: >-
+      { root }
+  - id: 2
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          h1ById(id: $__fusion_1_id) {
+            b {
+              l {
+                x
+              }
+              id
+            }
+          }
+        }
+      hash: 876b9f768f26d70d340460804e97621ff0ae634045ec70dc2c4b99ef36cf9ef2
+      shortHash: 876b9f76
+      xxHash: 9899758875332283873
+    lookupTypeName: H1
+    resultSelectionSet: >-
+      { b { l { __typename x } id } }
+    source: $.h1ById
+    target: $.root.a
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.root.a
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: ID!, $__fusion_3_v: String) {
+          h2ById(id: $__fusion_2_id) {
+            l {
+              f(v: $__fusion_3_v)
+            }
+          }
+        }
+      hash: 401d136377bb0eac5f4f7f2f766156b2aad0ee1b6e410b2bd9d9816e18805c60
+      shortHash: 401d1363
+      xxHash: 12498796497740261391
+    lookupTypeName: H2
+    resultSelectionSet: >-
+      { l { f } }
+    source: $.h2ById
+    target: $.root.a.b
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.root.a.b
+        selectionMap: >-
+          id
+      - name: __fusion_3_v
+        type: String
+        path: $.root.a.b.l
+        selectionMap: >-
+          x
+    dependencies:
+      - id: 2

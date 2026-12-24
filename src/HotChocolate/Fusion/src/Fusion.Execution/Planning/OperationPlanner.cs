@@ -37,6 +37,7 @@ public sealed partial class OperationPlanner
     private readonly IPolicyResolver _policyResolver;
     private readonly FrozenSet<string>? _protectedFieldNames;
     private bool? _schemaHasDivergentInterfaceFields;
+    private FrozenSet<string>? _schemasWithProvides;
 
     public OperationPlanner(
         FusionSchemaDefinition schema,
@@ -73,7 +74,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 19, 0);
+    public static Version Version { get; } = new(2, 31, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1539,6 +1540,7 @@ public sealed partial class OperationPlanner
                 workItemSelectionSet.Path,
                 lookupStepId,
                 index,
+                providesScope: null,
                 ref steps,
                 out var unresolvable,
                 out var ancestorFieldsWithRequirements,
@@ -3321,6 +3323,7 @@ public sealed partial class OperationPlanner
                 dependentStepId,
                 index,
                 requirementAliases,
+                GetProvidedFields(current, step, target.SelectionSetId, index),
                 out var updatedStep,
                 out var unresolvable,
                 out var nestedFieldsWithRequirements,
@@ -3424,7 +3427,7 @@ public sealed partial class OperationPlanner
         {
             if (TryInlineIntoAncestorStep(
                 ancestorMatch, requirements, target.Path,
-                dependentStepId, index, ref steps, out var unresolvable,
+                dependentStepId, index, GetProvidedFields(current, ancestorMatch, index), ref steps, out var unresolvable,
                 out var nestedAncestorFieldsWithRequirements,
                 treatSourceExternalAsUnresolvable: sourceSchemaNodePolicy is not null))
             {
@@ -3493,6 +3496,7 @@ public sealed partial class OperationPlanner
         int dependentStepId,
         SelectionSetIndexBuilder index,
         RequirementAliasContext requirementAliases,
+        SelectionSetNode? providesScope,
         out OperationPlanStep updatedStep,
         out ImmutableStack<ConditionedSelectionSet> unresolvable,
         out ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
@@ -3519,7 +3523,7 @@ public sealed partial class OperationPlanner
         };
 
         var (resolvable, partitionUnresolvable, partitionFieldsWithRequirements, _) =
-            _partitioner.Partition(input);
+            _partitioner.Partition(input, providesScope);
 
         if (resolvable is not { Selections.Count: > 0 })
         {
@@ -3647,6 +3651,42 @@ public sealed partial class OperationPlanner
 
         unresolvable = partitionUnresolvable;
         return true;
+    }
+
+    // Gets the fields that the parent fields in the step provide to the selection set with
+    // @provides, or null if they provide none. An event stream message only holds the fields of
+    // its own shape, so its parent fields provide none.
+    private SelectionSetNode? GetProvidedFields(
+        PlanNode current,
+        OperationPlanStep step,
+        uint selectionSetId,
+        SelectionSetIndexBuilder index)
+    {
+        if (!HasProvides(step.SchemaName!)
+            || (current.EventStreamDirective is not null
+                && step.Definition.Operation is OperationType.Subscription)
+            || FindSelectionSet(
+                step.Definition.SelectionSet,
+                index,
+                step.RootSelectionSetId) is not { } root)
+        {
+            return null;
+        }
+
+        return _partitioner.GetProvidedFields(step.SchemaName!, root, step.Type, selectionSetId, index);
+    }
+
+    private bool HasProvides(string schemaName)
+    {
+        _schemasWithProvides ??= _schema.Types.AsEnumerable(allowInaccessibleFields: true)
+            .OfType<FusionComplexTypeDefinition>()
+            .SelectMany(type => type.Fields.AsEnumerable(allowInaccessibleFields: true))
+            .SelectMany(field => field.Sources.Members)
+            .Where(source => source.Provides is not null)
+            .Select(source => source.SchemaName)
+            .ToFrozenSet(StringComparer.Ordinal);
+
+        return _schemasWithProvides.Contains(schemaName);
     }
 
     private static SelectionSetNode? FindSelectionSet(
@@ -4891,6 +4931,7 @@ public sealed partial class OperationPlanner
         SelectionPath path,
         int dependentStepId,
         SelectionSetIndexBuilder index,
+        SelectionSetNode? providesScope,
         ref ImmutableList<PlanStep> steps,
         out ImmutableStack<ConditionedSelectionSet> unresolvable,
         out ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
@@ -4919,7 +4960,7 @@ public sealed partial class OperationPlanner
         };
 
         var (resolvable, partitionUnresolvable, partitionFieldsWithRequirements, _) =
-            _partitioner.Partition(input);
+            _partitioner.Partition(input, providesScope);
 
         if (resolvable is not { Selections.Count: > 0 })
         {
@@ -4954,6 +4995,42 @@ public sealed partial class OperationPlanner
         fieldsWithRequirements = partitionFieldsWithRequirements;
 
         return true;
+    }
+
+    // Gets the fields that the parent fields in the step and the connectors provide to the target.
+    private SelectionSetNode? GetProvidedFields(
+        PlanNode current,
+        AncestorStepMatch match,
+        SelectionSetIndexBuilder index)
+    {
+        var schemaName = match.Step.SchemaName!;
+
+        if (!HasProvides(schemaName))
+        {
+            return null;
+        }
+
+        var fields = GetProvidedFields(current, match.Step, match.SelectionSetId, index);
+        var type = match.Type;
+
+        foreach (var connector in match.Connectors)
+        {
+            if (!_partitioner.TryEnterProvidesScope(
+                schemaName,
+                connector.Node,
+                type,
+                fields,
+                out _,
+                out var childType,
+                out fields))
+            {
+                return null;
+            }
+
+            type = childType;
+        }
+
+        return fields;
     }
 
     private static SelectionSetNode WrapSelectionsInConnectors(

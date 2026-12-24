@@ -1,0 +1,334 @@
+title: Require_Should_KeepOtherFields_When_RequiringFieldIsConditional
+request:
+  document: |
+    query($withCost: Boolean!) {
+      orders {
+        item {
+          name
+          shippingCost @include(if: $withCost)
+        }
+      }
+    }
+  variables: |
+    {
+      "withCost": true
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "item": {
+              "name": "name of s1",
+              "shippingCost": 11
+            }
+          },
+          {
+            "item": {
+              "name": "name of s2",
+              "shippingCost": 22
+            }
+          },
+          {
+            "item": {
+              "name": "name of s3",
+              "shippingCost": 33
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Mutation {
+        createOrders: [Order!]!
+      }
+
+      type Book implements Media @key(fields: "sku") {
+        sku: String!
+        weight: Int @external
+      }
+
+      type Dimensions {
+        weight: Int @external
+      }
+
+      type Film implements Media @key(fields: "sku") {
+        sku: String!
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String!
+        weight: Int @external
+        dimensions: Dimensions @external
+      }
+
+      type Order {
+        item: Item! @provides(fields: "weight")
+        measuredItem: Item! @provides(fields: "dimensions { weight }")
+        replacement: Item!
+        media: Media! @provides(fields: "... on Book { weight }")
+        id: String!
+      }
+
+      interface Media {
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_237bb65e_1 {
+              orders {
+                item {
+                  sku
+                  weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "item": {
+                        "sku": "s1",
+                        "weight": 1
+                      }
+                    },
+                    {
+                      "item": {
+                        "sku": "s2",
+                        "weight": 2
+                      }
+                    },
+                    {
+                      "item": {
+                        "sku": "s3",
+                        "weight": 3
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        bookBySku(sku: String!): Book @lookup @internal
+        filmBySku(sku: String!): Film @lookup @internal
+      }
+
+      type Book @key(fields: "sku") {
+        bookCost(weight: Int @require(field: "weight")): Int
+        sku: String!
+      }
+
+      type Film @key(fields: "sku") {
+        filmCost(weight: Int @require(field: "weight")): Int
+        sku: String!
+      }
+
+      type Item @key(fields: "sku") {
+        shippingCost(weight: Int @require(field: "weight")): Int
+        handlingFee(weight: Int @require(field: "weight")): Int
+        packagingCost(weight: Int @require(field: "dimensions.weight")): Int
+        label(
+          weight: Int @require(field: "weight")
+          size: Int @require(field: "size")
+        ): String!
+        sku: String!
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_237bb65e_2(
+              $withCost: Boolean!
+              $__fusion_1_sku: String!
+              $__fusion_2_weight: Int
+            ) {
+              itemBySku(sku: $__fusion_1_sku) {
+                name
+                shippingCost(weight: $__fusion_2_weight) @include(if: $withCost)
+              }
+            }
+          variables: |
+            [
+              {
+                "withCost": true,
+                "__fusion_1_sku": "s1",
+                "__fusion_2_weight": 1
+              },
+              {
+                "withCost": true,
+                "__fusion_1_sku": "s2",
+                "__fusion_2_weight": 2
+              },
+              {
+                "withCost": true,
+                "__fusion_1_sku": "s3",
+                "__fusion_2_weight": 3
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "name": "name of s1",
+                    "shippingCost": 11
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "name": "name of s2",
+                    "shippingCost": 22
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "name": "name of s3",
+                    "shippingCost": 33
+                  }
+                }
+              }
+  - name: inventory
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        bookBySku(sku: String!): Book @lookup @internal
+        filmBySku(sku: String!): Film @lookup @internal
+      }
+
+      type Book @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Dimensions {
+        weight: Int
+      }
+
+      type Film @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String!
+        weight: Int
+        size: Int
+        dimensions: Dimensions
+      }
+operationPlan:
+  id: 7042f0ecc403be405b3d4ca26648b895ae7322dc50164f2bf1260d4aa8587dd4
+  operation:
+    - document: |
+        query($withCost: Boolean!) {
+          orders {
+            item {
+              name
+              sku @fusion__requirement
+              weight @fusion__requirement
+              shippingCost @include(if: $withCost)
+            }
+          }
+        }
+      kind: Query
+      id: 6449c3ea0bb5533ddab2e6b2e67b0dde
+      hash: 237bb65e8e5bca546669c0da853794b0
+      shortHash: 237bb65e
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_237bb65e_1
+        kind: Query
+        document: |
+          query Op_237bb65e_1 {
+            orders {
+              item {
+                sku
+                weight
+              }
+            }
+          }
+        hash: b2e7f10f12cca81d41a1e81a88705efa6786aa6c0cd76f63244e30eecafabfd3
+        shortHash: b2e7f10f
+        xxHash: 4807806568297816970
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_237bb65e_2
+        kind: Query
+        document: |
+          query Op_237bb65e_2(
+            $withCost: Boolean!
+            $__fusion_1_sku: String!
+            $__fusion_2_weight: Int
+          ) {
+            itemBySku(sku: $__fusion_1_sku) {
+              name
+              shippingCost(weight: $__fusion_2_weight) @include(if: $withCost)
+            }
+          }
+        hash: fb4aad47dc894b5824839722f3fcdf84b4b19140741b45d18bfccb5fb7cff3f9
+        shortHash: fb4aad47
+        xxHash: 11981007902976384220
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { name shippingCost }
+      source: $.itemBySku
+      target: $.orders.item
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.item
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.item
+          selectionMap: >-
+            weight
+      forwardedVariables:
+        - withCost
+      dependencies:
+        - id: 1
