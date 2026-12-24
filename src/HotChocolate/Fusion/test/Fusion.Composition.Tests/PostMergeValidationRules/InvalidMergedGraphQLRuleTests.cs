@@ -66,7 +66,7 @@ public sealed class InvalidMergedGraphQLRuleTests : RuleTestBase
                 """
                 {
                     "message": "In the composed schema: Input Object 'First' cannot be provided a finite value because it references itself through fields: 'First.second', 'Second.first'.",
-                    "resolution": "Change the source schemas so that the merged types, default values and deprecations agree.",
+                    "resolution": "Make at least one field on the cycle through 'First' nullable or a list in every source schema that defines the field. A field that only some source schemas define is removed from the merged type and cannot break the cycle.",
                     "code": "INVALID_MERGED_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "First",
@@ -116,7 +116,7 @@ public sealed class InvalidMergedGraphQLRuleTests : RuleTestBase
                 """
                 {
                     "message": "In the composed schema: Input Object 'First' cannot be provided a finite value because it references itself through fields: 'First.second', 'Second.first'.",
-                    "resolution": "Change the source schemas so that the merged types, default values and deprecations agree.",
+                    "resolution": "Make at least one field on the cycle through 'First' nullable or a list in every source schema that defines the field. A field that only some source schemas define is removed from the merged type and cannot break the cycle.",
                     "code": "INVALID_MERGED_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "First",
@@ -164,7 +164,7 @@ public sealed class InvalidMergedGraphQLRuleTests : RuleTestBase
                 """
                 {
                     "message": "In the composed schema: Input Object 'X' cannot be provided a finite value because it references itself through fields: 'X.y', 'Y.x'.",
-                    "resolution": "Change the source schemas so that the merged types, default values and deprecations agree.",
+                    "resolution": "Make at least one field on the cycle through 'X' nullable or a list in every source schema that defines the field. A field that only some source schemas define is removed from the merged type and cannot break the cycle.",
                     "code": "INVALID_MERGED_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "X",
@@ -239,7 +239,7 @@ public sealed class InvalidMergedGraphQLRuleTests : RuleTestBase
                 """
                 {
                     "message": "In the composed schema: Invalid circular reference. The default value of Input Object field 'X.y' references itself via the default values of: 'Y.x'.",
-                    "resolution": "Change the source schemas so that the merged types, default values and deprecations agree.",
+                    "resolution": "Remove or change the default value of 'X.y' in the source schema that declares it, so that the default values on the cycle no longer reference each other.",
                     "code": "INVALID_MERGED_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "X.y",
@@ -306,7 +306,7 @@ public sealed class InvalidMergedGraphQLRuleTests : RuleTestBase
                 """
                 {
                     "message": "In the composed schema: The default value of input field 'Filter.limit' is not compatible with the type 'Int!'.",
-                    "resolution": "Change the source schemas so that the merged types, default values and deprecations agree.",
+                    "resolution": "Change the default value of 'Filter.limit' in the source schemas so that it is a valid value of the merged type and names only input fields that are accessible in the composed schema.",
                     "code": "INVALID_MERGED_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Filter.limit",
@@ -372,7 +372,7 @@ public sealed class InvalidMergedGraphQLRuleTests : RuleTestBase
                 """
                 {
                     "message": "In the composed schema: The default value of argument 'Query.products(filter:)' specifies the unknown input field 'secret'.",
-                    "resolution": "Change the source schemas so that the merged types, default values and deprecations agree.",
+                    "resolution": "Change the default value of 'Query.products(filter:)' in the source schemas so that it is a valid value of the merged type and names only input fields that are accessible in the composed schema.",
                     "code": "INVALID_MERGED_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Query.products(filter:)",
@@ -412,7 +412,7 @@ public sealed class InvalidMergedGraphQLRuleTests : RuleTestBase
                 """
                 {
                     "message": "In the composed schema: The required Input Object field 'Filter.limit' cannot be deprecated.",
-                    "resolution": "Change the source schemas so that the merged types, default values and deprecations agree.",
+                    "resolution": "Remove @deprecated from 'Filter.limit', or make it nullable or give it a default value in every source schema that defines it.",
                     "code": "INVALID_MERGED_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Filter.limit",
@@ -452,7 +452,7 @@ public sealed class InvalidMergedGraphQLRuleTests : RuleTestBase
                 """
                 {
                     "message": "In the composed schema: The required argument 'Product.reviews(limit:)' cannot be deprecated.",
-                    "resolution": "Change the source schemas so that the merged types, default values and deprecations agree.",
+                    "resolution": "Remove @deprecated from 'Product.reviews(limit:)', or make it nullable or give it a default value in every source schema that defines it.",
                     "code": "INVALID_MERGED_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Product.reviews(limit:)",
