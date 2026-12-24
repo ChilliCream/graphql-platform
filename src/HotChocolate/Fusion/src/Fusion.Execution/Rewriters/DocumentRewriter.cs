@@ -107,9 +107,9 @@ public sealed partial class DocumentRewriter(
         var fieldName = fieldNode.Name.Value;
         ITypeDefinition? fieldType = null;
 
-        if (fieldNode.SelectionSet is not null && context.Type is IComplexTypeDefinition complexType)
+        if (fieldNode.SelectionSet is not null && context.Type is FusionComplexTypeDefinition complexType)
         {
-            if (!complexType.Fields.TryGetField(fieldName, out var field))
+            if (!complexType.Fields.TryGetField(fieldName, allowInaccessibleFields: true, out var field))
             {
                 throw ThrowHelper.FieldDoesNotExistOnType(fieldNode, complexType.Name);
             }
