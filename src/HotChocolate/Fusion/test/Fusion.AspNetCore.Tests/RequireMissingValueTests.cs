@@ -266,10 +266,9 @@ public sealed class RequireMissingValueTests : FusionTestBase
     }
 
     [Theory]
-    [InlineData("lookup-null")]
     [InlineData("lookup-error")]
     [InlineData("all")]
-    public async Task Require_Should_LeaveDetailsNull_When_LookupOfAnchorObjectHasNoEntity(string mode)
+    public async Task Require_Should_ReportOnlyErrorOfSourceSchema_When_ValueIsBelowObjectOfAnotherLookup(string mode)
     {
         // arrange
         using var a = CreateSourceSchema("a", b => b.AddQueryType<AnchorProducts.Query>());
@@ -644,12 +643,9 @@ public sealed class RequireMissingValueTests : FusionTestBase
             [Lookup]
             [Internal]
             public Product? GetProductById(int id, [Service] Setup setup)
-                => (id, setup.Mode) switch
-                {
-                    (2, "lookup-null") => null,
-                    (2, "lookup-error") => throw new GraphQLException("The product could not be loaded."),
-                    _ => new Product(id)
-                };
+                => (id, setup.Mode) is (2, "lookup-error")
+                    ? throw new GraphQLException("The product could not be loaded.")
+                    : new Product(id);
         }
 
         public sealed record Product([property: Shareable] int Id)

@@ -1,4 +1,4 @@
-title: Require_Should_LeaveDetailsNull_When_LookupOfAnchorObjectHasNoEntity
+title: Require_Should_ReportOnlyErrorOfSourceSchema_When_ValueIsBelowObjectOfAnotherLookup
 request:
   document: |
     {
@@ -25,7 +25,17 @@ response:
             "details": null
           }
         ]
-      }
+      },
+      "errors": [
+        {
+          "message": "The product could not be loaded.",
+          "path": [
+            "products",
+            1,
+            "details"
+          ]
+        }
+      ]
     }
 sourceSchemas:
   - name: a
@@ -118,6 +128,14 @@ sourceSchemas:
               }
             - |
               {
+                "errors": [
+                  {
+                    "message": "The product could not be loaded.",
+                    "path": [
+                      "productById"
+                    ]
+                  }
+                ],
                 "data": {
                   "productById": null
                 }

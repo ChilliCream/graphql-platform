@@ -1,0 +1,258 @@
+title: Lookup_Should_NullOnlyMediaWithMissingKey_When_KeyOfOneMediaWasNeverWritten
+request:
+  document: |
+    {
+      items {
+        id
+        media {
+          ownerLabel
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "media": null
+          },
+          {
+            "id": "i2",
+            "media": {
+              "ownerLabel": "Owner o2"
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            0,
+            "media",
+            "ownerLabel"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        photoById(id: String!): Photo @lookup
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String @shareable
+      }
+
+      type Photo @key(fields: "id") {
+        id: String!
+        owner: Owner
+      }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        media: Media
+        id: String!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String @shareable
+      }
+
+      type Photo implements Media @key(fields: "id") {
+        id: String!
+        owner: Owner @external
+      }
+
+      type Video implements Media {
+        id: String!
+        owner: Owner
+      }
+
+      interface Media {
+        id: String!
+        owner: Owner
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_ec9578fe_1 {
+              items {
+                id
+                media {
+                  __typename
+                  owner {
+                    id
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "media": {
+                        "__typename": "Photo",
+                        "owner": null
+                      }
+                    },
+                    {
+                      "id": "i2",
+                      "media": {
+                        "__typename": "Video",
+                        "owner": {
+                          "id": "o2"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        mediaByOwnerId(ownerId: String! @is(field: "owner.id")): Media
+          @lookup
+          @internal
+      }
+
+      type Photo implements Media @key(fields: "owner { id }") {
+        ownerLabel: String!
+      }
+
+      type Video implements Media @key(fields: "owner { id }") {
+        ownerLabel: String!
+      }
+
+      interface Media @key(fields: "owner { id }") {
+        ownerLabel: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_ec9578fe_2($__fusion_1_ownerId: String!) {
+              mediaByOwnerId(ownerId: $__fusion_1_ownerId) {
+                __typename
+                ownerLabel
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_ownerId": "o2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "mediaByOwnerId": {
+                    "__typename": "Video",
+                    "ownerLabel": "Owner o2"
+                  }
+                }
+              }
+operationPlan:
+  id: 5600e8054d418fb99bd208cd8f6e14ac8dd90aa4607528aafaf2d74aaf53cf04
+  operation:
+    - document: |
+        {
+          items {
+            id
+            media {
+              __typename @fusion__requirement
+              ownerLabel
+              owner @fusion__requirement {
+                id @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: ce4ad18369f04e54d5f79a24fe8cfda5
+      hash: ec9578fec884c92238ff72f9eb304900
+      shortHash: ec9578fe
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_ec9578fe_1
+        kind: Query
+        document: |
+          query Op_ec9578fe_1 {
+            items {
+              id
+              media {
+                __typename
+                owner {
+                  id
+                }
+              }
+            }
+          }
+        hash: d5bae0bc03ab40bff01e9a6899c33c8a59c36b47e053a2d0c011d68217bae855
+        shortHash: d5bae0bc
+        xxHash: 11099543974191956251
+      resultSelectionSet: >-
+        { items { id media { __typename owner { id } } } }
+    - id: 2
+      type: Operation
+      schema: r
+      operation:
+        name: Op_ec9578fe_2
+        kind: Query
+        document: |
+          query Op_ec9578fe_2($__fusion_1_ownerId: String!) {
+            mediaByOwnerId(ownerId: $__fusion_1_ownerId) {
+              __typename
+              ownerLabel
+            }
+          }
+        hash: 4f9d407d1d96317448c4b8a179466ea7a84c0eaa229158cd73efffce145b93c4
+        shortHash: 4f9d407d
+        xxHash: 12404110244407762511
+      lookupTypeName: Media
+      resultSelectionSet: >-
+        { __typename ownerLabel }
+      source: $.mediaByOwnerId
+      target: $.items.media
+      requirements:
+        - name: __fusion_1_ownerId
+          type: String!
+          path: $.items.media
+          selectionMap: >-
+            owner.id
+      dependencies:
+        - id: 1

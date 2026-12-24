@@ -1,4 +1,4 @@
-title: Require_Should_LeaveDetailsNull_When_LookupOfAnchorObjectHasNoEntity
+title: Require_Should_ReportOnlyErrorOfSourceSchema_When_ValueIsBelowObjectOfAnotherLookup
 request:
   document: |
     {
