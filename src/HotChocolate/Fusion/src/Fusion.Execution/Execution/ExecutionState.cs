@@ -386,7 +386,12 @@ internal sealed class ExecutionState
         }
         else if (result.Status is ExecutionStatus.Skipped or ExecutionStatus.Failed)
         {
-            SkipNode(plan, node, completeDependents: true, hasFailed: result.Status is ExecutionStatus.Failed);
+            // A batch whose operations were all skipped because a dependency failed passes the failure on.
+            SkipNode(
+                plan,
+                node,
+                completeDependents: true,
+                hasFailed: result.Status is ExecutionStatus.Failed || HasFailedDependency(node));
         }
     }
 
