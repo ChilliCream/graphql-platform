@@ -1213,7 +1213,7 @@ internal sealed partial class PlanInspector(
             .Build(name.Identifier, Owner, _factories.GetImportNamespaces(factory), call.Expression, CancellationToken);
     }
 
-    private bool HasVisibleFactory(InvocationExpressionSyntax call, SimpleNameSyntax name)
+    private bool HasVisibleFactory(ExpressionSyntax call, SimpleNameSyntax name)
         => HasVisibleSourceFactory(name, factory: null)
         || ReadImportedFactory(call, null, name.Identifier.ValueText, FindFactoryArity(name))
             is { Contract: not null }

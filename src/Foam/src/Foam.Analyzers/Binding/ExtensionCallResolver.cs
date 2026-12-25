@@ -148,7 +148,8 @@ internal sealed class ExtensionCallResolver(
             && !ImportedStepContracts.HasUnboundMethodTypeArguments(selected)
             && !selected.TypeArguments.Any(type =>
                 ValueExpressionInspector.HasUnboundPart(type) || IsGuess(call, type)
-            ))
+            )
+            && !UnboundValues.ReadsHelper(Model, call, CancellationToken))
         {
             factory = factory!.Arity == 0 ? factory : factory.Construct(selected!.TypeArguments.ToArray());
         }
@@ -303,7 +304,8 @@ internal sealed class ExtensionCallResolver(
         var actual = Model.GetTypeInfo(expression, CancellationToken).Type;
         if (actual is not null
             && GetValueType(actual) is { } actualValue
-            && HasUsableValue(expression, actualValue))
+            && HasUsableValue(expression, actualValue)
+            && !UnboundValues.ReadsHelper(Model, expression, CancellationToken))
         {
             return actualValue;
         }

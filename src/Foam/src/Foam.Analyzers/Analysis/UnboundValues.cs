@@ -8,7 +8,8 @@ namespace Foam.Analyzers.Analysis;
 /// <summary>
 /// Finds the expressions whose type C# cannot know yet. The value of a step has no type before its factory is
 /// generated. C# still binds a call on it to any extension method of that name, and gives the type of that method to
-/// the call and to every variable that is computed from it.
+/// the call and to every variable that is computed from it. A helper method that has the name of a step does
+/// the same to the call of the step.
 /// </summary>
 internal static class UnboundValues
 {
@@ -45,10 +46,43 @@ internal static class UnboundValues
             ? null
             : model.GetTypeInfo(expression, cancellationToken).Type;
 
+    /// <summary>
+    /// Reports whether C# takes the type of the expression from a helper method that has the name of a step. Without
+    /// <paramref name="isStep"/>, any helper method that returns a step counts.
+    /// </summary>
+    public static bool ReadsHelper(
+        SemanticModel model,
+        ExpressionSyntax expression,
+        CancellationToken cancellationToken,
+        Func<SimpleNameSyntax, bool>? isStep = null)
+        => DecideType(model, [expression], cancellationToken, onlyHelpers: true, isStep);
+
+    // A plan cannot call a method that returns a step without being a factory. Such a call is rejected or runs the step of
+    // the same name, whose value can have another type.
+    private static bool BindsHelper(SemanticModel model, SymbolInfo info)
+    {
+        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
+        // C# also gives a call the type of a method that its arguments do not fit.
+        var methods = info.Symbol is { } bound ? [bound] : info.CandidateSymbols;
+        return methods.OfType<IMethodSymbol>().Any(IsHelper);
+
+        bool IsHelper(IMethodSymbol method)
+        {
+            var step = method.ReturnType.IsDefinition(symbols.Step)
+                ? method.ReturnType
+                : method.ReturnType.AllInterfaces.FirstOrDefault(item => item.IsDefinition(symbols.Step));
+            return step is not null
+                && !(method.ReducedFrom ?? method).HasAttribute(symbols.StepFactoryAttribute)
+                && !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, step.ContainingAssembly);
+        }
+    }
+
     private static bool DecideType(
         SemanticModel model,
         IEnumerable<SyntaxNode> sources,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool onlyHelpers = false,
+        Func<SimpleNameSyntax, bool>? isStep = null)
     {
         var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         var pending = new Stack<SyntaxNode>(sources);
@@ -56,15 +90,22 @@ internal static class UnboundValues
         {
             foreach (var name in ReadTypeSources(model, pending.Pop(), cancellationToken))
             {
-                var variable = model.GetSymbolInfo(name, cancellationToken).Symbol;
-                if (!ProjectionNames.IsUnqualifiedName(name)
+                var info = model.GetSymbolInfo(name, cancellationToken);
+                if (BindsHelper(model, info) && isStep?.Invoke(name) != false)
+                {
+                    return true;
+                }
+
+                var variable = info.Symbol;
+                if (name is not IdentifierNameSyntax identifier
+                    || !ProjectionNames.IsUnqualifiedName(identifier)
                     || variable is not (ILocalSymbol or IParameterSymbol or IRangeVariableSymbol)
                     || !visited.Add(variable))
                 {
                     continue;
                 }
 
-                if (ValueExpressionInspector.IsUnbound(model.GetTypeInfo(name, cancellationToken).Type))
+                if (!onlyHelpers && ValueExpressionInspector.IsUnbound(model.GetTypeInfo(name, cancellationToken).Type))
                 {
                     return true;
                 }
@@ -79,12 +120,12 @@ internal static class UnboundValues
         return false;
     }
 
-    private static IEnumerable<IdentifierNameSyntax> ReadTypeSources(
+    private static IEnumerable<SimpleNameSyntax> ReadTypeSources(
         SemanticModel model,
         SyntaxNode source,
         CancellationToken cancellationToken)
     {
-        return source.DescendantNodesAndSelf(CanDecide).OfType<IdentifierNameSyntax>().Where(CanDecide);
+        return source.DescendantNodesAndSelf(CanDecide).OfType<SimpleNameSyntax>().Where(CanDecide);
 
         // An expression that states its type has it for any operand.
         bool CanDecide(SyntaxNode node)

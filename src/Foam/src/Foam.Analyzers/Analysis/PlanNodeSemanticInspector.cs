@@ -557,7 +557,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 && returned.TypeArguments.All(argument =>
                     CanNameHere(model, argument, ownerPosition)
                     && !GuessedLoopTypes.Contains(model, _symbols, expression, argument, cancellationToken)
-                ))
+                )
+                && !UnboundValues.ReadsHelper(model, expression, cancellationToken))
             {
                 name +=
                     $"<{string.Join(", ", returned.TypeArguments.Select(argument => GeneratedTypeNames.For(Compilation).Format(argument)))}>";

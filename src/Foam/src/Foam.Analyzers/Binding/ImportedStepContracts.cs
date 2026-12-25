@@ -142,9 +142,10 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             && SymbolEqualityComparer.Default.Equals(selected.OriginalDefinition, factory)
             && (
                 arity is not null
-                || !selected.TypeArguments.Any(type =>
-                    GuessedLoopTypes.Contains(context.SemanticModel, _symbols, expression, type, cancellationToken)
-                )))
+                || !UnboundValues.ReadsHelper(context.SemanticModel, expression, cancellationToken)
+                    && !selected.TypeArguments.Any(type =>
+                        GuessedLoopTypes.Contains(context.SemanticModel, _symbols, expression, type, cancellationToken)
+                    )))
         {
             factory = selected;
         }

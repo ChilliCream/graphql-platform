@@ -35,8 +35,13 @@ internal sealed partial class PlanInspector
         => method?.ReturnType is INamedTypeSymbol { TypeArguments.Length: 1 } result
         && PlanNodeSemanticInspector.CanNameHere(Model, result.TypeArguments[0], call.SpanStart)
         && !GuessedLoopTypes.Contains(Model, Symbols, call, result.TypeArguments[0], CancellationToken)
+        && !UnboundValues.ReadsHelper(Model, call, CancellationToken, IsBareStep)
             ? FormatType(result.TypeArguments[0])
             : null;
+
+    // A helper without a step of its name is rejected, and the type of C# keeps the message about it.
+    private bool IsBareStep(SimpleNameSyntax name)
+        => !(name.Parent is MemberAccessExpressionSyntax member && member.Name == name) && HasVisibleFactory(name, name);
 
     private static SeparatedSyntaxList<ParameterSyntax>? MapParameters(LambdaExpressionSyntax lambda)
         => lambda switch

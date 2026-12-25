@@ -73,7 +73,8 @@ internal sealed partial record OverloadObservation(
         string caller = "App.Caller",
         string? entry = null,
         RunResult? library = null,
-        string runtime = "Foam.StepRuntime.Default")
+        string runtime = "Foam.StepRuntime.Default",
+        string plan = "Plan")
     {
         var run = test.Run(allowAuthoredErrors: true);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -92,7 +93,7 @@ internal sealed partial record OverloadObservation(
             .ToArray();
         var ran =
             errors.Length == 0 && issues.Length == 0 && entry is not null
-                ? await RunAsync(run, caller, entry, library, runtime)
+                ? await RunAsync(run, caller, entry, library, runtime, plan)
                 : None;
         return new(
             Join(ReadPlan(run, caller)),
@@ -176,7 +177,8 @@ internal sealed partial record OverloadObservation(
         string caller,
         string entry,
         RunResult? library,
-        string runtime)
+        string runtime,
+        string plan)
     {
         // This class is added after generation, so it takes no part in the choice.
         var tree = CSharpSyntaxTree.ParseText(
@@ -187,7 +189,7 @@ internal sealed partial record OverloadObservation(
                 {
                     var step = {{entry}};
                     var runtime = {{runtime}};
-                    var result = await runtime.RunAsync({{caller}}.Plan, step, default);
+                    var result = await runtime.RunAsync({{caller}}.{{plan}}, step, default);
                     return
                     [
                         .. Model.Ran.Steps,
