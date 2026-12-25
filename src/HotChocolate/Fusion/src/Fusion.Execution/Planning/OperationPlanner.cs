@@ -1468,6 +1468,7 @@ public sealed partial class OperationPlanner
                         conditions,
                         resolvable,
                         unresolvable,
+                        [],
                         workItemSelectionSet.Id,
                         index);
 
@@ -1481,7 +1482,10 @@ public sealed partial class OperationPlanner
 
                 if (keySelectionSets is not null)
                 {
-                    unresolvable = RedirectToMergedSelectionSets(unresolvable, keySelectionSets, index);
+                    unresolvable =
+                        RedirectToMergedSelectionSets(
+                            unresolvable,
+                            GetMergedSelectionSetIds(keySelectionSets, index));
 
                     // Fields with requirements are planned against the id their selection set is registered with.
                     foreach (var entry in unresolvable)
@@ -3950,6 +3954,7 @@ public sealed partial class OperationPlanner
                 readerConditions,
                 resolvable,
                 partitionUnresolvable,
+                fieldsWithRequirements,
                 targetSelectionSetId,
                 index);
 
@@ -3963,10 +3968,9 @@ public sealed partial class OperationPlanner
 
         if (resolvableSelectionSets is not null)
         {
-            partitionUnresolvable = RedirectToMergedSelectionSets(
-                partitionUnresolvable,
-                resolvableSelectionSets,
-                index);
+            var mergedIds = GetMergedSelectionSetIds(resolvableSelectionSets, index);
+            partitionUnresolvable = RedirectToMergedSelectionSets(partitionUnresolvable, mergedIds);
+            fieldsWithRequirements = RedirectToMergedSelectionSets(fieldsWithRequirements, mergedIds);
         }
 
         updatedStep = step with
@@ -3992,6 +3996,7 @@ public sealed partial class OperationPlanner
         ExecutionNodeCondition[]? readerConditions,
         SelectionSetNode resolvable,
         ImmutableStack<ConditionedSelectionSet> unresolvable,
+        ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
         uint targetSelectionSetId,
         SelectionSetIndexBuilder index)
     {
@@ -4000,17 +4005,15 @@ public sealed partial class OperationPlanner
             return null;
         }
 
-        foreach (var entry in unresolvable)
+        if (unresolvable.All(entry => entry.SelectionSet.Id == targetSelectionSetId)
+            && fieldsWithRequirements.All(entry => entry.FieldSelection.SelectionSetId == targetSelectionSetId))
         {
-            if (entry.SelectionSet.Id != targetSelectionSetId)
-            {
-                List<(SelectionSetNode Node, uint Id)> selectionSets = [];
-                CollectChildSelectionSetIds(resolvable, index, selectionSets);
-                return selectionSets;
-            }
+            return null;
         }
 
-        return null;
+        List<(SelectionSetNode Node, uint Id)> selectionSets = [];
+        CollectChildSelectionSetIds(resolvable, index, selectionSets);
+        return selectionSets;
     }
 
     private static void CollectChildSelectionSetIds(
@@ -4042,13 +4045,12 @@ public sealed partial class OperationPlanner
     }
 
     // A selection set of a requirement that merged into a selection set the step already had now
-    // has the id of that selection set, so its unresolvable parts are planned against that id.
-    private static ImmutableStack<ConditionedSelectionSet> RedirectToMergedSelectionSets(
-        ImmutableStack<ConditionedSelectionSet> unresolvable,
+    // has the id of that selection set. Returns the new id by the id before the merge.
+    private static Dictionary<uint, uint> GetMergedSelectionSetIds(
         List<(SelectionSetNode Node, uint Id)> selectionSetsBeforeInlining,
         SelectionSetIndexBuilder index)
     {
-        Dictionary<uint, uint>? mergedIds = null;
+        var mergedIds = new Dictionary<uint, uint>();
 
         foreach (var (node, id) in selectionSetsBeforeInlining)
         {
@@ -4056,31 +4058,42 @@ public sealed partial class OperationPlanner
 
             if (mergedId != id)
             {
-                mergedIds ??= [];
                 mergedIds.TryAdd(id, mergedId);
             }
         }
 
-        if (mergedIds is null)
-        {
-            return unresolvable;
-        }
+        return mergedIds;
+    }
 
-        var entries = new List<ConditionedSelectionSet>();
+    private static ImmutableStack<ConditionedSelectionSet> RedirectToMergedSelectionSets(
+        ImmutableStack<ConditionedSelectionSet> unresolvable,
+        Dictionary<uint, uint> mergedIds)
+    {
+        var redirected = ImmutableStack<ConditionedSelectionSet>.Empty;
 
-        foreach (var entry in unresolvable)
+        foreach (var entry in unresolvable.Reverse())
         {
-            entries.Add(
+            redirected = redirected.Push(
                 mergedIds.TryGetValue(entry.SelectionSet.Id, out var mergedId)
                     ? entry with { SelectionSet = entry.SelectionSet with { Id = mergedId } }
                     : entry);
         }
 
-        var redirected = ImmutableStack<ConditionedSelectionSet>.Empty;
+        return redirected;
+    }
 
-        for (var i = entries.Count - 1; i >= 0; i--)
+    private static ImmutableStack<ConditionedFieldSelection> RedirectToMergedSelectionSets(
+        ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
+        Dictionary<uint, uint> mergedIds)
+    {
+        var redirected = ImmutableStack<ConditionedFieldSelection>.Empty;
+
+        foreach (var entry in fieldsWithRequirements.Reverse())
         {
-            redirected = redirected.Push(entries[i]);
+            redirected = redirected.Push(
+                mergedIds.TryGetValue(entry.FieldSelection.SelectionSetId, out var mergedId)
+                    ? entry with { FieldSelection = entry.FieldSelection with { SelectionSetId = mergedId } }
+                    : entry);
         }
 
         return redirected;

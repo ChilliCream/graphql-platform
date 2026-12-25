@@ -283,6 +283,46 @@ public sealed class RequireInSharedRootFieldTests : FusionTestBase
         Assert.Equal(1, orderList.Calls);
     }
 
+    [Fact]
+    public async Task Require_Should_ReturnRebateOfEachOrder_When_RequiredFieldHasARequirement()
+    {
+        // arrange
+        var orderList = new Shop.OrderList();
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("a", CreateSourceSchema("a", b => b.AddQueryType<Rebates.Query>())),
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<Bonuses.Query>(),
+                    configureServices: services => services.AddSingleton(orderList))),
+                ("c", CreateSourceSchema("c", b => b.AddQueryType<Taxes.Query>()))
+            ],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              orders {
+                id
+                customer {
+                  id
+                }
+                rebate
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+        Assert.Equal(1, orderList.Calls);
+    }
+
     private Task<Gateway> CreateGatewayAsync(Shop.OrderList orderList)
         => CreateCompositeSchemaAsync(
             [
@@ -411,6 +451,50 @@ public sealed class RequireInSharedRootFieldTests : FusionTestBase
         public sealed record Customer(string Id)
         {
             public int Tax => int.Parse(Id[1..]) * 7;
+        }
+    }
+
+    // The bonus of customer cN is its tax plus 5.
+    public static class Bonuses
+    {
+        public sealed class Query
+        {
+            public List<Order> GetOrders([Service] Shop.OrderList orderList)
+                => orderList.GetNext().ConvertAll(order => new Order(order.Id));
+
+            [Lookup]
+            [Internal]
+            public Customer? GetCustomerById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Order(string Id)
+        {
+            public Customer? GetCustomer() => new($"c{Id[1..]}");
+        }
+
+        [EntityKey("id")]
+        public sealed record Customer(string Id)
+        {
+            public int GetBonus([Require("tax")] int? tax) => tax is null ? -1 : tax.Value + 5;
+        }
+    }
+
+    // The rebate of order oN is N * 100 plus the bonus of its customer.
+    public static class Rebates
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Order? GetOrderById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Order(string Id)
+        {
+            public int GetRebate([Require("customer.bonus")] int? bonus)
+                => bonus is null ? -1 : (int.Parse(Id[1..]) * 100) + bonus.Value;
         }
     }
 
