@@ -593,7 +593,7 @@ public sealed class StepResolverTests
     }
 
     [Fact]
-    public async Task ConfigureField_Should_SeeAttributesAndArguments_When_SchemaIsBuilt()
+    public async Task ConfigureField_Should_RunBeforeAttributesOfClassResolvers_When_SchemaIsBuilt()
     {
         // arrange
         const string source =
@@ -651,6 +651,30 @@ public sealed class StepResolverTests
                     public static GetProductById GetQueryTypeProduct(int id) => new(id);
 
                     static partial void ConfigureField_GetQueryTypeProduct(
+                        IDescriptorExtension<ObjectFieldConfiguration> field)
+                        => Recorder.Complete(field);
+                }
+
+                [MutationType]
+                public static partial class Mutations
+                {
+                    [RecordResult]
+                    public static GetProductById MutationTypeProduct(int id) => new(id);
+
+                    static partial void ConfigureField_MutationTypeProduct(
+                        IDescriptorExtension<ObjectFieldConfiguration> field)
+                        => Recorder.Complete(field);
+                }
+
+                [SubscriptionType]
+                public static partial class Subscriptions
+                {
+                    [Subscribe]
+                    [RecordResult]
+                    public static GetProductById SubscriptionTypeProduct([EventMessage] int message, int id)
+                        => new(id);
+
+                    static partial void ConfigureField_SubscriptionTypeProduct(
                         IDescriptorExtension<ObjectFieldConfiguration> field)
                         => Recorder.Complete(field);
                 }
@@ -743,19 +767,23 @@ public sealed class StepResolverTests
             """,
             cancellationToken);
         var mutationResult = await executor.ExecuteAsync(
-            "mutation { mutationMethodProduct(id: 1) { name } }",
+            "mutation { mutationMethodProduct(id: 1) { name } mutationTypeProduct(id: 1) { name } }",
             cancellationToken);
         var results = entries.Order(StringComparer.Ordinal).ToArray();
 
         // assert
+        // the fields of resolver classes are completed before the attributes are applied, so that attributes
+        // can infer from the completed type. The middleware of an attribute gets what the resolver returns.
         Assert.Equal(
             [
                 "GetProductNode: 1 middleware, 0 arguments",
                 "GetQueryMethodProduct: 1 middleware, 1 arguments",
-                "GetQueryTypeProduct: 1 middleware, 1 arguments",
-                "GetReplacement: 1 middleware, 1 arguments",
+                "GetQueryTypeProduct: 0 middleware, 1 arguments",
+                "GetReplacement: 0 middleware, 1 arguments",
                 "MutationMethodProduct: 1 middleware, 1 arguments",
-                "SubscriptionMethodProduct: 1 middleware, 1 arguments"
+                "MutationTypeProduct: 0 middleware, 1 arguments",
+                "SubscriptionMethodProduct: 1 middleware, 1 arguments",
+                "SubscriptionTypeProduct: 0 middleware, 1 arguments"
             ],
             fields);
         Assert.Empty(queryResult.ExpectOperationResult().Errors);
@@ -764,9 +792,10 @@ public sealed class StepResolverTests
             [
                 "GetProductNode: Product",
                 "GetQueryMethodProduct: Product",
-                "GetQueryTypeProduct: Product",
-                "GetReplacement: Product",
-                "MutationMethodProduct: Product"
+                "GetQueryTypeProduct: GetProductById",
+                "GetReplacement: GetProductById",
+                "MutationMethodProduct: Product",
+                "MutationTypeProduct: GetProductById"
             ],
             results);
     }

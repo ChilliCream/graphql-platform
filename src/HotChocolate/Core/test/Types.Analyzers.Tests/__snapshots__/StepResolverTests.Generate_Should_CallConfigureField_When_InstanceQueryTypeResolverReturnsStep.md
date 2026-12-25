@@ -107,6 +107,8 @@ namespace TestNamespace
                         configuration.Arguments.Add(argumentConfiguration);
                     }
 
+                    ConfigureField_GetProduct(field);
+
                     var fieldDescriptor = global::HotChocolate.Types.Descriptors.ObjectFieldDescriptor.From(field.Context, configuration);
 
                     bindingResolver.ApplyConfiguration(
@@ -114,8 +116,6 @@ namespace TestNamespace
                         fieldDescriptor);
 
                     configuration.Resolvers = context.Resolvers.GetProduct();
-
-                    ConfigureField_GetProduct(field);
                 },
                 (Resolvers: resolvers, ThisType: thisType));
 

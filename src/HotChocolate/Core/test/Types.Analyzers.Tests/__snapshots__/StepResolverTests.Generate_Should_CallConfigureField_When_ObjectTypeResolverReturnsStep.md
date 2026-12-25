@@ -78,9 +78,9 @@ namespace TestNamespace
 
                     configuration.SetSourceGeneratorFlags();
 
-                    configuration.Resolvers = context.Resolvers.GetReplacement();
-
                     ConfigureField_GetReplacement(field);
+
+                    configuration.Resolvers = context.Resolvers.GetReplacement();
                 },
                 (Resolvers: resolvers, ThisType: thisType));
 

@@ -505,6 +505,14 @@ public abstract class TypeFileBuilderBase(StringBuilder sb)
             WriteGetMethodArguments(resolver, typeLookup);
         }
 
+        // only these types declare the method, see WriteConfigureMethod. It can replace the type of the field,
+        // and attributes such as UsePaging or ID infer from that type, so it is called before they are applied.
+        if (resolver.ReturnsStep && type is ObjectTypeInfo or RootTypeInfo)
+        {
+            Writer.WriteLine();
+            Writer.WriteIndentedLine("ConfigureField_{0}(field);", resolver.Member.Name);
+        }
+
         var needsUseConnection = resolver.Kind is ResolverKind.ConnectionResolver
             && !resolver.DescriptorAttributes.Any(a =>
                 a.AttributeClass?.ToDisplayString() == WellKnownAttributes.UseConnectionAttribute);
@@ -607,13 +615,6 @@ public abstract class TypeFileBuilderBase(StringBuilder sb)
                     WellKnownTypes.ListPostProcessor,
                     elementType);
             }
-        }
-
-        // only these types declare the method, see WriteConfigureMethod.
-        if (resolver.ReturnsStep && type is ObjectTypeInfo or RootTypeInfo)
-        {
-            Writer.WriteLine();
-            Writer.WriteIndentedLine("ConfigureField_{0}(field);", resolver.Member.Name);
         }
     }
 

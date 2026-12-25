@@ -107,6 +107,8 @@ namespace TestNamespace
                         configuration.Arguments.Add(argumentConfiguration);
                     }
 
+                    ConfigureField_GetProductAsync(field);
+
                     var fieldDescriptor = global::HotChocolate.Types.Descriptors.ObjectFieldDescriptor.From(field.Context, configuration);
 
                     bindingResolver.ApplyConfiguration(
@@ -114,8 +116,6 @@ namespace TestNamespace
                         fieldDescriptor);
 
                     configuration.Resolvers = context.Resolvers.GetProductAsync();
-
-                    ConfigureField_GetProductAsync(field);
                 },
                 (Resolvers: resolvers, ThisType: thisType));
 
@@ -154,6 +154,8 @@ namespace TestNamespace
                         configuration.Arguments.Add(argumentConfiguration);
                     }
 
+                    ConfigureField_GetOtherProductAsync(field);
+
                     var fieldDescriptor = global::HotChocolate.Types.Descriptors.ObjectFieldDescriptor.From(field.Context, configuration);
 
                     bindingResolver.ApplyConfiguration(
@@ -161,8 +163,6 @@ namespace TestNamespace
                         fieldDescriptor);
 
                     configuration.Resolvers = context.Resolvers.GetOtherProductAsync();
-
-                    ConfigureField_GetOtherProductAsync(field);
                 },
                 (Resolvers: resolvers, ThisType: thisType));
 
