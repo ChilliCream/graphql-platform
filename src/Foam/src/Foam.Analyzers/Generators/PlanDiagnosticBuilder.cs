@@ -134,6 +134,7 @@ internal static class PlanDiagnosticBuilder
                 .What($"'{owner}' cannot compose '{expression}'.")
                 .Found("An extension method hides the type of this expression until the step factories exist.")
                 .Guide($"Cast the value to its type: '({rejection.Detail})({expression})'."),
+            FailingPattern.Rejection => FailingPattern.Reject(location, owner, expression),
             "no liftable composition" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
                 .What($"'{owner}.Execute' has no liftable composition plan.")

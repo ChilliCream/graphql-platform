@@ -9,6 +9,8 @@ internal sealed record UnknownOperationInfo(
 {
     public bool MissingMapErrorSwitchType { get; init; }
 
+    public bool HasFailingPattern { get; init; }
+
     public override PlanOperationKind Kind => PlanOperationKind.Unknown;
 
     public override TResult Accept<TArg, TResult>(PlanOperationVisitor<TArg, TResult> visitor, TArg argument)

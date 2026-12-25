@@ -36,6 +36,11 @@ internal sealed class LeafInspector : ISyntaxInspector
         CancellationToken cancellationToken,
         InspectionContext? context = null)
     {
+        if (FailingPattern.Find(model, method, cancellationToken) is not null)
+        {
+            return new(default, default, CanFail: false, HasRejectedOutcome: true);
+        }
+
         var errors = new SortedDictionary<string, ErrorTypeInfo>(StringComparer.Ordinal);
         var canFail = false;
         var hasRejectedOutcome = false;

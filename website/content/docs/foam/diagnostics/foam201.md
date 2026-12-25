@@ -498,6 +498,16 @@ The message lists up to five step names and notes any remaining steps. Include t
 
 A switch whose only arm is `_ => default` does not give Foam a type for the new error. The diagnostic reports `The MapError switch has no natural result type.` and offers `Write the error type: '(MyError)...'.` Give the arm a concrete error type, for example `_ => (MyError)default` when `MyError` is a value type, or return a new error instance.
 
+## The C# compiler fails on a pattern
+
+The C# compiler throws when it matches a value of a union type with a pattern that asks for a type, then for `object`, and then for a part, such as `value is Pair and object and (7, 1)`. The failure can also break later compilations in the same editor or build server. Foam therefore does not analyze a composition with such a pattern:
+
+```text wrap
+'Composition' cannot compose 'Pair and object and (7, 1)'. The C# compiler fails when it analyzes a pattern in this expression. Remove 'object' from behind the type that the pattern tests for, for example write 'Pair and (7, 1)' for 'Pair and object and (7, 1)'. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+```
+
+Change the pattern as the message says. Do not move it into a leaf, because the compiler fails there as well.
+
 # What not to do
 
 Do not cast the expression to `IStep<T>` to hide its shape. The cast changes the C# type at the call site; it does not give Foam a plan for the expression.

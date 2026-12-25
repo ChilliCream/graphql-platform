@@ -714,6 +714,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private FlowResult AnalyzeUnsupported(UnknownOperationInfo operation)
     {
         var step = _state.Plan.Owner.Contract.DisplayName;
+        if (operation.HasFailingPattern)
+        {
+            return _state.Reject(
+                FailingPattern.Reject(operation.Location.ToLocation(), step, operation.Arguments[0]));
+        }
         if (operation.DescriptorId == Errors.UnrecognizedPlanConstruct.Id)
         {
             return operation.MissingMapErrorSwitchType

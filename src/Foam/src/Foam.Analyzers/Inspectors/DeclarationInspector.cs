@@ -335,13 +335,15 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             return null;
         }
 
+        var failing =
+            kind == ExecutionMethodKind.Composition ? FailingPattern.Find(model, body, cancellationToken) : null;
         var errors = leaf?.Errors ?? default;
         var emitsResult = message is { HasResult: true };
         if (ConflictsWith(context, "Result")
             || ConflictsWithEntry(context)
             || message is not null && ConflictsWith(context, "Handler")
             || emitsResult && ConflictsWith(context, "Error")
-            || (leaf?.CanFail == true || CallsShadowedError(context, kind, body))
+            || (leaf?.CanFail == true || failing is null && CallsShadowedError(context, kind, body))
                 && (ConflictsWith(context, "Error") || ConflictsWithParameter(context, method, "Error")))
         {
             return null;
@@ -371,17 +373,20 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         }
 
         var plan =
-            kind == ExecutionMethodKind.Composition
+            failing is not null ? new PlanBodyInfo(site, default, PlanInspector.Reject(failing), CallCount: 0)
+            : kind == ExecutionMethodKind.Composition
                 ? context.Inspect<PlanBodyInfo>(new PlanInspector(context, usingResolver), body)
-                : null;
+            : null;
         if (plan is not null)
         {
             plan = plan with
             {
-                Authored = PragmaWarningScope.Read(
-                    PlanNodeSourceInfo.Read(body, type, model, cancellationToken),
-                    body,
-                    cancellationToken),
+                Authored = failing is null
+                    ? PragmaWarningScope.Read(
+                        PlanNodeSourceInfo.Read(body, type, model, cancellationToken),
+                        body,
+                        cancellationToken)
+                    : null,
                 BaseTypes = ReadBaseTypes(type),
                 ValueLocation = LocationInfo.At(body.ReturnType.GetLocation())
             };

@@ -1597,6 +1597,12 @@ internal partial class ComputedPlanTypes(
 
         var probe = SyntaxFactory.ParseExpression(
             $"new[] {{ ({string.Join(", ", parameters)}) => {text ?? expression.ToString()} }}");
+        if (HasFailingPattern(SyntaxFactory.Block(SyntaxFactory.ExpressionStatement(probe))))
+        {
+            rejection = new(FailingPattern.Rejection);
+            return null;
+        }
+
         var type = model
             .GetSpeculativeTypeInfo(expression.SpanStart, probe, SpeculativeBindingOption.BindAsExpression)
             .Type;
@@ -1864,7 +1870,8 @@ internal partial class ComputedPlanTypes(
             $"{{ _ = new[] {{ ({string.Join(", ", parameters)}) => {expression} }}; }}");
         if (probe is not BlockSyntax { ContainsDiagnostics: false } block
             || (method.Body?.OpenBraceToken.Span.End ?? method.ExpressionBody?.Expression.SpanStart)
-                is not { } position)
+                is not { } position
+            || HasFailingPattern(block))
         {
             return null;
         }
@@ -1932,6 +1939,11 @@ internal partial class ComputedPlanTypes(
                     _ = new[] { ({{string.Join(", ", parameters)}}) => {{probeName}}({{arguments}}) };
                 }
                 """);
+        if (HasFailingPattern(block))
+        {
+            return null;
+        }
+
         var replacement = method.WithExpressionBody(null).WithSemicolonToken(default).WithBody(block);
         var position = method.Body?.OpenBraceToken.Span.End ?? method.ExpressionBody!.Expression.SpanStart;
         if (!model.TryGetSpeculativeSemanticModelForMethodBody(position, replacement, out var rebound))
@@ -1942,6 +1954,10 @@ internal partial class ComputedPlanTypes(
         var invocation = replacement.Body!.Statements[1].DescendantNodes().OfType<InvocationExpressionSyntax>().First();
         return rebound.GetSymbolInfo(invocation, cancellationToken).Symbol as IMethodSymbol;
     }
+
+    // A probe binds the authored patterns with the types of the plan, which Roslyn does not know before.
+    private bool HasFailingPattern(BlockSyntax probe)
+        => FailingPattern.Find(model, method, probe, cancellationToken) is not null;
 
     private bool HasNullableAnnotations(int position)
         => (model.GetNullableContext(position) & NullableContext.AnnotationsEnabled) != 0;

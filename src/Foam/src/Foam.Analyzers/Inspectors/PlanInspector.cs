@@ -1610,6 +1610,9 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
 
     private static LocationInfo At(SyntaxNode node) => LocationInfo.AtPlanSite(node.GetLocation());
 
+    public static PlanOperationInfo Reject(PatternSyntax failing)
+        => Unsupported(failing) with { HasFailingPattern = true };
+
     private static UnknownOperationInfo Unsupported(SyntaxNode node)
         => Unsupported(node, Errors.UnrecognizedPlanConstruct.Id, Source(node), node.Kind().ToString());
 
