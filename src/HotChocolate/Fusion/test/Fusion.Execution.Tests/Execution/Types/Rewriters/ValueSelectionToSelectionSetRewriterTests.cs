@@ -70,6 +70,35 @@ public sealed class ValueSelectionToSelectionSetRewriterTests : FusionTestBase
             """);
     }
 
+    [Theory]
+    [InlineData("items->size()", "items->first().id")]
+    [InlineData("items->first().id", "items->size()")]
+    public void Rewrite_Should_MergeReceiverAndContinuation_When_MapsShareAField(
+        string first,
+        string second)
+    {
+        // arrange
+        var maps = new[]
+        {
+            new FieldSelectionMapParser(first).Parse(),
+            new FieldSelectionMapParser(second).Parse()
+        };
+        var (rewriter, type) = CreateDependencyRewriter();
+
+        // act
+        var selections = rewriter.Rewrite(maps, type);
+
+        // assert
+        selections.Print().MatchInlineSnapshot(
+            """
+            {
+                items {
+                    id
+                }
+            }
+            """);
+    }
+
     [Fact]
     public void Rewrite_Should_UnionBothSides_When_MapUsesFallback()
     {

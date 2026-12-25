@@ -153,11 +153,16 @@ public sealed class InlineFragmentOperationRewriter(
             {
                 var mergedField = field.Key;
 
-                if (mergedField.SelectionSet is not null)
+                var representative = mergedField.SelectionSet is not null
+                    ? mergedField
+                    : field.FirstOrDefault(t => t.SelectionSet is not null);
+
+                if (representative is not null)
                 {
-                    ctx.Observer.OnMerge(field);
+                    var selectedFields = field.Where(t => t.SelectionSet is not null);
+                    ctx.Observer.OnMerge(selectedFields);
                     var temp = Interlocked.Exchange(ref _selections, null) ?? [];
-                    temp.AddRange(field.SelectMany(t => t.SelectionSet!.Selections));
+                    temp.AddRange(selectedFields.SelectMany(t => t.SelectionSet!.Selections));
                     var selections = temp.ToArray();
                     temp.Clear();
                     Interlocked.Exchange(ref _selections, temp);
@@ -170,7 +175,7 @@ public sealed class InlineFragmentOperationRewriter(
                     mergedField = mergedField.WithDirectives(directives);
                 }
 
-                ctx.Observer.OnMerge(field.Key, mergedField);
+                ctx.Observer.OnMerge(representative ?? field.Key, mergedField);
                 RewriteField(mergedField, ctx);
             }
         }
