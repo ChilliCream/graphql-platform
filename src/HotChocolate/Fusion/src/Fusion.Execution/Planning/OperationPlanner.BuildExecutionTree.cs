@@ -87,12 +87,13 @@ public sealed partial class OperationPlanner
             : null;
         MergeAndBatchOperations(
             ctx,
+            operation,
             _options.EnableRequestGrouping,
             _options.MergePolicy,
             splitForEntityReuse,
             serialScopes,
             _schema);
-        WireExecutionDependencies(ctx);
+        WireExecutionDependencies(ctx, operation);
 
         var rootNodes = planSteps
             .Select(t => ResolveRedirectedStepId(t.Id, ctx.RedirectedStepIds))
@@ -1094,6 +1095,7 @@ public sealed partial class OperationPlanner
 
     private static void MergeAndBatchOperations(
         ExecutionPlanBuildContext ctx,
+        Operation compiledOperation,
         bool enableRequestGrouping,
         OperationMergePolicy mergePolicy,
         bool splitForEntityReuse,
@@ -1141,7 +1143,7 @@ public sealed partial class OperationPlanner
         }
 
         WrapRemainingMergedOperations(ctx, mergeResults, perOperationDependencies, originalDependencies);
-        WirePerOperationDependencies(ctx, perOperationDependencies);
+        WirePerOperationDependencies(ctx, compiledOperation, perOperationDependencies);
     }
 
     /// <summary>
@@ -1896,6 +1898,7 @@ public sealed partial class OperationPlanner
     /// </summary>
     private static void WirePerOperationDependencies(
         ExecutionPlanBuildContext ctx,
+        Operation compiledOperation,
         Dictionary<ExecutionNode, Dictionary<int, int[]>> perOperationDependencies)
     {
         if (perOperationDependencies.Count == 0)
@@ -1948,7 +1951,8 @@ public sealed partial class OperationPlanner
                                         apolloBatch,
                                         location.Index,
                                         dependencyNode,
-                                        apolloDefinitions)))
+                                        apolloDefinitions))
+                                || IsPartialProviderDependency(compiledOperation, operationDefinition, dependencyNode))
                             {
                                 operationDefinition.AddOptionalDependency(dependencyNode);
                             }
@@ -2219,9 +2223,9 @@ public sealed partial class OperationPlanner
         return false;
     }
 
-    private static void WireExecutionDependencies(ExecutionPlanBuildContext ctx)
+    private static void WireExecutionDependencies(ExecutionPlanBuildContext ctx, Operation compiledOperation)
     {
-        WireOperationDependencies(ctx);
+        WireOperationDependencies(ctx, compiledOperation);
         WireNodeFieldBranchesAndFallbacks(ctx);
         WireAdditionalNodeDependencies(ctx);
     }
@@ -2232,7 +2236,7 @@ public sealed partial class OperationPlanner
     /// </summary>
     static partial void WireAdditionalNodeDependencies(ExecutionPlanBuildContext ctx);
 
-    private static void WireOperationDependencies(ExecutionPlanBuildContext ctx)
+    private static void WireOperationDependencies(ExecutionPlanBuildContext ctx, Operation compiledOperation)
     {
         // Build a lookup from every operation identifier to its containing
         // execution node. A batch node wraps several operations, so each
@@ -2299,6 +2303,13 @@ public sealed partial class OperationPlanner
                 if (!ctx.ExecutionNodes.TryGetValue(dependencyId, out var childEntry)
                     || !IsWiredDependency(childEntry))
                 {
+                    continue;
+                }
+
+                if (IsPartialProviderDependency(compiledOperation, entry, childEntry))
+                {
+                    childEntry.AddDependent(entry);
+                    entry.AddOptionalDependency(childEntry);
                     continue;
                 }
 
