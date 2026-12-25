@@ -82,20 +82,6 @@ public sealed partial class OperationPlanner
                     contextAliasContext);
             }
 
-            var readsProvidedFields =
-                candidates.Count == 1
-                || GetSchemasWithProvides().Count == 0
-                || CanReadContextRootsWithParent(
-                    candidates,
-                    candidateSelections,
-                    providesReader,
-                    workItem.SourceSchemaNodePolicy,
-                    dependentStepId,
-                    excludedStep,
-                    current with { Steps = steps },
-                    index,
-                    contextAliasContext.Registry);
-
             for (var i = 0; i < candidates.Count; i++)
             {
                 var (target, typeNames) = candidates[i];
@@ -121,7 +107,7 @@ public sealed partial class OperationPlanner
 
                 var leftover = TryInlineRequirements(
                     selections,
-                    target with { ProvidesReader = providesReader, IgnoresProvidedFields = !readsProvidedFields },
+                    target with { ProvidesReader = providesReader },
                     workItem.SourceSchemaNodePolicy,
                     dependentStepId,
                     ref current,
@@ -180,69 +166,6 @@ public sealed partial class OperationPlanner
         }
 
         return contextRoots;
-    }
-
-    // Checks that a step which selects a context root can read all selections of the root, for every
-    // root. The operation root is skipped because it has no parent.
-    private bool CanReadContextRootsWithParent(
-        List<ContextRootCandidate> candidates,
-        SelectionSetNode[] candidateSelections,
-        ProvidesReader providesReader,
-        SourceSchemaNodePlanningPolicy? sourceSchemaNodePolicy,
-        int dependentStepId,
-        OperationPlanStep? excludedStep,
-        PlanNode current,
-        SelectionSetIndexBuilder index,
-        RequirementAliasRegistry aliasRegistry)
-    {
-        // The partitioner registers selection sets, which must not reach the index of the plan.
-        var indexCopy = index.Build().ToBuilder();
-
-        for (var i = 0; i < candidates.Count; i++)
-        {
-            var target = candidates[i].Target with { ProvidesReader = providesReader };
-            var selections = candidateSelections[i];
-
-            if (target.Path.IsRoot || selections.Selections.Count == 0)
-            {
-                continue;
-            }
-
-            RegisterRequirementSelectionSets(selections, indexCopy);
-
-            var isReadable = false;
-
-            foreach (var (step, _, _) in current.GetCandidateSteps(target.SelectionSetId))
-            {
-                if (!IsOrDependsOn(step, excludedStep, current.Steps)
-                    && TryInlineSelectionSetIntoStep(
-                        step,
-                        target.SelectionSetId,
-                        target.Type,
-                        target.Path,
-                        selections,
-                        dependentStepId,
-                        indexCopy,
-                        new RequirementAliasContext([], aliasRegistry, aliasTypeConditions: true),
-                        GetProvidesScope(current, step, target, indexCopy),
-                        out _,
-                        out var unresolvable,
-                        out _,
-                        treatSourceExternalAsUnresolvable: sourceSchemaNodePolicy is not null)
-                    && unresolvable.IsEmpty)
-                {
-                    isReadable = true;
-                    break;
-                }
-            }
-
-            if (!isReadable)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     // A context is imported when its single complete root lies above the anchor of the deferred
