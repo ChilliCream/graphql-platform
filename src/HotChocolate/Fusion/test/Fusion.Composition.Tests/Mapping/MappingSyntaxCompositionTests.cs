@@ -122,4 +122,47 @@ public sealed class MappingSyntaxCompositionTests
         Assert.Equal(message, error.Message);
         Assert.Equal("Query.product(id:)", error.Coordinate.ToString());
     }
+
+    [Theory]
+    [InlineData(
+        "$",
+        "id",
+        "Query.product",
+        "'mapping text' is not allowed in 'selection' ('A', 'Query.product', 1:2): "
+        + "Expected a 'Name'-token, but found a 'EndOfFile'-token.")]
+    [InlineData(
+        "id",
+        "$.a",
+        "Product.title",
+        "'mapping text' is not allowed in 'selection' ('A', 'Product.title', 1:2): "
+        + "Expected a 'Name'-token, but found a 'Period'-token.")]
+    public void Compose_Should_ReportMappingInvalidSyntax_When_SelectionUsesApolloSpelling(
+        string httpSelection,
+        string mapSelection,
+        string coordinate,
+        string message)
+    {
+        // arrange
+        var schema = new SourceSchemaText("A", $$"""
+            type Query {
+                product: Product
+                    @http(route: "https://example.com/products", selection: "{{httpSelection}}")
+            }
+
+            type Product {
+                id: ID!
+                title: String @map(selection: "{{mapSelection}}")
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log);
+        Assert.Equal("MAPPING_INVALID_SYNTAX", error.Code);
+        Assert.Equal(message, error.Message);
+        Assert.Equal(coordinate, error.Coordinate.ToString());
+    }
 }

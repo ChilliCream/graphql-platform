@@ -79,7 +79,7 @@ public sealed class ConnectorDirectiveTests
                         body: "{ filter: $args.filter }"
                         queryParams: "limit=10"
                         pathSegments: "list"
-                        selection: "$.items"
+                        selection: "items"
                         isSuccess: "$status == 200"
                         errors: { message: "$.error" }
                     )
@@ -88,7 +88,7 @@ public sealed class ConnectorDirectiveTests
 
             type Product {
                 id: ID!
-                title: String! @map(selection: "$.name")
+                title: String! @map(selection: "name")
             }
             """);
         var compositionLog = new CompositionLog();
@@ -103,9 +103,9 @@ public sealed class ConnectorDirectiveTests
 
     [Theory]
     [InlineData("""schema @httpSource(name: "api", baseUrl: "https://example.com") { query: Query } type Query { a: String }""")]
-    [InlineData("""type Query { a: String @http(route: "/a", selection: "$") }""")]
-    [InlineData("""type Query { a: String @map(selection: "$.a") }""")]
-    [InlineData("""type Query { a: A } interface A { b: String @map(selection: "$.b") }""")]
+    [InlineData("""type Query { a: String @http(route: "/a", selection: "a") }""")]
+    [InlineData("""type Query { a: String @map(selection: "a") }""")]
+    [InlineData("""type Query { a: A } interface A { b: String @map(selection: "b") }""")]
     public void Preprocess_Should_StampHttpKind_When_ConnectorDirectiveIsApplied(string sdl)
     {
         // arrange
@@ -180,7 +180,7 @@ public sealed class ConnectorDirectiveTests
             "Rest",
             $$"""
             type Query {
-                a: String @http(route: "/a", selection: "$")
+                a: String @http(route: "/a", selection: "a")
             }
 
             {{declaration}}
@@ -206,7 +206,7 @@ public sealed class ConnectorDirectiveTests
             // lang=graphql
             """
             type Query {
-                a: HttpMethod @http(route: "/a", selection: "$")
+                a: HttpMethod @http(route: "/a", selection: "a")
             }
 
             enum HttpMethod {
@@ -430,7 +430,7 @@ public sealed class ConnectorDirectiveTests
             directive @map(selection: String!) repeatable on FIELD_DEFINITION
 
             type Query {
-                a: String @map(selection: "$.a")
+                a: String @map(selection: "a")
             }
             """);
         var compositionLog = new CompositionLog();
@@ -458,7 +458,7 @@ public sealed class ConnectorDirectiveTests
             directive @map(selection: String!) on FIELD_DEFINITION
 
             type Query {
-                a: String @map(selection: "$.a")
+                a: String @map(selection: "a")
             }
             """);
         var compositionLog = new CompositionLog();
@@ -483,7 +483,7 @@ public sealed class ConnectorDirectiveTests
             directive @map(from: String) on FIELD_DEFINITION
 
             type Query {
-                a: String @http(route: "/a", selection: "$")
+                a: String @http(route: "/a", selection: "a")
             }
             """);
         var compositionLog = new CompositionLog();
@@ -660,7 +660,7 @@ public sealed class ConnectorDirectiveTests
             }
 
             type Query {
-                a: String @http(route: "/a", selection: "$")
+                a: String @http(route: "/a", selection: "a")
             }
             """);
         var compositionLog = new CompositionLog();
