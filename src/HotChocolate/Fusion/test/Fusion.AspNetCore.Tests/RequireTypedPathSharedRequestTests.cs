@@ -305,6 +305,218 @@ public sealed class RequireTypedPathSharedRequestTests : FusionTestBase
         Assert.Equal(1, orders.Calls);
     }
 
+    [Fact]
+    public async Task Require_Should_ReturnPriceOfEveryOrder_When_OrdersAreDeferredAtTheOperationRoot()
+    {
+        // arrange
+        var orders = new Orders.OrderList();
+        using var gateway = await CreateGatewayAsync(orders);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              ... @defer {
+                orders {
+                  id
+                  holderPrice
+                  price
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+        Assert.Equal(1, orders.Calls);
+    }
+
+    [Fact]
+    public async Task Require_Should_ReturnPricesOfOtherOrder_When_BothFieldsAreExcludedForFirstOrder()
+    {
+        // arrange
+        var orders = new Orders.OrderList();
+        using var gateway = await CreateGatewayAsync(orders);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                price @include(if: $include)
+                holderPrice @include(if: $include)
+              }
+              other: firstOrder {
+                id
+                price
+                holderPrice
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_ReturnPriceOfOtherOrder_When_FragmentWithTypedPathIsExcluded()
+    {
+        // arrange
+        var orders = new Orders.OrderList();
+        using var gateway = await CreateGatewayAsync(orders);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  holderPrice
+                  price
+                }
+              }
+              other: firstOrder {
+                id
+                price
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_ReturnReceiptOfOtherOrder_When_FragmentWithTypedPathIsExcluded()
+    {
+        // arrange
+        var orders = new Orders.OrderList();
+        using var gateway = await CreateGatewayAsync(orders);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  price
+                  receipt {
+                    text
+                  }
+                }
+              }
+              other: firstOrder {
+                id
+                receipt {
+                  text
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_ReturnTariffOfOtherOrder_When_FragmentWithTypedPathIsExcluded()
+    {
+        // arrange
+        var orders = new Orders.OrderList();
+        using var gateway = await CreateGatewayAsync(orders);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  tariff
+                  holderPrice
+                }
+              }
+              other: firstOrder {
+                id
+                tariff
+                holderPrice
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_NotRequestFieldWithTypedPath_When_ItsFragmentIsExcluded()
+    {
+        // arrange
+        var orders = new Orders.OrderList();
+        using var gateway = await CreateGatewayAsync(orders);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!) {
+              orders {
+                id
+                holder {
+                  ... on Customer {
+                    discount
+                  }
+                }
+                ... @include(if: $include) {
+                  note
+                  holderPrice
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+        Assert.Equal(1, orders.Calls);
+    }
+
     private Task<Gateway> CreateGatewayAsync(Orders.OrderList orders)
         => CreateCompositeSchemaAsync(
             [
@@ -329,6 +541,8 @@ public sealed class RequireTypedPathSharedRequestTests : FusionTestBase
         public sealed class Query
         {
             public Order[] GetOrders([Service] OrderList orders) => orders.GetNext();
+
+            public Order GetFirstOrder() => new("o1");
 
             public Order?[] GetNullableOrders([Service] OrderList orders) => orders.GetNext();
 
@@ -423,6 +637,9 @@ public sealed class RequireTypedPathSharedRequestTests : FusionTestBase
             public int? GetHolderPrice([Require("holder<Customer>.discount")] int discount)
                 => (GetNumber(Id) * 100) + discount;
 
+            public Receipt? GetReceipt([Require("holder<Customer>.discount")] int discount)
+                => new("Receipt of " + Id + " with discount " + discount);
+
             public int? GetCompanyPrice([Require("holder<Company>.rate")] int rate)
                 => (GetNumber(Id) * 100) + rate;
         }
@@ -432,6 +649,8 @@ public sealed class RequireTypedPathSharedRequestTests : FusionTestBase
         {
             public int Discount => GetNumber(Id) * 10;
         }
+
+        public sealed record Receipt(string Text);
 
         public sealed record Company
         {

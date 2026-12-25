@@ -111,6 +111,7 @@ public sealed partial class OperationPlanner
                     dependentStepId,
                     ref current,
                     excludedStep,
+                    excludedStepIds: null,
                     allowRequiringSchemaSteps: true,
                     index,
                     ref backlog,

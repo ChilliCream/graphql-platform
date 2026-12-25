@@ -121,36 +121,248 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_FetchSeparateOperationsTogether_When_RootListIsInTheRequiringSchema()
+    public void Plan_Should_ReadRequirementsInOneOperation_When_RootListIsInTheRequiringSchema()
+    {
+        // arrange
+        var schema = CreateSchemaWithRootListInRequiringSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                holderPrice
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadRequirementsInSeparateOperations_When_OnlyTheOtherFieldIsConditional()
+    {
+        // arrange
+        var schema = CreateSchemaWithRootListInRequiringSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              orders {
+                price @include(if: $include)
+                holderPrice
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_KeepConditionOnSeparateOperations_When_BothFieldsAreConditional()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              orders {
+                price @include(if: $include)
+                holderPrice @include(if: $include)
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ListConditionOnce_When_FieldAndItsFragmentHaveTheSameCondition()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              orders {
+                ... @include(if: $include) {
+                  price
+                  holderPrice @include(if: $include)
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_KeepConditionOnSharedOperation_When_FieldsHaveTheSameTypeCondition()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                ... @include(if: $include) {
+                  holderPrice
+                  holderPoints
+                }
+              }
+              other: firstOrder {
+                holderPrice
+                holderPoints
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchOtherOrderWithoutCondition_When_FieldWithTypedPathIsNotPlannedYet()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                ... @include(if: $include) {
+                  price
+                  holderPrice
+                  factorPrice
+                }
+              }
+              other: firstOrder {
+                price
+                factorPrice
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchOtherOrderWithoutCondition_When_FieldWithTypedPathIsPlannedFirst()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                ... @include(if: $include) {
+                  price
+                  factorPrice
+                  holderPrice
+                }
+              }
+              other: firstOrder {
+                price
+                factorPrice
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchFieldsInOneOperation_When_ConditionalFieldsHaveNoTypeCondition()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                ... @include(if: $include) {
+                  price
+                  note
+                }
+              }
+              other: firstOrder {
+                price
+                note
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchFieldsInSeparateOperations_When_RootFieldIsDeferred()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              ... @defer {
+                orders {
+                  holderPrice
+                  price
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchStockInSecondStep_When_ItsKeyIsNextToAFieldWithATypeCondition()
     {
         // arrange
         var schema = ComposeSchema(
             """
-            # name: prices
-            type Query {
-              orders: [Order!]!
-              orderById(id: ID!): Order @lookup @internal
-            }
-
-            type Order @key(fields: "id") {
-              id: ID!
-              price(weight: Int! @require(field: "weight")): Int
-              holderPrice(discount: Int! @require(field: "holder<Customer>.discount")): Int
-            }
-
-            type Customer {
-              discount: Int! @external
-            }
-            """,
-            """
             # name: orders
             type Query {
-              orderById(id: ID!): Order @lookup @internal
+              orders: [Order!]!
             }
 
             type Order @key(fields: "id") {
               id: ID!
-              weight: Int!
+              sku: ID! @shareable
+              discount: Int!
               holder: Holder!
             }
 
@@ -166,6 +378,34 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
             type Company implements Holder {
               id: ID!
             }
+            """,
+            """
+            # name: prices
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              sku: ID! @shareable
+              price(discount: Int! @require(field: "discount")): Int
+              holderPrice(discount: Int! @require(field: "holder<Customer>.discount")): Int
+            }
+
+            type Customer {
+              discount: Int! @external
+            }
+            """,
+            """
+            # name: stocks
+            type Query {
+              orderBySku(sku: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "sku") {
+              sku: ID!
+              stock: Int
+            }
             """);
 
         // act
@@ -175,6 +415,7 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
             {
               orders {
                 holderPrice
+                stock
                 price
               }
             }
@@ -312,6 +553,7 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
             # name: orders
             type Query {
               orders: [Order!]!
+              firstOrder: Order!
             }
 
             type Order @key(fields: "id") {
@@ -344,6 +586,7 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
               id: ID!
               note: String
               price(discount: Int! @require(field: "customer.discount")): Int
+              factorPrice(factor: Int! @require(field: "customer.factor")): Int
               holderPrice(discount: Int! @require(field: "holder<Customer>.discount")): Int
               holderPoints(level: Int! @require(field: "holder<Customer>.level")): Int
               eitherPrice(
@@ -358,6 +601,62 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
 
             type Company {
               rate: Int! @external
+            }
+            """,
+            """
+            # name: factors
+            type Query {
+              customerById(id: ID!): Customer @lookup @internal
+            }
+
+            type Customer @key(fields: "id") {
+              id: ID!
+              factor: Int!
+            }
+            """);
+
+    private static FusionSchemaDefinition CreateSchemaWithRootListInRequiringSchema()
+        => ComposeSchema(
+            """
+            # name: prices
+            type Query {
+              orders: [Order!]!
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              price(weight: Int! @require(field: "weight")): Int
+              holderPrice(discount: Int! @require(field: "holder<Customer>.discount")): Int
+            }
+
+            type Customer {
+              discount: Int! @external
+            }
+            """,
+            """
+            # name: orders
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              weight: Int!
+              holder: Holder!
+            }
+
+            interface Holder {
+              id: ID!
+            }
+
+            type Customer implements Holder {
+              id: ID!
+              discount: Int!
+            }
+
+            type Company implements Holder {
+              id: ID!
             }
             """);
 

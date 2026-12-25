@@ -1011,7 +1011,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             {
                 // A field that reads from a context is resolved in a later request through a
                 // lookup, so it is never inlined into the step that produced its parent.
-                if (!ReadsFromContext(workItem.Selection.Field, schemaName))
+                if (!ReadsFromContext(workItem.Selection.Field, schemaName)
+                    && !IsSplitFromConsumer(planNodeTemplate, workItem))
                 {
                     var inlineBacklog = backlog.Push(workItem);
                     var inlineRemainingCost = EstimateRemainingCost(planNodeTemplate, inlineBacklog);
@@ -1144,6 +1145,12 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             ? item with { KeyProviderStepId = null }
             : item with { KeyProviderStepId = providerId, ParentDepth = parentDepth };
     }
+
+    private bool IsSplitFromConsumer(PlanNode plan, FieldRequirementWorkItem workItem)
+        => workItem.Consumer is StepConsumer consumer
+            && plan.Steps.ById(consumer.StepId) is OperationPlanStep step
+            && string.Equals(step.SchemaName, plan.SchemaName, StringComparison.Ordinal)
+            && !OperationPlanner.CanShareOperation(schema, plan, step, workItem);
 
     private static bool ReadsFromContext(FusionOutputFieldDefinition field, string schemaName)
         => field.Sources.TryGetMember(schemaName, out var source)

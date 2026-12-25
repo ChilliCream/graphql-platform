@@ -39,7 +39,7 @@ internal static class RequirementTypeConditions
             return true;
         }
 
-        if (AcceptsEveryEntity(schema, step))
+        if (AcceptsEveryEntity(schema, step.SchemaName!))
         {
             return true;
         }
@@ -66,11 +66,22 @@ internal static class RequirementTypeConditions
         int pathLength)
         => !schema.HasTypeConditionsInRequirements
             || !HasConditionsFor(schema, step, path, pathLength)
-            || AcceptsEveryEntity(schema, step);
+            || AcceptsEveryEntity(schema, step.SchemaName!);
+
+    /// <summary>
+    /// Determines whether a field of <paramref name="sourceSchemaName"/> with
+    /// <paramref name="requirements"/> is left out for an entity because of a type condition.
+    /// </summary>
+    public static bool HasConditions(
+        FusionSchemaDefinition schema,
+        string sourceSchemaName,
+        ITypeDefinition declaringType,
+        FieldRequirements requirements)
+        => HasConditions(schema, declaringType, requirements) && !AcceptsEveryEntity(schema, sourceSchemaName);
 
     // An Apollo Federation source schema receives the entity with the values that are available.
-    private static bool AcceptsEveryEntity(FusionSchemaDefinition schema, OperationPlanStep step)
-        => schema.GetSourceSchemaConnectorKind(step.SchemaName!) == ConnectorKindNames.ApolloFederation;
+    private static bool AcceptsEveryEntity(FusionSchemaDefinition schema, string sourceSchemaName)
+        => schema.GetSourceSchemaConnectorKind(sourceSchemaName) == ConnectorKindNames.ApolloFederation;
 
     private static bool HasConditions(
         FusionSchemaDefinition schema,

@@ -116,6 +116,7 @@ sourceSchemas:
 
       type Query {
         orders: [Order!]!
+        firstOrder: Order!
         nullableOrders: [Order]!
         orderGroups: [[Order!]!]!
         customerById(id: String!): Customer @lookup @internal
@@ -214,10 +215,15 @@ sourceSchemas:
       type Order @key(fields: "id") {
         price(discount: Int! @require(field: "customer.discount")): Int
         holderPrice(discount: Int! @require(field: "holder<Customer>.discount")): Int
+        receipt(discount: Int! @require(field: "holder<Customer>.discount")): Receipt
         companyPrice(rate: Int! @require(field: "holder<Company>.rate")): Int
         id: String!
         note: String
         zone: Int
+      }
+
+      type Receipt {
+        text: String!
       }
     interactions:
       - request:
