@@ -16,7 +16,14 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
         type Query { items: [Item!]! hits: [Hit!]! itemById(id: ID!): Item @lookup @internal }
         union Hit = Item | Bundle
         type Bundle @key(fields: "id") { id: ID! }
-        type Item @key(fields: "id") { id: ID! media(kind: String): Media medias: [Media] grid: [[Media]] cover: Cover }
+        type Item @key(fields: "id") {
+          id: ID!
+          media(kind: String): Media
+          medias: [Media]
+          grid: [[Media]]
+          cover: Cover
+          poster: Photo
+        }
         union Media = Photo | Video
         type Photo @key(fields: "id") { id: ID! }
         type Video { owner: Owner }
@@ -47,6 +54,21 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
         type Owner { name: String @shareable }
         """;
 
+    private const string ApolloPhotoSchema =
+        """
+        # name: b
+        extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable"])
+        type Query { ping: String }
+        type Photo @key(fields: "id") { id: ID! owner: Owner title: String }
+        type Cover @key(fields: "id") { id: ID! name: String }
+        type Owner @shareable { name: String }
+        """;
+
+    private const string OwnerLabel =
+        """
+        ownerLabel(name: String @require(field: "media<Photo>.owner.name | media<Video>.owner.name")): String
+        """;
+
     private const string LabelTypes =
         """
         union Media = Photo | Video
@@ -60,10 +82,7 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
     public void Plan_Should_MakeOnlyPartialProviderOptional_When_AnotherNodeDeliversKey()
     {
         // arrange
-        var schema = ComposeLabels(
-            """
-            ownerLabel(name: String @require(field: "media<Photo>.owner.name | media<Video>.owner.name")): String
-            """);
+        var schema = ComposeLabels(OwnerLabel);
 
         // act
         var (planned, parsed) = PlanAndParse(schema, "{ items { ownerLabel } }");
@@ -122,7 +141,7 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
         var schema = ComposeLabels($"ownerLabel({argument}): String");
 
         // act
-        var plan = PlanOperation(schema, "{ items { ownerLabel media { __typename } } }");
+        var plan = PlanOperation(schema, "{ items { ownerLabel media: id } }");
 
         // assert
         Assert.Equal("required=[c, k] optional=[b]", DescribeRequiringNode(plan));
@@ -136,10 +155,7 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
     public void Plan_Should_MakePhotoProviderOptional_When_ItsBatchAlsoServesClientSelection(string selection)
     {
         // arrange
-        var schema = ComposeLabels(
-            """
-            ownerLabel(name: String @require(field: "media<Photo>.owner.name | media<Video>.owner.name")): String
-            """);
+        var schema = ComposeLabels(OwnerLabel);
 
         // act
         var plan = PlanOperation(schema, $"{{ {selection} }}");
@@ -166,6 +182,141 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
 
         // assert
         Assert.Equal("required=[b, c, k] optional=[]", DescribeRequiringNode(plan));
+    }
+
+    [Theory]
+    [InlineData("{ items { ownerLabel media { __typename } } }")]
+    [InlineData("{ items { ownerLabel m: media { __typename } } }")]
+    [InlineData("{ items { ownerLabel media(kind: \"x\") { __typename } } }")]
+    [InlineData("{ items { ownerLabel ... @include(if: true) { ... on Item { media { __typename } } } } }")]
+    [InlineData("{ hits { ... on Item { ownerLabel media { __typename } } } }")]
+    [InlineData("{ ... @defer { items { ownerLabel media { __typename } } } }")]
+    public void Plan_Should_KeepProviderRequired_When_ClientSelectsObjectOfRequirement(string operation)
+    {
+        // arrange
+        var schema = ComposeLabels(OwnerLabel);
+
+        // act
+        var plan = PlanOperation(schema, operation);
+
+        // assert
+        Assert.Equal("required=[b, c, k] optional=[]", DescribeRequiringNode(plan));
+    }
+
+    [Theory]
+    [InlineData("{ a: items { ownerLabel } b: items { media { ... on Photo { owner { name } } } } }")]
+    [InlineData("{ items { ownerLabel sku } }")]
+    [InlineData("{ ... @defer { items { ownerLabel } } }")]
+    public void Plan_Should_MakePhotoProviderOptional_When_ClientDoesNotSelectObjectOfRequirement(string operation)
+    {
+        // arrange
+        var schema = ComposeLabels(OwnerLabel);
+
+        // act
+        var plan = PlanOperation(schema, operation);
+
+        // assert
+        Assert.Equal("required=[c, k] optional=[b]", DescribeRequiringNode(plan));
+    }
+
+    [Theory]
+    [InlineData("{ items { ownerLabel media { __typename } } }")]
+    [InlineData("{ items { ownerLabel cover { name } media { __typename } } }")]
+    [InlineData("{ ... @defer { items { ownerLabel } } }")]
+    [InlineData("{ ... @defer { items { ownerLabel media { __typename } } } }")]
+    public void Parse_Should_RestoreDependencies_When_PlanHasPartialProvider(string operation)
+    {
+        // arrange
+        var schema = ComposeLabels(OwnerLabel);
+
+        // act
+        var (planned, parsed) = PlanAndParse(schema, operation);
+
+        // assert
+        Assert.Equal(planned, parsed);
+    }
+
+    [Fact]
+    public void Plan_Should_KeepProviderRequired_When_OneOfItsTargetsHasNoTypeCondition()
+    {
+        // arrange
+        // the lookups for the poster and for a photo merge into one operation with two targets
+        var schema = ComposeLabels(
+            """
+            ownerLabel(
+              name: String @require(field: "media<Photo>.owner.name | media<Video>.owner.name")
+              poster: String @require(field: "poster.owner.name")
+            ): String
+            """);
+
+        // act
+        var plan = PlanOperation(schema, "{ items { ownerLabel } }");
+
+        // assert
+        Assert.Equal("required=[b, c, k] optional=[]", DescribeRequiringNode(plan));
+    }
+
+    [Theory]
+    [InlineData("{ items { ownerLabel } }")]
+    [InlineData("{ items { ownerLabel cover { name } } }")]
+    public void Plan_Should_MakePhotoProviderOptional_When_ProviderIsApolloSubgraph(string operation)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            CatalogSchema,
+            KeySchema,
+            ApolloPhotoSchema,
+            CreateLabelSchema(OwnerLabel));
+
+        // act
+        var plan = PlanOperation(schema, operation);
+
+        // assert
+        Assert.Equal("required=[c, k] optional=[b]", DescribeRequiringNode(plan));
+    }
+
+    [Fact]
+    public void Plan_Should_MakePhotoProviderOptional_When_RequiringSchemaIsApolloSubgraph()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: c
+            type Query { items: [Item!]! }
+            type Item @key(fields: "id") { id: ID! media: Media }
+            interface Media { owner: Owner }
+            type Photo implements Media @key(fields: "id") { id: ID! owner: Owner @external }
+            type Video implements Media { owner: Owner }
+            type Owner { name: String @shareable }
+            """,
+            """
+            # name: b
+            type Query { photoById(id: ID!): Photo @lookup @internal }
+            type Photo @key(fields: "id") { id: ID! owner: Owner }
+            type Owner { name: String @shareable }
+            """,
+            """
+            # name: r
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@external", "@requires"])
+            type Query { ping: String }
+            type Item @key(fields: "id") {
+              id: ID!
+              media: Media @external
+              ownerLabel: String
+                @requires(fields: "media { ... on Photo { owner { name } } ... on Video { owner { name } } }")
+            }
+            interface Media { owner: Owner }
+            type Photo implements Media { owner: Owner @external }
+            type Video implements Media { owner: Owner @external }
+            type Owner { name: String @external }
+            """);
+
+        // act
+        var plan = PlanOperation(schema, "{ items { ownerLabel } }");
+
+        // assert
+        Assert.Equal("required=[c] optional=[b]", DescribeRequiringNode(plan));
     }
 
     [Fact]
@@ -242,7 +393,10 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
             CatalogSchema,
             KeySchema,
             PhotoSchema,
-            $$"""
+            CreateLabelSchema(fields));
+
+    private static string CreateLabelSchema(string fields)
+        => $$"""
             # name: r
             type Query { itemBySku(sku: String!): Item @lookup @internal }
             type Item @key(fields: "sku") {
@@ -250,10 +404,11 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
               media(kind: String): Media @external
               medias: [Media] @external
               grid: [[Media]] @external
+              poster: Photo @external
               {{fields}}
             }
             {{LabelTypes}}
-            """);
+            """;
 
     private static (string Planned, string Parsed) PlanAndParse(FusionSchemaDefinition schema, string operation)
     {
@@ -267,7 +422,7 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
 
     private static string DescribeRequiringNode(OperationPlan plan)
     {
-        var node = Assert.Single(plan.AllNodes, n => n.SchemaName == "r");
+        var node = Assert.Single(GetNodes(plan), n => n.SchemaName == "r");
 
         return $"required=[{Join(node.Dependencies)}] optional=[{Join(node.OptionalDependencies)}]";
 
@@ -275,11 +430,14 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
             => string.Join(", ", nodes.ToArray().OfType<ExecutionNode>().Select(node => node.SchemaName).Order());
     }
 
+    private static IEnumerable<ExecutionNode> GetNodes(OperationPlan plan)
+        => plan.AllNodes.Concat(plan.IncrementalPlans.SelectMany(incrementalPlan => incrementalPlan.AllNodes));
+
     private static string DescribeDependencies(OperationPlan plan)
     {
         var builder = new StringBuilder();
 
-        foreach (var node in plan.AllNodes)
+        foreach (var node in GetNodes(plan))
         {
             Append(node, node.SchemaName);
 

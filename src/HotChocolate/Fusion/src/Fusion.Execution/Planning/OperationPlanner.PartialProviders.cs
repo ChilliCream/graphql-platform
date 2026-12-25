@@ -2,6 +2,9 @@ using System.Collections.Immutable;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Types;
+using HotChocolate.Language;
+using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
@@ -9,27 +12,24 @@ public sealed partial class OperationPlanner
 {
     /// <summary>
     /// Determines whether <paramref name="dependency"/> delivers to <paramref name="dependent"/> only
-    /// requirement values that are below a type condition. A dependency that delivers a lookup key, any other
-    /// requirement value, or no requirement value does not qualify.
+    /// requirement values that are below a type condition. A dependency does not qualify when it delivers a
+    /// lookup key, any other requirement value or none, or when the client selects an object that a requirement
+    /// of <paramref name="dependent"/> reads.
     /// </summary>
-    internal static bool IsPartialProviderDependency(IOperationPlanNode dependent, IOperationPlanNode dependency)
+    internal static bool IsPartialProviderDependency(
+        Operation operation,
+        IOperationPlanNode dependent,
+        IOperationPlanNode dependency)
     {
         var requirements = dependent switch
         {
-            OperationExecutionNode operation => operation.Requirements,
-            ApolloOperationExecutionNode operation => operation.Requirements,
-            SingleOperationDefinition operation => operation.Requirements,
+            OperationExecutionNode node => node.Requirements,
+            ApolloOperationExecutionNode node => node.Requirements,
+            SingleOperationDefinition definition => definition.Requirements,
             _ => []
         };
 
-        if (requirements.IsEmpty)
-        {
-            return false;
-        }
-
-        var providers = GetProviders(dependency);
-
-        if (!providers.Any(provider => HasTypeCondition(provider.Target, start: 0)))
+        if (!HasTargetBelowTypeCondition(dependency, requirements))
         {
             return false;
         }
@@ -42,6 +42,7 @@ public sealed partial class OperationPlanner
             }
         }
 
+        var providers = GetProviders(dependency);
         var isProvider = false;
 
         foreach (var requirement in requirements)
@@ -65,7 +66,165 @@ public sealed partial class OperationPlanner
             }
         }
 
-        return isProvider;
+        return isProvider && !SelectsRequiredObject(operation, requirements);
+    }
+
+    private static bool HasTargetBelowTypeCondition(
+        IOperationPlanNode node,
+        ReadOnlySpan<OperationRequirement> requirements)
+    {
+        switch (node)
+        {
+            case OperationExecutionNode operation:
+                return IsBelowTypeCondition(operation.Target, requirements);
+
+            case ApolloOperationExecutionNode operation:
+                return IsBelowTypeCondition(operation.Target, requirements);
+
+            case SingleOperationDefinition operation:
+                return IsBelowTypeCondition(operation.Target, requirements);
+
+            case BatchOperationDefinition operation:
+                foreach (var target in operation.Targets)
+                {
+                    if (IsBelowTypeCondition(target, requirements))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+
+            case OperationBatchExecutionNode batch:
+                return HasTargetBelowTypeCondition(batch.Operations, requirements);
+
+            case ApolloOperationBatchExecutionNode batch:
+                return HasTargetBelowTypeCondition(batch.Operations, requirements);
+
+            default:
+                return false;
+        }
+    }
+
+    private static bool HasTargetBelowTypeCondition(
+        ReadOnlySpan<OperationDefinition> operations,
+        ReadOnlySpan<OperationRequirement> requirements)
+    {
+        foreach (var operation in operations)
+        {
+            if (HasTargetBelowTypeCondition(operation, requirements))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsBelowTypeCondition(SelectionPath target, ReadOnlySpan<OperationRequirement> requirements)
+    {
+        foreach (var requirement in requirements)
+        {
+            if (HasTypeCondition(target, requirement.Path.Length))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Determines whether the client selects the first field of a path that leads a requirement into an object.
+    private static bool SelectsRequiredObject(Operation operation, ReadOnlySpan<OperationRequirement> requirements)
+    {
+        var schema = (FusionSchemaDefinition)operation.Schema;
+
+        foreach (var requirement in requirements)
+        {
+            foreach (var fieldPath in GetFieldPaths(requirement.Map, [], alias: null))
+            {
+                if (fieldPath.Length > 1
+                    && IsSelectedByClient(
+                        schema,
+                        operation.Definition.SelectionSet,
+                        requirement.Path,
+                        index: 0,
+                        fieldPath[0]))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsSelectedByClient(
+        FusionSchemaDefinition schema,
+        SelectionSetNode selectionSet,
+        SelectionPath path,
+        int index,
+        string fieldName)
+    {
+        ITypeDefinition? type = null;
+
+        for (; index < path.Length && path[index].Kind is SelectionPathSegmentKind.InlineFragment; index++)
+        {
+            type = schema.Types.GetType(path[index].Name, allowInaccessibleFields: true);
+        }
+
+        return Visit(selectionSet);
+
+        bool Visit(SelectionSetNode current)
+        {
+            foreach (var selection in current.Selections)
+            {
+                switch (selection)
+                {
+                    case InlineFragmentNode fragment:
+                        if (Overlaps(fragment.TypeCondition) && Visit(fragment.SelectionSet))
+                        {
+                            return true;
+                        }
+
+                        break;
+
+                    case FieldNode field
+                        when !field.Directives.Any(
+                            t => t.Name.Value.Equals("fusion__requirement", StringComparison.Ordinal)):
+                        if (index == path.Length)
+                        {
+                            if (field.Name.Value.Equals(fieldName, StringComparison.Ordinal))
+                            {
+                                return true;
+                            }
+                        }
+                        else if (field.SelectionSet is { } child
+                            && (field.Alias ?? field.Name).Value.Equals(path[index].Name, StringComparison.Ordinal)
+                            && IsSelectedByClient(schema, child, path, index + 1, fieldName))
+                        {
+                            return true;
+                        }
+
+                        break;
+                }
+            }
+
+            return false;
+        }
+
+        bool Overlaps(NamedTypeNode? typeCondition)
+        {
+            if (type is null || typeCondition is null)
+            {
+                return true;
+            }
+
+            var conditionType = schema.Types.GetType(typeCondition.Name.Value, allowInaccessibleFields: true);
+            var possibleTypes = schema.GetPossibleTypes(conditionType, includeInaccessible: true);
+
+            return schema.GetPossibleTypes(type, includeInaccessible: true).Any(possibleTypes.Contains);
+        }
     }
 
     private static (SelectionPath Target, ResultSelectionSet Selections)[] GetProviders(IOperationPlanNode node)

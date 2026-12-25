@@ -161,6 +161,7 @@ public sealed partial class OperationPlanner
                 : PolicyMarker.TryCreate(_schema, policyContext, deferredOperation);
 
             var (rootNodes, allNodes) = BuildDeferredExecutionNodes(
+                deferredOperation,
                 registeredInternalOp,
                 finalSteps,
                 finalSteps.NextId(),
@@ -2276,6 +2277,7 @@ public sealed partial class OperationPlanner
     /// Builds execution nodes for an incremental plan's plan steps.
     /// </summary>
     private (ImmutableArray<ExecutionNode> RootNodes, ImmutableArray<ExecutionNode> AllNodes) BuildDeferredExecutionNodes(
+        Operation operation,
         OperationDefinitionNode deferredOperation,
         ImmutableList<PlanStep> planSteps,
         int nextNodeId,
@@ -2298,12 +2300,13 @@ public sealed partial class OperationPlanner
         BuildExecutionNodes(planSteps, ctx, _schema, hasVariables, cancellationToken);
         MergeAndBatchOperations(
             ctx,
+            operation,
             _options.EnableRequestGrouping,
             _options.MergePolicy,
             splitForEntityReuse: false,
             serialScopes: null,
             _schema);
-        WireExecutionDependencies(ctx);
+        WireExecutionDependencies(ctx, operation);
 
         var rootNodes = planSteps
             .Select(t => ResolveRedirectedStepId(t.Id, ctx.RedirectedStepIds))

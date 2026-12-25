@@ -87,12 +87,13 @@ public sealed partial class OperationPlanner
             : null;
         MergeAndBatchOperations(
             ctx,
+            operation,
             _options.EnableRequestGrouping,
             _options.MergePolicy,
             splitForEntityReuse,
             serialScopes,
             _schema);
-        WireExecutionDependencies(ctx);
+        WireExecutionDependencies(ctx, operation);
 
         var rootNodes = planSteps
             .Select(t => ResolveRedirectedStepId(t.Id, ctx.RedirectedStepIds))
@@ -1094,6 +1095,7 @@ public sealed partial class OperationPlanner
 
     private static void MergeAndBatchOperations(
         ExecutionPlanBuildContext ctx,
+        Operation compiledOperation,
         bool enableRequestGrouping,
         OperationMergePolicy mergePolicy,
         bool splitForEntityReuse,
@@ -1141,7 +1143,7 @@ public sealed partial class OperationPlanner
         }
 
         WrapRemainingMergedOperations(ctx, mergeResults, perOperationDependencies, originalDependencies);
-        WirePerOperationDependencies(ctx, perOperationDependencies);
+        WirePerOperationDependencies(ctx, compiledOperation, perOperationDependencies);
     }
 
     /// <summary>
@@ -1896,6 +1898,7 @@ public sealed partial class OperationPlanner
     /// </summary>
     private static void WirePerOperationDependencies(
         ExecutionPlanBuildContext ctx,
+        Operation compiledOperation,
         Dictionary<ExecutionNode, Dictionary<int, int[]>> perOperationDependencies)
     {
         if (perOperationDependencies.Count == 0)
@@ -1949,7 +1952,7 @@ public sealed partial class OperationPlanner
                                         location.Index,
                                         dependencyNode,
                                         apolloDefinitions))
-                                || IsPartialProviderDependency(operationDefinition, dependencyNode))
+                                || IsPartialProviderDependency(compiledOperation, operationDefinition, dependencyNode))
                             {
                                 operationDefinition.AddOptionalDependency(dependencyNode);
                             }
@@ -2220,9 +2223,9 @@ public sealed partial class OperationPlanner
         return false;
     }
 
-    private static void WireExecutionDependencies(ExecutionPlanBuildContext ctx)
+    private static void WireExecutionDependencies(ExecutionPlanBuildContext ctx, Operation compiledOperation)
     {
-        WireOperationDependencies(ctx);
+        WireOperationDependencies(ctx, compiledOperation);
         WireNodeFieldBranchesAndFallbacks(ctx);
         WireAdditionalNodeDependencies(ctx);
     }
@@ -2233,7 +2236,7 @@ public sealed partial class OperationPlanner
     /// </summary>
     static partial void WireAdditionalNodeDependencies(ExecutionPlanBuildContext ctx);
 
-    private static void WireOperationDependencies(ExecutionPlanBuildContext ctx)
+    private static void WireOperationDependencies(ExecutionPlanBuildContext ctx, Operation compiledOperation)
     {
         // Build a lookup from every operation identifier to its containing
         // execution node. A batch node wraps several operations, so each
@@ -2303,7 +2306,7 @@ public sealed partial class OperationPlanner
                     continue;
                 }
 
-                WireStandaloneDependency(entry, childEntry);
+                WireStandaloneDependency(compiledOperation, entry, childEntry);
             }
         }
     }
@@ -2317,12 +2320,15 @@ public sealed partial class OperationPlanner
             or NodeFieldExecutionNode
             or EventStreamExecutionNode;
 
-    private static void WireStandaloneDependency(ExecutionNode entry, ExecutionNode dependency)
+    private static void WireStandaloneDependency(
+        Operation compiledOperation,
+        ExecutionNode entry,
+        ExecutionNode dependency)
     {
         dependency.AddDependent(entry);
 
         if (IsEntityReuseOrderingDependency(entry, dependency)
-            || IsPartialProviderDependency(entry, dependency))
+            || IsPartialProviderDependency(compiledOperation, entry, dependency))
         {
             entry.AddOptionalDependency(dependency);
         }
