@@ -1,4 +1,5 @@
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Execution.Nodes.Serialization;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Types;
@@ -2935,6 +2936,188 @@ public sealed class DeferPlannerTests : FusionTestBase
             """);
 
         // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_Should_PlanFieldsWithOperation_When_DeferIsBelowSubscriptionRootField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            type Query {
+              foo: String!
+            }
+
+            type Subscription {
+              onBookCreated: Book!
+            }
+
+            type Book @key(fields: "id") {
+              id: Int!
+              format: String!
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              bookById(id: Int!): Book @lookup @internal
+            }
+
+            type Book @key(fields: "id") {
+              id: Int!
+              title: String!
+            }
+            """);
+        var formatter = new YamlOperationPlanFormatter();
+        var plainPlan = PlanOperation(
+            schema,
+            """
+            subscription {
+              onBookCreated {
+                id
+                title
+                format
+              }
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            subscription {
+              onBookCreated {
+                id
+                ... @defer {
+                  title
+                  format
+                }
+              }
+            }
+            """);
+
+        // assert
+        Assert.Empty(plan.IncrementalPlans);
+        Assert.Empty(plan.DeliveryGroups);
+        Assert.Equal(formatter.Format(plainPlan), formatter.Format(plan));
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Defer_Should_PlanRequirementWithOperation_When_RequiringFieldIsDeferredBelowSubscription()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: b
+            type Query {
+              photoById(id: String!): Photo @lookup
+              ownerById(id: String!): Owner @lookup
+            }
+
+            type Photo @key(fields: "id") {
+              id: String!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: String!
+              name: String @shareable
+            }
+            """,
+            """
+            # name: c
+            type Query {
+              items: [Item!]!
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Subscription {
+              itemCreated: Item!
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              media: Media
+            }
+
+            interface Media {
+              id: String!
+              owner: Owner
+            }
+
+            type Photo implements Media @key(fields: "id") {
+              id: String!
+              owner: Owner @external
+            }
+
+            type Video implements Media {
+              id: String!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: String!
+              name: String @shareable
+            }
+            """,
+            """
+            # name: r
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              media: Media @external
+              ownerLabel(name: String @require(field: "media.owner.name")): String
+            }
+
+            interface Media {
+              owner: Owner
+            }
+
+            type Photo implements Media {
+              owner: Owner @external
+            }
+
+            type Owner {
+              id: String! @external
+              name: String @external
+            }
+            """);
+        var formatter = new YamlOperationPlanFormatter();
+        var plainPlan = PlanOperation(
+            schema,
+            """
+            subscription {
+              itemCreated {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            subscription {
+              itemCreated {
+                id
+                ... @defer {
+                  ownerLabel
+                }
+              }
+            }
+            """);
+
+        // assert
+        Assert.Empty(plan.IncrementalPlans);
+        Assert.Empty(plan.DeliveryGroups);
+        Assert.Equal(formatter.Format(plainPlan), formatter.Format(plan));
         MatchSnapshot(plan);
     }
 }

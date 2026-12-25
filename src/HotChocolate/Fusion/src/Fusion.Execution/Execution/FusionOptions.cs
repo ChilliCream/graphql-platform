@@ -171,6 +171,7 @@ public sealed class FusionOptions : IFusionSchemaOptions, ICloneable
     /// Gets or sets whether <c>@defer</c> is enabled.
     /// When <c>false</c>, the <c>@defer</c> directive is not exposed in the schema
     /// and deferred execution is disabled.
+    /// <c>@defer</c> is not applied in subscription operations.
     /// <c>true</c> by default.
     /// </summary>
     public bool EnableDefer

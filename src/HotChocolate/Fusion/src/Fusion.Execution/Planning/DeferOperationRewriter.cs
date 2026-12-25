@@ -192,6 +192,39 @@ internal sealed class DeferOperationRewriter
         return incrementalPlanDescriptors.ToImmutable();
     }
 
+    /// <summary>
+    /// Removes every <c>@defer</c> directive from the operation and keeps the fragments it was on.
+    /// </summary>
+    /// <param name="operation">The operation definition that may contain @defer directives.</param>
+    public static OperationDefinitionNode RemoveDeferDirectives(OperationDefinitionNode operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+
+        return operation.WithSelectionSet(RemoveDeferDirectives(operation.SelectionSet));
+    }
+
+    private static SelectionSetNode RemoveDeferDirectives(SelectionSetNode selectionSet)
+    {
+        var selections = new ISelectionNode[selectionSet.Selections.Count];
+
+        for (var i = 0; i < selectionSet.Selections.Count; i++)
+        {
+            selections[i] = selectionSet.Selections[i] switch
+            {
+                InlineFragmentNode inlineFragment
+                    => StripDeferDirective(inlineFragment)
+                        .WithSelectionSet(RemoveDeferDirectives(inlineFragment.SelectionSet)),
+                FragmentSpreadNode fragmentSpread
+                    => fragmentSpread.WithDirectives(RemoveDeferDirective(fragmentSpread.Directives)),
+                FieldNode { SelectionSet: not null } field
+                    => field.WithSelectionSet(RemoveDeferDirectives(field.SelectionSet)),
+                var selection => selection
+            };
+        }
+
+        return selectionSet.WithSelections(selections);
+    }
+
     private OperationDefinitionNode BuildMainOperation(
         OperationDefinitionNode operation,
         IReadOnlyDictionary<InlineFragmentNode, DeliveryGroup> byFragment)
@@ -651,20 +684,23 @@ internal sealed class DeferOperationRewriter
     }
 
     private static InlineFragmentNode StripDeferDirective(InlineFragmentNode node)
-    {
-        var directives = new List<DirectiveNode>(node.Directives.Count);
+        => node.WithDirectives(RemoveDeferDirective(node.Directives));
 
-        for (var i = 0; i < node.Directives.Count; i++)
+    private static List<DirectiveNode> RemoveDeferDirective(IReadOnlyList<DirectiveNode> directives)
+    {
+        var remaining = new List<DirectiveNode>(directives.Count);
+
+        for (var i = 0; i < directives.Count; i++)
         {
-            if (!node.Directives[i].Name.Value.Equals(
+            if (!directives[i].Name.Value.Equals(
                 DirectiveNames.Defer.Name,
                 StringComparison.Ordinal))
             {
-                directives.Add(node.Directives[i]);
+                remaining.Add(directives[i]);
             }
         }
 
-        return node.WithDirectives(directives);
+        return remaining;
     }
 
     private static bool HasDeferDirective(InlineFragmentNode node)
