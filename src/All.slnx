@@ -50,6 +50,7 @@
     <Project Path="Foam/test/Foam.Hosting.Tests/Foam.Hosting.Tests.csproj" />
     <Project Path="Foam/test/Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
     <Project Path="Foam/test/Foam.HostingFixtures/Foam.HostingFixtures.csproj" />
+    <Project Path="Foam/test/Foam.HotChocolate.Tests/Foam.HotChocolate.Tests.csproj" />
     <Project Path="Foam/test/Foam.Mocha.Tests/Foam.Mocha.Tests.csproj" />
     <Project Path="Foam/test/Foam.Resilience.Tests/Foam.Resilience.Tests.csproj" />
     <Project Path="Foam/test/Foam.ScaleTests/Foam.ScaleTests.csproj" />

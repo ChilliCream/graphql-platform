@@ -1,7 +1,7 @@
 namespace Foam.Analyzers;
 
 /// <summary>
-/// Names the metadata types used when binding Foam plans and Mocha messages.
+/// Names the metadata types used when binding Foam plans, Mocha messages and Hot Chocolate resolvers.
 /// </summary>
 internal static class WellKnownTypes
 {
@@ -47,4 +47,17 @@ internal static class WellKnownTypes
     public const string CommandHandler = "Mocha.Mediator.ICommandHandler`1";
     public const string CommandResponseHandler = "Mocha.Mediator.ICommandHandler`2";
     public const string MediatorModuleAttributeName = "MediatorModuleAttribute";
+    public const string GraphQLDescriptorExtension = "HotChocolate.Types.IDescriptorExtension`1";
+    public const string GraphQLModuleAttribute = "HotChocolate.ModuleAttribute";
+    public const string GraphQLQueryTypeAttribute = "HotChocolate.Types.QueryTypeAttribute";
+    public const string GraphQLMutationTypeAttribute = "HotChocolate.Types.MutationTypeAttribute";
+    public const string GraphQLObjectTypeAttribute = "HotChocolate.Types.ObjectTypeAttribute`1";
+    public const string GraphQLQueryAttribute = "HotChocolate.QueryAttribute";
+    public const string GraphQLMutationAttribute = "HotChocolate.MutationAttribute";
+    public const string GraphQLSubscriptionAttribute = "HotChocolate.SubscriptionAttribute";
+    public const string GraphQLSubscribeAttribute = "HotChocolate.Types.SubscribeAttribute";
+    public const string GraphQLIgnoreAttribute = "HotChocolate.GraphQLIgnoreAttribute";
+    public const string GraphQLBatchResolverAttribute = "HotChocolate.Types.BatchResolverAttribute";
+    public const string DataLoaderAttribute = "GreenDonut.DataLoaderAttribute";
+    public const string DataLoaderModuleAttribute = "GreenDonut.DataLoaderModuleAttribute";
 }

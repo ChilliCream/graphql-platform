@@ -8,7 +8,7 @@ dotnet_diagnostic.CCA0002.severity = none
 [{benchmarks,examples}/**.cs]
 dotnet_diagnostic.IDE0051.severity = none
 
-[test/{Foam.AotTests,Foam.Hosting.Tests,Foam.Mocha.Tests,Foam.Resilience.Tests,Foam.Testing.Tests,Foam.Tests}/**.cs]
+[test/{Foam.AotTests,Foam.Hosting.Tests,Foam.HotChocolate.Tests,Foam.Mocha.Tests,Foam.Resilience.Tests,Foam.Testing.Tests,Foam.Tests}/**.cs]
 dotnet_diagnostic.IDE0051.severity = none
 
 [src/Foam.Resilience/Timeouts/TimeoutBody~1.cs]

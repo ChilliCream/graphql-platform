@@ -1,0 +1,22 @@
+namespace Foam.Analyzers.Models;
+
+/// <summary>
+/// A Hot Chocolate resolver that returns a step.
+/// </summary>
+/// <param name="Kind">How the method became a resolver.</param>
+/// <param name="Namespace">The namespace of <paramref name="Class"/>, empty for the global one.</param>
+/// <param name="Class">The class in which Hot Chocolate declares the partial method that completes the field.</param>
+/// <param name="ConfigureMethod">The name of that partial method.</param>
+/// <param name="Step">The returned step.</param>
+/// <param name="StepType">The type name of the step in generated code.</param>
+/// <param name="Value">
+/// The value type of the step, or null while it is only known to the contract of a step in the same project.
+/// </param>
+internal sealed record HotChocolateResolverInfo(
+    HotChocolateResolverKind Kind,
+    string Namespace,
+    string Class,
+    string ConfigureMethod,
+    StepIdentityInfo Step,
+    string StepType,
+    string? Value);

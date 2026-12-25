@@ -57,11 +57,18 @@ internal sealed class KnownTypeSymbols
     private ResolvedTypes? _commandHandler;
     private ResolvedTypes? _commandResponseHandler;
     private ImmutableArray<AttributeData> _mediatorModuleAttributes;
+    private readonly Lazy<HotChocolateTypeSymbols?> _hotChocolate;
 
     private KnownTypeSymbols(Compilation compilation)
     {
         _compilation = compilation;
+        _hotChocolate = new(() => HotChocolateTypeSymbols.Create(compilation));
     }
+
+    /// <summary>
+    /// Gets the types of Hot Chocolate, or null when its source generator writes no GraphQL types for the compilation.
+    /// </summary>
+    public HotChocolateTypeSymbols? HotChocolate => _hotChocolate.Value;
 
     public ImmutableArray<INamedTypeSymbol> StepAttribute
         => Resolve(ref _stepAttribute, WellKnownTypes.StepAttribute, Lookup.Foam);

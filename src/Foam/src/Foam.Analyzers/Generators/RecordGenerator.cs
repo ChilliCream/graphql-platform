@@ -239,6 +239,7 @@ internal sealed class RecordGenerator(
             .Combine(planErrors)
             .Select(static (pair, token) => WithUnprojectableMessages(pair.Left, pair.Right, token));
         MochaModuleGenerator.Register(context, records);
+        HotChocolateGenerator.Register(context, records);
         StepListGenerator.Register(context, records);
 
         var files = records
