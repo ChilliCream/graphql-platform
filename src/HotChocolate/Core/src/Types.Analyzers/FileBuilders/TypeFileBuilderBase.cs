@@ -608,6 +608,13 @@ public abstract class TypeFileBuilderBase(StringBuilder sb)
                     elementType);
             }
         }
+
+        // only these types declare the method, see WriteConfigureMethod.
+        if (resolver.ReturnsStep && type is ObjectTypeInfo or RootTypeInfo)
+        {
+            Writer.WriteLine();
+            Writer.WriteIndentedLine("ConfigureField_{0}(field);", resolver.Member.Name);
+        }
     }
 
     protected void WriteGetMethodArguments(Resolver resolver, ILocalTypeLookup typeLookup)
@@ -702,6 +709,15 @@ public abstract class TypeFileBuilderBase(StringBuilder sb)
         }
 
         Writer.WriteLine();
+
+        foreach (var resolver in type.Resolvers)
+        {
+            if (resolver.ReturnsStep)
+            {
+                Writer.WriteConfigureFieldDeclaration(resolver.Member.Name);
+                Writer.WriteLine();
+            }
+        }
     }
 
     public void WriteBeginResolverClass()

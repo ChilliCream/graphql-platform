@@ -52,6 +52,9 @@ public sealed class Resolver
         Inaccessible = attributes.GetInaccessibleScope();
         IsNodeResolver = attributes.IsNodeResolver();
         DescriptorAttributes = attributes.GetUserAttributes();
+        ReturnsStep = kind is not ResolverKind.BatchResolver
+            && member is IMethodSymbol method
+            && method.ReturnsStep();
     }
 
     public string FieldName { get; }
@@ -92,6 +95,11 @@ public sealed class Resolver
     public ImmutableArray<MemberBinding> Bindings { get; }
 
     public bool IsNodeResolver { get; }
+
+    /// <summary>
+    /// Specifies if this resolver is a method that returns a step. Batch resolvers never return a step.
+    /// </summary>
+    public bool ReturnsStep { get; }
 
     public DirectiveScope Shareable { get; }
 

@@ -40,6 +40,17 @@ public static class CodeWriterExtensions
         writer.WriteIndentedLine("using HotChocolate.Execution.Configuration;");
     }
 
+    /// <summary>
+    /// Writes the declaration of the partial method that completes the field of a resolver
+    /// that returns a step. Calls to the method have no effect when it is not implemented.
+    /// </summary>
+    public static void WriteConfigureFieldDeclaration(this CodeWriter writer, string name)
+        => writer.WriteIndentedLine(
+            "static partial void ConfigureField_{0}(global::{1}<global::{2}> field);",
+            name,
+            WellKnownTypes.IDescriptorExtension,
+            WellKnownTypes.ObjectFieldConfiguration);
+
     public static CodeWriter WriteComment(this CodeWriter writer, string comment)
     {
         writer.Write("// ");

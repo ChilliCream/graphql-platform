@@ -37,7 +37,7 @@ public sealed class OperationFieldFileBuilder : IDisposable
         _writer.WriteLine();
     }
 
-    public void WriteBeginClass(string typeName)
+    public void WriteBeginClass(string typeName, bool isPartial)
     {
         if (!_first)
         {
@@ -45,7 +45,10 @@ public sealed class OperationFieldFileBuilder : IDisposable
         }
         _first = false;
 
-        _writer.WriteIndentedLine("public sealed class {0}", typeName);
+        _writer.WriteIndentedLine(
+            "{0} class {1}",
+            isPartial ? "public sealed partial" : "public sealed",
+            typeName);
 
         using (_writer.IncreaseIndent())
         {
@@ -83,6 +86,7 @@ public sealed class OperationFieldFileBuilder : IDisposable
 
         var typeIndex = 0;
         var operationIndex = 0;
+        var configuredFields = new List<string>();
         foreach (var group in operations.GroupBy(t => t.TypeName))
         {
             _writer.WriteLine();
@@ -147,12 +151,48 @@ public sealed class OperationFieldFileBuilder : IDisposable
                 }
 
                 _writer.WriteIndentedLine("}");
+
+                if (operation.ReturnsStep)
+                {
+                    var configureFieldName = GetConfigureFieldName(operation);
+
+                    // overloads share one field and therefore one method.
+                    if (!configuredFields.Contains(configureFieldName))
+                    {
+                        configuredFields.Add(configureFieldName);
+
+                        // the attributes and arguments of the member are added when the descriptor creates
+                        // the configuration, which happens after the generated Configure method returned.
+                        _writer.WriteIndentedLine(
+                            "{0}.Extend().OnBeforeCreate(_ => ConfigureField_{1}({0}.Extend()));",
+                            fieldName,
+                            configureFieldName);
+                    }
+                }
             }
         }
 
         _writer.DecreaseIndent();
         _writer.WriteIndentedLine("}");
+
+        foreach (var name in configuredFields)
+        {
+            _writer.WriteLine();
+            _writer.WriteConfigureFieldDeclaration(name);
+        }
     }
+
+    // the methods of all types share one generated class, so the name contains the full name of the member.
+    // Each dot becomes an underscore, and to keep the names unique underscores are doubled and an identifier
+    // that begins with an underscore gets a leading zero: 'O.A_B' is 'O_A__B', 'O_.B' is 'O___B' and
+    // 'O._B' is 'O_0__B'. The '@' of escaped keywords is only valid at the start of an identifier.
+    private static string GetConfigureFieldName(OperationInfo operation)
+        => $".{operation.TypeName}.{operation.MethodName}"
+            .Replace("@", "")
+            .Replace("._", ".0_")
+            .Replace("_", "__")
+            .Replace('.', '_')
+            .Substring(1);
 
     private static string GetOperationConstant(OperationType type)
         => type switch

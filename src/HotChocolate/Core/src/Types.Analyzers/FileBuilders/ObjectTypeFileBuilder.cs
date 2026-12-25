@@ -1,5 +1,6 @@
 using System.Text;
 using HotChocolate.Types.Analyzers.Generators;
+using HotChocolate.Types.Analyzers.Helpers;
 using HotChocolate.Types.Analyzers.Models;
 
 namespace HotChocolate.Types.Analyzers.FileBuilders;
@@ -58,7 +59,7 @@ public sealed class ObjectTypeFileBuilder(StringBuilder sb) : TypeFileBuilderBas
     {
         Writer.WriteLine();
 
-        if (nodeResolver.DescriptorAttributes.Length == 0)
+        if (nodeResolver.DescriptorAttributes.Length == 0 && !nodeResolver.ReturnsStep)
         {
             Writer.WriteIndentedLine("descriptor");
             using (Writer.IncreaseIndent())
@@ -77,7 +78,7 @@ public sealed class ObjectTypeFileBuilder(StringBuilder sb) : TypeFileBuilderBas
             "nodeDescriptor.ResolveNode(resolvers.{0}().Resolver!);",
             nodeResolver.Member.Name);
 
-        // the node resolver is not a field of the type, so its descriptor attributes
+        // the node resolver is not a field of the type, so its descriptor attributes and ConfigureField
         // are applied to the field configuration from which the node resolver pipeline is compiled.
         Writer.WriteLine();
         Writer.WriteIndentedLine(
@@ -90,34 +91,63 @@ public sealed class ObjectTypeFileBuilder(StringBuilder sb) : TypeFileBuilderBas
         Writer.WriteIndentedLine(
             "var nodeResolverDescriptor = global::{0}.From(extension.Context, nodeResolverConfiguration);",
             OutputFieldDescriptorType);
-        Writer.WriteIndentedLine(
-            "{0}.ApplyConfiguration(",
-            WellKnownTypes.ConfigurationHelper);
-        using (Writer.IncreaseIndent())
+
+        if (nodeResolver.DescriptorAttributes.Length > 0)
         {
-            Writer.WriteIndentedLine("extension.Context,");
-            Writer.WriteIndentedLine("nodeResolverDescriptor,");
-            Writer.WriteIndentedLine("nodeResolverConfiguration.Member,");
-
-            var first = true;
-
-            foreach (var attribute in nodeResolver.DescriptorAttributes)
+            Writer.WriteIndentedLine(
+                "{0}.ApplyConfiguration(",
+                WellKnownTypes.ConfigurationHelper);
+            using (Writer.IncreaseIndent())
             {
-                if (!first)
+                Writer.WriteIndentedLine("extension.Context,");
+                Writer.WriteIndentedLine("nodeResolverDescriptor,");
+                Writer.WriteIndentedLine("nodeResolverConfiguration.Member,");
+
+                var first = true;
+
+                foreach (var attribute in nodeResolver.DescriptorAttributes)
                 {
-                    Writer.WriteLine(',');
+                    if (!first)
+                    {
+                        Writer.WriteLine(',');
+                    }
+
+                    Writer.WriteIndent();
+                    Writer.Write(GenerateAttributeInstantiation(attribute));
+                    first = false;
                 }
 
-                Writer.WriteIndent();
-                Writer.Write(GenerateAttributeInstantiation(attribute));
-                first = false;
+                Writer.WriteLine([')', ';']);
             }
-
-            Writer.WriteLine([')', ';']);
         }
 
         Writer.WriteIndentedLine("nodeResolverConfiguration.ConfigurationsAreApplied = true;");
+
+        if (nodeResolver.ReturnsStep)
+        {
+            Writer.WriteIndentedLine(
+                "ConfigureField_{0}(nodeResolverDescriptor.Extend());",
+                nodeResolver.Member.Name);
+        }
+
         Writer.WriteIndentedLine("nodeResolverDescriptor.CreateConfiguration();");
+    }
+
+    public override void WriteConfigureMethod(IOutputTypeInfo type)
+    {
+        if (type is not ObjectTypeInfo objectType)
+        {
+            throw new InvalidOperationException(
+                "The specified type is not an object type.");
+        }
+
+        base.WriteConfigureMethod(objectType);
+
+        if (objectType.NodeResolver is { ReturnsStep: true })
+        {
+            Writer.WriteConfigureFieldDeclaration(objectType.NodeResolver.Member.Name);
+            Writer.WriteLine();
+        }
     }
 
     public override void WriteResolverFields(IOutputTypeInfo type)

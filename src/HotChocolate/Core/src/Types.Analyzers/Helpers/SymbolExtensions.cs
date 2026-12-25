@@ -1788,6 +1788,32 @@ public static class SymbolExtensions
         return returnType;
     }
 
+    /// <summary>
+    /// Determines whether the method returns a type that is marked with <c>Foam.StepAttribute</c>,
+    /// directly or as the result of a <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c>.
+    /// </summary>
+    public static bool ReturnsStep(this IMethodSymbol method)
+    {
+        foreach (var attribute in method.GetReturnType()!.GetAttributes())
+        {
+            if (attribute.AttributeClass?.ToDisplayString() == WellKnownAttributes.StepAttribute)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Determines whether the same resolvers return a step in both lists.
+    /// </summary>
+    public static bool HasSameStepResolvers(
+        this ImmutableArray<Resolver> resolvers,
+        ImmutableArray<Resolver> other)
+        => resolvers.Where(t => t.ReturnsStep).Select(t => t.Member.Name)
+            .SequenceEqual(other.Where(t => t.ReturnsStep).Select(t => t.Member.Name));
+
     public static bool IsConnectionType(this INamedTypeSymbol typeSymbol, Compilation compilation)
     {
         var connectionInterface = compilation.GetTypeByMetadataName("HotChocolate.Types.Pagination.IConnection`1");

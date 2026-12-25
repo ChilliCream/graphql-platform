@@ -298,7 +298,7 @@ public sealed class TypeModuleSyntaxGenerator : ISyntaxGenerator
         {
             var typeName = $"{module.ModuleName}{group.Key}Type";
 
-            generator.WriteBeginClass(typeName);
+            generator.WriteBeginClass(typeName, isPartial: group.Any(t => t.ReturnsStep));
             generator.WriteConfigureMethod(group.Key, group);
             generator.WriteEndClass();
 
