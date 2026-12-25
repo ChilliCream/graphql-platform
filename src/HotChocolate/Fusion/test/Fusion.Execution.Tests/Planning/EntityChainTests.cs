@@ -65,13 +65,14 @@ public sealed class EntityChainTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 0b16defb4ab0b095dcc02c0a01f99591d4e7a697d764b3909e1cdc9c7018531d
+            id: 33a0d11fe469c6618ba529f3ab464e05fc7f438a419d43129e741175b9ea79d4
             operation:
               - document: |
                   {
                     topProducts {
                       products {
                         id
+                        id @fusion__requirement
                       }
                       products @fusion__requirement {
                         id @fusion__requirement
@@ -89,6 +90,25 @@ public sealed class EntityChainTests : FusionTestBase
             searchSpace: 1
             expandedNodes: 2
             nodes:
+              - id: 1
+                type: Operation
+                schema: products
+                operation:
+                  name: Op_123456789101112_1
+                  kind: Query
+                  document: |
+                    query Op_123456789101112_1 {
+                      topProducts {
+                        products {
+                          id
+                        }
+                      }
+                    }
+                  hash: 96d6b5555907fda46a8a2bc315368737a2ec189c69ea6f4177d182fda6187ab2
+                  shortHash: 96d6b555
+                  xxHash: 2095732619222099599
+                resultSelectionSet: >-
+                  { topProducts }
               - id: 2
                 type: Operation
                 schema: list
@@ -123,8 +143,8 @@ public sealed class EntityChainTests : FusionTestBase
                         }]
                       }
                 dependencies:
+                  - id: 1
                   - id: 3
-                  - id: 5
               - id: 3
                 type: Operation
                 schema: link
@@ -152,30 +172,7 @@ public sealed class EntityChainTests : FusionTestBase
                     selectionMap: >-
                       id
                 dependencies:
-                  - id: 5
-              - id: 1
-                type: OperationBatch
-                schema: products
-                operation:
-                  name: Op_123456789101112_1
-                  kind: Query
-                  document: |
-                    query Op_123456789101112_1 {
-                      topProducts {
-                        products {
-                          id
-                        }
-                      }
-                    }
-                  hash: 96d6b5555907fda46a8a2bc315368737a2ec189c69ea6f4177d182fda6187ab2
-                  shortHash: 96d6b555
-                  xxHash: 2095732619222099599
-                resultSelectionSet: >-
-                  { topProducts }
-                targets:
-                  - $
-                  - $
-                batchingGroupId: 5
+                  - id: 1
             """);
     }
 

@@ -899,6 +899,83 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_FetchBadgeFromItsOwner_When_LookupReturnsBadgeOnlyAsItsKey()
+    {
+        // arrange
+        var schema = CreateLookupByNestedKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                ... @include(if: $a) {
+                  customer {
+                    badge
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchOrdersOnce_When_NestedLookupKeyIsAlsoSelectedByClient()
+    {
+        // arrange
+        var schema = CreateLookupByNestedKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                id
+                customer {
+                  id
+                  badge
+                }
+                seal @include(if: $a)
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchBadgeFromItsOwner_When_LookupDoesNotServeTheFieldNextToItsKey()
+    {
+        // arrange
+        var schema = CreateLookupByNestedKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                ... @include(if: $a) {
+                  customer {
+                    badge
+                    discount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreateApolloSelfReferenceRequiresSchema()
     {
         return ComposeSchema(
@@ -1610,6 +1687,62 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
             type Product @key(fields: "id") {
               id: ID!
               discountedPrice: Float!
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateLookupByNestedKeySchema()
+    {
+        return ComposeSchema(
+            """
+            # name: a
+            type Query {
+              customerById(id: ID!): Customer @lookup @internal
+            }
+
+            type Customer {
+              id: ID! @shareable
+              badge(bossId: ID @require(field: "boss<Customer>.id")): String! @shareable
+              discount: Int
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              orders: [Order]
+            }
+
+            type Order {
+              id: ID!
+              customer: Customer @shareable
+            }
+
+            interface Person {
+              id: ID!
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              boss: Person
+            }
+
+            type Company implements Person {
+              id: ID!
+            }
+            """,
+            """
+            # name: e
+            type Query {
+              orderByBadge(badge: String! @is(field: "customer.badge")): Order @lookup @internal
+            }
+
+            type Order {
+              customer: Customer @shareable
+              seal: String
+            }
+
+            type Customer {
+              badge: String! @shareable
             }
             """);
     }

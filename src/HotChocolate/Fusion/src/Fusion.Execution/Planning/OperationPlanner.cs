@@ -1462,6 +1462,14 @@ public sealed partial class OperationPlanner
                 var keySelectionSetId = index.GetId(resolvable);
                 var (keySelections, keySelectionsType) =
                     CreateLookupKeySelections(step, workItemSelectionSet, index, resolvable);
+                var keySelectionSets =
+                    CollectSelectionSetsToRedirect(
+                        step,
+                        conditions,
+                        resolvable,
+                        unresolvable,
+                        workItemSelectionSet.Id,
+                        index);
 
                 var operation =
                     InlineSelections(
@@ -1470,6 +1478,17 @@ public sealed partial class OperationPlanner
                         keySelectionsType,
                         keySelectionSetId,
                         keySelections);
+
+                if (keySelectionSets is not null)
+                {
+                    unresolvable = RedirectToMergedSelectionSets(unresolvable, keySelectionSets, index);
+
+                    // Fields with requirements are planned against the id their selection set is registered with.
+                    foreach (var entry in unresolvable)
+                    {
+                        index.Register(entry.SelectionSet.Id, entry.SelectionSet.Node);
+                    }
+                }
 
                 var updatedStep = step with
                 {
@@ -3925,22 +3944,14 @@ public sealed partial class OperationPlanner
             index.Register(targetSelectionSetId, resolvable);
         }
 
-        List<(SelectionSetNode Node, uint Id)>? resolvableSelectionSets = null;
-
-        // The unresolvable parts are only planned against the selection sets of this step if the step
-        // runs whenever their reader runs.
-        if (RunsForConditions(step, readerConditions))
-        {
-            foreach (var entry in partitionUnresolvable)
-            {
-                if (entry.SelectionSet.Id != targetSelectionSetId)
-                {
-                    resolvableSelectionSets = [];
-                    CollectChildSelectionSetIds(resolvable, index, resolvableSelectionSets);
-                    break;
-                }
-            }
-        }
+        var resolvableSelectionSets =
+            CollectSelectionSetsToRedirect(
+                step,
+                readerConditions,
+                resolvable,
+                partitionUnresolvable,
+                targetSelectionSetId,
+                index);
 
         var operation =
             InlineSelections(
@@ -3972,6 +3983,34 @@ public sealed partial class OperationPlanner
 
         unresolvable = partitionUnresolvable;
         return true;
+    }
+
+    // The unresolvable parts are only planned against the selection sets of the step if the step
+    // runs whenever their reader runs. Returns null if there is nothing to redirect.
+    private static List<(SelectionSetNode Node, uint Id)>? CollectSelectionSetsToRedirect(
+        OperationPlanStep step,
+        ExecutionNodeCondition[]? readerConditions,
+        SelectionSetNode resolvable,
+        ImmutableStack<ConditionedSelectionSet> unresolvable,
+        uint targetSelectionSetId,
+        SelectionSetIndexBuilder index)
+    {
+        if (!RunsForConditions(step, readerConditions))
+        {
+            return null;
+        }
+
+        foreach (var entry in unresolvable)
+        {
+            if (entry.SelectionSet.Id != targetSelectionSetId)
+            {
+                List<(SelectionSetNode Node, uint Id)> selectionSets = [];
+                CollectChildSelectionSetIds(resolvable, index, selectionSets);
+                return selectionSets;
+            }
+        }
+
+        return null;
     }
 
     private static void CollectChildSelectionSetIds(
