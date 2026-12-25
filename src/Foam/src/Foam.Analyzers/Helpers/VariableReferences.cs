@@ -33,9 +33,12 @@ internal static class VariableReferences
         // Generated factories do not exist yet, which can leave a name below one unbound.
         if (namesType || symbol is null && info.CandidateSymbols.IsEmpty)
         {
+            // Roslyn returns range variables that share a name in an order that changes with each compilation.
             symbol = model
                 .LookupSymbols(identifier.SpanStart, name: identifier.Identifier.ValueText)
-                .FirstOrDefault(IsVariable);
+                .Where(IsVariable)
+                .OrderBy(static variable => variable.Locations.FirstOrDefault()?.SourceSpan.Start)
+                .FirstOrDefault();
         }
         if (symbol is null
             || !IsVariable(symbol)
