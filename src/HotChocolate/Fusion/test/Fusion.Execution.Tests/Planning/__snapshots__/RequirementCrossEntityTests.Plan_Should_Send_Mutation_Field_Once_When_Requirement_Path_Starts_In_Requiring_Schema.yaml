@@ -1,0 +1,103 @@
+id: 458d193a07267f0b46f19bdf94bc52c02672832423e845c6b7578bb0b6aea053
+operation:
+  - document: |
+      mutation {
+        createItem(id: "i1") {
+          id
+          id @fusion__requirement
+          ownerLabel
+          owner @fusion__requirement {
+            name @fusion__requirement
+            id @fusion__requirement
+          }
+        }
+      }
+    kind: Mutation
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 5
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_1 {
+          createItem(id: "i1") {
+            id
+            owner {
+              id
+            }
+          }
+        }
+      hash: f66e959cedb5214104caff613e8aa9ca77cbc208340b1b4173db9c29ba0f7680
+      shortHash: f66e959c
+      xxHash: 11817598303671778291
+    resultSelectionSet: >-
+      { createItem }
+  - id: 2
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_name: String, $__fusion_2_id: ID!) {
+          itemById(id: $__fusion_2_id) {
+            ownerLabel(name: $__fusion_1_name)
+          }
+        }
+      hash: 3e2f268bd47c84a8c7aae08fe3aa4ccafcbf460fd00af4d1d7026ac907cc6dc6
+      shortHash: 3e2f268b
+      xxHash: 14088095923345611130
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { ownerLabel }
+    source: $.itemById
+    target: $.createItem
+    requirements:
+      - name: __fusion_1_name
+        type: String
+        path: $.createItem
+        selectionMap: >-
+          owner.name
+      - name: __fusion_2_id
+        type: ID!
+        path: $.createItem
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          ownerById(id: $__fusion_3_id) {
+            name
+          }
+        }
+      hash: 2c9c459a9e2882c0ea09a715573017899b367a0766f45e62758b283438bf95a6
+      shortHash: 2c9c459a
+      xxHash: 12777651210136380000
+    lookupTypeName: Owner
+    resultSelectionSet: >-
+      { name }
+    source: $.ownerById
+    target: $.createItem.owner
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.createItem.owner
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

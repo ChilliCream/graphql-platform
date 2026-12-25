@@ -358,7 +358,7 @@ public sealed class SatisfiabilityFactsBuilderTests
     }
 
     [Fact]
-    public void FieldResolvable_Should_BeFalse_When_FirstLevelRequiredFieldIsOnlyInRequiringSchema()
+    public void FieldResolvable_Should_BeTrue_When_RequiringSchemaServesIntermediateAndOtherSchemaServesLeaf()
     {
         // arrange
         var schema = CreateMergedSchema(
@@ -399,7 +399,7 @@ public sealed class SatisfiabilityFactsBuilderTests
         var facts = BuildFacts(schema);
 
         // assert
-        Assert.False(facts.IsFieldResolvableOn(order, price, "A"));
+        Assert.True(facts.IsFieldResolvableOn(order, price, "A"));
     }
 
     private static SatisfiabilityFacts BuildFacts(MutableSchemaDefinition schema)

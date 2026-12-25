@@ -1,0 +1,420 @@
+title: Require_Should_ReadEachOwnerName_When_ClientSelectsOwnerNameNextToRequirement
+request:
+  document: |
+    {
+      items {
+        id
+        ownerLabel
+        media {
+          owner {
+            name
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "ownerLabel": "Owner Ola",
+            "media": {
+              "owner": {
+                "name": "Ola"
+              }
+            }
+          },
+          {
+            "id": "i2",
+            "ownerLabel": "Owner Ada",
+            "media": {
+              "owner": {
+                "name": "Ada"
+              }
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        photoById(id: String!): Photo @lookup
+        ownerById(id: String!): Owner @lookup
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String
+      }
+
+      type Photo @key(fields: "id") {
+        id: String!
+        owner: Owner
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_466e3ddc_3($__fusion_3_id: String!) {
+                  ownerById(id: $__fusion_3_id) {
+                    name
+                  }
+                }
+              variables: |
+                {
+                  "__fusion_3_id": "o2"
+                }
+            - document: |
+                query Op_466e3ddc_4($__fusion_4_id: String!) {
+                  photoById(id: $__fusion_4_id) {
+                    owner {
+                      name
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "__fusion_4_id": "m1"
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ada"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "photoById": {
+                    "owner": {
+                      "name": "Ola"
+                    }
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        media: Media
+        ownerLabel(name: String @require(field: "media.owner.name")): String!
+        id: String!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+      }
+
+      type Photo implements Media @key(fields: "id") {
+        id: String!
+        owner: Owner @external
+      }
+
+      type Video implements Media {
+        id: String!
+        owner: Owner
+      }
+
+      interface Media {
+        id: String!
+        owner: Owner
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_466e3ddc_1 {
+              items {
+                id
+                media {
+                  __typename
+                  ... on Photo {
+                    __typename
+                  }
+                  ... on Video {
+                    owner {
+                      __typename
+                    }
+                  }
+                  ... on Photo {
+                    id
+                  }
+                  ... on Video {
+                    owner {
+                      id
+                    }
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "media": {
+                        "__typename": "Photo",
+                        "id": "m1"
+                      }
+                    },
+                    {
+                      "id": "i2",
+                      "media": {
+                        "__typename": "Video",
+                        "owner": {
+                          "__typename": "Owner",
+                          "id": "o2"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_466e3ddc_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+              itemById(id: $__fusion_2_id) {
+                ownerLabel(name: $__fusion_1_name)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_name": "Ola",
+                "__fusion_2_id": "i1"
+              },
+              {
+                "__fusion_1_name": "Ada",
+                "__fusion_2_id": "i2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ola"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ada"
+                  }
+                }
+              }
+operationPlan:
+  id: 155e206ac07e7b6b286640a13d4001779f61179f7581382acd80bb5c92aee487
+  operation:
+    - document: |
+        {
+          items {
+            id
+            id @fusion__requirement
+            ownerLabel
+            media {
+              __typename @fusion__requirement
+              ... on Photo {
+                owner {
+                  name
+                  id @fusion__requirement
+                }
+                id @fusion__requirement
+              }
+              ... on Video {
+                owner {
+                  name
+                  id @fusion__requirement
+                }
+              }
+            }
+            media @fusion__requirement {
+              __typename @fusion__requirement
+              ... on Photo {
+                owner @fusion__requirement {
+                  name @fusion__requirement
+                  id @fusion__requirement
+                }
+                id @fusion__requirement
+              }
+              ... on Video {
+                owner @fusion__requirement {
+                  name @fusion__requirement
+                  id @fusion__requirement
+                }
+              }
+            }
+          }
+        }
+      kind: Query
+      id: f107eb1ae24760f453d104847961f502
+      hash: 466e3ddca395ed197138bab9ecc0be71
+      shortHash: 466e3ddc
+  searchSpace: 2
+  expandedNodes: 8
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_466e3ddc_1
+        kind: Query
+        document: |
+          query Op_466e3ddc_1 {
+            items {
+              id
+              media {
+                __typename
+                ... on Photo {
+                  __typename
+                }
+                ... on Video {
+                  owner {
+                    __typename
+                  }
+                }
+                ... on Photo {
+                  id
+                }
+                ... on Video {
+                  owner {
+                    id
+                  }
+                }
+              }
+            }
+          }
+        hash: 5fb7ababfcc3e75c59f86a81340c9b1d56da300bec3bb90b45ae39ca9981c820
+        shortHash: 5fb7abab
+        xxHash: 12285415609041826165
+      resultSelectionSet: >-
+        { items }
+    - id: 2
+      type: Operation
+      schema: c
+      operation:
+        name: Op_466e3ddc_2
+        kind: Query
+        document: |
+          query Op_466e3ddc_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+            itemById(id: $__fusion_2_id) {
+              ownerLabel(name: $__fusion_1_name)
+            }
+          }
+        hash: c9c26fe92f2986a22c71dd1372003b3b81102b7e3510ba09f69f797502b30aed
+        shortHash: c9c26fe9
+        xxHash: 1972458547958226436
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_1_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            media.owner.name
+        - name: __fusion_2_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 7
+    - id: 3
+      type: OperationBatch
+      schema: b
+      operation:
+        name: Op_466e3ddc_3
+        kind: Query
+        document: |
+          query Op_466e3ddc_3($__fusion_3_id: String!) {
+            ownerById(id: $__fusion_3_id) {
+              name
+            }
+          }
+        hash: 2d8abc4ec1ab853a2b18b62e6e7f64c96ec190355bafef7e1a9e8ee8adbda942
+        shortHash: 2d8abc4e
+        xxHash: 18100319817600157917
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      targets:
+        - $.items.media<Video>.owner
+        - $.items.media<Video>.owner
+      batchingGroupId: 7
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.items.media<Video>.owner
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: OperationBatch
+      schema: b
+      operation:
+        name: Op_466e3ddc_4
+        kind: Query
+        document: |
+          query Op_466e3ddc_4($__fusion_4_id: String!) {
+            photoById(id: $__fusion_4_id) {
+              owner {
+                name
+              }
+            }
+          }
+        hash: 9b487c138fe4c1d4caf28eb390779e326e013bf8d20fffbbf8e706ab22be24e9
+        shortHash: 9b487c13
+        xxHash: 1973891316700173073
+      lookupTypeName: Photo
+      resultSelectionSet: >-
+        { owner }
+      source: $.photoById
+      targets:
+        - $.items.media<Photo>
+        - $.items.media<Photo>
+      batchingGroupId: 7
+      requirements:
+        - name: __fusion_4_id
+          type: String!
+          path: $.items.media<Photo>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

@@ -1,0 +1,179 @@
+id: d09a0e2da91fafb98d65ed83a225d2d12a65367533c3147cb1ff85f4b0f4b96c
+operation:
+  - document: |
+      {
+        items {
+          id
+          id @fusion__requirement
+          ownerLabel
+          cityLabel
+          owner @fusion__requirement {
+            address @fusion__requirement {
+              city @fusion__requirement
+              id @fusion__requirement
+            }
+            id @fusion__requirement
+            name @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 9
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+            owner {
+              id
+            }
+          }
+        }
+      hash: e9eaf99bf471b8ab7f5b4333b60ab69a6998e7cbb5cbd99d8770f7b22353d2e1
+      shortHash: e9eaf99b
+      xxHash: 9828515847619694300
+    resultSelectionSet: >-
+      { items }
+  - id: 2
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2(
+          $__fusion_1_city: String
+          $__fusion_2_id: ID!
+          $__fusion_5_name: String
+        ) {
+          itemById(id: $__fusion_2_id) {
+            cityLabel(city: $__fusion_1_city)
+            ownerLabel(name: $__fusion_5_name)
+          }
+        }
+      hash: 657d081e745fe47e6aec2bfff9d40971189c78e946f249cb7f1d110c91ba77ad
+      shortHash: 657d081e
+      xxHash: 10047549072881970986
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { cityLabel ownerLabel }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_city
+        type: String
+        path: $.items
+        selectionMap: >-
+          owner.address.city
+      - name: __fusion_2_id
+        type: ID!
+        path: $.items
+        selectionMap: >-
+          id
+      - name: __fusion_5_name
+        type: String
+        path: $.items
+        selectionMap: >-
+          owner.name
+    dependencies:
+      - id: 1
+      - id: 4
+      - id: 6
+  - id: 4
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_id: ID!) {
+          addressById(id: $__fusion_4_id) {
+            city
+          }
+        }
+      hash: eabf86b4d89631ab4438b5ba2a7e2e7dcdcebed4ad2d5c5bcd2b3ed1012b3863
+      shortHash: eabf86b4
+      xxHash: 1567836569827804389
+    lookupTypeName: Address
+    resultSelectionSet: >-
+      { city }
+    source: $.addressById
+    target: $.items.owner.address
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.items.owner.address
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 6
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          ownerById(id: $__fusion_3_id) {
+            address {
+              id
+            }
+          }
+        }
+      hash: 43f8d10075b553f876f313a1d08c3ae2453d1a145b86eec6ae916162669bd466
+      shortHash: 43f8d100
+      xxHash: 1640589635278784019
+    lookupTypeName: Owner
+    resultSelectionSet: >-
+      { address }
+    source: $.ownerById
+    target: $.items.owner
+    batchingGroupId: 6
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.items.owner
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 5
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_6_id: ID!) {
+          ownerById(id: $__fusion_6_id) {
+            name
+          }
+        }
+      hash: d222c724dba2135a17b2a041c780001ac07408705c72724f623043426878859e
+      shortHash: d222c724
+      xxHash: 2982867325655008900
+    lookupTypeName: Owner
+    resultSelectionSet: >-
+      { name }
+    source: $.ownerById
+    target: $.items.owner
+    batchingGroupId: 6
+    requirements:
+      - name: __fusion_6_id
+        type: ID!
+        path: $.items.owner
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

@@ -127,6 +127,7 @@ public abstract class ExecutionNode : IOperationPlanNode, IEquatable<ExecutionNo
                 context.GetDependentsToExecute(this),
                 context.GetSkippedDefinitions(this),
                 context.GetVariableValueSets(this),
+                status is ExecutionStatus.Skipped && context.TakeNothingToFetch(this),
                 context.GetTransportDetails(this));
 
             context.CompleteNode(result);

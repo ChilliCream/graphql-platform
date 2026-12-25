@@ -1,5 +1,6 @@
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
+using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.CompositionTestHelper;
 
 namespace HotChocolate.Fusion.Satisfiability;
@@ -175,7 +176,7 @@ public sealed class SatisfiabilityRequireReentryTests
     }
 
     [Fact]
-    public void Validate_Should_Fail_When_FirstLevelRequiredIntermediateIsOnlyInRequiringSchema()
+    public void Validate_Should_Succeed_When_RequiringSchemaServesIntermediateAndOtherSchemaServesLeaf()
     {
         // arrange
         var merger = new SourceSchemaMerger(
@@ -221,6 +222,104 @@ public sealed class SatisfiabilityRequireReentryTests
         var result = satisfiabilityValidator.Validate();
 
         // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_RequiringSchemaServesIntermediateWithoutLookupForDeclaringType()
+    {
+        // arrange
+        var schema = MergeWithoutFusionDefinitions(
+        [
+            """
+            # Schema A
+            type Query {
+                orders: [Order]
+            }
+
+            type Order {
+                id: ID! @shareable
+                customer: Customer
+                price(discount: Int @require(field: "customer.discount")): Int
+            }
+
+            type Customer {
+                id: ID! @shareable
+            }
+            """,
+            """
+            # Schema B
+            type Query {
+                customerById(id: ID!): Customer @lookup @internal
+            }
+
+            type Customer {
+                id: ID! @shareable
+                discount: Int
+            }
+            """
+        ]);
+        var log = new CompositionLog();
+        var options = new SatisfiabilityOptions { IncludeSatisfiabilityPaths = true };
+
+        // act
+        var result = new SatisfiabilityValidator(schema, log, options).Validate();
+
+        // assert
+        Assert.True(result.IsFailure);
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'Order.price' on path 'A:Query.orders<Order>'.
+              Unable to satisfy the requirement '{ customer { discount } }' on field 'A:Order.price<Int>'.
+                The field 'Order.price' in schema 'A' requires data from another schema, but schema 'A' has no lookup for type 'Order' that could resolve the field once the required data has been fetched.
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_RequiringSchemaServesEveryFieldOfPath()
+    {
+        // arrange
+        var schema = MergeWithoutFusionDefinitions(
+        [
+            """
+            # Schema A
+            type Query {
+                orders: [Order]
+                orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order {
+                id: ID! @shareable
+                customer: Customer
+                price(discount: Int @require(field: "customer.discount")): Int
+            }
+
+            type Customer {
+                id: ID! @shareable
+                discount: Int
+            }
+            """,
+            """
+            # Schema B
+            type Query {
+                customerById(id: ID!): Customer @lookup @internal
+            }
+
+            type Customer {
+                id: ID! @shareable
+            }
+            """
+        ]);
+        var log = new CompositionLog();
+        var options = new SatisfiabilityOptions { IncludeSatisfiabilityPaths = true };
+
+        // act
+        var result = new SatisfiabilityValidator(schema, log, options).Validate();
+
+        // assert
         Assert.True(result.IsFailure);
         log.Select(e => e.Message).MatchInlineSnapshots(
         [
@@ -229,7 +328,70 @@ public sealed class SatisfiabilityRequireReentryTests
               Unable to satisfy the requirement '{ customer { discount } }' on field 'A:Order.price<Int>'.
                 Unable to satisfy the requirement 'customer { discount }'.
                   Unable to access the required field 'Order.customer' on path 'A:Query.orders<Order>'.
-                    No other schemas contain the field 'Order.customer'.
+                    Unable to access the required field 'Customer.discount' on path 'A:Query.orders<Order> -> A:Order.customer<Customer>'.
+                      No other schemas contain the field 'Customer.discount'.
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Validate_Should_Fail_When_NoOtherSchemaReachesLeafBelowServedIntermediate()
+    {
+        // arrange
+        var schema = MergeWithoutFusionDefinitions(
+        [
+            """
+            # Schema A
+            type Query {
+                orders: [Order]
+                orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order {
+                id: ID! @shareable
+                customer: Customer
+                price(discount: Int @require(field: "customer.discount")): Int
+            }
+
+            type Customer {
+                id: ID! @shareable
+            }
+            """,
+            """
+            # Schema B
+            type Query {
+                customers: [Customer]
+            }
+
+            type Customer {
+                id: ID! @shareable
+                discount: Int
+            }
+            """
+        ]);
+        var log = new CompositionLog();
+        var options = new SatisfiabilityOptions { IncludeSatisfiabilityPaths = true };
+
+        // act
+        var result = new SatisfiabilityValidator(schema, log, options).Validate();
+
+        // assert
+        Assert.True(result.IsFailure);
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'Order.price' on path 'A:Query.orders<Order>'.
+              Unable to satisfy the requirement '{ customer { discount } }' on field 'A:Order.price<Int>'.
+                Unable to satisfy the requirement 'customer { discount }'.
+                  Unable to access the required field 'Order.customer' on path 'A:Query.orders<Order>'.
+                    Unable to access the required field 'Customer.discount' on path 'A:Query.orders<Order> -> A:Order.customer<Customer>'.
+                      Unable to transition between schemas 'A' and 'B' for access to required field 'B:Customer.discount<Int>'.
+                        No lookups found for type 'Customer' in schema 'B'.
+            """,
+            """
+            Unable to access the field 'Customer.discount' on path 'A:Query.orders<Order> -> A:Order.customer<Customer>'.
+              Unable to transition between schemas 'A' and 'B' for access to field 'B:Customer.discount<Int>'.
+                No lookups found for type 'Customer' in schema 'B'.
             """
         ]);
     }
@@ -295,4 +457,9 @@ public sealed class SatisfiabilityRequireReentryTests
         Assert.True(result.IsSuccess);
         Assert.Empty(log);
     }
+
+    private static MutableSchemaDefinition MergeWithoutFusionDefinitions(string[] sdl)
+        => new SourceSchemaMerger(
+            CreateSchemaDefinitions(sdl),
+            new SourceSchemaMergerOptions { AddFusionDefinitions = false }).Merge().Value;
 }

@@ -1310,7 +1310,7 @@ internal sealed partial class SatisfiabilityValidator
                 scope,
                 excludeSchemaName: schemaName,
                 budget,
-                allowNestedFieldsFromExcludedSchema: true);
+                allowPathsThroughExcludedSchema: true);
 
         // The schema must resolve the field after the requirement data is fetched from other schemas,
         // either without its own data or by re-entering the type through a lookup.
@@ -1465,7 +1465,7 @@ internal sealed partial class SatisfiabilityValidator
                 scope,
                 excludeSchemaName: schemaName,
                 budget,
-                allowNestedFieldsFromExcludedSchema: true).IsEmpty
+                allowPathsThroughExcludedSchema: true).IsEmpty
             && _requirementsValidator.CanReenterThroughLookup(
                 type,
                 schemaName,

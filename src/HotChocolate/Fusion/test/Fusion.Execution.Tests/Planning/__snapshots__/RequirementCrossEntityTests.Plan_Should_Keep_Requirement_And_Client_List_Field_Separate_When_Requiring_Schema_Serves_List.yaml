@@ -1,0 +1,144 @@
+id: eeb7c185142932a0395b9f0eb594c818e541ae7e145148700311a9ba4adae47c
+operation:
+  - document: |
+      {
+        feed {
+          author {
+            id
+          }
+          comments(limit: 1) {
+            id
+          }
+          id @fusion__requirement
+          fusion__requirement_comments_0: comments(limit: 3) @fusion__requirement {
+            somethingElse @fusion__requirement
+            id @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 6
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          feed {
+            id
+          }
+        }
+      hash: 02ded7007eddf9297a68005f976a649f5f97d46626d95d2ade2e0937217bc862
+      shortHash: 02ded700
+      xxHash: 8477123692868294708
+    resultSelectionSet: >-
+      { feed }
+  - id: 2
+    type: Operation
+    schema: d
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          postById(id: $__fusion_1_id) {
+            comments(limit: 1) {
+              id
+            }
+            fusion__requirement_comments_0: comments(limit: 3) {
+              id
+            }
+          }
+        }
+      hash: dcaf88267f19b1678aa018515284390e18e99db8b8cc23ef6355c7a451d506be
+      shortHash: dcaf8826
+      xxHash: 76701973772476209
+    lookupTypeName: Post
+    resultSelectionSet: >-
+      { comments fusion__requirement_comments_0 }
+    source: $.postById
+    target: $.feed
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: d
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3(
+          $__fusion_2_somethingElse: [String]
+          $__fusion_3_id: ID!
+        ) {
+          postById(id: $__fusion_3_id) {
+            author(somethingElse: $__fusion_2_somethingElse) {
+              id
+            }
+          }
+        }
+      hash: 714c26b8aac1823842c327c43a359958ef5950e25348a2f6637176560815839e
+      shortHash: 714c26b8
+      xxHash: 16711273753622459554
+    lookupTypeName: Post
+    resultSelectionSet: >-
+      { author }
+    source: $.postById
+    target: $.feed
+    requirements:
+      - name: __fusion_2_somethingElse
+        type: "[String]"
+        path: $.feed
+        internalAlias: fusion__requirement_comments_0
+        selectionMap: >-
+          comments(limit: 3)[somethingElse]
+      - name: __fusion_3_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 2
+      - id: 4
+  - id: 4
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_id: ID!) {
+          commentById(id: $__fusion_4_id) {
+            somethingElse
+          }
+        }
+      hash: 3b22d9816994cc3fb681785fa5122a4fd9e083fdd4e7e6647d79e7c34bfdf66a
+      shortHash: 3b22d981
+      xxHash: 8981044986173082241
+    lookupTypeName: Comment
+    resultSelectionSet: >-
+      { somethingElse }
+    source: $.commentById
+    target: $.feed.fusion__requirement_comments_0
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.feed.fusion__requirement_comments_0
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2

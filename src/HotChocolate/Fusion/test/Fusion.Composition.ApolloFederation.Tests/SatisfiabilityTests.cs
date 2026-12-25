@@ -883,7 +883,7 @@ public sealed class SatisfiabilityTests
     }
 
     [Fact]
-    public void Compose_Should_Fail_When_RequiresSelectsParentFieldServedByRequiringSubgraph()
+    public void Compose_Should_Succeed_When_RequiresSelectsParentFieldServedByRequiringSubgraph()
     {
         // arrange
         const string a =
@@ -924,25 +924,8 @@ public sealed class SatisfiabilityTests
             new SourceSchemaText("b", b));
 
         // assert
-        Assert.True(result.IsFailure);
-        log.Select(e => e.ToString()).MatchInlineSnapshots(
-        [
-            """
-            {
-                "message": "The @require directive on argument 'Order.price(customer:)' in schema 'a' specifies an invalid field selection against the composed schema.",
-                "code": "REQUIRE_INVALID_FIELDS",
-                "severity": "Error",
-                "coordinate": "Order.price(customer:)",
-                "member": "require",
-                "schema": "a",
-                "extensions": {
-                    "errors": [
-                        "The required field 'Order.customer' must not be served by the requiring source schema 'a'."
-                    ]
-                }
-            }
-            """
-        ]);
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
     }
 
     [Fact]

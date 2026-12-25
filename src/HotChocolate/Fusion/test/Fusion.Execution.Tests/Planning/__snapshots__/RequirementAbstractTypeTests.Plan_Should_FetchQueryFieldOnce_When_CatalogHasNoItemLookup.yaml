@@ -1,0 +1,122 @@
+id: ea680fb1975a58bb7e2486f61ecdaafc16c86829858776e76a7f5d78c052a010
+operation:
+  - document: |
+      {
+        items {
+          ownerLabel
+          id @fusion__requirement
+          media @fusion__requirement {
+            __typename @fusion__requirement
+            ... on Photo {
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+            ... on Video {
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+            media {
+              __typename
+              ... on Photo {
+                id
+              }
+              ... on Video {
+                owner {
+                  name
+                }
+              }
+            }
+          }
+        }
+      hash: 81da4c8d6b7aa585fff10939bbeff92b87e0e109a563f371f3f95da8326f319b
+      shortHash: 81da4c8d
+      xxHash: 8135006663586772366
+    resultSelectionSet: >-
+      { items }
+  - id: 2
+    type: Operation
+    schema: r
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+          itemById(id: $__fusion_1_id) {
+            ownerLabel(name: $__fusion_2_name)
+          }
+        }
+      hash: 9259850f0d5da4fc07bfcc9c7b46d06394edd24f2e705c44c1e7fed229ea4ef2
+      shortHash: 9259850f
+      xxHash: 17166614313324369227
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { ownerLabel }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+      - name: __fusion_2_name
+        type: String
+        path: $.items
+        selectionMap: >-
+          media.owner.name
+    dependencies:
+      - id: 1
+      - id: 3
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: String!) {
+          photoById(id: $__fusion_3_id) {
+            owner {
+              name
+            }
+          }
+        }
+      hash: d64b3f59c6e584681dfef098e9d5879387792976d421dd0c63fb4a38764d97c4
+      shortHash: d64b3f59
+      xxHash: 7358072201757847639
+    lookupTypeName: Photo
+    resultSelectionSet: >-
+      { owner }
+    source: $.photoById
+    target: $.items.media<Photo>
+    requirements:
+      - name: __fusion_3_id
+        type: String!
+        path: $.items.media<Photo>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

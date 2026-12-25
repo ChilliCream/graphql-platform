@@ -1,0 +1,396 @@
+title: Require_Should_ReadIncludedSelections_When_RequiringFieldAndClientPathHaveDifferentConditions
+request:
+  document: |
+    query($requiringField: Boolean!, $clientPath: Boolean!) {
+      items {
+        id
+        owner @include(if: $clientPath) {
+          name
+          id
+        }
+        ownerLabel @include(if: $requiringField)
+      }
+    }
+  variables: |
+    {
+      "requiringField": true,
+      "clientPath": true
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "owner": {
+              "name": "Ola",
+              "id": "o1"
+            },
+            "ownerLabel": "Owner Ola"
+          },
+          {
+            "id": "i2",
+            "owner": {
+              "name": "Ada",
+              "id": "o2"
+            },
+            "ownerLabel": "Owner Ada"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        ownerById(id: String!): Owner @lookup @internal
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_8a2b55b6_3($__fusion_3_id: String!) {
+                  ownerById(id: $__fusion_3_id) {
+                    name
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_3_id": "o1"
+                  },
+                  {
+                    "__fusion_3_id": "o2"
+                  }
+                ]
+            - document: |
+                query Op_8a2b55b6_4($__fusion_4_id: String!) {
+                  ownerById(id: $__fusion_4_id) {
+                    name
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_4_id": "o1"
+                  },
+                  {
+                    "__fusion_4_id": "o2"
+                  }
+                ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ola"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ada"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ola"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ada"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+        subscription: Subscription
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Mutation {
+        createItem(id: String!): Item!
+        createItemPayload(id: String!): Payload!
+      }
+
+      type Subscription {
+        onItem: Item!
+      }
+
+      type Item @key(fields: "id") {
+        owner: Owner
+        ownerLabel(name: String @require(field: "owner.name")): String!
+        id: String!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+      }
+
+      type Payload {
+        query: Query!
+        item: Item!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_8a2b55b6_1($requiringField: Boolean!, $clientPath: Boolean!) {
+              items {
+                id
+                owner @include(if: $clientPath) {
+                  id
+                }
+                owner @include(if: $requiringField) {
+                  id
+                }
+              }
+            }
+          variables: |
+            {
+              "requiringField": true,
+              "clientPath": true
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "owner": {
+                        "id": "o1"
+                      }
+                    },
+                    {
+                      "id": "i2",
+                      "owner": {
+                        "id": "o2"
+                      }
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_8a2b55b6_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+              itemById(id: $__fusion_2_id) {
+                ownerLabel(name: $__fusion_1_name)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_name": "Ola",
+                "__fusion_2_id": "i1"
+              },
+              {
+                "__fusion_1_name": "Ada",
+                "__fusion_2_id": "i2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ola"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ada"
+                  }
+                }
+              }
+operationPlan:
+  id: b3d9d8cc78b259e9154a993f89007658e2f2780cb64b43e0552a5a2ec4fecfb1
+  operation:
+    - document: |
+        query($requiringField: Boolean!, $clientPath: Boolean!) {
+          items {
+            id
+            id @fusion__requirement
+            owner @fusion__requirement {
+              name @fusion__requirement
+              id @fusion__requirement
+            }
+            owner @include(if: $clientPath) {
+              name
+              id
+              id @fusion__requirement
+            }
+            ownerLabel @include(if: $requiringField)
+          }
+        }
+      kind: Query
+      id: 43b20c7e37f5851587e2a74a56166e41
+      hash: 8a2b55b6571abbe6b5155c8ef2416a7b
+      shortHash: 8a2b55b6
+  searchSpace: 2
+  expandedNodes: 6
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_8a2b55b6_1
+        kind: Query
+        document: |
+          query Op_8a2b55b6_1($requiringField: Boolean!, $clientPath: Boolean!) {
+            items {
+              id
+              owner @include(if: $clientPath) {
+                id
+              }
+              owner @include(if: $requiringField) {
+                id
+              }
+            }
+          }
+        hash: 9e55694f062e0eafcdd9c96ce2c73aa20fbf3c5b314f1d2848c06a193976906b
+        shortHash: 9e55694f
+        xxHash: 13685380770389423035
+      resultSelectionSet: >-
+        { items }
+      forwardedVariables:
+        - requiringField
+        - clientPath
+    - id: 2
+      type: Operation
+      schema: c
+      operation:
+        name: Op_8a2b55b6_2
+        kind: Query
+        document: |
+          query Op_8a2b55b6_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+            itemById(id: $__fusion_2_id) {
+              ownerLabel(name: $__fusion_1_name)
+            }
+          }
+        hash: 550fe38e9a89856646437308388c64fdea236d655f89d6500466bfc8ff1c2a25
+        shortHash: 550fe38e
+        xxHash: 4376371993923123281
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_1_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            owner.name
+        - name: __fusion_2_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $requiringField
+          passingValue: true
+      dependencies:
+        - id: 1
+        - id: 5
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_8a2b55b6_3
+        kind: Query
+        document: |
+          query Op_8a2b55b6_3($__fusion_3_id: String!) {
+            ownerById(id: $__fusion_3_id) {
+              name
+            }
+          }
+        hash: 281f7582a89a334dbe03ce7c85706ef7f41c30fc21903530f6b55826dca8a396
+        shortHash: 281f7582
+        xxHash: 16100954820257642853
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      target: $.items.owner
+      batchingGroupId: 5
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.items.owner
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $requiringField
+          passingValue: true
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: b
+      operation:
+        name: Op_8a2b55b6_4
+        kind: Query
+        document: |
+          query Op_8a2b55b6_4($__fusion_4_id: String!) {
+            ownerById(id: $__fusion_4_id) {
+              name
+            }
+          }
+        hash: 760cfb88cb80ada99e0295e92b4a6c2f325640b89b5e342bf94727ba3793e94a
+        shortHash: 760cfb88
+        xxHash: 5327678307286502570
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      target: $.items.owner
+      batchingGroupId: 5
+      requirements:
+        - name: __fusion_4_id
+          type: String!
+          path: $.items.owner
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $clientPath
+          passingValue: true
+      dependencies:
+        - id: 1

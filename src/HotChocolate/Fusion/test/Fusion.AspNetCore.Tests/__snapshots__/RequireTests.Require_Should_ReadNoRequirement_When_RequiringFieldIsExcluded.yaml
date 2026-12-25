@@ -1,0 +1,131 @@
+title: Require_Should_ReadNoRequirement_When_RequiringFieldIsExcluded
+request:
+  document: |
+    {
+      items {
+        id
+        ownerLabel @include(if: false)
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1"
+          },
+          {
+            "id": "i2"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        ownerById(id: String!): Owner @lookup @internal
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String
+      }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+        subscription: Subscription
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Mutation {
+        createItem(id: String!): Item!
+        createItemPayload(id: String!): Payload!
+      }
+
+      type Subscription {
+        onItem: Item!
+      }
+
+      type Item @key(fields: "id") {
+        owner: Owner
+        ownerLabel(name: String @require(field: "owner.name")): String!
+        id: String!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+      }
+
+      type Payload {
+        query: Query!
+        item: Item!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_9c596d2e_1 {
+              items {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1"
+                    },
+                    {
+                      "id": "i2"
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: 230de026e196a47665e3d66a40a9d64df019b0e868fc2d8226c5b04ca934a556
+  operation:
+    - document: |
+        {
+          items {
+            id
+          }
+        }
+      kind: Query
+      id: 95bb81517cc019557ff0e9545da6c1a7
+      hash: 9c596d2ec2ec2e2e00e11ca1309269b2
+      shortHash: 9c596d2e
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_9c596d2e_1
+        kind: Query
+        document: |
+          query Op_9c596d2e_1 {
+            items {
+              id
+            }
+          }
+        hash: c7f7b51682572b7d1639e44d05a09dd06d7128b093506e6a5e64e91f87e593a6
+        shortHash: c7f7b516
+        xxHash: 11899558610084531462
+      resultSelectionSet: >-
+        { items }
