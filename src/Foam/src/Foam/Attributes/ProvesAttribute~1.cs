@@ -5,4 +5,12 @@ namespace Foam;
 /// Foam trusts the leaf and does not verify the check.
 /// </summary>
 [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.ReturnValue, AllowMultiple = true)]
-public sealed class ProvesAttribute<T> : Attribute;
+public sealed class ProvesAttribute<T> : Attribute
+{
+    /// <summary>
+    /// The answer of the leaf that proves the fact. Only a leaf whose value is a <c>bool</c> can use it, on an input.
+    /// The fact then holds where a conditional tests that answer directly. Without <c>When</c>, success proves the
+    /// fact.
+    /// </summary>
+    public bool When { get; set; }
+}

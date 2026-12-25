@@ -378,6 +378,7 @@ internal sealed class RecordGenerator(
     // diagnostic adds work to unrelated edits.
     private static bool NeedsAuthoredLocation(DiagnosticInfo issue)
         => issue.DescriptorId == Errors.CollectionForEach.Id
+        || issue.DescriptorId == Errors.ProofIgnoresAnswer.Id
         || issue.DescriptorId == Errors.HandwrittenContractNotUsed.Id
         || issue.DescriptorId == Errors.FallbackHandlesEveryError.Id
         || issue.DescriptorId == Errors.HandlerOnStepWithoutErrors.Id

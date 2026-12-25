@@ -9,6 +9,11 @@ internal sealed record ChoiceOperationInfo(
     string? Binding = null,
     ValueExpressionInfo? Projection = null) : PlanOperationInfo(Location)
 {
+    /// <summary>
+    /// The variable that the condition is, as <c>name</c> or <c>!name</c>. It is null for every other condition.
+    /// </summary>
+    public (ValueReference Name, bool IsNegated)? Test { get; init; }
+
     public string? FailureBinding { get; init; }
 
     /// <summary>

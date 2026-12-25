@@ -536,6 +536,12 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         {
             ValidateResult(children[1], children[0]);
         }
+        // The answer after OrElse is not the one that the leaf gave. This also holds where the handler cannot run, so
+        // that a proof does not come and go with the errors of the leaf.
+        if (operation.Handler.Name == "OrElse" && flow.Value.HasAnswerProofs)
+        {
+            flow.Value = flow.Value.Replace();
+        }
         return flow;
     }
 
@@ -606,6 +612,18 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             var child = operation.Children[i];
             var branch = state.Fork();
             branch.PathStart = child.Location;
+            if (operation.Test is { } test && state.Lookup(test.Name)?.AnswerProofs is { } proofs)
+            {
+                // The first branch runs when the condition is true.
+                var answer = i == 0 != test.IsNegated;
+                foreach (var proof in proofs)
+                {
+                    if (proof.When == answer)
+                    {
+                        branch.Establish(proof.Subject, new([proof.Fact]));
+                    }
+                }
+            }
             if (operation.FailureBinding is not { } binding || possible is null)
             {
                 branches.Add((branch, Analyze(child, branch, region)));

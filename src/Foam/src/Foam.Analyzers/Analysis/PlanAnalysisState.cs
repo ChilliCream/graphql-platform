@@ -18,6 +18,13 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     public BoundPlan Plan { get; } = plan;
     public CancellationToken CancellationToken { get; } = cancellationToken;
     public List<DiagnosticInfo> Diagnostics { get; } = [];
+
+    /// <summary>
+    /// Every proof that an answer of this plan can give, for the advice in a diagnostic. It does not say that one
+    /// holds.
+    /// </summary>
+    public List<AnswerProof> AnswerProofs { get; } = [];
+
     public SortedSet<string> Resources { get; set; } = [with(StringComparer.Ordinal)];
     public SortedSet<string>? Services { get; set; }
     public SortedSet<string>? OptionalResources { get; set; }

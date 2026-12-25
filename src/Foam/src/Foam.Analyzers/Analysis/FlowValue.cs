@@ -11,6 +11,8 @@ internal sealed class FlowValue(
     FlowTypeInfo? valueType = null,
     FlowValue? identity = null)
 {
+    private readonly IReadOnlyList<AnswerProof>? _answerProofs;
+
     public string? Type { get; } = type;
 
     public bool IsChild { get; } = child;
@@ -27,6 +29,22 @@ internal sealed class FlowValue(
 
     public FlowValue Identity => identity ?? this;
 
+    /// <summary>
+    /// The facts that this value proves as the answer of a leaf. Every alias is the same answer, and any other value
+    /// has none.
+    /// </summary>
+    public IReadOnlyList<AnswerProof>? AnswerProofs
+    {
+        get => Identity._answerProofs;
+        private init => _answerProofs = value;
+    }
+
+    /// <summary>
+    /// Whether the value, or an item of it, is the answer of a leaf that proves a fact.
+    /// </summary>
+    public bool HasAnswerProofs
+        => AnswerProofs is not null || TupleItems?.Any(static item => item.HasAnswerProofs) == true;
+
     public FlowValue[]? TupleItems { get; init; }
 
     public FlowValue WithType(FlowTypeInfo view, bool preservesIdentity)
@@ -40,6 +58,14 @@ internal sealed class FlowValue(
     /// </summary>
     public FlowValue WithParameterType(ParameterTypeInfo parameter)
         => new(parameter.Name, IsChild, parameter.Type, Identity) { HasUnknownFacts = HasUnknownFacts };
+
+    public FlowValue WithAnswerProofs(IReadOnlyList<AnswerProof> proofs)
+        => new(Type, IsChild, StaticType)
+        {
+            HasUnknownFacts = HasUnknownFacts,
+            HasDeclaredType = HasDeclaredType,
+            AnswerProofs = proofs
+        };
 
     public FlowValue Replace() => new(Type, valueType: StaticType);
 }

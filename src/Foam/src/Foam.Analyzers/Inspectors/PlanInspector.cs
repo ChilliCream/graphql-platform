@@ -227,6 +227,7 @@ internal sealed partial class PlanInspector(
                 At(conditional),
                 new([read(conditional.WhenTrue), read(conditional.WhenFalse)]))
             {
+                Test = ReadTest(condition),
                 ConditionalOperands = operands,
                 Syntax = syntax
             };
@@ -274,6 +275,15 @@ internal sealed partial class PlanInspector(
             var taken = bindings.Where(binding => used.Contains(binding.Location.Span.Start)).ToList();
             return taken.Count > 0 ? taken : null;
         }
+    }
+
+    private (ValueReference Name, bool IsNegated)? ReadTest(ExpressionSyntax condition)
+    {
+        var isNegated = condition.IsKind(SyntaxKind.LogicalNotExpression);
+        var tested = isNegated
+            ? SymbolExtensions.Unwrap(((PrefixUnaryExpressionSyntax)condition).Operand)
+            : condition;
+        return tested is IdentifierNameSyntax && _values.FindReference(tested) is { } name ? (name, isNegated) : null;
     }
 
     private List<PlanOperationInfo>? ReadPatternTests(ExpressionSyntax test, List<PlanOperationInfo>? bindings)

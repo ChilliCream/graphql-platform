@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -174,7 +175,9 @@ internal static class SymbolExtensions
         List<string>? result = null;
         foreach (var item in attributes)
         {
-            if (item.AttributeClass is { } type && type.IsDefinition(attribute))
+            if (item.AttributeClass is { } type
+                && type.IsDefinition(attribute)
+                && !AnswerProofInspector.DependsOnAnswer(item))
             {
                 (result ??= []).Add(type.TypeArguments[0].TypeName());
             }

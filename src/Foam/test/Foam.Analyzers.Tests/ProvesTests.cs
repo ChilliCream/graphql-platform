@@ -596,7 +596,15 @@ public sealed class ProvesTests
                 }
                 """),
             ("FOAM406", MisspelledPrecondition),
-            ("FOAM407", OpenPrecondition)
+            ("FOAM407", OpenPrecondition),
+            (
+                "FOAM408",
+                """
+                [Step] public readonly partial record struct Give<P>([Proves<Readable>(When = true)] Item Item, P Value)
+                {
+                    private P Execute() => Value;
+                }
+                """)
         ];
         foreach (var (id, step) in cases)
         {

@@ -357,7 +357,10 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         {
             return null;
         }
-        var conditions = new ConditionAttributeInspector(context, kind == ExecutionMethodKind.Composition);
+        var conditions = new ConditionAttributeInspector(
+            context,
+            kind == ExecutionMethodKind.Composition,
+            resultType);
         inputs = conditions.InspectInputs(inputs);
         var contract = new StepContract(type.NamespaceName(), type.Name, type.Arity, value, inputs)
         {
@@ -450,7 +453,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                     && contract.Requires.Count == 0
                     && contract.Ensures.Count == 0
                     && !contract.HasOpenConditions
-                    && inputs.All(static input => input.Requires.Count == 0 && input.Ensures.Count == 0)
+                    && inputs.All(static input =>
+                        input.Requires.Count == 0 && input.Ensures.Count == 0 && input.AnswerProofs.Count == 0
+                    )
                     && executionParameters.Count == 0
                         ? RecordFlags.CanReplace
                         : RecordFlags.None)

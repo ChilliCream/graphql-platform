@@ -124,6 +124,12 @@ internal sealed class CallAnalysis(
                 state.Establish(value, facts);
             }
         }
+        // Only the answer itself proves the fact, so the proof belongs to that value and not to the path.
+        if (arguments.AnswerProofs is { } proofs && contract is { HasChild: false, Value: "global::System.Boolean" })
+        {
+            result.Value = result.Value.WithAnswerProofs(proofs);
+            analysis.AnswerProofs.AddRange(proofs);
+        }
         state.Establish(result.Value, contract.Ensures);
         return result;
     }

@@ -176,6 +176,78 @@ GetProjectById(Id)
 
 If `IsExternal` is false, `CanWrite` does not run and `Rename` would receive an unchecked project. To fix the error, remove `When` so that the check always runs.
 
+# The answer of the check is not tested
+
+A check can return a `bool` instead of failing. `HasWriteAccess` marks its input with `When = true`, so the project is `Writable` only when the answer is `true`:
+
+```csharp
+[Step]
+public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+{
+    private bool Execute() => Project.Writable;
+}
+```
+
+This operation runs the check but ignores its answer:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+from renamed in Rename(project, Name) // FOAM401
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(project => HasWriteAccess(project)
+        .Then(allowed => Rename(project, Name))) // FOAM401
+```
+
+</Fluent>
+</SyntaxTabs>
+
+The message then names the check and the answer it needs: `'HasWriteAccess(project)' proves 'Writable' only when its answer is 'true'. Test the answer directly in a conditional.`
+
+Test the answer and return an error when it is `false`:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+where allowed ? Ok() : Error(new AccessDenied(project.Id))
+from renamed in Rename(project, Name)
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Do(project => HasWriteAccess(project)
+        .Then(allowed => allowed ? Ok() : Error(new AccessDenied(project.Id))))
+    .Then(project => Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Foam follows only `allowed` and `!allowed` as the whole condition of a conditional. A combined test such as `allowed && IsExternal`, a comparison such as `allowed == true`, a pattern and a `switch` do not count. Test the answer on its own first, and test the rest in one of the branches.
+
+The answer also has to be the one that the check gave. A `bool` that `Map` computes, that `OrElse` returns in place of an error, or that another operation returns does not count. A wrapper that returns the value of its child, such as a transaction around the check, keeps the answer, so you can test its `bool`.
+
+# The check receives a boxed struct
+
+If the input of the check has the type `object` or an interface and you pass a struct, C# copies the struct into a new object. The check then establishes the condition for that object, not for your struct. Declare the input of the check with the type of the struct, or use a class. If no visible check takes the struct itself, Foam reports [FOAM403](./foam403.md) instead.
+
 # The operation can change the checked value
 
 Foam does not track conditions for a name that the operation writes to, wherever the write is. The writes are the ones that [FOAM201](./foam201.md#a-copied-expression-writes-or-hides-a-composition-value) lists. Checking the name again does not help. Give the changed value a new name in a step of its own, as in [Check a changed copy](#check-a-changed-copy).

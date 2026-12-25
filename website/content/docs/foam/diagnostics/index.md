@@ -104,6 +104,8 @@ A required check does not run, or Foam cannot prove that it does.
 | [FOAM405](./foam405.md) | Attribute for the other kind of step   | Error    |
 | [FOAM406](./foam406.md) | Unknown type parameter name            | Error    |
 | [FOAM407](./foam407.md) | Open condition type                    | Error    |
+| [FOAM408](./foam408.md) | `When` without a `bool` answer         | Error    |
+| [FOAM409](./foam409.md) | Proof ignores the answer               | Warning  |
 
 # Scopes and resources
 

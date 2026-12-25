@@ -304,7 +304,9 @@ internal sealed class StepContractIndex
         || step.Inputs.Any(input => MayEstablish(input, condition));
 
     private static bool MayEstablish(StepInputInfo input, ContractRepair.Condition condition)
-        => (input.Ensures.Contains(condition.Fact) || input.OpenEnsures.Count != 0)
+        => (input.Ensures.Contains(condition.Fact)
+            || input.OpenEnsures.Count != 0
+            || input.AnswerProofs.Any(proof => proof.IsOpen || proof.Fact == condition.Fact))
         && input.StaticType is { } target
         && (
             condition.Input.Type.CanPassTo(target)

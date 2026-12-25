@@ -275,9 +275,18 @@ internal sealed class StepFileInfo
             string.Concat(input.Requires.Select(static t => $"[global::Foam.PreAttribute<{t}>] "))
             + string.Concat(input.OpenRequires.Select(static name => $"[global::Foam.PreAttribute(\"{name}\")] "))
             + string.Concat(input.Ensures.Select(static t => $"[global::Foam.PostAttribute<{t}>] "))
-            + string.Concat(input.OpenEnsures.Select(static name => $"[global::Foam.ProvesAttribute(\"{name}\")] "));
+            + string.Concat(input.OpenEnsures.Select(static name => $"[global::Foam.ProvesAttribute(\"{name}\")] "))
+            + string.Concat(input.AnswerProofs.Select(FormatAnswerProof));
         var suffix = input.Default is null ? "" : " = " + input.Default;
         return annotations + modifier + input.Type + " " + CSharpIdentifier.GetParameterName(input.Name) + suffix;
+    }
+
+    private static string FormatAnswerProof(AnswerProofInfo proof)
+    {
+        var when = proof.When ? "true" : "false";
+        return proof.IsOpen
+            ? $"[global::Foam.ProvesAttribute(\"{proof.Fact}\", When = {when})] "
+            : $"[global::Foam.ProvesAttribute<{proof.Fact}>(When = {when})] ";
     }
 
     private static ImmutableArray<UnionStructWriter.Case> CreateErrorCases(StepContract contract)

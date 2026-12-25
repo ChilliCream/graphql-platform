@@ -123,18 +123,24 @@ internal sealed class InspectionContext(
         List<string>? names = null;
         foreach (var attribute in attributes)
         {
-            if (attribute.AttributeClass is { } condition
-                && condition.IsDefinition(definitions))
+            if (attribute.AttributeClass.IsDefinition(definitions)
+                && !AnswerProofInspector.DependsOnAnswer(attribute)
+                && WriteCondition(attribute, site, runtime) is { } name)
             {
-                var authored = attribute.ApplicationSyntaxReference?.GetSyntax(CancellationToken) ?? site;
-                if (WriteType(condition.TypeArguments[0], authored, runtime) is { } name)
-                {
-                    (names ??= []).Add(name);
-                }
+                (names ??= []).Add(name);
             }
         }
         return names is null ? default : new(names);
     }
+
+    /// <summary>
+    /// Writes the type argument of a condition attribute.
+    /// </summary>
+    public string? WriteCondition(AttributeData attribute, SyntaxNode site, bool runtime = false)
+        => WriteType(
+            attribute.AttributeClass!.TypeArguments[0],
+            attribute.ApplicationSyntaxReference?.GetSyntax(CancellationToken) ?? site,
+            runtime);
 
     public HashSet<SyntaxTree>? Dependencies { get; private set; }
 

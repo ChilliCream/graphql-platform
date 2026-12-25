@@ -70,6 +70,56 @@ public sealed partial record ValidateQuantity([Post<Positive>] int Quantity)
 
 The same rule applies in a wrapper: running its child does not by itself establish a fact on a separate wrapper input.
 
+## The answer of the check is not tested
+
+`IsPositive` returns a `bool`, and `When = true` says that the quantity is positive only when the answer is `true`. `RequirePositive` runs it, but succeeds for both answers.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public readonly partial record struct IsPositive([Proves<Positive>(When = true)] int Quantity)
+{
+    private bool Execute() => Quantity > 0;
+}
+
+[Step]
+public sealed partial record RequirePositive([Post<Positive>] int Quantity)
+{
+    private IStep<Unit> Execute() => IsPositive(Quantity).Then(_ => Ok());
+}
+```
+
+The message names the call and the answer: `'IsPositive(Quantity)' proves 'Positive' only when its answer is 'true'. Test the answer directly in a conditional.` Return an error for the other answer.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public readonly partial record struct IsPositive([Proves<Positive>(When = true)] int Quantity)
+{
+    private bool Execute() => Quantity > 0;
+}
+
+[Step]
+public sealed partial record RequirePositive([Post<Positive>] int Quantity)
+{
+    private IStep<Unit> Execute()
+        => IsPositive(Quantity)
+            .Then(positive => positive ? Ok() : Error(new InvalidQuantity(Quantity)));
+}
+```
+
+Only `positive ? ... : ...` and `!positive ? ... : ...` count as a test. [FOAM401](./foam401.md#the-answer-of-the-check-is-not-tested) lists what does not.
+
 ## The returned value is not checked
 
 `Ok(Quantity)` says the step succeeded. It does not say the result is positive.

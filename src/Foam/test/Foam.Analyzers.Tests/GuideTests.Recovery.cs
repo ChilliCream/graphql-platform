@@ -31,6 +31,8 @@ public partial class GuideTests
     [InlineData("FOAM302", "private static ProjectNotFound Translate", 1, null)]
     [InlineData("FOAM402", "public sealed partial record GetQuantityOrFallback", 0, "FOAM402")]
     [InlineData("FOAM402", "public sealed partial record GetQuantityOrFallback", 1, null)]
+    [InlineData("FOAM402", "public sealed partial record RequirePositive", 0, "FOAM402")]
+    [InlineData("FOAM402", "public sealed partial record RequirePositive", 1, null)]
     [InlineData("FOAM507", "=> Child.MapError", 0, "FOAM507")]
     [InlineData("FOAM507", "=> Child.MapError", 1, null)]
     [InlineData("FOAM507", "=> Child.OrElse", 0, "FOAM506,FOAM507")]

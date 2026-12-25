@@ -17,6 +17,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         var site = new CallSite(operation, contract, call, FindConstructedTypes(operation, contract));
         (CallArgumentInfo Argument, int InputIndex)? childArgument = null;
         List<(FlowValue Value, EquatableArray<string> Facts)>? ensures = null;
+        List<AnswerProof>? proofs = null;
         List<DiagnosticInfo>? diagnostics = null;
         for (var i = 0; i < operation.Arguments.Count; i++)
         {
@@ -32,7 +33,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             {
                 childArgument = (argument, contract.HasUncertainChildInputOrder ? -1 : inputIndex);
             }
-            if (input.Requires.Count == 0 && input.Ensures.Count == 0)
+            if (input.Requires.Count == 0 && input.Ensures.Count == 0 && input.AnswerProofs.Count == 0)
             {
                 continue;
             }
@@ -42,8 +43,13 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             {
                 (ensures ??= []).Add((checkedValue, input.Ensures));
             }
+            if (checkedValue is not null && input.AnswerProofs.Count != 0)
+            {
+                (proofs ??= []).AddRange(
+                    input.AnswerProofs.Select(proof => new AnswerProof(checkedValue, proof.Fact, proof.When, call)));
+            }
         }
-        return new(childArgument, ensures, diagnostics);
+        return new(childArgument, ensures, proofs, diagnostics);
     }
 
     /// <summary>
@@ -149,7 +155,9 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             variable is not null && target is not null && variable.StaticType?.CanPassTo(target) == true
                 ? variable
                 : null;
-        if (name is null && input.Requires.Count == 0 && input.Ensures.Count != 0)
+        if (name is null
+            && input.Requires.Count == 0
+            && (input.Ensures.Count != 0 || input.AnswerProofs.Count != 0))
         {
             (diagnostics ??= []).Add(
                 UnnamedArgument(contract, call, argument.Location, input, argument.Source ?? "unnamed value"));
@@ -169,8 +177,10 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                 {
                     builder.At(related.ToLocation()).Found(found!);
                 }
-                var issue = builder.Guide($"Check '{value}' before '{call}' on that path.").Build();
-                if ((checkedValue?.StaticType ?? target ?? variable?.StaticType) is { } actualType)
+                var answerAdvice = AdviseAnswerTest(variable, required);
+                var issue = builder.Guide(answerAdvice ?? $"Check '{value}' before '{call}' on that path.").Build();
+                if (answerAdvice is null
+                    && (checkedValue?.StaticType ?? target ?? variable?.StaticType) is { } actualType)
                 {
                     var (continuation, local) = analysis.CheckContinuation(operation, argument);
                     issue = issue with
@@ -208,7 +218,8 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         {
             foreach (var input in contract.Inputs)
             {
-                if (input.IsChild || input.Requires.Count == 0 && input.Ensures.Count == 0)
+                if (input.IsChild
+                    || input.Requires.Count == 0 && input.Ensures.Count == 0 && input.AnswerProofs.Count == 0)
                 {
                     continue;
                 }
@@ -323,7 +334,9 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                 var diagnostic = FoamDiagnosticBuilder
                     .Create(Errors.UnprovenPostcondition, location.ToLocation())
                     .What($"'{contract.Name}' does not establish '{condition}' on '{value}'.")
-                    .Guide($"Establish '{condition}' on '{value}' before returning success on that path.")
+                    .Guide(
+                        AdviseAnswerTest(checkedValue, fact)
+                            ?? $"Establish '{condition}' on '{value}' before returning success on that path.")
                     .Avoid("Do not add another Post annotation to stand in for a check.")
                     .Step(contract.DisplayName)
                     .Fact(fact);
@@ -341,6 +354,20 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                 (diagnostics ??= []).Add(diagnostic.Build());
             }
         }
+    }
+
+    private string? AdviseAnswerTest(FlowValue? value, string fact)
+    {
+        foreach (var proof in analysis.AnswerProofs)
+        {
+            if (proof.Subject.Identity == value?.Identity && proof.Fact == fact)
+            {
+                return
+                    $"'{proof.Call}' proves '{DisplayType(fact)}' only when its answer is "
+                    + $"'{(proof.When ? "true" : "false")}'. Test the answer directly in a conditional.";
+            }
+        }
+        return null;
     }
 
     private static FoamDiagnosticBuilder MissingInputCondition(
@@ -364,16 +391,22 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         LocationInfo location,
         StepInputInfo input,
         string expression)
-        => FoamDiagnosticBuilder
+    {
+        var facts = input
+            .Ensures.Concat(input.AnswerProofs.Select(static proof => proof.Fact))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return FoamDiagnosticBuilder
             .Create(Errors.UnnamedPostconditionArgument, location)
             .Step(contract.DisplayName)
             .Input(input.Name)
-            .Fact(input.Ensures.Count == 1 ? input.Ensures[0] : "")
+            .Fact(facts.Length == 1 ? facts[0] : "")
             .What(
-                $"'{call}' establishes '{string.Join(", ", input.Ensures.Select(Short))}' on input '{input.Name}', but there is no named value.")
+                $"'{call}' establishes '{string.Join(", ", facts.Select(Short))}' on input '{input.Name}', but there is no named value.")
             .Found($"Found '{expression}' for '{input.Name}'.")
             .Guide($"Bind the value before the call. Pass the same name to '{contract.DisplayName}'.")
             .Build();
+    }
 
     private readonly record struct CallSite(
         CallOperationInfo Operation,
@@ -392,6 +425,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
     public readonly record struct ArgumentResult(
         (CallArgumentInfo Argument, int InputIndex)? ChildArgument,
         List<(FlowValue Value, EquatableArray<string> Facts)>? Ensures,
+        List<AnswerProof>? AnswerProofs,
         List<DiagnosticInfo>? Diagnostics);
 
     public readonly record struct PostconditionResult(

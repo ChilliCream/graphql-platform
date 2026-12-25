@@ -12,4 +12,11 @@ public sealed class ProvesAttribute(string typeParameter) : Attribute
     /// The name of the type parameter whose type argument is the fact.
     /// </summary>
     public string TypeParameter { get; } = typeParameter;
+
+    /// <summary>
+    /// The answer of the leaf that proves the fact. Only a leaf whose value is a <c>bool</c> can use it, on an input.
+    /// The fact then holds where a conditional tests that answer directly. Without <c>When</c>, success proves the
+    /// fact.
+    /// </summary>
+    public bool When { get; set; }
 }

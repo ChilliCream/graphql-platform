@@ -9,6 +9,7 @@ A **fact** is a condition that a check has proved for one value, named by an emp
 | Declaration | Meaning |
 |---|---|
 | `[Proves<Writable>] Project Project` on an input of a leaf | The code of this leaf checks the input. When the leaf succeeds, the input is `Writable`. |
+| `[Proves<Writable>(When = true)] Project Project` on an input of a leaf that returns a `bool` | The input is `Writable` only when the answer is `true`. Success alone proves nothing. |
 | `[Post<Writable>] Project Project` on an input of a composition | When the composition succeeds, the input is `Writable`. The build verifies this. |
 | `[Pre<Writable>] Project Project` on an input | The caller must have proved `Writable` for this value. |
 | `[return: Proves<Tracked>]` on `Execute` | The value that this leaf returns is `Tracked`. A composition declares `[return: Post<Tracked>]`. |
@@ -91,6 +92,30 @@ public sealed partial record CreateArchivedProject(int Id, string Name)
 }
 ```
 
+## Test the answer of a check that returns a bool
+
+Write `When` on every `Proves` input of a leaf whose `bool` is the result of the check. Turn the answer into an error in one composition, and call that composition in the use cases:
+
+```csharp
+// CanEdit.cs
+namespace Projects;
+
+[Step]
+public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+{
+    private bool Execute() => Project.IsWritable;
+}
+
+[Step]
+public sealed partial record CanEdit([Post<Writable>] Project Project)
+{
+    private IStep<Unit> Execute()
+        => HasWriteAccess(Project).Then(allowed => allowed ? Ok() : Error(new AccessDenied(Project.Id)));
+}
+```
+
+Only `allowed ? ... : ...` and `!allowed ? ... : ...` count. `allowed && other`, `allowed == true`, a pattern, a `switch`, and an answer that `Map` computes, `OrElse` returns or another composition passes on prove nothing. A [wrapper](wrappers.md) that returns the value of its child, such as `Transaction(HasWriteAccess(project))`, keeps the proof.
+
 ## Keep the fact on the way to the write
 
 | What happens after the check | Is the fact still there? |
@@ -112,13 +137,6 @@ Each step below loses the fact:
 ```csharp
 // Wrong.cs
 namespace Projects;
-
-// Wrong: FOAM401. Nothing checks the project.
-[Step]
-public sealed partial record RenameUnchecked(int Id, string Name)
-{
-    private IStep<Project> Execute() => GetProjectById(Id).Then(project => Rename(project, Name));
-}
 
 // Wrong: FOAM401. The check covers `first`, and the write uses `second`.
 [Step]
@@ -148,10 +166,7 @@ public sealed partial record RenameAnyway(int Id, string Name)
 public sealed partial record RenameWhenStrict(int Id, string Name, bool Strict)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project).When(Strict)
-           from renamed in Rename(project, Name)
-           select renamed;
+        => GetProjectById(Id).Do(project => CanWrite(project).When(Strict)).Then(project => Rename(project, Name));
 }
 ```
 
@@ -165,12 +180,8 @@ namespace Projects;
 public sealed partial record RenameTwice(int Id, string First, string Second)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from renamed in Rename(project, First)
-           where CanWrite(renamed)
-           from again in Rename(renamed, Second)
-           select again;
+        => GetProjectById(Id).Do(project => CanWrite(project)).Then(project => Rename(project, First))
+            .Do(renamed => CanWrite(renamed)).Then(renamed => Rename(renamed, Second));
 }
 ```
 
@@ -182,5 +193,6 @@ public sealed partial record RenameTwice(int Id, string First, string Second)
 - [FOAM404](../diagnostics/foam404.md): the check receives an expression. Name the value first, for example with `let`.
 - [FOAM406](../diagnostics/foam406.md): the name in `nameof` is not a type parameter of the step. Name one that is.
 - [FOAM407](../diagnostics/foam407.md): the call leaves the condition open. Write a concrete type, not your own type parameter.
+- [FOAM408](../diagnostics/foam408.md): `When` on a leaf without a `bool` value. Remove `When`. [FOAM409](../diagnostics/foam409.md): a `bool` leaf without it. Write `When = true` if the answer decides.
 
 Foam checks the plan, not the data. If a value can change between the check and the write, let the write detect it and return an error such as `ProjectChanged`.

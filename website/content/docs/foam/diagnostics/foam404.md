@@ -14,7 +14,7 @@ description: "Unnamed postcondition argument: what this Foam build error means a
 
 # Why it fires
 
-When a step succeeds, `[Proves<T>]` or `[Post<T>]` on an input establishes a fact about the exact value the step checked. Foam needs a name at the call site to track that value and its fact. An inline calculation or an omitted argument gives Foam no name to track.
+When a step succeeds, `[Proves<T>]` or `[Post<T>]` on an input establishes a fact about the exact value the step checked. With `When`, as in `[Proves<T>(When = true)]`, the answer of the step has to match too. Foam needs a name at the call site to track that value and its fact. An inline calculation or an omitted argument gives Foam no name to track.
 
 # How to fix it
 

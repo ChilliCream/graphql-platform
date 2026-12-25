@@ -117,6 +117,8 @@ public partial class GuideTests
     [InlineData("FOAM405", 0, 2)]
     [InlineData("FOAM406", 0, 2)]
     [InlineData("FOAM407", 0)]
+    [InlineData("FOAM408", 0, 2)]
+    [InlineData("FOAM409", 0, 2)]
     public async Task ConditionAttributePage_Should_ReportOnlyTheWrongExamples_When_CompilingEachExample(
         string id,
         params int[] wrong)
@@ -132,10 +134,13 @@ public partial class GuideTests
         foreach (var (index, example) in examples.Index())
         {
             var run = new CompilationTest(example).Run();
-            var issues = await run.AnalyzeAsync();
+            // A page can show how to suppress a warning.
+            var issues = (await run.AnalyzeAsync()).Where(static issue => !issue.IsSuppressed).ToArray();
             if (issues.Length == 0)
             {
-                run.AssertValid();
+                Assert.DoesNotContain(
+                    run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
+                    static issue => issue.Severity >= DiagnosticSeverity.Warning);
                 continue;
             }
 

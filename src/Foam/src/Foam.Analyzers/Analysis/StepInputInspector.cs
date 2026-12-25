@@ -114,7 +114,12 @@ internal static class StepInputInspector
                 symbols,
                 name,
                 context.ReadConditions(attributes, symbols.PreAttribute, parameter),
-                context.ReadConditions(attributes, symbols.EnsuringAttributes, parameter));
+                context.ReadConditions(attributes, symbols.EnsuringAttributes, parameter),
+                AnswerProofInspector.Read(
+                    symbol,
+                    symbols,
+                    model.Compilation,
+                    attribute => context.WriteCondition(attribute, parameter)));
             if (context.HasUnnameableType)
             {
                 return null;
@@ -145,7 +150,8 @@ internal static class StepInputInspector
         KnownTypeSymbols symbols,
         string? typeName = null,
         EquatableArray<string>? requires = null,
-        EquatableArray<string>? ensures = null)
+        EquatableArray<string>? ensures = null,
+        EquatableArray<AnswerProofInfo>? answerProofs = null)
     {
         var child =
             symbol.OriginalDefinition.Type.IsDefinition(symbols.Step) && symbol.Type is INamedTypeSymbol step
@@ -170,6 +176,13 @@ internal static class StepInputInspector
             Ensures = Append(ensures ?? ReadConditions(symbol, symbols.EnsuringAttributes, compilation), ensured),
             OpenRequires = openRequires,
             OpenEnsures = openEnsures,
+            AnswerProofs = answerProofs
+                ?? AnswerProofInspector.Read(
+                    symbol,
+                    symbols,
+                    compilation,
+                    attribute =>
+                        GeneratedTypeNames.For(compilation).Format(attribute.AttributeClass!.TypeArguments[0])),
             IsScalar = symbol.Type.IsScalar(),
             StaticType = FlowTypeInspector.Read(compilation, symbol.Type),
             ChildResultType = FlowTypeInspector.Read(compilation, child)
@@ -188,7 +201,9 @@ internal static class StepInputInspector
         List<string>? conditions = null;
         foreach (var attribute in symbol.GetAttributes())
         {
-            if (attribute.AttributeClass is { } type && type.IsDefinition(definitions))
+            if (attribute.AttributeClass is { } type
+                && type.IsDefinition(definitions)
+                && !AnswerProofInspector.DependsOnAnswer(attribute))
             {
                 (conditions ??= []).Add(GeneratedTypeNames.For(compilation).Format(type.TypeArguments[0], runtime));
             }

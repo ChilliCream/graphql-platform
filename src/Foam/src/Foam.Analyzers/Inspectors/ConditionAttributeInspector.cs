@@ -7,12 +7,14 @@ using Microsoft.CodeAnalysis;
 namespace Foam.Analyzers.Inspectors;
 
 /// <summary>
-/// Reports condition attributes that do not fit the kind of the step or its type parameters.
+/// Reports condition attributes that do not fit the kind of the step, its type parameters or its value.
 /// </summary>
-internal sealed class ConditionAttributeInspector(InspectionContext context, bool isComposition)
+internal sealed class ConditionAttributeInspector(InspectionContext context, bool isComposition, ITypeSymbol value)
 {
+    private bool HasAnswer => !isComposition && value.SpecialType == SpecialType.System_Boolean;
+
     /// <summary>
-    /// Checks the attributes of the inputs, and drops the named conditions that no caller can use.
+    /// Checks the attributes of the inputs, and drops the conditions that no caller can use.
     /// </summary>
     public EquatableArray<StepInputInfo> InspectInputs(EquatableArray<StepInputInfo> inputs)
     {
@@ -25,15 +27,19 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
         foreach (var parameter in constructor.Parameters)
         {
             Inspect(parameter.GetAttributes(), parameter.Name);
+            InspectAnswers(parameter.GetAttributes(), parameter.Name);
         }
-        return inputs.All(static input => !input.HasOpenConditions)
+        return inputs.All(static input => !input.HasOpenConditions && input.AnswerProofs.Count == 0)
             ? inputs
             : new(
                 inputs.Select(input =>
                     input with
                     {
                         OpenRequires = KeepTypeParameters(input.OpenRequires),
-                        OpenEnsures = isComposition ? default : KeepTypeParameters(input.OpenEnsures)
+                        OpenEnsures = isComposition ? default : KeepTypeParameters(input.OpenEnsures),
+                        AnswerProofs = HasAnswer
+                            ? new(input.AnswerProofs.Where(proof => !proof.IsOpen || IsTypeParameter(proof.Fact)))
+                            : default
                     }
                 ));
     }
@@ -45,6 +51,7 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
     {
         var attributes = execute.GetReturnTypeAttributes();
         Inspect(attributes, "the result");
+        InspectAnswers(attributes, input: null);
         return isComposition
             ? default
             : KeepTypeParameters(
@@ -97,6 +104,59 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
             }
         }
     }
+
+    /// <summary>
+    /// Checks that a leaf uses <c>When</c> exactly where its answer decides.
+    /// </summary>
+    private void InspectAnswers(ImmutableArray<AttributeData> attributes, string? input)
+    {
+        if (isComposition)
+        {
+            return;
+        }
+
+        foreach (var attribute in attributes)
+        {
+            if (ReadProof(attribute) is not { } fact)
+            {
+                continue;
+            }
+
+            var dependsOnAnswer = AnswerProofInspector.DependsOnAnswer(attribute);
+            if (dependsOnAnswer && (input is null || !HasAnswer))
+            {
+                Report(
+                    Create(Errors.ProofWithoutAnswer, attribute)
+                        .What(
+                            input is null
+                                ? $"'{context.Type.Name}' declares 'When' on its return value."
+                                : $"'{context.Type.Name}' declares 'When' on '{input}', but its value is "
+                                    + $"'{value.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}', "
+                                    + "not 'bool'.")
+                        .Guide(
+                            (input is null ? "'When' applies only to an input. " : "")
+                                + "Remove 'When'. Success is then the proof."));
+            }
+            else if (!dependsOnAnswer && input is not null && HasAnswer)
+            {
+                Report(
+                    Create(Errors.ProofIgnoresAnswer, attribute)
+                        .What(
+                            $"'{context.Type.Name}' returns a 'bool', but success alone proves '{fact}' on '{input}', "
+                                + "also when the answer is 'false'.")
+                        .Guide("Write 'When = true' if the answer decides."));
+            }
+        }
+    }
+
+    private string? ReadProof(AttributeData attribute)
+        => attribute.AttributeClass.IsDefinition(context.Symbols.ProvesAttribute)
+            ? ReadFact(attribute.AttributeClass!)
+            : attribute.AttributeClass.IsDefinition(context.Symbols.ProvesNameAttribute)
+                && OpenConditions.ReadName(attribute) is { } name
+                && IsTypeParameter(name)
+                ? name
+                : null;
 
     private FoamDiagnosticBuilder WrongKind(AttributeData attribute, string declared, string target)
         => Create(Errors.WrongConditionAttribute, attribute)

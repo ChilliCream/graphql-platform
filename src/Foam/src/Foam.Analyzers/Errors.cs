@@ -185,6 +185,25 @@ internal static class Errors
         WellKnownDiagnosticTags.NotConfigurable);
 
     /// <summary>
+    /// A proof depends on the answer of a step that does not return a bool.
+    /// </summary>
+    public static readonly DiagnosticDescriptor ProofWithoutAnswer = Error(
+        "FOAM408",
+        "When without a bool answer",
+        "{0}",
+        "A proof depends on the answer of a step that does not return a bool.",
+        WellKnownDiagnosticTags.NotConfigurable);
+
+    /// <summary>
+    /// A step returns a bool, but its success alone is the proof.
+    /// </summary>
+    public static readonly DiagnosticDescriptor ProofIgnoresAnswer = Warning(
+        "FOAM409",
+        "Proof ignores the answer",
+        "{0}",
+        "A step returns a bool, but its success alone is the proof.");
+
+    /// <summary>
     /// The declaration does not expose a supported single-child wrapper contract.
     /// </summary>
     public static readonly DiagnosticDescriptor InvalidWrapperSignature = Error(

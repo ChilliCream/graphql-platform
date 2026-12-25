@@ -21,7 +21,13 @@ internal sealed record StepInputInfo(
     /// </summary>
     public EquatableArray<string> OpenEnsures { get; init; }
 
-    public bool HasOpenConditions => OpenRequires.Count != 0 || OpenEnsures.Count != 0;
+    /// <summary>
+    /// Gets the facts that depend on the answer of the step. They do not hold after success alone.
+    /// </summary>
+    public EquatableArray<AnswerProofInfo> AnswerProofs { get; init; }
+
+    public bool HasOpenConditions
+        => OpenRequires.Count != 0 || OpenEnsures.Count != 0 || AnswerProofs.Any(static proof => proof.IsOpen);
 
     public bool IsChild => ChildValue is not null;
 

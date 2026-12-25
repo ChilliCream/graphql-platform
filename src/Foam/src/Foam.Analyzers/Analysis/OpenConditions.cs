@@ -26,17 +26,21 @@ internal static class OpenConditions
         foreach (var attribute in attributes)
         {
             if (attribute.AttributeClass.IsDefinition(definitions)
+                && !AnswerProofInspector.DependsOnAnswer(attribute)
                 && ReadName(attribute) is { } name)
             {
                 (names ??= []).Add(name);
             }
         }
-        if (names is null)
-        {
-            return default;
-        }
+        return names is null ? default : Read(owner, names, compilation, skipErrorTypes);
+    }
 
-        return owner is IMethodSymbol { IsGenericMethod: true } factory
+    public static (EquatableArray<string> Facts, EquatableArray<string> Open) Read(
+        ISymbol owner,
+        IEnumerable<string> names,
+        Compilation compilation,
+        bool skipErrorTypes)
+        => owner is IMethodSymbol { IsGenericMethod: true } factory
             ? Read(names, factory.TypeParameters, factory.TypeArguments, compilation, skipErrorTypes)
             : Read(
                 names,
@@ -44,7 +48,6 @@ internal static class OpenConditions
                 owner.ContainingType.TypeArguments,
                 compilation,
                 skipErrorTypes);
-    }
 
     public static (EquatableArray<string> Facts, EquatableArray<string> Open) Read(
         IEnumerable<string> names,
@@ -125,7 +128,8 @@ internal static class OpenConditions
                         Requires = Fill(input.Requires, input.OpenRequires),
                         OpenRequires = default,
                         Ensures = Fill(input.Ensures, input.OpenEnsures, skipErrorTypes: true),
-                        OpenEnsures = default
+                        OpenEnsures = default,
+                        AnswerProofs = FillAnswers(input.AnswerProofs)
                     }
                 )),
             Ensures = Fill(contract.Ensures, contract.OpenEnsures, skipErrorTypes: true),
@@ -146,17 +150,33 @@ internal static class OpenConditions
             var filled = facts.ToList();
             foreach (var name in open)
             {
-                var argument = arguments.FirstOrDefault(argument => argument.Name == name);
-                if (argument.Fact is { } fact)
+                if (Find(name, skipErrorTypes) is { } fact)
                 {
                     filled.Add(fact);
                 }
-                else if (!(skipErrorTypes && argument.IsErrorType) && !missing.Contains(name))
-                {
-                    missing.Add(name);
-                }
             }
             return new(filled);
+        }
+
+        EquatableArray<AnswerProofInfo> FillAnswers(EquatableArray<AnswerProofInfo> proofs)
+            => proofs.All(static proof => !proof.IsOpen)
+                ? proofs
+                : new(
+                    proofs
+                        .Select(proof =>
+                            !proof.IsOpen ? proof
+                            : Find(proof.Fact, skipErrorTypes: true) is { } fact ? new(fact, proof.When)
+                            : null)
+                        .OfType<AnswerProofInfo>());
+
+        string? Find(string name, bool skipErrorTypes)
+        {
+            var argument = arguments.FirstOrDefault(argument => argument.Name == name);
+            if (argument.Fact is null && !(skipErrorTypes && argument.IsErrorType) && !missing.Contains(name))
+            {
+                missing.Add(name);
+            }
+            return argument.Fact;
         }
     }
 
