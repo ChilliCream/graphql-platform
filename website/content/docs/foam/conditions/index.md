@@ -11,11 +11,11 @@ In [Your First Step](../first-step.md), `RenameProject` loads a project with `Ge
 
 A **leaf** is a step that does work itself, like `CanWrite`, and an **operation** is a step that combines other steps, like `RenameProject`.
 
-| Attribute            | Where you put it                      | What the step says                                 | Who makes sure                                        |
-| -------------------- | ------------------------------------- | -------------------------------------------------- | ----------------------------------------------------- |
-| `[Pre<Writable>]`    | On an input of a leaf or an operation | I need a writable project.                         | Foam checks every operation that calls the step.      |
-| `[Post<Writable>]`   | On an operation                       | I guarantee a writable project when I succeed.     | Foam verifies the operation's body at build time.     |
-| `[Proves<Writable>]` | On a leaf                             | My code checks that the project is writable.       | You test the code. Foam trusts it.                    |
+| Attribute            | Where you put it                      | What the step says                             | Who makes sure                                    |
+| -------------------- | ------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
+| `[Pre<Writable>]`    | On an input of a leaf or an operation | I need a writable project.                     | Foam checks every operation that calls the step.  |
+| `[Post<Writable>]`   | On an operation                       | I guarantee a writable project when I succeed. | Foam verifies the operation's body at build time. |
+| `[Proves<Writable>]` | On a leaf                             | My code checks that the project is writable.   | You test the code. Foam trusts it.                |
 
 For the rename, you need only `Proves` on `CanWrite` and `Pre` on `Rename`. You'll use `Post` later to [combine checks in an operation](#guarantee-a-condition-from-an-operation). If you put `Post` on a leaf or `Proves` on an operation, [FOAM405](../diagnostics/foam405.md) tells you which attribute to use instead.
 
