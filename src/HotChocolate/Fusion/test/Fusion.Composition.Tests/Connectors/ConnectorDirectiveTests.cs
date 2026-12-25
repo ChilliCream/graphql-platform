@@ -62,9 +62,9 @@ public sealed class ConnectorDirectiveTests
                 baseUrl: "https://api.example.com"
                 headers: [{ name: "Accept", value: "application/json" }]
                 pathSegments: "v1"
-                queryParams: "key=abc"
-                isSuccess: "$status == 200"
-                errors: { message: "$.error", extensions: "$.details" }
+                queryParams: "{ key: $(\"abc\") }"
+                isSuccess: "$response.status->eq(200)"
+                errors: { message: "error", extensions: "details" }
             ) {
                 query: Query
             }
@@ -77,11 +77,11 @@ public sealed class ConnectorDirectiveTests
                         route: "/products"
                         headers: [{ name: "X-Id", from: "Id" }]
                         body: "{ filter: $args.filter }"
-                        queryParams: "limit=10"
+                        queryParams: "{ limit: $(10) }"
                         pathSegments: "list"
                         selection: "items"
-                        isSuccess: "$status == 200"
-                        errors: { message: "$.error" }
+                        isSuccess: "$response.status->eq(200)"
+                        errors: { message: "error" }
                     )
                     @batch(maxSize: 50)
             }
