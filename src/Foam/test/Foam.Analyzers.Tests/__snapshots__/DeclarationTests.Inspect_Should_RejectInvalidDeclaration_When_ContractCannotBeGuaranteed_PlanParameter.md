@@ -22,7 +22,9 @@ using static Foam.Flow;
     "MessageFormat": "{0}",
     "Message": "'Check' declares reserved member 'Plan'. Foam reserves 'Plan' on this step. Rename 'Plan' to a non-reserved name and update its uses. See https://chillicream.com/docs/foam/diagnostics/foam107 or docs/diagnostics/foam107.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

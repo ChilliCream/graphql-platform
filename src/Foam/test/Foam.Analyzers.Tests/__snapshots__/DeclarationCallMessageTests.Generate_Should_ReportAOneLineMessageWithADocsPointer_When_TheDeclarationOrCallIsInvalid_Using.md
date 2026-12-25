@@ -21,7 +21,9 @@ namespace App;
     "MessageFormat": "{0}",
     "Message": "'App.Job' cannot compose the 'body' callback for Using. Found 'Work'. Use a single-parameter expression lambda that calls a declared step. See https://chillicream.com/docs/foam/diagnostics/foam510 or docs/diagnostics/foam510.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

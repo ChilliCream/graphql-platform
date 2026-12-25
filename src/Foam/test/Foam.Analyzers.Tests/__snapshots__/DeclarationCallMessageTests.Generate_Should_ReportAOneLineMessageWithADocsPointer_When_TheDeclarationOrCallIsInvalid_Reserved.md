@@ -21,7 +21,9 @@ namespace App;
     "MessageFormat": "{0}",
     "Message": "Step type 'Steps' uses a reserved name. Foam reserves 'Steps' for the generated factory or extension type. Rename the record to a non-reserved name and update its uses. See https://chillicream.com/docs/foam/diagnostics/foam108 or docs/diagnostics/foam108.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

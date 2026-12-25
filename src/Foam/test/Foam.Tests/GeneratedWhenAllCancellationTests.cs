@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks.Sources;
 using Foam.Resilience;
 using Foam.Testing;
@@ -653,10 +654,11 @@ internal sealed partial record WhenAllCancellationTimeout(Branch Slow, TimeProvi
 [Step]
 internal sealed partial record RunWhenAllCancellationBranch(Branch Body)
 {
-    // Return the producer's ValueTask unchanged so the test controls continuation delivery.
-#pragma warning disable FOAM301
+    [SuppressMessage(
+        "Foam",
+        "FOAM301",
+        Justification = "Return the producer's ValueTask unchanged so the test controls continuation delivery.")]
     private ValueTask<Result<int>> Execute(StepContext context) => Body(context);
-#pragma warning restore FOAM301
 }
 
 [Step]

@@ -34,7 +34,9 @@ public partial record Read
     "MessageFormat": "'{0}.Execute' is not private. It is declared '{1}'. Declare it 'private'. See https://chillicream.com/docs/foam/diagnostics/foam209 or docs/diagnostics/foam209.md in the Foam package.",
     "Message": "'Load.Execute' is not private. It is declared 'public'. Declare it 'private'. See https://chillicream.com/docs/foam/diagnostics/foam209 or docs/diagnostics/foam209.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {}
   },
@@ -47,7 +49,9 @@ public partial record Read
     "MessageFormat": "{0}",
     "Message": "'Read' executes '.Execute()' directly. 'Load.Execute()' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

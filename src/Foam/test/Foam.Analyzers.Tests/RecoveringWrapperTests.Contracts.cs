@@ -626,7 +626,7 @@ public sealed partial class RecoveringWrapperTests
         Assert.Equal(expected, run.GeneratorDiagnostics.Select(static issue => issue.Id));
     }
 
-    // Suppressing the wrapper rules must not turn a denied check into a passed one.
+    // An attribute can still hide the wrapper rules. That must not turn a denied check into a passed one.
     [Theory]
     [InlineData("Next.OrElse(e => e switch { NotFound { Id: 1 } => Ok(), Denied { Id: 2 } => Ok(), _ => e })")]
     [InlineData("Next.OrElse(e => e switch { NotFound => e, _ => Ok() })")]
@@ -634,16 +634,19 @@ public sealed partial class RecoveringWrapperTests
     [InlineData("Validate(Next, Check(1)).Map((a, b) => a).OrElse(e => e switch { _ => Ok() })")]
     [InlineData("OrSkipAll(Validate(Next, Check(1)).Map((a, b) => a))")]
     [InlineData("WhenAll(Next, Check(1)).Map((a, b) => a).OrElse(e => e switch { _ => Ok() })")]
-    public void Link_Should_RejectTheWrite_When_TheWrapperRulesAreSuppressed(string body)
+    public void Link_Should_RejectTheWrite_When_AttributesHideTheWrapperRules(string body)
     {
         foreach (var isImported in new[] { false, true })
         {
             // arrange
             var wrapper = $$"""
-                #pragma warning disable FOAM304, FOAM506, FOAM507
+                #pragma warning disable FOAM304
+                using System.Diagnostics.CodeAnalysis;
                 using Foam;
                 using static Foam.Flow;
                 using static Shop.Steps;
+                [assembly: SuppressMessage("Foam", "FOAM506")]
+                [assembly: SuppressMessage("Foam", "FOAM507")]
                 namespace Shop;
                 [Step] public sealed partial record OrSkipAll(IStep<Unit> Next)
                 {
@@ -669,9 +672,7 @@ public sealed partial class RecoveringWrapperTests
             library.Add(wrapper, "Wrap.cs");
             library.SetOptions(
                 library.Compilation.Options.WithSpecificDiagnosticOptions([
-                    new("FOAM304", ReportDiagnostic.Suppress),
-                    new("FOAM506", ReportDiagnostic.Suppress),
-                    new("FOAM507", ReportDiagnostic.Suppress)
+                    new("FOAM304", ReportDiagnostic.Suppress)
                 ]));
             CompilationTest test;
             if (isImported)

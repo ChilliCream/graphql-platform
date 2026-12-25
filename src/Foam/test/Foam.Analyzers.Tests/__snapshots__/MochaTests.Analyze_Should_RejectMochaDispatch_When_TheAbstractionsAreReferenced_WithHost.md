@@ -32,7 +32,9 @@ public partial record Read(ISender Sender)
     "MessageFormat": "{0}",
     "Message": "'Read' executes 'Sender.QueryAsync(new Query())' directly. 'Mocha.Mediator.ISender.QueryAsync<int>(Mocha.Mediator.IQuery<int>, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

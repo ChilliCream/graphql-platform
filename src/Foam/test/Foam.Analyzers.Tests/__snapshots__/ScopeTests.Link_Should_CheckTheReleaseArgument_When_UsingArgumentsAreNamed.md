@@ -63,7 +63,9 @@ public partial record Transaction(IStep<int> Next)
     "MessageFormat": "{0}",
     "Message": "Cleanup 'Check(row)' in 'Run' is fallible. Its error set is 'Sales.Locked'. Use an infallible Unit cleanup step for release. Do not put fallible commit work in cleanup. See https://chillicream.com/docs/foam/diagnostics/foam503 or docs/diagnostics/foam503.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

@@ -37,7 +37,9 @@ public record Missing;
     "MessageFormat": "{0}",
     "Message": "Message 'Test' cannot expose response 'int'. Execute produces 'global::System.Int32' and can fail with 'global::Area.Missing'. Use the generated result as the response: 'ICommand<Test.Result>'. Do not discard declared failures to keep a response-free command. See https://chillicream.com/docs/foam/diagnostics/foam601 or docs/diagnostics/foam601.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

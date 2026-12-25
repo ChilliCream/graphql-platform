@@ -574,24 +574,24 @@ public sealed class ErrorSwitchTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Analyze_Should_ReportFOAM310_When_TheWrapperHandlerDiagnosticIsSuppressed(bool pragma)
+    public async Task Analyze_Should_ReportFOAM310_When_AnAttributeHidesTheWrapperHandlerDiagnostic(bool isOnTheStep)
     {
         // arrange
+        const string attribute = "System.Diagnostics.CodeAnalysis.SuppressMessage(\"Foam\", \"FOAM507\")]\n";
         var test = new CompilationTest(
             Source
                 + "\n"
-                + (pragma ? "#pragma warning disable FOAM506, FOAM507\n" : "")
+                + (isOnTheStep ? "[" + attribute : "")
                 + """
                 [Step] public partial record Read(IStep<int> Child)
                 {
                     private IStep<int> Execute() => Child.MapError(error => error switch { Missing => new Other() });
                 }
                 """);
-        var options = test.Compilation.Options;
-        var suppression = options.SpecificDiagnosticOptions.SetItem("FOAM506", ReportDiagnostic.Suppress);
-        test.SetOptions(
-            options.WithSpecificDiagnosticOptions(
-                pragma ? suppression : suppression.SetItem("FOAM507", ReportDiagnostic.Suppress)));
+        test.Add(
+            "[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage(\"Foam\", \"FOAM506\")]\n"
+                + (isOnTheStep ? "" : "[assembly: " + attribute),
+            "Suppressions.cs");
 
         // act
         var run = test.Run();

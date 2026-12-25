@@ -57,7 +57,9 @@ public partial record Run(int Item)
     "MessageFormat": "{0}",
     "Message": "'new Verify()' in 'Application.Run' uses the wrong constructor. C# selects 'Contracts.Verify.Verify()', not positional constructor 'Contracts.Verify.Verify(int)'. Call the positional constructor 'Contracts.Verify.Verify(int)'. See https://chillicream.com/docs/foam/diagnostics/foam216 or docs/diagnostics/foam216.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

@@ -124,14 +124,15 @@ internal sealed class PlanRejectionChecks
                 || issue.DescriptorId == Errors.AmbiguousStep.Id && issue.Location == input.Rejection.Location
             );
 
+    // No setting lowers an error, but a SuppressMessage attribute can still hide it.
     private static HashSet<(string Id, Location Location)> EffectiveErrors(
-        IEnumerable<Diagnostic> issues,
+        IEnumerable<Diagnostic> errors,
         Compilation compilation)
         => [with(
             CompilationWithAnalyzers
-                .GetEffectiveDiagnostics(issues, compilation)
-                .Where(issue => issue.Severity == DiagnosticSeverity.Error && !issue.IsSuppressed)
-                .Select(issue => (issue.Id, issue.Location)))];
+                .GetEffectiveDiagnostics(errors, compilation)
+                .Where(static error => !error.IsSuppressed)
+                .Select(static error => (error.Id, error.Location)))];
 
     internal readonly record struct Result(StepIdentityInfo Step, bool HasError, Diagnostic? Report);
 

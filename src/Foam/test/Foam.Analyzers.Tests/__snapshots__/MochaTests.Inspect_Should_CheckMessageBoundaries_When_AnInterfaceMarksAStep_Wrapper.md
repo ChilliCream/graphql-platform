@@ -35,7 +35,9 @@ public record Missing;
     "MessageFormat": "{0}",
     "Message": "'Read' has an invalid wrapper signature. Found 'Foam.IStep<int> Execute()' with child inputs 'Foam.IStep<System.Int32> Next'. Declare one 'IStep<T>' child and parameterless 'IStep<T> Execute()': 'partial record Read(IStep<int> Next) { private IStep<int> Execute() => Next; }'. Move the message interface to a separate step that calls the wrapper. See https://chillicream.com/docs/foam/diagnostics/foam505 or docs/diagnostics/foam505.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

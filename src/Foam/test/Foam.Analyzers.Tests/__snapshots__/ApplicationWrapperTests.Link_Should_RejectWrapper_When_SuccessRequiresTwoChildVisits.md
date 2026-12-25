@@ -27,7 +27,9 @@ public sealed partial record ReadTwice<T>(IStep<T> Work)
     "MessageFormat": "{0}",
     "Message": "Wrapper 'ReadTwice' does not run child 'Work' exactly once on every successful path. Run the original child 'Work' once on each successful path. Do not replace the child with a synthetic Ok. See https://chillicream.com/docs/foam/diagnostics/foam506 or docs/diagnostics/foam506.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

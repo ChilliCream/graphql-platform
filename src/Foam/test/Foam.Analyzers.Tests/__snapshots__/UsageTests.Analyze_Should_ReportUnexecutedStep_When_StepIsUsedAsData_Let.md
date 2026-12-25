@@ -58,7 +58,9 @@ public partial record Read
     "MessageFormat": "{0}",
     "Message": "'Load()' creates an unexecuted step in 'Read'. 'let' treats the 'Load' as data. Compose the step instead of returning it as data: 'from ignored in Load()'. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

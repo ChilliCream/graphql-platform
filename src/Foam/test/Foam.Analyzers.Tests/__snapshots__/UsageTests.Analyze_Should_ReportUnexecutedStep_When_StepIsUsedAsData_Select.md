@@ -34,7 +34,9 @@ public partial record Read
     "MessageFormat": "{0}",
     "Message": "'Load()' creates an unexecuted step in 'Read'. 'select' treats the 'Load' as data. Compose the step instead of returning it as data: 'from x in Load() from stepResult in Load() select stepResult'. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

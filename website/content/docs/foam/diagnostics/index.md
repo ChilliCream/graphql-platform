@@ -24,6 +24,7 @@ Some messages also name a fix that does not work. That sentence often starts wit
 
 - A build **error** stops the build. Start with the first error. One mistake can also cause C# compiler errors.
 - A build **warning** does not stop the build.
+- `NoWarn`, `.editorconfig` and `#pragma warning disable` can switch off a Foam warning, but never a Foam error.
 - A **runtime error** is an exception that Foam throws while your code runs. All codes from `FOAM901` are runtime errors.
 
 # Declarations

@@ -22,7 +22,9 @@ using static Foam.Flow;
     "MessageFormat": "{0}",
     "Message": "'Error' declares reserved member 'Error'. Foam reserves 'Error' on this step. Rename 'Error' to a non-reserved name and update its uses. See https://chillicream.com/docs/foam/diagnostics/foam107 or docs/diagnostics/foam107.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

@@ -47,7 +47,9 @@ using static Foam.Flow;
     "MessageFormat": "{0}",
     "Message": "'Read' composes stored step value 'missing expression'. 'missing expression' is not a declared wrapper child. Replace the stored value with a direct step expression at this site. See https://chillicream.com/docs/foam/diagnostics/foam214 or docs/diagnostics/foam214.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

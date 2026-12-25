@@ -151,8 +151,7 @@ internal static class Errors
         "FOAM404",
         "Unnamed postcondition argument",
         "{0}",
-        "A promised fact has no named value to attach to at the call site.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "A promised fact has no named value to attach to at the call site.");
 
     /// <summary>
     /// A leaf declares a guarantee that Foam verifies, or a composition declares a check that Foam trusts.
@@ -161,8 +160,7 @@ internal static class Errors
         "FOAM405",
         "Attribute for the other kind of step",
         "{0}",
-        "A leaf declares a guarantee that Foam verifies, or a composition declares a check that Foam trusts.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "A leaf declares a guarantee that Foam verifies, or a composition declares a check that Foam trusts.");
 
     /// <summary>
     /// A condition names a type parameter that the step does not have.
@@ -171,8 +169,7 @@ internal static class Errors
         "FOAM406",
         "Unknown type parameter name",
         "{0}",
-        "A condition names a type parameter that the step does not have.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "A condition names a type parameter that the step does not have.");
 
     /// <summary>
     /// The call does not decide the type argument that a condition of the step names.
@@ -181,8 +178,7 @@ internal static class Errors
         "FOAM407",
         "Open condition type",
         "{0}",
-        "The call does not decide the type argument that a condition of the step names.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "The call does not decide the type argument that a condition of the step names.");
 
     /// <summary>
     /// A proof depends on the answer of a step that does not return a bool.
@@ -191,8 +187,7 @@ internal static class Errors
         "FOAM408",
         "When without a bool answer",
         "{0}",
-        "A proof depends on the answer of a step that does not return a bool.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "A proof depends on the answer of a step that does not return a bool.");
 
     /// <summary>
     /// A step returns a bool, but its success alone is the proof.
@@ -344,8 +339,7 @@ internal static class Errors
         "FOAM401",
         "Missing input condition",
         "{0}",
-        "A path reaches a call without an available required fact on the supplied value.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "A path reaches a call without an available required fact on the supplied value.");
 
     /// <summary>
     /// A declared postcondition is not established on every successful path.
@@ -354,8 +348,7 @@ internal static class Errors
         "FOAM402",
         "Unproven postcondition",
         "{0}",
-        "A declared guarantee does not hold on every successful path.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "A declared guarantee does not hold on every successful path.");
 
     /// <summary>
     /// No visible step establishes the required fact on a compatible value.
@@ -364,8 +357,7 @@ internal static class Errors
         "FOAM403",
         "Condition without an establishing step",
         "{0}",
-        "No visible step establishes the required fact on a compatible value.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "No visible step establishes the required fact on a compatible value.");
 
     /// <summary>
     /// A step executes outside a required scope.
@@ -374,8 +366,7 @@ internal static class Errors
         "FOAM501",
         "Missing enclosing scope",
         "{0}",
-        "A call requires a scope marker not present at that site.",
-        WellKnownDiagnosticTags.NotConfigurable);
+        "A call requires a scope marker not present at that site.");
 
     /// <summary>
     /// A required resource is not provided by an enclosing scope.
@@ -626,12 +617,8 @@ internal static class Errors
 
     public static DiagnosticDescriptor GetDescriptor(string id) => s_byId[id];
 
-    private static DiagnosticDescriptor Error(
-        string id,
-        string title,
-        string message,
-        string description,
-        params string[] customTags)
+    // A project must not switch off an error, because the program could then run without a check.
+    private static DiagnosticDescriptor Error(string id, string title, string message, string description)
         => Register(
             new(
                 id,
@@ -642,7 +629,7 @@ internal static class Errors
                 isEnabledByDefault: true,
                 description: description,
                 helpLinkUri: DiagnosticDocs.HelpLink(id),
-                customTags: customTags));
+                customTags: [WellKnownDiagnosticTags.NotConfigurable]));
 
     private static DiagnosticDescriptor Warning(string id, string title, string message, string description)
         => Register(
@@ -657,17 +644,7 @@ internal static class Errors
                 helpLinkUri: DiagnosticDocs.HelpLink(id)));
 
     private static DiagnosticDescriptor PlanError(string id, string title, string description)
-        => Register(
-            new(
-                id,
-                title,
-                "{0}",
-                "Foam",
-                DiagnosticSeverity.Error,
-                isEnabledByDefault: true,
-                description: description,
-                helpLinkUri: DiagnosticDocs.HelpLink(id),
-                customTags: [WellKnownDiagnosticTags.NotConfigurable]));
+        => Error(id, title, "{0}", description);
 
     private static DiagnosticDescriptor Register(DiagnosticDescriptor descriptor)
     {

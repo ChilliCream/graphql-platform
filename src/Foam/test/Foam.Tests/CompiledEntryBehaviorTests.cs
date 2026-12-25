@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Foam.Tests.FixedExecution;
 using static Foam.Flow;
 using static Foam.Tests.Steps;
@@ -114,9 +115,11 @@ public sealed class CompiledEntryBehaviorTests
 [Step]
 internal sealed partial record GeneratedFaultedLeaf(OperationCanceledException Error)
 {
-#pragma warning disable FOAM301 // A faulted task, not an authored Foam outcome, is the test input.
+    [SuppressMessage(
+        "Foam",
+        "FOAM301",
+        Justification = "A faulted task, not an authored Foam outcome, is the test input.")]
     private ValueTask<Result<int>> Execute() => ValueTask.FromException<Result<int>>(Error);
-#pragma warning restore FOAM301
 }
 
 [Step]

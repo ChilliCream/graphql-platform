@@ -22,7 +22,9 @@ using static Foam.Flow;
     "MessageFormat": "{0}",
     "Message": "'Missing' has an invalid step declaration. Found 'record Missing'. Declare it as a concrete, top-level partial record: 'partial record Missing'. See https://chillicream.com/docs/foam/diagnostics/foam101 or docs/diagnostics/foam101.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

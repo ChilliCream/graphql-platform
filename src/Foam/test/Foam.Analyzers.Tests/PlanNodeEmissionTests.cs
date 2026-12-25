@@ -435,11 +435,12 @@ public sealed class PlanNodeEmissionTests
     }
 
     [Fact]
-    public void Emit_Should_RejectThePlan_When_AConfiguredBindingErrorDoesNotFailTheBuild()
+    public void Emit_Should_RejectThePlan_When_AnAttributeHidesTheBindingError()
     {
         // arrange
         const string source = """
             using Foam;
+            [assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Foam", "FOAM215")]
             namespace App;
             [Step] public sealed partial record Read(int Value)
             {
@@ -451,9 +452,6 @@ public sealed class PlanNodeEmissionTests
             }
             """;
         var compilation = new CompilationTest(source).Compilation;
-        compilation = compilation.WithOptions(
-            compilation.Options.WithSpecificDiagnosticOptions(
-                compilation.Options.SpecificDiagnosticOptions.SetItem("FOAM215", ReportDiagnostic.Suppress)));
 
         // act
         var result = Generate(compilation, out _);

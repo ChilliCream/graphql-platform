@@ -42,7 +42,9 @@ namespace Beta
     "MessageFormat": "{0}",
     "Message": "'Load(Id)' in 'Request' matches multiple steps. Candidates: 'Alpha.Load', 'Beta.Load'. Name the intended factory explicitly: 'global::Alpha.Steps.Load(Id)', 'global::Beta.Steps.Load(Id)'. Do not rely on import order. See https://chillicream.com/docs/foam/diagnostics/foam202 or docs/diagnostics/foam202.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "Alpha.Load;Beta.Load",

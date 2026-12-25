@@ -22,7 +22,9 @@ using static Foam.Flow;
     "MessageFormat": "{0}",
     "Message": "'NoBody' needs one instance method named 'Execute'. Found 'no Execute member'. Use one non-generic method with a body and by-value parameters: 'Result<Unit> Execute()'. See https://chillicream.com/docs/foam/diagnostics/foam102 or docs/diagnostics/foam102.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

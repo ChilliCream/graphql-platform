@@ -16,7 +16,7 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 3. Find the heading on that page that matches your code, and apply its fix.
 4. Rebuild. Done means the id is gone, the check or error that it protects is still in the plan, and a test covers the case.
 
-FOAM401 to FOAM404 and FOAM501 cannot be switched off, not even with `NoWarn`: an exception belongs in the code, as a leaf with `[Proves<X>]` that contains the reason, or as a `Provide` around the call.
+`NoWarn`, `.editorconfig` and `#pragma warning disable` can switch off a Foam warning, but never a Foam error. An exception to a condition belongs in the code, as a leaf with `[Proves<X>]` that contains the reason, or as a `Provide` around the call.
 
 ## Match what you wrote
 

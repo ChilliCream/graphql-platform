@@ -34,7 +34,9 @@ public partial record Read
     "MessageFormat": "{0}",
     "Message": "'Read' executes 'default(StepContext).CallAsync<int, Load>(Steps.Load(), typeof(Load), 1)' directly. 'Foam.StepContext.CallAsync<int, Load>(Load, System.Type, int)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

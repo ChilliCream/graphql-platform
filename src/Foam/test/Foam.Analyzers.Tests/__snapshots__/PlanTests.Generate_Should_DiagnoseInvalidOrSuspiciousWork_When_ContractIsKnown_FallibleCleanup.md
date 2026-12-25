@@ -52,7 +52,9 @@ public sealed partial record Write(int Id)
     "MessageFormat": "{0}",
     "Message": "Cleanup 'Authorize(x)' in 'Write' is fallible. Its error set is 'Orders.Denied'. Use an infallible Unit cleanup step for release. Do not put fallible commit work in cleanup. See https://chillicream.com/docs/foam/diagnostics/foam503 or docs/diagnostics/foam503.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

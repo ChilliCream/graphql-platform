@@ -114,7 +114,9 @@ Unchanged Foam.Root.App.Inspect.g.cs
     "MessageFormat": "{0}",
     "Message": "'Read(Id, )' cannot bind argument 'missing expression'. 'App.Read' accepts 'Id'. Match that argument to the declared input list. See https://chillicream.com/docs/foam/diagnostics/foam204 or docs/diagnostics/foam204.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

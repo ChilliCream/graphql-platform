@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
@@ -126,9 +127,11 @@ public sealed class LateLeafFaultTests
 [Step]
 internal sealed partial record LateFaultLeaf(TaskCompletionSource<Result<int>> Source)
 {
-#pragma warning disable FOAM301 // A task completed by the test, not an authored Foam outcome, is the input.
+    [SuppressMessage(
+        "Foam",
+        "FOAM301",
+        Justification = "A task completed by the test, not an authored Foam outcome, is the input.")]
     private ValueTask<Result<int>> Execute() => new(Source.Task);
-#pragma warning restore FOAM301
 }
 
 [Step]

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using Foam.Testing;
 using static Foam.Flow;
 using static Foam.Tests.GeneratedParallelForEach.Steps;
@@ -406,10 +407,8 @@ public readonly partial record struct TripleLine(int Line)
 [Step]
 public readonly partial record struct GateLine(int Line, LineGates Gates)
 {
-    // The test supplies the outcome, so the leaf forwards it as it is.
-#pragma warning disable FOAM301
+    [SuppressMessage("Foam", "FOAM301", Justification = "The test supplies the outcome, so the leaf forwards it as it is.")]
     private ValueTask<Result<int>> Execute(CancellationToken cancellationToken) => Gates.Run(Line, cancellationToken);
-#pragma warning restore FOAM301
 }
 
 [Step]

@@ -286,4 +286,4 @@ The [Conditions](../conditions/index.md) page explains where a check counts in b
 
 # What not to do
 
-Do not try to switch this error off, because `NoWarn` and the severity settings have no effect on it: if the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<Writable>]`, where a reviewer sees it.
+Do not try to switch this error off. If the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<Writable>]`, where a reviewer sees it.

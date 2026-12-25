@@ -190,7 +190,7 @@ public sealed partial record ReserveDefault
 
 Do not add `[Proves<T>]` to a leaf that succeeds without checking. Foam trusts the leaf's promise, so the build can pass even when the value does not meet the condition. Keep `[Pre<T>]` on the step that needs the fact.
 
-Do not try to switch this error off, because `NoWarn` and the severity settings have no effect on it: if the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<T>]`, where a reviewer sees it.
+Do not try to switch this error off. If the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<T>]`, where a reviewer sees it.
 
 # Related
 

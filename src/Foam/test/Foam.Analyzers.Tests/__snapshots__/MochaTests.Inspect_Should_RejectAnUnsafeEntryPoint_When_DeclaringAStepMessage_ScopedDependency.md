@@ -37,7 +37,9 @@ public record Missing;
     "MessageFormat": "{0}",
     "Message": "'Test' requires scoped resource 'Area.Missing'. The region 'Mocha dispatch' supplies 'none'. Supply a 'Area.Missing' inside 'Test.Execute' with 'Flow.Provide(work, (global::Area.Missing)resource)'. Replace 'resource' with the actual value. Do not supply it only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam502 or docs/diagnostics/foam502.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

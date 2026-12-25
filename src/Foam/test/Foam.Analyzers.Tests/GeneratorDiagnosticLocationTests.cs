@@ -1,5 +1,3 @@
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Tests;
@@ -16,13 +14,13 @@ public class GeneratorDiagnosticLocationTests
             {
                 private IStep<int> Execute() => {{expression}};
             }
-            """, "FOAM507");
+            """);
 
         // act
         var run = test.Run();
 
         // assert
-        AssertAuthoredWarning(run, "FOAM507", expression);
+        AssertAuthoredLocation(run, "FOAM507", expression);
     }
 
     [Theory]
@@ -56,16 +54,16 @@ public class GeneratorDiagnosticLocationTests
             {
                 private {{result}} Execute() => {{expression}};
             }
-            """, "FOAM601");
+            """);
 
         // act
         var run = test.Run();
 
         // assert
-        AssertAuthoredWarning(run, "FOAM601", site);
+        AssertAuthoredLocation(run, "FOAM601", site);
     }
 
-    private static void AssertAuthoredWarning(RunResult run, string id, string site)
+    private static void AssertAuthoredLocation(RunResult run, string id, string site)
     {
         var authored = run.Input.SyntaxTrees.Single(tree => tree.FilePath == "Authored.cs");
         var text = authored.GetText(TestContext.Current.CancellationToken);
@@ -76,32 +74,10 @@ public class GeneratorDiagnosticLocationTests
         var raw = Assert.Single(run.Result.Diagnostics, issue => issue.Id == id);
         Assert.Equal(span, raw.Location.SourceSpan);
         Assert.Equal(authored.GetLineSpan(span), raw.Location.GetLineSpan());
-        var effective = Assert.Single(CompilationWithAnalyzers.GetEffectiveDiagnostics([raw], run.Output));
-        Assert.Equal(DiagnosticSeverity.Warning, effective.Severity);
-        Assert.Same(authored, effective.Location.SourceTree);
+        Assert.Same(authored, raw.Location.SourceTree);
     }
 
-    private sealed class FileSeverity(string id) : SyntaxTreeOptionsProvider
-    {
-        public override GeneratedKind IsGenerated(SyntaxTree tree, CancellationToken cancellationToken)
-            => GeneratedKind.Unknown;
-
-        public override bool TryGetDiagnosticValue(SyntaxTree tree, string diagnosticId, CancellationToken cancellationToken,
-            out ReportDiagnostic severity)
-        {
-            severity = ReportDiagnostic.Warn;
-            return tree.FilePath == "Authored.cs" && diagnosticId == id;
-        }
-
-        public override bool TryGetGlobalDiagnosticValue(string diagnosticId, CancellationToken cancellationToken,
-            out ReportDiagnostic severity)
-        {
-            severity = ReportDiagnostic.Default;
-            return false;
-        }
-    }
-
-    private static CompilationTest CreateTest(string source, string id)
+    private static CompilationTest CreateTest(string source)
     {
         var test = new CompilationTest("internal class Unrelated;", withMocha: true);
         test.Add("""
@@ -110,7 +86,6 @@ public class GeneratorDiagnosticLocationTests
             using static Foam.Flow;
 
             """ + source, "Authored.cs");
-        test.SetOptions(test.Compilation.Options.WithSyntaxTreeOptionsProvider(new FileSeverity(id)));
         return test;
     }
 }

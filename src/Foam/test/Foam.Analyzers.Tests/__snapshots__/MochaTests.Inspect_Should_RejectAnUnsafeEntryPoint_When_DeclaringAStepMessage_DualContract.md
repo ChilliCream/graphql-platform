@@ -37,7 +37,9 @@ public record Missing;
     "MessageFormat": "{0}",
     "Message": "'Test' declares multiple Mocha message interfaces. Found 'Mocha.Mediator.ICommand<int>, Mocha.Mediator.IQuery<int>'. Keep one message interface per step. Move the other contract to its own message record. See https://chillicream.com/docs/foam/diagnostics/foam602 or docs/diagnostics/foam602.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

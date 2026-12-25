@@ -32,7 +32,9 @@ public partial record Read
     "MessageFormat": "{0}",
     "Message": "'Read' does not release resource 'Steps.Open()' in Using. 'int' implements neither IDisposable nor IAsyncDisposable. Declare an infallible 'Result<Unit>' leaf that releases 'int'. Supply its call as the third argument to Using. See https://chillicream.com/docs/foam/diagnostics/foam504 or docs/diagnostics/foam504.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

@@ -251,7 +251,7 @@ public sealed partial class IncrementalTests
     }
 
     [Fact]
-    public void Generate_Should_RefreshFallbackError_When_PrecedingErrorBecomesAWarning()
+    public void Generate_Should_KeepTheOnlyError_When_TheProjectLowersThePrecedingError()
     {
         // arrange
         var test = CreateEarlierErrorTest();
@@ -260,15 +260,11 @@ public sealed partial class IncrementalTests
 
         // act
         test.SetOptions(options.WithSpecificDiagnosticOptions(options.SpecificDiagnosticOptions.SetItem("FOAM215", ReportDiagnostic.Warn)));
-        var downgraded = test.Run();
-        test.SetOptions(options);
-        var restored = test.Run();
+        var configured = test.Run();
 
         // assert
-        Assert.Collection(downgraded.GeneratorDiagnostics,
-            issue => Assert.Equal(("FOAM215", DiagnosticSeverity.Warning), (issue.Id, issue.Severity)),
-            issue => Assert.Equal(("FOAM201", DiagnosticSeverity.Error), (issue.Id, issue.Severity)));
-        Assert.Equal("FOAM215", Assert.Single(restored.GeneratorDiagnostics).Id);
+        var issue = Assert.Single(configured.GeneratorDiagnostics);
+        Assert.Equal(("FOAM215", DiagnosticSeverity.Error), (issue.Id, issue.Severity));
     }
 
     [Fact]

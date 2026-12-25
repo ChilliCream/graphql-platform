@@ -471,10 +471,11 @@ internal sealed class RecordGenerator(
                 compilation)
         );
 
-    private static bool IsEffectiveError(Diagnostic diagnostic, Compilation compilation)
+    // No setting lowers an error, but a SuppressMessage attribute can still hide it.
+    private static bool IsEffectiveError(Diagnostic error, Compilation compilation)
         => CompilationWithAnalyzers
-            .GetEffectiveDiagnostics([diagnostic], compilation)
-            .Any(static issue => issue.Severity == DiagnosticSeverity.Error && !issue.IsSuppressed);
+            .GetEffectiveDiagnostics([error], compilation)
+            .Any(static issue => !issue.IsSuppressed);
 
     internal static Diagnostic ToDiagnostic(DiagnosticInfo diagnostic, Location? resolved)
         => Diagnostic.Create(
