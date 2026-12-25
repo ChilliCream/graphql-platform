@@ -13,17 +13,18 @@ public sealed class RequireFieldThroughInterfaceContextTests : FusionTestBase
     private static readonly Uri s_url = new("http://localhost:5000/graphql");
 
     [Fact]
-    public async Task Require_Should_ReadWeightOfNearestContext_When_ListOrderChangesBetweenCalls()
+    public async Task Require_Should_KeepAllItems_When_ProvidedFieldOfOuterContextFails()
     {
         // arrange
-        var orderList = new Orders.OrderList();
+        // Only the weight of the item s2 fails, and every part reads the weight of its crate.
         using var gateway = await CreateCompositeSchemaAsync(
             [
                 ("orders", CreateSourceSchema(
                     "orders",
-                    b => b.AddQueryType<Orders.Query>().AddType<Orders.Crate>().AddType<Orders.Bag>(),
-                    configureServices: services => services.AddSingleton(orderList))),
-                ("shipping", CreateSourceSchema("shipping", b => b.AddQueryType<Shipping.Query>())),
+                    b => b.AddQueryType<Orders.Query>().AddType<Orders.Crate>().AddType<Orders.Bag>())),
+                ("shipping", CreateSourceSchema(
+                    "shipping",
+                    b => b.AddQueryType<Shipping.Query>().AddType<Shipping.IHolder>())),
                 ("inventory", CreateSourceSchema("inventory", b => b.AddQueryType<Inventory.Query>()))
             ],
             enableGlobalObjectIdentification: false);
@@ -51,7 +52,6 @@ public sealed class RequireFieldThroughInterfaceContextTests : FusionTestBase
 
         // assert
         await MatchSnapshotAsync(gateway, request, result);
-        Assert.Equal(1, orderList.Calls);
     }
 
     public sealed class ExternalFieldAttribute : ObjectFieldDescriptorAttribute
@@ -63,28 +63,13 @@ public sealed class RequireFieldThroughInterfaceContextTests : FusionTestBase
             => descriptor.Directive(External.Instance);
     }
 
-    // orders lists the orders of the items s1, s2 and s3 in another order on every call. The item sN
-    // is in the crate cN, or in the bag b2, and the holder has the part pN.
+    // orders lists the orders of the items s1, s2 and s3. The item sN is in the crate cN. orders
+    // serves a weight only where it provides it, and the weight of the item s2 throws.
     public static class Orders
     {
         public sealed class Query
         {
-            public List<Order> GetOrders([Service] OrderList orderList) => orderList.GetNext();
-        }
-
-        public sealed class OrderList
-        {
-            private int _calls;
-
-            public int Calls => _calls;
-
-            public List<Order> GetNext()
-                => (Interlocked.Increment(ref _calls) % 3) switch
-                {
-                    1 => [new(1), new(2), new(3)],
-                    2 => [new(2), new(3), new(1)],
-                    _ => [new(3), new(1), new(2)]
-                };
+            public List<Order> GetOrders() => [new(1), new(2), new(3)];
         }
 
         public sealed record Order([property: GraphQLIgnore] int Number)
@@ -97,38 +82,30 @@ public sealed class RequireFieldThroughInterfaceContextTests : FusionTestBase
         public sealed record Item(string Sku)
         {
             [ExternalField]
-            public int? Weight => GetItemWeight(Sku);
+            public int GetWeight()
+                => Sku == "s2"
+                    ? throw new GraphQLException($"The weight of {Sku} is not available.")
+                    : GetItemWeight(Sku);
 
             [Provides("... on Crate { weight }")]
-            public IHolder? GetHolder()
-                => GetNumber(Sku) == 2 ? new Bag("b2") : new Crate($"c{GetNumber(Sku)}");
+            public IHolder? GetHolder() => new Crate($"c{GetNumber(Sku)}");
         }
 
         [InterfaceType("Holder")]
         public interface IHolder
         {
             string Sku { get; }
-
-            Part? Part { get; }
         }
 
         [EntityKey("sku")]
         public sealed record Crate(string Sku) : IHolder
         {
             [ExternalField]
-            public int? Weight => GetCrateWeight(Sku);
-
-            public Part? Part => new($"p{GetNumber(Sku)}");
+            public int Weight => GetCrateWeight(Sku);
         }
 
         [EntityKey("sku")]
-        public sealed record Bag(string Sku) : IHolder
-        {
-            public Part? Part => new($"p{GetNumber(Sku)}");
-        }
-
-        [EntityKey("id")]
-        public sealed record Part(string Id);
+        public sealed record Bag(string Sku) : IHolder;
     }
 
     // inventory serves the weight N of the item sN and the weight 100 + N of the crate cN.
@@ -148,18 +125,18 @@ public sealed class RequireFieldThroughInterfaceContextTests : FusionTestBase
         [EntityKey("sku")]
         public sealed record Item(string Sku)
         {
-            public int? Weight => GetItemWeight(Sku);
+            public int Weight => GetItemWeight(Sku);
         }
 
         [EntityKey("sku")]
         public sealed record Crate(string Sku)
         {
-            public int? Weight => GetCrateWeight(Sku);
+            public int Weight => GetCrateWeight(Sku);
         }
     }
 
-    // shipping returns the weight of the crate that holds a part as its cost, or the weight of the
-    // item when no crate holds it.
+    // shipping serves the part pN of the crate cN. The cost of a part is the weight of its crate, or
+    // the weight of the item when no crate holds the part.
     public static class Shipping
     {
         public sealed class Query
@@ -174,7 +151,17 @@ public sealed class RequireFieldThroughInterfaceContextTests : FusionTestBase
 
             [Lookup]
             [Internal]
+            public Bag? GetBagBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
             public Part? GetPartById(string id) => new(id);
+        }
+
+        [InterfaceType("Holder")]
+        public interface IHolder
+        {
+            Part? Part { get; }
         }
 
         [EntityKey("sku")]
@@ -186,15 +173,21 @@ public sealed class RequireFieldThroughInterfaceContextTests : FusionTestBase
 
         [EntityKey("sku")]
         [Context("box")]
-        public sealed record Crate(string Sku)
+        public sealed record Crate(string Sku) : IHolder
         {
-            public string? Name => Sku;
+            public Part? Part => new($"p{GetNumber(Sku)}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IHolder
+        {
+            public Part? Part => new($"p{GetNumber(Sku)}");
         }
 
         [EntityKey("id")]
         public sealed record Part(string Id)
         {
-            public int? GetPartCost([Require("$box.weight")] int? weight) => weight;
+            public int? GetPartCost([Require("$box.weight")] int weight) => weight;
         }
     }
 

@@ -3806,6 +3806,11 @@ public sealed partial class OperationPlanner
         uint selectionSetId,
         SelectionSetIndexBuilder index)
     {
+        if (target.IgnoresProvidedFields)
+        {
+            return null;
+        }
+
         if (target.ProvidesReader is not { } reader)
         {
             return new ProvidesScope(fields, []);
@@ -3884,9 +3889,8 @@ public sealed partial class OperationPlanner
         return common;
     }
 
-    private bool HasProvides(string schemaName)
-    {
-        _schemasWithProvides ??= _schema.Types.AsEnumerable(allowInaccessibleFields: true)
+    private FrozenSet<string> GetSchemasWithProvides()
+        => _schemasWithProvides ??= _schema.Types.AsEnumerable(allowInaccessibleFields: true)
             .OfType<FusionComplexTypeDefinition>()
             .SelectMany(type => type.Fields.AsEnumerable(allowInaccessibleFields: true))
             .SelectMany(field => field.Sources.Members)
@@ -3894,8 +3898,7 @@ public sealed partial class OperationPlanner
             .Select(source => source.SchemaName)
             .ToFrozenSet(StringComparer.Ordinal);
 
-        return _schemasWithProvides.Contains(schemaName);
-    }
+    private bool HasProvides(string schemaName) => GetSchemasWithProvides().Contains(schemaName);
 
     private static SelectionSetNode? FindSelectionSet(
         SelectionSetNode selectionSet,
@@ -5311,6 +5314,9 @@ public sealed partial class OperationPlanner
     {
         // The field that needs the requirement, or null if the requirement is not read for a field.
         public ProvidesReader? ProvidesReader { get; init; }
+
+        // True if fields that the parent only serves with @provides must not be read with the parent.
+        public bool IgnoresProvidedFields { get; init; }
     }
 
     // The field that needs a requirement, and the step that holds it. The field is either inlined
