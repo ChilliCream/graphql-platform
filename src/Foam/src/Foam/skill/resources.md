@@ -7,11 +7,12 @@ Read [SKILL.md](SKILL.md) first. The blocks on this page form a project of their
 | Use a service from the service provider | A plain parameter of the leaf's `Execute` |
 | Use a resource that a surrounding step opened | A `[Scoped]` parameter of the leaf's `Execute` |
 | Hand a resource to every step inside `child` | `Provide(child, resource)`. `[Scoped]` finds it by its type. |
-| Open a resource and release it on every exit | `Using(acquire, resource => body)`. It disposes the resource, which is `IDisposable` or `IAsyncDisposable`, after success, error, exception and cancellation. `Using(acquire, resource => body, resource => release)` runs a release step instead of disposing. To clean up after work that opens no resource, write `work.Finally(release)`. A release step returns no value and cannot fail. |
+| Open a resource and release it on every exit | `Using(acquire, resource => body)`. It disposes the resource after success, error, exception and cancellation. `Using(acquire, resource => body, resource => release)` runs a release step instead. A resource that is neither `IDisposable` nor `IAsyncDisposable` needs that form ([FOAM504](../diagnostics/FOAM504.md)). To clean up after work that opens no resource, write `work.Finally(release)`. A release step returns no value and cannot fail ([FOAM503](../diagnostics/FOAM503.md)). |
+| Make the build check that a step runs inside a transaction | `[Pre<TransactionScope>]` on the record, see [Require a scope](#require-a-scope) |
 
 ## Write a transaction once
 
-`Using` owns the lifetime of a resource, and `Provide` makes it available. A transaction needs both. `Transaction<T>` below is a **wrapper**: a composition that receives the work as `IStep<T> Next`. An error in `Next` skips the commit, and `Using` still releases the session. `Session` stands for a database transaction. It works on a copy of the rows and writes them back on commit.
+`Using` owns the lifetime of a resource, and `Provide` makes it available. A transaction needs both. `Transaction<T>` below is a **wrapper**: a composition that receives the work as `IStep<T> Next`. An error in `Next` skips the commit, and `Using` still releases the session. Commit in the body with `Do`, because a commit can fail and a release step also runs after errors. `Session` stands for a database transaction. It works on a copy of the rows and writes them back on commit.
 
 ```csharp
 // Transaction.cs
@@ -22,11 +23,8 @@ global using static Orders.Steps;
 namespace Orders;
 
 public sealed record DuplicateRow(string Row);
-
-public sealed class Database
-{
-    public HashSet<string> Rows { get; } = [];
-}
+public sealed record Database(HashSet<string> Rows);
+public sealed record Tenant(string Name);
 
 public sealed class Session(string name, HashSet<string> target) : IDisposable
 {
@@ -39,6 +37,12 @@ public sealed class Session(string name, HashSet<string> target) : IDisposable
     }
 
     public void Dispose() => Console.WriteLine($"release {name}");
+}
+
+public sealed class TransactionScope
+{
+    private TransactionScope() { }
+    public static TransactionScope Instance { get; } = new();
 }
 
 [Step]
@@ -56,7 +60,8 @@ public readonly partial record struct Commit(Session Session)
 [Step]
 public sealed partial record Transaction<T>(IStep<T> Next)
 {
-    private IStep<T> Execute() => Using(Begin(), session => Provide(Next, session).Do(Commit(session)));
+    private IStep<T> Execute()
+        => Using(Begin(), session => Provide(Provide(Next, session), TransactionScope.Instance).Do(Commit(session)));
 }
 
 [Step]
@@ -64,12 +69,24 @@ public readonly partial record struct InsertRow(string Row)
 {
     private Result<Unit> Execute([Scoped] Session session) => session.Rows.Add(Row) ? Ok() : Error(new DuplicateRow(Row));
 }
+
+[Step, Pre<TransactionScope>]
+public sealed partial record InsertOrder(string Order, string Line)
+{
+    private IStep<Unit> Execute() => InsertRow(Order).Then(InsertRow(Line));
+}
 ```
 
-- The leaf asks for the session, and the use case decides what one transaction covers. `Transaction(InsertRow("order").Then(InsertRow("line")))` saves both rows or neither.
 - Run `Next` exactly once on each successful path. Its errors pass through the wrapper. Call the wrapper inside a named composition such as `AddOrderWithGift` below, handle the errors there, and run that composition. `ExecuteAsync(Transaction(work))` can throw an `InvalidOperationException` when `work` returns an error.
-- A composition that opens no scope passes the requirement on to its caller, and then works inside any transaction. Run without that scope, the step throws [FOAM905](../diagnostics/FOAM905.md).
-- Commit in the body with `Do`, because a commit can fail. A release step also runs after errors and must not fail.
+- A composition that opens no scope passes a `[Scoped]` parameter on to its caller, so the use case decides what one transaction covers. Run without that scope, the step throws [FOAM905](../diagnostics/FOAM905.md).
+
+## Require a scope
+
+`InsertOrder` writes two rows that belong together. `[Pre<TransactionScope>]` makes the build report each call outside of a `Provide` of a `TransactionScope` ([FOAM501](../diagnostics/FOAM501.md)). The type only names the scope, so all runs share one instance.
+
+- **The build checks that a `Provide` encloses the call, not that a transaction is open.** `Transaction` must begin and commit it. Provide the instance nowhere else.
+- **Only the build makes this check.** A step that must also fail at run time takes `[Scoped] TransactionScope` in its `Execute`.
+- **A step in between must declare the requirement too**, when it calls `InsertOrder` without opening the transaction. The scope type must be public if steps in other projects require it.
 
 ## Nest scopes
 
@@ -102,16 +119,13 @@ public sealed partial record AddOrderWithGift(string Order, string Gift)
                 .Then(Savepoint(InsertRow(Gift)).OrElse(error => error switch { DuplicateRow => Ok(), _ => error })));
 }
 
-public sealed record Tenant(string Name);
-
 [Step]
 public sealed partial record InTenant(IStep<string> Next, string Name)
 {
     private IStep<string> Execute() => Provide(Next, new Tenant(Name));
 }
 
-// [Pre<InTenant>] on the record makes the build report a call outside of the wrapper InTenant.
-[Step, Pre<InTenant>]
+[Step]
 public readonly partial record struct GetTenantName
 {
     private string Execute([Scoped] Tenant tenant) => tenant.Name;
@@ -135,7 +149,7 @@ public sealed partial record ReadTenants
 using Microsoft.Extensions.DependencyInjection;
 using Orders;
 
-var database = new Database();
+var database = new Database([]);
 await using var services = new ServiceCollection().AddSingleton(database).BuildServiceProvider();
 var executor = new StepExecutor(services);
 Console.WriteLine((await executor.ExecuteAsync(ReadTenants())).Value);
@@ -162,11 +176,11 @@ release transaction
 // Wrong.cs
 namespace Orders;
 
-// Wrong: FOAM501. GetTenantName needs the wrapper: InTenant(GetTenantName(), "name").
+// Wrong: FOAM501. InsertOrder needs the scope: Transaction(InsertOrder(Order, Line)).
 [Step]
-public sealed partial record ReadNoTenant
+public sealed partial record AddOrder(string Order, string Line)
 {
-    private IStep<string> Execute() => GetTenantName();
+    private IStep<Unit> Execute() => InsertOrder(Order, Line);
 }
 
 // Wrong: FOAM502. A Mocha message starts without a scope: Transaction(InsertRow(Row)).
@@ -174,20 +188,6 @@ public sealed partial record ReadNoTenant
 public sealed partial record SendRow(string Row) : Mocha.Mediator.ICommand<SendRow.Result>
 {
     private IStep<Unit> Execute() => InsertRow(Row);
-}
-
-// Wrong: FOAM503. InsertRow can fail, so it is not a release step. Run it in the body.
-[Step]
-public sealed partial record AddLast(string Row, string Last)
-{
-    private IStep<Unit> Execute() => Transaction(InsertRow(Row).Finally(InsertRow(Last)));
-}
-
-// Wrong: FOAM504. A List is not disposable. Pass a release step: Using(..., rows => ..., rows => Clear(rows)).
-[Step]
-public sealed partial record CountRows
-{
-    private IStep<int> Execute() => Using(Ok(new List<string>()), rows => Ok(rows.Count));
 }
 
 // Wrong: FOAM512. Both branches use one session. To save both rows or neither, return IStep<Unit>: Transaction(InsertRow(A).Then(InsertRow(B))).

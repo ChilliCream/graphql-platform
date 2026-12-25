@@ -41,7 +41,8 @@ internal sealed class RecordGenerator(
         IncrementalValuesProvider<PlanAnalysisInfo> linked,
         IncrementalValuesProvider<PlanAnalysisInfo> roots,
         IncrementalValueProvider<StepContractIndex> index,
-        IncrementalValueProvider<EquatableArray<StepContract>> declarations)
+        IncrementalValueProvider<EquatableArray<StepContract>> declarations,
+        IncrementalValueProvider<(EquatableArray<BoundPlan> Dependencies, ImmutableArray<BoundPlan> Roots)> callers)
     {
         // One declaration can be reached from several plans. Collect only diagnostics, not plans.
         var diagnostics = CollectDiagnostics(linked)
@@ -54,12 +55,18 @@ internal sealed class RecordGenerator(
         var analyzed = diagnostics
             .Combine(index)
             .Combine(declarations)
+            .Combine(callers)
             .Combine(context.CompilationProvider)
             .Select(
                 static (input, token) =>
                 {
-                    var (((issues, contracts), declared), compilation) = input;
-                    var repairs = contracts.SuggestRepairs(issues, declared, compilation, token);
+                    var ((((issues, contracts), declared), plans), compilation) = input;
+                    var repairs = contracts.SuggestRepairs(
+                        issues,
+                        declared,
+                        new StepCallers(plans.Dependencies, plans.Roots),
+                        compilation,
+                        token);
                     return (Diagnostics: repairs, Locations: ResolveLocations(repairs, compilation));
                 });
         context.RegisterSourceOutput(

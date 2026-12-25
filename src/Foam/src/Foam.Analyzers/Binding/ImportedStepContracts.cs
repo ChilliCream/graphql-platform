@@ -785,7 +785,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         var full = args.Length == 5;
         if (ReadValueName(step.TypeArguments[0], site) is not { } valueName
             || !CanNameTypes(args[0], NameKind.Error)
-            || full && (!CanNameTypes(args[1]) || !CanNameTypes(args[2]) || !CanNameTypes(args[3]))
+            || full && (!CanNameTypes(args[1]) || !CanNameTypes(args[2]))
             || !CanNameConditions(attributes)
             || factory.Parameters.Any(parameter =>
                 ReadValueName(parameter.Type, site) is null || !CanNameConditions(parameter.GetAttributes())
@@ -855,9 +855,10 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 inputs.Any(static input => input.IsChild) && !ForwardsPrimaryConstructorInputs(type, factory),
             ResultType = FlowTypeInspector.Read(compilation, step.TypeArguments[0]),
             Ensures = full ? Types(args[1]) : default,
-            Requires = StepInputInspector.ReadConditions(type, _symbols.PreAttribute, compilation),
+            Requires = StepInputInspector.ReadConditions(type, _symbols.PreAttribute, compilation, runtime: true),
             ScopeType = scope,
             Resources = full ? RuntimeTypes(args[2]) : default,
+            // RuntimeTypes leaves out the types that this project cannot name. No step that it can call needs one.
             Supplies = full ? RuntimeTypes(args[3]) : default,
             PreservesChildValue = full && args[4].Value is true,
             HasImplicitConversion = type.HasImplicitConversion()
@@ -1143,7 +1144,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             ? default
             : new(
                 value
-                    .Values.Where(static item => item.Value is ITypeSymbol)
+                    .Values.Where(item => item.Value is ITypeSymbol type && CanNameType(type))
                     .Select(item =>
                         GeneratedTypeNames.For(compilation).Format((ITypeSymbol)item.Value!, runtime: true)
                     ));

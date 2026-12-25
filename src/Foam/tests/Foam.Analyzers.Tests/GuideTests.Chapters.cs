@@ -725,6 +725,74 @@ public partial class GuideTests
         }
     }
 
+    [Fact]
+    public async Task DiagnosticPage_Should_ReportOnlyTheMissingScope_When_CompilingEachExampleWithTheDeclarations()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM501");
+        var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
+        var quoted = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.TrimEnd();
+        var messages = new List<string>();
+        var reported = new List<int>();
+
+        // act
+        foreach (var (index, example) in examples.Index().Skip(1))
+        {
+            var test = new CompilationTest(examples[0]);
+            test.Add(example, "Example.cs");
+            var run = test.Run();
+            var issues = await run.AnalyzeAsync();
+            if (issues.Length == 0)
+            {
+                run.AssertValid();
+                continue;
+            }
+
+            var issue = Assert.Single(issues);
+            Assert.Equal("FOAM501", issue.Id);
+            messages.Add(issue.GetMessage());
+            reported.Add(index);
+        }
+
+        // assert
+        Assert.Equal([1, 4, 6, 8], reported);
+        Assert.Equal(quoted, messages[0]);
+    }
+
+    [Fact]
+    public async Task RequireAScope_Should_CompileWithoutADiagnostic_When_UsingTheGuideExample()
+    {
+        // arrange
+        var example = Snippet(Read("wrapping-steps"), "using System;", "record struct SaveOrder");
+
+        // act
+        var run = new CompilationTest(example).Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+    }
+
+    [Theory]
+    [InlineData("=> Transaction(SaveBoth(First, Second))", "=> SaveBoth(First, Second)", 1)]
+    [InlineData("[Step, Pre<TransactionScope>]\npublic sealed", "[Step]\npublic sealed", 2)]
+    public async Task RequireAScope_Should_ReportEachCall_When_TheScopeOrTheDeclarationIsMissing(
+        string text,
+        string replacement,
+        int calls)
+    {
+        // arrange
+        var example = Snippet(Read("wrapping-steps"), "using System;", "record struct SaveOrder");
+        Assert.Contains(text, example, StringComparison.Ordinal);
+
+        // act
+        var run = new CompilationTest(example.Replace(text, replacement, StringComparison.Ordinal)).Run();
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Equal(Enumerable.Repeat("FOAM501", calls), issues.Select(issue => issue.Id));
+    }
+
     private static Dictionary<string, string> ExampleFiles(string name)
         => Directory
             .EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "examples", name), "*.cs")

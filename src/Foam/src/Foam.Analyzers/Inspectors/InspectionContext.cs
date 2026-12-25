@@ -115,7 +115,8 @@ internal sealed class InspectionContext(
     public EquatableArray<string> ReadConditions(
         ImmutableArray<AttributeData> attributes,
         ImmutableArray<INamedTypeSymbol> definitions,
-        SyntaxNode site)
+        SyntaxNode site,
+        bool runtime = false)
     {
         List<string>? names = null;
         foreach (var attribute in attributes)
@@ -124,7 +125,7 @@ internal sealed class InspectionContext(
                 && condition.IsDefinition(definitions))
             {
                 var authored = attribute.ApplicationSyntaxReference?.GetSyntax(CancellationToken) ?? site;
-                if (WriteType(condition.TypeArguments[0], authored) is { } name)
+                if (WriteType(condition.TypeArguments[0], authored, runtime) is { } name)
                 {
                     (names ??= []).Add(name);
                 }

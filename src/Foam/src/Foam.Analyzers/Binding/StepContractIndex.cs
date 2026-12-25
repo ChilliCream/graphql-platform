@@ -183,6 +183,7 @@ internal sealed class StepContractIndex
     public EquatableArray<DiagnosticInfo> SuggestRepairs(
         ImmutableArray<EquatableArray<DiagnosticInfo>> groups,
         EquatableArray<StepContract> declared,
+        StepCallers callers,
         Compilation compilation,
         CancellationToken cancellationToken)
     {
@@ -193,7 +194,7 @@ internal sealed class StepContractIndex
             foreach (var issue in group)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (SuggestRepair(issue, declared, compilation, reported, cancellationToken) is { } diagnostic)
+                if (SuggestRepair(issue, declared, callers, compilation, reported, cancellationToken) is { } diagnostic)
                 {
                     diagnostics.Add(diagnostic);
                 }
@@ -205,6 +206,7 @@ internal sealed class StepContractIndex
     private DiagnosticInfo? SuggestRepair(
         DiagnosticInfo diagnostic,
         EquatableArray<StepContract> declared,
+        StepCallers callers,
         Compilation compilation,
         HashSet<Location> reported,
         CancellationToken cancellationToken)
@@ -213,6 +215,10 @@ internal sealed class StepContractIndex
         {
             return diagnostic;
         }
+        // A wrapper that calls the reported step would call itself if the step used it.
+        HashSet<StepIdentityInfo> recursive = repair is ContractRepair.Scope { Caller: var caller }
+            ? callers.Find(caller, cancellationToken)
+            : [];
         var contracts = new Dictionary<StepIdentityInfo, StepContract>();
         var hasEstablisher = false;
         var imported = ImportedStepContracts.For(compilation).GetRepairContracts(cancellationToken);
@@ -229,7 +235,8 @@ internal sealed class StepContractIndex
                 && repair switch
                 {
                     ContractRepair.Condition condition => step.Inputs.Any(input => Establishes(input, condition)),
-                    ContractRepair.Scope scope => step.ScopeType == scope.Fact,
+                    ContractRepair.Scope scope => !recursive.Contains(step.Identity)
+                        && (step.ScopeType == scope.Fact || step.Supplies.Contains(scope.Fact)),
                     _ => false
                 })
             {

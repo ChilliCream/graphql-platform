@@ -11,7 +11,7 @@ A **fact** is a condition that a check has proved for one value, named by an emp
 | `[Post<Writable>] Project Project` on an input | When this step succeeds, the input it received is `Writable`. |
 | `[Pre<Writable>] Project Project` on an input | The caller must have proved `Writable` for this value. |
 | `[return: Post<Tracked>]` on `Execute` | The value that this step returns is `Tracked`. |
-| `[Pre<Audit>]` on the record | The step must run inside the [wrapper](wrappers.md) `Audit`, which must not be generic. [Resources](resources.md) has an example. |
+| `[Pre<TransactionScope>]` on the record | Every call of the step must be inside a `Provide` of a `TransactionScope`, directly or through a [wrapper](wrappers.md). [Resources](resources.md) has an example. |
 
 Foam trusts the `Post` of a leaf, so the leaf must contain the real check. Test that check with a value that passes and one that fails, see [testing](testing.md). Foam proves the `Post` of a composition from the steps it calls.
 

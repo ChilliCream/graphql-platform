@@ -121,7 +121,9 @@ internal static class StepGenerator
             .Collect()
             .Combine(invalid)
             .Select(static (pair, _) => new EquatableArray<StepContract>(pair.Left.AddRange(pair.Right)));
-        records.AddAnalyzedDiagnostics(linked, analyzedRoots, repairIndex, declarations);
+        // Only a wrapper is suggested as a scope, so the other roots cannot lead back to a caller.
+        var callers = reusable.Combine(roots.Where(static plan => plan.Owner.Contract.HasChild).Collect());
+        records.AddAnalyzedDiagnostics(linked, analyzedRoots, repairIndex, declarations, callers);
         records.AddAnalyzed(linked, "Foam.Composition");
         records.AddAnalyzed(analyzedRoots, "Foam.Root");
     }

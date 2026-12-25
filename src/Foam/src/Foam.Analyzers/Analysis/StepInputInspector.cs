@@ -168,14 +168,15 @@ internal static class StepInputInspector
     internal static EquatableArray<string> ReadConditions(
         ISymbol symbol,
         System.Collections.Immutable.ImmutableArray<INamedTypeSymbol> definitions,
-        Compilation compilation)
+        Compilation compilation,
+        bool runtime = false)
     {
         List<string>? conditions = null;
         foreach (var attribute in symbol.GetAttributes())
         {
             if (attribute.AttributeClass is { } type && type.IsDefinition(definitions))
             {
-                (conditions ??= []).Add(GeneratedTypeNames.For(compilation).Format(type.TypeArguments[0]));
+                (conditions ??= []).Add(GeneratedTypeNames.For(compilation).Format(type.TypeArguments[0], runtime));
             }
         }
         return conditions is null ? default : new(conditions);

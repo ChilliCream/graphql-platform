@@ -129,7 +129,7 @@ public sealed partial record GetProjectCached(int Id)
 ```
 
 - **Write the type arguments when C# cannot infer them**, as in `FindCached<Project>(...)`. `Audited(work, ...)` infers `T` from the work. When Foam needs them, the build says so with [FOAM206](../diagnostics/FOAM206.md).
-- **`[Pre<Wrapper>]` on a record needs a wrapper that is not generic**, see [resources](resources.md).
+- **To require a generic wrapper such as `Transaction<T>`, name the type that it provides:** `[Pre<TransactionScope>]` on the record, see [resources](resources.md). `[Pre<Wrapper>]` itself works only for a wrapper that is not generic.
 
 ## Share steps between projects
 

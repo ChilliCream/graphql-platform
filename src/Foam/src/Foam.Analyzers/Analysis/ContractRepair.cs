@@ -31,6 +31,6 @@ internal abstract record ContractRepair(string Namespace, string Fact, string Wh
 
     public sealed record Requirement(StepIdentityInfo? Declaration, string Name, FlowTypeInfo Type, string Call);
 
-    public sealed record Scope(string Namespace, string Fact, string What, string? Found, string Call)
-        : ContractRepair(Namespace, Fact, What, Found);
+    public sealed record Scope(StepIdentityInfo Caller, string Fact, string What, string? Found, string Call)
+        : ContractRepair(Caller.Namespace, Fact, What, Found);
 }

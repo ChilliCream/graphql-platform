@@ -105,7 +105,8 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                     .Create(Errors.MissingScope, operation.Location)
                     .What(what)
                     .Found(found)
-                    .Guide($"Place '{callText}' inside the required '{scope}' scope.")
+                    .Guide(
+                        $"Place '{callText}' inside the required '{scope}' scope. Unless '{scope}' is a wrapper, 'Flow.Provide' opens the scope with a value of that type.")
                     .Step(contract.DisplayName)
                     .Fact(fact);
                 if (site is { } related && related != operation.Location)
@@ -116,7 +117,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                     builder.Build() with
                     {
                         Repair = new ContractRepair.Scope(
-                            analysis.Plan.Owner.Contract.Namespace,
+                            analysis.Plan.Owner.Contract.Identity,
                             fact,
                             what,
                             found,

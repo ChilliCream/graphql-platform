@@ -15,7 +15,9 @@ internal sealed record Region(
     {
         for (var region = this; region is not null; region = region.Parent)
         {
-            if (region.ScopeType == fact || region.Facts.Contains(fact))
+            if (region.ScopeType == fact
+                || region.Facts.Contains(fact)
+                || region.Resources.Contains(fact))
             {
                 return true;
             }
