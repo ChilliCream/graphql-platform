@@ -187,6 +187,7 @@ public sealed class PartialProviderPlanningTests : FusionTestBase
     [Theory]
     [InlineData("{ items { ownerLabel media { __typename } } }")]
     [InlineData("{ items { ownerLabel m: media { __typename } } }")]
+    [InlineData("{ a: items { ownerLabel media { __typename } } }")]
     [InlineData("{ items { ownerLabel media(kind: \"x\") { __typename } } }")]
     [InlineData("{ items { ownerLabel ... @include(if: true) { ... on Item { media { __typename } } } } }")]
     [InlineData("{ hits { ... on Item { ownerLabel media { __typename } } } }")]
