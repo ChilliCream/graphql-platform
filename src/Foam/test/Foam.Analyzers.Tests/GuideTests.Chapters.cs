@@ -114,6 +114,50 @@ public partial class GuideTests
     }
 
     [Fact]
+    public async Task SelfCallingMethodPage_Should_ReportOnlyTheFirstExample_When_CompilingEachExample()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM604");
+        var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
+        var quoted = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.TrimEnd();
+        var issues = new List<Diagnostic>();
+
+        // act
+        foreach (var example in examples)
+        {
+            var test = new CompilationTest(example);
+            // The tests have no reference to Hot Chocolate.
+            test.Add(
+                """
+                namespace HotChocolate
+                {
+                    public sealed class GraphQLNameAttribute(string name) : System.Attribute
+                    {
+                        public string Name => name;
+                    }
+                }
+
+                namespace HotChocolate.Types
+                {
+                    public sealed class MutationTypeAttribute : System.Attribute;
+                }
+                """,
+                "HotChocolate.cs");
+            var run = test.Run();
+            run.AssertValid();
+            issues.AddRange(await run.AnalyzeAsync());
+        }
+
+        // assert
+        Assert.Equal(4, examples.Length);
+        var issue = Assert.Single(issues);
+        Assert.Equal("FOAM604", issue.Id);
+        Assert.Equal(quoted, issue.GetMessage());
+        Assert.Contains("=> RenameProject(id, name);", examples[0], StringComparison.Ordinal);
+        Assert.Contains("RenameProject RenameProject(", examples[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task DiagnosticPage_Should_ReportOnlyTheMissingScope_When_CompilingEachExampleWithTheDeclarations()
     {
         // arrange

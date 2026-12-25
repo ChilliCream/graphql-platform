@@ -7,7 +7,7 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 **A build reports in two rounds, so rebuild until it is clean.** While any step has an error of the first round, `dotnet build` prints nothing of the second, not even its warnings:
 
 - First round: most FOAM ids, such as FOAM201, FOAM211, FOAM212, FOAM221, FOAM222, FOAM308 and FOAM310.
-- Second round: FOAM205, FOAM207, FOAM208, FOAM209, FOAM220, FOAM227, FOAM301, FOAM307 and FOAM504, FOAM107 for a type that the generated `Error` hides, FOAM206 for a member that hides a step, FOAM210 for a step in another namespace that takes the arguments, and the C# errors, such as CS0029 and CS8121.
+- Second round: FOAM205, FOAM207, FOAM208, FOAM209, FOAM220, FOAM227, FOAM301, FOAM307, FOAM504 and FOAM604, FOAM107 for a type that the generated `Error` hides, FOAM206 for a member that hides a step, FOAM210 for a step in another namespace that takes the arguments, and the C# errors, such as CS0029 and CS8121.
 
 ## Find the page of an id
 
@@ -34,7 +34,8 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 | The same type as the value and as an error of a step | [FOAM311](../diagnostics/foam311.md) | A record of its own for the error |
 | A leaf that returns a `Result<T>` from a variable, a helper or another call | [FOAM301](../diagnostics/foam301.md) | `Ok(...)` or `Error(new X(...))` on each `return` |
 | A missing check, a failed handler or a resource without a scope | FOAM3xx, FOAM4xx, FOAM5xx | See [recovery](recovery.md), [conditions](conditions.md), [resources](resources.md) and [wrappers](wrappers.md) |
-| A Mocha message that does not fit its step | FOAM6xx | See [Mocha](mocha.md) |
+| A Mocha message that does not fit its step | FOAM601 to FOAM603 | See [Mocha](mocha.md) |
+| A method outside of a step with the name of the step it returns, such as `RenameProject RenameProject(int id, string name) => RenameProject(id, name)`. It calls itself. | [FOAM604](../diagnostics/foam604.md) | Another method name, such as `Rename`, or `Projects.Steps.RenameProject(id, name)` |
 
 The shapes below are what a composition most often gets wrong. Each one hides a step from the plan.
 

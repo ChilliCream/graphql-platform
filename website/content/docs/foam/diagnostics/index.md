@@ -130,6 +130,7 @@ A step cannot be used as a Mocha message.
 | [FOAM601](./foam601.md) | Incompatible message response | Error    |
 | [FOAM602](./foam602.md) | Multiple message interfaces   | Error    |
 | [FOAM603](./foam603.md) | Message entry precondition    | Error    |
+| [FOAM604](./foam604.md) | Method that calls itself      | Error    |
 
 # Runtime errors
 

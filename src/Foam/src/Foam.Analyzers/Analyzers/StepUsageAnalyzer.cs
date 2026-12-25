@@ -10,7 +10,8 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Checks execution declarations, unexecuted work, direct execution, discarded values and hidden names in steps.
+/// Checks execution declarations, unexecuted work, direct execution, discarded values and hidden names in steps,
+/// and methods outside steps that call themselves instead of a factory.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
@@ -27,7 +28,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         Errors.ErrorSwitchWithoutCatchAll,
         Errors.StepsThatNeverRun,
         Errors.InvalidMaxDegreeOfParallelism,
-        Errors.ReservedStepMember
+        Errors.ReservedStepMember,
+        Errors.SelfCallingMethod
     ];
 
     /// <inheritdoc />
@@ -51,6 +53,9 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     context => HiddenErrorType.Analyze(context, symbols, marker),
                     SyntaxKind.RecordDeclaration,
                     SyntaxKind.RecordStructDeclaration);
+                start.RegisterSyntaxNodeAction(
+                    context => SelfCallingMethod.Analyze(context, symbols),
+                    SyntaxKind.MethodDeclaration);
             }
         });
     }

@@ -244,6 +244,15 @@ internal static class Errors
         "A Mocha caller cannot establish Foam entry facts on the message.");
 
     /// <summary>
+    /// A method outside a step calls itself instead of the factory of the step it returns.
+    /// </summary>
+    public static readonly DiagnosticDescriptor SelfCallingMethod = Error(
+        "FOAM604",
+        "Method that calls itself",
+        "{0}",
+        "A method outside a step calls itself instead of the factory of the step it returns.");
+
+    /// <summary>
     /// A leaf returns a result whose success or failure cannot be determined.
     /// </summary>
     public static readonly DiagnosticDescriptor UnclearLeafOutcome = Error(

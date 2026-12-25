@@ -65,3 +65,4 @@ FOAM512 | Foam | Warning | Scoped resource used at the same time
 FOAM601 | Foam | Error | Incompatible message response
 FOAM602 | Foam | Error | Multiple message interfaces
 FOAM603 | Foam | Error | Message entry precondition
+FOAM604 | Foam | Error | Method that calls itself
