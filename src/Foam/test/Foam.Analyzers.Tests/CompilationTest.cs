@@ -141,8 +141,9 @@ internal sealed class CompilationTest
                 .Select(static plan => $"Foam.RejectedPlan.{plan.Step.DisplayName.Replace("@", "")}.{plan.Step.Arity}.g.cs")
                 .ToHashSet(StringComparer.Ordinal)
             : [];
+        // Location is null, against its annotation, for some errors that Roslyn finds in broken code.
         var errors = allowAuthoredErrors ? diagnostics.AddRange(output.GetDiagnostics(cancellationToken)
-            .Where(diagnostic => diagnostic.Location.SourceTree is { } tree && Compilation.ContainsSyntaxTree(tree))) : diagnostics;
+            .Where(diagnostic => diagnostic.Location?.SourceTree is { } tree && Compilation.ContainsSyntaxTree(tree))) : diagnostics;
         foreach (var rejected in run.GeneratedSources.Where(static source =>
             source.HintName.StartsWith("Foam.RejectedPlan.", StringComparison.Ordinal)))
         {
