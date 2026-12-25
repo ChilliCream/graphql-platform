@@ -286,7 +286,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 {
                     var path = workItem.SelectionSet.Path;
                     if ((!workItem.AllowSourceSchemaReentry && fromSchema == lookup.SchemaName)
-                        || !step.Target.IsParentOfOrSame(path))
+                        || !step.Target.IsParentOfOrSame(path)
+                        || !RequirementTypeConditions.CanProvideValues(schema, step, path, path.Length))
                     {
                         continue;
                     }
@@ -1094,7 +1095,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         foreach (var (step, _, _) in candidates)
         {
             if (!OperationPlanner.IsEligibleLookupKeyProvider(
-                    step, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
+                    schema, step, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
             {
                 continue;
             }

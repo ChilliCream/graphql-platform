@@ -199,7 +199,7 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(sourceSchemaName);
 
-        foreach (var info in _sourceSchemaLookup.Values)
+        foreach (var (_, info) in _sourceSchemaLookup)
         {
             if (string.Equals(info.Name, sourceSchemaName, StringComparison.Ordinal))
             {
