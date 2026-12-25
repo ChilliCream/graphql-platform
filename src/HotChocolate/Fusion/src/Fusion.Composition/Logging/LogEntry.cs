@@ -54,6 +54,18 @@ public sealed record LogEntry
     public Func<ImmutableDictionary<string, object?>, string>? ExtensionsFormatter { get; set; }
 
     /// <summary>
+    /// Gets the URL of the docs page of the code of this log entry, or <c>null</c> when the code
+    /// has no docs page.
+    /// </summary>
+    public string? DocumentationUrl => LogEntryDocumentation.GetDocumentationUrl(Code);
+
+    /// <summary>
+    /// Gets the URL of the docs for the concept behind the code of this log entry, or <c>null</c>
+    /// when the code has no concept page.
+    /// </summary>
+    public string? ConceptUrl => LogEntryDocumentation.GetConceptUrl(Code);
+
+    /// <summary>
     /// Returns a JSON string representation of the log entry.
     /// </summary>
     public override unsafe string ToString()
