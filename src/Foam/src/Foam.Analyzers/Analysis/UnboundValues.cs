@@ -28,6 +28,23 @@ internal static class UnboundValues
         CancellationToken cancellationToken)
         => DecideType(model, FindSources(model, variable, cancellationToken), cancellationToken);
 
+    /// <summary>
+    /// Reports whether the members that a call or an index can use depend on a variable without a type.
+    /// </summary>
+    public static bool DecideReceiver(SemanticModel model, SyntaxNode call, CancellationToken cancellationToken)
+        => DecideType(model, FindReceivers(call), cancellationToken);
+
+    /// <summary>
+    /// Gets the type of the expression, or <c>null</c> when C# can only guess it.
+    /// </summary>
+    public static ITypeSymbol? ReadKnownType(
+        SemanticModel model,
+        ExpressionSyntax expression,
+        CancellationToken cancellationToken)
+        => DecideType(model, expression, cancellationToken)
+            ? null
+            : model.GetTypeInfo(expression, cancellationToken).Type;
+
     private static bool DecideType(
         SemanticModel model,
         IEnumerable<SyntaxNode> sources,
@@ -74,7 +91,7 @@ internal static class UnboundValues
             => node switch
             {
                 CastExpressionSyntax
-                or ObjectCreationExpressionSyntax
+                or BaseObjectCreationExpressionSyntax
                 or ArrayCreationExpressionSyntax
                 or InterpolatedStringExpressionSyntax
                 or IsPatternExpressionSyntax
@@ -91,8 +108,7 @@ internal static class UnboundValues
             };
     }
 
-    // The code that gives a variable its type. A variable that states its type has none. The variables of a scalar query,
-    // of a deconstruction and of a switch statement only occur in an expression that contains this code as well.
+    // The code that gives a variable its type. A variable that states its type has none.
     private static IEnumerable<SyntaxNode> FindSources(
         SemanticModel model,
         SyntaxNode? declaration,
@@ -103,6 +119,9 @@ internal static class UnboundValues
             ForEachStatementSyntax loop => [loop.Expression],
             FromClauseSyntax from => [from.Expression],
             LetClauseSyntax let => [let.Expression],
+            JoinClauseSyntax join => [join.InExpression],
+            JoinIntoClauseSyntax { Parent: JoinClauseSyntax join } => [join.InExpression],
+            QueryContinuationSyntax { Parent: QueryBodySyntax body } => [body.SelectOrGroup],
             SingleVariableDesignationSyntax variable => FindSources(model, variable, cancellationToken),
             ParameterSyntax { Type: null } parameter => FindSources(model, parameter, cancellationToken),
             _ => []
@@ -135,6 +154,12 @@ internal static class UnboundValues
                     return [match.Expression];
                 case SwitchExpressionSyntax match:
                     return [match.GoverningExpression];
+                case SwitchStatementSyntax match:
+                    return [match.Expression];
+                case AssignmentExpressionSyntax deconstruction:
+                    return [deconstruction.Right];
+                case ForEachVariableStatementSyntax loop:
+                    return [loop.Expression];
             }
         }
         return [];
@@ -180,18 +205,33 @@ internal static class UnboundValues
             list
                 .Arguments.Where(argument => argument != target && DecidesType(overloads, argument, read))
                 .ToList<SyntaxNode>();
-        if (callee != call)
-        {
-            sources.Add(callee);
-            // The receiver of a call after '?.' is not a part of the call.
-            sources.AddRange(
-                call.Ancestors()
-                    .TakeWhile(static node => node is not ArgumentSyntax)
-                    .OfType<ConditionalAccessExpressionSyntax>()
-                    .Where(access => access.WhenNotNull.Span.Contains(call.Span))
-                    .Select(static access => access.Expression));
-        }
+        sources.AddRange(FindReceivers(call));
         return sources;
+    }
+
+    // The code that decides which members the call or the index can use.
+    private static IEnumerable<SyntaxNode> FindReceivers(SyntaxNode call)
+    {
+        if (call
+            is not (InvocationExpressionSyntax or ElementAccessExpressionSyntax or ElementBindingExpressionSyntax))
+        {
+            return [];
+        }
+
+        var callee = call switch
+        {
+            InvocationExpressionSyntax invocation => invocation.Expression,
+            ElementAccessExpressionSyntax element => element.Expression,
+            _ => null
+        };
+        // The receiver before '?.' or '?[' is not a part of the call.
+        var receivers =
+            call.Ancestors()
+                .TakeWhile(static node => node is not ArgumentSyntax)
+                .OfType<ConditionalAccessExpressionSyntax>()
+                .Where(access => access.WhenNotNull.Span.Contains(call.Span))
+                .Select(static access => access.Expression);
+        return callee is null ? receivers : receivers.Prepend(callee);
     }
 
     // Reports whether an argument decides the type that 'read' gets from the called method. It does so when it selects

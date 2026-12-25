@@ -1315,7 +1315,7 @@ internal partial class ComputedPlanTypes(
                     || (use.IsAssignment || reference.IsRequired)
                         && slot.Type is { } typeName
                         && ReadSlotType(slot, typeName, name) is { } type
-                        && _writes.IsWrite(use, type, access => BindUse(access, name, typeName, scope)))
+                        && _writes.IsWrite(use, type, LinkUse))
                 {
                     return (Relative(use.Node.Span), slotName);
                 }
@@ -1324,51 +1324,73 @@ internal partial class ComputedPlanTypes(
         return null;
     }
 
-    // Generated factories do not exist yet, which can leave the variable without a type where it is written.
-    private ISymbol? BindUse(
-        ExpressionSyntax access,
-        IdentifierNameSyntax receiver,
-        string typeName,
-        IReadOnlyList<Slot> scope)
+    // C# gives a step value no type before the factories exist, and binds a call on it to any extension method of that
+    // name. Binds the code around a use again, in a lambda whose parameters have the types of the plan.
+    private (SemanticModel Model, SyntaxNode Node)? LinkUse(SyntaxNode use)
     {
-        var replacements = new Dictionary<ExpressionSyntax, ExpressionSyntax> { [receiver] = MakeTyped(typeName) };
-        var selected = Bind();
-        BaseArgumentListSyntax? arguments = access switch
+        foreach (var code in FindContext(use).AncestorsAndSelf())
         {
-            InvocationExpressionSyntax call => call.ArgumentList,
-            ElementAccessExpressionSyntax element => element.ArgumentList,
-            _ => null
-        };
-        if (selected is not null || arguments is null)
-        {
-            return selected;
-        }
-
-        // The factory can also leave a lambda parameter untyped. Retry with linked argument types so generic
-        // calls such as HashCode.Add(x) bind.
-        foreach (var argument in arguments.Arguments)
-        {
-            if (argument.RefKindKeyword.RawKind == 0
-                && SymbolExtensions.Unwrap(argument.Expression) is IdentifierNameSyntax identifier
-                && model.GetTypeInfo(identifier, cancellationToken).Type is not { TypeKind: not TypeKind.Error }
-                && FindVariableType(identifier, scope) is { } argumentType)
+            // The code around a lambda gives its parameters their types.
+            if (code is not (ExpressionSyntax or BlockSyntax) or LambdaExpressionSyntax)
             {
-                replacements[identifier] = MakeTyped(argumentType);
+                continue;
+            }
+
+            // Wider code declares the variables that the plan does not know, and has the receiver of '?.'.
+            if (IsBehindConditionalAccess(code) || ReadSlots(code) is not { } slots)
+            {
+                continue;
+            }
+
+            var parameters = slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}");
+            var mark = new SyntaxAnnotation();
+            var statement = SyntaxFactory.ExpressionStatement(
+                SyntaxFactory.ParenthesizedLambdaExpression(
+                    SyntaxFactory.ParseParameterList($"({string.Join(", ", parameters)})"),
+                    (CSharpSyntaxNode)code.ReplaceNode(use, use.WithAdditionalAnnotations(mark))));
+            if (!model.TryGetSpeculativeSemanticModel(code.SpanStart, statement, out var linked))
+            {
+                return null;
+            }
+
+            // Wider code can also give the parameters of a lambda their types.
+            var node = statement.GetAnnotatedNodes(mark).Single();
+            if (!HasGuess(linked, FindContext(node)))
+            {
+                return (linked, node);
             }
         }
-        return replacements.Count > 1 ? Bind() : null;
+        return null;
 
-        ISymbol? Bind()
-        {
-            var binding = model.GetSpeculativeSymbolInfo(
-                receiver.SpanStart,
-                access.ReplaceNodes(replacements.Keys, (node, _) => replacements[node]),
-                SpeculativeBindingOption.BindAsExpression);
-            return binding.Symbol ?? (binding.CandidateSymbols.Length == 1 ? binding.CandidateSymbols[0] : null);
-        }
+        // C# cannot bind '.Member' or '[index]' without the '?' before it.
+        static bool IsBehindConditionalAccess(SyntaxNode code)
+            => code.DescendantNodesAndSelf()
+                .Where(static node => node is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax)
+                .Select(static binding =>
+                    binding.Ancestors()
+                        .OfType<ConditionalAccessExpressionSyntax>()
+                        .First(access => access.WhenNotNull.Span.Contains(binding.Span))
+                )
+                .Any(access => !code.Span.Contains(access.Span));
 
-        static ExpressionSyntax MakeTyped(string type)
-            => SyntaxFactory.DefaultExpression(SyntaxFactory.ParseTypeName(type));
+        // A call or an operator decides whether C# converts its operand, and a pattern has the type of the properties
+        // that it names.
+        static SyntaxNode FindContext(SyntaxNode use)
+            => use switch
+            {
+                ExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: { } call } } => call,
+                ExpressionSyntax { Parent: BinaryExpressionSyntax or AssignmentExpressionSyntax } => use.Parent,
+                IdentifierNameSyntax => use.FirstAncestorOrSelf<PatternSyntax>() ?? use,
+                _ => use
+            };
+
+        // The wider code can declare a value of the plan that has no planned type.
+        bool HasGuess(SemanticModel linked, SyntaxNode code)
+            => code.DescendantNodesAndSelf()
+                .OfType<IdentifierNameSyntax>()
+                .Any(name =>
+                    VariableReferences.IsVariableName(name) && UnboundValues.DecideType(linked, name, cancellationToken)
+                );
     }
 
     private ITypeSymbol? ReadSlotType(Slot slot, string typeName, IdentifierNameSyntax use)

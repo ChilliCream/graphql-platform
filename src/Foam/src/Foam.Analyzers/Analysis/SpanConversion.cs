@@ -15,7 +15,15 @@ internal static class SpanConversion
     /// Whether the expression converts to a <c>Span&lt;T&gt;</c>. Before the variable has a type or the call around it
     /// resolves, one possible target is enough.
     /// </summary>
-    public static bool IsPossible(ExpressionSyntax place, SemanticModel model, CancellationToken cancellationToken)
+    /// <param name="place">The expression that names the variable.</param>
+    /// <param name="model">The model of the authored code.</param>
+    /// <param name="includeGuesses">Whether to count the targets that are possible when C# guesses a type wrong.</param>
+    /// <param name="cancellationToken">Stops the search.</param>
+    public static bool IsPossible(
+        ExpressionSyntax place,
+        SemanticModel model,
+        bool includeGuesses,
+        CancellationToken cancellationToken)
     {
         if (IsSpan(model.GetTypeInfo(place, cancellationToken).ConvertedType)
             || place.Parent is CastExpressionSyntax cast && IsSpan(Read(cast)))
@@ -26,10 +34,8 @@ internal static class SpanConversion
         return place.Parent switch
         {
             ArgumentSyntax argument => IsUnresolved(argument) && ReadTargets(argument).Any(IsUnknownOrSpan),
-            InterpolationSyntax { Parent: InterpolatedStringExpressionSyntax text } => (
-                text.Parent is ArgumentSyntax argument && IsUnresolved(argument)
-                    ? ReadTargets(argument)
-                    : [model.GetTypeInfo(text, cancellationToken).ConvertedType]).Any(HasSpanAppend),
+            InterpolationSyntax { Parent: InterpolatedStringExpressionSyntax part } =>
+                ReadTextTargets(FindText(part)).Any(HasSpanAppend),
             // The rest converts as soon as the variable has a type.
             _ when !IsUnbound(Read(place)) => IsOperand() && HasUnboundOperand(),
             EqualsValueClauseSyntax { Parent.Parent: VariableDeclarationSyntax local } => IsSpan(Read(local.Type)),
@@ -43,7 +49,28 @@ internal static class SpanConversion
             _ => false
         };
 
-        ITypeSymbol? Read(ExpressionSyntax expression) => model.GetTypeInfo(expression, cancellationToken).Type;
+        ITypeSymbol? Read(ExpressionSyntax expression)
+            => includeGuesses
+                ? UnboundValues.ReadKnownType(model, expression, cancellationToken)
+                : model.GetTypeInfo(expression, cancellationToken).Type;
+
+        // The handlers that C# can build from the text.
+        IEnumerable<ITypeSymbol?> ReadTextTargets(ExpressionSyntax text)
+            => text.Parent is ArgumentSyntax argument && IsUnresolved(argument)
+                ? ReadTargets(argument)
+                : [model.GetTypeInfo(text, cancellationToken).ConvertedType];
+
+        // A handler takes all parts of a concatenation.
+        static ExpressionSyntax FindText(ExpressionSyntax part)
+        {
+            while (part.Parent
+                is ParenthesizedExpressionSyntax
+                    or BinaryExpressionSyntax { RawKind: (int)SyntaxKind.AddExpression })
+            {
+                part = (ExpressionSyntax)part.Parent;
+            }
+            return part;
+        }
 
         // An assignment and ?? take the value itself, without an operator method.
         bool IsOperand()
@@ -66,16 +93,32 @@ internal static class SpanConversion
 
         bool IsUnresolved(ArgumentSyntax argument)
             => argument.Parent is BaseArgumentListSyntax { Parent: { } call }
-            && (IsUnbound(Read(argument.Expression)) || model.GetSymbolInfo(call, cancellationToken).Symbol is null);
+            && (HasUnboundArgument(argument)
+                || HasGuessedReceiver(call)
+                || model.GetSymbolInfo(call, cancellationToken).Symbol is null);
+
+        bool HasGuessedReceiver(SyntaxNode call)
+            => includeGuesses && UnboundValues.DecideReceiver(model, call, cancellationToken);
+
+        // Any argument can decide which overload C# calls.
+        bool HasUnboundArgument(ArgumentSyntax argument)
+            => IsUnbound(Read(argument.Expression))
+            || includeGuesses
+                && ((BaseArgumentListSyntax)argument.Parent!).Arguments.Any(other => IsUnbound(Read(other.Expression)));
 
         // The types that the argument can convert to, or null for a method that is not known at all.
         IEnumerable<ITypeSymbol?> ReadTargets(ArgumentSyntax argument)
         {
             var arguments = (BaseArgumentListSyntax)argument.Parent!;
             var call = arguments.Parent!;
+            if (HasGuessedReceiver(call))
+            {
+                return [null];
+            }
+
             var info = model.GetSymbolInfo(call, cancellationToken);
             var candidates =
-                info.Symbol is { } called ? [called]
+                info.Symbol is { } called && !(includeGuesses && HasUnboundArgument(argument)) ? [called]
                 : !info.CandidateSymbols.IsEmpty ? info.CandidateSymbols
                 : call switch
                 {

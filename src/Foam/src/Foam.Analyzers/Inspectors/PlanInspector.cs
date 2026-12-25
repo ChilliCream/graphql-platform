@@ -1514,7 +1514,8 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
 
         void Add(ExpressionSyntax variable)
         {
-            if (VariableUse.Read(variable, Model, CancellationToken) is not { } uses)
+            // The search with the types of the plan reports a write that a guessed type hides here.
+            if (VariableUse.Read(variable, Model, includeGuesses: false, CancellationToken) is not { } uses)
             {
                 return;
             }

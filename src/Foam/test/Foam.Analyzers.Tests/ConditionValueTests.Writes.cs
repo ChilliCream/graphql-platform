@@ -186,6 +186,56 @@ public partial class ConditionValueTests
     }
 
     [Fact]
+    public async Task Link_Should_KeepStructFacts_When_AGuessedIndexOnlyReadsTheStruct()
+    {
+        // arrange
+        var source = Imports + """
+            public sealed class Names { public int First() => 0; }
+            public readonly record struct Other(int Count);
+            public static class OtherExtensions { public static int First(this Other other) => 1; }
+            public struct Counter
+            {
+                public int Count;
+                public readonly int Length => Count;
+                public readonly int this[int index] => Count + index;
+                public int Slice(int start, int length) => Count = start + length;
+            }
+
+            [Step] public sealed partial record GetNames(int Id) { private Names Execute() => new(); }
+            [Step] public sealed partial record GetCounter(int Id)
+            {
+                private Counter Execute() => new() { Count = Id };
+            }
+
+            [Step] public sealed partial record CheckCount([Post<Positive>] Counter Value)
+            {
+                private Result<Unit> Execute() => Value.Count > 0 ? Ok() : Error(new NonPositive());
+            }
+
+            [Step] public sealed partial record ReadCount([Pre<Positive>] Counter Value)
+            {
+                private Result<int> Execute() => Ok(Value.Count);
+            }
+
+            [Step] public sealed partial record Pipeline(int Id)
+            {
+                private IStep<int> Execute() => Steps.GetNames(Id).Then(names => Steps.GetCounter(Id).Then(current =>
+                    Steps.CheckCount(current).Then(_ => Steps.GetNames(current[names.First()]))
+                        .Then(_ => Steps.ReadCount(current))));
+            }
+            """;
+        var (test, _) = CreateTest(source, useMetadata: false);
+
+        // act
+        var run = test.Run();
+        var diagnostics = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
     public async Task Link_Should_AcceptAPrecondition_When_TheReplacementHasAFreshName()
     {
         // arrange

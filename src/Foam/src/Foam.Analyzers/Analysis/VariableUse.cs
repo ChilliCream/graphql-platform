@@ -27,9 +27,16 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
     /// Reads the uses of a variable, or of a member of the step, that the expression names. C# runs a member on
     /// a copy after a cast, a deconstruction or a pattern on a field, so these are not uses of the variable.
     /// </summary>
+    /// <param name="variable">The name of the variable.</param>
+    /// <param name="model">The model of the authored code.</param>
+    /// <param name="includeGuesses">
+    /// Whether to add the uses that are possible when C# guesses the type of an index or an argument wrong.
+    /// </param>
+    /// <param name="cancellationToken">Stops the search.</param>
     public static List<VariableUse>? Read(
         ExpressionSyntax variable,
         SemanticModel model,
+        bool includeGuesses,
         CancellationToken cancellationToken)
     {
         if (SyntaxFacts.IsInTypeOnlyContext(variable))
@@ -66,7 +73,7 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
                     if (element.ArgumentList.Arguments is { Count: 1 } arguments)
                     {
                         // The argument has no type yet when it comes from a generated factory.
-                        var index = model.GetTypeInfo(arguments[0].Expression, cancellationToken).Type;
+                        var index = ReadType(arguments[0].Expression);
                         var isRange = index.IsSystemType("Range");
                         var isUnknown = index is null or { TypeKind: TypeKind.Error };
                         if (isRange || isUnknown)
@@ -76,6 +83,10 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
                         if (isRange)
                         {
                             Add(element, Append(Span));
+                        }
+                        else if (isUnknown)
+                        {
+                            Add(element.ArgumentList, Append(Span));
                         }
                         if ((isRange || isUnknown || index.IsSystemType("Index"))
                             && NeedsLength(arguments[0].Expression))
@@ -110,7 +121,7 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
                     return uses;
             }
 
-            if (SpanConversion.IsPossible(place, model, cancellationToken))
+            if (SpanConversion.IsPossible(place, model, includeGuesses, cancellationToken))
             {
                 Add(place, Append(Span));
             }
@@ -140,8 +151,12 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
             || !IsNumber(end)
             || start is not null && !IsNumber(start);
 
-        bool IsNumber(ExpressionSyntax position)
-            => model.GetTypeInfo(position, cancellationToken).Type is { SpecialType: not SpecialType.None };
+        bool IsNumber(ExpressionSyntax position) => ReadType(position) is { SpecialType: not SpecialType.None };
+
+        ITypeSymbol? ReadType(ExpressionSyntax expression)
+            => includeGuesses
+                ? UnboundValues.ReadKnownType(model, expression, cancellationToken)
+                : model.GetTypeInfo(expression, cancellationToken).Type;
 
         void Add(SyntaxNode node, string member) => (uses ??= []).Add(new(node, member, IsAssignment: false));
 
@@ -338,16 +353,12 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
                 _ => false
             };
 
+        // A guessed type of the variable does not tell the types of its parts.
         bool IsNeverNull(SyntaxNode part)
-            => model.GetOperation(part, cancellationToken)
-                is IPatternOperation
-            {
-                InputType:
-                {
-                    IsValueType: true,
-                    OriginalDefinition.SpecialType: not SpecialType.System_Nullable_T
-                }
-            };
+            => !(includeGuesses && UnboundValues.DecideType(model, variable, cancellationToken))
+            && model.GetOperation(part, cancellationToken) is IPatternOperation { InputType: var type }
+            && type.IsValueType
+            && type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T;
 
         // The member of the variable has the given position in a dotted name such as Inner.Count.
         void AddProperty(SubpatternSyntax property, int position)

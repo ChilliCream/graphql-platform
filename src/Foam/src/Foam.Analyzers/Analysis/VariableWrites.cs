@@ -29,10 +29,13 @@ internal sealed class VariableWrites(
     /// </summary>
     /// <param name="use">The use of the variable.</param>
     /// <param name="type">The type of the variable.</param>
-    /// <param name="bind">
-    /// Binds the use with the types of the plan where the authored code does not bind.
+    /// <param name="link">
+    /// Binds the code of the use with the types of the plan. The authored code decides without it.
     /// </param>
-    public bool IsWrite(VariableUse use, ITypeSymbol type, Func<ExpressionSyntax, ISymbol?>? bind = null)
+    public bool IsWrite(
+        VariableUse use,
+        ITypeSymbol type,
+        Func<SyntaxNode, (SemanticModel Model, SyntaxNode Node)?>? link = null)
     {
         if (use.Path.Length == 0)
         {
@@ -44,37 +47,65 @@ internal sealed class VariableWrites(
         }
 
         var receivers = WritingMembers.FindReceivers(type, use.Path);
-        return use.IsAssignment ? receivers.Count > 0 : receivers.Any(receiver => CanWrite(use, receiver, bind));
+        return use.IsAssignment ? receivers.Count > 0 : receivers.Any(receiver => CanWrite(use, receiver, link));
     }
 
-    private bool CanWrite(VariableUse use, ITypeSymbol receiver, Func<ExpressionSyntax, ISymbol?>? bind)
+    private bool CanWrite(
+        VariableUse use,
+        ITypeSymbol receiver,
+        Func<SyntaxNode, (SemanticModel Model, SyntaxNode Node)?>? link)
     {
         var canWrite = WritingMembers.Declares(receiver, use.Member);
-        if (!canWrite && (!NamesRefExtension(use) || HidesExtension(receiver, use)))
+        if (!canWrite && !NamesRefExtension(use))
+        {
+            return false;
+        }
+
+        var (bound, node) = (model, use.Node);
+        if (link is not null)
+        {
+            if (link(node) is not { } linked)
+            {
+                return true;
+            }
+            (bound, node) = linked;
+        }
+        if (!canWrite && HidesExtension(receiver, use.Member, node, bound))
         {
             return false;
         }
 
         // Another overload or an extension can have the name of the member that writes.
-        return use.Node switch
+        return node switch
         {
+            // A slice of an inline array is a span.
+            BracketedArgumentListSyntax { Parent: ExpressionSyntax slice } when use.Member == VariableUse.Span =>
+                ValueExpressionInspector.IsUnbound(bound.GetTypeInfo(slice, cancellationToken).Type) || IsSpan(slice),
+            ExpressionSyntax { Parent: { } parent } operand
+                when use.Member == VariableUse.Span
+                    && (parent is ArgumentSyntax { Parent.Parent: { } call } ? call : parent)
+                        is (InvocationExpressionSyntax
+                            or BaseObjectCreationExpressionSyntax
+                            or ElementAccessExpressionSyntax
+                            or BinaryExpressionSyntax
+                            or AssignmentExpressionSyntax) and var called
+                    && bound.GetSymbolInfo(called, cancellationToken).Symbol is not null => IsSpan(operand),
             InvocationExpressionSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax => Find(
-                (ExpressionSyntax)use.Node,
-                bind) switch
+                (ExpressionSyntax)node) switch
             {
                 null => true,
                 IMethodSymbol called => WritingMembers.CanWriteReceiver(called),
                 IPropertySymbol { GetMethod: { } getter } => WritingMembers.CanWriteReceiver(getter),
                 _ => canWrite
             },
-            QueryClauseSyntax clause => model.GetQueryClauseInfo(clause, cancellationToken).CastInfo.Symbol
+            QueryClauseSyntax clause => bound.GetQueryClauseInfo(clause, cancellationToken).CastInfo.Symbol
                 is IMethodSymbol called
                 ? WritingMembers.CanWriteReceiver(called)
                 : CanRun("Cast", parameters: 0, arity: 1),
             EqualsValueClauseSyntax => CanRun("GetPinnableReference", parameters: 0),
             // A pattern reads the value of a nullable through a copy.
             _ when receiver.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T => false,
-            BracketedArgumentListSyntax { Parent: { } access } => model.GetOperation(access, cancellationToken) switch
+            BracketedArgumentListSyntax { Parent: { } access } => bound.GetOperation(access, cancellationToken) switch
             {
                 IImplicitIndexerReferenceOperation { LengthSymbol: IPropertySymbol { GetMethod: { } length } } =>
                     WritingMembers.CanWriteReceiver(length),
@@ -94,7 +125,7 @@ internal sealed class VariableWrites(
         bool CanDeconstruct(SyntaxNode pattern, int count)
             => !receiver.IsTupleType
             && (
-                model.GetOperation(pattern, cancellationToken)
+                bound.GetOperation(pattern, cancellationToken)
                     is IRecursivePatternOperation { DeconstructSymbol: { } called }
                     ? called is IMethodSymbol method && WritingMembers.CanWriteReceiver(method)
                     : CanRun("Deconstruct", count));
@@ -111,7 +142,7 @@ internal sealed class VariableWrites(
                     && method.Parameters.Length >= parameters
                     && method.Parameters.Skip(parameters).All(static item => item.IsOptional || item.IsParams)
                     && method.Arity == arity
-                    && model.IsAccessible(use.Node.SpanStart, method)
+                    && bound.IsAccessible(node.SpanStart, method)
                 )
                 .ToList();
             return methods.Any(WritingMembers.CanWriteReceiver)
@@ -131,8 +162,15 @@ internal sealed class VariableWrites(
                 }
             );
 
-        ISymbol? Find(ExpressionSyntax access, Func<ExpressionSyntax, ISymbol?>? bind = null)
-            => model.GetSymbolInfo(access, cancellationToken).Symbol ?? bind?.Invoke(access);
+        ISymbol? Find(ExpressionSyntax access) => bound.GetSymbolInfo(access, cancellationToken).Symbol;
+
+        // A conversion operator that takes a span gets the span of the variable.
+        bool IsSpan(ExpressionSyntax expression)
+            => bound.GetTypeInfo(expression, cancellationToken) is var types
+            && (types.Type.IsSystemType("Span", arity: 1)
+                || types.ConvertedType.IsSystemType("Span", arity: 1)
+                || bound.GetConversion(expression, cancellationToken).MethodSymbol is { Parameters.Length: 1 } converter
+                    && converter.Parameters[0].Type.IsSystemType("Span", arity: 1));
     }
 
     /// <summary>
@@ -146,26 +184,26 @@ internal sealed class VariableWrites(
 
     // An ordinary field or property wins over an extension, and so does the element of an inline array. An ordinary
     // method or indexer wins only when it accepts the arguments.
-    private bool HidesExtension(ITypeSymbol type, VariableUse use)
-        => use.Member == VariableUse.Indexer
+    private bool HidesExtension(ITypeSymbol type, string member, SyntaxNode node, SemanticModel bound)
+        => member == VariableUse.Indexer
             ? WritingMembers.InlineArrayElement(type) is not null
-                && use.Node is ElementAccessExpressionSyntax { ArgumentList.Arguments: { Count: 1 } arguments }
-                && model.GetTypeInfo(arguments[0].Expression, cancellationToken).Type
+                && node is ElementAccessExpressionSyntax { ArgumentList.Arguments: { Count: 1 } arguments }
+                && bound.GetTypeInfo(arguments[0].Expression, cancellationToken).Type
                     is { TypeKind: not TypeKind.Error } index
                 && (
-                    model
+                    bound
                         .ClassifyConversion(
                             arguments[0].Expression,
                             model.Compilation.GetSpecialType(SpecialType.System_Int32))
                         .IsImplicit
                     || index.IsSystemType("Index")
                     || index.IsSystemType("Range"))
-        : use.Node is BracketedArgumentListSyntax ? DeclaresLength(type, use.Node)
-        : DeclaresValue(type, use.Member, use.Node);
+        : node is BracketedArgumentListSyntax ? DeclaresLength(type, node, bound)
+        : DeclaresValue(type, member, node, bound);
 
     // C# takes the length from an int property that the code can read, and passes over any other member of the name,
     // also over a property that returns a ref.
-    private bool DeclaresLength(ITypeSymbol type, SyntaxNode use)
+    private static bool DeclaresLength(ITypeSymbol type, SyntaxNode use, SemanticModel bound)
         => type.GetMembers()
             .Any(symbol =>
                 symbol
@@ -177,20 +215,21 @@ internal sealed class VariableWrites(
                     Type.SpecialType: SpecialType.System_Int32,
                     GetMethod: { } getter
                 }
-                && model.IsAccessible(use.SpanStart, getter)
+                && bound.IsAccessible(use.SpanStart, getter)
             );
 
     // C# passes over a member that the code cannot access.
-    private bool DeclaresValue(ITypeSymbol type, string name, SyntaxNode use)
+    private static bool DeclaresValue(ITypeSymbol type, string name, SyntaxNode use, SemanticModel bound)
         => type.GetMembers(name)
-            .Any(symbol => symbol is IFieldSymbol or IPropertySymbol && model.IsAccessible(use.SpanStart, symbol));
+            .Any(symbol => symbol is IFieldSymbol or IPropertySymbol && bound.IsAccessible(use.SpanStart, symbol));
 
     private List<(IdentifierNameSyntax Name, List<VariableUse> Uses)> ReadVariables()
     {
         var variables = new List<(IdentifierNameSyntax Name, List<VariableUse> Uses)>();
         foreach (var name in method.DescendantNodes().OfType<IdentifierNameSyntax>())
         {
-            if (VariableReferences.IsVariableName(name) && VariableUse.Read(name, model, cancellationToken) is { } uses)
+            if (VariableReferences.IsVariableName(name)
+                && VariableUse.Read(name, model, includeGuesses: true, cancellationToken) is { } uses)
             {
                 variables.Add((name, uses));
             }
