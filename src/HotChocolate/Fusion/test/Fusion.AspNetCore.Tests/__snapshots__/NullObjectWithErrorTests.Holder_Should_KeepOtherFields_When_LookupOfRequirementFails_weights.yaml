@@ -1,0 +1,313 @@
+title: Holder_Should_KeepOtherFields_When_LookupOfRequirementFails
+request:
+  document: |
+    {
+      items {
+        sku
+        holder {
+          name
+        }
+        cost
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "sku": "s1",
+            "holder": {
+              "name": "Box s1"
+            },
+            "cost": "s1:1"
+          },
+          {
+            "sku": "s2",
+            "holder": {
+              "name": "Box s2"
+            },
+            "cost": null
+          },
+          {
+            "sku": "s3",
+            "holder": {
+              "name": "Box s3"
+            },
+            "cost": "s3:3"
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "items",
+            1,
+            "cost"
+          ]
+        },
+        {
+          "message": "lookup of s2 failed",
+          "path": [
+            "items",
+            1,
+            "holder"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: catalog
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        orders: [Order!]!
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+      }
+
+      type Order {
+        nr: Int!
+        item: Item
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cb876e18_1 {
+              items {
+                sku
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "sku": "s1"
+                    },
+                    {
+                      "sku": "s2"
+                    },
+                    {
+                      "sku": "s3"
+                    }
+                  ]
+                }
+              }
+  - name: weights
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Box {
+        weight: Int!
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        holder: Box @shareable
+        box: Box! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_cb876e18_4($__fusion_4_sku: String!) {
+              itemBySku(sku: $__fusion_4_sku) {
+                holder {
+                  weight
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_4_sku": "s1"
+              },
+              {
+                "__fusion_4_sku": "s2"
+              },
+              {
+                "__fusion_4_sku": "s3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "holder": {
+                      "weight": 1
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "lookup of s2 failed",
+                    "path": [
+                      "itemBySku"
+                    ]
+                  }
+                ],
+                "data": {
+                  "itemBySku": null
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "holder": {
+                      "weight": 3
+                    }
+                  }
+                }
+              }
+  - name: labels
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Box {
+        name: String!
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        holder: Box @shareable
+        box: Box! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_cb876e18_2($__fusion_1_sku: String!) {
+              itemBySku(sku: $__fusion_1_sku) {
+                holder {
+                  name
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "s1"
+              },
+              {
+                "__fusion_1_sku": "s2"
+              },
+              {
+                "__fusion_1_sku": "s3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "holder": {
+                      "name": "Box s1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "holder": {
+                      "name": "Box s2"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "holder": {
+                      "name": "Box s3"
+                    }
+                  }
+                }
+              }
+  - name: costs
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        cost(weight: Int @require(field: "holder.weight")): String
+        sku: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_cb876e18_3($__fusion_2_sku: String!, $__fusion_3_weight: Int) {
+              itemBySku(sku: $__fusion_2_sku) {
+                cost(weight: $__fusion_3_weight)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_2_sku": "s1",
+                "__fusion_3_weight": 1
+              },
+              {
+                "__fusion_2_sku": "s3",
+                "__fusion_3_weight": 3
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "cost": "s1:1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "cost": "s3:3"
+                  }
+                }
+              }

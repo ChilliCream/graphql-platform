@@ -1,0 +1,337 @@
+title: ListElement_Should_BeNullWithBothErrors_When_LaterReplyHasErrorBelowNullElement
+request:
+  document: |
+    {
+      orders {
+        nr
+        nullableItems {
+          weight
+          label
+          stock
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 1,
+            "nullableItems": [
+              {
+                "weight": 1,
+                "label": "Label s1",
+                "stock": 5
+              },
+              {
+                "weight": 4,
+                "label": "Label s4",
+                "stock": 5
+              }
+            ]
+          },
+          {
+            "nr": 2,
+            "nullableItems": [
+              null,
+              {
+                "weight": 5,
+                "label": "Label s5",
+                "stock": 5
+              }
+            ]
+          },
+          {
+            "nr": 3,
+            "nullableItems": [
+              {
+                "weight": 3,
+                "label": "Label s3",
+                "stock": 5
+              },
+              {
+                "weight": 6,
+                "label": "Label s6",
+                "stock": 5
+              }
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "stock of s2 failed",
+          "path": [
+            "orders",
+            1,
+            "nullableItems",
+            0,
+            "stock"
+          ]
+        },
+        {
+          "message": "weight of s2 failed",
+          "path": [
+            "orders",
+            1,
+            "nullableItems",
+            0,
+            "weight"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: weights
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]! @shareable
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        weight: Int!
+        note: String
+      }
+
+      type Order @shareable {
+        nr: Int!
+        item: Item
+        items: [Item!]
+        nullableItems: [Item]
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_5a137cf5_2 {
+              orders {
+                nullableItems {
+                  weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "weight of s2 failed",
+                    "path": [
+                      "orders",
+                      1,
+                      "nullableItems",
+                      0,
+                      "weight"
+                    ]
+                  }
+                ],
+                "data": {
+                  "orders": [
+                    {
+                      "nullableItems": [
+                        {
+                          "weight": 1
+                        },
+                        {
+                          "weight": 4
+                        }
+                      ]
+                    },
+                    {
+                      "nullableItems": [
+                        null,
+                        {
+                          "weight": 5
+                        }
+                      ]
+                    },
+                    {
+                      "nullableItems": [
+                        {
+                          "weight": 3
+                        },
+                        {
+                          "weight": 6
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+  - name: labels
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]! @shareable
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        label: String
+        stock: Int
+      }
+
+      type Order @shareable {
+        nr: Int!
+        item: Item
+        items: [Item!]
+        nullableItems: [Item]
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_5a137cf5_1 {
+              orders {
+                nr
+                nullableItems {
+                  label
+                  stock
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "stock of s2 failed",
+                    "path": [
+                      "orders",
+                      1,
+                      "nullableItems",
+                      0,
+                      "stock"
+                    ]
+                  }
+                ],
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 1,
+                      "nullableItems": [
+                        {
+                          "label": "Label s1",
+                          "stock": 5
+                        },
+                        {
+                          "label": "Label s4",
+                          "stock": 5
+                        }
+                      ]
+                    },
+                    {
+                      "nr": 2,
+                      "nullableItems": [
+                        {
+                          "label": "Label s2",
+                          "stock": null
+                        },
+                        {
+                          "label": "Label s5",
+                          "stock": 5
+                        }
+                      ]
+                    },
+                    {
+                      "nr": 3,
+                      "nullableItems": [
+                        {
+                          "label": "Label s3",
+                          "stock": 5
+                        },
+                        {
+                          "label": "Label s6",
+                          "stock": 5
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+  - name: costs
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        cost(weight: Int! @require(field: "weight")): String
+        sku: String! @shareable
+      }
+operationPlan:
+  id: 76490cbdb8d1d81202c6f7f799f4a706f4906d5d753333d9555da291e69fb831
+  operation:
+    - document: |
+        {
+          orders {
+            nr
+            nullableItems {
+              weight
+              label
+              stock
+            }
+          }
+        }
+      kind: Query
+      id: 5a137cf53b4e78666de9d2a84c54e31c
+      hash: 5a137cf53b4e78666de9d2a84c54e31c
+      shortHash: 5a137cf5
+  searchSpace: 2
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: labels
+      operation:
+        name: Op_5a137cf5_1
+        kind: Query
+        document: |
+          query Op_5a137cf5_1 {
+            orders {
+              nr
+              nullableItems {
+                label
+                stock
+              }
+            }
+          }
+        hash: 48f3f65a458476b3af002a55b4f5dea621698e017f5e21955daf628456986571
+        shortHash: 48f3f65a
+        xxHash: 9071876109827845321
+      resultSelectionSet: >-
+        { orders { nr nullableItems } }
+    - id: 2
+      type: Operation
+      schema: weights
+      operation:
+        name: Op_5a137cf5_2
+        kind: Query
+        document: |
+          query Op_5a137cf5_2 {
+            orders {
+              nullableItems {
+                weight
+              }
+            }
+          }
+        hash: 687f859045b51b8132e1bf48081eb9d65f9816a4297f6383572c329fc4ab2d4e
+        shortHash: 687f8590
+        xxHash: 8532411089689957775
+      resultSelectionSet: >-
+        { orders { nullableItems } }
