@@ -572,7 +572,8 @@ public sealed partial class OperationPlanner
         var possiblePlans = new PlanQueue(_schema)
         {
             AvoidCyclicSteps = avoidCyclicSteps,
-            HasDeferredFragments = hasDeferredFragments
+            HasDeferredFragments = hasDeferredFragments,
+            HasConditions = !hasDeferredFragments && HasConditions(seed.OperationDefinition.SelectionSet)
         };
 
         if (selectionSet is not null)
@@ -598,6 +599,35 @@ public sealed partial class OperationPlanner
         }
 
         return possiblePlans;
+    }
+
+    // Determines whether a selection has an @include or @skip directive.
+    private static bool HasConditions(SelectionSetNode selectionSet)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            foreach (var directive in selection.Directives)
+            {
+                if (directive.Name.Value is "include" or "skip")
+                {
+                    return true;
+                }
+            }
+
+            var childSelectionSet = selection switch
+            {
+                FieldNode field => field.SelectionSet,
+                InlineFragmentNode fragment => fragment.SelectionSet,
+                _ => null
+            };
+
+            if (childSelectionSet is not null && HasConditions(childSelectionSet))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private PlanResult? Search(
@@ -794,7 +824,8 @@ public sealed partial class OperationPlanner
         var candidates = new PlanQueue(_schema)
         {
             AvoidCyclicSteps = possiblePlans.AvoidCyclicSteps,
-            HasDeferredFragments = possiblePlans.HasDeferredFragments
+            HasDeferredFragments = possiblePlans.HasDeferredFragments,
+            HasConditions = possiblePlans.HasConditions
         };
 
         while (true)
@@ -1207,9 +1238,9 @@ public sealed partial class OperationPlanner
     {
         var depthUpdates = CreateDependencyDepthUpdates(current);
         var stepId = current.Steps.NextId();
-        var stepConditions = possiblePlans.HasDeferredFragments
-            ? workItem.Conditions
-            : GetLookupStepConditions(workItem, lookup.SchemaName);
+        var stepConditions = possiblePlans.HasConditions
+            ? GetLookupStepConditions(workItem, lookup.SchemaName)
+            : workItem.Conditions;
         current = InlineLookupRequirements(
             workItem.SelectionSet,
             current,
@@ -1935,23 +1966,20 @@ public sealed partial class OperationPlanner
             && (allowSourceSchemaReentry
                 || !lookup.SchemaName.Equals(step.SchemaName)
                 || CanProvideRequirementLookupKey(step, consumerStep, steps)
-                || CanProvideConditionalLookupKey(step, path, lookup, conditions, consumerStep, steps));
+                || CanProvideConditionalLookupKey(step, path, lookup, conditions, consumerStep));
 
     /// <summary>
     /// Determines whether <paramref name="step"/> provides the key of a lookup into its own source
     /// schema because it selects the key already, or because it fetches the parent of an entity that
-    /// a requirement is loaded for. Always <c>false</c> when neither the reader nor a step has
-    /// conditions.
+    /// a requirement is loaded for. Always <c>false</c> for an operation without conditions.
     /// </summary>
     private static bool CanProvideConditionalLookupKey(
         OperationPlanStep step,
         SelectionPath path,
         Lookup lookup,
         ExecutionNodeCondition[]? conditions,
-        OperationPlanStep? consumerStep,
-        ImmutableList<PlanStep> steps)
+        OperationPlanStep? consumerStep)
         => conditions is not null
-            && (conditions.Length > 0 || HasConditionalStep(steps))
             && ((consumerStep is not null && !step.Target.Equals(path))
                 || ContainsSelectionsAtPath(
                     step.Definition.SelectionSet,
@@ -2797,7 +2825,7 @@ public sealed partial class OperationPlanner
                 && ConditionsEqual(candidate.Conditions, workItem.Conditions)
                 && !IsOrDependsOnAny(candidate, workItem.Dependents, current.Steps)
                 && (!possiblePlans.AvoidCyclicSteps || candidate.Dependents.IsSubsetOf(workItem.Dependents))
-                && (possiblePlans.HasDeferredFragments
+                && (!possiblePlans.HasConditions
                     || !DelaysConditionalDependents(candidate, workItem, current.Steps)))
             {
                 step = candidate;
@@ -2888,7 +2916,7 @@ public sealed partial class OperationPlanner
         ExecutionNodeCondition[]? conditions)
         => step.Conditions.Length == 0 || conditions is null || IsSubset(step.Conditions, conditions);
 
-    private static bool IsSubset(ExecutionNodeCondition[] subset, ExecutionNodeCondition[] superset)
+    internal static bool IsSubset(ExecutionNodeCondition[] subset, ExecutionNodeCondition[] superset)
     {
         foreach (var condition in subset)
         {

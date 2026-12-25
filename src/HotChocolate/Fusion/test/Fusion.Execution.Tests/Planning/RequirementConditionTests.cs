@@ -707,7 +707,92 @@ public sealed class RequirementConditionTests : FusionTestBase
             """);
 
         // assert
-        Assert.Equal(242, plan.ExpandedNodes);
+        Assert.Equal(241, plan.ExpandedNodes);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchFieldInStepOfItsOwn_When_ConditionalFieldAddsRequirement()
+    {
+        // arrange
+        var schema = CreateOrderSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($c: Boolean!) {
+              orders {
+                id
+                shipping
+                buyer {
+                  id
+                }
+                bshipping @skip(if: $c)
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadFieldFromOtherSchema_When_LookupRequiresTheField()
+    {
+        // arrange
+        var schema = CreateVendorSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items @include(if: $a) {
+                id
+                x: price @include(if: $b)
+                y: tag
+                z: tax
+              }
+              items @include(if: $a) {
+                j: sku
+                k: rating
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_CarryConditionOfReader_When_FragmentIsSpreadUnderTwoConditions()
+    {
+        // arrange
+        var schema = CreateVendorSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items {
+                id
+                ...F @include(if: $a)
+                ...F @include(if: $b)
+              }
+            }
+
+            fragment F on Item {
+              x: vendor {
+                id
+                name
+              }
+              y: label
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
     }
 
     private static FusionSchemaDefinition CreateSchema()
@@ -910,6 +995,7 @@ public sealed class RequirementConditionTests : FusionTestBase
               shipping(zone: Int @require(field: "customer.address.zone")): Int
               price(discount: Int @require(field: "customer.discount")): Int
               bprice(discount: Int @require(field: "buyer.discount")): Int
+              bshipping(zone: Int @require(field: "buyer.address.zone")): Int
             }
 
             type Customer @key(fields: "id") {

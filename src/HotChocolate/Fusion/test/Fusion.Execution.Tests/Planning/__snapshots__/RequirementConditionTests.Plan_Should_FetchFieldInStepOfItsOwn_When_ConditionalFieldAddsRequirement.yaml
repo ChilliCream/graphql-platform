@@ -1,0 +1,221 @@
+id: 175ea4a3f2648744d7e4cf409d5163a583ed9f53e3c65de8224b5048420e73fd
+operation:
+  - document: |
+      query($c: Boolean!) {
+        orders {
+          id
+          id @fusion__requirement
+          shipping
+          buyer {
+            id
+          }
+          buyer @fusion__requirement {
+            address @fusion__requirement {
+              zone @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+          customer @fusion__requirement {
+            address @fusion__requirement {
+              zone @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+          bshipping @skip(if: $c)
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 6
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            id
+            customer {
+              address {
+                id
+              }
+            }
+          }
+        }
+      hash: 4cd368e3d1ef7099625dfdc1254f883e32ed92fabb4d94c693f63a1d89a6da3e
+      shortHash: 4cd368e3
+      xxHash: 12087333121271521954
+    resultSelectionSet: >-
+      { orders }
+  - id: 2
+    type: Operation
+    schema: d
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: String!) {
+          orderById(id: $__fusion_1_id) {
+            buyer {
+              id
+              address {
+                id
+              }
+            }
+          }
+        }
+      hash: a8e253c8faec0f267c805fcdd23d2d87da0820ce2ceafe49f6e0cb31d509c12e
+      shortHash: a8e253c8
+      xxHash: 4396180562145521923
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { buyer }
+    source: $.orderById
+    target: $.orders
+    requirements:
+      - name: __fusion_1_id
+        type: String!
+        path: $.orders
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 4
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_3_zone: Int, $__fusion_4_id: String!) {
+          orderById(id: $__fusion_4_id) {
+            bshipping(zone: $__fusion_3_zone)
+          }
+        }
+      hash: 79322f477514a2b618994984e2ac8c4fc14974686f1f2c5ca06649a101300315
+      shortHash: 79322f47
+      xxHash: 9024198955579986637
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { bshipping }
+    source: $.orderById
+    target: $.orders
+    requirements:
+      - name: __fusion_3_zone
+        type: Int
+        path: $.orders
+        selectionMap: >-
+          buyer.address.zone
+      - name: __fusion_4_id
+        type: String!
+        path: $.orders
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $c
+        passingValue: false
+    dependencies:
+      - id: 1
+      - id: 2
+      - id: 7
+  - id: 6
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_6
+      kind: Query
+      document: |
+        query Op_123456789101112_6($__fusion_7_id: String!) {
+          addressById(id: $__fusion_7_id) {
+            zone
+          }
+        }
+      hash: 678f16481912bbccfedfa6fe48c007f634100a13467daa6bd5d41bb383360717
+      shortHash: 678f1648
+      xxHash: 12831583100815914495
+    lookupTypeName: Address
+    resultSelectionSet: >-
+      { zone }
+    source: $.addressById
+    target: $.orders.customer.address
+    requirements:
+      - name: __fusion_7_id
+        type: String!
+        path: $.orders.customer.address
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: String!, $__fusion_6_zone: Int) {
+          orderById(id: $__fusion_2_id) {
+            shipping(zone: $__fusion_6_zone)
+          }
+        }
+      hash: af323de0669dc1ec39a10706fe3126eb47627ad73c10c65e354d29560f700182
+      shortHash: af323de0
+      xxHash: 18008597549406775581
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { shipping }
+    source: $.orderById
+    target: $.orders
+    batchingGroupId: 7
+    requirements:
+      - name: __fusion_2_id
+        type: String!
+        path: $.orders
+        selectionMap: >-
+          id
+      - name: __fusion_6_zone
+        type: Int
+        path: $.orders
+        selectionMap: >-
+          customer.address.zone
+    dependencies:
+      - id: 1
+      - id: 6
+  - id: 5
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_5_id: String!) {
+          addressById(id: $__fusion_5_id) {
+            zone
+          }
+        }
+      hash: 240a8b803ef69f23151205936d71123e0b50605233276e86fed9cb5f72a4675b
+      shortHash: 240a8b80
+      xxHash: 18222509046979350570
+    lookupTypeName: Address
+    resultSelectionSet: >-
+      { zone }
+    source: $.addressById
+    target: $.orders.buyer.address
+    batchingGroupId: 7
+    requirements:
+      - name: __fusion_5_id
+        type: String!
+        path: $.orders.buyer.address
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $c
+        passingValue: false
+    dependencies:
+      - id: 2

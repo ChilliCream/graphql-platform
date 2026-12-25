@@ -1007,6 +1007,304 @@ public sealed class RequireConditionTests : FusionTestBase
         Assert.Equal("b 1, c 2, d 1", requests);
     }
 
+    [Theory]
+    [InlineData(
+        true,
+        """{"data":{"orders":[{"buyer":null,"id":"1","shipping":"S[Z1]"},{"buyer":null,"id":"2","shipping":"S[Z2]"}]},"errors":[{"message":"Unexpected Execution Error","path":["orders",0,"buyer"]},{"message":"Unexpected Execution Error","path":["orders",1,"buyer"]}]}""",
+        "a 2, b 1, d 1")]
+    [InlineData(
+        false,
+        """{"data":{"orders":[{"bshipping":null,"buyer":null,"id":"1","shipping":"S[Z1]"},{"bshipping":null,"buyer":null,"id":"2","shipping":"S[Z2]"}]},"errors":[{"message":"Unexpected Execution Error","path":["orders",0,"buyer"]},{"message":"Unexpected Execution Error","path":["orders",1,"buyer"]}]}""",
+        "a 2, b 1, d 1")]
+    public async Task Require_Should_ReturnField_When_SchemaOfExcludedRequirementPathIsOffline(
+        bool c,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateOrderGatewayAsync();
+        var request = new OperationRequest(
+            """
+            query($c: Boolean!) {
+              orders {
+                id
+                shipping
+                buyer {
+                  id
+                }
+                bshipping @skip(if: $c)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["c"] = c });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(
+        true,
+        """{"data":{"orders":[{"bstamp":null,"id":"1","price":"P[D1]"},{"bstamp":null,"id":"2","price":"P[D2]"}]}}""",
+        "a 2, b 1, d 1")]
+    [InlineData(
+        false,
+        """{"data":{"orders":[{"bprice":null,"bstamp":null,"id":"1","price":"P[D1]"},{"bprice":null,"bstamp":null,"id":"2","price":"P[D2]"}]}}""",
+        "a 2, b 1, d 1")]
+    public async Task Require_Should_ReturnFields_When_SchemaOfFieldsThatAddRequirementIsOffline(
+        bool a,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateOrderGatewayAsync();
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!) {
+              orders {
+                id
+                price
+                bprice @skip(if: $a)
+                bstamp
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Fact]
+    public async Task Lookup_Should_NotReturnNullForNonNullField_When_SchemaOfFieldIsOffline()
+    {
+        // arrange
+        using var gateway = await CreatePriceGatewayAsync(offlineSchema: "b");
+        var request = new OperationRequest(
+            """
+            query($b: Boolean!) {
+              items {
+                id
+                y: sku @include(if: $b)
+                z: price
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["b"] = true });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(
+            """{"data":null,"errors":[{"message":"Unexpected Execution Error","path":["items",0,"y"]}]}""",
+            response);
+        Assert.Equal("b 1, c 1", requests);
+    }
+
+    [Theory]
+    [InlineData(
+        true,
+        """{"data":{"items":[{"id":"1","y":"K1","z":null},{"id":"2","y":"K2","z":null}]},"errors":[{"message":"Unexpected Execution Error","path":["items",0,"z"]},{"message":"Unexpected Execution Error","path":["items",1,"z"]}]}""",
+        "b 1, c 1, h 1")]
+    [InlineData(
+        false,
+        """{"data":{"items":[{"id":"1","z":null},{"id":"2","z":null}]},"errors":[{"message":"Unexpected Execution Error","path":["items",0,"z"]},{"message":"Unexpected Execution Error","path":["items",1,"z"]}]}""",
+        "b 1, c 1, h 1")]
+    public async Task Lookup_Should_ReturnField_When_SchemaThatRequiresTheFieldIsOffline(
+        bool b,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreatePriceGatewayAsync(offlineSchema: "h");
+        var request = new OperationRequest(
+            """
+            query($b: Boolean!) {
+              items {
+                id
+                y: sku @include(if: $b)
+                z: price
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["b"] = b });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(
+        true,
+        """{"data":{"items":[{"id":"1","j":"K1","k":"R1","x":null,"y":null,"z":null},{"id":"2","j":"K2","k":"R2","x":null,"y":null,"z":null}]},"errors":[{"message":"Unexpected Execution Error","path":["items",0,"x"]},{"message":"Unexpected Execution Error","path":["items",1,"x"]}]}""",
+        "b 1, c 1, d 1, h 1")]
+    [InlineData(
+        false,
+        """{"data":{"items":[{"id":"1","j":"K1","k":"R1","y":null,"z":null},{"id":"2","j":"K2","k":"R2","y":null,"z":null}]}}""",
+        "b 1, c 1, d 1, h 1")]
+    public async Task Lookup_Should_ReturnFieldsOfSecondSelection_When_SchemaThatRequiresTheFieldIsOffline(
+        bool b,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreatePriceGatewayAsync(offlineSchema: "h");
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items @include(if: $a) {
+                id
+                x: price @include(if: $b)
+                y: tag
+                z: tax
+              }
+              items @include(if: $a) {
+                j: sku
+                k: rating
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = true, ["b"] = b });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(
+        true,
+        """{"data":{"createItem":{"id":"2","u":"B[L[O2]]","x":null,"y":null}}}""",
+        "b 1, c 2, d 1, e 1")]
+    [InlineData(
+        false,
+        """{"data":{"createItem":{"id":"2","u":"B[L[O2]]","x":null,"y":null,"z":null}},"errors":[{"message":"Unexpected Execution Error","path":["createItem","z"]}]}""",
+        "b 1, c 2, d 1, e 1")]
+    public async Task Mutation_Should_KeepResult_When_SchemaOfRequiredFieldIsOfflineAndSelectedFieldIsConditional(
+        bool a,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateTaxedItemGatewayAsync(offlineSchema: "d");
+        var request = new OperationRequest(
+            """
+            mutation($a: Boolean!) {
+              createItem(id: "2") {
+                id
+                x: both
+                y: vendor {
+                  id
+                  name
+                }
+                z: rating @skip(if: $a)
+                u: banner
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(
+        true,
+        """{"data":{"createItem":{"id":"2","u":null,"x":"G[R2]"}}}""",
+        "b 1, c 2, d 1")]
+    [InlineData(
+        false,
+        """{"data":{"createItem":{"id":"2","u":null,"x":"G[R2]","z":null}},"errors":[{"message":"Unexpected Execution Error","path":["createItem","z"]}]}""",
+        "b 1, c 2, d 1")]
+    public async Task Mutation_Should_KeepResult_When_SchemaOfConditionalFieldIsOffline(
+        bool a,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateTaxedItemGatewayAsync(offlineSchema: "b");
+        var request = new OperationRequest(
+            """
+            mutation($a: Boolean!) {
+              createItem(id: "2") {
+                id
+                x: grade
+                z: ownerName @skip(if: $a)
+                u: tax
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(
+        true,
+        """{"data":{"createItem":{"id":"2","x":{"id":"1","x":null},"y":null,"z":null}}}""",
+        "b 1, c 1, d 1")]
+    [InlineData(
+        false,
+        """{"data":{"createItem":{"id":"2","x":{"id":"1"},"y":null,"z":null}}}""",
+        "b 1, c 1, d 1")]
+    public async Task Mutation_Should_KeepResult_When_NestedFieldIsConditionalAndRequiredSchemaIsOffline(
+        bool a,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateTaxedItemGatewayAsync(offlineSchema: "b");
+        var request = new OperationRequest(
+            """
+            mutation($a: Boolean!) {
+              createItem(id: "2") {
+                id
+                x: twin {
+                  id
+                  x: label @include(if: $a)
+                }
+                y: both
+                z: grade
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
     // Returns the response without its extensions, with the fields of each object in alphabetical
     // order, and the number of HTTP requests to each source schema.
     private static async Task<(string Response, string Requests)> ExecuteAsync(
@@ -1057,6 +1355,25 @@ public sealed class RequireConditionTests : FusionTestBase
             ],
             enableGlobalObjectIdentification: false);
 
+    private Task<Gateway> CreateTaxedItemGatewayAsync(string offlineSchema)
+        => CreateCompositeSchemaAsync(
+            [
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<Skus.Query>(),
+                    isOffline: offlineSchema == "b")),
+                ("c", CreateSourceSchema(
+                    "c",
+                    b => b.AddQueryType<TaxedItems.Query>().AddMutationType<TaxedItems.Mutation>())),
+                ("d", CreateSourceSchema(
+                    "d",
+                    b => b.AddQueryType<Ratings.Query>(),
+                    isOffline: offlineSchema == "d")),
+                ("e", CreateSourceSchema("e", b => b.AddQueryType<TaxedBanners.Query>())),
+                ("h", CreateSourceSchema("h", b => b.AddQueryType<Prices.Query>()))
+            ],
+            enableGlobalObjectIdentification: false);
+
     private Task<Gateway> CreateNodeGatewayAsync()
         => CreateCompositeSchemaAsync(
             [
@@ -1081,6 +1398,39 @@ public sealed class RequireConditionTests : FusionTestBase
                     b => b.AddQueryType<Estimates.Query>(),
                     isOffline: isEstimateSchemaOffline)),
                 ("g", CreateSourceSchema("g", b => b.AddQueryType<Quotes.Query>()))
+            ],
+            enableGlobalObjectIdentification: false);
+
+    private Task<Gateway> CreateOrderGatewayAsync()
+        => CreateCompositeSchemaAsync(
+            [
+                ("a", CreateSourceSchema("a", b => b.AddQueryType<OrderPrices.Query>())),
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<Orders.Query>(),
+                    configureServices: services => services.AddSingleton<CallCounter>())),
+                ("d", CreateSourceSchema("d", b => b.AddQueryType<Buyers.Query>(), isOffline: true)),
+                ("e", CreateSourceSchema("e", b => b.AddQueryType<Stamps.Query>()))
+            ],
+            enableGlobalObjectIdentification: false);
+
+    private Task<Gateway> CreatePriceGatewayAsync(string offlineSchema)
+        => CreateCompositeSchemaAsync(
+            [
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<Skus.Query>(),
+                    isOffline: offlineSchema == "b")),
+                ("c", CreateSourceSchema(
+                    "c",
+                    b => b.AddQueryType<PriceItems.Query>(),
+                    configureServices: services => services.AddSingleton<CallCounter>())),
+                ("d", CreateSourceSchema("d", b => b.AddQueryType<Ratings.Query>())),
+                ("e", CreateSourceSchema("e", b => b.AddQueryType<Taxes.Query>())),
+                ("h", CreateSourceSchema(
+                    "h",
+                    b => b.AddQueryType<Prices.Query>(),
+                    isOffline: offlineSchema == "h"))
             ],
             enableGlobalObjectIdentification: false);
 
@@ -1194,6 +1544,59 @@ public sealed class RequireConditionTests : FusionTestBase
         }
     }
 
+    public static class TaxedItems
+    {
+        public sealed class Query
+        {
+            public Item GetItem() => new("1");
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        public sealed class Mutation
+        {
+            public Item CreateItem(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public Item Twin => new(Id == "1" ? "2" : "1");
+
+            public string GetLabel([Require("ownerName")] string? name) => $"L[{name}]";
+
+            public string GetGrade([Require("rating")] string? rating) => $"G[{rating}]";
+
+            public string GetBoth([Require("ownerName")] string? name, [Require("rating")] string? rating)
+                => $"Z[{name},{rating}]";
+
+            public Vendor GetVendor([Require("ownerName")] string? name) => new(name ?? "none");
+        }
+
+        [EntityKey("id")]
+        public sealed record Vendor(string Id);
+    }
+
+    public static class TaxedBanners
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public string GetBanner([Require("label")] string? label) => $"B[{label}]";
+
+            public string GetTax([Require("price")] string? price) => $"X[{price}]";
+        }
+    }
+
     public static class NodeItems
     {
         public sealed class Query
@@ -1279,6 +1682,186 @@ public sealed class RequireConditionTests : FusionTestBase
         {
             [Shareable]
             public string? Quote => Id == "1" ? "Q1" : "Q2";
+        }
+    }
+
+    public static class Orders
+    {
+        public sealed class Query
+        {
+            public List<Order> GetOrders([Service] CallCounter counter)
+                => counter.Rotate(new Order("1"), new Order("2"));
+
+            [Lookup]
+            [Internal]
+            public Customer? GetCustomerById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Order(string Id)
+        {
+            public Customer? Customer => new($"c{Id}");
+        }
+
+        [EntityKey("id")]
+        public sealed record Customer(string Id)
+        {
+            [Shareable]
+            public Address? Address => new($"a{Id[1..]}");
+        }
+
+        [EntityKey("id")]
+        public sealed record Address(string Id);
+    }
+
+    public static class OrderPrices
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Order? GetOrderById(string id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public Customer? GetCustomerById(string id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public Address? GetAddressById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Order(string Id)
+        {
+            public string? GetPrice([Require("customer.discount")] string? discount) => $"P[{discount}]";
+
+            public string? GetBprice([Require("buyer.discount")] string? discount) => $"P[{discount}]";
+
+            public string? GetShipping([Require("customer.address.zone")] string? zone) => $"S[{zone}]";
+
+            public string? GetBshipping([Require("buyer.address.zone")] string? zone) => $"S[{zone}]";
+        }
+
+        [EntityKey("id")]
+        public sealed record Customer(string Id)
+        {
+            public string? Discount => $"D{Id[1..]}";
+
+            public string? Level => $"L{Id[1..]}";
+        }
+
+        [EntityKey("id")]
+        public sealed record Address(string Id)
+        {
+            public string? Zone => $"Z{Id[1..]}";
+        }
+    }
+
+    public static class Buyers
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Order? GetOrderById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Order(string Id)
+        {
+            public Customer? Buyer => new($"b{Id}");
+        }
+
+        [EntityKey("id")]
+        public sealed record Customer(string Id)
+        {
+            [Shareable]
+            public Address? Address => new($"a{Id[1..]}");
+        }
+
+        [EntityKey("id")]
+        public sealed record Address(string Id);
+    }
+
+    public static class Stamps
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Order? GetOrderById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Order(string Id)
+        {
+            public string? GetBstamp([Require("buyer.level")] string? level) => $"T[{level}]";
+        }
+    }
+
+    public static class PriceItems
+    {
+        public sealed class Query
+        {
+            public List<Item> GetItems([Service] CallCounter counter)
+                => counter.Rotate(new Item("1"), new Item("2"));
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id);
+    }
+
+    public static class Skus
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            [Shareable]
+            public string Sku => $"K{Id}";
+
+            public string? OwnerName => $"O{Id}";
+        }
+    }
+
+    public static class Taxes
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public string? GetTag([Require("ownerName")] string? name) => $"T[{name}]";
+
+            public string? GetTax([Require("price")] string? price) => $"X[{price}]";
+        }
+    }
+
+    public static class Prices
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? Price => $"P{Sku[1..]}";
         }
     }
 }
