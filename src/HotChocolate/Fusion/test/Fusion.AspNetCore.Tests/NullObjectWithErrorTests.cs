@@ -169,6 +169,286 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Theory]
+    [InlineData("weights", "labels", "box", "box")]
+    [InlineData("labels", "weights", "box", "box")]
+    [InlineData("weights", "labels", "parcel: box", "parcel")]
+    [InlineData("labels", "weights", "parcel: box", "parcel")]
+    public async Task Item_Should_KeepOtherFields_When_FailedRequirementIsBelowSelectedObject(
+        string first,
+        string second,
+        string field,
+        string responseName)
+    {
+        // arrange
+        using var gateway = await CreateBoxGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest($"{{ orders {{ nr item {{ label {field} {{ name }} boxCost }} }} }}");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            $$"""
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "{{responseName}}": {
+                        "name": "Box s1"
+                      },
+                      "boxCost": "s1:1"
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": {
+                      "label": "Label s2",
+                      "{{responseName}}": {
+                        "name": "Box s2"
+                      },
+                      "boxCost": null
+                    }
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "{{responseName}}": {
+                        "name": "Box s3"
+                      },
+                      "boxCost": "s3:3"
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item"
+                  ]
+                },
+                {
+                  "message": "A value that this field requires is not available.",
+                  "path": [
+                    "orders",
+                    1,
+                    "item",
+                    "boxCost"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Item_Should_KeepOtherFields_When_FailedRequirementIsBelowSelectedEntity(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateBoxGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label crate { name } crateCost } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "crate": {
+                        "name": "Crate s1"
+                      },
+                      "crateCost": "s1:1"
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": {
+                      "label": "Label s2",
+                      "crate": {
+                        "name": "Crate s2"
+                      },
+                      "crateCost": null
+                    }
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "crate": {
+                        "name": "Crate s3"
+                      },
+                      "crateCost": "s3:3"
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item"
+                  ]
+                },
+                {
+                  "message": "A value that this field requires is not available.",
+                  "path": [
+                    "orders",
+                    1,
+                    "item",
+                    "crateCost"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Item_Should_BeNullWithError_When_NonNullFieldBelowSharedObjectFails(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateBoxGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label box { name weight } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "box": {
+                        "name": "Box s1",
+                        "weight": 1
+                      }
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": null
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "box": {
+                        "name": "Box s3",
+                        "weight": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Item_Should_BeNullWithError_When_FailedReplyHasLookupKeyOfNonNullEntity(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateBoxGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label vault { title } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "vault": {
+                        "title": "Vault v1"
+                      }
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": null
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "vault": {
+                        "title": "Vault v3"
+                      }
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
     [Fact]
     public async Task Item_Should_KeepOtherFields_When_ErrorHandlingModeIsNull()
     {
@@ -268,6 +548,30 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
             [("weights", weights), ("labels", labels), ("costs", costs)],
             configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
             enableGlobalObjectIdentification: false);
+    }
+
+    /// <summary>
+    /// Creates a gateway for items with a box, a crate and a vault that merges the reply of the
+    /// source schema <paramref name="first"/> before the source schema <paramref name="second"/> answers.
+    /// </summary>
+    private async Task<Gateway> CreateBoxGatewayAsync(string first, string second)
+    {
+        var replyOrder = new ReplyOrder(first, second);
+        var weights = CreateSourceSchema(
+            "weights",
+            b => b.AddQueryType<BoxWeights.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var labels = CreateSourceSchema(
+            "labels",
+            b => b.AddQueryType<BoxLabels.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var costs = CreateSourceSchema("costs", b => b.AddQueryType<BoxCosts.Query>());
+
+        return await CreateCompositeSchemaAsync(
+            [("weights", weights), ("labels", labels), ("costs", costs)],
+            configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
+            enableGlobalObjectIdentification: false,
+            includeOperationPlan: false);
     }
 
     private static Task<GraphQLHttpResponse> PostAsync(GraphQLHttpClient client, OperationRequest request)
@@ -387,6 +691,127 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         public sealed record Item([property: Shareable] string Sku)
         {
             public string? GetCost([Require("weight")] int weight) => $"{Sku}:{weight}";
+        }
+    }
+
+    // weights and labels both list the orders with their items and select below the same box and
+    // crate. The weights of s2 fail, and so does its vault, whose key only weights has.
+    public static class BoxWeights
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public async Task<List<Order>> GetOrders(
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("weights", cancellationToken);
+                return [new(1), new(2), new(3)];
+            }
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public Box Box => new(Sku);
+
+            [Shareable]
+            public Crate Crate => new(Sku);
+
+            public Vault Vault => new($"v{GetWeightOf(Sku)}");
+        }
+
+        public sealed record Box([property: GraphQLIgnore] string Of)
+        {
+            public int Weight => GetWeightOf(Of);
+        }
+
+        [EntityKey("id")]
+        public sealed record Crate([property: Shareable] string Id)
+        {
+            public int Weight => GetWeightOf(Id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Vault([property: Shareable] string Id);
+    }
+
+    public static class BoxLabels
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public async Task<List<Order>> GetOrders(
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("labels", cancellationToken);
+                return [new(1), new(2), new(3)];
+            }
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? Label => $"Label {Sku}";
+
+            [Shareable]
+            public Box Box => new(Sku);
+
+            [Shareable]
+            public Crate Crate => new(Sku);
+        }
+
+        public sealed record Box([property: GraphQLIgnore] string Of)
+        {
+            public string Name => $"Box {Of}";
+        }
+
+        [EntityKey("id")]
+        public sealed record Crate([property: Shareable] string Id)
+        {
+            public string Name => $"Crate {Id}";
+        }
+    }
+
+    public static class BoxCosts
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Vault? GetVaultById(string id) => new(id);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? GetBoxCost([Require("box.weight")] int weight) => $"{Sku}:{weight}";
+
+            public string? GetCrateCost([Require("crate.weight")] int weight) => $"{Sku}:{weight}";
+        }
+
+        [EntityKey("id")]
+        public sealed record Vault([property: Shareable] string Id)
+        {
+            public string Title => $"Vault {Id}";
         }
     }
 
