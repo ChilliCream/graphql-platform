@@ -20,6 +20,7 @@ jobs:
     outputs:
       website_changes: ${{ steps.check-website.outputs.website_changes }}
       library_changes: ${{ steps.check-library.outputs.library_changes }}
+      foam_docs_changes: ${{ steps.check-foam-docs.outputs.foam_docs_changes }}
       src_changes: ${{ steps.check-src.outputs.src_changes }}
       nitro_client_changes: ${{ steps.check-nitro-client.outputs.nitro_client_changes }}
       aspire_nitro_client_changes: ${{ steps.check-aspire-nitro-client.outputs.aspire_nitro_client_changes }}
@@ -48,6 +49,16 @@ jobs:
             echo "library_changes=true" >> $GITHUB_OUTPUT
           else
             echo "library_changes=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Check for changes in Foam docs
+        id: check-foam-docs
+        run: |
+          changes=$(git diff --name-only HEAD~1 HEAD -- ./website/content/docs/foam)
+          if [[ -n "$changes" ]]; then
+            echo "foam_docs_changes=true" >> $GITHUB_OUTPUT
+          else
+            echo "foam_docs_changes=false" >> $GITHUB_OUTPUT
           fi
 
       - name: Check for changes in src directory or CI workflow
@@ -359,6 +370,49 @@ jobs:
           name: mismatch-files-${{ matrix.name }}
           path: ${{ matrix.directoryPath }}/**/__mismatch__/*
 
+  # Compiles the examples of the Foam pages. For every change outside the website, library-tests does this.
+  foam-docs-tests:
+    name: Foam Docs Tests
+    runs-on: ubuntu-26.04
+    needs: check-changes
+    if: >-
+      needs.check-changes.outputs.foam_docs_changes == 'true' &&
+      needs.check-changes.outputs.library_changes == 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          show-progress: false
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: |
+            10.x
+          global-json-file: global.json
+
+      - name: Test the examples
+        run: >
+          dotnet test
+          --project src/Foam/test/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj
+          --framework net11.0
+          --filter-class "*.GuideTests"
+        timeout-minutes: 15
+        env:
+          CI_BUILD: true
+          COOKIE_CRUMBLE_STRICT_MODE: true
+
+      - name: Test the list of runtime errors
+        run: >
+          dotnet test
+          --project src/Foam/test/Foam.Tests/Foam.Tests.csproj
+          --framework net11.0
+          --filter-class "*.RuntimeDiagnosticCatalogTests"
+        timeout-minutes: 15
+        env:
+          CI_BUILD: true
+          COOKIE_CRUMBLE_STRICT_MODE: true
+
   cost-analysis-benchmark-build:
     name: Build Cost Analysis Benchmarks
     runs-on: ubuntu-26.04
@@ -593,6 +647,7 @@ jobs:
     needs:
       [
         library-tests,
+        foam-docs-tests,
         spellcheck,
         website-tests,
         verify-aspire-nitro-operations,
@@ -608,6 +663,7 @@ jobs:
         if: |
           always() &&
           (needs.library-tests.result == 'failure' ||
+           needs.foam-docs-tests.result == 'failure' ||
            needs.spellcheck.result == 'failure' ||
            needs.website-tests.result == 'failure' ||
            needs.verify-aspire-nitro-operations.result == 'failure' ||

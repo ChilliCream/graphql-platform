@@ -12,14 +12,6 @@ public partial class FactoryBindingTests
         }
         """;
 
-    private const string GenericWrap = """
-
-        [Step] public partial record Wrap<T>(IStep<T> Child)
-        {
-            private IStep<T> Execute() => Child.Map(value => value);
-        }
-        """;
-
     private const string Reader = """
         using Foam;
         namespace App;

@@ -5,7 +5,6 @@ import { ButtonRow } from "@/src/components/ButtonRow";
 import { CSharpSnippet } from "@/src/components/CSharpSnippet";
 import { DrinkIcon } from "@/src/components/home/DrinkIcon";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
-import { Tag } from "@/src/design-system/Tag";
 import { Foam } from "@/src/icons/Foam";
 import { Mocha } from "@/src/icons/Mocha";
 
@@ -23,6 +22,7 @@ import {
   MINIMAL_API_HOST,
   MOCHA_HOST,
 } from "./snippets";
+import { SoonTag } from "./SoonTag";
 import { StepAnatomy } from "./StepAnatomy";
 
 interface SectionProps {
@@ -63,10 +63,6 @@ function Intro({ title, centered = false, children }: IntroProps) {
       </p>
     </div>
   );
-}
-
-function SoonTag() {
-  return <Tag className="font-body shrink-0 align-middle">Soon</Tag>;
 }
 
 interface LessonProps {
@@ -283,10 +279,15 @@ export function PlanSection() {
           </>
         }
       >
-        You’ll be able to inspect the steps in an operation and replace one in a
-        test.
+        You’ll be able to inspect the steps in an operation. Replacing one in a
+        test already works.
       </Intro>
       <PlanExplorer />
+      <div className="mt-8 flex lg:justify-end">
+        <ArrowLink href="/docs/foam/testing#replace-a-step">
+          Replace a step in a test
+        </ArrowLink>
+      </div>
     </Section>
   );
 }

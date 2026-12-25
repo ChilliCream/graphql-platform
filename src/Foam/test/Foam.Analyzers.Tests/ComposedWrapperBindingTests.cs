@@ -70,18 +70,6 @@ public class ComposedWrapperBindingTests
         }
         """;
 
-    private const string Token = """
-        using Foam;
-
-        namespace Consumer;
-
-        [Step]
-        public sealed partial record Token
-        {
-            private Result<int> Execute() => Flow.Ok(1);
-        }
-        """;
-
     [Theory]
     [InlineData("Read(Id).Then(Name(Id + 1))", true, false)]
     [InlineData("Read(Id).Then(value => Name(value))", true, true)]

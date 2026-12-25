@@ -13,7 +13,7 @@ An execution plan for `RenameProject` would show which step can return each expe
 
 You do not need a plan to replace a single step in a test. Every step already has a [`Replace` method](./testing.md#replace-a-step) for that, so a test can replace only `Rename` and keep the real lookup and permission check.
 
-Here is what an execution plan for `RenameProject` could look like. The view "Replace a step" shows how the plan would change if you exchanged one of its steps.
+Here is what an execution plan for `RenameProject` could look like. The view "Replace a step" shows what `Replace` already does: your function runs in place of `Rename`.
 
 <FoamPlan />
 

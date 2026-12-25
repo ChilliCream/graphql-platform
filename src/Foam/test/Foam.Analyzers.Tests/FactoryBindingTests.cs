@@ -491,13 +491,6 @@ public partial class FactoryBindingTests
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
-    private static async Task AssertBindingAsync(RunResult run, string receiver, string error)
-    {
-        Assert.Equal((receiver, error), GetBinding(run, "Load", "App.Read"));
-        run.AssertValid();
-        Assert.Empty(await GetUsageDiagnosticsAsync(run));
-    }
-
     private static async Task<Diagnostic[]> GetUsageDiagnosticsAsync(RunResult run)
         => (await run.Output.WithAnalyzers(FoamAnalyzerSet.All)
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken)).ToArray();

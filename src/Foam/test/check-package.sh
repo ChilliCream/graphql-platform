@@ -44,6 +44,28 @@ if [[ "$(dotnet msbuild -getProperty:FoamDocsPath)" != "$docs/" ]]; then
     exit 1
 fi
 
+# Agents read the pages as plain text. Outside code, no page contains a component of the website or a dead relative link.
+find "$package/README.md" "$docs" -type f -exec awk '
+    FNR == 1 { code = 0; folder = FILENAME; sub(/[^\/]*$/, "", folder) }
+    /^ *```/ { code = !code; next }
+    code { next }
+    { gsub(/`[^`]*`/, "") }
+    match($0, /<\/?[A-Z][A-Za-z]*( [^>]*)?>/) { print FILENAME ": website tag " substr($0, RSTART, RLENGTH) }
+    {
+        while (match($0, /\]\([^)]+\)/)) {
+            link = substr($0, RSTART + 2, RLENGTH - 3)
+            $0 = substr($0, RSTART + RLENGTH)
+            sub(/#.*/, "", link)
+            if (link == "" || link ~ /^[a-z]+:/) { continue }
+            if ((getline line < (folder link)) < 0) { print FILENAME ": dead link " link }
+            close(folder link)
+        }
+    }' {} + > docs-problems.txt
+if [[ -s docs-problems.txt ]]; then
+    cat docs-problems.txt
+    exit 1
+fi
+
 guide="$package/README.md"
 awk '/^```csharp$/ { block++; next } /^```$/ { blockEnd = block; next }
     block > blockEnd { print > ("part" block ".txt") }' "$guide"
@@ -90,7 +112,7 @@ page_files() {
 }
 mkdir -p "$work/Guides"/{FirstStep,Composition}
 cd "$work/Guides/FirstStep"
-awk '/^<Linq>$/ { skip = 1 } /^<\/Linq>$/ { skip = 0 } skip { next }
+awk '/^LINQ:$/ { skip = 1 } /^Fluent:$/ { skip = 0 } skip { next }
     /^```csharp$/ { block = 1; code = ""; next }
     block && /^```$/ {
         block = 0

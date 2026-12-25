@@ -24,9 +24,9 @@
     <None Update="README.md" Pack="true" PackagePath="/" />
     <None Update="llms.txt" Pack="true" PackagePath="docs/" />
     <None Update="skill/*.md" Pack="true" PackagePath="docs/agents/%(Filename)%(Extension)" />
-    <!-- NuGet adds the folders below foam/ to the package path. -->
-    <None Include="../../../../website/content/docs/foam/**/*.md" Pack="true" PackagePath="docs/" Visible="false" />
-    <None Include="../../../../docs/foam/*.md" Pack="true" PackagePath="docs/" Visible="false" />
+    <!-- PackDocs.targets converts these pages and packs them in docs/. -->
+    <FoamDocsPage Include="../../../../website/content/docs/foam/**/*.md" />
+    <FoamDocsPage Include="../../../../docs/foam/*.md" />
     <!-- NuGet would add the source folder of the default items to their package path. -->
     <None Remove="buildTransitive/**" />
     <!-- buildTransitive/ reaches a host that gets Foam through a project reference. NuGet then ignores build/ for
@@ -45,4 +45,5 @@
       Visible="false"
     />
   </ItemGroup>
+  <Import Project="PackDocs.targets" />
 </Project>

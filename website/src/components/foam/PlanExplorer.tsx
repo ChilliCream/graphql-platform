@@ -7,6 +7,7 @@ import { FOCUS_RING } from "@/src/components/focusRing";
 import { Bubble } from "./Bubble";
 import type { StepState } from "./examples";
 import { OK } from "./palette";
+import { SoonTag } from "./SoonTag";
 
 interface PlannedStep {
   readonly name: string;
@@ -16,6 +17,8 @@ interface PlannedStep {
 
 interface View {
   readonly title: string;
+  /** Foam cannot do this yet. */
+  readonly planned?: boolean;
   readonly text: string;
   readonly steps: readonly PlannedStep[];
 }
@@ -32,16 +35,17 @@ const CHECK: PlannedStep = {
 const VIEWS: readonly View[] = [
   {
     title: "Read it",
+    planned: true,
     text: "See every step, what it needs, and how it can fail.",
     steps: [LOOKUP, CHECK, { name: "Rename", note: "needs a checked project" }],
   },
   {
     title: "Replace a step",
-    text: "Use a fake step in a test, and keep all the others.",
+    text: "In a test, run a function in place of one step, and keep the others.",
     steps: [
       LOOKUP,
       CHECK,
-      { name: "FakeRename", note: "replaces Rename", state: "done" },
+      { name: "Rename", note: "runs your function", state: "done" },
     ],
   },
 ];
@@ -53,7 +57,7 @@ export function PlanExplorer() {
     <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-16">
       <div
         role="group"
-        aria-label="What you can do with a plan"
+        aria-label="What you can do with the steps"
         className="flex flex-col gap-1 lg:col-span-5"
       >
         {VIEWS.map((option) => (
@@ -67,7 +71,7 @@ export function PlanExplorer() {
             }`}
           >
             <span className="font-heading text-cc-heading text-h6 block">
-              {option.title}
+              {option.title} {option.planned && <SoonTag />}
             </span>
             <span className="text-cc-ink text-body mt-1 block">
               {option.text}

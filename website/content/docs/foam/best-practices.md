@@ -7,7 +7,7 @@ This page shows how to split a handler into Foam steps, name and combine them, a
 
 The examples use a small app that manages projects. Each project has an ID, a name and a flag indicating whether it can be changed.
 
-Red examples show what to avoid, and green examples show what to do instead. The LINQ and Fluent tabs show two ways to write the same logic.
+"Don't" examples show what to avoid, and "Do" examples show what to do instead. Where an example has a LINQ and a Fluent form, both express the same logic.
 
 # Split a handler into steps
 
