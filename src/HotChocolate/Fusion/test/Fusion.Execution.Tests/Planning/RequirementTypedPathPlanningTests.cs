@@ -362,6 +362,40 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_FetchNestedOrderInSeparateOperations_When_ItIsSelectedAgainUnderAnotherCondition()
+    {
+        // arrange
+        var schema = CreateSchemaWithNestedOrder();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!, $includeAgain: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  tariff
+                  holderOrder {
+                    id
+                    holderPrice
+                  }
+                  ... @include(if: $includeAgain) {
+                    holderOrder {
+                      id
+                      holderPrice
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_FetchWeightsInTheSameStep_When_NestedOrderIsConditional()
     {
         // arrange

@@ -47,6 +47,51 @@ public sealed class RequireTypedPathNestedEntityTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Require_Should_ReturnHolderPrice_When_NestedOrderIsSelectedTwice(bool includeAgain)
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync();
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!, $includeAgain: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  stock
+                  holderOrder {
+                    id
+                    holderPrice
+                  }
+                  ... @include(if: $includeAgain) {
+                    holderOrder {
+                      id
+                      holderPrice
+                    }
+                  }
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?>
+            {
+                ["include"] = true,
+                ["includeAgain"] = includeAgain
+            });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: includeAgain ? "Included" : "Excluded");
+    }
+
     private Task<Gateway> CreateGatewayAsync()
         => CreateCompositeSchemaAsync(
             [
@@ -58,7 +103,8 @@ public sealed class RequireTypedPathNestedEntityTests : FusionTestBase
                         .AddType<Orders.Company>())),
                 ("prices", CreateSourceSchema("prices", b => b.AddQueryType<Prices.Query>())),
                 ("seals", CreateSourceSchema("seals", b => b.AddQueryType<Seals.Query>())),
-                ("tariffs", CreateSourceSchema("tariffs", b => b.AddQueryType<Tariffs.Query>()))
+                ("tariffs", CreateSourceSchema("tariffs", b => b.AddQueryType<Tariffs.Query>())),
+                ("stocks", CreateSourceSchema("stocks", b => b.AddQueryType<Stocks.Query>()))
             ],
             enableGlobalObjectIdentification: false);
 
@@ -83,7 +129,7 @@ public sealed class RequireTypedPathNestedEntityTests : FusionTestBase
             [Shareable]
             public Customer? Customer => new("c" + Id[1..]);
 
-            public IHolder? Holder => Id == "o2" ? new Company("m2") : new Customer("c" + Id[1..]);
+            public IHolder? Holder => Id == "o3" ? new Company("m3") : new Customer("c" + Id[1..]);
         }
 
         [InterfaceType("Holder")]
@@ -115,6 +161,11 @@ public sealed class RequireTypedPathNestedEntityTests : FusionTestBase
         [EntityKey("id")]
         public sealed record Order(string Id)
         {
+            [Shareable]
+            public string Sku => "s" + GetNumber(Id);
+
+            public int? Zone => GetNumber(Id) + 30;
+
             public Order? GetHolderOrder([Require("holder<Customer>.discount")] int? discount)
                 => new("o" + ((discount / 10) + 1));
 
@@ -159,7 +210,22 @@ public sealed class RequireTypedPathNestedEntityTests : FusionTestBase
         [EntityKey("id")]
         public sealed record Order(string Id)
         {
-            public int? Tariff => GetNumber(Id) + 50;
+            public int? GetTariff([Require("zone")] int? zone) => (GetNumber(Id) * 100) + zone;
+        }
+    }
+
+    public static class Stocks
+    {
+        public sealed class Query
+        {
+            [Lookup, Internal]
+            public Order? GetOrderBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Order(string Sku)
+        {
+            public string? Stock => "Stock of " + Sku;
         }
     }
 

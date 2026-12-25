@@ -177,6 +177,8 @@ sourceSchemas:
         holderOrder(discount: Int @require(field: "holder<Customer>.discount")): Order
         holderPrice(discount: Int @require(field: "holder<Customer>.discount")): Int
         id: String!
+        sku: String! @shareable
+        zone: Int
       }
     interactions:
       - request:
@@ -290,8 +292,22 @@ sourceSchemas:
       }
 
       type Order @key(fields: "id") {
+        tariff(zone: Int @require(field: "zone")): Int
         id: String!
-        tariff: Int
+      }
+  - name: stocks
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderBySku(sku: String!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "sku") {
+        sku: String!
+        stock: String
       }
 operationPlan:
   id: 1e2f9f3b7a0fcc5567f1fc755f1f7ffa3d73ce7816b2ca8affcdd905ed03c2f1
