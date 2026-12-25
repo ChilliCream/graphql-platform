@@ -201,11 +201,16 @@ public partial class GuideTests
         Assert.Contains("RenameProject RenameProject(", examples[0], StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task DiagnosticPage_Should_ReportOnlyTheMissingScope_When_CompilingEachExampleWithTheDeclarations()
+    [Theory]
+    [InlineData("FOAM402", 1, 3, 5, 7, 9, 11)]
+    [InlineData("FOAM404", 1, 3)]
+    [InlineData("FOAM501", 1, 4, 6, 8)]
+    public async Task DiagnosticPage_Should_ReportOnlyTheWrongExamples_When_CompilingEachExampleWithTheDeclarations(
+        string id,
+        params int[] wrong)
     {
         // arrange
-        var page = ReadDiagnosticPage("FOAM501");
+        var page = ReadDiagnosticPage(id);
         var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
         var quoted = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.TrimEnd();
         var messages = new List<string>();
@@ -225,14 +230,14 @@ public partial class GuideTests
             }
 
             var issue = Assert.Single(issues);
-            Assert.Equal("FOAM501", issue.Id);
+            Assert.Equal(id, issue.Id);
             messages.Add(issue.GetMessage());
             reported.Add(index);
         }
 
         // assert
-        Assert.Equal([1, 4, 6, 8], reported);
-        Assert.Equal(quoted, messages[0]);
+        Assert.Equal(wrong, reported);
+        Assert.Contains(quoted, messages);
     }
 
     [Fact]
@@ -304,14 +309,6 @@ public partial class GuideTests
 
     private static string ReadReadme()
         => File.ReadAllText(Path.Combine(FindFoamRoot(), "README.md")).ReplaceLineEndings("\n");
-
-    private static string Snippet(string chapter, string prefix, string contains = "")
-        => ChapterBlock()
-            .Matches(chapter)
-            .Select(m => m.Groups["code"].Value)
-            .Single(code =>
-                code.StartsWith(prefix, StringComparison.Ordinal) && code.Contains(contains, StringComparison.Ordinal)
-            );
 
     [GeneratedRegex(@"^```csharp\n(?<code>.*?)\n^```$", RegexOptions.Singleline | RegexOptions.Multiline)]
     private static partial Regex ChapterBlock();

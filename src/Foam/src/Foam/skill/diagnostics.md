@@ -149,6 +149,7 @@ Foam reports these as warnings, and each one means that the code does not do wha
 | [FOAM309](../diagnostics/foam309.md) | `OrElse` or `MapError` on a step that cannot fail | Remove the handler |
 | [FOAM312](../diagnostics/foam312.md) | `Validate` of steps of which none can fail | `from` clauses, or `WhenAll` |
 | [FOAM313](../diagnostics/foam313.md) | `Retry` for an error that the step cannot have | Remove it, or put it on the step that has the error |
+| [FOAM409](../diagnostics/foam409.md) | `[Proves<...>]` on an input of a leaf that returns a `bool`, without `When` | `When = true` if the answer decides, see [conditions](conditions.md) |
 | [FOAM512](../diagnostics/foam512.md) | Steps that overlap and share one `[Scoped]` resource | One resource for each branch or item, or steps in sequence |
 
 To make the build fail on them, add the ids to `<WarningsAsErrors>` in the project file. An arm of a handler for an error that the step does not have is no warning: it is the C# error CS8121. Remove the arm.

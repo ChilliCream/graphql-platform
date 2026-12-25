@@ -9,7 +9,7 @@ description: "Condition without an establishing step: what this Foam build error
 # What you saw
 
 ```text wrap
-'Steps.Save(project)' requires 'Writable' on input 'Project' with value 'project'. No visible step establishes it on 'Project'. Add a leaf check with '[Proves<Writable>] Project Project' that fails when the check fails. Start with '[Step] partial record CheckWritable([Proves<Writable>] Project Project)'. Compose it before 'Steps.Save(project)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.
+'Save(project)' requires 'Writable' on input 'Project' with value 'project'. No visible step establishes it on 'Project'. Add a leaf check with '[Proves<Writable>] Project Project' that fails when the check fails. Start with '[Step] partial record CheckWritable([Proves<Writable>] Project Project)'. Compose it before 'Save(project)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.
 ```
 
 # Why it fires
@@ -188,13 +188,14 @@ public sealed partial record ReserveDefault
 
 # What not to do
 
-Do not add `[Proves<T>]` to a leaf that succeeds without checking. Foam trusts the leaf's promise, so the build can pass even when the value does not meet the condition. Keep `[Pre<T>]` on the step that needs the fact.
+Do not add `[Proves<T>]` to a leaf that succeeds without checking. Foam trusts `Proves` on a leaf, so the build can pass even when the value does not meet the condition. Keep `[Pre<T>]` on the step that needs the fact.
 
 Do not try to switch this error off. If the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<T>]`, where a reviewer sees it.
 
 # Related
 
 - [FOAM401: Missing input condition](./foam401.md): a compatible check exists, but the composition has not established the fact on the value it passes.
-- [FOAM402: Unproven postcondition](./foam402.md): a composition promises a fact without establishing it on every successful path.
+- [FOAM402: Unproven postcondition](./foam402.md): a composition guarantees a fact without establishing it on every successful path.
 - [FOAM404: Unnamed postcondition argument](./foam404.md): a check has no named value to attach its fact to.
+- [FOAM405: Attribute for the other kind of step](./foam405.md): a leaf declares `Post`, or a composition declares `Proves`.
 - [Conditions](../conditions/index.md): keep a check with the value it protects.

@@ -80,7 +80,7 @@ A copy could also have a different value for the project's `Writable` property, 
 
 ## Check a changed copy
 
-Adding `where CanWrite(copy)` to the operation above does not remove the error, because Foam cannot track a value made with `let` or `Map`. It can track a value that a step returns, so create the copy in a step:
+Adding `where CanWrite(copy)` to the operation above does not remove the error. Foam cannot follow the copy that `project with { Id = 7 }` makes in this operation. It can follow a value that a step returns, so make the copy in a step:
 
 ```csharp
 [Step]
@@ -150,7 +150,7 @@ A read-only project could now reach `Rename`, so Foam rejects the operation. Rem
 
 # The check does not always run
 
-`When` runs a step only if a condition is true. In this example, it runs `CanWrite` only if `IsExternal`, a `bool` input of the operation, is true:
+The method `.When(...)` runs a step only if its argument is true. In this example, it runs `CanWrite` only if `IsExternal`, a `bool` input of the operation, is true:
 
 <SyntaxTabs>
 <Linq>
@@ -247,6 +247,77 @@ The answer also has to be the one that the check gave. A `bool` that `Map` compu
 # The check receives a boxed struct
 
 If the input of the check has the type `object` or an interface and you pass a struct, C# copies the struct into a new object. The check then establishes the condition for that object, not for your struct. Declare the input of the check with the type of the struct, or use a class. If no visible check takes the struct itself, Foam reports [FOAM403](./foam403.md) instead.
+
+If you want one check to accept several types, use a type parameter instead of `object` for its input. That way, you can pass a struct to the check without boxing it.
+
+Here `ProjectKey` is a struct. Before you can pass a key to `RemoveProject`, you need to establish `Deletable` for that key:
+
+```csharp
+public readonly record struct ProjectKey(int Id);
+
+public interface IPermissionProof
+{
+    static abstract string Permission { get; }
+}
+
+public sealed class Deletable : IPermissionProof
+{
+    public static string Permission => "project:delete";
+}
+
+[Step]
+public readonly partial record struct RemoveProject(
+    [Pre<Deletable>] ProjectKey Key)
+{
+    private void Execute(ProjectStore store) => store.Remove(Key.Id);
+}
+```
+
+`RequirePermission` takes the value as `T`. Its second type parameter, `TProof`, lets the caller [choose the condition to prove](../conditions/index.md#use-one-check-for-many-conditions).
+
+```csharp
+public interface ICurrentUser
+{
+    bool Has<T>(string permission, T resource);
+}
+
+public sealed record PermissionDenied(string Permission);
+
+[Step]
+public readonly partial record struct RequirePermission<T, TProof>(
+    [Proves(nameof(TProof))] T Resource)
+    where TProof : IPermissionProof
+{
+    private Result<Unit> Execute(ICurrentUser user)
+        => user.Has(TProof.Permission, Resource)
+            ? Ok()
+            : Error(new PermissionDenied(TProof.Permission));
+}
+```
+
+Write both types at the call: `ProjectKey` for the input and `Deletable` for the condition. `RequirePermission<object, Deletable>(key)` would box the key again. With `ProjectKey`, the check proves `Deletable` for the same key that `RemoveProject` receives, and the operation builds:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from key in Ok(new ProjectKey(Id))
+where RequirePermission<ProjectKey, Deletable>(key)
+from removed in RemoveProject(key)
+select removed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+Ok(new ProjectKey(Id))
+    .Do(key => RequirePermission<ProjectKey, Deletable>(key))
+    .Then(key => RemoveProject(key))
+```
+
+</Fluent>
+</SyntaxTabs>
 
 # The operation can change the checked value
 

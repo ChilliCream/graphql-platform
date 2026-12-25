@@ -106,4 +106,4 @@ public readonly partial record struct Rename([Pre<Writable>] Project Project, st
 
 - [FOAM405: Attribute for the other kind of step](./foam405.md): a leaf declares `Post`, or a composition declares `Proves`.
 - [FOAM407: Open condition type](./foam407.md): the call does not decide the condition.
-- [Conditions](../conditions/index.md): declare a check and require it.
+- [Use one check for many conditions](../conditions/index.md#use-one-check-for-many-conditions).

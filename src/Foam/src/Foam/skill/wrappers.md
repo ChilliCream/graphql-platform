@@ -111,7 +111,7 @@ public sealed partial record Both<T>(IStep<T> Next, IStep<T> Other)
 A step can have type parameters in two forms, and every other form is [FOAM505](../diagnostics/foam505.md):
 
 - **A generic wrapper**, as above: the first type parameter is the type of the child and of the result.
-- **A generic leaf.** It has at most two type parameters, and both can have constraints. It cannot be a Mocha message. A leaf that cannot fail returns any value, such as `T?`, or nothing. A leaf that can fail returns `Result<X>`, where neither `X` nor any of its error types depends on a type parameter: `Result<Unit>` with `Error(new AccessDenied(...))` builds, `Result<T>` and `Error(new DeniedFor<T>(...))` do not. So one check can prove many conditions, see [conditions](conditions.md):
+- **A generic leaf.** It has at most two type parameters, and both can have constraints. It cannot be a Mocha message. A leaf that cannot fail returns nothing or any value: a generic lookup returns `T?` and reports "nothing found" as `null`, and the composition decides what that means. A leaf that can fail returns `Result<X>`, where neither `X` nor any of its error types depends on a type parameter: `Result<Unit>` with `Error(new AccessDenied(...))` builds, `Result<T>` and `Error(new DeniedFor<T>(...))` do not. So one check can prove many conditions, see [conditions](conditions.md):
 
 ```csharp
 // RequirePermission.cs

@@ -57,6 +57,11 @@ internal static class GuideModel
             private Result<Unit> Execute() => Project.Writable ? Ok() : Error(new AccessDenied(Project.Id));
         }
 
+        [Step] public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+        {
+            private bool Execute() => Project.Writable;
+        }
+
         [Step] public readonly partial record struct Rename([Pre<Writable>] Project Project, string Name)
         {
             private Project Execute(ProjectStore store)

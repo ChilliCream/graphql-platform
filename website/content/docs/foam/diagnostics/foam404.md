@@ -9,7 +9,7 @@ description: "Unnamed postcondition argument: what this Foam build error means a
 # What you saw
 
 ```text wrap
-'Steps.CheckQuantity(Requested + Reserved)' establishes 'Positive' on input 'Quantity', but there is no named value. Found 'Requested + Reserved' for 'Quantity'. Bind the value before the call. Pass the same name to 'Orders.CheckQuantity'. See https://chillicream.com/docs/foam/diagnostics/foam404 or docs/diagnostics/foam404.md in the Foam package.
+'CheckQuantity(Requested + Reserved)' establishes 'Positive' on input 'Quantity', but there is no named value. Found 'Requested + Reserved' for 'Quantity'. Bind the value before the call. Pass the same name to 'Orders.CheckQuantity'. See https://chillicream.com/docs/foam/diagnostics/foam404 or docs/diagnostics/foam404.md in the Foam package.
 ```
 
 # Why it fires
@@ -112,4 +112,4 @@ Do not add an argument label such as `quantity:` to the inline calculation. That
 - [FOAM105: Non-value step input](./foam105.md) and [FOAM106: Factory parameter name collision](./foam106.md): the problem is in the input declaration.
 - [FOAM204: Unmatched step argument](./foam204.md): no input matches the argument supplied at the call.
 - [FOAM508: Omitted wrapper child](./foam508.md): the call omits the step that the wrapper runs.
-- [Conditions](../conditions/index.md): keep a check with the value it protects.
+- [Compare two values](../conditions/index.md#compare-two-values): give the check a named record that holds both values.

@@ -123,4 +123,4 @@ public readonly partial record struct LockProject([Proves<Locked>] Project Proje
 
 - [FOAM408: When without a bool answer](./foam408.md): a leaf declares `When`, but its value is not a `bool`.
 - [FOAM402: Unproven postcondition](./foam402.md): a composition guarantees a condition that one of its paths does not establish.
-- [Conditions](../conditions/index.md): declare a check and require it.
+- [Let the caller decide with When](../conditions/index.md#let-the-caller-decide-with-when).

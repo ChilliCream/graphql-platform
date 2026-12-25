@@ -121,7 +121,7 @@ public sealed partial record GetWritableProject(int Id)
 ```
 
 - **Pass a leaf the value it works on.** `Rename(Project, Name)` works after any lookup. `RenameById(Id, Name)` would hide a second lookup.
-- **A write declares what it needs and leaves the check to the use case.** `[Proves<Writable>]` says that a successful `CanWrite` proves its input is writable. `[Pre<Writable>]` makes the build fail when `Rename` gets a project without that proof. See [conditions](conditions.md).
+- **A write declares what it needs and leaves the check to the use case.** `[Proves<Writable>]` says that a successful `CanWrite` proves its input is writable. `[Pre<Writable>]` makes the build fail when `Rename` gets a project without that proof. A composition that guarantees a condition declares `[Post<Writable>]`, and the build verifies it. See [conditions](conditions.md).
 - **Put behaviour around a step in a wrapper.** Write a transaction or an audit entry once, then use it as `Transaction(work)`. See [wrappers](wrappers.md). To time, log or trace steps, change no call and add a listener, see [observing](observing.md).
 - **Call a composition from another one only to run its whole use case.** To reuse a part of it, call its leaves.
 

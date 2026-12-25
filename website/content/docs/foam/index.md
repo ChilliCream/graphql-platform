@@ -136,7 +136,7 @@ public readonly partial record struct CanWrite(
 }
 ```
 
-`[Proves<Writable>]` declares a postcondition. It promises that the project is writable after the step succeeds. The step itself finds that out at run time by reading `Project.Writable`, a `bool` property of the project. `Result<Unit>` with `Ok()` means the step can fail but returns no value on success.
+`[Proves<Writable>]` tells Foam that `CanWrite` does the check itself. When the step succeeds, Foam treats the project as writable. The step itself finds that out at run time by reading `Project.Writable`, a `bool` property of the project. `Result<Unit>` with `Ok()` means the step can fail but returns no value on success.
 
 The `Rename` step saves the project with its new name:
 
@@ -154,7 +154,7 @@ public readonly partial record struct Rename(
 }
 ```
 
-`[Pre<Writable>]` is a precondition. The project must be known to be writable before `Rename` runs in an operation. Any step that promises the condition can satisfy this requirement, not only `CanWrite`. Since `Rename` has no expected error, it returns a plain `Project`.
+`[Pre<Writable>]` is a precondition. The project must be known to be writable before `Rename` runs in an operation. Any step that establishes the condition can satisfy this requirement, not only `CanWrite`. Since `Rename` has no expected error, it returns a plain `Project`.
 
 Remove the `CanWrite` check from `RenameProject`, and the build fails with this [FOAM401](./diagnostics/foam401.md) error from Foam:
 
@@ -162,7 +162,7 @@ Remove the `CanWrite` check from `RenameProject`, and the build fails with this 
 error FOAM401: 'Rename(project, Name)' requires 'Writable' on input 'Project' with value 'project'.
 ```
 
-A check on a different project does not count. If an operation has branches, the condition must hold on every path that leads to `Rename`. You can read more about this in [Conditions](./conditions/index.md).
+A check on a different project does not count. If an operation has branches, the condition must hold on every path that leads to `Rename`. See [Conditions](./conditions/index.md#pre-post-and-proves) for a guide to the three attributes.
 
 ## What Foam does not check
 

@@ -91,4 +91,4 @@ If you need the wrapper for several conditions, write one for each condition.
 - [FOAM206: Unexpected operation binding](./foam206.md): Foam cannot infer the type arguments of a call.
 - [FOAM401: Missing input condition](./foam401.md): a call requires a condition that is missing on the supplied value.
 - [FOAM406: Unknown type parameter name](./foam406.md): a condition names a type parameter that the step does not have.
-- [Conditions](../conditions/index.md): declare a check and require it.
+- [Use one check for many conditions](../conditions/index.md#use-one-check-for-many-conditions).

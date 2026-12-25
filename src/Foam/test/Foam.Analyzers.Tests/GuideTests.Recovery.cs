@@ -29,10 +29,6 @@ public partial class GuideTests
     [InlineData("FOAM302", "public sealed partial record TranslateProjectError", 1, null)]
     [InlineData("FOAM302", "private static ProjectNotFound Translate", 0, "FOAM302")]
     [InlineData("FOAM302", "private static ProjectNotFound Translate", 1, null)]
-    [InlineData("FOAM402", "public sealed partial record GetQuantityOrFallback", 0, "FOAM402")]
-    [InlineData("FOAM402", "public sealed partial record GetQuantityOrFallback", 1, null)]
-    [InlineData("FOAM402", "public sealed partial record RequirePositive", 0, "FOAM402")]
-    [InlineData("FOAM402", "public sealed partial record RequirePositive", 1, null)]
     [InlineData("FOAM507", "=> Child.MapError", 0, "FOAM507")]
     [InlineData("FOAM507", "=> Child.MapError", 1, null)]
     [InlineData("FOAM507", "=> Child.OrElse", 0, "FOAM506,FOAM507")]
@@ -65,10 +61,6 @@ public partial class GuideTests
             .ElementAt(index);
         var test = new CompilationTest(ImplicitUsings, withResilience: true);
         test.Add(code, "Example.cs");
-        if (page == "FOAM402")
-        {
-            test.Add(Snippet(chapter, "using Foam;", "public sealed partial record CheckQuantity"), "CheckQuantity.cs");
-        }
 
         await AssertRecoveryDiagnostics(test, expected);
     }

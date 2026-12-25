@@ -54,6 +54,6 @@ public sealed partial record CheckProjectMatch(int ProjectId, int ExpectedProjec
 
 - [FOAM105: Non-value step input](./foam105.md): an input uses a by-reference or `params` modifier.
 - [FOAM204: Unmatched step argument](./foam204.md): no input matches the argument supplied at the call.
-- [FOAM404: Unnamed postcondition argument](./foam404.md): the call does not pass a named value to an input with a postcondition.
+- [FOAM404: Unnamed postcondition argument](./foam404.md): the call does not pass a named value to an input with `Proves` or `Post`.
 - [FOAM508: Omitted wrapper child](./foam508.md): the call omits the wrapper's child step.
 - [Your first Foam step](../first-step.md): declare inputs on the step record.

@@ -38,7 +38,7 @@ public sealed partial record CheckQuantity([Proves<Positive>] int Quantity)
 
 ## The original input is not checked
 
-`ValidateQuantity` promises a fact about its input, but `Ok()` succeeds without checking it.
+`ValidateQuantity` guarantees that its input is positive, but `Ok()` succeeds without checking it.
 
 ```csharp
 using Foam;
@@ -53,7 +53,7 @@ public sealed partial record ValidateQuantity([Post<Positive>] int Quantity)
 }
 ```
 
-Call the check on `Quantity` itself. If it fails, the composition fails rather than making the promise.
+Call the check on `Quantity` itself. If it fails, the composition fails too, so every successful path establishes `Positive`.
 
 ```csharp
 using Foam;
@@ -175,7 +175,7 @@ public sealed partial record GetAvailableQuantity(int Quantity, int Reserved)
 }
 ```
 
-If only the available quantity must be positive, move the check after `Map`. This checks the value the composition promises to return.
+If only the available quantity must be positive, move the check after `Map`. That way, the composition guarantees `Positive` for the quantity it returns.
 
 ```csharp
 using Foam;
@@ -299,4 +299,4 @@ Do not add another annotation in place of the check. For example, a leaf that de
 - [FOAM401: Missing input condition](./foam401.md): a call requires a fact that is missing on the supplied value.
 - [FOAM403: Condition without an establishing step](./foam403.md): no visible step can establish the required fact.
 - [FOAM404: Unnamed postcondition argument](./foam404.md): Foam has no named input value to attach a fact to.
-- [Conditions](../conditions/index.md): keep a check with the value it protects.
+- [Guarantee a condition from an operation](../conditions/index.md#guarantee-a-condition-from-an-operation).

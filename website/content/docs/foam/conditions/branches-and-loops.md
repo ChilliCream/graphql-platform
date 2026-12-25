@@ -71,6 +71,126 @@ If a read-only project already has the requested name, the first version returns
 
 If a step after the choice requires a condition, every branch that leads to that step must establish the condition for the project it passes on. The same rules apply to a `switch` expression.
 
+# Branch on the answer of a check
+
+[HasWriteAccess](./index.md#let-the-caller-decide-with-when) answers with a `bool` instead of returning an error. Its `When = true` means that only the branch where `allowed` is `true` can rely on `Writable`. Put `Rename` in that branch and use `Ok(project)` in the other to return a read-only project unchanged:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+from result in (IStep<Project>)(allowed
+    ? Rename(project, Name)
+    : Ok(project))
+select result
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(project => HasWriteAccess(project)
+        .Then(IStep<Project> (allowed) => allowed
+            ? Rename(project, Name)
+            : Ok(project)))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+If you want to return an error first, test `!allowed`. This time you can put `Rename` after the conditional. The error stops the operation, so the only path that continues is the one where `allowed` was `true`. Every later step can rely on `Writable` for this project.
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+where !allowed ? Error(new AccessDenied(project.Id)) : Ok()
+from renamed in Rename(project, Name)
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Do(project => HasWriteAccess(project)
+        .Then(allowed => !allowed
+            ? Error(new AccessDenied(project.Id))
+            : Ok()))
+    .Then(project => Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+## Test the answer on its own
+
+`allowed && project.Name != Name` expresses both requirements for a rename: you have access and the name would change. The logic is correct, but Foam follows only `allowed` or `!allowed` as the entire test before `?`. Combining the tests gives you [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested) at `Rename`. Even `allowed == true` or a `switch` on the answer won't work.
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+from result in (IStep<Project>)(allowed && project.Name != Name
+    ? Rename(project, Name) // FOAM401
+    : Ok(project))
+select result
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(project => HasWriteAccess(project)
+        .Then(IStep<Project> (allowed) => allowed && project.Name != Name
+            ? Rename(project, Name) // FOAM401
+            : Ok(project)))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Give each test its own conditional. Compare the names first, then ask for access only in the branch where the name would change:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from result in (IStep<Project>)(project.Name == Name
+    ? Ok(project)
+    : HasWriteAccess(project)
+        .Then(IStep<Project> (allowed) => allowed
+            ? Rename(project, Name)
+            : Ok(project)))
+select result
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(IStep<Project> (project) => project.Name == Name
+        ? Ok(project)
+        : HasWriteAccess(project)
+            .Then(IStep<Project> (allowed) => allowed
+                ? Rename(project, Name)
+                : Ok(project)))
+```
+
+</Fluent>
+</SyntaxTabs>
+
 # Check each item in a loop
 
 When each item needs its own check, put the check inside the loop. In this example, `ForEach` goes through the list of project IDs in `Ids`. For each ID, it loads the project, checks whether it can be written to and renames it.
@@ -142,6 +262,6 @@ from renamed in Rename(project, Name) // FOAM401
 select renamed
 ```
 
-The same happens in a lambda that takes the whole tuple as one parameter. Separate parameters also keep a condition that a step in the group promises on its return value.
+The same happens in a lambda that takes the whole tuple as one parameter. Separate parameters also keep a condition that a step in the group proves on its return value.
 
 A step inside `WhenAll` cannot rely on a check performed by another step in the same group, because that check may not have finished yet. Once the whole group has succeeded, its checks count for the steps that follow.

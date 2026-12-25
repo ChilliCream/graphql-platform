@@ -227,7 +227,7 @@ public sealed partial record Forward<T, TLabel>(IStep<T> Next, TLabel Label, str
 
 ## A generic type parameter has a constraint
 
-The only constraint that Foam supports is `class` on the first type parameter. This wrapper uses `notnull`:
+For a generic wrapper, Foam supports only `class` on the first type parameter. A generic leaf may constrain both type parameters. This wrapper uses `notnull`:
 
 ```csharp
 using Foam;

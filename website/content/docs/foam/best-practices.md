@@ -134,9 +134,7 @@ GetProjectBySlug(Slug)
 
 A write step should take the project that passed the check, rather than its ID.
 
-A [condition](./conditions/index.md#ask-for-the-check) is something that must be true before a step runs. Here, the project must be writable. One step promises this with `[Proves<Writable>]` and another requires it with `[Pre<Writable>]`.
-
-These attributes use a type to identify the condition, so we define an empty class called `Writable`. The Boolean property `Writable` is what `CanWrite` checks at run time.
+A [condition](./conditions/index.md#ask-for-the-check) is something that must be true about a value before a step uses it. Here, the project must be writable. Give the condition a name with an empty class, `Writable`, and check the `Project.Writable` property at run time:
 
 ```csharp
 public sealed class Writable;
@@ -152,9 +150,9 @@ public readonly partial record struct CanWrite(
 }
 ```
 
-`[Proves<Writable>]` promises that the condition holds for this project when `CanWrite` returns `Ok()`.
+`[Proves<Writable>]` tells Foam that when `CanWrite` returns `Ok()`, the condition holds for the project you passed in.
 
-`RenameById` takes an ID and loads the project again, costing another read and possibly changing a different version from the one checked. Instead, `Rename` takes the project and uses `[Pre<Writable>]` to require the promise for that exact project.
+`RenameById` takes an ID and loads the project again. That costs another read and could give you a different version from the one you checked. Instead, pass the project to `Rename` and use `[Pre<Writable>]` to require the condition for that exact project.
 
 <DoDont>
 <Dont title="Loads the project again after the check">
@@ -198,11 +196,115 @@ public readonly partial record struct Rename(
 </Do>
 </DoDont>
 
-If even one path through an operation reaches `Rename` without that promise, the build fails. For a `RenameProject` operation without `CanWrite`, the error message begins like this:
+If any path reaches `Rename` without establishing `Writable`, the build fails. Leave `CanWrite` out of `RenameProject` and you get [FOAM401](./diagnostics/foam401.md):
 
 ```text wrap
 error FOAM401: 'Rename(project, Name)' requires 'Writable' on input 'Project' with value 'project'.
 ```
+
+## Return an error from the check, or a bool with When
+
+If a check has its own error, return a `Result` as `CanWrite` does. If each caller needs to decide, return a `bool` and [use `When = true`](./conditions/index.md#let-the-caller-decide-with-when) to say which answer proves the condition.
+
+Here `HasWriteAccess` proves `Writable` only when it answers `true`:
+
+```csharp
+[Step]
+public readonly partial record struct HasWriteAccess(
+    [Proves<Writable>(When = true)] Project Project)
+{
+    private bool Execute() => Project.Writable;
+}
+```
+
+Both versions below build and prevent a write to a read-only project. But if every caller turns `false` into `AccessDenied`, each operation has to repeat that decision. Let `CanWrite` return the error in one place instead.
+
+<DoDont>
+<Dont title="Repeats the same error in every operation">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+where allowed
+    ? Ok()
+    : Error(new AccessDenied(project.Id))
+from renamed in Rename(project, Name)
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Do(project => HasWriteAccess(project)
+        .Then(allowed => allowed
+            ? Ok()
+            : Error(new AccessDenied(project.Id))))
+    .Then(project => Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Dont>
+<Do title="Returns the error from the check">
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+where CanWrite(project)
+from renamed in Rename(project, Name)
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Do(project => CanWrite(project))
+    .Then(project => Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+</Do>
+</DoDont>
+
+Return a `bool` when callers handle a denial differently. One might report `AccessDenied`, while this one returns the project unchanged:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+from result in (IStep<Project>)(allowed
+    ? Rename(project, Name)
+    : Ok(project))
+select result
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(project => HasWriteAccess(project)
+        .Then(IStep<Project> (allowed) => allowed
+            ? Rename(project, Name)
+            : Ok(project)))
+```
+
+</Fluent>
+</SyntaxTabs>
 
 ## Know what the build does not check
 
@@ -227,7 +329,7 @@ var result = await executor.ExecuteAsync(
 </Do>
 </DoDont>
 
-Foam trusts the promise made by `CanWrite`. It cannot tell whether the permission decision is correct, so you need to test that yourself. Foam also cannot know whether the stored project changes between the check and the write.
+Foam trusts `Proves` on `CanWrite`. It can't tell whether the permission decision is correct, so [test the check](./testing.md#test-a-check) with a writable project and a read-only one. Foam also cannot know whether the stored project changes between the check and the write.
 
 ## Calculate small values without a step
 

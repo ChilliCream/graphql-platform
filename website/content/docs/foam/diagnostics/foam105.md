@@ -90,6 +90,6 @@ public sealed partial record CountSampleIds
 - [FOAM104: Non-positional step input storage](./foam104.md): a constructor or member bypasses the positional input.
 - [FOAM106: Factory parameter name collision](./foam106.md): two inputs generate the same factory parameter name.
 - [FOAM204: Unmatched step argument](./foam204.md): a call supplies an argument with no matching input.
-- [FOAM404: Unnamed postcondition argument](./foam404.md): a call supplies no named value for an input with a postcondition.
+- [FOAM404: Unnamed postcondition argument](./foam404.md): a call supplies no named value for an input with `Proves` or `Post`.
 - [FOAM508: Omitted wrapper child](./foam508.md): a call omits the child step that its wrapper runs.
 - [Your first Foam step](../first-step.md): declare a step and pass its positional inputs.

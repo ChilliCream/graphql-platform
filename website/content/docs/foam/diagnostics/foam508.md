@@ -122,7 +122,7 @@ public sealed partial record VerifyOrder
 # Related
 
 - [FOAM204: Unmatched step argument](./foam204.md): an argument is present but matches no input.
-- [FOAM404: Unnamed postcondition argument](./foam404.md): a postcondition has no named value to attach to at the call site.
+- [FOAM404: Unnamed postcondition argument](./foam404.md): a check has no named value to attach its fact to.
 - [FOAM105: Non-value step input](./foam105.md) and [FOAM106: Factory parameter name collision](./foam106.md): the error is in the input declaration.
 - [FOAM505: Invalid wrapper signature](./foam505.md): the wrapper does not declare a supported child contract.
 - [Wrap one step in another](../wrapping-steps.md): supply the child as a factory argument or as the receiver of a generated extension method.

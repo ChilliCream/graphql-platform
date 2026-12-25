@@ -16,9 +16,11 @@ A **fact** is a condition that a check has proved for one value, named by an emp
 | `[Proves(nameof(T))]`, `[Pre(nameof(T))]` | The condition is the type argument for `T` in the call. |
 | `[Pre<TransactionScope>]` on the record | Every call of the step must be inside a `Provide` of a `TransactionScope`, directly or through a [wrapper](wrappers.md). [Resources](resources.md) has an example. |
 
-Foam trusts the `Proves` of a leaf, so the leaf must contain the real check. Test that check with a value that passes and one that fails, see [testing](testing.md). Foam verifies the `Post` of a composition from the steps it calls. The wrong attribute for the kind of step is [FOAM405](../diagnostics/foam405.md).
+Foam trusts the `Proves` of a leaf, so the leaf must contain the real check. Test that check with a value that passes and one that fails, see [testing](testing.md). Foam verifies the `Post` of a composition from the steps it calls. `Post` is optional, except in a composition that calls itself: with it, the build reports a missing check in the composition, without it only at the calls that need the fact. The wrong attribute for the kind of step is [FOAM405](../diagnostics/foam405.md).
 
-C# does not accept a type parameter in `[Pre<T>]`, so a generic step names it with `nameof`. Write the condition in the call, as in `Audit<Writable>(project)`:
+**To compare two values, name the rule and check one record that holds both.** A fact belongs to one value, so `Current < Limit` becomes `[Proves<BelowLimit>] MemberCount Count`. Create the record once, as in `let count = new MemberCount(current, limit)`, and pass `count` to the check and to the write. For `Amount > 30`, name the fact `LargeOrder` and keep the `30` in the leaf.
+
+C# does not accept a type parameter in `[Pre<T>]`, so a generic step names it with `nameof`. In the same way, one generic check proves many conditions: `RequirePermission<Printable>(project)` in [wrappers](wrappers.md#write-a-generic-step) proves `Printable` and nothing else. Write the condition in the call, as in `Audit<Writable>(project)`:
 
 ```csharp
 // Audit.cs
@@ -72,7 +74,7 @@ public sealed partial record ArchiveAndRename(int Id, string Name)
 }
 ```
 
-A leaf that produces a value with a condition can promise it on the return value:
+A leaf that produces a value with a condition can prove it on the return value:
 
 ```csharp
 // CreateProject.cs
@@ -127,7 +129,7 @@ Only `allowed ? ... : ...` and `!allowed ? ... : ...` count. `allowed && other`,
 | A new value: `project with { ... }`, a second lookup, the result of a write | No. Name the new value and check that name. |
 | The name is assigned, or passed by `ref` or `out`, anywhere in `Execute` | No, not even after another check. Compute the new value under a new name. |
 | An `OrElse` arm turns the failed check into `Ok()` | No. Let the error pass, or replace it with `MapError`. |
-| Only one branch runs the check, or the check is under `When`: `CanWrite(project).When(condition)` skips the check and succeeds when `condition` is false | No. Check on every branch that leads to the write. |
+| Only one branch runs the check, or the check is under the method `When`: `CanWrite(project).When(condition)` skips the check and succeeds when `condition` is false | No. Check on every branch that leads to the write. |
 | The check ran in the body of `ForEach` | Only until the end of that iteration |
 | The check ran in a branch of `WhenAll` | Not in the other branches. After the group succeeds, yes. |
 | The check ran in a step of `Validate` | Not in the other steps, also not in a later one. After the group succeeds, yes. |

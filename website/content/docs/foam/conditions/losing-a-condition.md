@@ -16,7 +16,10 @@ This table shows when a condition still holds after a check:
 | load the project a second time                        | No                                                            |
 | use the project that `Rename` returns                 | No                                                            |
 | turn the denial into a success with `OrElse`          | [No](#ignored-denials-and-skipped-checks)                     |
-| skip the check with `When`                            | [No](#ignored-denials-and-skipped-checks)                     |
+| skip the check with the method `When`                 | [No](#ignored-denials-and-skipped-checks)                     |
+| ignore the `bool` that the check returns              | [No](#answers-that-do-not-count)                              |
+| change that `bool` with `Map`                         | [No](#the-answer-is-changed-with-map)                         |
+| replace the error of the check with a `bool`          | [No](#the-answer-is-replaced-with-orelse)                     |
 | assign to the name anywhere in the operation          | No, use a new name for the changed value                      |
 | cast it through `object` or to an unrelated interface | No                                                            |
 
@@ -88,7 +91,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-`When` runs a step only if a `bool` is true. In the next example, the operation has an additional `bool` input called `IsExternal`. The `CanWrite` check would not run at all if this flag were false:
+The method `When` runs a step only if a `bool` is true. In the next example, the operation has an additional `bool` input called `IsExternal`. The `CanWrite` check would not run at all if this flag were false:
 
 <SyntaxTabs>
 <Linq>
@@ -114,11 +117,166 @@ GetProjectById(Id)
 
 In both cases, `Rename` could receive a read-only project. That is why Foam rejects both operations at build time with `FOAM401`.
 
-Instead, let any error from `CanWrite` reach the caller and run the check without `When`.
+Remove the call to the method `When` so that `CanWrite` always runs, and let any error reach the caller.
+
+# Answers that do not count
+
+[HasWriteAccess](./index.md#let-the-caller-decide-with-when) returns a `bool`. Its `When = true` means that only `true` proves `Writable`. This operation runs the check but ignores `allowed`, so even a `false` answer would lead to `Rename`:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+from renamed in Rename(project, Name) // FOAM401
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(project => HasWriteAccess(project)
+        .Then(allowed => Rename(project, Name))) // FOAM401
+```
+
+</Fluent>
+</SyntaxTabs>
+
+To fix [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested), [branch on the answer](./branches-and-loops.md#branch-on-the-answer-of-a-check) with `allowed` or `!allowed`. The method `When` doesn't count as that test.
+
+You can give the answer another name with `let`, change an error with `MapError` or wrap the check in a transaction. In each case, you're still testing the answer the check gave.
+
+## The answer is changed with Map
+
+`Map` computes a new `bool`. Here `answer || IsExternal` is `true` for every external project, even a read-only one. Testing that value no longer tells you whether `HasWriteAccess` answered `true`:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+    .Map(answer => answer || IsExternal)
+where allowed ? Ok() : Error(new AccessDenied(project.Id))
+from renamed in Rename(project, Name) // FOAM401
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Do(project => HasWriteAccess(project)
+        .Map(answer => answer || IsExternal)
+        .Then(allowed => allowed
+            ? Ok()
+            : Error(new AccessDenied(project.Id))))
+    .Then(project => Rename(project, Name)) // FOAM401
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Even `Map(answer => !answer)` with the branches swapped gives you [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested). Remove `Map` and test `!allowed` directly if you want the negative branch first.
+
+## The answer is replaced with OrElse
+
+A busy access service can't tell you whether to allow a write. That's different from a denial. `AskForAccess` returns `Result<bool>` so it can give you either answer or fail with `AccessServiceBusy` if the service returns `null`:
+
+```csharp
+public interface IAccessService
+{
+    bool? CanWrite(int projectId);
+}
+
+public sealed record AccessServiceBusy;
+
+[Step]
+public readonly partial record struct AskForAccess(
+    [Proves<Writable>(When = true)] Project Project)
+{
+    private Result<bool> Execute(IAccessService service)
+        => service.CanWrite(Project.Id) is { } answer
+            ? Ok(answer)
+            : Error(new AccessServiceBusy());
+}
+```
+
+Here `OrElse` turns `AccessServiceBusy` into `Ok(true)`. The conditional tests `allowed`, but the `true` that lets the write go ahead could have come from `OrElse` rather than the check:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in AskForAccess(project)
+    .OrElse(error => error switch
+    {
+        AccessServiceBusy => Ok(true),
+        _ => error
+    })
+where allowed ? Ok() : Error(new AccessDenied(project.Id))
+from renamed in Rename(project, Name) // FOAM401
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Do(project => AskForAccess(project)
+        .OrElse(error => error switch
+        {
+            AccessServiceBusy => Ok(true),
+            _ => error
+        })
+        .Then(allowed => allowed
+            ? Ok()
+            : Error(new AccessDenied(project.Id))))
+    .Then(project => Rename(project, Name)) // FOAM401
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Changing the fallback to `Ok(false)` still gives you [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested). Foam doesn't accept a replacement answer from `OrElse`.
+
+Remove `OrElse` to let `AccessServiceBusy` reach the caller. Now the conditional tests only answers from `AskForAccess`: `false` returns `AccessDenied`, and only `true` leads to `Rename`.
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in AskForAccess(project)
+where allowed ? Ok() : Error(new AccessDenied(project.Id))
+from renamed in Rename(project, Name)
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Do(project => AskForAccess(project)
+        .Then(allowed => allowed
+            ? Ok()
+            : Error(new AccessDenied(project.Id))))
+    .Then(project => Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
 
 # Check the project that Rename returns
 
-`Rename` returns a new project and does not promise `Writable` for it.
+`Rename` returns a new project and does not prove `Writable` for it.
 
 In this example, the operation renames a project twice and uses `CanWrite` to establish `Writable` on the result of the first rename before passing it to the second:
 
@@ -148,11 +306,11 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-If `Rename` itself promised `Writable` on its return value with `[return: Proves<Writable>]`, the second check would not be needed.
+If `Rename` itself proved `Writable` on its return value with `[return: Proves<Writable>]`, the second check would not be needed.
 
 # Make a changed copy in a step
 
-When you need a changed copy of a project, make it in a step of its own. Foam cannot track a copy that the operation makes with `let` or `Map`, so not even a check on the copy helps. This operation does not build:
+When you need a changed copy of a project, make it in a step of its own. In this operation, Foam can't follow the copy made by `project with { Name = "Draft" }`, even though you check `copy` before passing it to `Rename`:
 
 <SyntaxTabs>
 <Linq>

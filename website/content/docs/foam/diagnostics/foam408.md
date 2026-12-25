@@ -116,4 +116,4 @@ Do not remove `When` from a leaf that also succeeds when the check fails. Caller
 
 - [FOAM409: Proof ignores the answer](./foam409.md): a leaf returns a `bool`, but its success alone is the proof.
 - [FOAM405: Attribute for the other kind of step](./foam405.md): a composition declares `Proves`.
-- [Conditions](../conditions/index.md): declare a check and require it.
+- [Let the caller decide with When](../conditions/index.md#let-the-caller-decide-with-when).

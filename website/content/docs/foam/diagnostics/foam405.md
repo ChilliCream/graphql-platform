@@ -133,4 +133,4 @@ Do not write `Proves` on a leaf that does not check anything, only to make the e
 
 - [FOAM402: Unproven postcondition](./foam402.md): a composition guarantees a condition that one of its paths does not establish.
 - [FOAM406: Unknown type parameter name](./foam406.md): a condition names a type parameter that the step does not have.
-- [Conditions](../conditions/index.md): declare a check and require it.
+- [Guarantee a condition from an operation](../conditions/index.md#guarantee-a-condition-from-an-operation).

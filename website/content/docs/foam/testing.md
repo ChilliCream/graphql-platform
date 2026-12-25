@@ -38,6 +38,34 @@ Calling `CanWrite(project)` creates the step, and `ExecuteAsync` runs it. The st
 
 `result.IsOk` is `true` when the step succeeds and `false` when it returns an expected error.
 
+## Test each answer of a check with When
+
+Unlike `CanWrite`, [HasWriteAccess](./conditions/index.md#let-the-caller-decide-with-when) answers `false` for a read-only project instead of returning an error. Both answers are successes, so `result.IsOk` is always `true`.
+
+With `When = true`, only a `true` answer proves `Writable`. Foam trusts the check, so test `result.Value` twice: expect `true` for a writable project and `false` for a read-only one.
+
+```csharp
+public class HasWriteAccessTests
+{
+    [Fact]
+    public async Task Answers_true_for_a_writable_project()
+        => Assert.True(await AskAsync(new Project(1, "Draft", Writable: true)));
+
+    [Fact]
+    public async Task Answers_false_for_a_locked_project()
+        => Assert.False(await AskAsync(new Project(2, "Locked", Writable: false)));
+
+    private static async Task<bool> AskAsync(Project project)
+    {
+        var result = await new StepExecutor().ExecuteAsync(
+            HasWriteAccess(project), TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsOk);
+        return result.Value;
+    }
+}
+```
+
 # Test a step that uses a service
 
 A step gets its services from the executor's service provider, so the test registers the services that the step should use.
