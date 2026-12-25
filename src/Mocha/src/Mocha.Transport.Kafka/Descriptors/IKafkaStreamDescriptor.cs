@@ -19,6 +19,13 @@ public interface IKafkaStreamDescriptor
     IKafkaStreamDescriptor Consumer<TConsumer>() where TConsumer : class, IConsumer;
 
     /// <summary>
+    /// Sets the message type of a record that names none, which is a record without the headers
+    /// <c>x-message-type</c> and <c>x-enclosed-message-types</c>. Without it such a record is passed over.
+    /// </summary>
+    /// <returns>The descriptor for method chaining.</returns>
+    IKafkaStreamDescriptor DefaultMessageType<TMessage>() where TMessage : notnull;
+
+    /// <summary>
     /// Sets where the group starts to read a partition that it has no position for. It must be set.
     /// </summary>
     /// <param name="position">The position to start at.</param>

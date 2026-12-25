@@ -173,7 +173,7 @@ Delivery is **at least once**. Use the [transactional inbox](../reliability.md#d
 
 Register each handler on the bus and bind it explicitly with `Handler<T>()` or `Consumer<T>()` on the stream. You can handle several event types on one stream, but only one handler may match a given message, including through a base type or interface. Configure each topic and group pair once per bus.
 
-Mocha advances past a record when no handler takes its type. During a rolling deployment, an old instance can therefore pass over a new event on behalf of the whole group. Deploy the new handler to **all** group members before publishing that event. Mocha also passes over a record with a null value (a Kafka **tombstone**, used to mark a key as deleted).
+Mocha advances past a record when no handler takes its type. During a rolling deployment, an old instance can therefore pass over a new event on behalf of the whole group. Deploy the new handler to **all** group members before publishing that event.
 
 A stream binding only tells Mocha where to read. Use `ToKafkaTopic` to choose where to publish. Without an explicit destination, a matching queue handler can select another transport. Otherwise the default or first transport applies, and Kafka uses the topic name from the message naming convention.
 
@@ -309,14 +309,33 @@ Check the proposed offset. This reset can repeat work. To apply it, run the same
 
 # Read records from other producers
 
-A Java service can publish to the same topic. The topic name alone does not tell Mocha which handler to call. For the `OrderPlaced` record in `Program.cs`, send these bytes as UTF-8 text:
+If another service already writes orders to Kafka as JSON, you can read them without asking the producer to add Mocha headers. Tell the billing stream what a record means when it names no message type:
 
-| Part of the Kafka record | Example                                                                          |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| Key                      | `58168d5e-938e-4017-bcb0-817c4e42372f`                                           |
-| Value                    | `{"OrderId":"58168d5e-938e-4017-bcb0-817c4e42372f","Sequence":1,"Amount":49.99}` |
-| Header `x-message-type`  | `urn:message:global:order-placed`                                                |
-| Header `x-content-type`  | `application/json`                                                               |
+```csharp
+kafka.Stream("orders", group: "billing")
+    .DefaultMessageType<OrderPlaced>()
+    .Consumer<BillingConsumer>()
+    .StartFrom(StreamPosition.Earliest);
+```
+
+Mocha looks up `x-message-type` first, then tries the names in `x-enclosed-message-types`, a JSON array of strings. It uses the default only when neither header names a type. Missing or null headers and empty names do not count.
+
+If the record names types but **none is known**, Mocha passes it over and counts it rather than reading it as an order. It might be a new event that an older instance cannot handle yet. Without a default, Mocha also passes over unnamed records.
+
+The stream must have a handler or consumer for the default type or its [tombstone](#handle-deletions), or startup fails. If you [read copies from the error topic](#prepare-the-error-topic), set the same default on that stream. The copy still has the original headers.
+
+## Match the record format
+
+For the `OrderPlaced` record in `Program.cs`, the key and value below are UTF-8 text. With the default type above, the producer can omit both headers:
+
+| Part of the Kafka record  | Example                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| Key                       | `58168d5e-938e-4017-bcb0-817c4e42372f`                                           |
+| Value                     | `{"OrderId":"58168d5e-938e-4017-bcb0-817c4e42372f","Sequence":1,"Amount":49.99}` |
+| Optional `x-message-type` | `urn:message:global:order-placed`                                                |
+| Optional `x-content-type` | `application/json`                                                               |
+
+Without `x-content-type`, Mocha uses the first content type configured on the message type, the transport or the bus, in that order. This defaults to JSON, even when the record names its type. A body that cannot be deserialized fails with `UnreadableMessageException` and follows the stream's [failure policy](#decide-what-happens-when-a-record-fails).
 
 Match the JSON property names **including case**. With Mocha's default serializer, `"amount": 5` does not set `Amount`. A missing or differently cased property silently gets its default value, so the example consumer receives `0` and rejects the order.
 
@@ -324,11 +343,11 @@ If your producer uses `amount`, map that name with `[property: JsonPropertyName(
 
 To reject a missing property during deserialization, use a `required` property or mark the parameter with `[property: JsonRequired]`. Mocha then reports `UnreadableMessageException` instead of calling the handler. Both attributes are in `System.Text.Json.Serialization`.
 
-Use the exact [message identity](../messages.md#how-message-type-resolution-works) of the receiving service. Moving the example record into a namespace changes its default identity. To check the contract, inspect a record published by Mocha. Use the same key bytes and partitioning algorithm on all producers. Mocha uses `murmur2_random`, which matches the default Java producer for non-null keys.
+When the producer supplies a type name, use the receiving service's exact [message identity](../messages.md#how-message-type-resolution-works). Moving `OrderPlaced` into a namespace changes its default identity. To check the contract, inspect a record published by Mocha. Use the same key bytes and partitioning algorithm on all producers. Mocha uses `murmur2_random`, which matches the default Java producer for non-null keys.
 
-If `x-message-type` is absent or unknown, Mocha looks for the first registered identity in `x-enclosed-message-types`, a JSON array of strings. Without a match, the record is passed over. With a match but no `x-content-type`, deserialization fails and can block the partition.
+## Read envelope metadata
 
-The other envelope headers are optional:
+The producer can supply additional information in these headers:
 
 | Headers                                                                              | Format                                                                                                                                       |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -340,6 +359,79 @@ The other envelope headers are optional:
 Custom headers arrive as text, even for numbers and booleans. A decimal header can lose digits when the outbox or scheduler stores it as a floating-point number. Send a string when every digit matters.
 
 The example uses `IConsumer<OrderPlaced>` because an `IEventHandler<OrderPlaced>` does not receive the consume context. Inside `ConsumeAsync`, read `context.Features.Get<StreamRecordFeature>()`. It gives you `Stream`, `Group`, `Partition`, `Offset`, `Timestamp` and the original `Key` bytes. The key is not repeated in a `partition-key` header.
+
+# Handle deletions
+
+Suppose your service keeps a local copy of each customer. A producer writes customer updates to `customers`, using the customer ID as the key. On a **compacted** topic, Kafka periodically removes older records for each key and keeps the latest one. When the producer deletes a customer, your service needs to know which entry to remove from its own copy.
+
+The producer marks the deletion with a **tombstone**: a record with the customer's key and a null value. An empty value (zero bytes) is not a tombstone.
+
+```csharp
+await bus.PublishAsync(new Tombstone<Customer>("customer-42"), cancellationToken);
+```
+
+`Key` is the partition key. Use the same string you return from `UsePartitionKey<Customer>` so updates and deletions go to the same partition. Mocha sends the key as UTF-8 and names `Customer` in the headers, not `Tombstone<Customer>`.
+
+## Remove the local copy
+
+Keep the copy in a database shared by all instances in the group. Each instance reads only its assigned partitions, and after a restart the group resumes at its stored positions. This EF Core handler deletes the customer row. If the row is already gone, the delete does nothing:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Mocha;
+
+public sealed record Customer(string Id, string Name);
+
+public sealed class CustomerDeletedHandler(AppDbContext dbContext)
+    : IEventHandler<Tombstone<Customer>>
+{
+    public async ValueTask HandleAsync(
+        Tombstone<Customer> message,
+        CancellationToken cancellationToken)
+    {
+        await dbContext.Customers
+            .Where(customer => customer.Id == message.Key)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+}
+```
+
+Register `CustomerDeletedHandler` with `AddEventHandler<CustomerDeletedHandler>()` and bind it on the same stream as the handler that writes customer updates. With `Customer` as the default type, both handlers can read records from a producer that sends no headers:
+
+```csharp
+kafka.Stream("customers", group: "directory")
+    .DefaultMessageType<Customer>()
+    .Handler<CustomerUpdatedHandler>()
+    .Handler<CustomerDeletedHandler>()
+    .StartFrom(StreamPosition.Earliest);
+```
+
+The null value selects the deletion handler. Mocha passes over and counts a null value if the key is missing, the type is unknown or the stream has no matching tombstone handler. If a handler takes the tombstone but the key is not valid UTF-8, the record fails with `UnreadableMessageException`. The stream's [failure policy](#decide-what-happens-when-a-record-fails) applies and blocks the partition by default.
+
+Kafka removes tombstones too, so a slow group can miss deletions. Set `delete.retention.ms` (24 hours by default) longer than the longest delay you expect, including the time a new group needs to read the topic from the start.
+
+## Route a deletion to Kafka
+
+By default a tombstone goes where `Customer` goes. If that destination is a queue, publishing throws `NotSupportedException`: a queue has no key to delete. Give the tombstone its own Kafka destination in `AddMessageBus()`. Publish and send use separate routes, so configure both if you use both:
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .AddMessage<Tombstone<Customer>>(message => message
+        .Publish(route => route.ToKafkaTopic("customers"))
+        .Send(route => route.ToKafkaTopic("customers")))
+    .AddKafka(kafka => kafka.BootstrapServers("localhost:9092"));
+```
+
+You can schedule a tombstone or publish it through the outbox. By default, the outbox preserves order only within a transaction. To keep a deletion behind an update from an earlier transaction, give both types the same [outbox ordering key](../reliability.md#order-messages-across-transactions): `UseOutboxOrderingKey<Customer>(c => $"customer:{c.Id}")` and `UseOutboxOrderingKey<Tombstone<Customer>>(t => $"customer:{t.Key}")`.
+
+## Check handler registration
+
+Bind the tombstone handler to a stream. If it binds to a queue, the app fails at startup.
+
+Registering a handler for `Tombstone<Customer>` anywhere on the bus also makes `Customer` a known message type. Suppose `Customer` implements two interfaces and one stream has a handler for each. Both would take the same customer update. Startup fails and names those two handlers, not the new tombstone handler. Move one of the two to a separate stream endpoint with its own group.
+
+The [source generator](../handler-registration.md) registers the tombstone serializer, including for Native AOT. You do not need `Tombstone<Customer>` in your `JsonSerializerContext`. In AOT mode without the generator, register `Customer` with its enclosed types or startup fails. Only a stream handler that takes the tombstone needs `AddSerializer(new TombstoneSerializer<Customer>())` inside `AddMessage<Tombstone<Customer>>()`. Publishing alone does not require the serializer.
 
 # Run the service in production
 

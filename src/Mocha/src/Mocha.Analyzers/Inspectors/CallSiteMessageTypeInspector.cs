@@ -52,7 +52,13 @@ public sealed class CallSiteMessageTypeInspector : ISyntaxInspector
             || (knownSymbols.DbContextOutbox is not null
                 && SymbolEqualityComparer.Default.Equals(receiverType, knownSymbols.DbContextOutbox)))
         {
-            return TryHandleMessageBus(methodSymbol, invocation, semanticModel, cancellationToken, out syntaxInfo);
+            return TryHandleMessageBus(
+                knownSymbols,
+                methodSymbol,
+                invocation,
+                semanticModel,
+                cancellationToken,
+                out syntaxInfo);
         }
 
         // Try ISender (Mediator)
@@ -73,6 +79,7 @@ public sealed class CallSiteMessageTypeInspector : ISyntaxInspector
     }
 
     private static bool TryHandleMessageBus(
+        KnownTypeSymbols knownSymbols,
         IMethodSymbol methodSymbol,
         InvocationExpressionSyntax invocation,
         SemanticModel semanticModel,
@@ -174,6 +181,9 @@ public sealed class CallSiteMessageTypeInspector : ISyntaxInspector
 
             return false;
         }
+
+        // Mocha provides the tombstone types, so only the type that is deleted has to be registered.
+        messageType = knownSymbols.GetDeletedType(messageType) ?? messageType;
 
         if (IsOpenTypeParameter(messageType))
         {

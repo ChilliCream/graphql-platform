@@ -445,7 +445,9 @@ public partial class MessageBusBuilder : IMessageBusBuilder
             configure(setupContext);
         }
 
-        foreach (var messageType in _messageTypes.Values)
+        // A tombstone takes its identity from the type it deletes, which has to be initialized first.
+        foreach (var messageType in _messageTypes.Values
+            .OrderBy(static m => MessageType.IsTombstone(m.RuntimeType)))
         {
             messageType.Initialize(setupContext);
             messageRegistry.AddMessageType(messageType);
@@ -491,10 +493,11 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
         setupContext.Transport = null;
 
-        // message types can be discovered during completion - hence the copy
-        foreach (var messageType in messageRegistry.MessageTypes.ToList())
+        // Completion can discover more message types, so it runs until all of them are completed.
+        while (messageRegistry.MessageTypes.Where(static t => !t.IsCompleted).ToList()
+            is { Count: > 0 } incomplete)
         {
-            if (!messageType.IsCompleted)
+            foreach (var messageType in incomplete)
             {
                 messageType.Complete(setupContext);
             }
@@ -513,6 +516,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
             }
         }
 
+        ValidateTombstoneHandlers(setupContext);
         ValidateStreamEndpoints(setupContext);
         ValidateInboundRoutesAreBound(setupContext);
 
