@@ -492,19 +492,18 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         if (call.HasUnresolvedFactoryType
             && !call.OmitTypeArgumentsExample
             && node.FlowKind == Wrapper
-            && expression is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 1 } wrapper
-            && node.FlowChildren.Count == 1
+            && expression is InvocationExpressionSyntax wrapper
+            && node.FlowChildren is { Count: 1 }
+            && node.FlowChildren[0] is { Site: { } childSite } wrapped
             && symbol is not null)
         {
-            foreach (var computed in computedTypes)
-            {
-                if (computed.Address == node.FlowChildren[0].Address
-                    && computed.Type is { } computedValue)
-                {
-                    importedName = BindImportedWrapper(wrapper, symbol, computedValue);
-                    break;
-                }
-            }
+            // The plan has no computed type for a child whose type did not change.
+            var wrappedValue =
+                computedTypes.LastOrDefault(computed => computed.Address == wrapped.Address).Type
+                ?? (CanWriteValueType(owner, wrapped) ? wrapped.ValueType : null);
+            importedName = wrappedValue is null
+                ? null
+                : BindImportedWrapper(wrapper, symbol, ownerPosition + childSite.Start, wrappedValue);
         }
         if (call.HasUnresolvedFactoryType && importedName is null)
         {
@@ -515,10 +514,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             && !call.HasUnresolvedFactoryType
             && node.FlowKind == Wrapper
             && node.FlowChildren is { Count: 1 }
-            && node.FlowChildren[0] is { Site: not null, ValueType: { } value } child
-            && (
-                !CanWriteChildType(owner, value)
-                || child.OpenValueType is { } open && !HasOwnedTypeParameters(open, ownerPosition)))
+            && node.FlowChildren[0] is { Site: not null, ValueType: not null } child
+            && !CanWriteValueType(owner, child))
         {
             _hasUnresolvedTarget = true;
             return ImportedRejection(node, expression);
@@ -585,7 +582,11 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     CanNameHere(model, argument, ownerPosition)
                     && !GuessedLoopTypes.Contains(model, _symbols, expression, argument, cancellationToken)
                 )
-                && !UnboundValues.ReadsHelper(model, expression, cancellationToken)
+                // The types of the plain arguments are already checked. Only a wrapper takes one from its child.
+                && !(
+                    childType is null
+                        ? UnboundValues.ReadsHelper(model, expression, cancellationToken)
+                        : UnboundValues.IsGuessed(model, expression, cancellationToken))
                 && !IsGuess(expression))
             {
                 name +=
@@ -677,12 +678,23 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 )
             );
 
-    private string? BindImportedWrapper(InvocationExpressionSyntax call, INamedTypeSymbol step, string value)
+    private string? BindImportedWrapper(InvocationExpressionSyntax call, INamedTypeSymbol step, int child, string value)
     {
-        var argument = call.ArgumentList.Arguments[0];
-        var replacement = argument.WithExpression(
-            SyntaxFactory.DefaultExpression(SyntaxFactory.ParseTypeName($"global::Foam.IStep<{value}>")));
-        var probe = call.ReplaceNode(argument, replacement);
+        var arguments = call.ArgumentList.Arguments;
+        if (!arguments.Span.Contains(child)
+            || FindStepConstructor(step) is not { } constructor
+            || FindOpenInputs(constructor, arguments, offset: 0).Any(input => IsGuess(input.Argument)))
+        {
+            return null;
+        }
+
+        var names = GeneratedTypeNames.For(Compilation);
+        var probe = call.ReplaceNodes(
+            arguments,
+            (argument, _) =>
+                ReadArgumentType(argument) is { } type
+                    ? argument.WithExpression(SyntaxFactory.DefaultExpression(SyntaxFactory.ParseTypeName(type)))
+                    : argument);
         var authored = model.GetSymbolInfo(call, cancellationToken);
         var bound = model.GetSpeculativeSymbolInfo(call.SpanStart, probe, SpeculativeBindingOption.BindAsExpression);
         if (bound.Symbol is not IMethodSymbol candidate
@@ -695,9 +707,15 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         }
 
         // Do not substitute into a different overload or relax the imported binder's choice.
-        return Matches(authored.Symbol) || authored.CandidateSymbols.Any(Matches)
-            ? GeneratedTypeNames.For(Compilation).Format(returned)
-            : null;
+        return Matches(authored.Symbol) || authored.CandidateSymbols.Any(Matches) ? names.Format(returned) : null;
+
+        // Without a type, the value of an earlier step keeps C# from binding the call.
+        string? ReadArgumentType(ArgumentSyntax argument)
+            => argument.Span.Contains(child) ? $"global::Foam.IStep<{value}>"
+            : ValueExpressionInspector.IsUnbound(model.GetTypeInfo(argument.Expression, cancellationToken).Type)
+            && FindParameter(constructor, argument, arguments.IndexOf(argument)) is { Type: var parameter }
+            && !SymbolExtensions.HasOpenType(parameter)
+                ? names.Format(parameter) : null;
 
         bool Matches(ISymbol? symbol)
             => symbol is IMethodSymbol factory
@@ -1229,6 +1247,11 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             ? RejectedTarget(node, "unverified imported wrapper construction")
             : RejectedTarget(node, "verified factory type arguments") with { TypeArgumentsExample = example };
     }
+
+    private bool CanWriteValueType(MethodDeclarationSyntax owner, PlanOperationInfo child)
+        => child.ValueType is { } value
+        && CanWriteChildType(owner, value)
+        && (child.OpenValueType is not { } open || HasOwnedTypeParameters(open, owner.SpanStart));
 
     private bool CanWriteChildType(MethodDeclarationSyntax owner, string value)
     {

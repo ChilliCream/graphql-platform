@@ -22,6 +22,14 @@ internal static class UnboundValues
         => DecideType(model, [expression], cancellationToken);
 
     /// <summary>
+    /// Reports whether C# can only guess the type of a composition. It leaves an operand without a type out of the
+    /// inference, so <c>Ok(Max(1, earlier))</c> gets the type of <c>1</c>. A referenced step with the name of a step of
+    /// the project does not count, because the inspection knows which one the call means.
+    /// </summary>
+    public static bool IsGuessed(SemanticModel model, ExpressionSyntax expression, CancellationToken cancellationToken)
+        => DecideType(model, [expression], cancellationToken, isStepKnown: true);
+
+    /// <summary>
     /// Reports whether the type of a pattern or out variable depends on a variable without a type.
     /// </summary>
     public static bool DecideType(
@@ -77,70 +85,6 @@ internal static class UnboundValues
             cancellationToken,
             (name, _) => calls.Contains(name));
 
-    /// <summary>
-    /// Reports whether C# infers the result type of the call although an operand that takes part in it has no type. C#
-    /// leaves such an operand out, so <c>Max(item, earlier)</c> gets the type of <c>item</c>.
-    /// </summary>
-    public static bool InfersWithoutType(
-        SemanticModel model,
-        InvocationExpressionSyntax call,
-        CancellationToken cancellationToken)
-    {
-        if (call.Expression is MemberAccessExpressionSyntax { Name: IdentifierNameSyntax name } member
-            && HasNoType(member.Expression))
-        {
-            return DependsOnTypeArgument(member, name);
-        }
-
-        var info = model.GetSymbolInfo(call, cancellationToken);
-        var methods = info.Symbol is { } bound ? [bound] : info.CandidateSymbols;
-        var steps = KnownTypeSymbols.GetOrCreate(model.Compilation).Step;
-        return methods.OfType<IMethodSymbol>().Select(static method => method.OriginalDefinition).Any(IsGuessed);
-
-        bool IsGuessed(IMethodSymbol method)
-            => SymbolExtensions.HasOpenType(method.ReturnType, TypeParameterKind.Method)
-            // The operations of Foam take their type from the steps.
-            && !steps.Any(step =>
-                SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, method.ContainingAssembly)
-            )
-            && call.ArgumentList.Arguments.Any(argument =>
-                HasNoType(argument.Expression) && DecidesType([method], argument, static item => item.ReturnType)
-            );
-
-        // C# gives the call the type of an extension method and does not tell which one. The type of a generic one
-        // changes with a written type argument.
-        bool DependsOnTypeArgument(MemberAccessExpressionSyntax member, IdentifierNameSyntax name)
-        {
-            var inferred = model.GetTypeInfo(call, cancellationToken).Type;
-            var argument = SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.ObjectKeyword));
-            for (var arity = 1; arity <= 2; arity++)
-            {
-                var written = SyntaxFactory.GenericName(
-                    name.Identifier,
-                    SyntaxFactory.TypeArgumentList(
-                        SyntaxFactory.SeparatedList<TypeSyntax>(Enumerable.Repeat(argument, arity))));
-                var type = model
-                    .GetSpeculativeTypeInfo(
-                        call.SpanStart,
-                        call.WithExpression(member.WithName(written)),
-                        SpeculativeBindingOption.BindAsExpression)
-                    .Type;
-                if (type is { TypeKind: not TypeKind.Error }
-                    && !SymbolEqualityComparer.Default.Equals(type, inferred))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        bool HasNoType(ExpressionSyntax operand)
-            => model.GetTypeInfo(operand, cancellationToken).Type is { } type
-            && (
-                ValueExpressionInspector.IsUnbound(type)
-                || SymbolExtensions.HasTypePart(type, static part => part.TypeKind == TypeKind.Error));
-    }
-
     // A plan cannot call a method that returns a step without being a factory. Such a call is rejected or runs the step of
     // the same name, whose value can have another type.
     private static bool BindsHelper(SemanticModel model, SymbolInfo info)
@@ -174,12 +118,14 @@ internal static class UnboundValues
             );
     }
 
-    // Without isGuess, a variable without a type counts too, and so does every call that can mean another step.
+    // Without isGuess, a variable without a type counts too, and so does every call that can mean another step, unless
+    // the caller knows the step.
     private static bool DecideType(
         SemanticModel model,
         IEnumerable<SyntaxNode> sources,
         CancellationToken cancellationToken,
-        Func<SimpleNameSyntax, SymbolInfo, bool>? isGuess = null)
+        Func<SimpleNameSyntax, SymbolInfo, bool>? isGuess = null,
+        bool isStepKnown = false)
     {
         var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         var pending = new Stack<SyntaxNode>(sources);
@@ -188,7 +134,8 @@ internal static class UnboundValues
             foreach (var name in ReadTypeSources(model, pending.Pop(), cancellationToken))
             {
                 var info = model.GetSymbolInfo(name, cancellationToken);
-                if (isGuess?.Invoke(name, info) ?? (BindsHelper(model, info) || BindsReferencedStep(model, info)))
+                if (isGuess?.Invoke(name, info)
+                    ?? (BindsHelper(model, info) || !isStepKnown && BindsReferencedStep(model, info)))
                 {
                     return true;
                 }
@@ -209,6 +156,23 @@ internal static class UnboundValues
                 }
 
                 var declaration = variable.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken);
+                // The authored code declares the variables that a speculative expression reads from outside.
+                if (declaration is not null
+                    && declaration.SyntaxTree != model.SyntaxTree
+                    && model.ParentModel is { } authored)
+                {
+                    if (DecideType(
+                            authored,
+                            FindSources(authored, declaration, cancellationToken),
+                            cancellationToken,
+                            isGuess,
+                            isStepKnown))
+                    {
+                        return true;
+                    }
+                    continue;
+                }
+
                 foreach (var source in FindSources(model, declaration, cancellationToken))
                 {
                     pending.Push(source);
@@ -434,7 +398,18 @@ internal static class UnboundValues
         ArgumentListSyntax list,
         CancellationToken cancellationToken)
     {
-        return model.GetMemberGroup(callee, cancellationToken).OfType<IMethodSymbol>().Where(CanTake).ToArray();
+        var hasTypeArguments =
+            callee
+            is GenericNameSyntax
+                or MemberAccessExpressionSyntax { Name: GenericNameSyntax }
+                or MemberBindingExpressionSyntax { Name: GenericNameSyntax };
+        // C# gives an extension method the type arguments of its receiver, although another argument can change them.
+        return model
+            .GetMemberGroup(callee, cancellationToken)
+            .OfType<IMethodSymbol>()
+            .Select(method => hasTypeArguments ? method : method.ConstructedFrom)
+            .Where(CanTake)
+            .ToArray();
 
         bool CanTake(IMethodSymbol method)
             => list.Arguments.All(argument => Fits(method, argument))

@@ -150,11 +150,16 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 .FirstOrDefault(candidate =>
                     SymbolEqualityComparer.Default.Equals(candidate.OriginalDefinition, factory)
                 );
+        // The types of the plain arguments are checked with the linked plan. Only a wrapper takes one from its child.
+        var isWrapper = factory.Parameters.Any(parameter => parameter.Type.IsDefinition(_symbols.Step));
         if (selected is not null
             && SymbolEqualityComparer.Default.Equals(selected.OriginalDefinition, factory)
             && (
                 arity is not null
-                || !UnboundValues.ReadsHelper(context.SemanticModel, expression, cancellationToken)
+                || !(
+                    isWrapper
+                        ? UnboundValues.IsGuessed(context.SemanticModel, expression, cancellationToken)
+                        : UnboundValues.ReadsHelper(context.SemanticModel, expression, cancellationToken))
                     && !context.IsGuess(expression)
                     && !selected.TypeArguments.Any(type =>
                         GuessedLoopTypes.Contains(context.SemanticModel, _symbols, expression, type, cancellationToken)
@@ -234,7 +239,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 canConstruct = false;
                 if (parameter is not null
                     && SymbolExtensions.HasOpenType(parameter.Type, TypeParameterKind.Method)
-                    && context.IsGuess(argument.Expression))
+                    && (
+                        context.IsGuess(argument.Expression)
+                        || UnboundValues.IsGuessed(model, argument.Expression, context.CancellationToken)))
                 {
                     return null;
                 }

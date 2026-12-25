@@ -149,7 +149,7 @@ internal sealed class ExtensionCallResolver(
             && !selected.TypeArguments.Any(type =>
                 ValueExpressionInspector.HasUnboundPart(type) || IsGuess(call, type)
             )
-            && !UnboundValues.ReadsHelper(Model, call, CancellationToken)
+            && !UnboundValues.IsGuessed(Model, call, CancellationToken)
             && !context.IsGuess(call))
         {
             factory = factory!.Arity == 0 ? factory : factory.Construct(selected!.TypeArguments.ToArray());
@@ -271,7 +271,7 @@ internal sealed class ExtensionCallResolver(
         if (actual is not null
             && GetValueType(actual) is { } actualValue
             && HasUsableValue(expression, actualValue)
-            && !UnboundValues.ReadsHelper(Model, expression, CancellationToken)
+            && !UnboundValues.IsGuessed(Model, expression, CancellationToken)
             && !context.IsGuess(expression))
         {
             return actualValue;
@@ -340,7 +340,8 @@ internal sealed class ExtensionCallResolver(
         // A fluent call such as Retry on a step that is not generated yet has an open type argument,
         // which cannot be the value here.
         return
-            LocalExtensionInference.TryConstruct(context, new(invocation, record, constructor), out var constructed)
+            !UnboundValues.IsGuessed(Model, invocation, CancellationToken)
+            && LocalExtensionInference.TryConstruct(context, new(invocation, record, constructor), out var constructed)
             && GetDeclaredValueType(constructed) is { } constructedValue
             && HasUsableValue(invocation, constructedValue)
             ? constructedValue

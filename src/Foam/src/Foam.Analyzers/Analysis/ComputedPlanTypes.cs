@@ -763,14 +763,17 @@ internal partial class ComputedPlanTypes(
             return (null, false);
         }
 
-        if (known is not null && wrapper.ValueType is null)
+        if (known is not null && (wrapper.ValueType is null || IsCorrected(child)))
         {
             // Some child types, such as a Map over a generated factory, become known only here.
             // A written type argument can only differ from the child's type in nullability.
             var written = ReturnsChildType(wrapper, out var position, out var addsNull)
                 ? ReadWrittenTypeArgument(wrapper, position)
                 : null;
-            return SaveResult(wrapper, AddNull(written ?? known, addsNull));
+            if (written is not null || wrapper.ValueType is null)
+            {
+                return SaveResult(wrapper, AddNull(written ?? known, addsNull));
+            }
         }
         if (known is not null
             && known != wrapper.ValueType

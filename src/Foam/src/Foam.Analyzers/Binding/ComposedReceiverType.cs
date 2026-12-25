@@ -49,10 +49,7 @@ internal sealed class ComposedReceiverType(
     {
         var statement = SyntaxFactory.ExpressionStatement(probe);
         return context.SemanticModel.TryGetSpeculativeSemanticModel(position, statement, out var model)
-            && statement
-                .DescendantNodes()
-                .OfType<InvocationExpressionSyntax>()
-                .Any(call => UnboundValues.InfersWithoutType(model, call, context.CancellationToken));
+            && UnboundValues.IsGuessed(model, statement.Expression, context.CancellationToken);
     }
 
     private ExpressionSyntax ReplaceInside(ExpressionSyntax expression)
@@ -178,7 +175,7 @@ internal sealed class ComposedReceiverType(
 
     private ITypeSymbol? ReadOkValue(ExpressionSyntax expression)
         => context.ReadType(expression) is INamedTypeSymbol { Arity: 1 } result
-        && !IsGuessed(expression.SpanStart, expression)
+        && !UnboundValues.IsGuessed(context.SemanticModel, expression, context.CancellationToken)
         && IsClosed(result.TypeArguments[0])
             ? result.TypeArguments[0]
             : null;

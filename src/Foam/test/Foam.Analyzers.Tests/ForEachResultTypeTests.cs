@@ -210,15 +210,29 @@ public sealed class ForEachResultTypeTests
         AssertCompiles(run);
     }
 
-    // The factory of a referenced wrapper exists, so the plan needs the type argument that C# selects.
-    [Theory]
-    [InlineData("Shared.Steps.Imported({loop})")]
-    [InlineData("{loop}.Imported()")]
-    public void Generate_Should_RejectTheCall_When_AReferencedWrapperReceivesTheLoop(string wrapper)
+    // The factory of a referenced wrapper exists, so C# already guesses its type argument. The plan has the right one.
+    [Fact]
+    public async Task Generate_Should_UseTheTypeOfTheLoop_When_AReferencedWrapperTakesItAsAnArgument()
     {
         // arrange
-        var loop = "ForEach(new[] { a > 0 ? (a, b) : (a, 1) }, i => Ok(i))";
-        var call = wrapper.Replace("{loop}", loop, StringComparison.Ordinal);
+        var library = BuildLibrary();
+        var test = Read(
+            "Shared.Steps.Imported(ForEach(new[] { a > 0 ? (a, b) : (a, 1) }, i => Ok(i))).Map(l => string.Join(\",\", l))",
+            library);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        await GenericCompositionTests.AssertRunsAsync(run, 1, library);
+    }
+
+    // The extension call needs the type argument that C# selects.
+    [Fact]
+    public void Generate_Should_RejectTheCall_When_AReferencedWrapperExtendsTheLoop()
+    {
+        // arrange
+        const string call = "ForEach(new[] { a > 0 ? (a, b) : (a, 1) }, i => Ok(i)).Imported()";
         var test = Read(call + ".Map(l => string.Join(\",\", l))", BuildLibrary());
 
         // act

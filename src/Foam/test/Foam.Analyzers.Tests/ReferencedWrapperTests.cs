@@ -33,6 +33,16 @@ public sealed class ReferencedWrapperTests
                 public static string Take() { lock (s_entries) { var text = string.Join(", ", s_entries); s_entries.Clear(); return text; } }
             }
             [Step] public readonly partial record struct Note(string Text) { private void Execute() => Log.Add(Text); }
+            [Step] public readonly partial record struct Far(int Id)
+            {
+                private int Execute() { Log.Add($"far {Id}"); return Id * 10 + 1; }
+            }
+            [Step] public readonly partial record struct Hold<T>(T Value) { private T Execute() => Value; }
+            public sealed record Rejected(int Id);
+            [Step] public readonly partial record struct Reject(int Id)
+            {
+                private Result<int> Execute() => Id < 1 ? Error(new Rejected(Id)) : Ok(Id);
+            }
             [Step] public sealed partial record Transaction<T>(IStep<T> Next)
             {
                 private IStep<T> Execute() => Note("begin").Then(Next).Do(Note("commit"));
@@ -325,25 +335,83 @@ public sealed class ReferencedWrapperTests
     public Task Generate_Should_GiveTheResultOfOneProject_When_TheEarlierValueDoesNotDecideTheType(string body)
         => AssertSameResultAsync(body, leaves: s_leaves[..1]);
 
-    // Nothing but the type of the earlier value tells whether C# infers the right type, so the call must state it.
-    [Fact]
-    public void Generate_Should_ReportTheCall_When_AnEarlierValueDecidesTheTypeBesideASecondArgument()
-    {
-        // arrange
-        var test = Create(
-            "Load(Id).Then(b => Tagged(Load(Id).Map(c => First(c, b)), \"tag\"))",
-            s_leaves[..1],
-            isReferenced: true);
+    // Only the linked plan has the type of the earlier value, and the child decides the type argument with it.
+    [Theory]
+    [InlineData("Load(Id).Then(b => Tagged(Load(Id).Map(c => First(c, b)), \"tag\"))")]
+    [InlineData("Widen(Id).Then(b => Tagged(Load(Id).Map(c => First(c, b)), \"tag\")).Map(value => (int)value)")]
+    [InlineData("Widen(Id).Then(b => Tagged(Load(Id).Map(c => c + b), \"tag\" + b)).Map(value => (int)value)")]
+    [InlineData("Widen(Id).Then(b => Tagged(Ok(First(b, 1)), \"tag\" + b)).Map(value => (int)value)")]
+    [InlineData(
+        "Widen(Id).Then(b => Tagged(tag: \"tag\", next: Provide(Ok(First(1, b)), new Box(1)))).Map(value => (int)value)")]
+    [InlineData(
+        "Widen(Id).Then(b => Tagged<long>(Id > 1 ? Ok(First(b, 1)) : Ok(First(1, b)), \"tag\")).Map(value => (int)value)")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_AnEarlierValueDecidesTheTypeBesideASecondArgument(
+        string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
 
-        // act
-        var run = test.Run();
+    // C# binds each of these children before the factories exist, because no part of it is a step of the project. It
+    // leaves the earlier value out, so its own type argument for the wrapper is wrong.
+    [Theory]
+    [InlineData("Transaction(Ok(First(b, 1)))")]
+    [InlineData("Transaction(Ok(First(1, b)))")]
+    [InlineData("Transaction(Id > 1 ? Ok(First(b, 1)) : Ok(First(1, b)))")]
+    [InlineData("Transaction(Id > 1 ? Ok(First(1, b)) : Ok(First(b, 1)))")]
+    [InlineData("Transaction(Id switch { 1 => Ok(First(b, 1)), _ => Ok(First(1, b)) })")]
+    [InlineData("Transaction(Provide(Ok(First(b, 1)), new Box(1)))")]
+    [InlineData("Transaction(Using(Far(Id), a => Ok(First(b, a)), _ => Note(\"disposed\")))")]
+    [InlineData("Transaction(Ok(First(b, 1)).Finally(Note(\"finally\")))")]
+    [InlineData("Transaction(Ok(First(b, 1)).Do(_ => Note(\"done\")))")]
+    [InlineData("Transaction(Ok(1).Map(c => First(c, b)))")]
+    [InlineData("Transaction(Ok(1).Then(c => Ok(First(c, b))))")]
+    [InlineData("Transaction(Far(Id).Map(c => First(c, b)))")]
+    [InlineData("Transaction(Reject(Id).OrElse(_ => Ok(4)).Map(c => First(c, b)))")]
+    [InlineData("Transaction(from c in Far(Id) select First(c, b))")]
+    [InlineData("Transaction(from c in Far(Id) let d = First(c, b) select d)")]
+    [InlineData("Transaction(from c in Far(Id) from d in Ok(First(b, c)) select d)")]
+    [InlineData("Transaction(WhenAll(Ok(1), Ok(First(b, 1)))).Map(both => both.Item2)")]
+    [InlineData("Transaction(ForEach(new[] { 1, 2 }, i => Ok(First(b, i)))).Map(items => items[0])")]
+    [InlineData("Transaction(UnitOfWork(Id > 1 ? Ok(First(b, 1)) : Ok(First(1, b))))")]
+    [InlineData("Transaction(Numbered(Id > 1 ? Ok(First(b, 1)) : Ok(First(1, b)), 1))")]
+    [InlineData("(Id > 1 ? Ok(First(b, 1)) : Ok(First(1, b))).Transaction()")]
+    [InlineData("Transaction(Id > 1 ? Ok(Take(b, 1)) : Ok(Give(1, b)))")]
+    [InlineData("Transaction(Id > 1 ? Ok(Pack(b)) : Ok(Pack(b)))")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_CSharpBindsAChildWithoutTheEarlierValue(string wrapper)
+        => AssertSameResultAsync($"Widen(Id).Then(b => {wrapper}).Map(value => (int)value)", leaves: s_leaves[..1]);
 
-        // assert
-        Assert.StartsWith(
-            "FOAM206 Foam cannot infer the type arguments for 'Tagged(Load(Id).Map(c => First(c, b)), \"tag\")'",
-            ReadMessage(Assert.Single(run.GeneratorDiagnostics)));
-        Assert.Empty(ReadWarnings(run));
-    }
+    [Theory]
+    [InlineData("from b in Widen(Id) from r in Transaction(Id > 1 ? Ok(First(b, 1)) : Ok(First(1, b))) select (int)r")]
+    [InlineData(
+        "from b in Widen(Id) let d = b from r in Transaction(Provide(Ok(First(d, 1)), new Box(1))) select (int)r")]
+    [InlineData(
+        "Widen(Id).Then(b => Ok(First(b, 1)).Then(d => Transaction(Far(Id).Map(c => First(c, d))))).Map(r => (int)r)")]
+    [InlineData("FindNumber(Id).Then(b => Transaction(Id > 1 ? Ok(First(b, 1)) : Ok(First(1, b)))).Map(r => r ?? 0)")]
+    [InlineData("FindNumber(Id).Then(b => Transaction(Provide(Ok(First(1, b)), new Box(1)))).Map(r => r ?? 0)")]
+    [InlineData(
+        "FindName(Id).Then(b => Transaction(Id > 1 ? Ok(First(b, \"x\")) : Ok(First(\"x\", b)))).Map(r => r?.Length ?? 0)")]
+    [InlineData(
+        "FindName(Id).Then(b => Transaction(Provide(Ok(First(\"x\", b)), new Box(1)))).Map(r => r?.Length ?? 0)")]
+    [InlineData("GetAnimal().Then(b => Transaction(GetDog().Map(c => c.Or(b)))).Map(animal => animal.Legs)")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_CSharpGuessesTheTypeOfTheChild(string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
+
+    // A step without a child takes its type argument from the plain arguments.
+    [Theory]
+    [InlineData("Widen(Id).Then(b => Hold(First(b, 1L))).Map(value => (int)value)")]
+    [InlineData("Widen(Id).Then(b => Transaction(Hold(First(b, 1L)).Map(c => c + 1))).Map(value => (int)value)")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedLeafReadsAnEarlierValue(string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
+
+    // Without the type of the value, C# binds the overload for 'object', or an extension in place of the member.
+    [Theory]
+    [InlineData("Transaction(Load(Id).Finally(Save()).Map(a => a.Describe()))")]
+    [InlineData("Transaction(Load(Id).Finally(Save()).Map(a => Pack(a)))")]
+    [InlineData("Transaction<int>(Load(Id).Finally(Save()).Map(a => a.Describe()))")]
+    [InlineData("Load(Id).Then(a => Transaction(Id > 1 ? Ok(a.Describe()) : Ok(a.Describe())))")]
+    [InlineData("Load(Id).Then(a => Tagged(Load(Id).Map(b => Pack(a)), \"tag\"))")]
+    [InlineData("GetBox(Id).Then(box => Transaction(Id > 1 ? Ok(box.Total()) : Ok(box.Total())))")]
+    [InlineData("GetBox(Id).Then(box => Tagged(Load(Id).Map(a => box.Total()), \"tag\"))")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_CSharpBindsAnotherMethodInTheChild(string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
 
     // C# binds Total() to the extension until the factories exist, so the type of the argument is a guess.
     [Theory]
@@ -488,6 +556,13 @@ public sealed class ReferencedWrapperTests
                         public static T First<T>(T first, T second) => first;
                         public static T Or<T>(this T first, T second) => first;
                         public static T At<T>(T value, int index) => value;
+                        public static T Take<T, U>(T first, U second) => first;
+                        public static U Give<T, U>(T first, U second) => second;
+                        public static string Pack(object value) => "object";
+                        public static int Pack(int value) => 3;
+                        public static long Pack(long value) => 4;
+                        public static string Describe(this object value) => "object";
+                        public static int Describe(this int value) => value;
                         public static string? FindText(int id) => id > 1 ? "t" : null;
                     }
                     [Step] public readonly partial record struct GetAnimal { private Animal Execute() => new(); }
@@ -499,6 +574,10 @@ public sealed class ReferencedWrapperTests
                     [Step] public readonly partial record struct FindName(int Id)
                     {
                         private string? Execute() => Id > 1 ? "n" + Id : null;
+                    }
+                    [Step] public readonly partial record struct FindNumber(int Id)
+                    {
+                        private int? Execute() => Id > 1 ? Id : null;
                     }
                     [Step] public readonly partial record struct GetPair(int Id)
                     {

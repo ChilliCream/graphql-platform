@@ -339,6 +339,9 @@ public sealed class DynamicValueTests
     [InlineData(
         "Library.Steps.Same(Flow.Ok(new List<dynamic> { Value })).Then(x => Steps.Take((int)Kind(x[0])))",
         "(int)Kind(Value)")]
+    [InlineData(
+        "Library.Steps.Same(Steps.GiveLater<dynamic>(4)).Then(x => Steps.Take((int)Kind(x)))",
+        "(int)Kind(Value)")]
     [InlineData("Library.Steps.Open(Steps.Give<dynamic>(4).Do(Steps.Close(1)))", "(int)Value + 1")]
     [InlineData(
         "Flow.WhenAll(Library.Steps.GiveLater<dynamic>(4), Steps.Take(5)).Map((a, b) => (int)Kind(a) + b)",
@@ -363,29 +366,22 @@ public sealed class DynamicValueTests
         Assert.Equal(values.Plain, values.Walked);
     }
 
-    [Theory]
-    [InlineData(
-        "Library.Steps.Same(Steps.GiveLater<dynamic>(4)).Then(x => Steps.Take((int)x))",
-        "FOAM206",
-        "Library.Steps.Same(Steps.GiveLater<dynamic>(4))")]
-    [InlineData(
-        "Flow.ParallelForEach(new List<dynamic> { 4 }, (dynamic i) => Steps.GiveLater<int>((int)i)).Map(all => all[0])",
-        "FOAM201",
-        "new List<dynamic> { 4 }")]
-    public void Generate_Should_ReportTheExpression_When_ADynamicTypeCannotBeRead(string body, string id, string source)
+    [Fact]
+    public void Generate_Should_ReportTheExpression_When_ADynamicTypeCannotBeRead()
     {
         // arrange
-        var test = CreateTest(body, "0");
-        test.AddReference(CreateLibrary().Run().EmitReference());
+        var test = CreateTest(
+            "Flow.ParallelForEach(new List<dynamic> { 4 }, (dynamic i) => Steps.GiveLater<int>((int)i)).Map(all => all[0])",
+            "0");
 
         // act
         var run = test.Run(allowAuthoredErrors: true);
 
         // assert
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal(id, diagnostic.Id);
+        Assert.Equal("FOAM201", diagnostic.Id);
         var text = run.Input.SyntaxTrees.First().GetText(TestContext.Current.CancellationToken);
-        Assert.Equal(source, text.ToString(diagnostic.Location.SourceSpan));
+        Assert.Equal("new List<dynamic> { 4 }", text.ToString(diagnostic.Location.SourceSpan));
     }
 
     [Theory]
