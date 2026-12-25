@@ -286,7 +286,7 @@ internal sealed class ExtensionCallResolver(
             }
             source = constructed;
         }
-        var leafValue = GetDeclaredValueType(source, includeLeaf: true);
+        var leafValue = GetDeclaredValueType(source);
         return leafValue is not null && HasUsableValue(expression, leafValue) ? leafValue : null;
     }
 
@@ -494,18 +494,18 @@ internal sealed class ExtensionCallResolver(
     private bool IsSourceType(INamedTypeSymbol type)
         => SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, _compilation.Assembly);
 
-    private ITypeSymbol? GetDeclaredValueType(INamedTypeSymbol record, bool includeLeaf = false)
+    private ITypeSymbol? GetDeclaredValueType(INamedTypeSymbol record)
     {
         var methods = record.GetMembers("Execute");
         if (methods.Length != 1
             || methods[0] is not IMethodSymbol execute
-            || includeLeaf && (execute.IsGenericMethod || execute.IsStatic))
+            || execute.IsGenericMethod
+            || execute.IsStatic)
         {
             return null;
         }
         var result = execute.ReturnType;
-        if (includeLeaf
-            && result is INamedTypeSymbol { Arity: 0 }
+        if (result is INamedTypeSymbol { Arity: 0 }
             && ExecutionMethod.TaskKind(result) != ExecutionMethodKind.Sync)
         {
             return Symbols.CompilationUnit;
@@ -520,8 +520,7 @@ internal sealed class ExtensionCallResolver(
             return named.TypeArguments[0];
         }
         return
-            includeLeaf
-            && ExecutionMethod.TaskKind(result) == ExecutionMethodKind.Sync
+            ExecutionMethod.TaskKind(result) == ExecutionMethodKind.Sync
             && result.TypeKind is not (TypeKind.Error or TypeKind.Dynamic)
             && GetValueType(result) is null
             ? execute.ReturnsVoid
