@@ -55,7 +55,7 @@ internal static class RemoveExternalFields
     {
         var providesReferences = CollectProvidesReferences(schema);
         var keyReferences = CollectKeyReferences(schema);
-        var requireReferences = CollectRequireReferences(schema);
+        var requireReferences = CollectRequireReferences(schema, includeFlatMaps: false);
         var emptyObjectTypes = new List<MutableObjectTypeDefinition>();
 
         foreach (var type in schema.Types)
@@ -138,7 +138,7 @@ internal static class RemoveExternalFields
         }
 
         var providesReferences = CollectProvidesReferences(schema);
-        var requireReferences = CollectRequireReferences(schema);
+        var requireReferences = CollectRequireReferences(schema, includeFlatMaps: false);
         var removedAny = false;
 
         foreach (var type in schema.Types)
@@ -288,12 +288,13 @@ internal static class RemoveExternalFields
 
     /// <summary>
     /// Collects every field referenced by a <c>@require</c> field-selection map in the
-    /// schema, including intermediate path fields and leaf fields. This is the single
-    /// source of truth for "referenced by <c>@require</c>", shared with
-    /// <c>ExternalUnusedRule</c>.
+    /// schema, including intermediate path fields and leaf fields. A flat map (one without
+    /// an object-typed step and without a context) contributes its fields only when
+    /// <paramref name="includeFlatMaps"/> is <c>true</c>.
     /// </summary>
     internal static HashSet<(string TypeName, string FieldName)> CollectRequireReferences(
-        MutableSchemaDefinition schema)
+        MutableSchemaDefinition schema,
+        bool includeFlatMaps)
     {
         var referenced = new HashSet<(string, string)>();
         var validator = new FieldSelectionMapValidator(schema);
@@ -353,9 +354,9 @@ internal static class RemoveExternalFields
                         // traversable and its leaf fields belong to the same non-resolvable
                         // input contribution, so dropping them would leave the intermediate
                         // type empty. A map that is a flat, root-level scalar requirement
-                        // (such as "price") keeps nothing: its external leaf is removed so it
-                        // never competes with its real owner as a spurious partial
-                        // contribution.
+                        // (such as "price") keeps nothing unless includeFlatMaps is true: the
+                        // removal passes drop its external leaf so it never competes with its
+                        // real owner as a spurious partial contribution.
                         //
                         // A map that reads a context selects fields of the types that set the
                         // context, so it keeps every selected field the same way.
@@ -373,7 +374,7 @@ internal static class RemoveExternalFields
                             }
                         }
 
-                        if (!hasComplexIntermediate)
+                        if (!hasComplexIntermediate && !includeFlatMaps)
                         {
                             continue;
                         }

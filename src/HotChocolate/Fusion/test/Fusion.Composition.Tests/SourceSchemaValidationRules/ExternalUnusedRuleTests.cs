@@ -26,6 +26,26 @@ public sealed class ExternalUnusedRuleTests : RuleTestBase
     }
 
     [Fact]
+    public void Validate_Should_Succeed_When_TheExternalFieldIsReadByAFlatRequireMap()
+    {
+        // arrange & act & assert
+        AssertValid(
+        [
+            """
+            type Query {
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                weight: Int @external
+                shippingCost(weight: Int @require(field: "weight")): Float
+            }
+            """
+        ]);
+    }
+
+    [Fact]
     public void Validate_Should_Succeed_When_TheExternalFieldIsOnlyReadByAContextPath()
     {
         // arrange & act & assert
