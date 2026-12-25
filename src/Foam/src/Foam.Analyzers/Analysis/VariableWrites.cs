@@ -35,7 +35,7 @@ internal sealed class VariableWrites(
     public bool IsWrite(
         VariableUse use,
         ITypeSymbol type,
-        Func<SyntaxNode, (SemanticModel Model, SyntaxNode Node)?>? link = null)
+        Func<VariableUse, (SemanticModel Model, SyntaxNode Node)?>? link = null)
     {
         if (use.Path.Length == 0)
         {
@@ -53,9 +53,9 @@ internal sealed class VariableWrites(
     private bool CanWrite(
         VariableUse use,
         ITypeSymbol receiver,
-        Func<SyntaxNode, (SemanticModel Model, SyntaxNode Node)?>? link)
+        Func<VariableUse, (SemanticModel Model, SyntaxNode Node)?>? link)
     {
-        var canWrite = WritingMembers.Declares(receiver, use.Member);
+        var canWrite = use.Member == VariableUse.Reference || WritingMembers.Declares(receiver, use.Member);
         if (!canWrite && !NamesRefExtension(use))
         {
             return false;
@@ -64,7 +64,7 @@ internal sealed class VariableWrites(
         var (bound, node) = (model, use.Node);
         if (link is not null)
         {
-            if (link(node) is not { } linked)
+            if (link(use) is not { } linked)
             {
                 return true;
             }
@@ -80,16 +80,14 @@ internal sealed class VariableWrites(
         {
             // A slice of an inline array is a span.
             BracketedArgumentListSyntax { Parent: ExpressionSyntax slice } when use.Member == VariableUse.Span =>
-                ValueExpressionInspector.IsUnbound(bound.GetTypeInfo(slice, cancellationToken).Type) || IsSpan(slice),
-            ExpressionSyntax { Parent: { } parent } operand
-                when use.Member == VariableUse.Span
-                    && (parent is ArgumentSyntax { Parent.Parent: { } call } ? call : parent)
-                        is (InvocationExpressionSyntax
-                            or BaseObjectCreationExpressionSyntax
-                            or ElementAccessExpressionSyntax
-                            or BinaryExpressionSyntax
-                            or AssignmentExpressionSyntax) and var called
-                    && bound.GetSymbolInfo(called, cancellationToken).Symbol is not null => IsSpan(operand),
+                bound.GetTypeInfo(slice, cancellationToken).Type is var type
+                && (ValueExpressionInspector.IsUnbound(type) || type.IsSystemType("Span", arity: 1)),
+            ExpressionSyntax place when use.Member == VariableUse.Reference =>
+                SpanConversion.IsReferenced(place, bound, cancellationToken),
+            // A loop with a ref variable takes a span without a conversion.
+            ExpressionSyntax place
+                when use.Member == VariableUse.Span && use.Node.Parent is not ForEachStatementSyntax =>
+                SpanConversion.Converts(place, bound, cancellationToken) != false,
             InvocationExpressionSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax => Find(
                 (ExpressionSyntax)node) switch
             {
@@ -163,14 +161,6 @@ internal sealed class VariableWrites(
             );
 
         ISymbol? Find(ExpressionSyntax access) => bound.GetSymbolInfo(access, cancellationToken).Symbol;
-
-        // A conversion operator that takes a span gets the span of the variable.
-        bool IsSpan(ExpressionSyntax expression)
-            => bound.GetTypeInfo(expression, cancellationToken) is var types
-            && (types.Type.IsSystemType("Span", arity: 1)
-                || types.ConvertedType.IsSystemType("Span", arity: 1)
-                || bound.GetConversion(expression, cancellationToken).MethodSymbol is { Parameters.Length: 1 } converter
-                    && converter.Parameters[0].Type.IsSystemType("Span", arity: 1));
     }
 
     /// <summary>

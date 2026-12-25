@@ -42,6 +42,27 @@ internal static class AuthoredResult
         }
     }
 
+    /// <summary>
+    /// Asserts that the generator reports the write of a value of the plan in code that is valid C#.
+    /// </summary>
+    public static void AssertWrite(string source, string site)
+    {
+        // act
+        var run = new CompilationTest(source).Run(true);
+
+        // assert
+        var token = TestContext.Current.CancellationToken;
+        var error = Assert.Single(
+            run.GeneratorDiagnostics,
+            static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        var authored = error.Location.SourceTree!;
+        Assert.Equal(("FOAM201", site), (error.Id, authored.GetText(token).ToString(error.Location.SourceSpan)));
+        Assert.DoesNotContain(
+            run.Output.GetDiagnostics(token),
+            diagnostic =>
+                diagnostic.Severity == DiagnosticSeverity.Error && diagnostic.Location.SourceTree == authored);
+    }
+
     private static async Task AssertPlanAsync<TRoot, T>(TRoot step, object? expected) where TRoot : IStep<T>
     {
         var plan = (Plan<TRoot, T>)typeof(TRoot).GetProperty("Plan")!.GetValue(null)!;

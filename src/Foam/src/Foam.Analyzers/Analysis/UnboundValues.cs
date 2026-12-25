@@ -351,7 +351,10 @@ internal static class UnboundValues
             : method.Parameters.LastOrDefault() is { IsParams: true } rest ? rest : null;
     }
 
-    private static IMethodSymbol? FindDelegate(IMethodSymbol method, ArgumentSyntax argument)
+    /// <summary>
+    /// Finds the call of the delegate that the method takes for the argument.
+    /// </summary>
+    public static IMethodSymbol? FindDelegate(IMethodSymbol method, ArgumentSyntax argument)
         => (FindParameter(method, argument)?.Type as INamedTypeSymbol)?.DelegateInvokeMethod;
 
     private static List<ParameterSyntax> ReadParameters(LambdaExpressionSyntax lambda)

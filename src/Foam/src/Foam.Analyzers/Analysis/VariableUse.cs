@@ -16,6 +16,7 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
 {
     public const string Indexer = "[]";
     public const string Span = "<span>";
+    public const string Reference = "<ref>";
     public const string UnionCase = "<case>";
 
     /// <summary>
@@ -49,6 +50,11 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
         var place = Unwrap(variable);
         while (true)
         {
+            // The reference that a call returns can be one to a variable that it takes.
+            if (place.FirstAncestorOrSelf<InvocationExpressionSyntax>() is { } taker && IsStored(taker))
+            {
+                Add(place, Append(Reference));
+            }
             if (FindAssignment(place) is { } assignment)
             {
                 (uses ??= []).Add(new(assignment, path, IsAssignment: true));
@@ -463,6 +469,20 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
             or QualifiedNameSyntax => true,
             _ => false
         };
+
+    // Whether the code writes what the reference that a call returns refers to, or a part of it.
+    private static bool IsStored(ExpressionSyntax reference)
+    {
+        var place = Unwrap(reference);
+        return place.Parent switch
+        {
+            MemberAccessExpressionSyntax or ElementAccessExpressionSyntax => IsStored((ExpressionSyntax)place.Parent),
+            RefExpressionSyntax { Parent: ConditionalExpressionSyntax choice } => IsStored(choice),
+            RefExpressionSyntax { Parent.Parent.Parent: VariableDeclarationSyntax { Type: RefTypeSyntax local } } =>
+                local.ReadOnlyKeyword.RawKind == 0,
+            _ => FindAssignment(place) is not null
+        };
+    }
 
     // The syntax that takes the storage of the expression to write it. A ref can write it wherever it goes.
     private static SyntaxNode? FindAssignment(ExpressionSyntax place)

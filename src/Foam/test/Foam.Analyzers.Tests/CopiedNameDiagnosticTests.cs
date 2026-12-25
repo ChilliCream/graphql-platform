@@ -1151,6 +1151,22 @@ public sealed class CopiedNameDiagnosticTests
         }
     }
 
+    [Fact]
+    public void Generate_Should_RequireTheCheck_When_TheConditionWritesAReferenceToTheCheckedStruct()
+    {
+        // arrange
+        var test = Compose(
+            "Steps.Admit(Seed).Then(_ => (Seed is var T && (Unsafe.AsRef(in T).Id = 1) == 1 ? Ok(1) : Ok(0))"
+                + ".Then(x => Steps.Publish(T)))");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var rejection = Assert.Single(run.GeneratorDiagnostics, static d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("FOAM401", rejection.Id);
+    }
+
     // The value comes from a generated factory, so the plan decides with the paths that its type lists.
     [Theory]
     [InlineData("T[0].Reset()", "new Holder()", "Holder")]
@@ -1159,6 +1175,16 @@ public sealed class CopiedNameDiagnosticTests
     // The list also ends where a ref leads back to the same type, so a readonly method behind that end counts.
     [InlineData("T.Self.Self.Peek()", "new Holder()", "Holder")]
     [InlineData("Fill(T) == 5", "new Pair()", "Pair")]
+    [InlineData("Fill(D[0] == 0 ? T : default(Span<int>)) == 5", "new Pair()", "Pair")]
+    [InlineData("((Purse)T).Sum == 0", "new Pair()", "Pair")]
+    [InlineData("(D[0] == 0 ? T : new Purse()).Sum == 0", "new Pair()", "Pair")]
+    [InlineData("((Coin)T).Sum == 0", "new Pair()", "Pair")]
+    [InlineData("new Filler() + T == 5", "new Pair()", "Pair")]
+    [InlineData("Spend(T) == 0", "new Pair()", "Pair")]
+    [InlineData("new[] { T, new Purse() }.Length == 2", "new Pair()", "Pair")]
+    [InlineData("(D[0] == 0 ? T : D[0] == 1 ? new Purse() : T).Sum == 0", "new Pair()", "Pair")]
+    [InlineData("(D[0] switch { 0 => T, _ => new Purse() }).Sum == 0", "new Pair()", "Pair")]
+    [InlineData("new List<Purse> { T }.Count == 1", "new Pair()", "Pair")]
     [InlineData("T is var (id, _)", "new Mark()", "Mark")]
     [InlineData("T is int", "new Case()", "Case")]
     [InlineData("T switch { 7 => true, _ => false }", "new Case()", "Case")]
@@ -1195,11 +1221,31 @@ public sealed class CopiedNameDiagnosticTests
         Assert.Equal("FOAM401", rejection.Id);
     }
 
+    // The query can also run after the copies took the value.
+    [Fact]
+    public void Generate_Should_RequireTheCheck_When_AQueryOfTheConditionConvertsItsResult()
+    {
+        // arrange
+        var test = ComposeAroundVet("(from id in new Till() select T).Sum == 0", "new Pair()", "Pair");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Equal(["FOAM201", "FOAM401"], run.GeneratorDiagnostics.Select(static d => d.Id).Order());
+    }
+
     [Theory]
     [InlineData("T.Self.Peek()", "new Holder()", "Holder")]
     [InlineData("T.Self.Self.Inner.Id == 0", "new Holder()", "Holder")]
     [InlineData("T.Item1.Item1.Item1.Peek()", "(((Seed, 1), 2), 3)", "(((Draft, int), int), int)")]
     [InlineData("Sum(T) == 0", "new Pair()", "Pair")]
+    [InlineData("((Pair)T)[0] == 0", "new Pair()", "Pair")]
+    [InlineData("new[] { T, new Pair() }.Length == 2", "new Pair()", "Pair")]
+    [InlineData("Sum(D[0] == 0 ? T : default) == 0", "new Pair()", "Pair")]
+    [InlineData("Sum(D[0] == 0 ? T : T) == 0", "new Pair()", "Pair")]
+    [InlineData("Sum(D[0] == 0 ? T : default(Pair)) == 0", "new Pair()", "Pair")]
+    [InlineData("new List<Pair> { T }.Count == 1", "new Pair()", "Pair")]
     [InlineData("T.Fixed.Reset()", "new Holder()", "Holder")]
     [InlineData("T is int", "new Known()", "Known")]
     [InlineData("T is not null", "new Case()", "Case")]
@@ -1227,6 +1273,10 @@ public sealed class CopiedNameDiagnosticTests
         "T.In.In.In.In.In.In.Id.CompareTo(0) == 0",
         "new Box<Box<Box<Box<Box<Box<Draft>>>>>>()",
         "Box<Box<Box<Box<Box<Box<Draft>>>>>>")]
+    [InlineData(
+        "(System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef<int, int>(new(), T.Id) = 1) == 1",
+        "new Mark()",
+        "Mark")]
     [InlineData("T is IFormattable", "new Case()", "Case")]
     [InlineData("T is not string", "new Open()", "Open")]
     public void Generate_Should_KeepTheCheck_When_TheConditionOnlyReadsAValueOfAFactory(
@@ -1595,6 +1645,22 @@ public sealed class CopiedNameDiagnosticTests
             public struct Box<T> { public T In; }
             public readonly record struct Point(int X, int Y);
             [InlineArray(2)] public struct Pair { public int First; }
+            public struct Purse
+            {
+                public int Sum;
+                public static implicit operator Purse(Span<int> values) { values[0] = 5; return new(); }
+            }
+            public class Wallet
+            {
+                public int Sum;
+                public static explicit operator Wallet(Span<int> values) { values[0] = 5; return new Coin(); }
+            }
+            public sealed class Coin : Wallet;
+            public sealed class Till
+            {
+                public int Sum;
+                public Till Select(Func<int, Purse> read) { Sum = read(1).Sum; return this; }
+            }
             public struct Filler
             {
                 public readonly int this[Span<int> values] => values[0] = 5;
@@ -1654,6 +1720,7 @@ public sealed class CopiedNameDiagnosticTests
                 private static int Print(Filler filler, Printer text) => 1;
                 private static int First(ReadOnlySpan<int> values) => values[0];
                 private static int Sum(Pair pair) => pair[0] + pair[1];
+                private static int Spend(Purse purse) => purse.Sum;
                 private static int Read<T>(T value) => value is null ? 0 : 1;
                 private static bool Find(out Project project) { project = new(9); return true; }
 

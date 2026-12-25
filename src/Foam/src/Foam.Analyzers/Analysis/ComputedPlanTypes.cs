@@ -27,6 +27,7 @@ internal partial class ComputedPlanTypes(
     private readonly Dictionary<int, string> _variableTypes = [];
     private List<ComputedPlanTypeInfo>? _types;
     private (TextSpan Span, string Name)? _copiedWrite;
+    private PlanOperationInfo? _root;
 
     // Put the optional capture state on the gated path, not on every composition.
     internal sealed class WithLinkedInputs(
@@ -47,6 +48,7 @@ internal partial class ComputedPlanTypes(
 
     public EquatableArray<ComputedPlanTypeInfo> Read(PlanOperationInfo root)
     {
+        _root = root;
         Visit(root, [], needsType: false);
         CheckConditionVariables(root);
         return _copiedWrite is { } write
@@ -884,17 +886,14 @@ internal partial class ComputedPlanTypes(
     {
         step = null;
         if (wrapper.Call is not { ExternAlias: null, Step.Arity: > 0 } call
-            || wrapper.ChildInputIndex < 0)
+            || wrapper.ChildInputIndex < 0
+            || FindConstructor(call) is not { } constructor)
         {
             return null;
         }
 
-        step = model.Compilation.GetTypeByMetadataName($"{call.Step.DisplayName.Replace("@", "")}`{call.Step.Arity}");
-
-        var constructor = step
-            ?.InstanceConstructors.OrderByDescending(static candidate => candidate.Parameters.Length)
-            .FirstOrDefault();
-        var child = constructor?.Parameters.ElementAtOrDefault(wrapper.ChildInputIndex);
+        step = constructor.ContainingType;
+        var child = constructor.Parameters.ElementAtOrDefault(wrapper.ChildInputIndex);
         return
             child?.Type is INamedTypeSymbol { TypeArguments.Length: 1 } childStep
             && childStep.IsDefinition(KnownTypeSymbols.GetOrCreate(model.Compilation).Step)
@@ -1374,9 +1373,15 @@ internal partial class ComputedPlanTypes(
 
     // C# gives a step value no type before the factories exist, and binds a call on it to any extension method of that
     // name. Binds the code around a use again, in a lambda whose parameters have the types of the plan.
-    private (SemanticModel Model, SyntaxNode Node)? LinkUse(SyntaxNode use)
+    private (SemanticModel Model, SyntaxNode Node)? LinkUse(VariableUse use)
     {
-        foreach (var code in FindContext(use).AncestorsAndSelf())
+        var context = FindContext(use.Node, model);
+        if (context is ArgumentSyntax argument)
+        {
+            return LinkInput(argument, use.Node);
+        }
+
+        foreach (var code in context.AncestorsAndSelf())
         {
             // The code around a lambda gives its parameters their types.
             if (code is not (ExpressionSyntax or BlockSyntax) or LambdaExpressionSyntax)
@@ -1390,20 +1395,16 @@ internal partial class ComputedPlanTypes(
                 continue;
             }
 
-            var parameters = slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}");
             var mark = new SyntaxAnnotation();
-            var statement = SyntaxFactory.ExpressionStatement(
-                SyntaxFactory.ParenthesizedLambdaExpression(
-                    SyntaxFactory.ParseParameterList($"({string.Join(", ", parameters)})"),
-                    (CSharpSyntaxNode)code.ReplaceNode(use, use.WithAdditionalAnnotations(mark))));
-            if (!model.TryGetSpeculativeSemanticModel(code.SpanStart, statement, out var linked))
+            if (LinkCode(slots, code.ReplaceNode(use.Node, use.Node.WithAdditionalAnnotations(mark)), code.SpanStart)
+                is not var (linked, root))
             {
                 return null;
             }
 
             // Wider code can also give the parameters of a lambda their types.
-            var node = statement.GetAnnotatedNodes(mark).Single();
-            if (!HasGuess(linked, FindContext(node)))
+            var node = root.GetAnnotatedNodes(mark).Single();
+            if (!HasGuess(linked, FindContext(node, linked)))
             {
                 return (linked, node);
             }
@@ -1421,15 +1422,18 @@ internal partial class ComputedPlanTypes(
                 )
                 .Any(access => !code.Span.Contains(access.Span));
 
-        // A call or an operator decides whether C# converts its operand, and a pattern has the type of the properties
-        // that it names.
-        static SyntaxNode FindContext(SyntaxNode use)
-            => use switch
+        // The code around a value decides whether C# converts it, and a pattern has the type of the properties that it
+        // names.
+        SyntaxNode FindContext(SyntaxNode node, SemanticModel bound)
+            => node switch
             {
-                ExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: { } call } } => call,
-                ExpressionSyntax { Parent: BinaryExpressionSyntax or AssignmentExpressionSyntax } => use.Parent,
-                IdentifierNameSyntax => use.FirstAncestorOrSelf<PatternSyntax>() ?? use,
-                _ => use
+                ExpressionSyntax place when use.Member == VariableUse.Span => SpanConversion.FindContext(
+                    place,
+                    bound,
+                    cancellationToken),
+                _ when use.Member == VariableUse.Reference => node.FirstAncestorOrSelf<InvocationExpressionSyntax>()!,
+                IdentifierNameSyntax => node.FirstAncestorOrSelf<PatternSyntax>() ?? node,
+                _ => node
             };
 
         // The wider code can declare a value of the plan that has no planned type.
@@ -1439,6 +1443,94 @@ internal partial class ComputedPlanTypes(
                 .Any(name =>
                     VariableReferences.IsVariableName(name) && UnboundValues.DecideType(linked, name, cancellationToken)
                 );
+    }
+
+    // Binds the argument of a generated factory as the result of a lambda that returns the type of the input. C# converts
+    // both implicitly, while a cast could use an explicit operator.
+    private (SemanticModel Model, SyntaxNode Node)? LinkInput(ArgumentSyntax argument, SyntaxNode use)
+    {
+        if (ReadInputType(argument) is not { } type || ReadSlots(argument.Expression) is not { } slots)
+        {
+            return null;
+        }
+
+        var mark = new SyntaxAnnotation();
+        var value = SyntaxFactory.ParenthesizedExpression(
+            argument.Expression.ReplaceNode(use, use.WithAdditionalAnnotations(mark)));
+        // C# takes the type of a generic input from the value.
+        var result = type is ITypeParameterSymbol ? null : SyntaxFactory.ParseTypeName(_names.Format(type));
+        return LinkCode(slots, value, argument.SpanStart, result) is var (linked, root)
+            ? (linked, root.GetAnnotatedNodes(mark).Single())
+            : null;
+    }
+
+    private (SemanticModel Model, SyntaxNode Root)? LinkCode(
+        IEnumerable<Slot> slots,
+        SyntaxNode code,
+        int position,
+        TypeSyntax? result = null)
+    {
+        var parameters = slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}");
+        var statement = SyntaxFactory.ExpressionStatement(
+            SyntaxFactory
+                .ParenthesizedLambdaExpression(
+                    SyntaxFactory.ParseParameterList($"({string.Join(", ", parameters)})"),
+                    (CSharpSyntaxNode)code)
+                .WithReturnType(result));
+        return model.TryGetSpeculativeSemanticModel(position, statement, out var linked) ? (linked, statement) : null;
+    }
+
+    // The type of the input that the argument of a generated factory supplies, or a type parameter of the step when C#
+    // infers it.
+    private ITypeSymbol? ReadInputType(ArgumentSyntax argument)
+    {
+        if (argument.Parent?.Parent is not InvocationExpressionSyntax invocation
+            || FindCall(_root!) is not { } call
+            || FindConstructor(call) is not { ContainingType: var step } constructor)
+        {
+            return null;
+        }
+
+        var name = (invocation.Expression as MemberAccessExpressionSyntax)?.Name ?? invocation.Expression;
+        var input =
+            argument.NameColon is { } named
+                ? constructor.Parameters.FirstOrDefault(item =>
+                    string.Equals(item.Name, named.Name.Identifier.ValueText, StringComparison.OrdinalIgnoreCase)
+                )
+                : constructor.Parameters.ElementAtOrDefault(invocation.ArgumentList.Arguments.IndexOf(argument));
+        if (input is null || !SymbolExtensions.HasOpenType(input.Type, TypeParameterKind.Type))
+        {
+            return input?.Type;
+        }
+        if (name is not GenericNameSyntax { TypeArgumentList.Arguments: var written })
+        {
+            return input.Type as ITypeParameterSymbol;
+        }
+
+        var types = written
+            .Select(item => model.GetTypeInfo(item, cancellationToken).Type)
+            .OfType<ITypeSymbol>()
+            .ToArray();
+        return types.Length == step.Arity
+            ? step.Construct(types)
+                .InstanceConstructors[step.InstanceConstructors.IndexOf(constructor)]
+                .Parameters[input.Ordinal]
+                .Type
+            : null;
+
+        PlanCallInfo? FindCall(PlanOperationInfo node)
+            => node.Call is { } found && node.Site == Relative(invocation.Span)
+                ? found
+                : node.FlowChildren.Select(FindCall).FirstOrDefault(static child => child is not null);
+    }
+
+    private IMethodSymbol? FindConstructor(PlanCallInfo call)
+    {
+        var name = call.Step.DisplayName.Replace("@", "");
+        return model
+            .Compilation.GetTypeByMetadataName(call.Step.Arity == 0 ? name : $"{name}`{call.Step.Arity}")
+            ?.InstanceConstructors.OrderByDescending(static candidate => candidate.Parameters.Length)
+            .FirstOrDefault();
     }
 
     private ITypeSymbol? ReadSlotType(Slot slot, string typeName, IdentifierNameSyntax use)

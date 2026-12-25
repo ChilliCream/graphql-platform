@@ -1,5 +1,3 @@
-using Microsoft.CodeAnalysis;
-
 namespace Foam.Analyzers.Tests;
 
 /// <summary>
@@ -419,21 +417,7 @@ public sealed class GuessedWriteTests
         => AssertRead("Ok(c.Spot()).Then(s => Show(s is (_, _) ? 1 : 0).Map(q => q + s.X))");
 
     private static void AssertWrite(string body, string site)
-    {
-        // act
-        var run = new CompilationTest(CreateSource(body)).Run(true);
-
-        // assert
-        var token = TestContext.Current.CancellationToken;
-        var error = Assert.Single(
-            run.GeneratorDiagnostics,
-            static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        var authored = error.Location.SourceTree!;
-        Assert.Equal(("FOAM201", site), (error.Id, authored.GetText(token).ToString(error.Location.SourceSpan)));
-        Assert.DoesNotContain(
-            run.Output.GetDiagnostics(token),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error && diagnostic.Location.SourceTree == authored);
-    }
+        => AuthoredResult.AssertWrite(CreateSource(body), site);
 
     private static Task AssertRead(string body)
         => AuthoredResult.AssertSameAsync<string>(CreateSource(body), "Probe.Caller");
