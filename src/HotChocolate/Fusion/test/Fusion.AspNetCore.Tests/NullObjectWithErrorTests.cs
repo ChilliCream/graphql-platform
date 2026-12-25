@@ -41,6 +41,54 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
     }
 
     [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Item_Should_FollowErrorHandlingMode_When_ProvidedNonNullFieldFails(ErrorHandlingMode mode)
+    {
+        // arrange
+        using var orders = CreateSourceSchema(
+            "orders",
+            b => b.AddQueryType<Orders.Query>().AddType<Orders.Crate>().AddType<Orders.Bag>());
+        using var shipping = CreateSourceSchema(
+            "shipping",
+            b => b.AddQueryType<Shipping.Query>().AddType<Shipping.IHolder>());
+        using var inventory = CreateSourceSchema("inventory", b => b.AddQueryType<Inventory.Query>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("orders", orders), ("shipping", shipping), ("inventory", inventory)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            "{ orders { nr item { sku name weight holder { sku holderCost } } } }",
+            onError: mode);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: mode.ToString());
+    }
+
+    [Fact]
+    public async Task Item_Should_BeNullWithError_When_NonNullFieldOfDeferredItemFails()
+    {
+        // arrange
+        using var things = CreateSourceSchema("things", b => b.AddQueryType<Things.Query>());
+        using var weights = CreateSourceSchema("weights", b => b.AddQueryType<ThingWeights.Query>());
+        using var labels = CreateSourceSchema("labels", b => b.AddQueryType<ThingLabels.Query>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("things", things), ("weights", weights), ("labels", labels)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ things { id ... @defer { item { sku label weight } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Theory]
     [InlineData("weights", "labels")]
     [InlineData("labels", "weights")]
     public async Task Item_Should_BeNullWithError_When_NonNullFieldFailsInOneOfTwoReplies(string first, string second)
@@ -156,6 +204,41 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
             enableGlobalObjectIdentification: false);
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());
         var request = new OperationRequest("{ depots { nr holder { sku part { cost } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Holder_Should_BeNullWithError_When_NonNullFieldOfUnionFails()
+    {
+        // arrange
+        using var depots = CreateSourceSchema(
+            "depots",
+            b => b.AddQueryType<UnionDepots.Query>().AddType<UnionDepots.Crate>().AddType<UnionDepots.Bag>());
+        using var parts = CreateSourceSchema(
+            "parts",
+            b => b.AddQueryType<UnionParts.Query>().AddType<UnionParts.Crate>().AddType<UnionParts.Bag>());
+        using var inventory = CreateSourceSchema("inventory", b => b.AddQueryType<Inventory.Query>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("depots", depots), ("parts", parts), ("inventory", inventory)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              depots {
+                nr
+                holder {
+                  ... on Crate { part { cost } weight }
+                  ... on Bag { part { cost } }
+                }
+              }
+            }
+            """);
 
         // act
         using var result = await PostAsync(client, request);
@@ -553,6 +636,150 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         public sealed record Bag(string Sku) : IHolder
         {
             public string? Tag => $"Tag {Sku}";
+        }
+    }
+
+    // The holder of a depot is a union, depots provides the weight of a crate.
+    public static class UnionDepots
+    {
+        public sealed class Query
+        {
+            public List<Depot> Depots => [new(1), new(2), new(3)];
+        }
+
+        [EntityKey("nr")]
+        public sealed record Depot(int Nr)
+        {
+            public int Weight => 10 * Nr;
+
+            [Provides("... on Crate { weight }")]
+            public IHolder? Holder => Nr is 3 ? new Bag("b3") : new Crate($"s{Nr}");
+        }
+
+        [UnionType("Holder")]
+        public interface IHolder;
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : IHolder
+        {
+            [ExternalField]
+            public int Weight => GetWeightOf(Sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IHolder;
+    }
+
+    public static class UnionParts
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Depot? GetDepotByNr(int nr) => new(nr);
+
+            [Lookup]
+            [Internal]
+            public Crate? GetCrateBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Bag? GetBagBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Part? GetPartById(string id) => new(id);
+        }
+
+        [EntityKey("nr")]
+        [Context("box")]
+        public sealed record Depot(int Nr)
+        {
+            public string? Name => $"Depot {Nr}";
+        }
+
+        [EntityKey("sku")]
+        [Context("box")]
+        public sealed record Crate(string Sku)
+        {
+            public Part? Part => new($"p{Sku[1]}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku)
+        {
+            public Part? Part => new($"p{Sku[1]}");
+        }
+
+        [EntityKey("id")]
+        public sealed record Part(string Id)
+        {
+            public string? GetCost([Require("$box.weight")] int weight) => $"{Id}:{weight}";
+        }
+    }
+
+    // things lists the things, weights and labels both look up the item of a thing.
+    public static class Things
+    {
+        public sealed class Query
+        {
+            public List<Thing> Things => [new("t1"), new("t2"), new("t3")];
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("id")]
+        public sealed record Thing([property: Shareable] string Id);
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku);
+    }
+
+    public static class ThingWeights
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Thing? GetThingById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Thing([property: Shareable] string Id)
+        {
+            [Shareable]
+            public Item? Item => new($"s{Id[1]}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public int Weight => GetWeightOf(Sku);
+        }
+    }
+
+    public static class ThingLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Thing? GetThingById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Thing([property: Shareable] string Id)
+        {
+            [Shareable]
+            public Item? Item => new($"s{Id[1]}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? Label => $"Label {Sku}";
         }
     }
 
