@@ -1015,7 +1015,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 24ee721fb319ccc9004716a85831304a57b346d01f69e4c2d0a947c1f1b5721b
+            id: 0e06180b263ae548320454bddd07ce648e8a91ae8f60e579c404bcff3b7d3d69
             operation:
               - document: |
                   {
@@ -1035,8 +1035,30 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 3
-            expandedNodes: 10
+            expandedNodes: 9
             nodes:
+              - id: 1
+                type: Operation
+                schema: b
+                operation:
+                  name: Op_123456789101112_1
+                  kind: Query
+                  document: |
+                    query Op_123456789101112_1 {
+                      x {
+                        t {
+                          n {
+                            id
+                          }
+                        }
+                        id
+                      }
+                    }
+                  hash: 74508beea95b13732e589cf5386980d9c282d4a9377a5252fe2099c5b1facfd3
+                  shortHash: 74508bee
+                  xxHash: 8421568227263900932
+                resultSelectionSet: >-
+                  { x { t { __typename n } id } }
               - id: 2
                 type: Operation
                 schema: a
@@ -1071,8 +1093,8 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                     selectionMap: >-
                       n.z
                 dependencies:
+                  - id: 1
                   - id: 3
-                  - id: 5
               - id: 3
                 type: Operation
                 schema: g
@@ -1100,52 +1122,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                     selectionMap: >-
                       id
                 dependencies:
-                  - id: 5
-              - id: 1
-                type: Operation
-                schema: b
-                operation:
-                  name: Op_123456789101112_1
-                  kind: Query
-                  document: |
-                    query Op_123456789101112_1 {
-                      x {
-                        t {
-                          n {
-                            __typename
-                          }
-                        }
-                        id
-                      }
-                    }
-                  hash: 160741bb4add382f84fa7f071cd9da32b1239bada19ad894d75b180fec2c7732
-                  shortHash: 160741bb
-                  xxHash: 5870523207090737025
-                resultSelectionSet: >-
-                  { x { t { __typename n } id } }
-                batchingGroupId: 5
-              - id: 4
-                type: Operation
-                schema: b
-                operation:
-                  name: Op_123456789101112_4
-                  kind: Query
-                  document: |
-                    query Op_123456789101112_4 {
-                      x {
-                        t {
-                          n {
-                            id
-                          }
-                        }
-                      }
-                    }
-                  hash: 15d76e1689817dfe29fecf4c85662995e4c8505bb545a47d45de3c007318caf7
-                  shortHash: 15d76e16
-                  xxHash: 7336655642061676120
-                resultSelectionSet: >-
-                  { x { t { n } } }
-                batchingGroupId: 5
+                  - id: 1
             """);
     }
 
