@@ -802,6 +802,211 @@ public sealed class RequireConditionTests : FusionTestBase
         Assert.Equal("c 1, f 1, g 1", requests);
     }
 
+    [Theory]
+    [InlineData(
+        false, false,
+        """{"data":{"items":[{"id":"1","z":"B[L[O1]]"},{"id":"2","z":"B[L[O2]]"}]}}""",
+        "b 1, c 2, e 1")]
+    [InlineData(
+        true, false,
+        """{"data":{"items":[{"id":"1","x":"S[B[L[O1]]]","z":"B[L[O1]]"},{"id":"2","x":"S[B[L[O2]]]","z":"B[L[O2]]"}]}}""",
+        "b 1, c 3, e 1")]
+    public async Task Require_Should_ReturnField_When_SchemaOfExcludedFieldIsOffline(
+        bool a,
+        bool b,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateItemGatewayAsync(isRatingSchemaOffline: true);
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items {
+                id
+                x: seal @include(if: $a)
+                y: rating @include(if: $b)
+                z: banner
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a, ["b"] = b });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(
+        false, true,
+        """{"data":{"items":[{"id":"1","z":"B[L[O1]]"},{"id":"2","z":"B[L[O2]]"}]}}""",
+        "b 1, c 2, e 1")]
+    [InlineData(
+        true, true,
+        """{"data":{"items":[{"id":"1","x":"S[B[L[O1]]]","z":"B[L[O1]]"},{"id":"2","x":"S[B[L[O2]]]","z":"B[L[O2]]"}]}}""",
+        "b 1, c 3, e 1")]
+    public async Task Require_Should_ReturnField_When_SchemaOfSkippedFieldIsOffline(
+        bool a,
+        bool b,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateItemGatewayAsync(isRatingSchemaOffline: true);
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items {
+                id
+                x: seal @include(if: $a)
+                y: rating @skip(if: $b)
+                z: banner
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a, ["b"] = b });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(
+        true, false,
+        """{"data":{"items":[{"x":"B[L[O1]]"},{"x":"B[L[O2]]"}]}}""",
+        "b 1, c 2, e 1")]
+    [InlineData(
+        true, true,
+        """{"data":{"items":[{"x":"B[L[O1]]","y":"S[B[L[O1]]]"},{"x":"B[L[O2]]","y":"S[B[L[O2]]]"}]}}""",
+        "b 1, c 3, e 1")]
+    public async Task Require_Should_RequestSchemaOnce_When_FieldThatNeedsFieldOfThatSchemaIsExcluded(
+        bool a,
+        bool b,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateItemGatewayAsync();
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items {
+                x: banner @include(if: $a)
+                ... @include(if: $a) {
+                  y: seal @include(if: $b)
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a, ["b"] = b });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(
+        false, false,
+        """{"data":{"items":["""
+        + """{"id":"1","p":"B[L[O1]]","q":"T1","x":{"id":"2","y":{"id":"O2"}},"y":"B[L[O1]]"},"""
+        + """{"id":"2","p":"B[L[O2]]","q":"T2","x":{"id":"1","y":{"id":"O1"}},"y":"B[L[O2]]"}]}}""",
+        "b 1, c 2, e 1")]
+    [InlineData(
+        false, true,
+        """{"data":{"items":["""
+        + """{"id":"1","p":"B[L[O1]]","q":"T1","x":{"id":"2","y":{"id":"O2"}},"y":"B[L[O1]]"},"""
+        + """{"id":"2","p":"B[L[O2]]","q":"T2","x":{"id":"1","y":{"id":"O1"}},"y":"B[L[O2]]"}]}}""",
+        "b 1, c 2, e 1")]
+    public async Task Require_Should_NotRequestOtherSchema_When_FragmentsHaveOppositeConditions(
+        bool a,
+        bool b,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateItemGatewayAsync(isRatingSchemaOffline: true);
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items {
+                id
+                ... @include(if: $b) {
+                  p: banner
+                  q: title
+                }
+                x: twin {
+                  id @skip(if: $a)
+                  y: vendor @skip(if: $a) {
+                    id
+                  }
+                }
+                y: banner
+                z: tag @include(if: $a)
+                ... @skip(if: $b) {
+                  p: banner
+                  q: title
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a, ["b"] = b });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Lookup_Should_ReturnField_When_FragmentIsAlsoSpreadUnderExcludedCondition(bool a, bool b)
+    {
+        // arrange
+        using var gateway = await CreateItemGatewayAsync();
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items {
+                id
+                ...F @include(if: $a)
+                ...F @include(if: $b)
+              }
+            }
+
+            fragment F on Item {
+              y: vendor {
+                id
+                name
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = a, ["b"] = b });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(
+            """{"data":{"items":[{"id":"1","y":{"id":"O1","name":"V[O1]"}},{"id":"2","y":{"id":"O2","name":"V[O2]"}}]}}""",
+            response);
+        Assert.Equal("b 1, c 2, d 1", requests);
+    }
+
     // Returns the response without its extensions, with the fields of each object in alphabetical
     // order, and the number of HTTP requests to each source schema.
     private static async Task<(string Response, string Requests)> ExecuteAsync(
@@ -836,7 +1041,7 @@ public sealed class RequireConditionTests : FusionTestBase
             _ => node?.DeepClone()
         };
 
-    private Task<Gateway> CreateItemGatewayAsync()
+    private Task<Gateway> CreateItemGatewayAsync(bool isRatingSchemaOffline = false)
         => CreateCompositeSchemaAsync(
             [
                 ("b", CreateSourceSchema("b", b => b.AddQueryType<Owners.Query>())),
@@ -844,7 +1049,10 @@ public sealed class RequireConditionTests : FusionTestBase
                     "c",
                     b => b.AddQueryType<Items.Query>().AddMutationType<Items.Mutation>(),
                     configureServices: services => services.AddSingleton<CallCounter>())),
-                ("d", CreateSourceSchema("d", b => b.AddQueryType<Ratings.Query>())),
+                ("d", CreateSourceSchema(
+                    "d",
+                    b => b.AddQueryType<Ratings.Query>(),
+                    isOffline: isRatingSchemaOffline)),
                 ("e", CreateSourceSchema("e", b => b.AddQueryType<Banners.Query>()))
             ],
             enableGlobalObjectIdentification: false);
@@ -905,6 +1113,10 @@ public sealed class RequireConditionTests : FusionTestBase
         [EntityKey("id")]
         public sealed record Item(string Id)
         {
+            public string Title => $"T{Id}";
+
+            public Item Twin => new(Id == "1" ? "2" : "1");
+
             public string GetLabel([Require("ownerName")] string? name) => $"L[{name}]";
 
             public string GetCode([Require("stock")] string? stock) => $"C[{stock}]";

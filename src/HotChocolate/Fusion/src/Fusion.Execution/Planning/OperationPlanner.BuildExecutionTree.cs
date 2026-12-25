@@ -67,7 +67,7 @@ public sealed partial class OperationPlanner
             ? null
             : PolicyMarker.TryCreate(_schema, policyContext, operation);
 
-        planSteps = TransformPlanSteps(planSteps, operationDefinition, marker);
+        planSteps = TransformPlanSteps(planSteps, operationDefinition, marker, hasDeferredFragments);
 
         var hasVariables = operationDefinition.VariableDefinitions.Count > 0
             || marker is { HasVariables: true };
@@ -381,7 +381,7 @@ public sealed partial class OperationPlanner
 
         var count = 0;
 
-        foreach (var step in RemoveKeyOnlyLookupSteps(remaining.ToImmutable()))
+        foreach (var step in RemoveKeyOnlyLookupSteps(remaining.ToImmutable(), ignoreConditions: true))
         {
             if (step is OperationPlanStep)
             {
@@ -534,9 +534,9 @@ public sealed partial class OperationPlanner
     private static ImmutableList<PlanStep> TransformPlanSteps(
         ImmutableList<PlanStep> planSteps,
         OperationDefinitionNode originalOperation,
-        PolicyMarker? marker)
+        PolicyMarker? marker,
+        bool hasDeferredFragments)
     {
-        var clientConditions = CollectClientConditions(planSteps);
         var forwardVariableContext = new ForwardVariableRewriter.Context();
 
         foreach (var variableDef in originalOperation.VariableDefinitions)
@@ -568,11 +568,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        planSteps = RemoveKeyOnlyLookupSteps(updatedPlanSteps.ToImmutable());
-
-        return clientConditions is null
-            ? planSteps
-            : AddSharedConditions(planSteps, clientConditions);
+        return RemoveKeyOnlyLookupSteps(updatedPlanSteps.ToImmutable(), hasDeferredFragments);
 
         static OperationPlanStep AddVariableDefinitions(
             OperationPlanStep step,
@@ -605,76 +601,13 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Gets the shared client conditions of the steps by step id, or <c>null</c> when no step has any.
-    /// </summary>
-    private static Dictionary<int, ExecutionNodeCondition[]>? CollectClientConditions(
-        ImmutableList<PlanStep> planSteps)
-    {
-        Dictionary<int, ExecutionNodeCondition[]>? clientConditions = null;
-
-        for (var i = 0; i < planSteps.Count; i++)
-        {
-            if (planSteps[i] is OperationPlanStep { ClientConditions: { } shared } step)
-            {
-                clientConditions ??= [];
-                clientConditions.Add(step.Id, shared.Conditions);
-            }
-        }
-
-        return clientConditions;
-    }
-
-    /// <summary>
-    /// Adds to each step in <paramref name="clientConditions"/> the conditions that its client
-    /// selections share with every step that depends on it.
-    /// </summary>
-    private static ImmutableList<PlanStep> AddSharedConditions(
-        ImmutableList<PlanStep> planSteps,
-        Dictionary<int, ExecutionNodeCondition[]> clientConditions)
-    {
-        var changed = true;
-
-        // A step that gains a condition can allow the steps it reads from to gain it as well.
-        while (changed)
-        {
-            changed = false;
-
-            for (var i = 0; i < planSteps.Count; i++)
-            {
-                if (planSteps[i] is not OperationPlanStep step
-                    || !clientConditions.TryGetValue(step.Id, out var shared))
-                {
-                    continue;
-                }
-
-                var conditions = new HashSet<ExecutionNodeCondition>(shared);
-
-                foreach (var candidate in planSteps)
-                {
-                    if (candidate is OperationPlanStep dependent && step.Dependents.Contains(dependent.Id))
-                    {
-                        conditions.IntersectWith(dependent.Conditions);
-                    }
-                }
-
-                conditions.UnionWith(step.Conditions);
-
-                if (conditions.Count > step.Conditions.Length)
-                {
-                    planSteps = planSteps.SetItem(i, step with { Conditions = SortConditions(conditions) });
-                    changed = true;
-                }
-            }
-        }
-
-        return planSteps;
-    }
-
-    /// <summary>
     /// Removes lookup steps that select nothing but the entry key a step they depend on already
-    /// selects, and makes their dependents depend on the steps the removed step depended on.
+    /// selects, and makes their dependents depend on the steps the removed step depended on. With
+    /// <paramref name="ignoreConditions"/> the key counts whatever the conditions of its selection.
     /// </summary>
-    private static ImmutableList<PlanStep> RemoveKeyOnlyLookupSteps(ImmutableList<PlanStep> planSteps)
+    private static ImmutableList<PlanStep> RemoveKeyOnlyLookupSteps(
+        ImmutableList<PlanStep> planSteps,
+        bool ignoreConditions)
     {
         var removed = true;
 
@@ -687,7 +620,7 @@ public sealed partial class OperationPlanner
                 if (planSteps[i] is not OperationPlanStep { Lookup: not null } candidate
                     || !IsKeyOnlyLookup(candidate)
                     || IsReferencedByNodeStep(planSteps, candidate.Id)
-                    || !TryGetKeyProducers(planSteps, candidate, out var producerIndexes))
+                    || !TryGetKeyProducers(planSteps, candidate, ignoreConditions, out var producerIndexes))
                 {
                     continue;
                 }
@@ -741,6 +674,7 @@ public sealed partial class OperationPlanner
         static bool TryGetKeyProducers(
             ImmutableList<PlanStep> planSteps,
             OperationPlanStep candidate,
+            bool ignoreConditions,
             out List<int> producerIndexes)
         {
             producerIndexes = [];
@@ -760,7 +694,8 @@ public sealed partial class OperationPlanner
                     && ContainsSelectionsAtPath(
                         GetEntrySelectionSet(producer),
                         candidate.Target.RelativeTo(producer.Target),
-                        candidate.Lookup!.Requirements))
+                        candidate.Lookup!.Requirements,
+                        ignoreConditions ? null : candidate.Conditions))
                 {
                     providesKey = true;
                 }

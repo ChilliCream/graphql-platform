@@ -160,6 +160,8 @@ sourceSchemas:
         seal(banner: String @require(field: "banner")): String!
         vendor(name: String @require(field: "ownerName")): Vendor!
         id: String!
+        title: String!
+        twin: Item!
       }
 
       type Vendor @key(fields: "id") {

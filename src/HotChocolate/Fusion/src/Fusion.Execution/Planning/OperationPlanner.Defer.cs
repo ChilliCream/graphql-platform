@@ -2266,7 +2266,7 @@ public sealed partial class OperationPlanner
 
         var ctx = new ExecutionPlanBuildContext(nextNodeId, hasDeferredFragments: true);
 
-        planSteps = TransformPlanSteps(planSteps, deferredOperation, marker);
+        planSteps = TransformPlanSteps(planSteps, deferredOperation, marker, hasDeferredFragments: true);
 
         var hasVariables = deferredOperation.VariableDefinitions.Count > 0
             || marker is { HasVariables: true };

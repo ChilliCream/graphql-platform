@@ -285,7 +285,7 @@ public sealed class RequirementConditionTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_ConditionLookup_When_ClientFieldAndReaderShareCondition()
+    public void Plan_Should_LoadRequirementUnderReaderCondition_When_ClientFieldHasFurtherCondition()
     {
         // arrange
         var schema = CreateSchema();
@@ -308,7 +308,7 @@ public sealed class RequirementConditionTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_NotConditionLookup_When_ReadersHaveDifferentConditions()
+    public void Plan_Should_LoadRequirementPerCondition_When_ReadersHaveDifferentConditions()
     {
         // arrange
         var schema = CreateSchema();
@@ -332,7 +332,7 @@ public sealed class RequirementConditionTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_NotConditionLookup_When_SecondClientFieldHasOtherCondition()
+    public void Plan_Should_LoadRequirementUnderReaderCondition_When_ClientFieldsHaveOtherConditions()
     {
         // arrange
         var schema = CreateSchema();
@@ -405,7 +405,7 @@ public sealed class RequirementConditionTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_NotConditionLookup_When_ProtectedFieldReadsIt()
+    public void Plan_Should_LoadRequirementPerCondition_When_ProtectedFieldReadsItWithoutCondition()
     {
         // arrange
         var schema = CreatePolicySchema();
@@ -429,7 +429,7 @@ public sealed class RequirementConditionTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_ConditionLookup_When_ProtectedFieldSharesCondition()
+    public void Plan_Should_LoadRequirementUnderReaderCondition_When_ProtectedFieldSharesCondition()
     {
         // arrange
         var schema = CreatePolicySchema();
@@ -452,7 +452,7 @@ public sealed class RequirementConditionTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_NotConditionLookup_When_ContextRequirementReadsIt()
+    public void Plan_Should_LoadRequirementPerCondition_When_ContextRequirementReadsItWithoutCondition()
     {
         // arrange
         var schema = CreateContextSchema();
@@ -566,6 +566,150 @@ public sealed class RequirementConditionTests : FusionTestBase
         Assert.Equal(formatter.Format(plainFragment), formatter.Format(disabledDefer));
     }
 
+    [Fact]
+    public void Plan_Should_KeepConditionOfLookup_When_RequirementLookupNeedsKey()
+    {
+        // arrange
+        var schema = CreateRatingSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items {
+                x: seal @include(if: $a)
+                y: rating @include(if: $b)
+                z: banner
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_NotRequestFieldThroughItsOwnKey_When_FieldIsConditional()
+    {
+        // arrange
+        var schema = CreateVendorSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              items {
+                id
+                x: grade
+                y: banner
+                z: sku @include(if: $a)
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_NotRequestFieldThroughItsOwnKey_When_NestedItemIsConditional()
+    {
+        // arrange
+        var schema = CreateVendorSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!, $b: Boolean!, $c: Boolean!) {
+              items {
+                id
+                x: twin @include(if: $c) {
+                  id
+                  x: ownerName @include(if: $a)
+                  y: tag @skip(if: $b)
+                }
+                y: sku @include(if: $b)
+                z: label
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadLookupKeyFromParentStep_When_RequiringFieldIsConditional()
+    {
+        // arrange
+        var schema = CreateVendorSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!, $b: Boolean!, $c: Boolean!) {
+              items {
+                x: tag
+                y: ownerName @include(if: $b)
+                z: tag @include(if: $c) @skip(if: $a)
+                u: grade @skip(if: $a)
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_NotBranchOnKeySourceOfEveryRequirement_When_ReadersHaveDifferentConditions()
+    {
+        // arrange
+        var schema = CreateVendorSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!, $b: Boolean!, $c: Boolean!) {
+              items {
+                x: twin @skip(if: $c) {
+                  x: tax @include(if: $a)
+                  y: sku @include(if: $b)
+                }
+                ... @skip(if: $c) @include(if: $c) {
+                  ... @skip(if: $a) {
+                    y: grade @include(if: $c)
+                  }
+                  m: title
+                }
+                ...F @include(if: $b)
+                z: tag @include(if: $b)
+                u: vendor {
+                  id
+                  name @include(if: $c)
+                }
+                u: vendor @skip(if: $c) @include(if: $b) {
+                  name
+                }
+                ...F @include(if: $c) @skip(if: $c)
+              }
+            }
+
+            fragment F on Item {
+              p: stock @include(if: $c)
+              q: both
+            }
+            """);
+
+        // assert
+        Assert.Equal(242, plan.ExpandedNodes);
+    }
+
     private static FusionSchemaDefinition CreateSchema()
         => ComposeSchema(
             """
@@ -618,6 +762,135 @@ public sealed class RequirementConditionTests : FusionTestBase
 
             type Item @key(fields: "sku") {
               sku: String!
+              price: String
+            }
+            """);
+
+    private static FusionSchemaDefinition CreateRatingSchema()
+        => ComposeSchema(
+            """
+            # name: b
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              ownerName: String
+            }
+            """,
+            """
+            # name: c
+            type Query {
+              items: [Item!]!
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              label(name: String @require(field: "ownerName")): String!
+              seal(banner: String @require(field: "banner")): String!
+            }
+            """,
+            """
+            # name: d
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              rating: String
+            }
+            """,
+            """
+            # name: e
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              banner(label: String @require(field: "label")): String!
+            }
+            """);
+
+    private static FusionSchemaDefinition CreateVendorSchema()
+        => ComposeSchema(
+            """
+            # name: b
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              ownerName: String
+              stock: String
+              sku: String! @shareable
+            }
+            """,
+            """
+            # name: c
+            type Query {
+              items: [Item!]!
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              title: String
+              twin: Item
+              label(name: String @require(field: "ownerName")): String!
+              vendor(name: String @require(field: "ownerName")): Vendor
+              grade(rating: String @require(field: "rating")): String!
+              both(
+                name: String @require(field: "ownerName")
+                rating: String @require(field: "rating")): String!
+            }
+
+            type Vendor @key(fields: "id") {
+              id: String!
+            }
+            """,
+            """
+            # name: d
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+              vendorById(id: String!): Vendor @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              rating: String
+            }
+
+            type Vendor @key(fields: "id") {
+              id: String!
+              name: String
+            }
+            """,
+            """
+            # name: e
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              tag(name: String @require(field: "ownerName")): String!
+              banner(label: String @require(field: "label")): String!
+              tax(price: String @require(field: "price")): String!
+            }
+            """,
+            """
+            # name: h
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String! @shareable
               price: String
             }
             """);
