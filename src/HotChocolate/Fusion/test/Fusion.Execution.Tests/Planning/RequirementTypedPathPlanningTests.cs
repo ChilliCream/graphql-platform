@@ -233,6 +233,79 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Theory]
+    [InlineData("weight", false)]
+    [InlineData("holder.id", false)]
+    [InlineData("holder<Customer>.id", true)]
+    [InlineData("holder<Customer>.id | holder<Company>.id", true)]
+    [InlineData("$account.locale", false)]
+    [InlineData("$account<User>.locale", true)]
+    public void HasTypeConditionsInRequirements_Should_TellWhetherAMapHasATypeCondition_When_SchemaIsCreated(
+        string map,
+        bool expected)
+    {
+        // arrange
+        const string sourceSchema =
+            """
+            type Query {
+              accounts: [Account!]!
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            interface Account @context(name: "account") {
+              locale: String
+            }
+
+            type User implements Account {
+              locale: String
+              orders: [Order!]!
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              price(value: String @require(field: "MAP")): Int
+            }
+
+            type Customer {
+              id: String @external
+            }
+
+            type Company {
+              id: String @external
+            }
+            """;
+        const string otherSourceSchema =
+            """
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              weight: String
+              holder: Holder!
+            }
+
+            interface Holder {
+              id: String
+            }
+
+            type Customer implements Holder {
+              id: String
+            }
+
+            type Company implements Holder {
+              id: String
+            }
+            """;
+
+        // act
+        var schema = ComposeSchema(sourceSchema.Replace("MAP", map), otherSourceSchema);
+
+        // assert
+        Assert.Equal(expected, schema.HasTypeConditionsInRequirements);
+    }
+
     private static FusionSchemaDefinition CreateSchema()
         => ComposeSchema(
             """

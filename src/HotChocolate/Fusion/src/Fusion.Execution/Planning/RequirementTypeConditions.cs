@@ -27,6 +27,11 @@ internal static class RequirementTypeConditions
         ITypeDefinition declaringType,
         FieldRequirements? requirements)
     {
+        if (!schema.HasTypeConditionsInRequirements)
+        {
+            return true;
+        }
+
         var fieldHasConditions = requirements is not null && HasConditions(schema, declaringType, requirements);
 
         if (!fieldHasConditions && !HasConditionsFor(schema, step, path, path.Length))
@@ -59,7 +64,9 @@ internal static class RequirementTypeConditions
         OperationPlanStep step,
         SelectionPath path,
         int pathLength)
-        => !HasConditionsFor(schema, step, path, pathLength) || AcceptsEveryEntity(schema, step);
+        => !schema.HasTypeConditionsInRequirements
+            || !HasConditionsFor(schema, step, path, pathLength)
+            || AcceptsEveryEntity(schema, step);
 
     // An Apollo Federation source schema receives the entity with the values that are available.
     private static bool AcceptsEveryEntity(FusionSchemaDefinition schema, OperationPlanStep step)
