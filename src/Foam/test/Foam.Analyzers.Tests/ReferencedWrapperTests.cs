@@ -55,6 +55,11 @@ public sealed class ReferencedWrapperTests
             {
                 private IStep<T> Execute() => Note(Tag).Then(Next);
             }
+            [Step] public sealed partial record Between<T, TNote>(IStep<T> Next, TNote First, TNote Last)
+            {
+                private IStep<T> Execute()
+                    => Note($"{typeof(TNote)} {First}").Then(Next).Do(Note($"{typeof(TNote)} {Last}"));
+            }
             """;
 
     private const string Fails = "Id < 0 ? Error(new Missing(Id)) : Ok(Id * 10 + 1)";
@@ -347,6 +352,16 @@ public sealed class ReferencedWrapperTests
         "Widen(Id).Then(b => Tagged<long>(Id > 1 ? Ok(First(b, 1)) : Ok(First(1, b)), \"tag\")).Map(value => (int)value)")]
     public Task Generate_Should_GiveTheResultOfOneProject_When_AnEarlierValueDecidesTheTypeBesideASecondArgument(
         string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
+
+    // The second type argument comes from the plain arguments, and the linked plan has the type of the earlier value.
+    [Theory]
+    [InlineData("Load(Id).Then(b => Between(Load(Id), 1, b))")]
+    [InlineData("Load(Id).Then(b => Between(Load(Id), 1L, b))")]
+    [InlineData("Load(Id).Then(b => Between(last: 1, first: b, next: Load(Id)))")]
+    [InlineData("Load(Id).Then(b => Load(Id).Between(1L, b))")]
+    [InlineData("Load(Id).Then(b => Between(Load(b).Finally(Save()), 1L, b))")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_AnEarlierValueIsOneOfTwoPlainArguments(string body)
         => AssertSameResultAsync(body, leaves: s_leaves[..1]);
 
     // C# binds each of these children before the factories exist, because no part of it is a step of the project. It

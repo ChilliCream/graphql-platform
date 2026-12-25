@@ -338,18 +338,7 @@ public sealed partial class OverloadTests
             { "Load0(Project).Then(a => Number > 3 ? Flow.Ok(\"\") : Flow.Error(a))", "FOAM302 / -", s_specific },
             // The value decides a type argument of a wrapper around another call.
             {
-                "Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a)).Then(t => Steps.Note(Describe.Name(t)))",
-                "FOAM206 / -",
-                s_specific
-            },
-            {
                 "Load0(Project).Then(a => Load0(a).Tagged(a)).Then(t => Steps.Note(Describe.Name(t)))",
-                "FOAM206 / -",
-                s_specific
-            },
-            // The type of the member is right, but it comes from the value of the other step.
-            {
-                "Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a.Id)).Then(t => Steps.Note(Describe.Name(t)))",
                 "FOAM206 / -",
                 s_specific
             },
@@ -465,6 +454,30 @@ public sealed partial class OverloadTests
         // assert
         Assert.Equal((other with { CSharp = observation.CSharp }).ToString(), observation.ToString());
         Assert.Equal(expected, $"{observation.FoamDiagnostics} / {observation.CSharpErrors}");
+    }
+
+    // C# gives the value the type of the other step until the factories exist. When the call names the namespace, the
+    // value has no type at all, and the wrapper takes the type of the linked plan.
+    [Theory]
+    [InlineData("Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a)).Then(t => Steps.Note(Describe.Name(t)))")]
+    // The type of the member is right, but it comes from the value of the other step.
+    [InlineData(
+        "Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a.Id)).Then(t => Steps.Note(Describe.Name(t)))")]
+    public async Task Link_Should_RejectOnlyTheGuessedType_When_TheValueDecidesATypeArgumentOfAReferencedWrapper(
+        string body)
+    {
+        // arrange
+        var (test, qualified, library) = CreateLocalCall(body, s_specific);
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, entry: Entry, library: library);
+        var other = await OverloadObservation.ReadAsync(qualified, entry: Entry, library: library);
+
+        // assert
+        Assert.Equal(("FOAM206", OverloadObservation.None), (observation.FoamDiagnostics, observation.CSharpErrors));
+        Assert.Equal(
+            (other.CSharp, "N0.Load, N0.Load, Project", OverloadObservation.None, OverloadObservation.None),
+            (other.Foam, other.Ran, other.FoamDiagnostics, other.CSharpErrors));
     }
 
     [Theory]

@@ -693,7 +693,9 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             arguments,
             (argument, _) =>
                 ReadArgumentType(argument) is { } type
-                    ? argument.WithExpression(SyntaxFactory.DefaultExpression(SyntaxFactory.ParseTypeName(type)))
+                    // Without the '!', C# infers a nullable type argument from the default of a reference type.
+                    ? argument.WithExpression(
+                        SyntaxFactory.ParseExpression($"default({type}){(type.EndsWith("?") ? "" : "!")}"))
                     : argument);
         var authored = model.GetSymbolInfo(call, cancellationToken);
         var bound = model.GetSpeculativeSymbolInfo(call.SpanStart, probe, SpeculativeBindingOption.BindAsExpression);
@@ -711,11 +713,22 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
 
         // Without a type, the value of an earlier step keeps C# from binding the call.
         string? ReadArgumentType(ArgumentSyntax argument)
-            => argument.Span.Contains(child) ? $"global::Foam.IStep<{value}>"
-            : ValueExpressionInspector.IsUnbound(model.GetTypeInfo(argument.Expression, cancellationToken).Type)
-            && FindParameter(constructor, argument, arguments.IndexOf(argument)) is { Type: var parameter }
-            && !SymbolExtensions.HasOpenType(parameter)
-                ? names.Format(parameter) : null;
+        {
+            if (argument.Span.Contains(child))
+            {
+                return $"global::Foam.IStep<{value}>";
+            }
+            if (!ValueExpressionInspector.IsUnbound(model.GetTypeInfo(argument.Expression, cancellationToken).Type)
+                || FindParameter(constructor, argument, arguments.IndexOf(argument)) is not { Type: var parameter })
+            {
+                return null;
+            }
+
+            var type = SymbolExtensions.HasOpenType(parameter)
+                ? _computed!.FindPlannedType(argument.Expression)
+                : parameter;
+            return type is null ? null : names.Format(type);
+        }
 
         bool Matches(ISymbol? symbol)
             => symbol is IMethodSymbol factory
@@ -1031,7 +1044,9 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 ? 1
                 : 0;
         var inputs = FindOpenInputs(constructor, arguments, offset);
-        if (inputs.All(input => _computed!.FindChangedType(input.Argument) is null))
+        var hasChangedType = inputs.Any(input => _computed!.FindChangedType(input.Argument) is not null);
+        // C# leaves an argument without a type out of the inference, although it can change the type argument.
+        if (!hasChangedType && !inputs.Any(input => UnboundValues.IsGuessed(model, input.Argument, cancellationToken)))
         {
             return false;
         }
@@ -1051,7 +1066,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         {
             // An extension call with one type parameter is planned with the type of its receiver. Any other call is
             // planned with the types of the plain arguments.
-            if ((offset == 0 || step.Arity != 1)
+            if (hasChangedType
+                && (offset == 0 || step.Arity != 1)
                 && candidates[childParameter.Ordinal] is { } others
                 && !SymbolEqualityComparer.Default.Equals(
                     LocalExtensionInference.FindCommonType(Compilation, others),
@@ -1089,7 +1105,10 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 : null;
         if (_computed!.InferTypeArguments(typeParameters, inputs) is not { } linked)
         {
-            return true;
+            // C# reports arguments that do not agree at the call. The conditions of a referenced step already count for
+            // the type argument that C# inferred, so that one needs a proof.
+            return hasChangedType
+                || !SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, Compilation.Assembly);
         }
 
         for (var i = 0; i < typeParameters.Length; i++)
@@ -1100,7 +1119,11 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 bound is not null ? bound.TypeArguments[ordinal]
                 : candidates[ordinal] is { } types ? LocalExtensionInference.FindCommonType(Compilation, types)
                 : linked[i];
-            if (!SymbolEqualityComparer.Default.Equals(guessed, linked[i]))
+            // The names of tuple elements do not make another type for an argument that only had no type.
+            var isSame = hasChangedType
+                ? SymbolEqualityComparer.Default.Equals(guessed, linked[i])
+                : guessed is not null && Compilation.ClassifyCommonConversion(guessed, linked[i]).IsIdentity;
+            if (!isSame)
             {
                 return true;
             }
