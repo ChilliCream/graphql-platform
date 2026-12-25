@@ -55,6 +55,23 @@ public sealed class StepContractAttribute(
     public bool PreservesChild { get; } = preservesChild;
 
     /// <summary>
+    /// Errors of the child, including assignable ones, that never leave this wrapper.
+    /// </summary>
+    /// <remarks>
+    /// The generator writes this property. Set it yourself only on a wrapper whose contract you write by hand.
+    /// </remarks>
+    public Type[] HandledChildErrors { get; set; } = [];
+
+    /// <summary>
+    /// Whether the wrapper can succeed after its child failed. A caller cannot rely on facts that the child
+    /// establishes.
+    /// </summary>
+    /// <remarks>
+    /// The generator writes this property. Set it yourself only on a wrapper whose contract you write by hand.
+    /// </remarks>
+    public bool RecoversChild { get; set; }
+
+    /// <summary>
     /// Whether the generated leaf completes synchronously.
     /// </summary>
     public bool IsSynchronous { get; set; }

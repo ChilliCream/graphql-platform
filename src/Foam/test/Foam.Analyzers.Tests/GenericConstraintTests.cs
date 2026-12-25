@@ -214,7 +214,7 @@ public sealed class GenericConstraintTests
             using Foam;
             namespace Example;
 
-            [Step] public sealed partial record Carry<T>(IStep<T> Child) where T : class
+            [Step] public sealed partial record Carry<T>(IStep<T> Child) where T : notnull
             {
                 private IStep<T> Execute() => Child;
             }

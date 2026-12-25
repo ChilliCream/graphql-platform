@@ -129,6 +129,13 @@ internal static class PlanDiagnosticBuilder
                 .What($"'{owner}' cannot compose '{expression}'.")
                 .Found("Generated code cannot name the type of the computed value.")
                 .Guide("Use a named type or tuple for the computed value."),
+            ComputedPlanTypes.ChildValueRejection => FoamDiagnosticBuilder
+                .Create(Errors.UnmatchedArgument, location)
+                .What(
+                    $"'{node?.Ancestors().FirstOrDefault(static item => item is InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax)}' cannot bind argument '{expression}'.")
+                .Found(
+                    $"The wrapper takes a child that returns a reference type. This one returns '{rejection.Detail}'.")
+                .Guide("Map the child to a reference type, or use a wrapper without 'where T : class'."),
             ComputedPlanTypes.GuessedTypeRejection => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
                 .What($"'{owner}' cannot compose '{expression}'.")

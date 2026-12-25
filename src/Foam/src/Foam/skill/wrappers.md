@@ -47,6 +47,12 @@ public sealed partial record RetryWhenBusy<T>(IStep<T> Next)
 }
 
 [Step]
+public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+{
+    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+}
+
+[Step]
 public sealed partial record NameOf(IStep<Project> Next)
 {
     private IStep<string> Execute() => Next.Map(project => project.Name);
@@ -72,12 +78,14 @@ Foam generates two ways to call a wrapper whose first input is the `IStep<T>`: t
 
 Follow these rules. The build checks them:
 
-- **One child.** A wrapper has exactly one positional input of type `IStep<T>`, and a parameterless `Execute`. Put the child first and call it `Next`. A generic wrapper returns the `IStep<T>` of its child: it has at most two type parameters without constraints, and the first is the type of the child and of the result ([FOAM505](../diagnostics/foam505.md)). Only a wrapper that is not generic can return another type, as `NameOf` does.
+- **One child.** A wrapper has exactly one positional input of type `IStep<T>`, and a parameterless `Execute`. Put the child first and call it `Next`. A generic wrapper returns the `IStep<T>` of its child: it has at most two type parameters without constraints, and the first is the type of the child and of the result ([FOAM505](../diagnostics/foam505.md)). The first can have `where T : class`, and then the result can be `IStep<T?>`, as in `OrNull`. Only a wrapper that is not generic can return another type, as `NameOf` does.
 - **Run `Next` exactly once on each path that succeeds.** A path that returns a value without it, or runs it twice, is [FOAM506](../diagnostics/foam506.md). `Retry` may run it again, because it does so only after a failure.
-- **Leave the errors of `Next` alone.** A wrapper does not know them, so `OrElse` and `MapError` on `Next` are [FOAM507](../diagnostics/foam507.md). They pass through to the caller, who sees them in the result of the composition that calls the wrapper and handles them there.
+- **Let the errors of `Next` pass**, so that the composition that calls the wrapper sees and handles them. A wrapper does not know them. It can handle all of them, or name types without a condition and end with `_ => error`. Any other handler is [FOAM507](../diagnostics/foam507.md).
+- **`OrNull` hides every error on purpose**, also one added later. Use it when a reason, such as "access denied", would tell the caller that something exists. Exceptions pass through.
+- **A check inside a wrapper that recovers does not count outside it.** After `OrNull(...)`, a step that needs the check is [FOAM401](../diagnostics/foam401.md). Put that step inside the wrapper too. Foam trusts the contract of a handwritten wrapper from another assembly: if it hides errors of its child without declaring that, a check inside it still counts.
 - **The order of wrappers is the order of the work.** `work.RetryWhenBusy().Audited(...)` writes one entry after all attempts. `work.Audited(...).RetryWhenBusy()` puts the audit inside each attempt.
 
-**You can pass a wrapper straight to `ExecuteAsync`.** A generic wrapper then returns the plain `Result<T>`, with the error of the child as an untyped `Failure`. A wrapper that is not generic, such as `NameOf`, has a result type of its own, with `Failure` as the case for the errors of the child. When the caller needs one case per error, call the wrapper inside a composition, such as `RenameAudited`, and run that. The program below shows all three.
+**You can pass a wrapper straight to `ExecuteAsync`.** A generic wrapper then returns the plain `Result<T>`, with the error of the child as an untyped `Failure`. A wrapper that is not generic, such as `NameOf`, has a result type of its own, with `Failure` as the case for the errors of the child, unless it handles all of them. When the caller needs one case per error, call the wrapper inside a composition, such as `RenameAudited`, and run that. The program below shows all three.
 
 ```csharp
 // Wrong.cs

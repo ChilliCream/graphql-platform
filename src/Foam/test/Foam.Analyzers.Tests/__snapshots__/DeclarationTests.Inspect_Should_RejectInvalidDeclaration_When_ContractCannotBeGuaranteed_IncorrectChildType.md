@@ -20,7 +20,7 @@ using static Foam.Flow;
     "WarningLevel": 0,
     "Location": "Steps.cs: (3,22)-(3,25)",
     "MessageFormat": "{0}",
-    "Message": "'Bad' has an invalid wrapper signature. Found 'Foam.IStep<T> Execute()' with child inputs 'Foam.IStep<System.Int32> Next'. Declare one 'IStep<T>' child and parameterless 'IStep<T> Execute()': 'partial record Bad<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }'. Use at most two unconstrained type parameters. Use the first as the child and result type. See https://chillicream.com/docs/foam/diagnostics/foam505 or docs/diagnostics/foam505.md in the Foam package.",
+    "Message": "'Bad' has an invalid wrapper signature. Found 'Foam.IStep<T> Execute()' with child inputs 'Foam.IStep<System.Int32> Next'. Declare one 'IStep<T>' child and parameterless 'IStep<T> Execute()': 'partial record Bad<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }'. Use at most two type parameters without constraints. Use the first as the child and result type. It can have the constraint 'class', and then the result type can be 'T?'. See https://chillicream.com/docs/foam/diagnostics/foam505 or docs/diagnostics/foam505.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [],

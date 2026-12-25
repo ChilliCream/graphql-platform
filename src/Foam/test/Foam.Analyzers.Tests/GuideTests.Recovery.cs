@@ -32,11 +32,19 @@ public partial class GuideTests
     [InlineData("FOAM402", "public sealed partial record GetQuantityOrFallback", 0, "FOAM402")]
     [InlineData("FOAM402", "public sealed partial record GetQuantityOrFallback", 1, null)]
     [InlineData("FOAM507", "=> Child.MapError", 0, "FOAM507")]
+    [InlineData("FOAM507", "=> Child.MapError", 1, null)]
     [InlineData("FOAM507", "=> Child.OrElse", 0, "FOAM506,FOAM507")]
+    [InlineData("FOAM507", "=> Child.OrElse", 1, null)]
     [InlineData("FOAM507", "public sealed partial record ReadWrapped", 0, null)]
     [InlineData("FOAM507", "public sealed partial record ReadWrapped", 1, null)]
     [InlineData("FOAM507", "=> Validate(Child", 0, "FOAM507")]
     [InlineData("FOAM507", "public sealed partial record ReadBoth", 0, null)]
+    [InlineData("FOAM506", "public sealed partial record OrNull", 0, "FOAM506")]
+    [InlineData("FOAM506", "public sealed partial record OrNull", 1, null)]
+    [InlineData("FOAM505", "Ok<T?>(default)", 0, "FOAM505")]
+    [InlineData("FOAM505", "Ok<T?>(null)", 0, null)]
+    [InlineData("FOAM309", "public sealed partial record FindTitle", 0, "FOAM309")]
+    [InlineData("FOAM309", "public sealed partial record FindTitle", 1, null)]
     public async Task DiagnosticPage_Should_CompileTheRecoveryExamples_When_UsingTheDocumentedSteps(
         string page,
         string marker,
@@ -53,7 +61,7 @@ public partial class GuideTests
                 || !s.Contains("private static", StringComparison.Ordinal)
             )
             .ElementAt(index);
-        var test = new CompilationTest(ImplicitUsings);
+        var test = new CompilationTest(ImplicitUsings, withResilience: true);
         test.Add(code, "Example.cs");
         if (page == "FOAM402")
         {

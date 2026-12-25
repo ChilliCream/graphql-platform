@@ -291,7 +291,9 @@ internal sealed partial class DeclarationInspector
         }
         if (type.Arity > 0)
         {
-            fix += " Use at most two unconstrained type parameters. Use the first as the child and result type.";
+            fix +=
+                " Use at most two type parameters without constraints. Use the first as the child and result type."
+                + " It can have the constraint 'class', and then the result type can be 'T?'.";
         }
         var signature = Signature(execution.Symbol);
         var childInputs =
@@ -301,7 +303,9 @@ internal sealed partial class DeclarationInspector
                     ", ",
                     children.Select(static input => $"{input.Type.Replace("global::", "")} {input.Name}"));
         var constrained = type
-            .TypeParameters.Where(static parameter => !IsUnconstrained(parameter))
+            .TypeParameters.Where(static parameter =>
+                !IsUnconstrained(parameter) && !(parameter.Ordinal == 0 && HasOnlyClassConstraint(parameter))
+            )
             .Select(static parameter => parameter.Name)
             .ToArray();
         var found = $"Found '{signature}' with child inputs '{childInputs}'.";
@@ -327,8 +331,14 @@ internal sealed partial class DeclarationInspector
         ITypeSymbol result,
         EquatableArray<StepInputInfo> inputs)
         => SymbolEqualityComparer.Default.Equals(parameter, result)
-        && IsUnconstrained(parameter)
-        && inputs.Any(input => input.ChildValue == result.TypeName());
+        && (IsUnconstrained(parameter) || HasOnlyClassConstraint(parameter))
+        // An unconstrained T? is a default value for a value type, not null.
+        && (parameter.HasReferenceTypeConstraint || result.NullableAnnotation != NullableAnnotation.Annotated)
+        && inputs.Any(input => input.ChildValue == parameter.TypeName());
+
+    private static bool HasOnlyClassConstraint(ITypeParameterSymbol parameter)
+        => parameter
+            is { HasReferenceTypeConstraint: true, HasConstructorConstraint: false, ConstraintTypes.IsEmpty: true };
 
     private static bool IsUnconstrained(ITypeParameterSymbol parameter)
         => !parameter.HasConstructorConstraint

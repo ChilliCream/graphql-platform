@@ -313,7 +313,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         // Cleanup can rely only on facts established before the protected computation started.
         var before = state.Fork();
         var source = walker.Analyze(operation.Children[0], state, region);
-        var cleanup = CleanupStep(operation.Children[1], before, region);
+        var cleanup = CleanupStep(operation.Children[1], before, region, state);
         var node = FlowOperationInfo.Create(Finally, null, new([source.Node, cleanup.Node]));
         if (CannotReturn(cleanup))
         {
@@ -338,7 +338,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         {
             // Keep the cleanup checks and node even when the acquire cannot succeed.
             release.Bind(operation, source.Value, index: 1);
-            dispose = CleanupStep(operation.Children[2], release, region);
+            dispose = CleanupStep(operation.Children[2], release, region, state);
         }
 
         var children = dispose is null
@@ -369,8 +369,9 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         && !cleanup.HasOpenErrorContract
         && !cleanup.HasUnknownCalleeErrors;
 
-    private FlowResult CleanupStep(PlanOperationInfo operation, FlowState state, Region region)
+    private FlowResult CleanupStep(PlanOperationInfo operation, FlowState state, Region region, FlowState work)
     {
+        var childCalls = state.ChildCalls;
         var cleanup = walker.Analyze(operation, state, region);
         if (cleanup.HasOpenErrors || cleanup.Errors.Count > 0)
         {
@@ -386,6 +387,11 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                     .Avoid("Do not put fallible commit work in cleanup.")
                     .Step(contract.DisplayName)
                     .Build());
+        }
+        else if (state.ChildCalls != childCalls)
+        {
+            // The cleanup runs after every outcome, so the child would run in addition to the work.
+            work.InvalidateChildCalls();
         }
         return cleanup;
     }

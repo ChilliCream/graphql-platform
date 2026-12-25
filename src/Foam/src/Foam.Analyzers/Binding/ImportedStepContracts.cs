@@ -867,6 +867,19 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             // RuntimeTypes leaves out the types that this project cannot name. No step that it can call needs one.
             Supplies = full ? RuntimeTypes(args[3]) : default,
             PreservesChildValue = full && args[4].Value is true,
+            HandledChildErrors = data
+                .NamedArguments.FirstOrDefault(static argument => argument.Key == "HandledChildErrors")
+                .Value
+                is { Kind: TypedConstantKind.Array, IsNull: false } handled
+                ? new(
+                    handled
+                        .Values.Select(static item => item.Value)
+                        .OfType<ITypeSymbol>()
+                        .Select(item => ErrorTypeInfo.From(item, compilation)))
+                : default,
+            RecoversChild = data.NamedArguments.Any(static argument =>
+                argument.Key == "RecoversChild" && argument.Value.Value is true
+            ),
             HasImplicitConversion = type.HasImplicitConversion()
         };
     }

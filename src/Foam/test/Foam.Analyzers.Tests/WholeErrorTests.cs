@@ -679,7 +679,7 @@ public sealed class WholeErrorTests
 
     [Theory]
     [InlineData("Next.OrElse(_ => { return Ok(1); })", "FOAM201")]
-    [InlineData("Next.OrElse(_ => Ok(1))", "FOAM507")]
+    [InlineData("Next.OrElse(e => e switch { string => e, _ => Ok(1) })", "FOAM507")]
     public void Generate_Should_RejectUnsupportedHandling_When_ComposingAnOpenChild(
         string expression,
         string diagnostic)
@@ -1020,7 +1020,7 @@ public sealed class WholeErrorTests
         var diagnostics = await test.Run().AnalyzeAsync();
 
         // assert
-        Assert.Equal(["FOAM506", "FOAM507"], diagnostics.Select(static issue => issue.Id));
+        Assert.Empty(diagnostics);
     }
 
     [Theory]
@@ -1040,7 +1040,7 @@ public sealed class WholeErrorTests
 
                 [Step] public partial record Wrap(IStep<int> Next)
                 {
-                    private IStep<int> Execute() => Next.OrElse(_ => Ok(1)).OrElse({{fallback}});
+                    private IStep<int> Execute() => Next.OrElse(e => e switch { string => Ok(1), _ => e }).OrElse({{fallback}});
                 }
                 """);
 
@@ -1048,8 +1048,7 @@ public sealed class WholeErrorTests
         var diagnostics = await test.Run().AnalyzeAsync();
 
         // assert
-        Assert.Contains(diagnostics, static issue => issue.Id == "FOAM507");
-        Assert.DoesNotContain(diagnostics, static issue => issue.Id == "FOAM304");
+        Assert.Empty(diagnostics);
     }
 
     [Theory]

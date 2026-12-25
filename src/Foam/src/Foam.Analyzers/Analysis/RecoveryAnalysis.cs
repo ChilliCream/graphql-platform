@@ -166,7 +166,11 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             : null;
         var messageSource = source.MessageErrorSource;
         var isMessage = analysis.Plan.Owner.Shape.Message is not null;
-        var recovery = RemoveHandledErrors(operation, source, isMessage);
+        var handlesChild = source is { HasOpenChildErrors: true, HasOpenErrors: true };
+        var handled = handlesChild ? ReadHandledChildErrors(operation) : null;
+        var failsOnlyAfterChild = handled is not null && !CanFailWith(source, handled);
+        var handlesListedErrors = handled is not null || !source.HasOpenErrors;
+        var recovery = RemoveHandledErrors(operation, source, isMessage, handlesChild, handled is not null);
         if (recovery.OpenErrorsDiagnostic is { } openErrors)
         {
             analysis.Diagnostics.Add(openErrors);
@@ -177,18 +181,38 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         }
         var secondary = state.Fork();
         secondary.PathStart = operation.Children[1].Location;
+        if (failsOnlyAfterChild)
+        {
+            secondary.ContinueAfterChild(primary);
+        }
 
         if (recovery.CanRecover)
         {
             var handler = failures is null
                 ? walker.Analyze(operation.Children[1], secondary, region)
                 : AnalyzeHandler(operation.Children[1], secondary, region, operation.Binding!, failures);
+            if (primary.ChildCalls != state.ChildCalls
+                && secondary.ChildCalls == ChildCallCount.Once
+                && !failsOnlyAfterChild)
+            {
+                // The child can already have run when the handler runs it.
+                secondary.InvalidateChildCalls();
+            }
+            // Ask whether the child ran, not whether its errors are open: a Validate group closes them. This holds for
+            // every recovery, so that suppressing FOAM507 cannot turn a denied check into a passed one.
+            analysis.RecoversChild |= handler.CanSucceed && primary.ChildCalls != state.ChildCalls;
+            analysis.RecoversMoreThanChild |=
+                handlesListedErrors && handler.CanSucceed && MissesChild(secondary, primary);
             var combined = PlanAnalysis.Join(
                 operation.Kind,
                 name: null,
                 state,
                 [(primary, source), (secondary, handler)]);
-            if (combined.HasOpenErrors)
+            if (handled is not null)
+            {
+                combined.AddHandledChildErrors(handled);
+            }
+            else if (combined.HasOpenErrors)
             {
                 // A handwritten step does not have a generated error contract to propagate.
                 combined.HasOpenErrorContract = true;
@@ -403,8 +427,8 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     // The errors of the branches of a Validate group leave it only inside the group's own error.
     public static void CollectErrors(FlowResult group, ErrorTypeInfo error, bool runsChild)
     {
-        // The group reports FOAM507 for the child's errors itself.
-        group.HasOpenChildErrors = false;
+        // The group reports FOAM507 itself for errors of the child that are still open.
+        group.HasOpenChildErrors &= !group.HasOpenErrors;
         if (!CanFail(group, isMessage: false))
         {
             return;
@@ -425,7 +449,8 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         return OpenChildErrors(
             operation.Location,
             child,
-            $"'Validate' in '{contract.Name}' collects errors from child '{child}'.");
+            $"'Validate' in '{contract.Name}' collects errors from child '{child}'.",
+            $"Handle the error after calling '{contract.Name}', where the child's errors are known.");
     }
 
     private static void ClearErrors(FlowResult flow)
@@ -438,11 +463,165 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         flow.UnknownErrorCall = null;
     }
 
-    private HandlerResult RemoveHandledErrors(RecoveryOperationInfo operation, FlowResult source, bool isMessage)
+    // The types that a wrapper handles on its child. A handler that never passes the error on handles all of them. In
+    // any other handler every arm names error types without a condition and keeps their errors, and the last arm passes
+    // on all others. The rest depends on errors that only the caller knows.
+    private static ErrorTypeInfo[]? ReadHandledChildErrors(RecoveryOperationInfo operation)
     {
-        var openErrors = source.HasOpenChildErrors ? OpenErrors(operation) : null;
+        if (operation.Binding is not { } binding
+            || !PassesOnFailure(operation.Children[1], binding))
+        {
+            return [ErrorTypeInfo.Object];
+        }
+
+        if (operation.Children[1] is not ChoiceOperationInfo { ErrorPatterns: { Count: > 1 } patterns } arms
+            || arms.FailureBinding != binding)
+        {
+            return null;
+        }
+
+        var last = patterns.Count - 1;
+        if (patterns[last] is not { CoversAll: true, HasGuard: false }
+            || arms.Children[last] is not FailureReadOperationInfo passedOn
+            || passedOn.Binding != binding)
+        {
+            return null;
+        }
+
+        var types = new List<ErrorTypeInfo>();
+        for (var i = 0; i < last; i++)
+        {
+            if (patterns[i]
+                    is not
+                    {
+                        CoversAll: false,
+                        HasGuard: false,
+                        HasUnclassifiedAlternative: false,
+                        PartialTypes.Count: 0
+                    }
+                || patterns[i].Types.Any(static type => type.AccessScopes.Count != 0)
+                || PassesOnFailure(arms.Children[i], binding))
+            {
+                return null;
+            }
+            types.AddRange(patterns[i].Types);
+        }
+        return types.ToArray();
+    }
+
+    private static bool PassesOnFailure(PlanOperationInfo operation, string binding)
+        => operation switch
+        {
+            FailureReadOperationInfo read when read.Binding == binding => true,
+            // A mapped error can be the same object as the original one.
+            FailOperationInfo { MappedSourceBinding: not null } => true,
+            ChoiceOperationInfo { NonExhaustiveErrorSwitch: not null } choice when choice.FailureBinding == binding =>
+                true,
+            CallOperationInfo call
+                when call.Arguments.Any(argument =>
+                    argument.Computation is { } child && PassesOnFailure(child, binding)
+                ) => true,
+            _ => operation.Children.Any(child => PassesOnFailure(child, binding))
+        };
+
+    // Errors of steps next to the child, which can fail before the child runs.
+    private static bool CanFailWith(FlowResult flow, IEnumerable<ErrorTypeInfo> handled)
+        => flow.HasUnknownCalleeErrors
+        || flow.HasOpenErrorContract
+        || flow.MessageErrorSource != MessageErrorSource.None
+        || flow.Errors.Any(name =>
+            flow.ErrorTypes is not { } types
+            || !types.TryGetValue(name, out var type)
+            || handled.Any(type.CanShareInstanceWith)
+        );
+
+    private static bool MissesChild(FlowState recovered, FlowState source)
+        => recovered.ChildCalls == ChildCallCount.None && source.ChildCalls == ChildCallCount.Once;
+
+    /// <summary>
+    /// Removes the errors of the child that the called wrapper handles, and joins the path on which it does.
+    /// </summary>
+    public void RecoverChild(
+        CallOperationInfo operation,
+        StepContract wrapper,
+        FlowResult child,
+        (FlowState Before, FlowState After) states,
+        FlowState state,
+        int diagnosticStart)
+    {
+        var handled = wrapper.HandledChildErrors;
+        var canFail = CanFailWith(child, handled);
+        if (handled.Count != 0
+            && !canFail
+            && !child.HasOpenErrors
+            && CanReportErrorsOf(operation, diagnosticStart, analysis.Diagnostics.Count))
+        {
+            analysis.Diagnostics.Add(WrapperWithoutHandledErrors(operation, wrapper));
+        }
+
+        if (wrapper.HandlesAllChildErrors)
+        {
+            ClearErrors(child);
+        }
+        else
+        {
+            child.Errors.RemoveWhere(name =>
+                child.ErrorTypes?.TryGetValue(name, out var type) == true && handled.Any(error => error.Covers(type))
+            );
+        }
+        if (child.HasOpenChildErrors)
+        {
+            child.AddHandledChildErrors(handled);
+        }
+
+        var (before, after) = states;
+        analysis.RecoversChild |= wrapper.RecoversChild && after.ChildCalls != before.ChildCalls;
+        state.Adopt(after);
+        if (!wrapper.RecoversChild)
+        {
+            return;
+        }
+
+        // The child can fail before any of its checks, so only what held before the call holds after it.
+        before.PathStart = operation.Location;
+        if (canFail)
+        {
+            analysis.RecoversMoreThanChild |= MissesChild(before, after);
+        }
+        else
+        {
+            before.ContinueAfterChild(after);
+        }
+        state.Intersect(before);
+        var recovered = FlowResult.Leaf(Call);
+        recovered.SuccessEnd = operation.Location;
+        state.RecordPaths([(after, child), (before, recovered)], recovered.Value);
+    }
+
+    private DiagnosticInfo WrapperWithoutHandledErrors(CallOperationInfo operation, StepContract wrapper)
+    {
+        var types = PlanAnalysisState.DisplayTypes(wrapper.HandledChildErrors.Select(static error => error.Name));
+        return FoamDiagnosticBuilder
+            .Create(Errors.HandlerOnStepWithoutErrors, operation.Location)
+            .What($"'{operation.Source ?? wrapper.Name}' handles errors that its child does not have.")
+            .Found(wrapper.HandlesAllChildErrors ? "The child cannot fail." : $"The child cannot fail with '{types}'.")
+            .Guide("Remove the wrapper if it does nothing else.")
+            .Step(analysis.Plan.Owner.Contract.DisplayName)
+            .Build();
+    }
+
+    private HandlerResult RemoveHandledErrors(
+        RecoveryOperationInfo operation,
+        FlowResult source,
+        bool isMessage,
+        bool handlesChild,
+        bool isAllowed)
+    {
+        var openErrors = handlesChild && !isAllowed ? OpenErrors(operation) : null;
         var canRecover = CanFail(source, isMessage);
-        var diagnostic = operation.Binding is null && canRecover ? UntypedFallback(operation, source) : null;
+        // Inside a wrapper nobody can pick one of the child's errors, because they are not known there.
+        var diagnostic =
+            operation.Binding is null && canRecover && !handlesChild ? UntypedFallback(operation, source) : null;
         // The handler gets the original set via its failure binding. Only the
         // handler can let those errors escape now.
         ClearErrors(source);
@@ -457,7 +636,9 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             return OpenChildErrors(
                 operation.Location,
                 child.Name,
-                $"Recovery '{operation.Handler.Name}' in '{contract.Name}' handles errors from child '{child.Name}'.");
+                $"Recovery '{operation.Handler.Name}' in '{contract.Name}' handles errors from child '{child.Name}'.",
+                "Handle every error, or name error types without a condition and end with '_ => error'. "
+                    + $"Otherwise handle the error after calling '{contract.Name}', where the child's errors are known.");
         }
 
         var expression = analysis.AuthoredText(operation.Children[0].Location) ?? "the source";
@@ -470,7 +651,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             .Build();
     }
 
-    private DiagnosticInfo OpenChildErrors(LocationInfo location, string child, string what)
+    private DiagnosticInfo OpenChildErrors(LocationInfo location, string child, string what, string guide)
     {
         var contract = analysis.Plan.Owner.Contract;
         return FoamDiagnosticBuilder
@@ -478,7 +659,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             .Step(contract.DisplayName)
             .What(what)
             .Found("The child's error set is open inside the wrapper.")
-            .Guide($"Handle the error after calling '{contract.Name}', where the child's errors are known.")
+            .Guide(guide)
             .Input(child)
             .Build();
     }

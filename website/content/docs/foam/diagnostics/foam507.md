@@ -9,18 +9,23 @@ description: "Recovery inside open wrapper contract: what this Foam build error 
 # What you saw
 
 ```text wrap
-Recovery 'MapError' in 'Wrap' handles errors from child 'Child'. The child's error set is open inside the wrapper. Handle the error after calling 'Wrap', where the child's errors are known. See https://chillicream.com/docs/foam/diagnostics/foam507 or docs/diagnostics/foam507.md in the Foam package.
+Recovery 'MapError' in 'Wrap' handles errors from child 'Child'. The child's error set is open inside the wrapper. Handle every error, or name error types without a condition and end with '_ => error'. Otherwise handle the error after calling 'Wrap', where the child's errors are known. See https://chillicream.com/docs/foam/diagnostics/foam507 or docs/diagnostics/foam507.md in the Foam package.
 ```
 
 # Why it fires
 
-A wrapper's `IStep<T>` input tells Foam the child's success type, but not which errors the caller's child can return. Foam does not allow a handler on the child inside the wrapper, even with a final `_ => error`. Move the handler to the wrapper call site. If the child at that site still has unknown errors, include a catch-all arm ([FOAM310](./foam310.md)).
+A wrapper's `IStep<T>` input tells Foam the child's success type, but not which errors the caller's child can return. Foam still has to tell every caller which errors are left after the wrapper. It can do so for two forms of a handler:
+
+- **It handles every error**, such as `_ => Ok(0)`. No error of the child is left.
+- **It names error types and passes on the rest.** Every arm but the last one names types without a condition, and the last arm is `_ => error`.
+
+With any other handler, the errors that are left depend on values or on errors that the wrapper does not know. This is the case for an arm with a `when` clause or a property pattern, and for a switch that passes on a named error and handles the rest.
 
 # How to fix it
 
 ## Translate a child error with `MapError`
 
-This wrapper tries to translate `Missing` before it knows whether the child can return it.
+This wrapper passes on `Missing` and replaces every other error. Only the caller knows whether there are others.
 
 ```csharp
 using Foam;
@@ -35,14 +40,36 @@ public sealed partial record Wrap(IStep<int> Child)
         => Child.MapError(error =>
             error switch
             {
-                Missing => new Unavailable(),
+                Missing => error,
+                _ => new Unavailable()
+            }
+        );
+}
+```
+
+Name the error that the wrapper replaces, and pass on the rest.
+
+```csharp
+using Foam;
+
+public sealed record Busy;
+public sealed record Unavailable;
+
+[Step]
+public sealed partial record Wrap(IStep<int> Child)
+{
+    private IStep<int> Execute()
+        => Child.MapError(error =>
+            error switch
+            {
+                Busy => new Unavailable(),
                 _ => error
             }
         );
 }
 ```
 
-Let `Wrap` pass the child's errors through. Translate `Missing` after calling `Wrap` with a child that declares it.
+If you cannot name the errors, let the wrapper pass them all through, and translate them after calling `Wrap` with a child that declares them.
 
 ```csharp
 using Foam;
@@ -81,14 +108,13 @@ public sealed partial record ReadWrapped(int? Value)
 
 ## Handle a child error with `OrElse`
 
-The same restriction applies to `OrElse`.
+The same rule applies to `OrElse`. Here, a property of the error decides whether the wrapper handles it, so `Missing` can still leave the wrapper.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
 
-public sealed record Missing;
-public sealed record Unavailable;
+public sealed record Missing(bool IsOptional);
 
 [Step]
 public sealed partial record Wrap(IStep<int> Child)
@@ -97,27 +123,48 @@ public sealed partial record Wrap(IStep<int> Child)
         => Child.OrElse(error =>
             error switch
             {
-                Missing => Ok(0),
+                Missing { IsOptional: true } => Ok(0),
                 _ => error
             }
         );
 }
 ```
 
-Move the handler to the caller, after `Wrap`.
+Handle the type without a condition, or give the optional case an error type of its own.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+public sealed record OptionalMissing;
+
+[Step]
+public sealed partial record Wrap(IStep<int> Child)
+{
+    private IStep<int> Execute()
+        => Child.OrElse(error =>
+            error switch
+            {
+                OptionalMissing => Ok(0),
+                _ => error
+            }
+        );
+}
+```
+
+If the condition is needed, move the handler to the caller, after `Wrap`.
 
 ```csharp
 using Foam;
 using static Foam.Flow;
 using static Steps;
 
-public sealed record Missing;
-public sealed record Unavailable;
+public sealed record Missing(bool IsOptional);
 
 [Step]
-public sealed partial record Read(int? Value)
+public sealed partial record Read(int? Value, bool IsOptional)
 {
-    private Result<int> Execute() => Value is { } value ? Ok(value) : Error(new Missing());
+    private Result<int> Execute() => Value is { } value ? Ok(value) : Error(new Missing(IsOptional));
 }
 
 [Step]
@@ -127,14 +174,14 @@ public sealed partial record Wrap(IStep<int> Child)
 }
 
 [Step]
-public sealed partial record ReadWrapped(int? Value)
+public sealed partial record ReadWrapped(int? Value, bool IsOptional)
 {
     private IStep<int> Execute()
-        => Wrap(Read(Value))
+        => Wrap(Read(Value, IsOptional))
             .OrElse(error =>
                 error switch
                 {
-                    Missing => Ok(0),
+                    Missing { IsOptional: true } => Ok(0),
                     _ => error
                 }
             );
@@ -198,9 +245,9 @@ public sealed partial record ReadBoth(int? Value)
 }
 ```
 
-## Recovery to success or an untyped fallback
+# What not to do
 
-Turning a child failure into success inside the wrapper is not a way around FOAM507. A bare fallback is also invalid there. At the caller, prefer a switch over the error payload to a fallback that handles every failure ([FOAM304](./foam304.md)).
+Do not handle every error only to silence FOAM507. The caller then cannot tell a missing value from a store that is offline. Do so when hiding the reason is the purpose of the wrapper, such as in [`OrNull`](../wrapping-steps.md#handle-the-errors-of-the-child).
 
 # Related
 

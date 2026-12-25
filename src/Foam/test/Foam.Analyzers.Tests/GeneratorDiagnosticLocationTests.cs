@@ -10,7 +10,7 @@ public class GeneratorDiagnosticLocationTests
     public void Generate_Should_ReportFOAM507InTheAuthoredTree_When_RecoveryHandlesAnOpenChild()
     {
         // arrange
-        const string expression = "Child.MapError(_ => new object())";
+        const string expression = "Child.MapError(e => e switch { string => e, _ => new object() })";
         var test = CreateTest($$"""
             [Step] public partial record Wrap(IStep<int> Child)
             {

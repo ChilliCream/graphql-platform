@@ -46,3 +46,56 @@ using static Foam.Flow;
     private IStep<int> Execute() => Ok(1);
 }
 ```
+
+# A wrapper without errors to handle
+
+`'{call}' handles errors that its child does not have.`
+
+`The child cannot fail with '{errors}'.` or `The child cannot fail.`
+
+`Remove the wrapper if it does nothing else.`
+
+A [wrapper](../wrapping-steps.md#handle-the-errors-of-the-child) can handle errors of its child. Foam warns at a call whose child cannot fail with any of them. Here, `GetTitle` never fails, so `OrNull` never returns `null`:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Steps;
+
+[Step]
+public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+{
+    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+}
+
+[Step]
+public sealed partial record GetTitle
+{
+    private string Execute() => "Untitled";
+}
+
+[Step]
+public sealed partial record FindTitle
+{
+    private IStep<string?> Execute() => OrNull(GetTitle());
+}
+```
+
+`OrNull` does nothing else, so call the child directly:
+
+```csharp
+using Foam;
+using static Steps;
+
+[Step]
+public sealed partial record GetTitle
+{
+    private string Execute() => "Untitled";
+}
+
+[Step]
+public sealed partial record FindTitle
+{
+    private IStep<string> Execute() => GetTitle();
+}
+```

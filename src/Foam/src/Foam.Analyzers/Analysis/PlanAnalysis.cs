@@ -33,7 +33,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         _conditions = new(_state);
         _resources = new(_state, this);
         _recovery = new(_state, this);
-        _calls = new(_state, this, _conditions, _resources);
+        _calls = new(_state, this, _conditions, _resources, _recovery);
     }
 
     public PlanAnalysisInfo Analyze() => Analyze(out _);
@@ -139,6 +139,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private bool ValidateBody(StepContract contract, PlanBodyInfo body, FlowState state, FlowResult result)
     {
         var site = body.Location;
+        contract = contract with { HandledChildErrors = result.HandledChildErrors };
         var hasOpenErrors =
             result.HasOpenErrorContract || (result.MessageErrorSource & MessageErrorSource.UnknownCall) != 0;
         var hasReservedError =
@@ -157,19 +158,33 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         }
         if (contract.HasChild
             && state.ChildCalls != ChildCallCount.Unknown
-            && (state.ChildCalls != ChildCallCount.Once || !result.HasOpenErrors))
+            && (state.ChildCalls != ChildCallCount.Once || !result.HasOpenErrors && !contract.HandlesAllChildErrors))
         {
             var child = contract.Inputs.First(static input => input.IsChild).Name;
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.IncorrectChildExecution, site.ToLocation())
                 .What($"Wrapper '{contract.Name}' does not run child '{child}' exactly once on every successful path.")
-                .Guide($"Run the original child '{child}' once on each successful path.")
-                .Avoid("Do not replace the child with a synthetic Ok.")
                 .Step(contract.DisplayName)
                 .Input(child);
-            if (result.CanSucceed && state.ChildCalls == ChildCallCount.None)
+            if (_state.RecoversMoreThanChild)
             {
-                diagnostic.Found("A successful path runs it '0' times.");
+                diagnostic
+                    .Found(
+                        $"It handles an error that does not come from '{child}', "
+                            + $"so Foam cannot tell whether '{child}' ran.")
+                    .Guide(
+                        $"Handle only the errors of '{child}'. Move the other step or operator into a wrapper of its "
+                            + $"own, and pass that wrapper to '{contract.Name}'.");
+            }
+            else
+            {
+                diagnostic
+                    .Guide($"Run the original child '{child}' once on each successful path.")
+                    .Avoid("Do not replace the child with a synthetic Ok.");
+                if (result.CanSucceed && state.ChildCalls == ChildCallCount.None)
+                {
+                    diagnostic.Found("A successful path runs it '0' times.");
+                }
             }
             _state.Diagnostics.Add(diagnostic.Build());
         }
@@ -230,7 +245,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             OptionalResources = _state.OptionalResources is null ? default : new(_state.OptionalResources),
             HasUnknownServices = _state.HasUnknownServices,
             Supplies = _state.Supplied is null ? default : PlanAnalysisState.Sorted(_state.Supplied),
-            PreservesChildValue = result.Value.Identity == _state.ChildResult
+            PreservesChildValue = result.Value.Identity == _state.ChildResult,
+            HandledChildErrors = result.HandledChildErrors,
+            RecoversChild = _state.RecoversChild
         };
     }
 

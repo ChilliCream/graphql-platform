@@ -11,7 +11,8 @@ internal sealed class CallAnalysis(
     PlanAnalysisState analysis,
     PlanAnalysis walker,
     ConditionAnalysis conditions,
-    ResourceAnalysis resources)
+    ResourceAnalysis resources,
+    RecoveryAnalysis recovery)
 {
     public FlowResult AnalyzeCall(CallOperationInfo operation, FlowState state, Region region)
     {
@@ -88,6 +89,7 @@ internal sealed class CallAnalysis(
         if (arguments.ChildArgument is { } child)
         {
             AnalyzeChild(
+                operation,
                 child.Argument,
                 child.InputIndex,
                 contract,
@@ -255,6 +257,7 @@ internal sealed class CallAnalysis(
     }
 
     private void AnalyzeChild(
+        CallOperationInfo operation,
         CallArgumentInfo childArgument,
         int inputIndex,
         StepContract contract,
@@ -265,10 +268,13 @@ internal sealed class CallAnalysis(
         bool imported)
     {
         var nested = new Region(region, default, contract.Supplies, contract.ScopeType);
+        var recovers = contract.RecoversChild || contract.HandledChildErrors.Count != 0;
+        var diagnosticStart = analysis.Diagnostics.Count;
+        var path = recovers ? state.Fork() : state;
         FlowResult part;
         if (childArgument.Computation is { } child)
         {
-            part = walker.Analyze(child, state, nested);
+            part = walker.Analyze(child, path, nested);
         }
         else
         {
@@ -276,12 +282,25 @@ internal sealed class CallAnalysis(
             {
                 ExpressionOperands = childArgument.Operand is { } operand ? new(operand) : null
             };
-            var value = state.Lookup(childArgument.Variable);
-            part = walker.RecordSite(variable, AnalyzeVariable(variable, value, state, nested));
+            var value = path.Lookup(childArgument.Variable);
+            part = walker.RecordSite(variable, AnalyzeVariable(variable, value, path, nested));
         }
-        // Local wrappers reject recovery of child errors. Imported wrappers may handle
-        // them, so only trust those that promise to return the child's value.
+        // An endless child has no failure that the wrapper could turn into a value.
+        var canRecover =
+            contract.RecoversChild
+            && (
+                part.Errors.Count != 0
+                || part.HasOpenErrors
+                || part.HasUnknownCalleeErrors
+                || part.HasOpenErrorContract);
+        if (recovers)
+        {
+            recovery.RecoverChild(operation, contract, part, (state.Fork(), path), state, diagnosticStart);
+        }
+        // A handwritten wrapper may handle child errors without saying so. Only trust an imported one that promises
+        // to return the child's value.
         if (analysis is RecursivePlanAnalysisState recursion
+            && !canRecover
             && (!imported || contract.PreservesChildValue))
         {
             result.CanSucceed &= part.CanSucceed;
@@ -306,12 +325,19 @@ internal sealed class CallAnalysis(
         {
             // A projection can preserve the child's type without preserving its value or facts. The type is
             // unknown while the child's is, because the contract only has the wrapper's own type parameter.
-            result.Value = new(part.Value.Type, valueType: part.Value.StaticType)
+            var type = part.Value.StaticType;
+            result.Value = new(
+                contract.AddsNullToChildResult(inputIndex) ? AddNull(part.Value.Type) : part.Value.Type,
+                valueType: type is not null && contract.AddsNullToChildResult(inputIndex)
+                    ? type with { DisplayName = AddNull(type.DisplayName)!, AuthoredName = AddNull(type.AuthoredName) }
+                    : type)
             {
                 HasUnknownFacts = contract.HasUnknownResultFacts
             };
         }
     }
+
+    private static string? AddNull(string? type) => type is null || type.EndsWith("?") ? type : type + "?";
 
     public FlowResult AnalyzeVariable(VariableOperationInfo operation, FlowValue? value, FlowState state, Region region)
     {

@@ -323,7 +323,7 @@ public sealed class DiagnosticSuppressionTests
 
                 [Step] public sealed partial record Wrap(IStep<int> Child)
                 {
-                    private IStep<int> Execute() => Child.MapError(_ => new object());
+                    private IStep<int> Execute() => Child.MapError(e => e switch { string => e, _ => new object() });
                 }
                 """,
             "Authored.cs");

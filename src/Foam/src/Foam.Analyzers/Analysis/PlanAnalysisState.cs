@@ -23,6 +23,13 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     public SortedSet<string>? OptionalResources { get; set; }
     public bool HasUnknownServices { get; set; }
     public bool HasUnreliableErrors { get; set; }
+    public bool RecoversChild { get; set; }
+
+    /// <summary>
+    /// Whether a handler of the wrapper also succeeds after an error that does not come from the child.
+    /// </summary>
+    public bool RecoversMoreThanChild { get; set; }
+
     public FlowValue? ChildResult { get; set; }
     public HashSet<string>? Supplied { get; set; }
     public bool IsUnreachableRecovery { get; set; }

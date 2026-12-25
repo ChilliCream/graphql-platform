@@ -63,6 +63,8 @@ var message = await executor.ExecuteAsync(OpenProject(1), ct) switch
 
 You can still pass `GetProjectById(1).CountCalls()` directly to `ExecuteAsync`. You then get a plain `Result<Project>`, whose `Error` is a `Failure` with the type and the value of the error. The compiler cannot tell you which errors to handle, so run an operation such as `OpenProject` when you need a case for each of them.
 
+A wrapper that is not generic has a result type of its own. The errors of its child are the case `Failure` in it, unless the wrapper [handles every error](#handle-the-errors-of-the-child).
+
 # Choose the position next to Retry
 
 The position of `CountCalls` next to [`Retry`](./errors/retry.md) determines whether you count every attempt or count the whole call once.
@@ -83,11 +85,79 @@ Begin()
 
 The first attempt might return `StoreBusy` and the second might succeed. In this case, placing `CountCalls` before `Retry` gives a count of two because `Retry` repeats both `Begin` and `CountCalls`. With `CountCalls` after `Retry`, the count is one because `Retry` repeats only `Begin`.
 
+# Handle the errors of the child
+
+A wrapper can handle the errors of the step it runs. `OrNull` returns `null` when `Next` fails, whatever the error is:
+
+```csharp
+[Step]
+public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+{
+    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+}
+```
+
+Put it around everything that decides whether the caller gets the value:
+
+```csharp
+[Step]
+public sealed partial record OpenForEditing(int Id)
+{
+    private IStep<Project?> Execute()
+        => OrNull(
+            from project in GetProjectById(Id)
+            where CanWrite(project)
+            select project);
+}
+```
+
+The caller gets `null` for a project that does not exist and for one that it may not change. `OpenForEditing` has no errors left, not even `AccessDenied`, which would tell the caller that the project exists.
+
+`OrNull` hides **every** error, also one that you add to a step later, such as a store that is busy. Use it only where the reason must not reach the caller. An exception still passes through. `where T : class` is needed because an unconstrained `T?` cannot be `null` for a value type such as `int`.
+
+To handle only some errors, name their types and pass on the rest. The callers of this wrapper no longer see `StoreBusy`, and still see every other error:
+
+```csharp
+[Step]
+public sealed partial record HideBusy<T>(IStep<T> Next, T Fallback)
+{
+    private IStep<T> Execute()
+        => Next.OrElse(error => error switch
+        {
+            StoreBusy => Ok(Fallback),
+            _ => error
+        });
+}
+```
+
+A wrapper works with any step, so it does not know which errors `Next` can return. Other handlers, such as an arm with a condition, fail the build with [FOAM507](./diagnostics/foam507.md).
+
+## A check inside does not count outside
+
+When a wrapper can succeed although its child failed, Foam forgets everything that the child checked. In this example, `OrDefault` turns a denied check into a success, so `CanWrite` inside it proves nothing about the project:
+
+```csharp
+[Step]
+public sealed partial record OrDefault(IStep<Unit> Next)
+{
+    private IStep<Unit> Execute() => Next.OrElse(_ => Ok());
+}
+```
+
+```csharp
+from project in GetProjectById(Id)
+where OrDefault(CanWrite(project))
+from renamed in Rename(project, Name) // FOAM401
+select renamed
+```
+
+Put the step that needs the check inside the wrapper too, or leave the check outside it.
+
+Foam trusts the contract of a handwritten wrapper from another assembly: if it hides errors of its child without declaring that, a check inside it still counts.
+
 # Handle errors outside the wrapper
 
-A wrapper cannot handle the errors of the step it runs. It works with any step, so it does not know which errors `Next` can return.
-
-To handle an error, use [`OrElse`](./errors/handling-errors.md#orelse) in the operation. It lets you run another step after an expected error. Calling `OrElse` on `Next` inside the wrapper fails the build with [FOAM507](./diagnostics/foam507.md).
+When only one operation needs to handle an error, use [`OrElse`](./errors/handling-errors.md#orelse) in that operation. It lets you run another step after an expected error, and it knows which errors the step before it can return.
 
 To count only the lookups that find no project, write a step called `CountMiss` instead of using the `CountCalls` wrapper. The step records the missing project in the counter and returns `ProjectNotFound` again so that the caller still receives the error:
 

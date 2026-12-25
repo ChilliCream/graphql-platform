@@ -201,8 +201,11 @@ public partial class GuideTests
     [InlineData("FOAM201", "bool Validate, string Email)")]
     [InlineData("FOAM201", "public sealed partial record Validate(string Name, string City)")]
     [InlineData("FOAM204", "public sealed partial record Validate(string Order)")]
+    [InlineData("FOAM204", "public sealed partial record FindTaskCount(int Id)")]
     [InlineData("FOAM206", "public static double Total(this Box box)")]
-    public async Task HiddenOperationPage_Should_MatchTheDiagnostic_When_TheCallIsBare(string id, string marker)
+    public async Task DiagnosticPage_Should_QuoteTheMessage_When_CompilingAWrongAndACorrectExample(
+        string id,
+        string marker)
     {
         // arrange
         var page = ReadDiagnosticPage(id);
@@ -212,12 +215,12 @@ public partial class GuideTests
             .Where(code => code.Contains(marker, StringComparison.Ordinal))
             .ToArray();
         Assert.Equal(2, snippets.Length);
-        var bare = new CompilationTest(snippets[0]);
-        var qualified = new CompilationTest(snippets[1]);
+        var wrong = new CompilationTest(snippets[0]);
+        var correct = new CompilationTest(snippets[1]);
 
         // act
-        var diagnostic = Assert.Single(await bare.Run(allowAuthoredErrors: true).AnalyzeAsync());
-        var repaired = qualified.Run();
+        var diagnostic = Assert.Single(await wrong.Run(allowAuthoredErrors: true).AnalyzeAsync());
+        var repaired = correct.Run();
 
         // assert
         Assert.Equal(id, diagnostic.Id);

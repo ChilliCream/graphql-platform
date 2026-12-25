@@ -176,6 +176,11 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
         }
     }
 
+    /// <summary>
+    /// This path starts where a computation failed, after the child ran in it.
+    /// </summary>
+    public void ContinueAfterChild(FlowState failed) => ChildCalls = failed.ChildCalls;
+
     public FlowState Fork()
     {
         var state = new FlowState(writes)

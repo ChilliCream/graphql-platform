@@ -5,6 +5,15 @@ namespace Foam.Analyzers.Models;
 
 internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, bool IsClass)
 {
+    private const string ObjectName = "global::System.Object";
+
+    /// <summary>
+    /// The type that stands for every error, also for one that no contract lists.
+    /// </summary>
+    public static ErrorTypeInfo Object { get; } = new(ObjectName, default, IsClass: true);
+
+    public bool IsObject => Name == ObjectName;
+
     public EquatableArray<ErrorAccessScope> AccessScopes { get; init; }
 
     public bool IsRuntimeTagBound { get; init; }
@@ -41,11 +50,10 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
 
     public readonly record struct ErrorAccessScope(string DeclaringType, bool AllowsDerived);
 
-    public bool Covers(ErrorTypeInfo error) => Name == error.Name || error.Bases.Contains(Name);
+    public bool Covers(ErrorTypeInfo error) => Name == error.Name || IsBaseOf(error);
 
     // The bases of an interface do not list object.
-    public bool IsBaseOf(ErrorTypeInfo error)
-        => Name != error.Name && (Name == "global::System.Object" || error.Bases.Contains(Name));
+    public bool IsBaseOf(ErrorTypeInfo error) => Name != error.Name && (IsObject || error.Bases.Contains(Name));
 
     public bool CanMatch(ErrorTypeInfo error) => !IsClass || !error.IsClass || Covers(error) || error.Covers(this);
 

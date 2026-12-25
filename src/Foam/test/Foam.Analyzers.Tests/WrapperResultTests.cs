@@ -121,6 +121,69 @@ public sealed class WrapperResultTests
         Assert.Contains(type.AllInterfaces, item => item.Name == "ITypedStep");
     }
 
+    // No failure of the child leaves such a wrapper, so its result lists only its own errors.
+    [Theory]
+    [InlineData("Next.OrElse(_ => Ok(\"\"))", new string[0])]
+    [InlineData(
+        "Next.OrElse(error => error switch { Blank => Ok(\"\"), _ => Error(new Blank()) })",
+        new[] { "Lib.Blank" })]
+    [InlineData("Next.MapError(_ => new Blank())", new[] { "Lib.Blank" })]
+    [InlineData("OrEmpty(Next)", new string[0])]
+    [InlineData("Next.OrElse(error => error switch { Blank => Ok(\"\"), _ => error })", new[] { "Foam.Failure" })]
+    [InlineData("Flag ? OrEmpty(Next) : Next", new[] { "Foam.Failure" })]
+    // The handler runs a step whose errors Foam cannot list.
+    [InlineData("Next.OrElse(_ => new Unlisted())", new[] { "Foam.Failure" })]
+    public void Generate_Should_LeaveOutTheFailureCase_When_TheWrapperHandlesEveryError(string body, string[] errors)
+    {
+        // arrange
+        var test = new CompilationTest(Library, "Library");
+        test.Add(
+            $$"""
+            using System.Threading.Tasks;
+            using Foam;
+            using static Foam.Flow;
+            using static Lib.Steps;
+
+            namespace Lib;
+
+            public sealed class Unlisted : IStep<string>
+            {
+                private static readonly Plan<Unlisted, string> s_plan = new(
+                    PlanNode.LeafAsync<Unlisted, string>(
+                        static (ref _, _) => ValueTask.FromResult<Result<string>>(Error(new Blank())),
+                        CallContract.Empty,
+                        []));
+
+                IPlan<string> IStep<string>.Plan => s_plan;
+            }
+
+            [Step]
+            public sealed partial record OrEmpty(IStep<string> Next)
+            {
+                // The name is free, because the step has no errors.
+                public string Error => "";
+
+                private IStep<string> Execute() => Next.OrElse(_ => Ok(""));
+            }
+
+            [Step]
+            public sealed partial record Around(IStep<string> Next, bool Flag)
+            {
+                private IStep<string> Execute() => {{body}};
+            }
+            """,
+            "Around.cs");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        var type = run.Output.GetTypeByMetadataName("Lib.Around")!;
+        Assert.Equal(["string", .. errors], ReadCases(Assert.Single(type.GetTypeMembers("Result"))));
+        Assert.Equal(errors, type.GetTypeMembers("Error").SelectMany(ReadCases));
+    }
+
     [Theory]
     [InlineData("Failure", false)]
     [InlineData("object", true)]

@@ -272,6 +272,72 @@ public sealed partial record Register(string Name, string City)
 
 A method or an input of the composition with such a name hides the operation as well, and Foam reports [FOAM201](./foam201.md#a-member-of-the-composition-hides-a-foam-operation).
 
+## The wrapper takes only reference types
+
+A generic wrapper with `where T : class` cannot wrap a child that returns a value type. C# also reports CS0452 at the call.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static App.Steps;
+
+namespace App;
+
+public sealed record Missing(int Id);
+
+[Step]
+public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+{
+    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+}
+
+[Step]
+public sealed partial record CountTasks(int Id)
+{
+    private Result<int> Execute() => Id < 10 ? Ok(3) : Error(new Missing(Id));
+}
+
+[Step]
+public sealed partial record FindTaskCount(int Id)
+{
+    private IStep<string?> Execute() => OrNull(CountTasks(Id)).Map(count => count?.ToString());
+}
+```
+
+```text wrap
+'OrNull(CountTasks(Id))' cannot bind argument 'CountTasks(Id)'. The wrapper takes a child that returns a reference type. This one returns 'int'. Map the child to a reference type, or use a wrapper without 'where T : class'. See https://chillicream.com/docs/foam/diagnostics/foam204 or docs/diagnostics/foam204.md in the Foam package.
+```
+
+Map the value to a reference type inside the wrapper's child:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static App.Steps;
+
+namespace App;
+
+public sealed record Missing(int Id);
+
+[Step]
+public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+{
+    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+}
+
+[Step]
+public sealed partial record CountTasks(int Id)
+{
+    private Result<int> Execute() => Id < 10 ? Ok(3) : Error(new Missing(Id));
+}
+
+[Step]
+public sealed partial record FindTaskCount(int Id)
+{
+    private IStep<string?> Execute() => OrNull(CountTasks(Id).Map(count => count.ToString()));
+}
+```
+
 # Related
 
 - [FOAM105: Non-value step input](./foam105.md) and [FOAM106: Factory parameter name collision](./foam106.md): the problem is in the input declaration.

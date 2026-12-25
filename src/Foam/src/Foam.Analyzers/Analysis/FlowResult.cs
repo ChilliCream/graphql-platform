@@ -1,3 +1,4 @@
+using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.Analysis;
@@ -21,6 +22,11 @@ internal sealed class FlowResult(FlowValue value, PlanOperationInfo node)
 
     public bool HasOpenChildErrors { get; set; }
 
+    /// <summary>
+    /// The types of child errors that no path passes on.
+    /// </summary>
+    public EquatableArray<ErrorTypeInfo> HandledChildErrors { get; private set; }
+
     public bool HasOpenErrorContract { get; set; }
 
     public bool HasUnknownCalleeErrors { get; set; }
@@ -37,6 +43,12 @@ internal sealed class FlowResult(FlowValue value, PlanOperationInfo node)
         types[type.Name] = types.TryGetValue(type.Name, out var previous) ? previous.Join(type) : type;
     }
 
+    public void AddHandledChildErrors(IEnumerable<ErrorTypeInfo> types)
+    {
+        var all = HandledChildErrors.Union(types).ToArray();
+        HandledChildErrors = new(all.FirstOrDefault(static type => type.IsObject) is { } any ? [any] : all);
+    }
+
     public void Include(FlowResult other)
     {
         Errors.UnionWith(other.Errors);
@@ -51,12 +63,25 @@ internal sealed class FlowResult(FlowValue value, PlanOperationInfo node)
             }
         }
         HasOpenErrors |= other.HasOpenErrors;
+        if (other.HasOpenChildErrors)
+        {
+            HandledChildErrors = HasOpenChildErrors
+                ? HandledOnBoth(HandledChildErrors, other.HandledChildErrors)
+                : other.HandledChildErrors;
+        }
         HasOpenChildErrors |= other.HasOpenChildErrors;
         HasOpenErrorContract |= other.HasOpenErrorContract;
         HasUnknownCalleeErrors |= other.HasUnknownCalleeErrors;
         MessageErrorSource |= other.MessageErrorSource;
         UnknownErrorCall ??= other.UnknownErrorCall;
     }
+
+    private static EquatableArray<ErrorTypeInfo> HandledOnBoth(
+        EquatableArray<ErrorTypeInfo> left,
+        EquatableArray<ErrorTypeInfo> right)
+        => new(
+            left.Where(error => right.Any(other => other.Covers(error)))
+                .Union(right.Where(error => left.Any(other => other.Covers(error)))));
 
     public static FlowResult Leaf(PlanOperationKind kind, string? name = null, FlowValue? value = null)
         => new(value ?? new FlowValue(null), FlowOperationInfo.Create(kind, name, default));

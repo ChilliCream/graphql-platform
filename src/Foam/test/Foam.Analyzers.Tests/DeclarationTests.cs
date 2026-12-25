@@ -107,7 +107,7 @@ public class DeclarationTests
         "FOAM505")]
     [InlineData(
         "GenericConstraint",
-        "[Step] partial record Bad<T>(IStep<T> Next) where T : class { private IStep<T> Execute() => Next; }",
+        "[Step] partial record Bad<T>(IStep<T> Next) where T : notnull { private IStep<T> Execute() => Next; }",
         "FOAM505")]
     [InlineData(
         "UnusedChild",
@@ -116,8 +116,7 @@ public class DeclarationTests
     [InlineData(
         "RepeatedChild",
         "[Step] partial record Bad<T>(IStep<T> Next) { private IStep<T> Execute() => Next.OrElse(Next); }",
-        "FOAM304",
-        "FOAM507")]
+        "FOAM506")]
     [InlineData(
         "UnprovenPostcondition",
         "[Step] partial record Bad { [return: Post<int>] private IStep<int> Execute() => Ok(1); }",

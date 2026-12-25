@@ -14,7 +14,7 @@ description: "Invalid wrapper signature: what this Foam build error means and ho
 
 # Why it fires
 
-A `[Step]` wrapper declares exactly one positional `IStep<T>` child and returns a plan from a parameterless `Execute()`. A generic wrapper supports at most two unconstrained type parameters and uses the first as both the child value and the result type. A generic leaf that returns a plain value or nothing does not need a child. Without a supported declaration, Foam cannot connect the caller's child to the wrapper plan and carry the child's contract through to the caller.
+A `[Step]` wrapper declares exactly one positional `IStep<T>` child and returns a plan from a parameterless `Execute()`. A generic wrapper has at most two type parameters and uses the first as both the child value and the result type. The first can have the constraint `class`, and then the result type can also be `T?`. No other constraint is supported. A generic leaf that returns a plain value or nothing does not need a child. Without a supported declaration, Foam cannot connect the caller's child to the wrapper plan and carry the child's contract through to the caller.
 
 # How to fix it
 
@@ -181,14 +181,14 @@ public sealed partial record Forward<T, TLabel>(IStep<T> Next, TLabel Label, str
 
 ## A generic type parameter has a constraint
 
-Neither the child value type nor the optional second type parameter can have a constraint:
+The only constraint that Foam supports is `class` on the first type parameter. This wrapper uses `notnull`:
 
 ```csharp
 using Foam;
 
 [Step]
 public sealed partial record Forward<T, TLabel>(IStep<T> Next, TLabel Label)
-    where T : class
+    where T : notnull
     where TLabel : notnull
 {
     private IStep<T> Execute() => Next;
@@ -204,6 +204,34 @@ using Foam;
 public sealed partial record Forward<T, TLabel>(IStep<T> Next, TLabel Label)
 {
     private IStep<T> Execute() => Next;
+}
+```
+
+## The wrapper returns `T?` without a constraint
+
+For a value type such as `int`, an unconstrained `T?` is still `int`. The wrapper would return `0` instead of `null`:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+[Step]
+public sealed partial record OrNull<T>(IStep<T> Next)
+{
+    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(default));
+}
+```
+
+Add `where T : class`. A child that returns a value type then gets [FOAM204](./foam204.md#the-wrapper-takes-only-reference-types) at the call.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+[Step]
+public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+{
+    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
 }
 ```
 
@@ -259,6 +287,6 @@ Do not hide an `IStep<T>` inside a data object so Foam stops recognizing it as a
 - [FOAM103: Invalid Execute result signature](./foam103.md): `Execute()` has a return type or parameter list Foam does not support.
 - [FOAM104: Non-positional step input storage](./foam104.md): the step does not use its own positional inputs directly.
 - [FOAM506: Incorrect wrapper child execution](./foam506.md): a successful path does not run the child exactly once.
-- [FOAM507: Recovery inside open wrapper contract](./foam507.md): recovery belongs where the child's error set is known.
+- [FOAM507: Recovery inside open wrapper contract](./foam507.md): which handlers a wrapper can have for the errors of its child.
 - [FOAM508: Omitted wrapper child](./foam508.md): a call does not pass a wrapper's required child.
 - [Wrap one step in another](../wrapping-steps.md) and [Dispatch a step through Mocha](../hosting.md#mocha).

@@ -82,6 +82,22 @@ internal record StepContract(
 
     public bool PreservesChildValue { get; init; }
 
+    /// <summary>
+    /// Gets the types of child errors that never leave this wrapper. The type <c>object</c> stands for all of them.
+    /// </summary>
+    public EquatableArray<ErrorTypeInfo> HandledChildErrors { get; init; }
+
+    /// <summary>
+    /// Gets whether no error of the child leaves this wrapper, also not one that its callers cannot list.
+    /// </summary>
+    public bool HandlesAllChildErrors => HandledChildErrors.Any(static error => error.IsObject);
+
+    /// <summary>
+    /// Gets whether the wrapper can succeed after its child failed. The handled types do not tell: a wrapper that
+    /// handles an error on one of two paths still passes it on.
+    /// </summary>
+    public bool RecoversChild { get; init; }
+
     public bool HasImplicitConversion { get; init; }
 
     public bool HasAuthoredStepInterface { get; init; }
@@ -105,9 +121,11 @@ internal record StepContract(
 
     /// <summary>
     /// Gets whether the typed result has a case for a failure that the declaration cannot list. A wrapper also fails
-    /// with the errors of its child, but its callers know them, so its contract does not declare open errors.
+    /// with the errors of its child that it does not handle, but its callers know them, so its contract does not declare
+    /// open errors.
     /// </summary>
-    public bool HasFailureCase => HasOpenErrorContract || (HasChild && ResultType is not { IsTypeParameter: true });
+    public bool HasFailureCase
+        => HasOpenErrorContract || (HasChild && !HandlesAllChildErrors && ResultType is not { IsTypeParameter: true });
 
     public bool HasUncertainChildInputOrder { get; init; }
 
@@ -118,7 +136,13 @@ internal record StepContract(
         && ResultType is { IsTypeParameter: true } result
         && Inputs[inputIndex].ChildResultType is { IsTypeParameter: true } child
         && result.Name == child.Name
-        && Value == Inputs[inputIndex].ChildValue;
+        && (Value == Inputs[inputIndex].ChildValue || AddsNullToChildResult(inputIndex));
+
+    /// <summary>
+    /// The wrapper returns <c>T?</c> for a child that returns <c>T</c>.
+    /// </summary>
+    public bool AddsNullToChildResult(int inputIndex)
+        => ResultType is { IsTypeParameter: true } && Value == Inputs[inputIndex].ChildValue + "?";
 
     public StepInputInfo? FindInput(CallArgumentInfo argument, int index) => FindInput(argument, index, out _);
 

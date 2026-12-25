@@ -14,7 +14,7 @@ description: "Reserved step member name: what this Foam build error means and ho
 
 # Why it fires
 
-Foam generates a static `Plan` property on each step, and other members for results, errors and Mocha messages. A name you declare cannot also name a generated member. Foam reserves `Plan`, `Result` and `RunAsync` on every step, `Error` on every step that can fail and on every wrapper that is not generic, and `Handler` on a Mocha message. Rename your declaration and update the code that refers to it.
+Foam generates a static `Plan` property on each step, and other members for results, errors and Mocha messages. A name you declare cannot also name a generated member. Foam reserves `Plan`, `Result` and `RunAsync` on every step, `Error` on every step that can fail and on a wrapper that is not generic, and `Handler` on a Mocha message. Rename your declaration and update the code that refers to it.
 
 A parameter named `Error`, including a positional input, hides `Flow.Error` inside the step. A property, field or other member named `Error` conflicts with the generated `Error` type. Foam reserves `Error` on every step that declares or can return a failure, whether the failures are declared or open, on a [wrapper](../wrapping-steps.md) that is not generic, and on a Mocha message whose response is the step's generated `Result`. Any other step can keep the name.
 
@@ -226,7 +226,7 @@ public sealed partial record RejectQuantity(int RejectedQuantity)
 
 ## A wrapper that is not generic uses `Error`
 
-The result of such a wrapper returns the errors of its child as a `Failure`, so Foam generates an `Error` type even if the wrapper has no error of its own.
+The result of such a wrapper returns the errors of its child as a `Failure`, so Foam generates an `Error` type even if the wrapper has no error of its own. A wrapper that [handles every error of its child](../wrapping-steps.md#handle-the-errors-of-the-child) has no `Failure`, and can keep the name if it has no error of its own.
 
 ```csharp
 using Foam;

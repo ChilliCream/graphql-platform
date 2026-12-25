@@ -175,8 +175,8 @@ public sealed class ContractDiagnosticTests
     }
 
     [Theory]
-    [InlineData("Child.OrElse(failure => failure switch { Missing => Ok(1), _ => failure })", "OrElse")]
-    [InlineData("Child.MapError(failure => failure switch { Missing => new Invalid(), _ => failure })", "MapError")]
+    [InlineData("Child.OrElse(failure => failure switch { Missing => failure, _ => Ok(2) })", "OrElse")]
+    [InlineData("Child.MapError(failure => failure switch { Missing => failure, _ => new Invalid() })", "MapError")]
     public void Report_Should_MoveRecoveryToTheCaller_When_TheChildErrorsAreOpen(string expression, string handler)
     {
         // arrange
@@ -187,7 +187,8 @@ public sealed class ContractDiagnosticTests
 
         // assert
         Assert.Equal($"Recovery '{handler}' in 'Run' handles errors from child 'Child'. The child's error set is open inside the wrapper. "
-            + "Handle the error after calling 'Run', where the child's errors are known." + DiagnosticMessages.Docs("FOAM507"), message);
+            + "Handle every error, or name error types without a condition and end with '_ => error'. "
+            + "Otherwise handle the error after calling 'Run', where the child's errors are known." + DiagnosticMessages.Docs("FOAM507"), message);
         Assert.Equal("App.Run", diagnostic.Properties["foam.step"]);
         Assert.Equal("Child", diagnostic.Properties["foam.input"]);
         Assert.Equal("", diagnostic.Properties["foam.fix"]);

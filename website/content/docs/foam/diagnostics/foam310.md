@@ -20,7 +20,7 @@ A switch on the error in an inline handler must have an arm for each declared er
 
 A switch on a handler parameter that the handler assigns gets no FOAM310. In a fluent chain outside a `[Step]`, only the compiler's CS8509 warning remains. Inside a `[Step]`, Foam rejects the handler itself: a block body is [FOAM201](./foam201.md), and an expression body that writes to the parameter is [FOAM306](./foam306.md).
 
-If a handler inside the wrapper tries to recover errors from its open child, Foam reports [FOAM507](./foam507.md) instead of FOAM310 at that handler. Move the recovery to the wrapper call site.
+Inside a wrapper, the errors of the child are not known. A switch on them without a catch-all arm is reported as [FOAM507](./foam507.md) instead of FOAM310. Add the arm `_ => error`, or handle every error.
 
 # MapError
 

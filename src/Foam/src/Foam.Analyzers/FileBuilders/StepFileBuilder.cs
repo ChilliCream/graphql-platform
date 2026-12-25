@@ -146,6 +146,8 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
             if (model.Errors.Count != 0
                 || model.RuntimeTagBounds.Count != 0
                 || model.HasOpenErrorContract
+                || model.HandledChildErrors.Count != 0
+                || model.RecoversChild
                 || model.IsSynchronousLeaf
                 || model.CanReplace)
             {
@@ -164,8 +166,16 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         WriteContractArrays(model.Resources, model.Supplies);
         Writer.Line(
             model.PreservesChildValue
-                + (model.RuntimeTagBounds.Count == 0 ? "" : ", " + RuntimeTagBounds(model))
+                + (
+                    model.RuntimeTagBounds.Count == 0
+                        ? ""
+                        : ", " + TypesArgument("RuntimeTagBounds", model.RuntimeTagBounds))
                 + (model.HasOpenErrorContract ? ", HasOpenErrors = true" : "")
+                + (
+                    model.HandledChildErrors.Count == 0
+                        ? ""
+                        : ", " + TypesArgument("HandledChildErrors", model.HandledChildErrors))
+                + (model.RecoversChild ? ", RecoversChild = true" : "")
                 + (model.IsSynchronousLeaf ? ", IsSynchronous = true" : "")
                 + ")]");
         Writer.DecreaseIndent();
@@ -179,11 +189,19 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         }
         if (model.RuntimeTagBounds.Count != 0)
         {
-            yield return RuntimeTagBounds(model);
+            yield return TypesArgument("RuntimeTagBounds", model.RuntimeTagBounds);
         }
         if (model.HasOpenErrorContract)
         {
             yield return "HasOpenErrors = true";
+        }
+        if (model.HandledChildErrors.Count != 0)
+        {
+            yield return TypesArgument("HandledChildErrors", model.HandledChildErrors);
+        }
+        if (model.RecoversChild)
+        {
+            yield return "RecoversChild = true";
         }
         if (model.IsSynchronousLeaf)
         {
@@ -195,9 +213,9 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         }
     }
 
-    private static string RuntimeTagBounds(StepFileInfo model)
-        => "RuntimeTagBounds = new global::System.Type[] { "
-        + string.Join(", ", model.RuntimeTagBounds.Select(static bound => $"typeof({bound})"))
+    private static string TypesArgument(string name, IEnumerable<string> types)
+        => $"{name} = new global::System.Type[] {{ "
+        + string.Join(", ", types.Select(static type => $"typeof({type})"))
         + " }";
 
     private void WriteContractArrays(IEnumerable<string> first, IEnumerable<string> second)

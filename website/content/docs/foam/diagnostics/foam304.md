@@ -16,6 +16,8 @@ Fallback 'Steps.DefaultTitle()' in 'Projects.PreviewTitle' handles every declare
 
 Passing a step directly to `OrElse` handles every failure from the source, so Foam cannot tell which errors you meant to recover from. FOAM304 names the known error types, or says `unknown` when Foam cannot name the errors. If the source cannot fail, Foam reports [FOAM309](./foam309.md) instead.
 
+Inside a wrapper, Foam does not report FOAM304 for a handler that handles every error of the child. The wrapper does not know these errors, so there is none to pick. See [Handle the errors of the child](../wrapping-steps.md#handle-the-errors-of-the-child).
+
 # How to fix it
 
 ## A fallback handles unrelated errors

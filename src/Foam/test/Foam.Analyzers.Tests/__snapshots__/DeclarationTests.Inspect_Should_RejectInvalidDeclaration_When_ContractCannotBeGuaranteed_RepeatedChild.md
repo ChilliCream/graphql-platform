@@ -14,39 +14,19 @@ using static Foam.Flow;
 ```json
 [
   {
-    "Id": "FOAM304",
-    "Title": "Untyped error fallback",
-    "Severity": "Warning",
-    "WarningLevel": 1,
-    "Location": "Steps.cs: (3,76)-(3,93)",
-    "MessageFormat": "Fallback '{0}' in '{1}' handles every declared error. '{2}' can produce '{3}'.{4} Do not recover unrelated errors by default. See https://chillicream.com/docs/foam/diagnostics/foam304 or docs/diagnostics/foam304.md in the Foam package.",
-    "Message": "Fallback 'Next' in 'Bad' handles every declared error. 'Next' can produce 'unknown'. Do not recover unrelated errors by default. See https://chillicream.com/docs/foam/diagnostics/foam304 or docs/diagnostics/foam304.md in the Foam package.",
-    "Category": "Foam",
-    "CustomTags": [],
-    "AdditionalLocations": [],
-    "Properties": {
-      "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/foam304.md",
-      "foam.fact": "",
-      "foam.fix": "",
-      "foam.input": "",
-      "foam.step": "Bad"
-    }
-  },
-  {
-    "Id": "FOAM507",
-    "Title": "Recovery inside open wrapper contract",
+    "Id": "FOAM506",
+    "Title": "Incorrect wrapper child execution",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (3,76)-(3,93)",
+    "Location": "Steps.cs: (3,22)-(3,25)",
     "MessageFormat": "{0}",
-    "Message": "Recovery 'OrElse' in 'Bad' handles errors from child 'Next'. The child's error set is open inside the wrapper. Handle the error after calling 'Bad', where the child's errors are known. See https://chillicream.com/docs/foam/diagnostics/foam507 or docs/diagnostics/foam507.md in the Foam package.",
+    "Message": "Wrapper 'Bad' does not run child 'Next' exactly once on every successful path. Run the original child 'Next' once on each successful path. Do not replace the child with a synthetic Ok. See https://chillicream.com/docs/foam/diagnostics/foam506 or docs/diagnostics/foam506.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/foam507.md",
+      "foam.docs": "docs/diagnostics/foam506.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "Next",
@@ -178,43 +158,9 @@ public static partial class StepExtensions
 [global::Foam.StepContractAttribute(
     new global::System.Type[] {  }, new global::System.Type[] {  },
     new global::System.Type[] {  }, new global::System.Type[] {  },
-    true, HasOpenErrors = true)]
+    true, HandledChildErrors = new global::System.Type[] { typeof(global::System.Object) }, RecoversChild = true)]
 partial record Bad<T> : global::Foam.IStep<T>
 {
-    [global::System.Runtime.CompilerServices.Union]
-    public readonly struct Error : Error.IUnionMembers
-    {
-        private readonly byte _tag;
-        private readonly global::Foam.Failure _case1;
-
-        private Error(global::Foam.Failure value)
-        {
-            _case1 = value;
-            _tag = 1;
-        }
-
-        object? IUnionMembers.Value => _tag switch
-        {
-            1 => _case1,
-            _ => null,
-        };
-        bool IUnionMembers.HasValue => _tag != 0;
-
-        bool IUnionMembers.TryGetValue(out global::Foam.Failure value)
-        {
-            value = _tag == 1 ? _case1 : default!;
-            return _tag == 1;
-        }
-
-        public interface IUnionMembers
-        {
-            object? Value { get; }
-            bool HasValue { get; }
-            bool TryGetValue(out global::Foam.Failure value);
-
-            static Error Create(global::Foam.Failure value) => new(value);
-        }
-    }
     internal static global::Foam.StepReplacement Replace(global::System.Func<Bad<T>, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<global::Foam.Result<T>>> replacement)
     {
         global::System.ArgumentNullException.ThrowIfNull(replacement);

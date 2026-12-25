@@ -96,12 +96,12 @@ public sealed partial record FetchTranslated(int Id)
         => FetchProject(Id).OrElse(error => error switch { CatalogBusy => new CatalogUnavailable(), _ => error });
 }
 
-// Wrong: FOAM507. A wrapper (see wrappers.md) does not know the errors of its child. Handle them where you call it.
+// Wrong: FOAM507. A wrapper (see wrappers.md) names error types without a condition and ends with `_ => error`, or handles all.
 [Step]
 public sealed partial record Guarded(IStep<Project> Next)
 {
     private IStep<Project> Execute()
-        => Next.MapError(error => error switch { CatalogBusy => new CatalogUnavailable(), _ => error });
+        => Next.MapError(error => error switch { ProjectNotFound { Id: 1 } => new CatalogUnavailable(), _ => error });
 }
 ```
 

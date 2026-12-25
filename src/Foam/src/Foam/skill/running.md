@@ -86,7 +86,7 @@ A named `[Step]` other than a generic wrapper returns its own result type, such 
 | A value and errors | `Project project => ...`, and one arm for each error type |
 | A nullable value | The same, and `null => ...` |
 | No value (`IStep<Unit>`) | `Unit => ...`, and one arm for each error type |
-| A step whose errors Foam cannot list, such as one that calls a hand-written step, or a [wrapper](wrappers.md) that is not generic | The same, and `Failure failure => ...` for the unknown ones |
+| A step whose errors Foam cannot list, such as one that calls a hand-written step, or a [wrapper](wrappers.md) that is not generic and does not handle every error | The same, and `Failure failure => ...` for the unknown ones |
 
 When an error is added to a step, the build reports CS8509 at every `switch` that has no arm for it. When an error is gone, for example because a check was removed, the build reports CS8121 at the arm that names it:
 

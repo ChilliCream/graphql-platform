@@ -17,6 +17,8 @@ internal partial class ComputedPlanTypes(
     MethodDeclarationSyntax method,
     CancellationToken cancellationToken)
 {
+    public const string ChildValueRejection = "child value type";
+
     private readonly GeneratedTypeNames _names = GeneratedTypeNames.For(model.Compilation);
     private readonly VariableWrites _writes = new(model, method, cancellationToken);
     private Dictionary<string, List<ProjectionNames.Declaration>>? _declaredNames;
@@ -695,14 +697,30 @@ internal partial class ComputedPlanTypes(
         IReadOnlyList<Slot>? writeScope)
     {
         var (known, rebound) = Visit(child, scope, writeScope: writeScope, isWrapperChild: true);
+        if (known is not null
+            && child.Site is { } childSite
+            && FindSite(childSite) is { } argument
+            && FindChildParameter(wrapper, out _) is { HasReferenceTypeConstraint: true }
+            && ReadLinkedType(known, argument.SpanStart)
+                is { IsReferenceType: false, TypeKind: not TypeKind.Error } valueType)
+        {
+            // C# reports the constraint at the call, and again in the code that Foam would generate for it.
+            AddTypeRejection(
+                wrapper,
+                argument,
+                ChildValueRejection,
+                valueType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat));
+            return (null, false);
+        }
+
         if (known is not null && wrapper.ValueType is null)
         {
             // Some child types, such as a Map over a generated factory, become known only here.
             // A written type argument can only differ from the child's type in nullability.
-            var written = ReturnsChildType(wrapper, out var position)
+            var written = ReturnsChildType(wrapper, out var position, out var addsNull)
                 ? ReadWrittenTypeArgument(wrapper, position)
                 : null;
-            return SaveResult(wrapper, written ?? known);
+            return SaveResult(wrapper, AddNull(written ?? known, addsNull));
         }
         if (known is not null
             && known != wrapper.ValueType
@@ -711,10 +729,10 @@ internal partial class ComputedPlanTypes(
                 || child.FlowKind != Ok && wrapper.Call?.HasUnresolvedFactoryType == true
                 || known.EndsWith("?", StringComparison.Ordinal) && child is { FlowKind: Bind, Form: PlanForm.Map }
                 || child is { FlowKind: Call, Call.Step.Arity: > 0 } && ReadWrapperTypeArguments(child) is not null)
-            && ReturnsChildType(wrapper, out _)
+            && ReturnsChildType(wrapper, out _, out var isNullable)
             && ReadWrapperTypeArguments(wrapper) is null)
         {
-            return SaveResult(wrapper, known);
+            return SaveResult(wrapper, AddNull(known, isNullable));
         }
         if (scope.Count == 0
             || child.FlowKind != Ok
@@ -731,10 +749,10 @@ internal partial class ComputedPlanTypes(
             // Carry the child's annotation only if the wrapper does not specify a different one.
             if (known is not null
                 && generic.TypeArgumentList.Arguments is { Count: 1 } arguments
-                && arguments[0] is NullableTypeSyntax argument
-                && HasNullableAnnotations(argument.SpanStart)
-                && ReturnsChildType(wrapper, out var ordinal)
-                && MatchesWrapperTypeArgument(wrapper, ordinal, argument))
+                && arguments[0] is NullableTypeSyntax nullable
+                && HasNullableAnnotations(nullable.SpanStart)
+                && ReturnsChildType(wrapper, out var ordinal, out _)
+                && MatchesWrapperTypeArgument(wrapper, ordinal, nullable))
             {
                 return SaveResult(wrapper, ReadExplicitOkType(known, IsExplicitNullableOk(ok)));
             }
@@ -774,17 +792,20 @@ internal partial class ComputedPlanTypes(
             (_types ??= []).Add(new(child.Address, inferred, inferred is null ? "unresolved Ok argument" : null));
         }
 
-        if (inferred is not null && ReturnsChildType(wrapper, out _))
+        if (inferred is not null && ReturnsChildType(wrapper, out _, out var canBeNull))
         {
-            return SaveResult(wrapper, inferred);
+            return SaveResult(wrapper, AddNull(inferred, canBeNull));
         }
 
         return (wrapper.ValueType, false);
     }
 
+    // The scalar type may omit the nullable annotation of an explicit Ok<T?>.
     internal static string ReadExplicitOkType(string type, bool isExplicitNullable)
-        // The scalar type may omit the nullable annotation of an explicit Ok<T?>.
-        => !type.EndsWith("?", StringComparison.Ordinal) && isExplicitNullable ? type + "?" : type;
+        => AddNull(type, isExplicitNullable);
+
+    private static string AddNull(string type, bool isNullable)
+        => isNullable && !type.EndsWith("?", StringComparison.Ordinal) ? type + "?" : type;
 
     internal static bool IsExplicitNullableOk(InvocationExpressionSyntax invocation)
         => (invocation.Expression is MemberAccessExpressionSyntax member ? member.Name : invocation.Expression)
@@ -842,25 +863,34 @@ internal partial class ComputedPlanTypes(
         return ComposedReceiverType.ReadTypeName(model, argument.SpanStart, type)?.ToString();
     }
 
-    private bool ReturnsChildType(PlanOperationInfo wrapper, out int ordinal)
+    // The type parameter that is the value of the wrapper's child.
+    private ITypeParameterSymbol? FindChildParameter(PlanOperationInfo wrapper, out INamedTypeSymbol? step)
     {
-        ordinal = -1;
-        if (wrapper.Call is not { ExternAlias: null } call
-            || wrapper.ChildInputIndex < 0
-            || model.Compilation.GetTypeByMetadataName($"{call.Step.DisplayName.Replace("@", "")}`{call.Step.Arity}")
-                is not { } step)
+        step = null;
+        if (wrapper.Call is not { ExternAlias: null, Step.Arity: > 0 } call
+            || wrapper.ChildInputIndex < 0)
         {
-            return false;
+            return null;
         }
 
+        step = model.Compilation.GetTypeByMetadataName($"{call.Step.DisplayName.Replace("@", "")}`{call.Step.Arity}");
+
         var constructor = step
-            .InstanceConstructors.OrderByDescending(static candidate => candidate.Parameters.Length)
+            ?.InstanceConstructors.OrderByDescending(static candidate => candidate.Parameters.Length)
             .FirstOrDefault();
         var child = constructor?.Parameters.ElementAtOrDefault(wrapper.ChildInputIndex);
-        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
-        if (child?.Type is not INamedTypeSymbol { TypeArguments.Length: 1 } childStep
-            || !childStep.IsDefinition(symbols.Step)
-            || childStep.TypeArguments[0] is not ITypeParameterSymbol parameter)
+        return
+            child?.Type is INamedTypeSymbol { TypeArguments.Length: 1 } childStep
+            && childStep.IsDefinition(KnownTypeSymbols.GetOrCreate(model.Compilation).Step)
+            ? childStep.TypeArguments[0] as ITypeParameterSymbol
+            : null;
+    }
+
+    private bool ReturnsChildType(PlanOperationInfo wrapper, out int ordinal, out bool addsNull)
+    {
+        ordinal = -1;
+        addsNull = false;
+        if (FindChildParameter(wrapper, out var step) is not { } parameter)
         {
             return false;
         }
@@ -869,22 +899,18 @@ internal partial class ComputedPlanTypes(
         {
             ordinal = parameter.Ordinal;
         }
-        if (!SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, model.Compilation.Assembly))
-        {
-            // The generated result interface is visible even through a reference assembly.
-            return step.AllInterfaces.Any(result =>
-                result.IsDefinition(symbols.Step)
-                && SymbolEqualityComparer.IncludeNullability.Equals(result.TypeArguments[0], parameter)
-            );
-        }
-
-        return step.GetMembers("Execute")
-            .OfType<IMethodSymbol>()
-            .Any(method =>
-                method.ReturnType is INamedTypeSymbol { TypeArguments.Length: 1 } result
-                && result.IsDefinition(symbols.Step)
-                && SymbolEqualityComparer.Default.Equals(result.TypeArguments[0], parameter)
-            );
+        // The generated result interface is visible even through a reference assembly.
+        var results = SymbolEqualityComparer.Default.Equals(step!.ContainingAssembly, model.Compilation.Assembly)
+            ? step.GetMembers("Execute").OfType<IMethodSymbol>().Select(static method => method.ReturnType)
+            : step.AllInterfaces;
+        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
+        var value = results
+            .OfType<INamedTypeSymbol>()
+            .Where(result => result.TypeArguments.Length == 1 && result.IsDefinition(symbols.Step))
+            .Select(static result => result.TypeArguments[0])
+            .FirstOrDefault(value => SymbolEqualityComparer.Default.Equals(value, parameter));
+        addsNull = value?.NullableAnnotation == NullableAnnotation.Annotated;
+        return value is not null;
     }
 
     private (string? Type, bool IsRebound) SaveResult(PlanOperationInfo node, string? type)

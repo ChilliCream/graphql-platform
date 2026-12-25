@@ -98,13 +98,71 @@ public sealed partial record ReadTwice(IStep<int> Next)
 }
 ```
 
+## The wrapper handles an error of another step
+
+```text wrap
+Wrapper 'OrNull' does not run child 'Next' exactly once on every successful path. It handles an error that does not come from 'Next', so Foam cannot tell whether 'Next' ran. Handle only the errors of 'Next'. Move the other step or operator into a wrapper of its own, and pass that wrapper to 'OrNull'. See https://chillicream.com/docs/foam/diagnostics/foam506 or docs/diagnostics/foam506.md in the Foam package.
+```
+
+A wrapper can [handle the errors of its child](../wrapping-steps.md#handle-the-errors-of-the-child) and succeed, because the child ran before it failed. An error that the wrapper handles must therefore not come from another step or operator inside the same wrapper, such as `Timeout`, `MapError` or a second step in the query. This rule also applies when the child always runs first, as it does here:
+
+```csharp
+using System;
+using Foam;
+using Foam.Resilience;
+using static Foam.Flow;
+
+[Step]
+public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+{
+    private IStep<T?> Execute()
+        => Next.Timeout(TimeSpan.FromSeconds(5)).Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+}
+```
+
+Put the other operator in a wrapper of its own, and wrap that wrapper at the call. `OrNull` then handles `TimedOut` as an error of its child:
+
+```csharp
+using System;
+using Foam;
+using Foam.Resilience;
+using static Foam.Flow;
+using static Steps;
+
+[Step]
+public sealed partial record Limited<T>(IStep<T> Next)
+{
+    private IStep<T> Execute() => Next.Timeout(TimeSpan.FromSeconds(5));
+}
+
+[Step]
+public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+{
+    private IStep<T?> Execute() => Next.Map(value => (T?)value).OrElse(_ => Ok<T?>(null));
+}
+
+[Step]
+public sealed partial record GetTitle(int Id)
+{
+    private string Execute() => $"Project {Id}";
+}
+
+[Step]
+public sealed partial record FindTitle(int Id)
+{
+    private IStep<string?> Execute() => OrNull(Limited(GetTitle(Id)));
+}
+```
+
 # What not to do
 
 Do not replace the child with a synthetic `Ok(...)`. That makes the wrapper succeed without running the caller's work.
 
+A wrapper can return a value of its own after the child ran and failed, as in `Next.OrElse(_ => Ok(0))`. See [Handle the errors of the child](../wrapping-steps.md#handle-the-errors-of-the-child).
+
 # Related
 
 - [FOAM505: Invalid wrapper signature](./foam505.md): the declaration does not expose a supported child.
-- [FOAM507: Recovery inside open wrapper contract](./foam507.md): handle the child's errors at the wrapper call site, where they are known.
+- [FOAM507: Recovery inside open wrapper contract](./foam507.md): which handlers a wrapper can have for the errors of its child.
 - [FOAM508: Omitted wrapper child](./foam508.md): the call does not supply the child explicitly.
 - [What Foam checks in wrappers](../wrapping-steps.md).

@@ -30,6 +30,8 @@ internal sealed class StepFileInfo
         Errors = contract.Errors;
         RuntimeTagBounds = new(
             contract.ErrorTypes.Where(static error => error.IsRuntimeTagBound).Select(static error => error.Name));
+        HandledChildErrors = new(contract.HandledChildErrors.Select(static error => error.Name));
+        RecoversChild = contract.RecoversChild;
         var step = $"global::Foam.IStep<{Value}>";
         var typed = $"global::Foam.IStep<{Value}, {(Errors.Count == 0 ? "global::Foam.Never" : Type + ".Error")}>";
         IsSynchronousLeaf = shape.Kind == ExecutionMethodKind.Sync;
@@ -177,6 +179,8 @@ internal sealed class StepFileInfo
     public string Declaration { get; }
     public EquatableArray<string> Errors { get; }
     public EquatableArray<string> RuntimeTagBounds { get; }
+    public EquatableArray<string> HandledChildErrors { get; }
+    public bool RecoversChild { get; }
     public ImmutableArray<UnionStructWriter.Case> ErrorCases { get; }
     public ImmutableArray<UnionStructWriter.Case> ResultCases { get; }
     public string RunAsyncSignature { get; }
