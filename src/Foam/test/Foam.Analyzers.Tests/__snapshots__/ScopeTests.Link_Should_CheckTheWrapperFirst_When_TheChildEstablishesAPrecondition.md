@@ -67,7 +67,9 @@ public partial record Transaction(IStep<int> Next)
     "MessageFormat": "{0}",
     "Message": "'WithAudit(Check(Item), Item)' requires 'Writable' on input 'Item' with value 'Item'. Check the same value before the call using 'Check', 'WithAudit': 'global::Sales.Steps.Check(Item)'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "Sales.Check;Sales.WithAudit<>",

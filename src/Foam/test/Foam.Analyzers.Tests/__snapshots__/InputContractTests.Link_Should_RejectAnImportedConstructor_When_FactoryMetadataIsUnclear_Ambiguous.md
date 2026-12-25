@@ -95,7 +95,9 @@ public partial record Run(int Item)
     "MessageFormat": "{0}",
     "Message": "'Save(item)' requires 'Writable' on input 'item' with value 'item'. Check the same value before the call using 'Check', 'Verify': 'global::Foam.Flow.Ok(item).Do(checkedValue => global::Contracts.Steps.Check(checkedValue)).Then(checkedValue => Save(checkedValue))', 'global::Foam.Flow.Ok(item).Do(checkedValue => global::Contracts.Steps.Verify(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "Contracts.Check;Contracts.Verify",

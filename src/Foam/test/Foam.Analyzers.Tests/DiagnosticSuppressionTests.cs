@@ -283,7 +283,7 @@ public sealed class DiagnosticSuppressionTests
         test.SetOptions(
             test.Compilation.Options.WithSpecificDiagnosticOptions(
                     test.Compilation.Options.SpecificDiagnosticOptions.SetItem("FOAM505", ReportDiagnostic.Suppress))
-                .WithSyntaxTreeOptionsProvider(new FileSeverity("FOAM601", setting)));
+                .WithSyntaxTreeOptionsProvider(new ConfiguredSeverity("FOAM601", setting, "Authored.cs")));
 
         // act
         var run = RunGenerator(test);
@@ -327,7 +327,9 @@ public sealed class DiagnosticSuppressionTests
                 }
                 """,
             "Authored.cs");
-        test.SetOptions(test.Compilation.Options.WithSyntaxTreeOptionsProvider(new FileSeverity("FOAM507", setting)));
+        test.SetOptions(
+            test.Compilation.Options.WithSyntaxTreeOptionsProvider(
+                new ConfiguredSeverity("FOAM507", setting, "Authored.cs")));
 
         // act
         var run = test.Run();
@@ -336,6 +338,132 @@ public sealed class DiagnosticSuppressionTests
         AssertFileSeverity(run, "FOAM507", expected);
         Assert.Contains(run.Result.GeneratedSources, static source => source.HintName == "Foam.PlanNodes.Wrap.0.g.cs");
     }
+
+    [Theory]
+    [MemberData(nameof(SafetyErrorSettings))]
+    public void Generate_Should_KeepTheError_When_TheProjectConfiguresASafetyErrorAway(string id, string setting)
+    {
+        // arrange
+        var test = CreateUnsafeProject(id, setting);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var issue = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal((id, DiagnosticSeverity.Error, false), (issue.Id, issue.Severity, issue.IsSuppressed));
+        Assert.Contains(WellKnownDiagnosticTags.NotConfigurable, issue.Descriptor.CustomTags);
+        // Nothing else stops the build of this project.
+        Assert.Empty(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+    }
+
+    [Theory]
+    [InlineData("FOAM401")]
+    [InlineData("FOAM403")]
+    [InlineData("FOAM501")]
+    public void Link_Should_FailTheLibrary_When_ItHidesAnUnsafeCallFromItsCallers(string id)
+    {
+        // arrange
+        var library = CreateUnsafeProject(id, "NoWarn");
+
+        // act
+        var built = library.Run();
+        var caller = new CompilationTest(
+            """
+            using Foam;
+            namespace Other;
+            [Step] public sealed partial record Run(int Id)
+            {
+                private IStep<string> Execute() => App.Steps.Go(Id);
+            }
+            """,
+            "Other",
+            EmitContracts());
+        caller.AddReference(built.EmitReference());
+
+        // assert
+        // The unsafe call is inside of the library, so only the library can report it.
+        var issue = Assert.Single(built.GeneratorDiagnostics);
+        Assert.Equal((id, DiagnosticSeverity.Error, false), (issue.Id, issue.Severity, issue.IsSuppressed));
+        Assert.Empty(caller.Run().GeneratorDiagnostics);
+    }
+
+    public static MatrixTheoryData<string, string> SafetyErrorSettings()
+        => new(
+            ["FOAM401", "FOAM402", "FOAM403", "FOAM404", "FOAM501"],
+            ["NoWarn", "warning", "globalconfig none", "globalconfig warning", "editorconfig", "pragma"]);
+
+    private static CompilationTest CreateUnsafeProject(string id, string setting)
+    {
+        var step = id switch
+        {
+            "FOAM401" => "Go(int Id) { private IStep<string> Execute() => Load(Id).Then(i => Write(i)); }",
+            "FOAM402" => "Go([Post<Writable>] Item Item) { private IStep<Unit> Execute() => Ok(); }",
+            "FOAM403" => "Go(int Id) { private IStep<string> Execute() => Load(Id).Then(i => Audit(i)); }",
+            "FOAM404" => "Go(int Id) { private IStep<Unit> Execute() => CanWrite(new Item(Id)); }",
+            _ => "Go(int Id) { private IStep<string> Execute() => Save(Id); }"
+        };
+        var test = new CompilationTest(
+            (setting == "pragma" ? $"#pragma warning disable {id}\n" : "")
+                + $$"""
+                using Foam;
+                using Contracts;
+                using static Foam.Flow;
+                using static Contracts.Steps;
+                namespace App;
+                [Step] public sealed partial record {{step}}
+                """,
+            "App",
+            EmitContracts());
+        var options = test.Compilation.Options;
+        test.SetOptions(
+            setting switch
+            {
+                "NoWarn" => options.WithSpecificDiagnosticOptions([new(id, ReportDiagnostic.Suppress)]),
+                "warning" => options.WithSpecificDiagnosticOptions([new(id, ReportDiagnostic.Warn)]),
+                "globalconfig none" => options.WithSyntaxTreeOptionsProvider(
+                    new ConfiguredSeverity(id, ReportDiagnostic.Suppress, file: null)),
+                "globalconfig warning" => options.WithSyntaxTreeOptionsProvider(
+                    new ConfiguredSeverity(id, ReportDiagnostic.Warn, file: null)),
+                "editorconfig" => options.WithSyntaxTreeOptionsProvider(
+                    new ConfiguredSeverity(id, ReportDiagnostic.Suppress, "Steps.cs")),
+                _ => options
+            });
+        return test;
+    }
+
+    private static MetadataReference EmitContracts()
+        => new CompilationTest(
+            """
+            using Foam;
+            using static Foam.Flow;
+            namespace Contracts;
+            public sealed record Item(int Id);
+            public sealed record Denied(int Id);
+            public sealed class Writable;
+            public sealed class Audited;
+            public sealed class TransactionScope;
+            [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
+            [Step] public readonly partial record struct CanWrite([Proves<Writable>] Item Item)
+            {
+                private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
+            }
+            [Step] public readonly partial record struct Write([Pre<Writable>] Item Item)
+            {
+                private string Execute() => "written";
+            }
+            [Step] public readonly partial record struct Audit([Pre<Audited>] Item Item)
+            {
+                private string Execute() => "audited";
+            }
+            [Step, Pre<TransactionScope>] public readonly partial record struct Save(int Id)
+            {
+                private string Execute() => "saved";
+            }
+            """,
+            "Contracts").Run().EmitReference();
 
     private static void AssertFileSeverity(RunResult run, string id, ReportDiagnostic expected)
     {
@@ -371,7 +499,9 @@ public sealed class DiagnosticSuppressionTests
         return new(test.Compilation, (CSharpCompilation)output, run, diagnostics);
     }
 
-    private sealed class FileSeverity(string id, ReportDiagnostic setting) : SyntaxTreeOptionsProvider
+    // Without a file, the setting applies to the project, as in a .globalconfig.
+    private sealed class ConfiguredSeverity(string id, ReportDiagnostic setting, string? file)
+        : SyntaxTreeOptionsProvider
     {
         public override GeneratedKind IsGenerated(SyntaxTree tree, CancellationToken cancellationToken)
             => GeneratedKind.Unknown;
@@ -383,7 +513,7 @@ public sealed class DiagnosticSuppressionTests
             out ReportDiagnostic severity)
         {
             severity = setting;
-            return setting != ReportDiagnostic.Default && tree.FilePath == "Authored.cs" && diagnosticId == id;
+            return setting != ReportDiagnostic.Default && tree.FilePath == file && diagnosticId == id;
         }
 
         public override bool TryGetGlobalDiagnosticValue(
@@ -391,8 +521,8 @@ public sealed class DiagnosticSuppressionTests
             CancellationToken cancellationToken,
             out ReportDiagnostic severity)
         {
-            severity = ReportDiagnostic.Default;
-            return false;
+            severity = setting;
+            return file is null && diagnosticId == id;
         }
     }
 }

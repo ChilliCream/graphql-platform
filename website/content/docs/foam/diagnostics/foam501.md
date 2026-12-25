@@ -253,6 +253,8 @@ public sealed partial record PreviewTitle
 
 Do not remove `[Pre<TransactionScope>]` just to clear the error. That removes the check and leaves the work outside of the scope. Do not write `Provide(SaveProject(Id), TransactionScope.Instance)` in a use case either. It satisfies the build without a transaction, because the build checks that a `Provide` encloses the call and not what it stands for. Keep that `Provide` in `Transaction`, which begins and commits.
 
+Do not try to switch this error off, because `NoWarn` and the severity settings have no effect on it: if one call really may run without a transaction, put a `Provide` around that call with a comment that gives the reason, where a reviewer sees it.
+
 Do not rely on this check at run time. Only the build makes it, so an executor that runs `SaveProject` directly runs it without a scope. If the step must also fail then, give its `Execute` a `[Scoped] TransactionScope` parameter, which throws [FOAM905](./foam905.md) without the scope.
 
 # Related

@@ -67,7 +67,9 @@ public partial record Transaction(IStep<int> Next)
     "MessageFormat": "{0}",
     "Message": "'Copy(targetId: Second, targetID: First)' requires 'Writable' on input 'TargetId' with value 'Second'. Check the same value before the call using 'Check': 'global::Sales.Steps.Check(Second)'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "Sales.Check",

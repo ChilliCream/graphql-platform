@@ -22,7 +22,9 @@ using static Foam.Flow;
     "MessageFormat": "{0}",
     "Message": "'Bad' does not establish 'Int32' on 'the result'. The successful path 'Ok(1) at line 4' lacks that fact. Establish 'Int32' on 'the result' before returning success on that path. Do not add another Post annotation to stand in for a check. See https://chillicream.com/docs/foam/diagnostics/foam402 or docs/diagnostics/foam402.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [
       "Steps.cs: (3,80)-(3,85)"
     ],

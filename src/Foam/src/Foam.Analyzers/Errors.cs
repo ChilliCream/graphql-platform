@@ -151,7 +151,8 @@ internal static class Errors
         "FOAM404",
         "Unnamed postcondition argument",
         "{0}",
-        "A promised fact has no named value to attach to at the call site.");
+        "A promised fact has no named value to attach to at the call site.",
+        WellKnownDiagnosticTags.NotConfigurable);
 
     /// <summary>
     /// A leaf declares a guarantee that Foam verifies, or a composition declares a check that Foam trusts.
@@ -324,7 +325,8 @@ internal static class Errors
         "FOAM401",
         "Missing input condition",
         "{0}",
-        "A path reaches a call without an available required fact on the supplied value.");
+        "A path reaches a call without an available required fact on the supplied value.",
+        WellKnownDiagnosticTags.NotConfigurable);
 
     /// <summary>
     /// A declared postcondition is not established on every successful path.
@@ -333,7 +335,8 @@ internal static class Errors
         "FOAM402",
         "Unproven postcondition",
         "{0}",
-        "A declared guarantee does not hold on every successful path.");
+        "A declared guarantee does not hold on every successful path.",
+        WellKnownDiagnosticTags.NotConfigurable);
 
     /// <summary>
     /// No visible step establishes the required fact on a compatible value.
@@ -342,7 +345,8 @@ internal static class Errors
         "FOAM403",
         "Condition without an establishing step",
         "{0}",
-        "No visible step establishes the required fact on a compatible value.");
+        "No visible step establishes the required fact on a compatible value.",
+        WellKnownDiagnosticTags.NotConfigurable);
 
     /// <summary>
     /// A step executes outside a required scope.
@@ -351,7 +355,8 @@ internal static class Errors
         "FOAM501",
         "Missing enclosing scope",
         "{0}",
-        "A call requires a scope marker not present at that site.");
+        "A call requires a scope marker not present at that site.",
+        WellKnownDiagnosticTags.NotConfigurable);
 
     /// <summary>
     /// A required resource is not provided by an enclosing scope.

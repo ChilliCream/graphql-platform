@@ -52,7 +52,9 @@ public sealed partial record Write(int Id)
     "MessageFormat": "{0}",
     "Message": "'Authorize(new Item(x.Id))' establishes 'Writable' on input 'Item', but there is no named value. Found 'new Item(x.Id)' for 'Item'. Bind the value before the call. Pass the same name to 'Orders.Authorize'. See https://chillicream.com/docs/foam/diagnostics/foam404 or docs/diagnostics/foam404.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",

@@ -63,7 +63,9 @@ public partial record Transaction(IStep<int> Next)
     "MessageFormat": "{0}",
     "Message": "'Inside()' requires enclosing scope 'Transaction'. The path 'around Inside()' does not enter that scope. Place the call inside the required scope: 'global::Sales.Steps.Transaction(Inside())'. See https://chillicream.com/docs/foam/diagnostics/foam501 or docs/diagnostics/foam501.md in the Foam package.",
     "Category": "Foam",
-    "CustomTags": [],
+    "CustomTags": [
+      "NotConfigurable"
+    ],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "Sales.Transaction",
