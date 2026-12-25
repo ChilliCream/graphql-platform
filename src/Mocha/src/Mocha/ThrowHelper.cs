@@ -340,6 +340,9 @@ internal static class ThrowHelper
         => new InvalidOperationException(
             Format(MochaResources.ThrowHelper_SagaNotSupportedOnStream, consumerName));
 
+    public static Exception RecordRunsAgain()
+        => new OperationCanceledException(MochaResources.ThrowHelper_RecordRunsAgain);
+
     public static Exception RequestHandlerNeedsQueues(string consumerName)
         => new InvalidOperationException(
             Format(MochaResources.ThrowHelper_RequestHandlerNeedsQueues, consumerName));
@@ -355,13 +358,13 @@ internal static class ThrowHelper
                 stream,
                 group));
 
-    public static Exception BatchHandlerNotSupportedOnStream(
+    public static Exception StreamConcurrentBatchesNotSupported(
         string consumerName,
         string stream,
         string group)
         => new InvalidOperationException(
             Format(
-                MochaResources.ThrowHelper_BatchHandlerNotSupportedOnStream,
+                MochaResources.ThrowHelper_StreamConcurrentBatchesNotSupported,
                 consumerName,
                 stream,
                 group));

@@ -23,7 +23,7 @@ public sealed class StreamAssignmentTests
 
                     // Varies where in the close the runner arrives.
                     Thread.SpinWait(i % 100);
-                    error ??= Record.Exception(() => assignment.TryBeginRun(out _, out _, out _));
+                    error ??= Record.Exception(() => assignment.TryBeginRun(out _));
                     barrier.SignalAndWait(TestContext.Current.CancellationToken);
                 }
             });
@@ -32,9 +32,9 @@ public sealed class StreamAssignmentTests
         // act
         for (var i = 0; i < attempts; i++)
         {
-            assignment = new StreamAssignment<FakeRecord>(0, ready.Writer);
+            assignment = new StreamAssignment<FakeRecord>(0, ready.Writer, TimeProvider.System);
             assignment.Confirm(0, discard: false);
-            assignment.Add(0, record, 1, timestamp: null);
+            assignment.Add(0, record, 1, timestamp: null, consumer: null);
             barrier.SignalAndWait(TestContext.Current.CancellationToken);
             assignment.Close();
             barrier.SignalAndWait(TestContext.Current.CancellationToken);

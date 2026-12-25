@@ -13,7 +13,7 @@ internal static class RetryExecutor
         TState state,
         Func<TState, ValueTask> action,
         Action<TState, Exception, int, TimeSpan>? onRetry,
-        Action<TState, Exception>? onDiscard,
+        Func<TState, Exception, bool>? onDiscard,
         CancellationToken cancellationToken)
     {
         return ExecuteAsync(rules, state, action, onRetry, onDiscard, TimeProvider.System, cancellationToken);
@@ -24,7 +24,7 @@ internal static class RetryExecutor
         TState state,
         Func<TState, ValueTask> action,
         Action<TState, Exception, int, TimeSpan>? onRetry,
-        Action<TState, Exception>? onDiscard,
+        Func<TState, Exception, bool>? onDiscard,
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
@@ -53,7 +53,12 @@ internal static class RetryExecutor
                 // Discard: swallow the exception (always immediate, no retry chaining exists).
                 if (rule.Terminal == TerminalAction.Discard)
                 {
-                    onDiscard?.Invoke(state, ex);
+                    // The caller can refuse, which lets the exception propagate.
+                    if (onDiscard?.Invoke(state, ex) is false)
+                    {
+                        throw;
+                    }
+
                     return;
                 }
 

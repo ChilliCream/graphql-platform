@@ -16,7 +16,8 @@ public enum BatchCompletionMode
     Time,
 
     /// <summary>
-    /// Endpoint is shutting down; remaining messages flushed.
+    /// The batch was dispatched before it was full and before its timeout, for example at shutdown,
+    /// or on a stream because no further record can join it.
     /// </summary>
     Forced
 }

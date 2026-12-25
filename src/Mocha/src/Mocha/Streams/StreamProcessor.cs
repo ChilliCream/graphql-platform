@@ -5,8 +5,9 @@ using Microsoft.Extensions.Logging;
 namespace Mocha;
 
 /// <summary>
-/// Runs the records of the partitions that one stream endpoint owns: the records of a partition one after
-/// another, the partitions at the same time, and the stored position never past an unfinished record.
+/// Runs the records of the partitions that one stream endpoint owns: the records of a partition in
+/// offset order, one record or one batch at a time, the partitions at the same time, and the stored
+/// position never past an unfinished record.
 /// </summary>
 /// <remarks>
 /// Every method is called by the one thread that reads the stream, except <see cref="CheckHealth"/> and
@@ -27,9 +28,9 @@ internal sealed partial class StreamProcessor<TRecord> : IObservedStream
     private static readonly TimeSpan s_longestRetryPause = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan s_endLookupInterval = TimeSpan.FromSeconds(15);
 
-    private readonly StreamEndpoint _endpoint;
+    private readonly StreamEndpoint<TRecord> _endpoint;
     private readonly IStreamSource _source;
-    private readonly Func<TRecord, CancellationToken, ValueTask<bool>> _execute;
+    private readonly Func<TRecord, StreamBatch?, CancellationToken, ValueTask<bool>> _execute;
     private readonly Func<TRecord, Exception, CancellationToken, Task> _deadLetter;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
@@ -67,8 +68,8 @@ internal sealed partial class StreamProcessor<TRecord> : IObservedStream
     /// <param name="endpoint">The endpoint whose records are run.</param>
     /// <param name="source">The client of the transport.</param>
     /// <param name="execute">
-    /// Runs a record, and returns whether a handler has handled it. A record that is passed over or
-    /// discarded returns <c>false</c>.
+    /// Runs a record, on its own or as part of a batch, and returns whether a handler has handled
+    /// it. A record that is passed over or discarded returns <c>false</c>.
     /// </param>
     /// <param name="deadLetter">
     /// Writes the dead-letter copy of a record that failed. It starts no write once the token is
@@ -78,9 +79,9 @@ internal sealed partial class StreamProcessor<TRecord> : IObservedStream
     /// <param name="logger">A logger that does not throw.</param>
     /// <param name="bufferSize">The size of the records that are buffered.</param>
     public StreamProcessor(
-        StreamEndpoint endpoint,
+        StreamEndpoint<TRecord> endpoint,
         IStreamSource source,
-        Func<TRecord, CancellationToken, ValueTask<bool>> execute,
+        Func<TRecord, StreamBatch?, CancellationToken, ValueTask<bool>> execute,
         Func<TRecord, Exception, CancellationToken, Task> deadLetter,
         TimeProvider timeProvider,
         ILogger logger,
@@ -178,7 +179,7 @@ internal sealed partial class StreamProcessor<TRecord> : IObservedStream
             Close(replaced);
         }
 
-        var assignment = new StreamAssignment<TRecord>(partition, _ready.Writer);
+        var assignment = new StreamAssignment<TRecord>(partition, _ready.Writer, _timeProvider);
         var previous = _retired.GetValueOrDefault(partition, Task.CompletedTask);
         var startFrom = isNew ? StreamPosition.Earliest : _endpoint.StartFrom!;
         var cancellationToken = assignment.Stopping;
@@ -251,8 +252,11 @@ internal sealed partial class StreamProcessor<TRecord> : IObservedStream
 
         assignment.NextOffset = offset + 1;
         ClearReadFailure(assignment);
+        var consumer = _endpoint.PlanBatch(record);
 
-        if (assignment.Add(offset, record, size, timestamp) >= _share && !assignment.IsPaused && !_isStopping)
+        if (assignment.Add(offset, record, size, timestamp, consumer) >= _share
+            && !assignment.IsPaused
+            && !_isStopping)
         {
             Pause(assignment);
             Watch(assignment);
@@ -495,7 +499,15 @@ internal sealed partial class StreamProcessor<TRecord> : IObservedStream
                 : stopped;
     }
 
-    private void UpdateShare() => _share = _bufferSize / Math.Max(1, _assignments.Count);
+    private void UpdateShare()
+    {
+        _share = _bufferSize / Math.Max(1, _assignments.Count);
+
+        foreach (var assignment in _assignments.Values)
+        {
+            assignment.SetShare(_share);
+        }
+    }
 
     private void Pause(StreamAssignment<TRecord> assignment)
     {
@@ -908,21 +920,23 @@ internal sealed partial class StreamProcessor<TRecord> : IObservedStream
         {
             while (reader.TryRead(out var assignment))
             {
-                if (!assignment.TryBeginRun(out _, out var record, out var cancellationToken))
+                if (!assignment.TryBeginRun(out var work))
                 {
+                    continue;
+                }
+
+                if (work.Batch is { } batch)
+                {
+                    await RunBatchAsync(assignment, batch, work.CancellationToken)
+                        .ConfigureAwait(false);
                     continue;
                 }
 
                 try
                 {
-                    var handled = await _execute(record, cancellationToken).ConfigureAwait(false);
-
-                    // A handler that returns because it was cancelled has not handled its record.
-                    if (handled && !cancellationToken.IsCancellationRequested && _brake.Reset())
-                    {
-                        _logger.BrakeReleased(_endpoint.StreamName, _endpoint.Group);
-                    }
-
+                    var handled = await _execute(work.Record, null, work.CancellationToken)
+                        .ConfigureAwait(false);
+                    ReleaseBrake(handled, work.CancellationToken);
                     assignment.Succeed();
                 }
                 catch (Exception ex)
@@ -930,6 +944,15 @@ internal sealed partial class StreamProcessor<TRecord> : IObservedStream
                     Fail(assignment, ex);
                 }
             }
+        }
+    }
+
+    // A handler that returns because it was cancelled has not handled its records.
+    private void ReleaseBrake(bool handled, CancellationToken cancellationToken)
+    {
+        if (handled && !cancellationToken.IsCancellationRequested && _brake.Reset())
+        {
+            _logger.BrakeReleased(_endpoint.StreamName, _endpoint.Group);
         }
     }
 

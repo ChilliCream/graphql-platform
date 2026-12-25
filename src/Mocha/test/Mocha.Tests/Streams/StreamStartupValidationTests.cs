@@ -33,17 +33,18 @@ public sealed class StreamStartupValidationTests
     }
 
     [Fact]
-    public async Task StartAsync_Should_Fail_When_HandlerIsABatchHandler()
+    public async Task StartAsync_Should_Fail_When_BatchHandlerRunsBatchesConcurrently()
     {
         // act
         var error = await StartAsync(
             t => t.Stream("orders", "billing", Bind(typeof(PlacedBatchHandler))),
-            b => b.AddBatchHandler<PlacedBatchHandler>());
+            b => b.AddBatchHandler<PlacedBatchHandler>(o => o.MaxConcurrentBatches = 2));
 
         // assert
         Assert.Equal(
-            "The batch handler 'PlacedBatchHandler' cannot consume the stream 'orders' for the group "
-            + "'billing'.",
+            "The batch handler 'PlacedBatchHandler' of the stream 'orders' for the group 'billing' has "
+            + "'MaxConcurrentBatches' above 1. The batches of a partition run one after another: set "
+            + "'MaxConcurrency' on the stream to handle more partitions at once.",
             error);
     }
 

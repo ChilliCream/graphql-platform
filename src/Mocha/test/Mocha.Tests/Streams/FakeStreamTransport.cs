@@ -131,7 +131,28 @@ internal sealed class FakeStreamEndpoint(FakeStreamTransport transport)
     public override string MessagingSystem => "fake";
 
     public ValueTask<bool> RunAsync(FakeRecord record, CancellationToken cancellationToken)
-        => ProcessAsync(record, cancellationToken);
+        => ProcessAsync(record, batch: null, cancellationToken);
+
+    public ValueTask<bool> RunAsync(
+        FakeRecord record,
+        StreamBatch? batch,
+        CancellationToken cancellationToken)
+        => ProcessAsync(record, batch, cancellationToken);
+
+    /// <summary>
+    /// The number of times the type of a raw record was asked for.
+    /// </summary>
+    public int ResolvedRecords { get; private set; }
+
+    public override MessageType? ResolveMessageType(FakeRecord record)
+    {
+        ResolvedRecords++;
+
+        return ResolveMessageType(
+            record.MessageType,
+            record.EnclosedMessageTypes,
+            IsTombstone(record));
+    }
 
     protected override ValueTask OnStartAsync(
         IMessagingRuntimeContext context,

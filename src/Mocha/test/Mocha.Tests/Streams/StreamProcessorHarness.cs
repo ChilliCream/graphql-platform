@@ -268,7 +268,7 @@ internal sealed class StreamProcessorHarness : IAsyncDisposable
         Processor = new StreamProcessor<FakeRecord>(
             bus.Endpoint,
             Source,
-            Gate.ExecuteAsync,
+            (record, _, cancellationToken) => Gate.ExecuteAsync(record, cancellationToken),
             DeadLetters.WriteAsync,
             Time,
             bus.Endpoint.EndpointLogger,

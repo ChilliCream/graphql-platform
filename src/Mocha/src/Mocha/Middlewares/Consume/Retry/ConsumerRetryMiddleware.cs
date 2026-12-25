@@ -47,13 +47,25 @@ internal sealed class ConsumerRetryMiddleware(
                         delay),
                 onDiscard: static (s, exception) =>
                 {
+                    // A batch of a stream is not discarded as a whole: its records run one at a
+                    // time.
+                    if (s.context is IBatchConsumeContext
+                        {
+                            Endpoint: StreamEndpoint,
+                            Message.Count: > 1
+                        })
+                    {
+                        return false;
+                    }
+
                     // An earlier attempt can have run its handler and failed afterwards.
-                    if (s.context.Features.Get<StreamRecordFeature>() is { Run: { } run })
+                    if (StreamHandlerRun.Find(s.context) is { } run)
                     {
                         run.IsHandled = false;
                     }
 
                     s.logger.MessageDiscarded(exception, s.context.MessageId);
+                    return true;
                 },
                 context.CancellationToken)
             .ConfigureAwait(false);
