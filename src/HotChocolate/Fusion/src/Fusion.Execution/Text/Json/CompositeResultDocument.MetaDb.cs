@@ -836,6 +836,15 @@ public sealed partial class CompositeResultDocument
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal readonly void SetParent(Cursor cursor, Cursor parent)
+        {
+            AssertValidCursor(cursor);
+            AssertValidCursor(parent);
+
+            Unsafe.WriteUnaligned(ref RowRef(cursor), parent.Value);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal readonly int GetNumberOfRows(Cursor cursor)
         {
             AssertValidCursor(cursor);
