@@ -73,6 +73,31 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_FetchFieldsInOneOperation_When_TheyAreInTheSameDeferFragment()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                id
+                ... @defer {
+                  holderPrice
+                  price
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_FetchFieldsInOneOperation_When_RequiringSchemaIsApolloFederation()
     {
         // arrange
