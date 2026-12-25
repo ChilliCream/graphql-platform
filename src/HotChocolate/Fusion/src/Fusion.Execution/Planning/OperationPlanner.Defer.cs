@@ -397,6 +397,7 @@ public sealed partial class OperationPlanner
         out SelectionSetNode anchorSelectionSet,
         out ITypeDefinition anchorType)
         => TryLocateSelectionSetAtPath(
+            _schema,
             operation.SelectionSet,
             _schema.GetOperationType(operation.Operation),
             path,
@@ -609,6 +610,7 @@ public sealed partial class OperationPlanner
                         targetType => resolver.Rewrite(sourceRequirement.Map, targetType),
                         schemaHint,
                         scopeState,
+                        allowTypeConditions: false,
                         out var parentStepId,
                         out var isPartiallyResolvable))
                     {
@@ -657,7 +659,7 @@ public sealed partial class OperationPlanner
                         }
 
                         if (TryLocateDeferRequirementTarget(
-                            promotedStep, sourceRequirement.Path, out _, out var targetType))
+                            _schema, promotedStep, sourceRequirement.Path, out _, out var targetType))
                         {
                             InlineDeferRequirementIntoInternalOperation(
                                 scopeState,
@@ -745,6 +747,7 @@ public sealed partial class OperationPlanner
                         targetType => resolver.Rewrite(requirement.Map, targetType),
                         candidateSchema!,
                         scopeState,
+                        allowTypeConditions: false,
                         out var parentStepId,
                         out _))
                     {
@@ -919,8 +922,9 @@ public sealed partial class OperationPlanner
         }
 
         if (!TryLocateSelectionSetAtPath(
+            _schema,
             GetStepEntitySelectionSet(onlyStep),
-            GetStepEntityType(onlyStep),
+            GetStepEntityType(_schema, onlyStep),
             descriptor.Path,
             onlyStep.Target.Length,
             out var deferredFieldsSelectionSet,
@@ -935,8 +939,9 @@ public sealed partial class OperationPlanner
         }
 
         if (!TryLocateSelectionSetAtPath(
+            _schema,
             GetStepEntitySelectionSet(parentStep),
-            GetStepEntityType(parentStep),
+            GetStepEntityType(_schema, parentStep),
             descriptor.Path,
             parentStep.Target.Length,
             out var parentTargetSelectionSet,
@@ -1288,13 +1293,16 @@ public sealed partial class OperationPlanner
     /// compiled parent Operation carries the field (the runtime composite
     /// result document relies on that field being preserved during result
     /// merging). Nothing is injected and <paramref name="isPartiallyResolvable"/> is set
-    /// when the step can host only part of the selections.
+    /// when the step can host only part of the selections. A step that leaves out entities
+    /// because of a type condition only takes the selections when
+    /// <paramref name="allowTypeConditions"/> is set.
     /// </summary>
     private bool TryInlineDeferRequirementInScope(
         SelectionPath path,
         Func<ITypeDefinition, SelectionSetNode> createSelections,
         string schemaName,
         ScopeState scopeState,
+        bool allowTypeConditions,
         out int parentStepId,
         out bool isPartiallyResolvable)
     {
@@ -1318,7 +1326,14 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
+            if (!allowTypeConditions
+                && !RequirementTypeConditions.CanProvideValues(_schema, parentStep, path, path.Length))
+            {
+                continue;
+            }
+
             if (!TryLocateDeferRequirementTarget(
+                _schema,
                 parentStep,
                 path,
                 out _,
@@ -1355,6 +1370,7 @@ public sealed partial class OperationPlanner
                 path,
                 injectionSelections,
                 dependentStepId: 0,
+                readerConditions: null,
                 stepIndex,
                 new RequirementAliasContext(
                     [],
@@ -2024,24 +2040,26 @@ public sealed partial class OperationPlanner
     /// Returns the GraphQL type of <paramref name="step"/>'s own entity-level selection
     /// set (see <see cref="GetStepEntitySelectionSet"/>).
     /// </summary>
-    private ITypeDefinition GetStepEntityType(OperationPlanStep step)
+    private static ITypeDefinition GetStepEntityType(FusionSchemaDefinition schema, OperationPlanStep step)
         => step.Lookup is not null
             && step.Definition.SelectionSet.Selections is [FieldNode { SelectionSet: not null }]
                 ? step.Type
-                : _schema.GetOperationType(step.Definition.Operation);
+                : schema.GetOperationType(step.Definition.Operation);
 
     /// <summary>
     /// Walks <paramref name="parentStep"/>'s definition to locate the selection
     /// set at <paramref name="path"/> and resolves its GraphQL type.
     /// </summary>
-    private bool TryLocateDeferRequirementTarget(
+    internal static bool TryLocateDeferRequirementTarget(
+        FusionSchemaDefinition schema,
         OperationPlanStep parentStep,
         SelectionPath path,
         out SelectionSetNode targetSelectionSet,
         out ITypeDefinition targetType)
         => TryLocateSelectionSetAtPath(
+            schema,
             GetStepEntitySelectionSet(parentStep),
-            GetStepEntityType(parentStep),
+            GetStepEntityType(schema, parentStep),
             path,
             startIndex: parentStep.Target.Length,
             out targetSelectionSet,
@@ -2052,7 +2070,8 @@ public sealed partial class OperationPlanner
     /// segment onward, following fields and inline fragments, to locate the selection set at
     /// <paramref name="path"/> and resolve its GraphQL type.
     /// </summary>
-    private bool TryLocateSelectionSetAtPath(
+    private static bool TryLocateSelectionSetAtPath(
+        FusionSchemaDefinition schema,
         SelectionSetNode startSet,
         ITypeDefinition startType,
         SelectionPath path,
@@ -2110,7 +2129,7 @@ public sealed partial class OperationPlanner
                     }
 
                     if (fragment is null
-                        || !_schema.Types.TryGetType(
+                        || !schema.Types.TryGetType(
                             segment.Name,
                             allowInaccessibleFields: true,
                             out var fragmentType))

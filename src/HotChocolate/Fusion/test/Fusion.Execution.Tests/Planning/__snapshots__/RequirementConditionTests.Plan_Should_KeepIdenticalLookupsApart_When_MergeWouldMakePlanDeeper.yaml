@@ -1,4 +1,4 @@
-id: 407bd7bc5c49b6f2fd0f6fa02564e6e4b5d8bc4276dbda6d629b9be4a3859b42
+id: 13ff91460c64656be3d7d89c59dd75a8132266f4e02de596a35933b7b412fded
 operation:
   - document: |
       query($a: Boolean!) {
@@ -18,8 +18,8 @@ operation:
                 zone @fusion__requirement
                 id @fusion__requirement
               }
-              discount @fusion__requirement
               id @fusion__requirement
+              discount @fusion__requirement
             }
           }
         }
@@ -46,18 +46,14 @@ nodes:
                 address {
                   id
                 }
-              }
-            }
-            ... @include(if: $a) {
-              customer {
                 id
               }
             }
           }
         }
-      hash: 038f4661e3a87246563e4759893d3fce4c917909a4b82f8f3394953c220abb66
-      shortHash: 038f4661
-      xxHash: 3046795718193767054
+      hash: 43be37524d8aba91068285b1b145860996bb39a5139737c781e43ea8f59448db
+      shortHash: 43be3752
+      xxHash: 9686625974880474127
     resultSelectionSet: >-
       { orders }
     forwardedVariables:
