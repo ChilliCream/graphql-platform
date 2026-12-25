@@ -108,7 +108,7 @@ public sealed class CompiledSiteLineTests
     }
 
     private static void AssertFrame(Exception fault, string method, int line, [CallerFilePath] string path = "")
-        => Assert.Matches($@"{method}[^\r\n]* in {Regex.Escape(path)}:line {line}\b", fault.StackTrace!);
+        => Assert.Matches($@"{method}[^\r\n]* in {Regex.Escape(path)}:line {line}\b", fault.StackTrace);
 }
 
 [Step]

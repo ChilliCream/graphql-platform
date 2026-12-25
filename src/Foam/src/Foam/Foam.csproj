@@ -10,7 +10,7 @@
     <Compile Include="..\Shared\DiagnosticDocs.cs" Link="DiagnosticDocs.cs" />
     <Compile Include="..\Shared\FoamMessage.cs" Link="FoamMessage.cs" />
     <!-- Keep the explicit package dependency; .NET 11 supplies the assembly in its shared framework. -->
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" NoWarn="NU1510" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="10.0.0" NoWarn="NU1510" />
     <ProjectReference
       Include="../Foam.Analyzers/Foam.Analyzers.csproj"
       ReferenceOutputAssembly="false"

@@ -11,7 +11,7 @@ dotnet pack src/Foam -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Resilience -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Testing/Foam.Testing.csproj -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj -c Release --no-restore -o "$work/feed" -m:1
-cp global.json "$work/"
+cp "$root/../../global.json" "$work/"
 export DOTNET_CLI_HOME="$work/home"
 cache="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
 export NUGET_PACKAGES="$work/packages"
@@ -291,7 +291,6 @@ diff -u expected.txt actual.txt
 # The feature and host also work in one project without Mocha.Analyzers.
 mkdir "$work/Mocha"
 cd "$work/Mocha"
-cp "$root"/Directory.Packages.props .
 cat > Mocha.csproj <<'PROJECT'
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -302,8 +301,8 @@ cat > Mocha.csproj <<'PROJECT'
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Foam" VersionOverride="0.1.0" />
-    <PackageReference Include="Mocha.Mediator" />
+    <PackageReference Include="Foam" Version="0.1.0" />
+    <PackageReference Include="Mocha.Mediator" Version="16.8.1" />
   </ItemGroup>
 </Project>
 PROJECT

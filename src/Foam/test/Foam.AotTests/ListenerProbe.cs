@@ -23,9 +23,9 @@ internal sealed partial record ObservedPipeline(int Value, Task Resume)
 {
     private IStep<int> Execute()
         => from first in Constant(Value)
-        from second in ReadLater(first + 1, Resume)
-        from third in AddOne(Twice(second))
-        select third;
+           from second in ReadLater(first + 1, Resume)
+           from third in AddOne(Twice(second))
+           select third;
 }
 
 internal static class ListenerProbe

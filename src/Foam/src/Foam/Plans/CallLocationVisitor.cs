@@ -4,7 +4,7 @@ namespace Foam;
 // only when the composition has one of them.
 internal sealed class CallLocationVisitor(Type stepType, int number) : PlanVisitor
 {
-    private readonly HashSet<PlanNode> _seen = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<PlanNode> _seen = [with(ReferenceEqualityComparer.Instance)];
     private readonly HashSet<SourceLocation?> _found = [];
 
     public SourceLocation? Find(PlanNode composition)

@@ -70,7 +70,7 @@ internal sealed class InspectionContext(
         {
             foreach (var alias in aliases.Values)
             {
-                (_aliases ??= new(StringComparer.Ordinal)).Add(CSharpIdentifier.Escape(alias));
+                (_aliases ??= [with(StringComparer.Ordinal)]).Add(CSharpIdentifier.Escape(alias));
             }
         }
         return name;

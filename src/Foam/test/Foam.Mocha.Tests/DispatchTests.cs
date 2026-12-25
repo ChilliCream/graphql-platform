@@ -224,7 +224,7 @@ public class DispatchTests
         );
 
         // assert
-        Assert.Equal($"No pipeline registered for message type {typeof(Version)}", exception.Message);
+        Assert.Equal($"No pipeline registered for message type '{typeof(Version)}'", exception.Message);
     }
 
     private static ServiceProvider BuildProvider()

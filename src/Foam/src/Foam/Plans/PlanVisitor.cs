@@ -60,7 +60,7 @@ public abstract partial class PlanVisitor
     // Most plans need only a short path. Index longer paths to keep large rewrites linear.
     private PlanNode VisitDeepStructural(PlanNode node, List<VisitFrame> shallow)
     {
-        var active = _deepStructural ??= new(ReferenceEqualityComparer.Instance);
+        var active = _deepStructural ??= [with(ReferenceEqualityComparer.Instance)];
         var first = active.Count == 0;
         if (first)
         {
@@ -99,7 +99,7 @@ public abstract partial class PlanVisitor
 
     private PlanNode VisitDeepNode(PlanNode node, List<VisitFrame> shallow)
     {
-        var active = _deepActive ??= new(ReferenceEqualityComparer.Instance);
+        var active = _deepActive ??= [with(ReferenceEqualityComparer.Instance)];
         var first = active.Count == 0;
         if (first)
         {
@@ -242,7 +242,7 @@ public abstract partial class PlanVisitor
         // unless the callee itself is already on the current call path.
         if (ReferenceEquals(plan, root) || IsActiveLink(plan))
         {
-            var targets = _recursiveTargets ??= new(ReferenceEqualityComparer.Instance);
+            var targets = _recursiveTargets ??= [with(ReferenceEqualityComparer.Instance)];
             if (targets.TryAdd(plan, null))
             {
                 _pendingTargets++;
@@ -365,10 +365,12 @@ public abstract partial class PlanVisitor
     /// </summary>
     protected internal virtual PlanNode VisitParallelForEach<TRoot, TItem, TResult>(
         ParallelForEachNode<TRoot, TItem, TResult> node)
-        => node.Update(
-            source: VisitAndConvert(node.Source),
-            maxDegreeOfParallelism: VisitAndConvert(node.MaxDegreeOfParallelism),
-            body: VisitAndConvert(node.Body));
+    {
+        // The limit is read before the body runs, so it is visited first.
+        var source = VisitAndConvert(node.Source);
+        var maxDegreeOfParallelism = VisitAndConvert(node.MaxDegreeOfParallelism);
+        return node.Update(source, VisitAndConvert(node.Body), maxDegreeOfParallelism);
+    }
 
     /// <summary>Visits the 2-branch WhenAll node and returns its replacement.</summary>
     protected internal virtual PlanNode VisitWhenAll<TRoot, TFirst, TSecond>(WhenAllNode<TRoot, TFirst, TSecond> node)

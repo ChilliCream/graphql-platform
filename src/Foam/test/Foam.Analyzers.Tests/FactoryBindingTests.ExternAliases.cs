@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -253,7 +252,7 @@ public partial class FactoryBindingTests
     }
 
     private static MetadataReference WithRemoteAlias(MetadataReference reference, bool global)
-        => reference.WithAliases(global ? ImmutableArray.Create("Remote", "global") : ImmutableArray.Create("Remote"));
+        => reference.WithAliases(global ? ["Remote", "global"] : ["Remote"]);
 
     private static (ObjectCreationExpressionSyntax Creation, IMethodSymbol Constructor) GetBoundConstructor(RunResult run)
     {

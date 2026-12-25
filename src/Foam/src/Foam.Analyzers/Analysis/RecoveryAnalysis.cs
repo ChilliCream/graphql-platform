@@ -1,7 +1,6 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
-using static Foam.Analyzers.Analysis.PlanAnalysisState;
 using static Foam.Analyzers.Models.PlanOperationKind;
 
 namespace Foam.Analyzers.Analysis;
@@ -102,8 +101,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         {
             if (canExclude
                 && replacement is not null
-                && error is not null
-                && !error.CanShareInstanceWith(replacement))
+                && error?.CanShareInstanceWith(replacement) == false)
             {
                 continue;
             }
@@ -123,7 +121,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         string binding,
         FailureSet failures)
     {
-        var bindings = _bindings ??= new(StringComparer.Ordinal);
+        var bindings = _bindings ??= [with(StringComparer.Ordinal)];
         bindings.TryGetValue(binding, out var previous);
         bindings[binding] = failures;
         try
@@ -523,7 +521,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         var resources = analysis.Resources;
         var supplied = analysis.Supplied;
         var isUnreachableRecovery = analysis.IsUnreachableRecovery;
-        analysis.Resources = new(StringComparer.Ordinal);
+        analysis.Resources = [with(StringComparer.Ordinal)];
         analysis.Supplied = null;
         analysis.IsUnreachableRecovery = true;
         try

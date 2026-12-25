@@ -65,7 +65,7 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
                 .Found($"Found '{expression}' on the '{path}' path.");
             var type = context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type;
             var result = method.ReturnType as INamedTypeSymbol;
-            if (result is not null && result.IsTask())
+            if (result?.IsTask() == true)
             {
                 result = result.TypeArguments[0] as INamedTypeSymbol;
             }

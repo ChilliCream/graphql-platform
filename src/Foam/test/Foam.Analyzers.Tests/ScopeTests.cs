@@ -1,4 +1,3 @@
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 using static Foam.Analyzers.Tests.ConditionValueTests;
 
@@ -70,7 +69,7 @@ public class ScopeTests
 
         // assert
         Assert.Equal("FOAM401", Assert.Single(result.GeneratorDiagnostics).Id);
-        Assert.Empty(result.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
+        Assert.Empty(result.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error));
         await result.GetSnapshot(caseName).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
@@ -259,8 +258,8 @@ public class ScopeTests
     public async Task Link_Should_MatchNamedInputsExactly_When_TwoNamesDifferByCase()
     {
         // arrange
-        var test = new CompilationTest(Setup +
-            """
+        var test = new CompilationTest(Setup
+            + """
             [Step] public partial record Copy(Item TargetID, [Pre<Writable>] Item TargetId)
             {
                 private Result<Unit> Execute() => Ok();
@@ -280,7 +279,7 @@ public class ScopeTests
         Assert.Equal(DiagnosticMessages.MissingCondition("Copy(targetId: Second, targetID: First)", "Writable", "TargetId", "Second"),
             DiagnosticMessages.ConditionSubject(issue));
         Assert.Empty(result.Output.GetDiagnostics(TestContext.Current.CancellationToken)
-            .Where(d => d.Severity >= Microsoft.CodeAnalysis.DiagnosticSeverity.Warning));
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning));
         await result.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
@@ -288,8 +287,8 @@ public class ScopeTests
     public async Task Link_Should_CheckTheWrapperFirst_When_TheChildEstablishesAPrecondition()
     {
         // arrange
-        var test = new CompilationTest(Setup +
-            """
+        var test = new CompilationTest(Setup
+            + """
             [Step] public partial record WithAudit<T>(IStep<T> Next, [Pre<Writable>] Item Item)
             {
                 private IStep<T> Execute() => Save(Item).Then(Next);
@@ -305,7 +304,7 @@ public class ScopeTests
 
         // assert
         Assert.Equal("FOAM401", Assert.Single(result.GeneratorDiagnostics).Id);
-        Assert.Empty(result.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity >= Microsoft.CodeAnalysis.DiagnosticSeverity.Warning));
+        Assert.Empty(result.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity >= DiagnosticSeverity.Warning));
         await result.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
@@ -313,8 +312,8 @@ public class ScopeTests
     public async Task Link_Should_RequireFactsForDefaults_When_ArgumentIsOmitted()
     {
         // arrange
-        var test = new CompilationTest(Setup +
-            """
+        var test = new CompilationTest(Setup
+            + """
             [Step] public partial record Optional([Pre<Writable>] int Id = 0)
             {
                 private Result<Unit> Execute() => Ok();
@@ -334,8 +333,8 @@ public class ScopeTests
     public async Task Link_Should_ImportInferredPostconditions_When_CallingAcrossAssemblies()
     {
         // arrange
-        var library = new CompilationTest(Setup +
-            """
+        var library = new CompilationTest(Setup
+            + """
             [Step] public partial record CheckForWrite(Item Item)
             {
                 private IStep<Unit> Execute() => Check(Item);

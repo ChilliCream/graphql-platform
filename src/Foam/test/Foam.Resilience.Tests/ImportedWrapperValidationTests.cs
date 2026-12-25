@@ -118,8 +118,8 @@ public sealed class ImportedWrapperValidationTests
         Assert.Null(Assert.Single(result.UncheckedSteps).Location);
     }
 
-    private static CallNode<PickPrimary, WrapperFixtures.Pick<int>, int> CallPick(SourceLocation? location)
-        => PlanNode.Call<PickPrimary, WrapperFixtures.Pick<int>, int>(
+    private static CallNode<PickPrimary, Pick<int>, int> CallPick(SourceLocation? location)
+        => PlanNode.Call<PickPrimary, Pick<int>, int>(
             static (ref _, _) => new(new PickFine(), new PickFine()),
             static () => WrapperFixtures.Pick<int>.Plan.Root,
             contract: CallContract.Empty,
@@ -146,7 +146,7 @@ public sealed class ImportedWrapperValidationTests
 
     private static void AssertUncheckedPick(PlanValidationResult result)
     {
-        var stepType = typeof(WrapperFixtures.Pick<int>);
+        var stepType = typeof(Pick<int>);
         var site = Assert.Single(result.UncheckedSteps);
         Assert.Equal(stepType, site.StepType);
         Assert.NotNull(site.Location);
@@ -175,7 +175,7 @@ public sealed class ImportedWrapperValidationTests
         // assert
         Assert.StartsWith("[FOAM904]", error.Message, StringComparison.Ordinal);
         Assert.Empty(result.MissingServices);
-        Assert.Equal(typeof(WrapperFixtures.ReorderedPick<int>), Assert.Single(result.UncheckedSteps).StepType);
+        Assert.Equal(typeof(ReorderedPick<int>), Assert.Single(result.UncheckedSteps).StepType);
     }
 
     [Theory]
@@ -228,27 +228,27 @@ public sealed class ImportedWrapperValidationTests
             "guarded" => (
                 UseGuarded.Plan.Validate(provider),
                 TestExecutor.ExecuteAsync(new UseGuarded(), provider, TestContext.Current.CancellationToken),
-                typeof(WrapperFixtures.Guarded)),
+                typeof(Guarded)),
             "tagged" => (
                 UseTagged.Plan.Validate(provider),
                 TestExecutor.ExecuteAsync(new UseTagged(), provider, TestContext.Current.CancellationToken),
-                typeof(WrapperFixtures.Tagged)),
+                typeof(Tagged)),
             "swapped" => (
                 UseSwapped.Plan.Validate(provider),
                 TestExecutor.ExecuteAsync(new UseSwapped(), provider, TestContext.Current.CancellationToken),
-                typeof(WrapperFixtures.Swapped)),
+                typeof(Swapped)),
             "default" => (
                 UseDefaultChild.Plan.Validate(provider),
                 TestExecutor.ExecuteAsync(new UseDefaultChild(), provider, TestContext.Current.CancellationToken),
-                typeof(WrapperFixtures.DefaultChild)),
+                typeof(DefaultChild)),
             "extension" => (
                 UseExtensionFactory.Plan.Validate(provider),
                 TestExecutor.ExecuteAsync(new UseExtensionFactory(), provider, TestContext.Current.CancellationToken),
-                typeof(WrapperFixtures.DefaultChild)),
+                typeof(DefaultChild)),
             "params" => (
                 UseParamsChild.Plan.Validate(provider),
                 TestExecutor.ExecuteAsync(new UseParamsChild(), provider, TestContext.Current.CancellationToken),
-                typeof(WrapperFixtures.ParamsChild)),
+                typeof(ParamsChild)),
             _ => throw new ArgumentOutOfRangeException(nameof(form))
         };
     }
@@ -266,11 +266,11 @@ public sealed class ImportedWrapperValidationTests
     {
         public bool IsService(Type serviceType)
             => registered
-            && (serviceType == typeof(PickService) || serviceType == typeof(WrapperFixtures.WrapperService));
+            && (serviceType == typeof(PickService) || serviceType == typeof(WrapperService));
 
         public object? GetService(Type serviceType)
             => !IsService(serviceType) ? null
-            : serviceType == typeof(PickService) ? new PickService() : new WrapperFixtures.WrapperService();
+            : serviceType == typeof(PickService) ? new PickService() : new WrapperService();
     }
 }
 

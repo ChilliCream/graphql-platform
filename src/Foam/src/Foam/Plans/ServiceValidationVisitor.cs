@@ -8,12 +8,9 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
     private readonly Dictionary<(PlanNode Root, int ChildInput), PlanVisit> _visited = [];
     private UnboundReadsVisitor? _variables;
     private PlanVisit? _current;
-    private readonly HashSet<PlanNode> _reportedMissing = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<PlanNode> _reportedMissing = [with(ReferenceEqualityComparer.Instance)];
     private readonly HashSet<(Type StepType, SourceLocation? Location)> _reportedUnchecked = [];
-    private ImmutableDictionary<ParameterNode, Argument> _arguments = ImmutableDictionary<
-        ParameterNode,
-        Argument
-    >.Empty;
+    private ImmutableDictionary<ParameterNode, Argument> _arguments = [];
     private int _childInput = -1;
     private bool _dispatchesChild;
     private SourceLocation? _callerLocation;
@@ -97,7 +94,7 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
         _childInput = childInput;
         _callerLocation = callerLocation;
         _dispatchesChild = false;
-        _arguments = ImmutableDictionary<ParameterNode, Argument>.Empty;
+        _arguments = [];
         try
         {
             Visit(plan);
@@ -216,13 +213,12 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
         {
             if (node.Location is null && uncoveredDispatch)
             {
-                (_current!.CallerSitedTypes ??= new()).TryAdd(stepType, 0);
+                (_current!.CallerSitedTypes ??= []).TryAdd(stepType, 0);
             }
             ReportUnchecked(stepType, node.Location ?? (uncoveredDispatch ? _callerLocation : null));
         }
 
-        if (contract is not null
-            && !contract.Services.IsDefaultOrEmpty
+        if (contract?.Services.IsDefaultOrEmpty == false
             && _reportedMissing.Add(node))
         {
             CheckServices(stepType, contract.Services, node.Location);

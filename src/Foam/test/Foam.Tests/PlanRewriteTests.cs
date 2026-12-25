@@ -508,7 +508,7 @@ public sealed class PlanRewriteTests
             return PlanNode.CallAsync<TRoot, Replacement<TResult>, TResult>(
                 (ref TRoot root, Scope scope) =>
                 {
-                    var increment = (Increment)(object)node.Create(ref root, scope)!;
+                    var increment = (Increment)(object)node.Create(ref root, scope);
                     return new((TResult)(object)(increment.Value * 2));
                 },
                 node.ParametersRead,

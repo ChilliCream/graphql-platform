@@ -15,7 +15,7 @@ internal sealed class FactoryUsingResolver(
     CancellationToken cancellationToken)
 {
     private EquatableArray<FactoryImportInfo>? _globalImports;
-    private readonly Dictionary<string, INamespaceSymbol?> _sourceNamespaces = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, INamespaceSymbol?> _sourceNamespaces = [with(StringComparer.Ordinal)];
 
     public INamespaceSymbol? FindSourceNamespace(string path)
     {

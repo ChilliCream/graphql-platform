@@ -86,7 +86,7 @@ internal static class PlanStartupProbe
 
     private sealed class NodeCounter : PlanVisitor
     {
-        private readonly HashSet<PlanNode> _seen = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<PlanNode> _seen = [with(ReferenceEqualityComparer.Instance)];
 
         public int Count(PlanNode root)
         {

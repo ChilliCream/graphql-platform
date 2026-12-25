@@ -14,7 +14,7 @@ internal sealed class MochaHandlerFileBuilder(CodeWriter code, MochaHandlerInfo 
     public void Write()
     {
         code.Open(
-            $"public sealed class Handler(global::System.IServiceProvider services) : "
+            "public sealed class Handler(global::System.IServiceProvider services) : "
                 + $"{Mocha}{model.Interface}<{model.Arguments}>");
         WriteExecutor();
         WriteHandleAsync();

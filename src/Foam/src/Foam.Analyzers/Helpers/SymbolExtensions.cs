@@ -9,12 +9,12 @@ namespace Foam.Analyzers.Helpers;
 
 internal static class SymbolExtensions
 {
-    internal static readonly SymbolDisplayFormat TypeFormat =
+    internal static readonly SymbolDisplayFormat s_typeFormat =
         SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
             SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers
                 | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
-    internal static readonly SymbolDisplayFormat RuntimeTypeFormat =
+    internal static readonly SymbolDisplayFormat s_runtimeTypeFormat =
         SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
             SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers
                 | SymbolDisplayMiscellaneousOptions.ExpandValueTuple);
@@ -28,7 +28,7 @@ internal static class SymbolExtensions
             SpecialType.System_String => type.NullableAnnotation == NullableAnnotation.Annotated
                 ? "global::System.String?"
                 : "global::System.String",
-            _ => type.ToDisplayString(TypeFormat)
+            _ => type.ToDisplayString(s_typeFormat)
         };
 
     public static string NamespaceName(this ISymbol symbol)
@@ -45,9 +45,9 @@ internal static class SymbolExtensions
     public static bool IsSystemType(this ITypeSymbol? type, string name, int arity = 0)
         => type
             is INamedTypeSymbol
-            {
-                ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true }
-            } named
+        {
+            ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true }
+        } named
         && named.Name == name
         && named.Arity == arity;
 
@@ -298,11 +298,11 @@ internal static class SymbolExtensions
 
         if (!ContainsDynamic(type))
         {
-            return type.ToDisplayString(RuntimeTypeFormat);
+            return type.ToDisplayString(s_runtimeTypeFormat);
         }
 
         var name = new StringBuilder();
-        foreach (var part in type.ToDisplayParts(RuntimeTypeFormat))
+        foreach (var part in type.ToDisplayParts(s_runtimeTypeFormat))
         {
             name.Append(part.Symbol is IDynamicTypeSymbol ? "global::System.Object" : part.ToString());
         }
@@ -344,7 +344,7 @@ internal static class SymbolExtensions
             }
         }
         return leftNamed.ContainingType is null
-            || HaveSameRuntimeErrorType(leftNamed.ContainingType, rightNamed.ContainingType!);
+            || HaveSameRuntimeErrorType(leftNamed.ContainingType, rightNamed.ContainingType);
     }
 
     public static bool ContainsDynamic(ITypeSymbol type)

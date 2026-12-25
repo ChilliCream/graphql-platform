@@ -99,7 +99,7 @@ public class CleanupFaultPropagationTests
         var plan = PlanNode.Finally(body, cleanup);
 
         // act
-        var error = await Record.ExceptionAsync(async () => { await PlanNode.RunAsync(plan, default(Unit)); });
+        var error = await Record.ExceptionAsync(async () => { await PlanNode.RunAsync(plan, default); });
 
         // assert
         if (bodyFails)

@@ -67,7 +67,7 @@ internal sealed class ForEachSourceBinding(
         {
             if (IsExternalSlot(model, name, expression.Span, cancellationToken) && lookup(name) is { } type)
             {
-                (replacements ??= new()).Add(name, _ => SyntaxFactory.ParseExpression($"(default({type})!)"));
+                (replacements ??= []).Add(name, _ => SyntaxFactory.ParseExpression($"(default({type})!)"));
                 // A tuple element or an anonymous member takes its name from the variable.
                 var use = OperandInspector.ReadUseFlags(name);
                 if ((use & ConditionUseFlags.TupleElement) != 0)

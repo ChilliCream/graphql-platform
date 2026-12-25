@@ -67,7 +67,7 @@ internal static class FlowTypeInspector
         ITypeSymbol? definitionToExpand = null;
         if (references == ReferenceExpansion.Include && type.IsReferenceType)
         {
-            ancestors ??= new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+            ancestors ??= [with(SymbolEqualityComparer.Default)];
             var originalDefinition = type.OriginalDefinition;
             if (ancestors.Add(originalDefinition))
             {

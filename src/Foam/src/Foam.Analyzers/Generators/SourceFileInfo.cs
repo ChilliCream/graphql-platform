@@ -13,7 +13,7 @@ internal sealed record SourceFileInfo(ImmutableArray<string> Aliases, ImmutableA
     {
         if (node.Call?.ExternAlias is { } alias)
         {
-            (aliases ??= new(StringComparer.Ordinal)).Add(CSharpIdentifier.Escape(alias));
+            (aliases ??= [with(StringComparer.Ordinal)]).Add(CSharpIdentifier.Escape(alias));
         }
         foreach (var child in node.FlowChildren)
         {
@@ -31,7 +31,7 @@ internal sealed record SourceFileInfo(ImmutableArray<string> Aliases, ImmutableA
         {
             if (record.Shape.ExternAliases.Count != 0)
             {
-                (aliases ??= new(StringComparer.Ordinal)).UnionWith(record.Shape.ExternAliases);
+                (aliases ??= [with(StringComparer.Ordinal)]).UnionWith(record.Shape.ExternAliases);
             }
             if (record.Plan is { } plan)
             {

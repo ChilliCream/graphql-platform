@@ -102,7 +102,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 if (factory is not null
                     && !SymbolEqualityComparer.Default.Equals(factory, candidate))
                 {
-                    (matches ??= new(SymbolEqualityComparer.Default) { factory }).Add(candidate);
+                    (matches ??= [with(SymbolEqualityComparer.Default), factory]).Add(candidate);
                     continue;
                 }
                 factory = candidate;
@@ -213,7 +213,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 canConstruct = false;
                 continue;
             }
-            if (ReadValueName(value, call) is not { } valueName)
+            if (ReadValueName(value) is not { } valueName)
             {
                 hasUnnameableChild = true;
                 canConstruct = false;
@@ -783,12 +783,12 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         var args = data.ConstructorArguments;
         var full = args.Length == 5;
-        if (ReadValueName(step.TypeArguments[0], site) is not { } valueName
+        if (ReadValueName(step.TypeArguments[0]) is not { } valueName
             || !CanNameTypes(args[0], NameKind.Error)
             || full && (!CanNameTypes(args[1]) || !CanNameTypes(args[2]))
             || !CanNameConditions(attributes)
             || factory.Parameters.Any(parameter =>
-                ReadValueName(parameter.Type, site) is null || !CanNameConditions(parameter.GetAttributes())
+                ReadValueName(parameter.Type) is null || !CanNameConditions(parameter.GetAttributes())
             ))
         {
             hasUnrepresentableTypes = true;
@@ -1011,7 +1011,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         return true;
     }
 
-    private string? ReadValueName(ITypeSymbol type, SyntaxNode? site)
+    private string? ReadValueName(ITypeSymbol type)
     {
         return CanNameType(type) ? GeneratedTypeNames.For(compilation).Format(type) : null;
     }

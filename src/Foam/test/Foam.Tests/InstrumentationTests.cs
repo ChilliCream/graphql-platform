@@ -355,9 +355,9 @@ internal sealed partial record TracedPair(Task<int> First, Task<int> Second)
 {
     private IStep<int> Execute()
         => from first in TracedWait(First)
-        from second in TracedWait(Second)
-        from sum in TracedSum(first, second)
-        select sum;
+           from second in TracedWait(Second)
+           from sum in TracedSum(first, second)
+           select sum;
 }
 
 [Step]

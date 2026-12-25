@@ -1,5 +1,3 @@
-using CookieCrumble;
-
 namespace Foam.Analyzers.Tests;
 
 public class ValueTests

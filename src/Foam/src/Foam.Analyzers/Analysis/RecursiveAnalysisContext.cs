@@ -26,7 +26,7 @@ internal sealed class RecursiveAnalysisContext(
             return null;
         }
 
-        var cache = _successOnlyErrors ??= new();
+        var cache = _successOnlyErrors ??= [];
         if (cache.TryGetValue(wrapper.Identity, out var errors))
         {
             return errors;
@@ -53,7 +53,7 @@ internal sealed class RecursiveAnalysisContext(
                     items: linked.BindForEachItems(compilation, cancellationToken));
                 var split = analysis.AnalyzeWrapperErrors();
                 var full = completed[step].Errors;
-                if (split is not null && split.IsSubsetOf(full))
+                if (split?.IsSubsetOf(full) == true)
                 {
                     cache[step] = new HashSet<string>(
                         full.Where(error => !split.Contains(error)),

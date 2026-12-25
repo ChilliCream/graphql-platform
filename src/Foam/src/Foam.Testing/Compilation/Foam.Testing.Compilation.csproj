@@ -9,7 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="../../Foam/Foam.csproj" />
     <ProjectReference Include="../../Foam.Analyzers/Foam.Analyzers.csproj" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" />
     <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
   <!-- Load the compiler in the test process, not as another MSBuild analyzer. -->

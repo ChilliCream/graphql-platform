@@ -5,17 +5,15 @@
     <OutputType Condition="'$(IsTestProject)' == 'true'">Exe</OutputType>
   </PropertyGroup>
   <ItemGroup Condition="'$(IsTestProject)' == 'true'">
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
-    <PackageReference Include="xunit.v3" />
-    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
     <Using Include="Xunit" />
     <Compile Include="$(MSBuildThisFileDirectory)GeneratedPlanCensusTests.cs" Link="GeneratedPlanCensusTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TestExecutor.cs" Link="TestExecutor.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'Foam.Tests'">
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Foam/Foam.csproj" />

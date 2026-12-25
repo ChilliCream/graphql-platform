@@ -5,7 +5,7 @@ namespace Foam.Testing;
 internal sealed class PlanTextVisitor : PlanVisitor
 {
     private readonly StringBuilder _text = new();
-    private readonly HashSet<PlanNode> _active = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<PlanNode> _active = [with(ReferenceEqualityComparer.Instance)];
     private int _depth;
 
     internal string ToText(PlanNode root)

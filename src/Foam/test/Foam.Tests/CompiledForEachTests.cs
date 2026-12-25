@@ -205,26 +205,29 @@ public sealed class CompiledForEachTests
             using var run = new LoopRun(action, item, error, exception);
             var context = StepRuntime.Default.CreateContext(cancellationToken: run.Token);
             Result<Unit> result = default;
-            var thrown = await Record.ExceptionAsync(async () => { if (async)
+            var thrown = await Record.ExceptionAsync(async () =>
             {
-                var plan = CollectAsyncRunUnit.Plan;
-                Assert.True(plan.Root.HasCompiledMethod);
-                var step = new CollectAsyncRunUnit(run.Items(), run);
-                var pending = walk
-                    ? context.Runtime.RunAsync(plan.WithoutCompiledMethods(), step, context)
-                    : step.RunAsync(context);
-                result = await pending;
-            }
-            else
-            {
-                var plan = CollectSyncRunUnit.Plan;
-                Assert.True(plan.Root.HasCompiledMethod);
-                var step = new CollectSyncRunUnit(run.Items(), run);
-                result = await (
-                    walk
+                if (async)
+                {
+                    var plan = CollectAsyncRunUnit.Plan;
+                    Assert.True(plan.Root.HasCompiledMethod);
+                    var step = new CollectAsyncRunUnit(run.Items(), run);
+                    var pending = walk
                         ? context.Runtime.RunAsync(plan.WithoutCompiledMethods(), step, context)
-                        : step.RunAsync(context));
-            } });
+                        : step.RunAsync(context);
+                    result = await pending;
+                }
+                else
+                {
+                    var plan = CollectSyncRunUnit.Plan;
+                    Assert.True(plan.Root.HasCompiledMethod);
+                    var step = new CollectSyncRunUnit(run.Items(), run);
+                    result = await (
+                        walk
+                            ? context.Runtime.RunAsync(plan.WithoutCompiledMethods(), step, context)
+                            : step.RunAsync(context));
+                }
+            });
 
             if (action == "cancel" && item < 3)
             {
@@ -271,32 +274,35 @@ public sealed class CompiledForEachTests
     {
         var context = StepRuntime.Default.CreateContext(cancellationToken: run.Token);
         Result<ImmutableArray<int>> result = default;
-        var exception = await Record.ExceptionAsync(async () => { if (async)
+        var exception = await Record.ExceptionAsync(async () =>
         {
-            var step = new CollectAsyncRun(run.Items(), run);
-            var pending = walk
-                ? context.Runtime.RunAsync(CollectAsyncRun.Plan.WithoutCompiledMethods(), step, context)
-                : step.RunAsync(context);
-            var execution = pending.AsTask();
-            await Task.WhenAny(execution, run.StartedAsync.Task).WaitAsync(TestContext.Current.CancellationToken);
-            try
+            if (async)
             {
-                Assert.False(execution.IsCompleted);
+                var step = new CollectAsyncRun(run.Items(), run);
+                var pending = walk
+                    ? context.Runtime.RunAsync(CollectAsyncRun.Plan.WithoutCompiledMethods(), step, context)
+                    : step.RunAsync(context);
+                var execution = pending.AsTask();
+                await Task.WhenAny(execution, run.StartedAsync.Task).WaitAsync(TestContext.Current.CancellationToken);
+                try
+                {
+                    Assert.False(execution.IsCompleted);
+                }
+                finally
+                {
+                    run.Resume.SetResult();
+                }
+                result = await execution;
             }
-            finally
+            else
             {
-                run.Resume.SetResult();
+                var step = new CollectSyncRun(run.Items(), run);
+                result = await (
+                    walk
+                        ? context.Runtime.RunAsync(CollectSyncRun.Plan.WithoutCompiledMethods(), step, context)
+                        : step.RunAsync(context));
             }
-            result = await execution;
-        }
-        else
-        {
-            var step = new CollectSyncRun(run.Items(), run);
-            result = await (
-                walk
-                    ? context.Runtime.RunAsync(CollectSyncRun.Plan.WithoutCompiledMethods(), step, context)
-                    : step.RunAsync(context));
-        } });
+        });
         Assert.True(async ? CollectAsyncRun.Plan.Root.HasCompiledMethod : CollectSyncRun.Plan.Root.HasCompiledMethod);
         if (exception is not null)
         {
@@ -369,8 +375,8 @@ public readonly partial record struct CollectQuery
 {
     private IStep<ImmutableArray<int>> Execute()
         => from order in Steps.ReadLoopOrder()
-        from results in ForEach(order.Lines, line => Steps.DoubleItem(line))
-        select results;
+           from results in ForEach(order.Lines, line => Steps.DoubleItem(line))
+           select results;
 }
 
 [Step]

@@ -22,7 +22,7 @@ internal partial class ComputedPlanTypes(
     private Dictionary<string, List<ProjectionNames.Declaration>>? _declaredNames;
 
     // The types of the pattern variables and resources, by declaration. Their copies receive them as slots.
-    private readonly Dictionary<int, string> _variableTypes = new();
+    private readonly Dictionary<int, string> _variableTypes = [];
     private List<ComputedPlanTypeInfo>? _types;
     private (TextSpan Span, string Name)? _copiedWrite;
 
@@ -38,7 +38,7 @@ internal partial class ComputedPlanTypes(
         {
             if (type is not null)
             {
-                (LinkedInputs ??= new())[identifier.SpanStart] = type;
+                (LinkedInputs ??= [])[identifier.SpanStart] = type;
             }
         }
     }
@@ -146,7 +146,6 @@ internal partial class ComputedPlanTypes(
                     inner,
                     needsType,
                     projection.ValueType,
-                    recoverySource: recoverySource,
                     writeScope: innerWrites),
                 IsCorrected(node));
         }
@@ -238,7 +237,7 @@ internal partial class ComputedPlanTypes(
         if (_types?.Find(type => type.Address == sourceNode.Address).Rejection is { } rejection)
         {
             // A rejected source cannot reach the recovery callback.
-            _types!.Add(new(node.Address, null, rejection));
+            _types.Add(new(node.Address, null, rejection));
             return default;
         }
         var handlerWrites = BindSlot(writeScope ?? scope, node, "global::Foam.Failure");
@@ -982,9 +981,9 @@ internal partial class ComputedPlanTypes(
         if (node.Site is { } querySite
             && FindSite(querySite)
                 is QueryExpressionSyntax
-                {
-                    Body: { Continuation: null, SelectOrGroup: SelectClauseSyntax select } body
-                })
+            {
+                Body: { Continuation: null, SelectOrGroup: SelectClauseSyntax select } body
+            })
         {
             // Lowering folds a final let/select pair into one projection.
             var projection =
@@ -1017,7 +1016,6 @@ internal partial class ComputedPlanTypes(
         bool needsType = true,
         string? projectionType = null,
         bool preserveNullability = true,
-        bool recoverySource = false,
         IReadOnlyList<Slot>? writeScope = null)
     {
         var known = node.ValueType ?? projectionType;
@@ -1029,8 +1027,7 @@ internal partial class ComputedPlanTypes(
         // A direct read of an unannotated slot needs neither a projection check
         // nor a conversion at the query boundary.
         if (!preserveNullability
-            && known is not null
-            && !known.EndsWith("?", StringComparison.Ordinal)
+            && known?.EndsWith("?", StringComparison.Ordinal) == false
             && expression is ExpressionSyntax valueRead
             && SymbolExtensions.Unwrap(valueRead) is IdentifierNameSyntax read
             && FindVariableType(read, scope) == known)

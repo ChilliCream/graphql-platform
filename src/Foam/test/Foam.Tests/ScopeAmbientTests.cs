@@ -193,7 +193,7 @@ public sealed class ScopeAmbientTests
         => compiled ? plan : plan.RewriteWithoutCompiledMethods();
 
     private static void AssertFrame(Exception fault, string method, int line, [CallerFilePath] string path = "")
-        => Assert.Matches($@"{method}[^\r\n]* in {Regex.Escape(path)}:line {line}\b", fault.StackTrace!);
+        => Assert.Matches($@"{method}[^\r\n]* in {Regex.Escape(path)}:line {line}\b", fault.StackTrace);
 }
 
 internal sealed record Declined;

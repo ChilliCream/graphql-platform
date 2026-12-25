@@ -13,7 +13,7 @@ public static partial class Flow
     /// <summary>
     /// Completes a check or an action.
     /// </summary>
-    public static Result<Unit> Ok() => new(default(Unit));
+    public static Result<Unit> Ok() => new(default);
 
     /// <summary>
     /// Declares a failure. OrElse and MapError receive the error and match it like a C# switch.

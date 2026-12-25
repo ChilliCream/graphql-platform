@@ -1,12 +1,9 @@
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Loader;
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Tests;
 

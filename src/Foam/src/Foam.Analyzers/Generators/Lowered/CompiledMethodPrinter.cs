@@ -19,8 +19,8 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
     private readonly ISet<string> _helperNames;
     private readonly UniqueNames _names;
     private readonly ImmutableArray<Statement>.Builder _statements = ImmutableArray.CreateBuilder<Statement>();
-    private readonly Dictionary<string, string> _bindings = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _readValues = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _bindings = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _readValues = [with(StringComparer.Ordinal)];
 
     // The admission of the node that is being visited and the name the author gave its value. A visit reads them
     // before it visits another node.
@@ -28,6 +28,9 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
     private string? _name;
     private bool _admitted;
 
+    /// <summary>
+    /// Creates the printer of one composition.
+    /// </summary>
     /// <param name="owner">The composition, as its own members name it.</param>
     /// <param name="path">The authored file.</param>
     /// <param name="helperNames">The generated members, which the locals must not hide.</param>

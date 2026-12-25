@@ -45,7 +45,8 @@ internal sealed record PlanNodeSourceInfo(
         string Name,
         int Declaration,
         bool IsRequired,
-        bool NamesType)> References { get; init; }
+        bool NamesType)> References
+    { get; init; }
 
     public int Line => Position.Line;
 

@@ -16,6 +16,6 @@
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
     <PackageReference Include="BenchmarkDotNet" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" />
   </ItemGroup>
 </Project>

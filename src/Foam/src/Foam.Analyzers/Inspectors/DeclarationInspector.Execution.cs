@@ -2,7 +2,6 @@ using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Inspectors;

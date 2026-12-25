@@ -239,7 +239,7 @@ public class UsingTests
         var plan = PlanNode.Using(acquire, PlanNode.Lambda(resource, body), PlanNode.Lambda(resource, release));
 
         // act
-        var error = await Record.ExceptionAsync(async () => { await PlanNode.RunAsync(plan, default(Unit)); });
+        var error = await Record.ExceptionAsync(async () => { await PlanNode.RunAsync(plan, default); });
 
         // assert
         if (bodyFails)

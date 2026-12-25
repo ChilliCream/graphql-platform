@@ -476,8 +476,8 @@ public readonly partial record struct TripleQueryLines
 {
     private IStep<ImmutableArray<int>> Execute()
         => from order in ReadTripledOrder()
-        from results in ParallelForEach(order.Lines, line => TripleLine(line + order.Offset), order.Width)
-        select results;
+           from results in ParallelForEach(order.Lines, line => TripleLine(line + order.Offset), order.Width)
+           select results;
 }
 
 [Step]

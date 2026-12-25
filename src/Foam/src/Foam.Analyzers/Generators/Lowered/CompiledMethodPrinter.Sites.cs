@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Globalization;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
-using static Foam.Analyzers.Generators.PlanLowering;
 
 namespace Foam.Analyzers.Generators;
 

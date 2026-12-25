@@ -118,7 +118,7 @@ public sealed class PlanBuilderTests
         .Where(static type => type.IsSubclassOf(typeof(PlanOperationInfo)) && !type.IsAbstract)
         .ToArray();
 
-    public static TheoryData<string> Records() => new(s_records.Select(static record => record.Name));
+    public static TheoryData<string> Records() => [with(s_records.Select(static record => record.Name))];
 
     [Theory]
     [MemberData(nameof(Records))]

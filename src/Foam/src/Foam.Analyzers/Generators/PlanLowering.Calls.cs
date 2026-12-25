@@ -221,10 +221,11 @@ internal sealed partial class PlanLowering
                     for (var child = node.FlowChildren[0]; ; child = child.FlowChildren[0])
                     {
                         if (child.CallTarget
-                                is {
-                                    Rejection: "verified factory type arguments"
+                                is
+                            {
+                                Rejection: "verified factory type arguments"
                                         or "unverified imported wrapper construction"
-                                } inner
+                            } inner
                             && ExpressionSpan(child) is { } innerSite)
                         {
                             binding = inner;
@@ -241,7 +242,7 @@ internal sealed partial class PlanLowering
                     );
                     _rejection ??= capture.UnwritableSpan is { } span
                         ? RejectCapture(capture, span)
-                        : new(binding.Rejection!, ReadLocation(site))
+                        : new(binding.Rejection, ReadLocation(site))
                         {
                             Detail = binding.RejectedType ?? binding.TypeArgumentsExample
                         };

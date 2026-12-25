@@ -18,21 +18,17 @@ internal sealed class StepContractIndex
 
     public StepContractIndex(
         EquatableArray<StepContract> contracts,
-        EquatableArray<string> factoryNamespaces,
         CancellationToken cancellationToken)
     {
         _contracts = contracts;
         if (contracts.Count > 4)
         {
-            _index = new(contracts.Count);
+            _index = [with(contracts.Count)];
         }
         foreach (var contract in contracts)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (_index is not null)
-            {
-                _index[contract.Identity] = contract;
-            }
+            _index?[contract.Identity] = contract;
             _hasGenericSteps |= contract.Arity != 0;
         }
     }
@@ -216,7 +212,7 @@ internal sealed class StepContractIndex
             return diagnostic;
         }
         // A wrapper that calls the reported step would call itself if the step used it.
-        HashSet<StepIdentityInfo> recursive = repair is ContractRepair.Scope { Caller: var caller }
+        var recursive = repair is ContractRepair.Scope { Caller: var caller }
             ? callers.Find(caller, cancellationToken)
             : [];
         var contracts = new Dictionary<StepIdentityInfo, StepContract>();

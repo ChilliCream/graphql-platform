@@ -733,7 +733,7 @@ public sealed class StepHandlerTests
     // The source text at a location, up to the end of the call.
     private static string ReadCall(SourceLocation? location, [CallerFilePath] string path = "")
     {
-        var (line, column) = (Assert.NotNull(location).Line, location!.Value.Column);
+        var (line, column) = (Assert.NotNull(location).Line, location.Value.Column);
         var text = File.ReadLines(path).ElementAt(line - 1)[(column - 1)..];
         return text[..(text.IndexOf(')', StringComparison.Ordinal) + 1)];
     }
@@ -855,9 +855,9 @@ internal sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
         => from project in GetProjectById(Id)
-        where CanWrite(project)
-        from renamed in Rename(project, Name)
-        select renamed;
+           where CanWrite(project)
+           from renamed in Rename(project, Name)
+           select renamed;
 }
 
 [Step]
@@ -865,8 +865,8 @@ internal sealed partial record ReadTwoProjects(int First, int Second)
 {
     private IStep<string> Execute()
         => from first in GetProjectById(First)
-        from second in GetProjectById(Second)
-        select $"{first.Name} {second.Name}";
+           from second in GetProjectById(Second)
+           select $"{first.Name} {second.Name}";
 }
 
 [Step]
@@ -954,9 +954,9 @@ internal sealed partial record WriteWaitRead(List<string> Seen, Task Release)
 {
     private IStep<Unit> Execute()
         => from _ in WriteAmbient(2)
-        from __ in Wait(Release)
-        from read in ReadAmbient(Seen)
-        select read;
+           from __ in Wait(Release)
+           from read in ReadAmbient(Seen)
+           select read;
 }
 
 [Step]
@@ -1002,8 +1002,8 @@ internal sealed partial record CallsTwoByHand
 {
     private IStep<int> Execute()
         => from value in new WrittenByHand(1)
-        from next in new WrittenByHand(value)
-        select next;
+           from next in new WrittenByHand(value)
+           select next;
 }
 
 // Runs a composition through its own entry and not through the runtime.

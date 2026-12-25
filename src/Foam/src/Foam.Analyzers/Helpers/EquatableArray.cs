@@ -50,7 +50,7 @@ internal readonly struct EquatableArray<TElement> : IReadOnlyList<TElement>, IEq
         return hash;
     }
 
-    private ImmutableArray<TElement> Items => _items.IsDefault ? ImmutableArray<TElement>.Empty : _items;
+    private ImmutableArray<TElement> Items => _items.IsDefault ? [] : _items;
 
     public ImmutableArray<TElement>.Enumerator GetEnumerator() => Items.GetEnumerator();
 

@@ -31,7 +31,7 @@ internal sealed partial class StepDependencyGraph
         }
         var plan = BoundPlan.Bind(
             owner,
-            new StepContractIndex(contracts, factoryNamespaces, cancellationToken),
+            new StepContractIndex(contracts, cancellationToken),
             cancellationToken);
         Volatile.Write(ref entry.Binding, new(plan, contracts, factoryNamespaces));
         return plan;

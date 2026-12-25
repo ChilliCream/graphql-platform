@@ -70,7 +70,7 @@ if (computed)
 GeneratorDriver CreateDriver() => CompilerWorkload.CreateDriver(baseline ? new DiscoveryBaseline() : null, track);
 var driver = CreateDriver();
 Dictionary<string, SourceText>? previous = null;
-HashSet<object> previousBindings = new(ReferenceEqualityComparer.Instance);
+HashSet<object> previousBindings = [with(ReferenceEqualityComparer.Instance)];
 IReadOnlySet<string> noChanges = new HashSet<string>(StringComparer.Ordinal);
 Console.WriteLine($"{count:N0} records, {compilation.SyntaxTrees.Length} input files, .NET {Environment.Version}, {Environment.ProcessorCount} CPUs");
 var output = Run("Cold", null);

@@ -1,5 +1,4 @@
 using Foam.Resilience;
-using Foam.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using static Foam.Flow;
 
@@ -84,7 +83,9 @@ public sealed class GeneratedRecursionTests
         var plan = Dive.Plan;
         Assert.True(plan.Root.HasCompiledMethod);
         var completion = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() => { try
+        var thread = new Thread(() =>
+        {
+            try
             {
                 StepRuntime.Default.ExecuteAsync(plan, new Dive(false), default).AsTask().GetAwaiter().GetResult();
                 completion.SetResult(null);
@@ -92,7 +93,9 @@ public sealed class GeneratedRecursionTests
             catch (Exception error)
             {
                 completion.SetResult(error);
-            } }, 512 * 1024) { IsBackground = true };
+            }
+        }, 512 * 1024)
+        { IsBackground = true };
 
         // act
         thread.Start();

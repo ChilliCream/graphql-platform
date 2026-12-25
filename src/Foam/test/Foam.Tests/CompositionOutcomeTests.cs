@@ -1,6 +1,5 @@
 using Foam.Tests.ExecutionParity;
 using Foam.Tests.Projects;
-using static Foam.Flow;
 
 namespace Foam.Tests;
 
@@ -26,7 +25,6 @@ public class CompositionOutcomeTests
         // assert
         Assert.Equal((true, 999, 0), (run.Result.IsOk, run.Result.Value, run.CallerAmbient));
         Assert.Equal(["seed(4):0", "set(4):7", "read(4):999"], run.Events);
-
     }
 
     [Theory]
@@ -87,7 +85,6 @@ public class CompositionOutcomeTests
         Assert.Equal(typeof(ParityMissing), run.Result.Error.Type);
         Assert.Same(probe.Missing, run.Result.Error.Value);
         Assert.Equal(["build read(4):0", "read(4):0", "build check(4):0", "check(4):0"], run.Events);
-
     }
 
     [Theory]
@@ -108,7 +105,6 @@ public class CompositionOutcomeTests
         Assert.Same(probe.Fault, run.Exception);
         Assert.Equal("Read failed.", run.Exception!.Message);
         Assert.Equal(["build read(4):0", "read(4):0"], run.Events);
-
     }
 
     [Theory]
@@ -131,7 +127,6 @@ public class CompositionOutcomeTests
         Assert.Equal((false, typeof(Conflict), new Conflict()),
             (run.Result.IsOk, run.Result.Error.Type, run.Result.Error.Value));
         Assert.Equal(["lookup", "check", "rename", "save"], run.Calls);
-
     }
 
     [Theory]
@@ -153,7 +148,6 @@ public class CompositionOutcomeTests
         Assert.Equal((typeof(InvalidOperationException), "Rename failed."),
             (run.Exception?.GetType(), run.Exception?.Message));
         Assert.Equal(["lookup", "check", "rename"], run.Calls);
-
     }
 
     [Theory]
@@ -176,7 +170,6 @@ public class CompositionOutcomeTests
         Assert.Equal((run.RequestToken, "Read canceled."), (canceled.CancellationToken, canceled.Message));
         Assert.Same(run.ReadCancellation, canceled);
         Assert.Equal(["build read(4):0", "read(4):0"], run.Events);
-
     }
 
     [Theory]
@@ -195,7 +188,6 @@ public class CompositionOutcomeTests
         var canceled = Assert.IsType<OperationCanceledException>(run.Exception, exactMatch: false);
         Assert.Equal(run.RequestToken, canceled.CancellationToken);
         Assert.Equal(["build read(4):0", "read(4):0"], run.Events);
-
     }
 
     [Theory]
@@ -223,7 +215,6 @@ public class CompositionOutcomeTests
             Assert.Same(probe.Missing, run.RecoveryInput);
             Assert.Equal(["build primary(4):0", "lookup(4):0", "build recovery(4):0", "recover(4):0"], run.Events);
         }
-
     }
 
     [Theory]
@@ -245,7 +236,6 @@ public class CompositionOutcomeTests
         Assert.Same(rejectRecovery ? probe.Denied : null, run.Result.IsOk ? run.Result.Value : run.Result.Error.Value);
         Assert.Same(probe.Missing, run.RecoveryInput);
         Assert.Equal(["build primary(4):0", "lookup(4):0", "build recovery(4):0", "recover(4):0"], run.Events);
-
     }
 
     [Theory]
@@ -267,7 +257,6 @@ public class CompositionOutcomeTests
         Assert.Equal(!isMissing, run.Result.IsOk);
         Assert.Same(expected, run.Result.IsOk ? run.Result.Value : run.Result.Error.Value);
         Assert.Equal(expectedEvents.Split(','), run.Events);
-
     }
 
     [Fact]
@@ -284,7 +273,6 @@ public class CompositionOutcomeTests
         Assert.Same(probe.ConstructionFault, run.Exception);
         Assert.Equal("Secondary construction failed.", run.Exception!.Message);
         Assert.Equal(["build primary(4):0", "build secondary(7):0"], run.Events);
-
     }
 
     [Fact]
@@ -304,7 +292,6 @@ public class CompositionOutcomeTests
         Assert.Empty(previewEvents);
         Assert.Same(probe.Value, run.Result.Value);
         Assert.Equal(["build primary(4):0", "lookup(4):0"], run.Events);
-
     }
 
     private static IStep<ParityValue> CreatePlan(string style, ParityProbe probe) => style switch

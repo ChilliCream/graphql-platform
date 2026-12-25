@@ -1,4 +1,3 @@
-using CookieCrumble;
 using Foam.Analyzers.Filters;
 using Microsoft.CodeAnalysis;
 using static Microsoft.CodeAnalysis.IncrementalStepRunReason;

@@ -119,15 +119,15 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
                     if (expression is PostfixUnaryExpressionSyntax suppression
                         && suppression.Parent
                             is LambdaExpressionSyntax
+                        {
+                            Parent: ArgumentSyntax
                             {
-                                Parent: ArgumentSyntax
+                                Parent.Parent: InvocationExpressionSyntax
                                 {
-                                    Parent.Parent: InvocationExpressionSyntax
-                                    {
-                                        Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Do" }
-                                    }
+                                    Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Do" }
                                 }
                             }
+                        }
                         && SymbolExtensions.Unwrap(suppression.Operand) is InvocationExpressionSyntax invocation
                         && SymbolExtensions.HasOpenType(step.TypeArguments[0])
                         && !PlanNodeSemanticInspector.CanNameHere(Model, step.TypeArguments[0], expression.SpanStart))
@@ -370,7 +370,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
             Name: hasSelectorBinding ? _values.FindReference(match.GoverningExpression) : null,
             Binding: hasSelectorBinding ? selector.Name : null,
             Projection: hasSelectorBinding
-                ? _values.Read(match.GoverningExpression, mode: ValueExpressionInspector.TypeRead.InferBinding)
+                ? _values.Read(match.GoverningExpression, mode: TypeRead.InferBinding)
                 : null)
         {
             FailureBinding = failure,
@@ -580,7 +580,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
             _values.Read(
                 expression,
                 target,
-                kind == Ok ? ValueExpressionInspector.TypeRead.OpenShape : ValueExpressionInspector.TypeRead.Default));
+                kind == Ok ? TypeRead.OpenShape : TypeRead.Default));
 
     private PlanOperationInfo ReadLet(LetClauseSyntax let)
     {
@@ -590,7 +590,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
             At(let),
             _values.FindReference(let.Expression),
             binding,
-            _values.Read(let.Expression, mode: ValueExpressionInspector.TypeRead.InferBinding))
+            _values.Read(let.Expression, mode: TypeRead.InferBinding))
         {
             ValueOperand = OperandInspector.ReadProjection(let.Expression, _methodStart),
             Syntax = new()
@@ -899,7 +899,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
     }
 
     private PlanOperationInfo ReadContinuation(
-        Models.PlanOperationKind kind,
+        PlanOperationKind kind,
         LocationInfo site,
         MemberAccessExpressionSyntax member,
         ExpressionSyntax right)
@@ -1085,7 +1085,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
                     arg.NameColon?.Name.Identifier.ValueText,
                     variable,
                     possiblePlan,
-                    Value: _values.Read(arg.Expression, mode: ValueExpressionInspector.TypeRead.OmitType))
+                    Value: _values.Read(arg.Expression, mode: TypeRead.OmitType))
                 {
                     Source = FoamMessage.SingleLine(arg.Expression.ToString()),
                     Operand = operands.Arguments[i]
@@ -1112,8 +1112,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
                 ? ReadConstructedFactoryTypes(factoryCall, factory, factoryName, arity) : default;
         var method = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
         var isStepHelper =
-            method is not null
-            && !method.HasAttribute(Symbols.StepFactoryAttribute)
+            method?.HasAttribute(Symbols.StepFactoryAttribute) == false
             && (
                 method.ReturnType.IsDefinition(Symbols.Step)
                 || method.ReturnType.AllInterfaces.Any(item => item.IsDefinition(Symbols.Step)));
@@ -1573,9 +1572,9 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
     private static bool HasSuppressedSelect(ExpressionSyntax expression)
         => expression
             is QueryExpressionSyntax
-            {
-                Body.SelectOrGroup: SelectClauseSyntax { Expression: PostfixUnaryExpressionSyntax selected }
-            }
+        {
+            Body.SelectOrGroup: SelectClauseSyntax { Expression: PostfixUnaryExpressionSyntax selected }
+        }
         && selected.IsKind(SyntaxKind.SuppressNullableWarningExpression);
 
     private static PlanSyntaxInfo ResourceSyntax(PlanForm form) => new() { Form = form };

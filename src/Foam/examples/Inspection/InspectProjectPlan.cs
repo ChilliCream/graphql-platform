@@ -17,7 +17,7 @@ internal static class InspectProjectPlan
                 return 0;
             case []:
             case ["check"]:
-                var registrations = new Dictionary<Type, Func<object>>()
+                var registrations = new Dictionary<Type, Func<object>>
                 {
                     [typeof(ProjectStore)] = static () => new ProjectStore()
                 };

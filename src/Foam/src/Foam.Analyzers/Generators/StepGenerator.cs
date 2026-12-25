@@ -49,7 +49,6 @@ internal static class StepGenerator
                 static (contracts, token) =>
                     new StepContractIndex(
                         new(contracts.Left.Left.AddRange(contracts.Left.Right).AddRange(contracts.Right)),
-                        default,
                         token));
 
         var linker = new StepDependencyGraph();
@@ -86,7 +85,7 @@ internal static class StepGenerator
             .Select(
                 static (result, _) =>
                     new EquatableArray<StepContract>(result.Select(static item => item.Output.Contract)))
-            .Select(static (contracts, token) => new StepContractIndex(contracts, default, token));
+            .Select(static (contracts, token) => new StepContractIndex(contracts, token));
 
         var effectiveIndex = index.Combine(linkedContracts).WithTrackingName("Foam.Index");
         var roots = partition
@@ -114,7 +113,6 @@ internal static class StepGenerator
                 static (input, token) =>
                     new StepContractIndex(
                         new(input.Left.AddRange(input.Right.Left).AddRange(input.Right.Right)),
-                        default,
                         token));
         var declarations = steps
             .Select(static (item, _) => item.Contract)
@@ -162,7 +160,7 @@ internal static class StepGenerator
     private static BoundPlan Bind(RootCandidate item, CancellationToken cancellationToken)
         => BoundPlan.Bind(
             item.Owner,
-            new StepContractIndex(item.Contracts, item.Namespaces, cancellationToken),
+            new StepContractIndex(item.Contracts, cancellationToken),
             cancellationToken,
             item.PendingLoop);
 

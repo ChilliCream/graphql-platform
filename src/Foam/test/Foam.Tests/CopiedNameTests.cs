@@ -264,7 +264,7 @@ public sealed partial record CopiedNameForCondition(string Text)
                     {
                         int Read()
                         {
-                            for (var length = value.Length; int.TryParse("1", out var value) && zero == 0; )
+                            for (var length = value.Length; int.TryParse("1", out var value) && zero == 0;)
                             {
                                 return length;
                             }
@@ -317,8 +317,10 @@ public sealed partial record CopiedNameEmbedded(string Text)
                 {
                     int Read()
                     {
-                        if (zero != 0) { }
-                        else if (int.TryParse("1", out var value)) { }
+                        if (zero != 0)
+                        { }
+                        else if (int.TryParse("1", out var value))
+                        { }
                         return value.Length;
                     }
 
@@ -643,7 +645,7 @@ public sealed partial record CopiedNameLabel(string Text)
                 .Map(zero =>
                 {
                     goto Done;
-                    Done:
+Done:
                     return Value.Length + zero;
                 })
             : Ok(-1);

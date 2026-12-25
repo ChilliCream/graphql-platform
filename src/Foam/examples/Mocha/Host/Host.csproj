@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Features/Features.csproj" />
-    <PackageReference Include="Mocha.Analyzers" PrivateAssets="all" />
+    <ProjectReference Include="../../../../Mocha/src/Mocha.Analyzers/Mocha.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

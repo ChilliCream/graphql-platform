@@ -201,7 +201,7 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             if (identity == IdentityKind.Exact
                 && ReadInterfaceDefinition(@interface) is { } definition)
             {
-                (interfaceDefinitions ??= new(StringComparer.Ordinal)).Add(definition);
+                (interfaceDefinitions ??= [with(StringComparer.Ordinal)]).Add(definition);
             }
         }
         return new(

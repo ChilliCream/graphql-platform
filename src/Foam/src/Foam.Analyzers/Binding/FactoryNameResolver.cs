@@ -101,10 +101,10 @@ internal sealed class FactoryNameResolver(
         }
         return target
             is MemberAccessExpressionSyntax
-            {
-                Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Steps" }
+        {
+            Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Steps" }
                     or AliasQualifiedNameSyntax { Name.Identifier.ValueText: "Steps" }
-            };
+        };
     }
 
     /// <summary>

@@ -171,7 +171,8 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
         if (!diagnostic.Properties.TryGetValue("foam.fix", out var code)
             || string.IsNullOrWhiteSpace(code)
             || SyntaxFactory.ParseCompilationUnit(code!)
-                is not {
+                is not
+                {
                     ContainsDiagnostics: false,
                     ContainsDirectives: false,
                     Members.Count: 0,

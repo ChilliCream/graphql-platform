@@ -29,7 +29,7 @@ internal sealed partial class PlanLowering(
 
     private readonly SourceText _text = SourceText.From(source.Method);
     private readonly UniqueNames _names = new(new HashSet<string>(source.MemberNames, StringComparer.Ordinal));
-    private readonly HashSet<string> _variableNames = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _variableNames = [with(StringComparer.Ordinal)];
     private readonly List<string> _variables = [];
     private readonly List<PlanHelperInfo> _helpers = [];
     private int _sourceUnionCount;
@@ -412,7 +412,7 @@ internal sealed partial class PlanLowering(
         var span = _text.Lines.GetLinePositionSpan(operand.Span);
         var declaration = $"private {name.Type} {helper}({parameters})";
         var directive = DirectiveSpan(span, inclusiveEnd: true);
-        var body = $"{affixes.Prefix}{_text.ToString(operand.Span)}{affixes.Suffix}";
+        var body = affixes.Prefix + _text.ToString(operand.Span) + affixes.Suffix;
         var nullFacts = NullFacts(operand, reads);
         _helpers.Add(
             (operand.Flags & OperandFlags.Block) != 0

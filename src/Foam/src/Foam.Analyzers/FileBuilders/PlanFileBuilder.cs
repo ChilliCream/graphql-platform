@@ -1,9 +1,6 @@
 using System.Globalization;
 using Foam.Analyzers.Generators;
-using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Inspectors;
-using Foam.Analyzers.Models;
-using Microsoft.CodeAnalysis.CSharp;
 
 namespace Foam.Analyzers.FileBuilders;
 

@@ -20,7 +20,7 @@ public sealed class PlainLeafExecutionTests
         // assert
         Assert.True(suspended);
         Assert.True(result.IsOk);
-        Assert.Equal(default(Unit), result.Value);
+        Assert.Equal(default, result.Value);
     }
 
     [Fact]

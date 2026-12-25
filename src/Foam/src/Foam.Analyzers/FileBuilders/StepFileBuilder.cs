@@ -1,5 +1,4 @@
 using Foam.Analyzers.Generators;
-using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.FileBuilders;
 

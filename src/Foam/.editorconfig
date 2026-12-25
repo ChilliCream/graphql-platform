@@ -1,21 +1,34 @@
-root = true
-
-[*]
-charset = utf-8
-end_of_line = lf
-indent_style = space
-insert_final_newline = true
-trim_trailing_whitespace = true
-max_line_length = 120
+# Rules of the repository that do not fit Foam.
 
 [*.cs]
-indent_size = 4
-dotnet_sort_system_directives_first = true
-csharp_style_namespace_declarations = file_scoped:warning
-csharp_prefer_braces = true:warning
-csharp_new_line_before_open_brace = all
-csharp_style_expression_bodied_methods = when_on_single_line:suggestion
-dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
+# The generator reads the private Execute method of a composition. No code calls it.
+dotnet_diagnostic.IDE0051.severity = none
+# A type argument that the compiler can infer may still be needed: FOAM302 asks for a visible error type.
+dotnet_diagnostic.CCA0002.severity = none
 
-[*.{slnx,csproj,props,targets,json,yml}]
-indent_size = 2
+# netstandard2.0
+[src/{Foam.Analyzers,Foam.CodeFixes,Shared}/**.cs]
+dotnet_diagnostic.IDE0057.severity = none
+
+[benchmarks/**/*.cs]
+# Without the initializer, the compiler reports that the field is never assigned.
+dotnet_diagnostic.CA1805.severity = none
+
+[test/**/*.cs]
+# The steps in the tests are input of the generator. Written in the preferred way, they would test something else.
+dotnet_diagnostic.CCA0004.severity = none
+dotnet_diagnostic.IDE0004.severity = none
+dotnet_diagnostic.IDE0007.severity = none
+dotnet_diagnostic.IDE0059.severity = none
+dotnet_diagnostic.IDE0200.severity = none
+dotnet_diagnostic.IDE0250.severity = none
+dotnet_diagnostic.IDE0300.severity = none
+dotnet_diagnostic.IDE0301.severity = none
+dotnet_diagnostic.IDE0370.severity = none
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.RCS1021.severity = none
+dotnet_diagnostic.RCS1049.severity = none
+dotnet_diagnostic.RCS1118.severity = none
+dotnet_diagnostic.RCS1205.severity = none
+# Tests of cancellation depend on when a registration is released.
+dotnet_diagnostic.RCS1261.severity = none

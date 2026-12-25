@@ -553,7 +553,7 @@ public sealed class GeneratedWhenAllCancellationTests
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             Assert.Null(_timer);
-            Assert.Equal(global::System.Threading.Timeout.InfiniteTimeSpan, period);
+            Assert.Equal(Timeout.InfiniteTimeSpan, period);
             return _timer = new(callback, state);
         }
 

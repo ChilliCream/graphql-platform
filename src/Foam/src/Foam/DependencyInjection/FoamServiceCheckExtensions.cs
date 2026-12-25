@@ -30,11 +30,8 @@ public static class FoamServiceCheckExtensions
         ArgumentNullException.ThrowIfNull(builder);
 
         var services = builder.Services;
-        var lists =
-            services
-                .FirstOrDefault(static descriptor => descriptor.ServiceType == typeof(StartupStepLists))
-                ?.ImplementationInstance as StartupStepLists;
-        if (lists is null)
+        var registration = services.FirstOrDefault(static item => item.ServiceType == typeof(StartupStepLists));
+        if (registration?.ImplementationInstance is not StartupStepLists lists)
         {
             lists = new StartupStepLists();
             services.AddSingleton(lists);

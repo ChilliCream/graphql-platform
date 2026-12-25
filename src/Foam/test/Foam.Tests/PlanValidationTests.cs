@@ -1,4 +1,3 @@
-using Foam.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Foam.Tests;

@@ -420,8 +420,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     : null;
             _hasUnresolvedTarget |= method is null;
             var rejection =
-                method is not null
-                && !method.HasAttribute(_symbols.StepFactoryAttribute)
+                method?.HasAttribute(_symbols.StepFactoryAttribute) == false
                 && method.ReturnType.IsDefinition(_symbols.Step)
                     ? "step-returning helper"
                     : null;
@@ -1187,7 +1186,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
 
     private bool CanWriteChildType(MethodDeclarationSyntax owner, string value)
     {
-        _childTypes ??= new(StringComparer.Ordinal);
+        _childTypes ??= [with(StringComparer.Ordinal)];
         if (!_childTypes.TryGetValue(value, out var writable))
         {
             var syntax = SyntaxFactory.ParseTypeName(value);

@@ -8,11 +8,11 @@ namespace Foam.Analyzers.Analysis;
 /// </summary>
 internal sealed class FlowState(EquatableArray<ValueWrite> writes)
 {
-    private Dictionary<ValueReference, Binding> _bindings = new();
+    private Dictionary<ValueReference, Binding> _bindings = [];
 
     // C# evaluates a condition once, so every path after it reads the same variables.
-    private Dictionary<ValueReference, Binding> _conditionVariables = new();
-    private readonly Dictionary<FlowValue, HashSet<string>> _facts = new();
+    private Dictionary<ValueReference, Binding> _conditionVariables = [];
+    private readonly Dictionary<FlowValue, HashSet<string>> _facts = [];
     private List<(ValueReference Variable, Binding? Previous)>? _changes;
 
     private IReadOnlyList<(FlowState State, FlowResult Result)>? _paths;
@@ -168,7 +168,7 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
         }
         if (!_facts.TryGetValue(value.Identity, out var set))
         {
-            _facts[value.Identity] = set = new(StringComparer.Ordinal);
+            _facts[value.Identity] = set = [with(StringComparer.Ordinal)];
         }
         foreach (var fact in facts)
         {
@@ -180,7 +180,7 @@ internal sealed class FlowState(EquatableArray<ValueWrite> writes)
     {
         var state = new FlowState(writes)
         {
-            _bindings = new(_bindings),
+            _bindings = [with(_bindings)],
             _conditionVariables = _conditionVariables,
             ChildCalls = ChildCalls,
             PathStart = PathStart,

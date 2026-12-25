@@ -132,10 +132,10 @@ internal static class VariableReferences
         && !(
             identifier.Parent
                 is AssignmentExpressionSyntax
-                {
-                    Parent.RawKind: (int)SyntaxKind.ObjectInitializerExpression
+            {
+                Parent.RawKind: (int)SyntaxKind.ObjectInitializerExpression
                         or (int)SyntaxKind.WithInitializerExpression
-                } assignment
+            } assignment
             && assignment.Left == identifier);
 
     private static bool IsVariable(ISymbol symbol)

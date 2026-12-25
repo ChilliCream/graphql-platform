@@ -17,7 +17,8 @@ internal sealed record ValidateStep<TFirst, TSecond, TThird, TFourth, TFifth, TS
     public static Plan<
         ValidateStep<TFirst, TSecond, TThird, TFourth, TFifth, TSixth, TSeventh, TEighth>,
         (TFirst, TSecond, TThird, TFourth, TFifth, TSixth, TSeventh, TEighth)
-    > Plan { get; } = CreatePlan();
+    > Plan
+    { get; } = CreatePlan();
 
     IPlan<(TFirst, TSecond, TThird, TFourth, TFifth, TSixth, TSeventh, TEighth)> IStep<(
         TFirst,

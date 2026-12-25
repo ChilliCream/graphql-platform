@@ -1,5 +1,4 @@
 using Foam.Analyzers.Analysis;
-using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.Tests;

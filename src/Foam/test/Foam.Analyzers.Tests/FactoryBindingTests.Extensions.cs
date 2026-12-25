@@ -1,5 +1,3 @@
-using System.Globalization;
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 
 namespace Foam.Analyzers.Tests;

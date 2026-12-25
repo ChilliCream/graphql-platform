@@ -242,10 +242,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 when node.FlowChildren.Count == 0
                     && node
                         is CallOperationInfo
-                        {
-                            CallIndex: >= 0,
-                            Target: { Arity: 0, HasAuthoredStepInterface: false } target
-                        } call:
+                    {
+                        CallIndex: >= 0,
+                        Target: { Arity: 0, HasAuthoredStepInterface: false } target
+                    } call:
                 if (_state.Plan.GetBinding(call).Imported)
                 {
                     return false;

@@ -1,6 +1,3 @@
-using CookieCrumble;
-using Microsoft.CodeAnalysis;
-
 namespace Foam.Analyzers.Tests;
 
 public sealed class QueryInputContractTests

@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text;
 using Foam.Analyzers.FileBuilders;
 using Foam.Analyzers.Helpers;
-using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 

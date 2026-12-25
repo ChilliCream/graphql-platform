@@ -19,7 +19,7 @@ public class TimeoutTests
         var suspended = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         var child = new AsyncProbe<int>(async context =>
         {
-            var wait = Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, context.CancellationToken);
+            var wait = Task.Delay(Timeout.InfiniteTimeSpan, context.CancellationToken);
             suspended.SetResult(context.CancellationToken);
             await wait;
             return Ok(42);

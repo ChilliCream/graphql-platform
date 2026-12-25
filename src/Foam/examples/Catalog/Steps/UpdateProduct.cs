@@ -14,7 +14,7 @@ public sealed partial record UpdateProduct(int Id, string Name, int CategoryId)
     /// </summary>
     private IStep<Product> Execute()
         => from product in GetProductById(Id)
-            where CanWrite(product)
+           where CanWrite(product)
            from category in GetCategoryById(CategoryId)
            from updated in SaveProduct(product, Name, category)
            select updated;

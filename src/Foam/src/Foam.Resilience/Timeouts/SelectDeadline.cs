@@ -24,7 +24,7 @@ internal readonly partial record struct SelectDeadline(TimeSpan Duration) : IUno
 
         var clock = enclosing?.Clock ?? timeProvider ?? TimeProvider.System;
         var startedAt = clock.GetTimestamp();
-        if (enclosing is not null && enclosing.IsDueBy(startedAt, Duration))
+        if (enclosing?.IsDueBy(startedAt, Duration) == true)
         {
             return Ok(new Deadline.Lease(enclosing, OwnsDeadline: false));
         }

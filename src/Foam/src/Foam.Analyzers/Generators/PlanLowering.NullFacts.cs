@@ -36,7 +36,6 @@ internal sealed partial class PlanLowering
             .Select(static item => item.Name);
         return NullFacts(
             branches,
-            copy.Span,
             copy.Names.Concat(copy.OtherNames),
             parameters,
             declared,
@@ -91,7 +90,6 @@ internal sealed partial class PlanLowering
 
     private string? NullFacts(
         IReadOnlyList<EnclosingBranch> branches,
-        TextSpan copy,
         IEnumerable<string> copiedNames,
         IReadOnlyList<Slot> parameters,
         IEnumerable<string> declared,
@@ -127,7 +125,7 @@ internal sealed partial class PlanLowering
         var bare = new HashSet<string>(StringComparer.Ordinal);
         foreach (var branch in stated)
         {
-            if (NullFact(branch, copy, parameters, taken, hidden, bare, earlier) is { } fact)
+            if (NullFact(branch, parameters, taken, hidden, bare, earlier) is { } fact)
             {
                 text += fact.Locals;
                 facts.Add(fact);
@@ -180,7 +178,6 @@ internal sealed partial class PlanLowering
     // and a later fact reads the same variable through them.
     private (string Locals, string Condition, bool Holds, string Binds)? NullFact(
         EnclosingBranch enclosing,
-        TextSpan copy,
         IReadOnlyList<Slot> parameters,
         HashSet<string> taken,
         HashSet<string> hidden,
@@ -254,8 +251,7 @@ internal sealed partial class PlanLowering
                 .References.Where(reference => reference.Identifier == use.Span)
                 .Select(static reference => (int?)reference.Declaration)
                 .FirstOrDefault();
-            string? local = null;
-            if (declaration is null || !names.TryGetValue(declaration.Value, out local))
+            if (declaration is null || !names.TryGetValue(declaration.Value, out var local))
             {
                 // The branch reads the same value under this name, or the name is no variable of the scope
                 // and nothing in the helper takes it.

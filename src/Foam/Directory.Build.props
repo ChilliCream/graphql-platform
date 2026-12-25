@@ -1,16 +1,18 @@
 <Project>
+  <!-- Foam is not released with the platform, so it has a version of its own. -->
   <PropertyGroup>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+  </PropertyGroup>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..\'))" />
+
+  <PropertyGroup>
+    <Product>Foam</Product>
+    <PackageTags>Steps Composition ChilliCream</PackageTags>
     <TargetFramework>net11.0</TargetFramework>
-    <LangVersion>15.0</LangVersion>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <Deterministic>true</Deterministic>
+    <!-- Clears the inherited TargetFrameworks list so the projects are single-target. -->
+    <TargetFrameworks />
     <IsPackable>false</IsPackable>
-    <VersionPrefix>0.1.0</VersionPrefix>
-    <Authors>Foam</Authors>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <!-- dotnet format runs generators but its design-time build only resolves their paths. -->

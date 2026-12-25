@@ -9,14 +9,8 @@ namespace Foam.ScaleTests;
 [Flags]
 internal enum NullableComputedShape { None = 0, Let = 1, Map = 2, Select = 4, NonNullMap = 8, All = Let | Map | Select }
 
-internal static class ComputedValues
+internal static partial class ComputedValues
 {
-    private static readonly Regex s_composition = new(
-        @"private IStep<int> Execute\(\) => (?<source>Load\d+\(Id\))"
-        + @"\.Then\([xy] => (?<next>(?:Area0\.Steps\.)?Load\d+)\([xy]\)\)"
-        + @"(?:\.Then\([xy] => (?<last>Area0\.Steps\.Load1)\([xy]\)\))?;",
-        RegexOptions.CultureInvariant);
-
     public static NullableComputedShape GetNullableShapes(string[] args)
     {
         var shapes = NullableComputedShape.None;
@@ -37,7 +31,7 @@ internal static class ComputedValues
                 "--computed-nullable=map" => NullableComputedShape.Map,
                 "--computed-nullable=map-nonnull" => NullableComputedShape.NonNullMap,
                 "--computed-nullable=select" => NullableComputedShape.Select,
-                _ => throw new ArgumentException("Use --computed-nullable[=let|map|map-nonnull|select]."),
+                _ => throw new ArgumentException("Use --computed-nullable[=let|map|map-nonnull|select].")
             };
         }
         return shapes;
@@ -64,7 +58,7 @@ internal static class ComputedValues
         {
             var text = tree.GetText();
             var changes = new List<TextChange>();
-            foreach (Match match in s_composition.Matches(text.ToString()))
+            foreach (Match match in Composition().Matches(text.ToString()))
             {
                 // Start at Read9 so the existing CompositionBody edit still hits the same root.
                 if (compositions++ % 5 == 1)
@@ -75,7 +69,7 @@ internal static class ComputedValues
                         1 => NullableComputedShape.Select,
                         3 => NullableComputedShape.Let,
                         5 => NullableComputedShape.Map,
-                        _ => NullableComputedShape.None,
+                        _ => NullableComputedShape.None
                     };
                     var useNullable = (nullableShapes & nullableShape) != 0;
                     if (useNullable)
@@ -145,8 +139,15 @@ internal static class ComputedValues
             4 => ("string?", $"from x in {source} let offset = x + 2 from y in {next}(offset) {queryTail}select {label}({result})"),
             5 when useNullable => ("int", $"{source}.Map(x => {label}(x)).Then(s => {next}((s ?? \"\").Length)){methodTail}.Map(y => y + 2)"),
             5 when nonNullMap => ("int", $"{source}.Map(x => {label}(x) ?? \"\").Then(s => {next}(s.Length)){methodTail}.Map(y => y + 2)"),
-            _ => ("int", $"{source}.Map(x => (x, x + 1)).Then(pair => {next}(pair.Item1 + pair.Item2)){methodTail}.Map(y => y + 2)"),
+            _ => ("int", $"{source}.Map(x => (x, x + 1)).Then(pair => {next}(pair.Item1 + pair.Item2)){methodTail}.Map(y => y + 2)")
         };
         return $"private IStep<{type}> Execute() => {body};";
     }
+
+    [GeneratedRegex(
+        @"private IStep<int> Execute\(\) => (?<source>Load\d+\(Id\))"
+        + @"\.Then\([xy] => (?<next>(?:Area0\.Steps\.)?Load\d+)\([xy]\)\)"
+        + @"(?:\.Then\([xy] => (?<last>Area0\.Steps\.Load1)\([xy]\)\))?;",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex Composition();
 }

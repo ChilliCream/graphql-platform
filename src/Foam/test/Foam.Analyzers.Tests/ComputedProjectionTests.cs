@@ -113,7 +113,7 @@ public class ComputedProjectionTests
         var warning = Assert.Single(run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning);
         Assert.Equal("CS8619", warning.Id);
-        Assert.True(run.Input.ContainsSyntaxTree(warning.Location.SourceTree!));
+        Assert.True(run.Input.ContainsSyntaxTree(warning.Location.SourceTree));
     }
 
     [Theory]
@@ -146,7 +146,7 @@ public class ComputedProjectionTests
         {
             var warning = Assert.Single(diagnostics);
             Assert.Equal(expectedWarning, warning.Id);
-            Assert.True(run.Input.ContainsSyntaxTree(warning.Location.SourceTree!));
+            Assert.True(run.Input.ContainsSyntaxTree(warning.Location.SourceTree));
         }
         Assert.True(run.Output.Emit(Stream.Null, cancellationToken: TestContext.Current.CancellationToken).Success);
     }
@@ -292,7 +292,7 @@ public class ComputedProjectionTests
         }
         else
         {
-            var warning = Assert.Single(warnings, diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
+            var warning = Assert.Single(warnings, diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
             Assert.Equal("CS8604", warning.Id);
             Assert.All(warnings, diagnostic =>
             {
@@ -365,7 +365,7 @@ public class ComputedProjectionTests
         var warning = Assert.Single(run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning);
         Assert.Equal("CS8619", warning.Id);
-        Assert.True(run.Input.ContainsSyntaxTree(warning.Location.SourceTree!));
+        Assert.True(run.Input.ContainsSyntaxTree(warning.Location.SourceTree));
     }
 
     [Theory]
@@ -417,8 +417,8 @@ public class ComputedProjectionTests
             .Where(static diagnostic => diagnostic.Id == "CS8602").ToArray();
 
         // assert
-        var authored = Assert.Single(warnings, diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
-        var copied = Assert.Single(warnings, diagnostic => !run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
+        var authored = Assert.Single(warnings, diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
+        var copied = Assert.Single(warnings, diagnostic => !run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
         var expected = authored.Location.GetMappedLineSpan();
         var actual = copied.Location.GetMappedLineSpan();
         Assert.Equal(expected.Path, actual.Path);
@@ -455,8 +455,8 @@ public class ComputedProjectionTests
             .Where(static diagnostic => diagnostic.Id == "CS8602").ToArray();
 
         // assert
-        var authored = Assert.Single(warnings, diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
-        var copied = Assert.Single(warnings, diagnostic => !run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
+        var authored = Assert.Single(warnings, diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
+        var copied = Assert.Single(warnings, diagnostic => !run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
         Assert.Equal(authored.Location.GetMappedLineSpan().Path, copied.Location.GetMappedLineSpan().Path);
         Assert.Equal(authored.Location.GetMappedLineSpan().Span, copied.Location.GetMappedLineSpan().Span);
     }
@@ -488,8 +488,8 @@ public class ComputedProjectionTests
         Assert.Equal(expected, warnings.Length);
         if (expected != 0)
         {
-            var authored = Assert.Single(warnings, diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
-            var copied = Assert.Single(warnings, diagnostic => !run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
+            var authored = Assert.Single(warnings, diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
+            var copied = Assert.Single(warnings, diagnostic => !run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
             var authoredSpan = authored.Location.GetMappedLineSpan();
             var copiedSpan = copied.Location.GetMappedLineSpan();
             Assert.Equal(authoredSpan.Path, copiedSpan.Path);
@@ -600,7 +600,7 @@ public class ComputedProjectionTests
 
         // assert
         var warning = Assert.Single(run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Id == "CS8603" && run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
+            diagnostic => diagnostic.Id == "CS8603" && run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
         Assert.Equal("MaybeNull(x)", warning.Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
             .ToString(warning.Location.SourceSpan));
     }
@@ -1107,7 +1107,7 @@ public class ComputedProjectionTests
         var error = Assert.Single(run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             d => d.Severity == DiagnosticSeverity.Error);
         Assert.Equal(id, error.Id);
-        Assert.True(run.Input.ContainsSyntaxTree(error.Location.SourceTree!));
+        Assert.True(run.Input.ContainsSyntaxTree(error.Location.SourceTree));
         AssertNoProjectionPlan(run);
     }
 
@@ -1124,8 +1124,8 @@ public class ComputedProjectionTests
         Assert.Empty(run.GeneratorDiagnostics);
         var errors = run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
             .Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
-        var authored = Assert.Single(errors, d => run.Input.ContainsSyntaxTree(d.Location.SourceTree!));
-        var copied = Assert.Single(errors, d => !run.Input.ContainsSyntaxTree(d.Location.SourceTree!));
+        var authored = Assert.Single(errors, d => run.Input.ContainsSyntaxTree(d.Location.SourceTree));
+        var copied = Assert.Single(errors, d => !run.Input.ContainsSyntaxTree(d.Location.SourceTree));
         Assert.Equal("CS0029", authored.Id);
         Assert.Equal(authored.Id, copied.Id);
         var location = authored.Location.GetMappedLineSpan();
@@ -1459,7 +1459,7 @@ public class ComputedProjectionTests
     [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number(e.HasFlag(System.DayOfWeek.Monday) ? 1 : 0))", 1)]
     [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number(e.ToString(\"D\").Length))", 1)]
     [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number(e.CompareTo(System.DayOfWeek.Monday)))", 1)]
-    [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number((int)e.GetTypeCode()))", (int)System.TypeCode.Int32)]
+    [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number((int)e.GetTypeCode()))", (int)TypeCode.Int32)]
     [InlineData("Steps.Number(3).Map(x => (Flags)x).Then(e => Steps.Number(10).Map(x => e.HasFlag(Flags.First) ? x : 0))", 10)]
     [InlineData("Steps.Number(3).Map(x => (x, 1)).Then(t => Steps.Number(t.Equals((3, 1)) ? 1 : 0))", 1)]
     [InlineData("Steps.Number(3).Map(x => (x, 1)).Then(t => Steps.Number(10).Map(x => t.Equals((3, 1)) ? x : 0))", 10)]
@@ -1579,7 +1579,7 @@ public class ComputedProjectionTests
         var warnings = run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
             .Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).ToArray();
         Assert.Contains(warnings, diagnostic => diagnostic.Id == "CS8632"
-            && run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
+            && run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
         Assert.DoesNotContain(warnings, static diagnostic => diagnostic.Id == "CS8669");
     }
 
@@ -1590,9 +1590,9 @@ public class ComputedProjectionTests
         Assert.DoesNotContain(diagnostics, static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         var warnings = diagnostics.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning).ToArray();
         var authored = Assert.Single(warnings, diagnostic => diagnostic.Id == "CS8714"
-            && run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!));
+            && run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree));
         var expected = authored.Location.GetMappedLineSpan();
-        var generated = warnings.Where(diagnostic => !run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree!)).ToArray();
+        var generated = warnings.Where(diagnostic => !run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree)).ToArray();
         Assert.DoesNotContain(generated, static diagnostic =>
             diagnostic.Location.GetMappedLineSpan().Path.EndsWith(".g.cs", StringComparison.Ordinal));
         var copied = Assert.Single(generated);

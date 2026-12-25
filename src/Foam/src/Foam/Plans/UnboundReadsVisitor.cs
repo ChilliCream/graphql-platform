@@ -4,8 +4,8 @@ namespace Foam;
 
 internal sealed class UnboundReadsVisitor : PlanVisitor
 {
-    private readonly Dictionary<PlanNode, ImmutableArray<UnboundRead>> _visited = new(
-        ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PlanNode, ImmutableArray<UnboundRead>> _visited = [with(
+        ReferenceEqualityComparer.Instance)];
     private readonly List<Input> _inputs = [];
     private readonly Stack<Frame> _pending = new();
     private ParameterNode? _boundParameter;

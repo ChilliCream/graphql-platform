@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -17,8 +16,8 @@ internal sealed class CompilationTest
     private static readonly Lazy<MetadataReference[]> s_mocha = new(() =>
         new[]
         {
-            typeof(global::Mocha.Mediator.IMediatorHostBuilder),
-            typeof(global::Mocha.Mediator.ISender),
+            typeof(Mocha.Mediator.IMediatorHostBuilder),
+            typeof(Mocha.Mediator.ISender),
             typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection)
         }.Select(static t => MetadataReference.CreateFromFile(t.Assembly.Location)).ToArray());
 

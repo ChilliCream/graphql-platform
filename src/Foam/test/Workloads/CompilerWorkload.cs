@@ -24,12 +24,9 @@ internal enum EditKind
 /// <summary>
 /// Deterministic sources and independent edits shared by both compiler performance runners.
 /// </summary>
-internal static class CompilerWorkload
+internal static partial class CompilerWorkload
 {
     private static readonly CSharpParseOptions s_parser = new(LanguageVersion.CSharp15);
-
-    // Leaves whose number ends in 7 keep no service, so that the list also has leaves to leave out.
-    private static readonly Regex s_resultLeaf = new(@"(?<!7\(int Id\) \{ )private Result<int> Execute\(\)");
 
     public static CSharpCompilation Create(
         int count,
@@ -70,7 +67,7 @@ internal static class CompilerWorkload
         foreach (var tree in compilation.SyntaxTrees.ToArray())
         {
             var text = tree.GetText().ToString();
-            var changed = s_resultLeaf.Replace(text, "private Result<int> Execute(global::Registrations.Clock clock)");
+            var changed = ResultLeaf().Replace(text, "private Result<int> Execute(global::Registrations.Clock clock)");
             if (changed != text)
             {
                 compilation = compilation.ReplaceSyntaxTree(
@@ -217,4 +214,8 @@ internal static class CompilerWorkload
         }
         return b.ToString();
     }
+
+    // Leaves whose number ends in 7 keep no service, so that the list also has leaves to leave out.
+    [GeneratedRegex(@"(?<!7\(int Id\) \{ )private Result<int> Execute\(\)")]
+    private static partial Regex ResultLeaf();
 }

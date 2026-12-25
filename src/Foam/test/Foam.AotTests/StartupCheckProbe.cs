@@ -28,8 +28,8 @@ internal sealed partial record CountDashboard
 {
     private IStep<int> Execute()
         => from projects in CountProjects()
-        from notes in CountStored<Note>()
-        select projects + notes;
+           from notes in CountStored<Note>()
+           select projects + notes;
 }
 
 internal static class StartupCheckProbe

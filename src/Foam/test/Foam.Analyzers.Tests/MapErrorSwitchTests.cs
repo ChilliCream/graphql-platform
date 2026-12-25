@@ -131,7 +131,7 @@ public sealed class MapErrorSwitchTests
         else
         {
             Assert.Contains(errors, error => error.Id == authoredError);
-            Assert.All(errors, error => Assert.True(run.Input.ContainsSyntaxTree(error.Location.SourceTree!)));
+            Assert.All(errors, error => Assert.True(run.Input.ContainsSyntaxTree(error.Location.SourceTree)));
         }
     }
 }

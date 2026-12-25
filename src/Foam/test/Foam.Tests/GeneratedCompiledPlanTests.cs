@@ -172,8 +172,8 @@ internal sealed partial record GeneratedSyncQuery(Action<StackTrace> Capture)
 {
     private IStep<int> Execute()
         => from first in GeneratedCompiledValue(20)
-        from second in GeneratedProbedValue(first * 2, Capture)
-        select second + 2;
+           from second in GeneratedProbedValue(first * 2, Capture)
+           select second + 2;
 }
 
 [Step]
@@ -181,8 +181,8 @@ internal sealed partial record GeneratedAsyncQuery(Task Gate, Action<StackTrace>
 {
     private IStep<int> Execute()
         => from _ in FinishAfter(Gate)
-        from value in GeneratedProbedValue(40, Capture)
-        select value + 2;
+           from value in GeneratedProbedValue(40, Capture)
+           select value + 2;
 }
 
 [Step]

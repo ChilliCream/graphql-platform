@@ -69,7 +69,7 @@ internal sealed class CompositionFactoryCheck
             else if (reference.SyntaxTree == planTree)
             {
                 // Without coordinates, use the factory name rather than rejecting unrelated calls.
-                (_unmappedFactories ??= new(StringComparer.Ordinal)).Add(method.ReturnType.Name);
+                (_unmappedFactories ??= [with(StringComparer.Ordinal)]).Add(method.ReturnType.Name);
             }
         }
     }
@@ -89,8 +89,7 @@ internal sealed class CompositionFactoryCheck
         {
             return true;
         }
-        var selected = _model.GetSymbolInfo(expression, _cancellationToken).Symbol as IMethodSymbol;
-        return selected is null
+        return _model.GetSymbolInfo(expression, _cancellationToken).Symbol is not IMethodSymbol selected
             || !IsFactory(selected, _model.Compilation, _symbols)
             || !SymbolEqualityComparer.Default.Equals(selected.ReturnType, expected);
     }

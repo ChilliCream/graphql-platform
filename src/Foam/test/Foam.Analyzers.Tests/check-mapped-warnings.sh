@@ -5,7 +5,7 @@ feed="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-cp "$root/global.json" "$work/"
+cp "$root/../../global.json" "$work/"
 export NUGET_PACKAGES="$work/packages"
 cd "$work"
 cat > Consumer.csproj <<'PROJECT'

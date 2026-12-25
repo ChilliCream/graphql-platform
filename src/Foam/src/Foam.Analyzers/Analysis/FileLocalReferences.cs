@@ -78,8 +78,8 @@ internal static class FileLocalReferences
         }
 
         return directive.Alias is not null
-            ? (model.GetDeclaredSymbol(directive, cancellationToken) as IAliasSymbol)?.Target as ITypeSymbol
-            : model.GetSymbolInfo(directive.NamespaceOrType!, cancellationToken).Symbol as ITypeSymbol;
+            ? model.GetDeclaredSymbol(directive, cancellationToken)?.Target as ITypeSymbol
+            : model.GetSymbolInfo(directive.NamespaceOrType, cancellationToken).Symbol as ITypeSymbol;
     }
 
     private static bool MightNameFileLocalType(UsingDirectiveSyntax directive, HashSet<string> names)
@@ -158,7 +158,7 @@ internal static class FileLocalReferences
                 if (directive.Alias is { Name.Identifier.ValueText: var alias }
                     && MightNameFileLocalType(directive, names))
                 {
-                    (aliases ??= new(StringComparer.Ordinal)).Add(alias);
+                    (aliases ??= [with(StringComparer.Ordinal)]).Add(alias);
                 }
             }
         }
@@ -278,7 +278,7 @@ internal static class FileLocalReferences
             if (node is IdentifierNameSyntax use
                 && ReadLinkedType(model, use, linkedInputs, cancellationToken) is { } type)
             {
-                (replacements ??= new())[use] = type;
+                (replacements ??= [])[use] = type;
             }
         }
         if (replacements is null)
@@ -483,7 +483,7 @@ internal static class FileLocalReferences
                     CollectTypes(ns.Members, ref names, ref partials, ref extensionMethods);
                     break;
                 case BaseTypeDeclarationSyntax type when type.Modifiers.Any(SyntaxKind.FileKeyword):
-                    CollectType(type, names ??= new(StringComparer.Ordinal));
+                    CollectType(type, names ??= [with(StringComparer.Ordinal)]);
                     if (type is TypeDeclarationSyntax part)
                     {
                         CollectExtensionMethods(part, ref extensionMethods);
@@ -494,7 +494,7 @@ internal static class FileLocalReferences
                     }
                     break;
                 case DelegateDeclarationSyntax type when type.Modifiers.Any(SyntaxKind.FileKeyword):
-                    (names ??= new(StringComparer.Ordinal)).Add(type.Identifier.ValueText);
+                    (names ??= [with(StringComparer.Ordinal)]).Add(type.Identifier.ValueText);
                     break;
             }
         }
@@ -558,7 +558,7 @@ internal static class FileLocalReferences
                 && method.ParameterList.Parameters.Count != 0
                 && method.ParameterList.Parameters[0].Modifiers.Any(SyntaxKind.ThisKeyword))
             {
-                (extensionMethods ??= new(StringComparer.Ordinal)).Add(method.Identifier.ValueText);
+                (extensionMethods ??= [with(StringComparer.Ordinal)]).Add(method.Identifier.ValueText);
             }
             else if (member is ExtensionBlockDeclarationSyntax extension)
             {
@@ -566,7 +566,7 @@ internal static class FileLocalReferences
                 {
                     if (extensionMember is MethodDeclarationSyntax extensionMethod)
                     {
-                        (extensionMethods ??= new(StringComparer.Ordinal)).Add(extensionMethod.Identifier.ValueText);
+                        (extensionMethods ??= [with(StringComparer.Ordinal)]).Add(extensionMethod.Identifier.ValueText);
                     }
                 }
             }

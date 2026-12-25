@@ -1,5 +1,4 @@
 using Foam.Tests.FixedExecution;
-using static Foam.Flow;
 
 namespace Foam.Tests;
 

@@ -1,6 +1,5 @@
 using Foam.Tests.FixedExecution;
 using Foam.Tests.PlanBindingScenarios;
-using static Foam.Flow;
 
 namespace Foam.Tests;
 
@@ -98,11 +97,10 @@ public class PlanCancellationAndAmbientTests
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            StepRuntime.Default.ExecuteAsync(executable, request, default(StepContext)).AsTask()
+            StepRuntime.Default.ExecuteAsync(executable, request, default).AsTask()
         );
 
         // assert
         Assert.Same(fault, error);
     }
-
 }

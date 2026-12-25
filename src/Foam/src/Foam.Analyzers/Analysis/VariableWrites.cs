@@ -27,6 +27,8 @@ internal sealed class VariableWrites(
     /// <summary>
     /// Whether the use writes a variable of the type.
     /// </summary>
+    /// <param name="use">The use of the variable.</param>
+    /// <param name="type">The type of the variable.</param>
     /// <param name="bind">
     /// Binds the use with the types of the plan where the authored code does not bind.
     /// </param>
@@ -120,12 +122,13 @@ internal sealed class VariableWrites(
             => method.Parameters.Take(parameters).All(static item => item.RefKind == RefKind.Out)
             && method.TypeParameters.All(static type =>
                 type
-                    is {
-                        HasReferenceTypeConstraint: false,
-                        HasValueTypeConstraint: false,
-                        HasConstructorConstraint: false,
-                        ConstraintTypes.IsEmpty: true
-                    }
+                    is
+                {
+                    HasReferenceTypeConstraint: false,
+                    HasValueTypeConstraint: false,
+                    HasConstructorConstraint: false,
+                    ConstraintTypes.IsEmpty: true
+                }
             );
 
         ISymbol? Find(ExpressionSyntax access, Func<ExpressionSyntax, ISymbol?>? bind = null)
@@ -167,13 +170,13 @@ internal sealed class VariableWrites(
             .Any(symbol =>
                 symbol
                     is IPropertySymbol
-                    {
-                        Name: "Length" or "Count",
-                        IsStatic: false,
-                        RefKind: RefKind.None,
-                        Type.SpecialType: SpecialType.System_Int32,
-                        GetMethod: { } getter
-                    }
+                {
+                    Name: "Length" or "Count",
+                    IsStatic: false,
+                    RefKind: RefKind.None,
+                    Type.SpecialType: SpecialType.System_Int32,
+                    GetMethod: { } getter
+                }
                 && model.IsAccessible(use.SpanStart, getter)
             );
 

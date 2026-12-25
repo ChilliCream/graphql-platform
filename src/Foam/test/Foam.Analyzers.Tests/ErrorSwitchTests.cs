@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Reflection;
 using System.Reflection.Metadata;
@@ -1101,7 +1100,7 @@ public sealed class ErrorSwitchTests
             .Output.WithAnalyzers(
                 FoamAnalyzerSet.All,
                 new CompilationWithAnalyzersOptions(
-                    new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty),
+                    new AnalyzerOptions([]),
                     null,
                     true,
                     false,

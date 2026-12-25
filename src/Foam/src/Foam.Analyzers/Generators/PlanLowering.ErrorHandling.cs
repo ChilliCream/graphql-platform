@@ -102,7 +102,7 @@ internal sealed partial class PlanLowering
                 else if (scope.LastOrDefault(slot =>
                         slot.Type == FailureType && slot.Name.TrimStart('@') == node.FlowName
                     ) is
-                    { } captured)
+                { } captured)
                 {
                     capturedReads.Add(captured);
                     changes.Add(

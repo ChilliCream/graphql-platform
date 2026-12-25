@@ -50,9 +50,9 @@ public sealed class HelperMappingTests
         Assert.Equal(expected.Span, mapped.Span);
         AssertCopiedTokens(original, generated);
         var dereferences = diagnostics.Where(static d => d.Id == "CS8602").ToArray();
-        var authored = dereferences.Where(d => run.Input.ContainsSyntaxTree(d.Location.SourceTree!))
+        var authored = dereferences.Where(d => run.Input.ContainsSyntaxTree(d.Location.SourceTree))
             .Select(static d => d.Location.GetMappedLineSpan()).OrderBy(static location => location.StartLinePosition).ToArray();
-        var copied = dereferences.Where(d => !run.Input.ContainsSyntaxTree(d.Location.SourceTree!))
+        var copied = dereferences.Where(d => !run.Input.ContainsSyntaxTree(d.Location.SourceTree))
             .Select(static d => d.Location.GetMappedLineSpan()).OrderBy(static location => location.StartLinePosition).ToArray();
         Assert.Equal(authored.Select(static location => (location.Path, location.Span)),
             copied.Select(static location => (location.Path, location.Span)));

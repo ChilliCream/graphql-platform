@@ -84,7 +84,7 @@ internal static class InferredCallMeasurements
 
     private static void Verify(string shape, string phase, GeneratorDriver driver, CSharpCompilation input)
     {
-        driver.RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics);
+        _ = driver.RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics);
         var compilerDiagnostics = output.GetDiagnostics();
         if (diagnostics.IsEmpty)
         {

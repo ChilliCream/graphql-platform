@@ -94,7 +94,7 @@ internal static class PlanTools
     private sealed class InspectionVisitor : PlanVisitor
     {
         private readonly Stack<Description> _parents = new();
-        private readonly HashSet<PlanNode> _active = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<PlanNode> _active = [with(ReferenceEqualityComparer.Instance)];
 
         public Description Root { get; private set; } = null!;
 

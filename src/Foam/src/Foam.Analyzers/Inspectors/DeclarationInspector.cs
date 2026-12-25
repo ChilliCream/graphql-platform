@@ -668,12 +668,12 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
     private static bool IsGeneratedPlan(ISymbol member, INamedTypeSymbol owner, KnownTypeSymbols symbols)
         => member
             is IPropertySymbol
-            {
-                IsStatic: true,
-                DeclaredAccessibility: Accessibility.Public,
-                SetMethod: null,
-                Type: INamedTypeSymbol plan
-            }
+        {
+            IsStatic: true,
+            DeclaredAccessibility: Accessibility.Public,
+            SetMethod: null,
+            Type: INamedTypeSymbol plan
+        }
         && plan.IsDefinition(symbols.Plan)
         && SymbolEqualityComparer.Default.Equals(plan.TypeArguments[0], owner)
         && owner.HasAttribute(symbols.StepContractAttribute);

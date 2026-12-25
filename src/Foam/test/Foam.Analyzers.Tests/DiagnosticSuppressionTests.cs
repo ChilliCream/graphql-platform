@@ -201,14 +201,14 @@ public sealed class DiagnosticSuppressionTests
 
         // assert
         Assert.Equal(["FOAM101", "FOAM304", "FOAM210"], result.Select(diagnostic => diagnostic.Id));
-        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, result[1].Severity);
+        Assert.Equal(DiagnosticSeverity.Warning, result[1].Severity);
     }
 
     [Theory]
-    [InlineData(Microsoft.CodeAnalysis.ReportDiagnostic.Suppress)]
-    [InlineData(Microsoft.CodeAnalysis.ReportDiagnostic.Warn)]
+    [InlineData(ReportDiagnostic.Suppress)]
+    [InlineData(ReportDiagnostic.Warn)]
     public async Task Generate_Should_ReportTheCallError_When_TheDeclarationDoesNotReportAnError(
-        Microsoft.CodeAnalysis.ReportDiagnostic severity)
+        ReportDiagnostic severity)
     {
         // arrange
         var compilation = new CompilationTest(
@@ -233,10 +233,10 @@ public sealed class DiagnosticSuppressionTests
         // assert
         var error = Assert.Single(
             result,
-            diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.Equal("FOAM201", error.Id);
         Assert.Equal(
-            severity == Microsoft.CodeAnalysis.ReportDiagnostic.Warn,
+            severity == ReportDiagnostic.Warn,
             result.Any(diagnostic => diagnostic.Id == "FOAM101"));
     }
 

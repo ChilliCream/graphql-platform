@@ -11,7 +11,7 @@ namespace Foam.Analyzers.Analysis;
 // argument at run time. A copy therefore declares its variables with the static types of the authored code.
 internal partial class ComputedPlanTypes
 {
-    private readonly SortedDictionary<int, DynamicVariableInfo> _dynamicVariables = new();
+    private readonly SortedDictionary<int, DynamicVariableInfo> _dynamicVariables = [];
     private HashSet<TextSpan>? _dynamicConditions;
 
     /// <summary>
@@ -163,7 +163,7 @@ internal partial class ComputedPlanTypes
         {
             foreach (var symbol in symbols)
             {
-                IEnumerable<ITypeSymbol> found = symbol switch
+                var found = symbol switch
                 {
                     IMethodSymbol method => method
                         .Parameters.Select(static item => item.Type)

@@ -50,11 +50,11 @@ internal static class SpanConversion
             => place.Parent
                 is BinaryExpressionSyntax { RawKind: not (int)SyntaxKind.CoalesceExpression }
                     or AssignmentExpressionSyntax
-                    {
-                        RawKind: not (
+                {
+                    RawKind: not (
                             (int)SyntaxKind.SimpleAssignmentExpression
                             or (int)SyntaxKind.CoalesceAssignmentExpression)
-                    };
+                };
 
         bool HasUnboundOperand()
             => place.Parent switch
@@ -74,7 +74,7 @@ internal static class SpanConversion
             var arguments = (BaseArgumentListSyntax)argument.Parent!;
             var call = arguments.Parent!;
             var info = model.GetSymbolInfo(call, cancellationToken);
-            ImmutableArray<ISymbol> candidates =
+            var candidates =
                 info.Symbol is { } called ? [called]
                 : !info.CandidateSymbols.IsEmpty ? info.CandidateSymbols
                 : call switch

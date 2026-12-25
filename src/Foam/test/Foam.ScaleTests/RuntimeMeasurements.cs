@@ -22,7 +22,6 @@ internal static class RuntimeMeasurements
             await MeasureAsync("Build and run", () => RunPlanAsync(request.BuildFluent()), iterations, entry);
             await MeasureAsync("Reused plan", () => RunPlanAsync(plan), iterations, entry);
             await MeasureAsync("Generated", () => RunPlanAsync(request), iterations, entry);
-
         }
     }
 

@@ -315,7 +315,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             diagnostic.FixWithMessage(
                 target.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Map" } map
                 && call.Parent is LambdaExpressionSyntax outer
-                    ? $"{map.Expression}.Then({outer.ReplaceNode(call, Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(each))})"
+                    ? $"{map.Expression}.Then({outer.ReplaceNode(call, SyntaxFactory.ParseExpression(each))})"
                     : each,
                 guide);
         }
@@ -434,8 +434,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             var diagnostic = FoamDiagnosticBuilder.Create(Errors.DiscardedSuccessfulValue, location).Step(stepName);
             var result =
                 context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type as INamedTypeSymbol;
-            if (result is not null
-                && result.IsDefinition(symbols.Step)
+            if (result?.IsDefinition(symbols.Step) == true
                 && SymbolEqualityComparer.IncludeNullability.Equals(result.TypeArguments[0], value)
                 && FixSuggestion.ReadCode(source) is { } primary
                 && FixSuggestion.ReadCode(operand) is { } continuation)
@@ -466,7 +465,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         SyntaxNodeAnalysisContext context,
         DiagnosticDescriptor descriptor,
         Location location,
-        Models.DiagnosticInfo diagnostic)
+        DiagnosticInfo diagnostic)
         => context.ReportDiagnostic(
             Diagnostic.Create(
                 descriptor,
@@ -687,10 +686,10 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         while (
             operand
                 is IConversionOperation
-                {
-                    Conversion: { Exists: true, IsUserDefined: false, MethodSymbol: null },
-                    OperatorMethod: null
-                } conversion
+            {
+                Conversion: { Exists: true, IsUserDefined: false, MethodSymbol: null },
+                OperatorMethod: null
+            } conversion
             && GetNullableUnderlyingType(conversion.Type) is not null
             && GetNullableUnderlyingType(conversion.Operand.Type) is not null
         )

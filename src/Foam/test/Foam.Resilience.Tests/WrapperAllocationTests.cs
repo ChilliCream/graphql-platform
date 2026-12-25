@@ -1,4 +1,6 @@
+#if !DEBUG
 using Foam.Tests;
+#endif
 using static Foam.Flow;
 using static Foam.Resilience.Tests.Steps;
 

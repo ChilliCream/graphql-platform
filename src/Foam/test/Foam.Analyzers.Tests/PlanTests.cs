@@ -1,4 +1,3 @@
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 
 namespace Foam.Analyzers.Tests;
@@ -276,8 +275,8 @@ public class PlanTests
     public async Task Generate_Should_RequirePermission_When_RecoveryReplacesCheckedItem()
     {
         // arrange
-        const string source = Header +
-            """
+        const string source = Header
+            + """
             [Step]
             public readonly partial record struct Checked(int Id)
             {
@@ -349,8 +348,8 @@ public class PlanTests
     public async Task Generate_Should_PropagateErrors_When_CallingAComposition()
     {
         // arrange
-        const string source = Header +
-            """
+        const string source = Header
+            + """
             [Step]
             public readonly partial record struct Update(int Id)
             {
@@ -373,8 +372,8 @@ public class PlanTests
     }
 
     private static CompilationTest Composition(string expression)
-        => new(Header +
-            $$"""
+        => new(Header
+        + $$"""
             [Step]
             public sealed partial record Write(int Id)
             {
@@ -383,8 +382,8 @@ public class PlanTests
             """);
 
     private static CompilationTest CopyingComposition(string imports, string expression)
-        => new(imports + Header +
-            $$"""
+        => new(imports + Header
+        + $$"""
             public record Money(int Id)
             {
                 public static explicit operator Money(Item item) => new(item.Id);

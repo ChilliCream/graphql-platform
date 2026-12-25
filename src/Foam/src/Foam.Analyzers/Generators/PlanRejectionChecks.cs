@@ -123,11 +123,11 @@ internal sealed class PlanRejectionChecks
     private static HashSet<(string Id, Location Location)> EffectiveErrors(
         IEnumerable<Diagnostic> issues,
         Compilation compilation)
-        => new(
+        => [with(
             CompilationWithAnalyzers
                 .GetEffectiveDiagnostics(issues, compilation)
                 .Where(issue => issue.Severity == DiagnosticSeverity.Error && !issue.IsSuppressed)
-                .Select(issue => (issue.Id, issue.Location)));
+                .Select(issue => (issue.Id, issue.Location)))];
 
     internal readonly record struct Result(StepIdentityInfo Step, bool HasError, Diagnostic? Report);
 

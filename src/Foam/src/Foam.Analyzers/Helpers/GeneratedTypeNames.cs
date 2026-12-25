@@ -94,7 +94,7 @@ internal sealed class GeneratedTypeNames(Compilation compilation)
         {
             if (AliasFor(assembly) is { } alias)
             {
-                (aliases ??= new(SymbolEqualityComparer.Default)).Add(assembly, alias);
+                (aliases ??= [with(SymbolEqualityComparer.Default)]).Add(assembly, alias);
             }
         }
         if (named.ContainingType is { } containing
@@ -194,7 +194,7 @@ internal sealed class GeneratedTypeNames(Compilation compilation)
 
     private static string WriteAliased(ITypeSymbol type, Dictionary<IAssemblySymbol, string> aliases, bool runtime)
     {
-        var parts = type.ToDisplayParts(runtime ? SymbolExtensions.RuntimeTypeFormat : SymbolExtensions.TypeFormat);
+        var parts = type.ToDisplayParts(runtime ? SymbolExtensions.s_runtimeTypeFormat : SymbolExtensions.s_typeFormat);
         var name = new StringBuilder();
         for (var i = 0; i < parts.Length; i++)
         {

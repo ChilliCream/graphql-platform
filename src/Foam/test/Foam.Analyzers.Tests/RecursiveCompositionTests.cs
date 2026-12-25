@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CookieCrumble;
 using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -174,7 +173,7 @@ public sealed class RecursiveCompositionTests
         // arrange
         var test = new CompilationTest(
             Header
-                + $$"""
+                + """
                 public record Missing;
                 [Step] public partial record Reject { private Result<int> Execute() => Error(new Missing()); }
                 [Step] public partial record A(int Depth)

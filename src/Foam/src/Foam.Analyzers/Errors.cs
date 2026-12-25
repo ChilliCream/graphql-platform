@@ -8,7 +8,7 @@ namespace Foam.Analyzers;
 /// </summary>
 internal static class Errors
 {
-    private static readonly Dictionary<string, DiagnosticDescriptor> s_byId = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, DiagnosticDescriptor> s_byId = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// The marked declaration cannot be extended as a step record.

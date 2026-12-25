@@ -24,7 +24,7 @@ public interface IStep<T> : IStep
     /// <summary>
     /// Executes this computation once in the supplied context. The default runs <see cref="Plan"/> through the
     /// runtime of the context. A step whose plan is marked
-    /// <see cref="Foam.Plan{TRoot, TResult}.IsRunByStepEntry"/> implements this member itself.
+    /// <see cref="Plan{TRoot, TResult}.IsRunByStepEntry"/> implements this member itself.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The step relies on the default and its plan is marked as run by the step's own entry.

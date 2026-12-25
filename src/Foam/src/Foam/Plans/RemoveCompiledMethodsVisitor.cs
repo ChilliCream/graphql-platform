@@ -3,7 +3,7 @@ namespace Foam;
 internal sealed class RemoveCompiledMethodsVisitor : PlanVisitor
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<PlanNode, PlanNode> _stripped = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PlanNode, PlanNode> _stripped = [with(ReferenceEqualityComparer.Instance)];
 
     internal PlanNode<TRoot, TResult> Strip<TRoot, TResult>(PlanNode<TRoot, TResult> root)
     {

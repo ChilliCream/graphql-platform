@@ -31,7 +31,6 @@ public sealed class CompiledSuspendedCleanupTests
         Assert.Equal(["release:7:False", "outer:7:False"], compiled.Events);
     }
 
-
     [Fact]
     public async Task RunAsync_Should_MatchTheWalk_When_CanceledDuringAUsingBody()
     {

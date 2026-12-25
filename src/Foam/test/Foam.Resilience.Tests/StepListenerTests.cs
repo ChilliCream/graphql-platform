@@ -56,7 +56,7 @@ internal sealed partial record WaitForever(TaskCompletionSource Entered)
     private async Task<int> Execute(CancellationToken cancellationToken)
     {
         Entered.SetResult();
-        await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, cancellationToken);
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         return 0;
     }
 }

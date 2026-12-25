@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Foam.Testing;
 using Foam.Tests.ExecutionExpectations;
 using Foam.Tests.Projects;
-using static Foam.Flow;
 
 namespace Foam.Tests;
 

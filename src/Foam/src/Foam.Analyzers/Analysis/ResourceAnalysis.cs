@@ -42,7 +42,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                 continue;
             }
 
-            firstUses ??= new(StringComparer.Ordinal);
+            firstUses ??= [with(StringComparer.Ordinal)];
             foreach (var resource in resources)
             {
                 if (!firstUses.TryGetValue(resource, out var first))
@@ -136,7 +136,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                 else if (!analysis.IsUnreachableRecovery)
                 {
                     var active = new SortedSet<string>(StringComparer.Ordinal);
-                    for (Region? current = region; current is not null; current = current.Parent)
+                    for (var current = region; current is not null; current = current.Parent)
                     {
                         active.UnionWith(current.Resources);
                     }
@@ -213,13 +213,13 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         analysis.HasUnknownServices |= contract.HasUnknownServices;
         if (contract.Services.Count != 0)
         {
-            (analysis.Services ??= new(StringComparer.Ordinal)).UnionWith(contract.Services);
+            (analysis.Services ??= [with(StringComparer.Ordinal)]).UnionWith(contract.Services);
         }
         foreach (var resource in contract.OptionalResources)
         {
             if (!region.Supplies(resource))
             {
-                (analysis.OptionalResources ??= new(StringComparer.Ordinal)).Add(resource);
+                (analysis.OptionalResources ??= [with(StringComparer.Ordinal)]).Add(resource);
             }
         }
     }
@@ -231,7 +231,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             return;
         }
 
-        Region? current = region;
+        var current = region;
         for (var branch = _concurrentBranch; branch is not null; branch = branch.Parent)
         {
             for (; !ReferenceEquals(current, branch.Boundary); current = current!.Parent)
@@ -241,7 +241,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                     return;
                 }
             }
-            (branch.Resources ??= new(StringComparer.Ordinal)).Add(resource);
+            (branch.Resources ??= [with(StringComparer.Ordinal)]).Add(resource);
         }
     }
 
@@ -253,7 +253,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     public void RecordChildSupplies(Region region)
     {
         var resources = new HashSet<string>(StringComparer.Ordinal);
-        for (Region? current = region; current is not null; current = current.Parent)
+        for (var current = region; current is not null; current = current.Parent)
         {
             resources.UnionWith(current.Resources);
         }

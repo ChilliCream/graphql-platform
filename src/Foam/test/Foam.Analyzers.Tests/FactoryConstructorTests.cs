@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 

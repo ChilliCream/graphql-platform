@@ -202,9 +202,9 @@ internal sealed partial class PlanInspector
             return
                 declaration
                     is SingleVariableDesignationSyntax
-                    {
-                        Parent: DeclarationPatternSyntax or RecursivePatternSyntax { Type: not null }
-                    }
+                {
+                    Parent: DeclarationPatternSyntax or RecursivePatternSyntax { Type: not null }
+                }
                 ? null
                 : (declaration.Span.End, default);
         }

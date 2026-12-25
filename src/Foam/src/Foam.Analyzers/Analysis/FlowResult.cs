@@ -13,7 +13,7 @@ internal sealed class FlowResult(FlowValue value, PlanOperationInfo node)
 
     public PlanOperationInfo Node { get; set; } = node;
 
-    public HashSet<string> Errors { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Errors { get; } = [with(StringComparer.Ordinal)];
 
     public Dictionary<string, ErrorTypeInfo>? ErrorTypes { get; private set; }
 
@@ -33,7 +33,7 @@ internal sealed class FlowResult(FlowValue value, PlanOperationInfo node)
 
     public void AddErrorType(ErrorTypeInfo type)
     {
-        var types = ErrorTypes ??= new(StringComparer.Ordinal);
+        var types = ErrorTypes ??= [with(StringComparer.Ordinal)];
         types[type.Name] = types.TryGetValue(type.Name, out var previous) ? previous.Join(type) : type;
     }
 

@@ -572,7 +572,7 @@ public sealed class OperandTests
         Assert.Equal("switch", Text(source, operands.Keyword));
         Assert.Equal(
             firstToken,
-            source.Substring(operands.Subject.Span.Start, operands.SubjectFirstTokenEnd - operands.Subject.Span.Start));
+            source[operands.Subject.Span.Start..operands.SubjectFirstTokenEnd]);
         Assert.Equal(["first", "second.Next"], operands.Results.Select(result => Text(source, result)));
     }
 
@@ -1098,7 +1098,7 @@ public sealed class OperandTests
         => method.Substring(span.Start, span.Length);
 
     private static string FirstToken(string method, ExpressionOperandsInfo operands)
-        => method.Substring(operands.Expression.Span.Start, operands.FirstTokenEnd - operands.Expression.Span.Start);
+        => method[operands.Expression.Span.Start..operands.FirstTokenEnd];
 
     // Returns the text of the composition method and the last call of its chain.
     private static (string Method, ContinuationOperationInfo Chain) Inspect(string source)

@@ -274,11 +274,15 @@ internal sealed class SyncChoiceProbe(Action<int>? onEvent = null)
 internal sealed partial record SyncCompiledChoice(int Input, UnmatchedChoiceError Unmatched, SyncChoiceProbe Probe)
 {
     private IStep<int> Execute() => Input == 3 ? Ok(30) : SyncChoiceSource(Probe, Probe.Add("create", "source"), Input, Unmatched)
-        .OrElse(failure => failure switch { string error => error.Length == 1 ? (error == "1") switch
+        .OrElse(failure => failure switch
         {
-            true => SyncChoiceResult(Probe, Probe.Add("create", "selected"), 10),
-            false => SyncChoiceResult(Probe, Probe.Add("create", "route"), 0)
-        } : Ok(40), _ => failure })
+            string error => error.Length == 1 ? (error == "1") switch
+            {
+                true => SyncChoiceResult(Probe, Probe.Add("create", "selected"), 10),
+                false => SyncChoiceResult(Probe, Probe.Add("create", "route"), 0)
+            } : Ok(40),
+            _ => failure
+        })
         .OrElse(failure =>
             failure switch
             {
@@ -404,11 +408,15 @@ internal sealed partial record CompiledChoiceSource(int Input, UnmatchedChoiceEr
 internal sealed partial record CompiledChoice(int Input, UnmatchedChoiceError Unmatched, List<string> Calls)
 {
     private IStep<int> Execute() => Input == 3 ? Ok(30) : CompiledChoiceSource(Input, Unmatched, Calls)
-        .OrElse(failure => failure switch { string error => error.Length == 1 ? error switch
+        .OrElse(failure => failure switch
         {
-            "1" => CompiledChoiceValue(Calls, "selected", 10),
-            _ => CompiledChoiceValue(Calls, "default", 20)
-        } : Ok(40), _ => failure });
+            string error => error.Length == 1 ? error switch
+            {
+                "1" => CompiledChoiceValue(Calls, "selected", 10),
+                _ => CompiledChoiceValue(Calls, "default", 20)
+            } : Ok(40),
+            _ => failure
+        });
 }
 
 [Step]

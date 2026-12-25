@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using Foam.Analyzers.Generators;
-using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Reflection;
@@ -6,13 +5,12 @@ using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Tests;
 
-public sealed partial class PlanNodeEmissionTests
+public sealed class PlanNodeEmissionTests
 {
     private static readonly CSharpParseOptions s_parse = new(LanguageVersion.CSharp15);
 

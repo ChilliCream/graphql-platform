@@ -5,7 +5,7 @@ public abstract partial class PlanVisitor
     private sealed class RecursiveRelinker(Dictionary<PlanNode, PlanNode?> targets, UnboundReadsVisitor variables)
         : PlanVisitor
     {
-        private readonly Dictionary<PlanNode, Entry> _entries = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<PlanNode, Entry> _entries = [with(ReferenceEqualityComparer.Instance)];
         private readonly Queue<Entry> _dirty = new();
         private readonly Queue<PlanNode> _deferred = new();
         private readonly List<Target> _newLinks = [];

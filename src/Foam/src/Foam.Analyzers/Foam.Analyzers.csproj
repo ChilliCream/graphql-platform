@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>$(AnalyzerTargetFramework)</TargetFramework>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
   </PropertyGroup>
@@ -8,7 +8,8 @@
     <Compile Include="..\Shared\DiagnosticDocs.cs" Link="DiagnosticDocs.cs" />
     <Compile Include="..\Shared\FoamMessage.cs" Link="FoamMessage.cs" />
     <InternalsVisibleTo Include="Foam.Analyzers.Tests" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+    <!-- Editors can host an older Roslyn than the SDK used by the compiler tests. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.9.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" VersionOverride="5.9.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>

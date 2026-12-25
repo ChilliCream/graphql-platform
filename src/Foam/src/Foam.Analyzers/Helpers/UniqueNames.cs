@@ -5,8 +5,8 @@ namespace Foam.Analyzers.Helpers;
 /// </summary>
 internal sealed class UniqueNames(ISet<string> reserved)
 {
-    private readonly HashSet<string> _taken = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _numbers = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _taken = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, int> _numbers = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// The names handed out so far, without the reserved ones.

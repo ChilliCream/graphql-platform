@@ -292,7 +292,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
         modifiers = modifiers.Replace(
             token,
             Token(token.LeadingTrivia, SyntaxKind.PrivateKeyword, token.TrailingTrivia));
-        for (var i = index + 1; i < modifiers.Count; )
+        for (var i = index + 1; i < modifiers.Count;)
         {
             var modifier = modifiers[i];
             if (modifier.Kind()
@@ -336,14 +336,14 @@ public sealed class StepCodeFixProvider : CodeFixProvider
 
         if (operand.Parent
                 is SelectClauseSyntax
+            {
+                Parent: QueryBodySyntax
                 {
-                    Parent: QueryBodySyntax
-                    {
-                        Clauses.Count: 0,
-                        Continuation: null,
-                        Parent: QueryExpressionSyntax query
-                    } body
-                } select
+                    Clauses.Count: 0,
+                    Continuation: null,
+                    Parent: QueryExpressionSyntax query
+                } body
+            } select
             && select.Expression == operand
             && suggestion is QueryExpressionSyntax { Body.Clauses: { Count: 1 } clauses }
             && clauses[0] is FromClauseSyntax from)

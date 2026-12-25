@@ -1,4 +1,3 @@
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 
 namespace Foam.Analyzers.Tests;
@@ -276,7 +275,7 @@ public class MochaTests
         bool withHost)
     {
         // arrange
-        var abstractions = MetadataReference.CreateFromFile(typeof(global::Mocha.Mediator.ISender).Assembly.Location);
+        var abstractions = MetadataReference.CreateFromFile(typeof(Mocha.Mediator.ISender).Assembly.Location);
         var test = new CompilationTest("""
             using Foam;
             using Mocha.Mediator;
@@ -320,7 +319,7 @@ public class MochaTests
         bool aliasOnly)
     {
         // arrange
-        var abstractions = MetadataReference.CreateFromFile(typeof(global::Mocha.Mediator.ISender).Assembly.Location);
+        var abstractions = MetadataReference.CreateFromFile(typeof(Mocha.Mediator.ISender).Assembly.Location);
         var reference = aliasOnly ? abstractions.WithAliases(["RealMocha"]) : abstractions;
         var test = new CompilationTest($$"""
             {{(aliasOnly ? "extern alias RealMocha;\n" : "")}}using Foam;

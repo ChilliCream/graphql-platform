@@ -7,7 +7,7 @@ trap 'rm -rf -- "$work"' EXIT
 
 cd "$root"
 dotnet pack src/Foam -c Release --no-restore -o "$work/feed" -m:1
-cp global.json "$work/"
+cp "$root/../../global.json" "$work/"
 export NUGET_PACKAGES="$work/packages"
 cd "$work"
 mkdir Consumer

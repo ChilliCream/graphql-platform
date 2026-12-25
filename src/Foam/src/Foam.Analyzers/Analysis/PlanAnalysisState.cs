@@ -18,7 +18,7 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     public BoundPlan Plan { get; } = plan;
     public CancellationToken CancellationToken { get; } = cancellationToken;
     public List<DiagnosticInfo> Diagnostics { get; } = [];
-    public SortedSet<string> Resources { get; set; } = new(StringComparer.Ordinal);
+    public SortedSet<string> Resources { get; set; } = [with(StringComparer.Ordinal)];
     public SortedSet<string>? Services { get; set; }
     public SortedSet<string>? OptionalResources { get; set; }
     public bool HasUnknownServices { get; set; }

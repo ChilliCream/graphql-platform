@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Foam.Analyzers.Tests;

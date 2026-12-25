@@ -1,5 +1,4 @@
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
@@ -76,7 +75,7 @@ internal static class ProjectionNames
                 {
                     return;
                 }
-                declarations ??= new(StringComparer.Ordinal);
+                declarations ??= [with(StringComparer.Ordinal)];
                 if (!declarations.TryGetValue(token.ValueText, out var matches))
                 {
                     declarations[token.ValueText] = matches = [];

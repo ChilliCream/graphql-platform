@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Runtime.Loader;
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 
 namespace Foam.Analyzers.Tests;

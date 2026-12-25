@@ -4,9 +4,12 @@
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" />
     <ProjectReference Include="../../src/Foam.Resilience/Foam.Resilience.csproj" />
     <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
-    <PackageReference Include="CookieCrumble.Xunit3" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
-    <PackageReference Include="Mocha.Mediator" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble/CookieCrumble.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.Xunit3/CookieCrumble.Xunit3.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.Analyzers/CookieCrumble.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../Mocha/src/Mocha.Mediator/Mocha.Mediator.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" />
     <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />
     <!-- These tests read the guides, which this repository keeps in website/content/docs/foam. -->
     <Compile Remove="GuideTests*.cs" />

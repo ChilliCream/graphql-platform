@@ -15,7 +15,7 @@ internal partial class ComputedPlanTypes
     internal const string GuessedTypeRejection = "type of another member";
 
     // The planned types of the lambda inputs and range variables, by declaration.
-    private readonly Dictionary<int, string> _slotTypes = new();
+    private readonly Dictionary<int, string> _slotTypes = [];
 
     // The operations whose type differs from the one that the plan had, by address.
     private HashSet<string>? _corrected;
@@ -201,7 +201,7 @@ internal partial class ComputedPlanTypes
 
     private (string? Type, bool IsRebound) SaveCorrection(PlanOperationInfo node, string type)
     {
-        (_corrected ??= new(StringComparer.Ordinal)).Add(node.Address);
+        (_corrected ??= [with(StringComparer.Ordinal)]).Add(node.Address);
         return SaveResult(node, type);
     }
 

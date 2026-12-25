@@ -1,5 +1,4 @@
 using System.Runtime.Loader;
-using CookieCrumble;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;

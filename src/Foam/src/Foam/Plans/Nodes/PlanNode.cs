@@ -34,7 +34,7 @@ public abstract class PlanNode
     internal virtual PlanNode WithoutCompiledMethod() => this;
 
     [ThreadStatic]
-    private static HashSet<PlanNode>? t_linkedPlans;
+    private static HashSet<PlanNode>? s_linkedPlans;
 
     private int _synchronous;
 
@@ -67,7 +67,7 @@ public abstract class PlanNode
 
     private protected static bool IsLinkedPlanSynchronous(PlanNode plan)
     {
-        var active = t_linkedPlans ??= new(ReferenceEqualityComparer.Instance);
+        var active = s_linkedPlans ??= [with(ReferenceEqualityComparer.Instance)];
         if (!active.Add(plan))
         {
             // A recursive edge cannot prove that all reachable steps are synchronous.

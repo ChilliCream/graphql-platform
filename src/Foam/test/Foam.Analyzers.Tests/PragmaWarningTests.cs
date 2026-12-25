@@ -1,4 +1,3 @@
-using CookieCrumble;
 using Microsoft.CodeAnalysis;
 
 namespace Foam.Analyzers.Tests;

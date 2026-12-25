@@ -1,6 +1,5 @@
 using Foam.Testing;
 using Foam.Tests.MixedPlanScenarios;
-using static Foam.Flow;
 
 namespace Foam.Tests;
 

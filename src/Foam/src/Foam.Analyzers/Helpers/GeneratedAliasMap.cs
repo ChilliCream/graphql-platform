@@ -29,7 +29,7 @@ internal static class GeneratedAliasMap
             if (start != index
                 && (index - start != 6 || string.CompareOrdinal(type, start, "global", 0, 6) != 0))
             {
-                (aliases ??= new(StringComparer.Ordinal)).Add(type.Substring(start, index - start));
+                (aliases ??= [with(StringComparer.Ordinal)]).Add(type.Substring(start, index - start));
             }
             index += 2;
         }

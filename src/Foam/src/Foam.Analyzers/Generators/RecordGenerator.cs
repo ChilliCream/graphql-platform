@@ -216,13 +216,16 @@ internal sealed class RecordGenerator(
             var rejections = CheckRejections(output.Where(static emission => emission.Rejection is not null))
                 .SelectMany(static (checks, _) => checks.IsEmpty ? [] : ImmutableArray.Create(checks))
                 .WithTrackingName("Foam.PlanRejection");
-            context.RegisterSourceOutput(rejections, static (production, checks) => { foreach (var check in checks)
+            context.RegisterSourceOutput(rejections, static (production, checks) =>
+            {
+                foreach (var check in checks)
                 {
                     if (check.Report is { } report)
                     {
                         production.ReportDiagnostic(report);
                     }
-                } });
+                }
+            });
         }
 
         var planErrors = _planErrors.Aggregate(

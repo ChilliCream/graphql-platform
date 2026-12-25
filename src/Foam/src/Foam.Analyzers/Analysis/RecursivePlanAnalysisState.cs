@@ -1,5 +1,4 @@
 using Foam.Analyzers.Binding;
-using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.Analysis;
 

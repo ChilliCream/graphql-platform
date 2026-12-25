@@ -11,7 +11,8 @@ internal sealed record WhenAllStep<TFirst, TSecond, TThird, TFourth>(
     public static Plan<
         WhenAllStep<TFirst, TSecond, TThird, TFourth>,
         (TFirst, TSecond, TThird, TFourth)
-    > Plan { get; } = CreatePlan();
+    > Plan
+    { get; } = CreatePlan();
 
     IPlan<(TFirst, TSecond, TThird, TFourth)> IStep<(TFirst, TSecond, TThird, TFourth)>.Plan => Plan;
 

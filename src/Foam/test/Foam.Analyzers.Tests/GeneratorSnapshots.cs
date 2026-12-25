@@ -82,7 +82,7 @@ internal static class GeneratorSnapshots
         }
         else
         {
-            snapshot.Add(contract.ToString()!, heading);
+            snapshot.Add(contract.ToString(), heading);
         }
     }
 

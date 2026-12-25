@@ -113,7 +113,7 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
                     {
                         if (trivia.IsKind(SyntaxKind.SingleLineCommentTrivia))
                         {
-                            (rejectedSwitches ??= new(StringComparer.Ordinal)).Add(trivia.ToString());
+                            (rejectedSwitches ??= [with(StringComparer.Ordinal)]).Add(trivia.ToString());
                         }
                     }
                     continue;
@@ -257,7 +257,7 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
         var cancellationToken = context.CancellationToken;
         if (authoredTrees is null)
         {
-            authoredTrees = new(StringComparer.Ordinal);
+            authoredTrees = [with(StringComparer.Ordinal)];
             foreach (var tree in context.Compilation.SyntaxTrees)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -313,9 +313,9 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
             }
             if (argument.Parent
                     is ArgumentSyntax
-                    {
-                        Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member }
-                    }
+                {
+                    Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member }
+                }
                 && CompositionOperationTable.Has(
                     member.Name.Identifier.ValueText,
                     CompositionOperationFlags.ErrorHandler))

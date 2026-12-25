@@ -442,7 +442,7 @@ internal sealed partial class StepDependencyGraph
 
         static bool IsError(DiagnosticInfo issue)
             => Errors.GetDescriptor(issue.DescriptorId).DefaultSeverity
-            == Microsoft.CodeAnalysis.DiagnosticSeverity.Error;
+            == DiagnosticSeverity.Error;
     }
 
     private static List<int> FinishOrder(List<int>?[] callees, CancellationToken cancellationToken)

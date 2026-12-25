@@ -193,7 +193,7 @@ public sealed class RuntimeDiagnosticTests
         var plan = PlanNode.Finally(body, release, new("Workflow.cs", 20, 5));
 
         // act
-        var pending = PlanNode.RunAsync(plan, default(Unit));
+        var pending = PlanNode.RunAsync(plan, default);
         Assert.False(pending.IsCompleted);
         gate.SetResult();
         var error = await Assert.ThrowsAsync<CleanupException>(async () => await pending);

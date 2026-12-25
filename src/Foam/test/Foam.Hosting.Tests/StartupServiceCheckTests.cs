@@ -2,7 +2,6 @@ using Foam.HostingFixtures;
 using Foam.HostingFixtures.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace Foam.Hosting.Tests;
 

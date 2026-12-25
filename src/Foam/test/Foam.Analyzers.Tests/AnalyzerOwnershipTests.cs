@@ -9,8 +9,8 @@ public sealed class AnalyzerOwnershipTests
     {
         // arrange
         var analyzerTypes = typeof(FoamGenerator).Assembly.GetTypes()
-            .Where(type => typeof(DiagnosticAnalyzer).IsAssignableFrom(type) &&
-                type.IsDefined(typeof(DiagnosticAnalyzerAttribute), inherit: false));
+            .Where(type => typeof(DiagnosticAnalyzer).IsAssignableFrom(type)
+            && type.IsDefined(typeof(DiagnosticAnalyzerAttribute), inherit: false));
 
         // act
         var owners = FoamAnalyzerSet.All.SelectMany(analyzer => analyzer.SupportedDiagnostics

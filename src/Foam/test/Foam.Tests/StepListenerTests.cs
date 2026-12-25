@@ -69,7 +69,7 @@ public sealed class StepListenerTests
         var runtime = new StepRuntime(listener);
 
         // act
-        var result = await runtime.RunAsync(Tests.StepListeners.ObservedCheckout.Plan, ObservedCheckout(1), default);
+        var result = await runtime.RunAsync(ObservedCheckout.Plan, ObservedCheckout(1), default);
 
         // assert
         Assert.Equal(10, result.Value);
@@ -506,7 +506,7 @@ public sealed class StepListenerTests
         var pending =
             entry == "step"
                 ? runtime.ExecuteAsync(ObservedCheckout(1), default)
-                : runtime.RunAsync(Tests.StepListeners.ObservedCheckout.Plan, ObservedCheckout(1), default);
+                : runtime.RunAsync(ObservedCheckout.Plan, ObservedCheckout(1), default);
 
         // assert
         Assert.True(pending.IsFaulted);
@@ -659,8 +659,8 @@ public sealed class StepListenerTests
         );
 
         // assert: only the compiled method of the composition is a frame of it.
-        Assert.Contains(nameof(Tests.StepListeners.ObservedCheckout), unselected.StackTrace);
-        Assert.Contains(nameof(Tests.StepListeners.ObservedCheckout), selected.StackTrace);
+        Assert.Contains(nameof(ObservedCheckout), unselected.StackTrace);
+        Assert.Contains(nameof(ObservedCheckout), selected.StackTrace);
     }
 
     [Fact]
@@ -675,7 +675,7 @@ public sealed class StepListenerTests
         );
 
         // assert: only the compiled method of the composition is a frame of it.
-        Assert.Contains(nameof(Tests.StepListeners.CallsThrowObserved), error.StackTrace);
+        Assert.Contains(nameof(CallsThrowObserved), error.StackTrace);
     }
 
     [Fact]
@@ -949,7 +949,7 @@ public sealed class StepListenerTests
     {
         // arrange
         var listener = Recording.Of<ChargeObserved>();
-        var plan = Tests.StepListeners.ValidatedCharges.Plan;
+        var plan = ValidatedCharges.Plan;
         Assert.True(plan.Root.HasCompiledMethod);
         if (walked)
         {
@@ -1032,7 +1032,7 @@ public sealed class StepListenerTests
         // arrange
         var listener = Recording.Of<HandwrittenCharge>();
         var plan =
-            Tests.StepListeners.ObservedCheckout.Plan.ReplaceAsync<ChargeObserved, HandwrittenCharge, int>(
+            ObservedCheckout.Plan.ReplaceAsync<ChargeObserved, HandwrittenCharge, int>(
                 static step => new HandwrittenCharge(step.Amount + 1)
             );
 
@@ -1142,7 +1142,7 @@ public sealed class StepListenerTests
         var plan = new Plan<BuiltRoot, int>(
             PlanNode.Call<BuiltRoot, ObservedCheckout, int>(
                 static (ref _, _) => new(1),
-                static () => Tests.StepListeners.ObservedCheckout.__FoamSharedPlan));
+                static () => ObservedCheckout.__FoamSharedPlan));
         var result = await runtime.ExecuteAsync(plan, new BuiltRoot(), default);
         Assert.Equal(10, result.Value);
         return new(plan.Root);
@@ -1294,7 +1294,7 @@ internal sealed partial record BlockObserved(TaskCompletionSource Entered)
     private async Task<int> Execute(CancellationToken cancellationToken)
     {
         Entered.SetResult();
-        await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, cancellationToken);
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         return 0;
     }
 }
@@ -1519,8 +1519,8 @@ internal sealed partial record BuildsTwice
 {
     private IStep<int> Execute()
         => from first in new HandwrittenCharge(1)
-        from second in new HandwrittenCharge(first)
-        select second;
+           from second in new HandwrittenCharge(first)
+           select second;
 }
 
 [Step]
@@ -1528,8 +1528,8 @@ internal sealed partial record BuildsSyncTwice
 {
     private IStep<int> Execute()
         => from first in new HandwrittenSyncCharge(1)
-        from second in new HandwrittenSyncCharge(first)
-        select second;
+           from second in new HandwrittenSyncCharge(first)
+           select second;
 }
 
 [Step]
@@ -1561,8 +1561,8 @@ internal sealed partial record CancelsThenCharges(CancellationTokenSource Source
 {
     private IStep<int> Execute()
         => from value in CancelObserved(Source, false)
-        from paid in ChargeObserved(value)
-        select paid;
+           from paid in ChargeObserved(value)
+           select paid;
 }
 
 internal sealed class HandwrittenCharge(int amount) : IStep<int>

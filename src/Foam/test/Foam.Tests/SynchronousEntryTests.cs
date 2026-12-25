@@ -1,4 +1,3 @@
-using static Foam.Flow;
 using static Foam.Tests.SynchronousEntries.Steps;
 
 namespace Foam.Tests.SynchronousEntries;
