@@ -741,6 +741,112 @@ public sealed class ProvidesPlannerTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void PlanOperation_Should_ReadParentOnce_When_ContextIsSetByObjectAndTypeOfInterface()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: orders
+            type Query {
+              orders: [Order!]!
+            }
+
+            type Order {
+              item: Item @provides(fields: "weight")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              weight: Int @external
+              holder: Holder @provides(fields: "... on Crate { weight }")
+            }
+
+            interface Holder {
+              sku: String!
+              part: Part
+            }
+
+            type Crate implements Holder @key(fields: "sku") {
+              sku: String!
+              weight: Int @external
+              part: Part
+            }
+
+            type Bag implements Holder @key(fields: "sku") {
+              sku: String!
+              part: Part
+            }
+
+            type Part @key(fields: "id") {
+              id: String!
+            }
+            """,
+            """
+            # name: shipping
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+              crateBySku(sku: String!): Crate @lookup @internal
+              partById(id: String!): Part @lookup @internal
+            }
+
+            type Item @key(fields: "sku") @context(name: "box") {
+              sku: String!
+              name: String
+            }
+
+            type Crate @key(fields: "sku") @context(name: "box") {
+              sku: String!
+              name: String
+            }
+
+            type Part @key(fields: "id") {
+              id: String!
+              partCost(weight: Int @require(field: "$box.weight")): Int
+            }
+            """,
+            """
+            # name: inventory
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+              crateBySku(sku: String!): Crate @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              weight: Int
+            }
+
+            type Crate @key(fields: "sku") {
+              sku: String!
+              weight: Int
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                item {
+                  sku
+                  holder {
+                    sku
+                    part {
+                      id
+                      partCost
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreatePartialProvidesSchema()
     {
         return ComposeSchema(

@@ -1,0 +1,130 @@
+id: b07eb379c990ba0667f38643dee72e8526ac2ca93aec5bd20f6c261aa8fac6ab
+operation:
+  - document: |
+      {
+        orders {
+          item {
+            sku
+            holder {
+              __typename @fusion__requirement
+              sku
+              part {
+                id
+                id @fusion__requirement
+                partCost
+              }
+              ... on Crate {
+                weight @fusion__requirement
+                sku @fusion__requirement
+              }
+            }
+            weight @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            item {
+              sku
+              holder {
+                __typename
+                sku
+                part {
+                  id
+                }
+                ... on Crate {
+                  sku
+                }
+              }
+              weight
+            }
+          }
+        }
+      hash: 2add7dfbe101932a1eb31ba48b731b1562dbe9863326df0221c6a5e0ce308f03
+      shortHash: 2add7dfb
+      xxHash: 14024213031240187502
+    resultSelectionSet: >-
+      { orders }
+  - id: 3
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_weight: Int, $__fusion_3_id: String!) {
+          partById(id: $__fusion_3_id) {
+            partCost(weight: $__fusion_2_weight)
+          }
+        }
+      hash: bc009f7a30b8665271fc12da24d843452ef3f36cc23aca02e8336e2eb3d2baad
+      shortHash: bc009f7a
+      xxHash: 8047183379590617843
+    lookupTypeName: Part
+    resultSelectionSet: >-
+      { partCost }
+    source: $.partById
+    target: $.orders.item.holder.part
+    requirements:
+      - name: __fusion_2_weight
+        type: Int
+        path: $.orders.item.holder.part
+        selectionMap: >-
+          $box.weight
+        contextRoots:
+          - name: box
+            path: $.orders.item.holder
+            types:
+              - Crate
+          - name: box
+            path: $.orders.item
+      - name: __fusion_3_id
+        type: String!
+        path: $.orders.item.holder.part
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 4
+  - id: 4
+    type: Operation
+    schema: inventory
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_sku: String!) {
+          crateBySku(sku: $__fusion_4_sku) {
+            weight
+          }
+        }
+      hash: ad29ca09feac54a0d8fa4a76bed66ded4a9723cc38a43b187e914729703eaa5d
+      shortHash: ad29ca09
+      xxHash: 3330810027718458123
+    lookupTypeName: Crate
+    resultSelectionSet: >-
+      { weight }
+    source: $.crateBySku
+    target: $.orders.item.holder<Crate>
+    requirements:
+      - name: __fusion_4_sku
+        type: String!
+        path: $.orders.item.holder<Crate>
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1
