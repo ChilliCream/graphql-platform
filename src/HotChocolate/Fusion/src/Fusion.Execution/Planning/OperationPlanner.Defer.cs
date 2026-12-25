@@ -1393,6 +1393,7 @@ public sealed partial class OperationPlanner
                 path,
                 injectionSelections,
                 dependentStepId: 0,
+                readerConditions: null,
                 stepIndex,
                 new RequirementAliasContext(
                     [],

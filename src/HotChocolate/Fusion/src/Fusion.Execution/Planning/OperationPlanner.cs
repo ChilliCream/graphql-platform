@@ -2012,6 +2012,7 @@ public sealed partial class OperationPlanner
                     ref current,
                     currentStep,
                     excludedStepIds: null,
+                    currentStep.Conditions,
                     index,
                     ref backlog,
                     ref steps,
@@ -2254,6 +2255,7 @@ public sealed partial class OperationPlanner
                     ref current,
                     isSplitByTypeConditions ? null : mergeWithExistingStep ? existingStep : currentStep,
                     isSplitByTypeConditions ? GetExcludedProviders(workItem, conditions, steps) : null,
+                    conditions,
                     indexBuilder,
                     ref backlog,
                     ref steps,
@@ -2273,6 +2275,7 @@ public sealed partial class OperationPlanner
                 stepId,
                 stepDepth,
                 mergeWithExistingStep ? existingStep : null,
+                conditions,
                 ref current,
                 indexBuilder,
                 ref backlog,
@@ -2827,6 +2830,28 @@ public sealed partial class OperationPlanner
         }
 
         return index == combined.Length;
+    }
+
+    /// <summary>
+    /// Determines whether <paramref name="step"/> runs whenever a reader with
+    /// <paramref name="conditions"/> runs, so that the reader can depend on it.
+    /// </summary>
+    internal static bool RunsForConditions(
+        OperationPlanStep step,
+        ExecutionNodeCondition[]? conditions)
+        => step.Conditions.Length == 0 || conditions is null || IsSubset(step.Conditions, conditions);
+
+    private static bool IsSubset(ExecutionNodeCondition[] subset, ExecutionNodeCondition[] superset)
+    {
+        foreach (var condition in subset)
+        {
+            if (Array.IndexOf(superset, condition) < 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static ExecutionNodeCondition[] CombineConditions(
@@ -3442,6 +3467,7 @@ public sealed partial class OperationPlanner
         ref PlanNode current,
         OperationPlanStep? excludedStep,
         ImmutableHashSet<int>? excludedStepIds,
+        ExecutionNodeCondition[] conditions,
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
         ref ImmutableList<PlanStep> steps,
@@ -3468,6 +3494,7 @@ public sealed partial class OperationPlanner
             ref current,
             excludedStep,
             excludedStepIds,
+            conditions,
             allowRequiringSchemaSteps: false,
             index,
             ref backlog,
@@ -3488,6 +3515,7 @@ public sealed partial class OperationPlanner
         ref PlanNode current,
         OperationPlanStep? excludedStep,
         ImmutableHashSet<int>? excludedStepIds,
+        ExecutionNodeCondition[] conditions,
         bool allowRequiringSchemaSteps,
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
@@ -3578,6 +3606,7 @@ public sealed partial class OperationPlanner
                 target.Path,
                 requirements,
                 dependentStepId,
+                conditions,
                 index,
                 requirementAliases,
                 out var updatedStep,
@@ -3751,6 +3780,7 @@ public sealed partial class OperationPlanner
         SelectionPath path,
         SelectionSetNode requirementSelections,
         int dependentStepId,
+        ExecutionNodeCondition[]? readerConditions,
         SelectionSetIndexBuilder index,
         RequirementAliasContext requirementAliases,
         out OperationPlanStep updatedStep,
@@ -3887,13 +3917,18 @@ public sealed partial class OperationPlanner
 
         List<(SelectionSetNode Node, uint Id)>? resolvableSelectionSets = null;
 
-        foreach (var entry in partitionUnresolvable)
+        // The unresolvable parts are only planned against the selection sets of this step if the step
+        // runs whenever their reader runs.
+        if (RunsForConditions(step, readerConditions))
         {
-            if (entry.SelectionSet.Id != targetSelectionSetId)
+            foreach (var entry in partitionUnresolvable)
             {
-                resolvableSelectionSets = [];
-                CollectChildSelectionSetIds(resolvable, index, resolvableSelectionSets);
-                break;
+                if (entry.SelectionSet.Id != targetSelectionSetId)
+                {
+                    resolvableSelectionSets = [];
+                    CollectChildSelectionSetIds(resolvable, index, resolvableSelectionSets);
+                    break;
+                }
             }
         }
 
