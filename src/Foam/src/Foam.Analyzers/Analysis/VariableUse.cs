@@ -263,8 +263,11 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
                         AddTupleCase(variable, variable.Designation);
                     }
                     break;
-                case ParenthesizedVariableDesignationSyntax:
-                    Add(pattern, "Deconstruct()");
+                case ParenthesizedVariableDesignationSyntax positions:
+                    if (!positions.Variables.All(IsUnused))
+                    {
+                        Add(positions, "Deconstruct()");
+                    }
                     break;
                 // A pattern of another type reads the boxed value.
                 case RecursivePatternSyntax recursive
@@ -276,7 +279,10 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
                     }
                     if (recursive.PositionalPatternClause is { } positional)
                     {
-                        Add(positional, "Deconstruct()");
+                        if (!positional.Subpatterns.All(item => IsUnused(item.Pattern)))
+                        {
+                            Add(positional, "Deconstruct()");
+                        }
                         AddTupleCase(recursive, recursive);
                     }
                     foreach (var property in recursive.PropertyPatternClause?.Subpatterns ?? default)
@@ -312,6 +318,36 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
                     break;
             }
         }
+
+        // C# does not call Deconstruct when it needs none of the parts. A nested pattern of discards still compares its
+        // part with null when the part can be null.
+        bool IsUnused(SyntaxNode part)
+            => part switch
+            {
+                DiscardPatternSyntax or DiscardDesignationSyntax => true,
+                ParenthesizedPatternSyntax parenthesized => IsUnused(parenthesized.Pattern),
+                VarPatternSyntax variable => IsUnused(variable.Designation),
+                ParenthesizedVariableDesignationSyntax nested => IsNeverNull(nested) && nested.Variables.All(IsUnused),
+                RecursivePatternSyntax
+                {
+                    Type: null,
+                    PositionalPatternClause: { } nested,
+                    PropertyPatternClause: null,
+                    Designation: null
+                } => IsNeverNull(part) && nested.Subpatterns.All(item => IsUnused(item.Pattern)),
+                _ => false
+            };
+
+        bool IsNeverNull(SyntaxNode part)
+            => model.GetOperation(part, cancellationToken)
+                is IPatternOperation
+                {
+                    InputType:
+                    {
+                        IsValueType: true,
+                        OriginalDefinition.SpecialType: not SpecialType.System_Nullable_T
+                    }
+                };
 
         // The member of the variable has the given position in a dotted name such as Inner.Count.
         void AddProperty(SubpatternSyntax property, int position)

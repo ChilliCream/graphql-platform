@@ -104,7 +104,7 @@ Fix any C# errors in the block. If it creates a step, compose that step instead 
 - a call of a struct method that is not `readonly`, except `Equals`, `GetHashCode`, `ToString` and `CompareTo`
 - an extension method, property or indexer with a `ref` receiver
 - a method that C# calls for you on a struct when it is not `readonly`, or when it is an extension with a `ref` receiver:
-  - `Deconstruct` for a positional pattern such as `value is (1, _)` or `value is var (a, b)`
+  - `Deconstruct` for a positional pattern such as `value is (1, _)` or `value is var (a, b)`. C# does not call it when every part is a discard, such as `value is (_, _)`, so that pattern is not a write. A nested pattern of discards counts as a discard only when its part cannot be null
   - `TryGetValue` of a `[Union]` struct for a pattern or `case` label that asks for a type or a constant, such as `value is int` or `value is > 5`, and for a pattern with positions behind one for an object, such as `value is object and (7, 1)`. The same patterns on the `Value` of the union count too, such as `value is { Value: int }`
   - `Cast` for a range variable with a type, such as `from int id in value` or `join int id in value`
   - `Slice` for a range, or for a list pattern that uses the slice
@@ -123,6 +123,8 @@ A member of the struct wins over an extension with a `ref` receiver only when C#
 
 Foam rejects these uses as well, although they write nothing:
 
+- a positional pattern that names the type of a part, such as `value is (int _, _)`, when every value of the part has that type
+- a nested pattern of discards, such as `value is ((_, _), _)`, over a value from a generated factory
 - a range variable with a type over a value from a generated factory, when the struct has a `Cast` with a constraint and an extension `Cast` with a `ref` receiver is in scope, even if the type meets the constraint
 - a pattern such as `value is object o and (7, _)` on a `[Union]` struct that can write in the `TryGetValue` for `object` or `ITuple`, although C# matches the positions of `o`
 - a pattern such as `value is { Value: (7, _) }` on such a union, although C# sometimes matches the positions of the object in `Value`, for example when an earlier `case` has already read it

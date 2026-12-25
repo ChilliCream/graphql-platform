@@ -1134,6 +1134,7 @@ public sealed class CopiedNameDiagnosticTests
     [InlineData("T.Look()")]
     [InlineData("T[0] > 0")]
     [InlineData("T is { IsFirst: true }")]
+    [InlineData("T is (_, _) { Id: 1 }")]
     public void Generate_Should_KeepTheCheck_When_TheConditionOnlyReadsTheCheckedStruct(string read)
     {
         foreach (var body in ComposeAroundCheck(read))
@@ -1206,6 +1207,7 @@ public sealed class CopiedNameDiagnosticTests
     [InlineData("T is { Value: int }", "new Known()", "Known")]
     [InlineData("(from id in T select id).Count() == 1", "new Rows()", "Rows")]
     [InlineData("T is [_, .. _]", "Seed", "Draft")]
+    [InlineData("T is var (_, _)", "new Mark()", "Mark")]
     [InlineData("T[0] == 0", "new Ring()", "Ring")]
     // The list ends after five members. Behind it only an exempt method keeps the check.
     [InlineData("T.In.In.In.In.In.Peek()", "new Box<Box<Box<Box<Box<Draft>>>>>()", "Box<Box<Box<Box<Box<Draft>>>>>")]
