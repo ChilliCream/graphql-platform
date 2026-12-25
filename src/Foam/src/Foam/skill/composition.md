@@ -65,6 +65,10 @@ public sealed partial record RenameIfNeededQuery(int Id, string Name)
 - **A check in one arm proves nothing for the code after the branch.** A write after the branch needs the check on every arm, or after the branch. See [conditions](conditions.md).
 - **`When(false)` skips the step and succeeds.** It exists for steps that return no value, such as a notification. Never use it on a check.
 
+## Use one step name in several namespaces
+
+Name the check `CanWrite` in `Projects` and in `Initiatives`. C# picks the step by its arguments, and only the errors and conditions of that step apply: `CanWrite(project)` runs the check of `Projects`, `CanWrite(initiative)` the one of `Initiatives`. Put all `using static` lines in one place, best as `global using static` in one file, because a nearer import hides the others. For two steps with the same inputs, qualify the call ([FOAM202](../diagnostics/foam202.md)): `Projects.Steps.CanWrite(project)`.
+
 ## Run a step for each item, overlap steps, collect all errors
 
 ```csharp
@@ -116,13 +120,12 @@ public sealed partial record HaveSameName(int First, int Second)
 }
 ```
 
-- **`ForEach` and `ParallelForEach` return the values in the order of the items**, as an `ImmutableArray<T>`. When the body returns no value, the loop returns `IStep<Unit>`.
+- **`ForEach` and `ParallelForEach` return the values in the order of the items**, as an `ImmutableArray<T>`. When the body returns no value, the loop returns `IStep<Unit>`. Prefer one leaf with one query when a loop would make one database call for each item.
 - **Call `ForEach(items, ...)`, never `items.ForEach(...)` or `items.Select(...)`.** The list's own methods create steps and do not run them ([FOAM221](../diagnostics/foam221.md), [FOAM220](../diagnostics/foam220.md)).
 - **`ParallelForEach` adds no threads.** It overlaps the time that the items wait. A body in which nothing waits runs one item at a time ([FOAM226](../diagnostics/foam226.md)): use `ForEach` there. Without `maxDegreeOfParallelism` the limit is the processor count, which is 1 on one CPU, so set it for I/O.
 - **Items and branches that overlap share what they are given.** A `DbContext` from the service provider is one instance for all of them and is not safe for concurrent use, and the build cannot see it. Use `ForEach`, or [give each item its own](../composition/when-all.md#scoped-services-in-overlapping-steps). The build does see a shared `[Scoped]` resource ([FOAM512](../diagnostics/foam512.md)).
 - **`WhenAll` and `Validate` return a tuple.** Take it apart with one lambda parameter for each value: `.Map((first, second) => ...)` or `.Then((id, name) => ...)`.
 - **`Validate` is for steps that do not depend on each other.** After it, the errors of the steps inside are one `ValidationFailed`, and `failed.Errors` holds them as objects, in written order. A handler or a retry for one of those errors goes on the step inside.
-- **Prefer one leaf with one query** when a loop would make one database call for each item.
 
 ## Call a composition from itself
 
@@ -141,8 +144,7 @@ public sealed partial record GetPath(Folder Folder)
 }
 ```
 
-- **Give the recursion a branch that returns without the call.** The build reports [FOAM203](../diagnostics/foam203.md) only when no path of the cycle can return or fail. `GetPath` without its `null` branch still builds, because `ParseName` can fail. So a clean build does not prove that a recursion ends: check the branch yourself.
-- **Declare nothing extra.** Foam finds the errors of the cycle, here `InvalidName`.
+- **Give the recursion a branch that returns without the call.** The build reports [FOAM203](../diagnostics/foam203.md) only when no path of the cycle can return or fail. `GetPath` without its `null` branch still builds, because `ParseName` can fail. So a clean build does not prove that a recursion ends: check the branch yourself. Foam finds the errors of the cycle, here `InvalidName`.
 - **Data with a cycle or a very deep tree ends in the exception [FOAM927](../diagnostics/foam927.md).** When the data can be read as a flat list, prefer a leaf that loops.
 
 ## Know when a step is created
@@ -176,7 +178,6 @@ Console.WriteLine(await executor.ExecuteAsync(RenameFromForm("one", " ")) switch
 await executor.ExecuteAsync(RenameIfNeeded(1, "Draft", notify: true));
 await executor.ExecuteAsync(RenameIfNeeded(1, "Launch", notify: true));
 Console.WriteLine($"Messages: {string.Join(", ", outbox.Messages)}");
-
 var projects = await executor.ExecuteAsync(GetProjects([1, 2]));
 Console.WriteLine(string.Join(", ", projects.Value.Select(project => project.Name)));
 Console.WriteLine(await executor.ExecuteAsync(RenameAll([1, 2], "Plan")) switch

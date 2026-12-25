@@ -137,7 +137,7 @@ public class ResolutionTests
     }
 
     [Fact]
-    public async Task Link_Should_ReportAmbiguity_When_ScopesOverlap()
+    public async Task Link_Should_UseTheNearerImport_When_ScopesOverlap()
     {
         // arrange
         var test = new CompilationTest(Declarations);
@@ -156,7 +156,7 @@ public class ResolutionTests
         var run = test.Run();
 
         // assert
-        Assert.Equal("FOAM202", Assert.Single(await run.AnalyzeAsync()).Id);
+        Assert.Empty(await run.AnalyzeAsync());
         await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 

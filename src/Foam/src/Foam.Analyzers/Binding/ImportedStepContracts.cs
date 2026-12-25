@@ -85,7 +85,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         IEnumerable<FactoryReceiverInfo> namespaces,
         string name,
         int? arity,
-        Func<int, ITypeSymbol?>? readChildValue)
+        Func<int, ITypeSymbol?>? readChildValue,
+        IMethodSymbol? chosen)
     {
         if (!_hasImports)
         {
@@ -99,6 +100,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             foreach (var candidate in FindFactories(ns, "Steps", name, arity))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (chosen is not null
+                    && !SymbolEqualityComparer.Default.Equals(chosen.OriginalDefinition, candidate))
+                {
+                    continue;
+                }
                 if (factory is not null
                     && !SymbolEqualityComparer.Default.Equals(factory, candidate))
                 {

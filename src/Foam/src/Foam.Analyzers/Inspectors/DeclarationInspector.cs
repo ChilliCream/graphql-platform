@@ -11,7 +11,8 @@ namespace Foam.Analyzers.Inspectors;
 /// <summary>
 /// Identifies the owning marker and reads a single declaration and its execution contract.
 /// </summary>
-internal sealed partial class DeclarationInspector(FactoryUsingResolver usingResolver) : ISyntaxInspector
+internal sealed partial class DeclarationInspector(FactoryUsingResolver usingResolver, OverloadBinder overloads)
+    : ISyntaxInspector
 {
     private const string EntryName = "RunAsync";
     private const string ReplaceName = "Replace";
@@ -375,7 +376,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         var plan =
             failing is not null ? new PlanBodyInfo(site, default, PlanInspector.Reject(failing), CallCount: 0)
             : kind == ExecutionMethodKind.Composition
-                ? context.Inspect<PlanBodyInfo>(new PlanInspector(context, usingResolver), body)
+                ? context.Inspect<PlanBodyInfo>(new PlanInspector(context, usingResolver, overloads), body)
             : null;
         if (plan is not null)
         {

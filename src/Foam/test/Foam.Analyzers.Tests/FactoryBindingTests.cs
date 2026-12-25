@@ -128,7 +128,7 @@ public partial class FactoryBindingTests
         var run = test.Run();
 
         // assert
-        Assert.Equal("FOAM202", Assert.Single(run.GeneratorDiagnostics).Id);
+        await AssertErrorAsync(run, "Beta.Deleted");
         await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 

@@ -429,10 +429,10 @@ public sealed class CodeFixTests
     }
 
     [Theory]
-    [InlineData("using Foam;", "namespace App\n{\n    using static Other.Steps;")]
-    [InlineData("using Foam;\nusing static Other.Steps;", "namespace App\n{")]
-    public async Task RegisterCodeFixes_Should_OfferNothing_When_ImportWouldMakeAnotherCallAmbiguous(
-        string fileUsings, string namespaceStart)
+    [InlineData("using Foam;", "namespace App\n{\n    using static Other.Steps;", true)]
+    [InlineData("using Foam;\nusing static Other.Steps;", "namespace App\n{", false)]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_ImportWouldChangeAnotherCall(
+        string fileUsings, string namespaceStart, bool isAmbiguous)
     {
         // arrange
         var before = ImportCollisionSource.Replace("using Foam;", fileUsings, StringComparison.Ordinal)
@@ -443,7 +443,11 @@ public sealed class CodeFixTests
         Assert.Equal(2, diagnostics.Length);
         var withImport = before.Replace("namespace App\n{", "namespace App\n{\n    using static global::Storage.Steps;",
             StringComparison.Ordinal);
-        Assert.Contains(FoamCompilation.Verify(withImport).Diagnostics, diagnostic => diagnostic.Id == "FOAM202");
+        // Beside the other import, 'Save()' fits two steps equally well. Nearer than the other import, the new one
+        // hides it, and 'Save()' runs the other step without a diagnostic.
+        Assert.Equal(
+            isAmbiguous,
+            FoamCompilation.Verify(withImport).Diagnostics.Any(static diagnostic => diagnostic.Id == "FOAM202"));
 
         // act
         var actions = await GetFixesAsync(document, diagnostics[0]);

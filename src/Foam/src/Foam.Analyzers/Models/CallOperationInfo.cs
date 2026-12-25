@@ -53,6 +53,11 @@ internal sealed record CallOperationInfo(
 
     public EquatableArray<StepIdentityInfo> AmbiguousFactories { get; init; }
 
+    /// <summary>
+    /// The choice of C# when the name belongs to several steps.
+    /// </summary>
+    public OverloadInfo? Overload { get; init; }
+
     public DiagnosticInfo? BindingDiagnostic { get; init; }
 
     public string? BoundStepHelper { get; init; }

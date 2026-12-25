@@ -34,6 +34,14 @@ internal readonly record struct CallDependencies(
                     names.Add(constructor.Name);
                     targets.Add(constructor);
                 }
+                else if (call.Overload is { } overload)
+                {
+                    if (overload.Selected is { } selected)
+                    {
+                        names.Add(selected.Name);
+                        targets.Add(selected);
+                    }
+                }
                 else if (call.FactoryName is { } name)
                 {
                     names.Add(name);

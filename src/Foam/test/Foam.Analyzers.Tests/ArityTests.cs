@@ -140,8 +140,17 @@ public partial class ArityTests
 
         // assert
         await AssertContractsAsync(original, originalCases);
-        var expectedAmbiguous = startWithWrapper ? 2 : 5;
-        Assert.Equal(expectedAmbiguous, added.GeneratorDiagnostics.Count(issue => issue.Id == "FOAM202"));
+        if (startWithWrapper)
+        {
+            // Only the extension form does not choose between the arities.
+            var issue = Assert.Single(added.GeneratorDiagnostics);
+            Assert.Equal("FOAM202", issue.Id);
+            Assert.Contains("'Source(Id).Choose()'", issue.GetMessage(), StringComparison.Ordinal);
+        }
+        else
+        {
+            await AssertContractsAsync(added, originalCases);
+        }
         await AssertContractsAsync(restored, originalCases);
         Assert.Equal(added.GeneratorDiagnostics.Select(issue => issue.ToString()),
             fresh.GeneratorDiagnostics.Select(issue => issue.ToString()));

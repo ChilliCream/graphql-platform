@@ -132,12 +132,18 @@ internal sealed class CallAnalysis(
         if (binding.Ambiguous)
         {
             var choices = binding.Candidates;
+            var candidates = DiagnosticChoices.List(choices.Select(DiagnosticChoices.Identity));
+            var builder = FoamDiagnosticBuilder.Create(Errors.AmbiguousStep, operation.Location).Step(step);
+            if (operation.Overload?.Helper is { } method)
+            {
+                builder.What($"'{call}' in '{step}' matches the step {candidates} and the helper method '{method}'.");
+            }
+            else
+            {
+                builder.What($"'{call}' in '{step}' matches multiple steps.").Found($"Candidates: {candidates}.");
+            }
             analysis.Diagnostics.Add(
-                FoamDiagnosticBuilder
-                    .Create(Errors.AmbiguousStep, operation.Location)
-                    .Step(step)
-                    .What($"'{call}' in '{step}' matches multiple steps.")
-                    .Found($"Candidates: {DiagnosticChoices.List(choices.Select(DiagnosticChoices.Identity))}.")
+                builder
                     .Guide(DiagnosticChoices.QualifyCall(operation, choices))
                     .Avoid("Do not rely on import order.")
                     .Build()

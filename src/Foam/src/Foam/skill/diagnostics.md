@@ -26,7 +26,7 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 | An input or member named `Plan`, `Result`, `RunAsync`, or `Error` on a step that can fail or a wrapper that is not generic | [FOAM107](../diagnostics/foam107.md) | Another name, such as `Reason` |
 | A `public` or `internal` `Execute` | [FOAM209](../diagnostics/foam209.md) | `private` |
 | A step call that Foam does not know: a typing error, or no `using static <Namespace>.Steps;` | [FOAM210](../diagnostics/foam210.md) | The name from the message, or the import |
-| A step name that exists in two imported namespaces | [FOAM202](../diagnostics/foam202.md) | `Projects.Steps.GetProjectById(id)` |
+| A step name of two imported namespaces, with arguments that fit both equally | [FOAM202](../diagnostics/foam202.md) | `Projects.Steps.GetProjectById(id)` |
 | A method or property of the composition with the name of a step or of an operation such as `Validate` | [FOAM206](../diagnostics/foam206.md), or [FOAM201](../diagnostics/foam201.md) whose message says that C# finds the member first | Rename the member, or qualify the call: `Steps.CanWrite(x)`, `Flow.Validate(...)` |
 | A helper method that returns a step | [FOAM212](../diagnostics/foam212.md), or FOAM201 whose message quotes your helper call, such as `cannot compose 'Load()'` | Write the steps of the helper at the call, or make the helper a composition and call its factory. The leaf that this FOAM201 message suggests does not fit a helper. |
 | An error or another type that is less visible than the step that uses it, such as an `internal` error of a `public` step | [FOAM222](../diagnostics/foam222.md) | A type that is at least as visible as the step |

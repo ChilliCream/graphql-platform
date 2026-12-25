@@ -467,6 +467,7 @@ internal sealed class ExtensionCallResolver(
             foreach (var type in scope.GetTypeMembers(name))
             {
                 if ((operation.FactoryArity is null || operation.FactoryArity == type.Arity)
+                    && (operation.Overload?.Selected is not { } selected || type.GetStepIdentity() == selected)
                     && type.IsRecord
                     && type.HasAttribute(Symbols.StepAttribute)
                     && _compilation.IsSymbolAccessibleWithin(type, Owner))

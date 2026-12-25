@@ -15,8 +15,10 @@ namespace Foam.Analyzers.Inspectors;
 /// <summary>
 /// Normalizes the authoring forms before local generated factories exist in the compilation.
 /// </summary>
-internal sealed partial class PlanInspector(InspectionContext context, FactoryUsingResolver usingResolver)
-    : ISyntaxInspector
+internal sealed partial class PlanInspector(
+    InspectionContext context,
+    FactoryUsingResolver usingResolver,
+    OverloadBinder overloads) : ISyntaxInspector
 {
     private SemanticModel Model => context.SemanticModel;
     private KnownTypeSymbols Symbols => context.Symbols;
@@ -960,8 +962,8 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
             var qualified = _factories.HasFactoryQualifier(expression, out var receiver);
             var canBindFactory = qualified ? receiver is not null : expression is SimpleNameSyntax;
             var arity = FindFactoryArity(expression);
-            var (imported, ambiguous, _, inaccessibleError) = canBindFactory
-                ? ReadImportedFactory(expression, receiver, name, arity)
+            var (imported, ambiguous, _, inaccessibleError, overload) = canBindFactory
+                ? ReadFactory(expression, receiver, name, arity, readChildValue: null)
                 : default;
             // A method group of a wrapper is rewritten around its child like a call.
             var factoryOperands = OperandInspector.ReadCall(expression, _methodStart);
@@ -979,6 +981,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
                 FactoryArity = arity,
                 IsFactoryMethodGroup = true,
                 AmbiguousFactories = ambiguous,
+                Overload = overload,
                 BindingDiagnostic = inaccessibleError is null
                     ? null
                     : InaccessibleErrorDiagnostic(expression, inaccessibleError)
@@ -1092,10 +1095,11 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
                 });
         }
         INamedTypeSymbol? inaccessibleError = null;
+        OverloadInfo? overload = null;
         if (receiver is null && constructor is null && factoryName is not null)
         {
             ITypeSymbol? value;
-            (imported, ambiguous, value, inaccessibleError) = ReadImportedFactory(
+            (imported, ambiguous, value, inaccessibleError, overload) = ReadFactory(
                 call,
                 factory,
                 factoryName,
@@ -1126,6 +1130,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
             FactoryArity = arity,
             ConstructedTypes = constructed,
             AmbiguousFactories = ambiguous,
+            Overload = overload,
             HiddenOperation = binding.HiddenOperation,
             IsHiddenByMember = binding.IsHiddenByMember,
             CanStepBehindMemberTakeCall = binding.CanStepBehindMemberTakeCall,
@@ -1218,8 +1223,10 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
         => FindSourceSteps(name, factory).Any();
 
     private IEnumerable<INamedTypeSymbol> FindSourceSteps(SimpleNameSyntax name, FactoryReceiverInfo? factory)
+        => FindSourceSteps(name.Identifier.ValueText, FindFactoryArity(name), factory);
+
+    private IEnumerable<INamedTypeSymbol> FindSourceSteps(string name, int? arity, FactoryReceiverInfo? factory)
     {
-        var arity = FindFactoryArity(name);
         // A file-level and a global directive can import the same namespace.
         foreach (var ns in _factories.GetFactoryNamespaces(factory).Distinct())
         {
@@ -1227,7 +1234,7 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
             {
                 continue;
             }
-            foreach (var record in scope.GetTypeMembers(name.Identifier.ValueText))
+            foreach (var record in scope.GetTypeMembers(name))
             {
                 if (record.IsRecord
                     && (arity is null || record.Arity == arity)
@@ -1240,6 +1247,88 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
     }
 
     private (
+        StepContract? Imported,
+        EquatableArray<StepIdentityInfo> Ambiguous,
+        ITypeSymbol? ChildWrapperValue,
+        INamedTypeSymbol? InaccessibleError,
+        OverloadInfo? Overload) ReadFactory(
+        ExpressionSyntax expression,
+        FactoryReceiverInfo? receiver,
+        string name,
+        int? arity,
+        Func<int, ITypeSymbol?>? readChildValue)
+    {
+        var (imported, ambiguous, value, inaccessibleError) = ReadImportedFactory(
+            expression,
+            receiver,
+            name,
+            arity,
+            readChildValue);
+        var importedCount = imported is null && inaccessibleError is null ? 0 : 1;
+        // Without a second candidate there is nothing to choose, and the call costs no binding.
+        if (ambiguous.Count == 0
+            && FindSourceSteps(name, arity, receiver).Take(2).Count() + importedCount < 2)
+        {
+            return (imported, ambiguous, value, inaccessibleError, null);
+        }
+
+        var (selected, tied) = overloads.Bind(expression, CancellationToken);
+        if (selected is null)
+        {
+            return (imported, ambiguous, value, inaccessibleError, tied.Count == 0 ? null : new(null, tied));
+        }
+
+        var step = ((INamedTypeSymbol)selected.ReturnType).GetStepIdentity();
+        if (FindOtherValue(expression, selected, step) is { } conflict)
+        {
+            return (null, default, null, null, conflict);
+        }
+        var overload = new OverloadInfo(step, default);
+        if (overloads.IsLocal(selected))
+        {
+            return (null, default, null, null, overload);
+        }
+        (imported, _, value, inaccessibleError) = ReadImportedFactory(
+            expression,
+            receiver,
+            name,
+            arity,
+            readChildValue,
+            selected);
+        return (imported, default, value, inaccessibleError, overload);
+    }
+
+    // Without the generated factories C# can bind the call to a referenced step or to a helper method. The types of the
+    // expressions that use the value then belong to that method, so its value has to have the same type.
+    private OverloadInfo? FindOtherValue(ExpressionSyntax expression, IMethodSymbol selected, StepIdentityInfo step)
+    {
+        var info = Model.GetSymbolInfo(expression, CancellationToken);
+        var bound = info.Symbol as IMethodSymbol;
+        if ((bound?.ReturnType ?? Model.GetTypeInfo(expression, CancellationToken).Type) is not INamedTypeSymbol other
+            || other.GetStepIdentity() == step
+            || ReadValue(other) is not { } value
+            || value == ReadValue((INamedTypeSymbol)selected.ReturnType))
+        {
+            return null;
+        }
+
+        // C# also gives the call a type when the arguments do not fit the only method it knows.
+        bound ??= info.CandidateSymbols.FirstOrDefault() as IMethodSymbol;
+        return bound?.HasAttribute(Symbols.StepFactoryAttribute) == false
+            ? new(null, new([step])) { Helper = bound.ContainingType.ToDisplayString() + "." + bound.Name }
+            : new(null, new([step, other.GetStepIdentity()]));
+
+        // A helper can return IStep<T> itself, which is not one of its own interfaces.
+        string? ReadValue(INamedTypeSymbol type)
+            => (
+                type.IsDefinition(Symbols.Step)
+                    ? type
+                    : type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)))
+                ?.TypeArguments[0]
+                .TypeName();
+    }
+
+    private (
         StepContract? Contract,
         EquatableArray<StepIdentityInfo> Ambiguous,
         ITypeSymbol? ChildWrapperValue,
@@ -1248,14 +1337,16 @@ internal sealed partial class PlanInspector(InspectionContext context, FactoryUs
         FactoryReceiverInfo? receiver,
         string name,
         int? arity,
-        Func<int, ITypeSymbol?>? readChildValue = null)
+        Func<int, ITypeSymbol?>? readChildValue = null,
+        IMethodSymbol? chosen = null)
         => _imports.ReadFactory(
             context,
             expression,
             _factories.GetImportNamespaces(receiver),
             name,
             arity,
-            readChildValue);
+            readChildValue,
+            chosen);
 
     private EquatableArray<ConstructedCallInfo> ReadConstructedFactoryTypes(
         InvocationExpressionSyntax call,

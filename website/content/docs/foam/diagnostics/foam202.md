@@ -14,13 +14,15 @@ description: "Ambiguous step call: what this Foam build error means and how to f
 
 # Why it fires
 
-Foam requires a factory call or method group in a composition to identify one step. When multiple factories match, Foam cannot tell which step's conditions and declared errors to use in the plan. This can happen even when C# can select an overload or find a closer import.
+Steps with the same name in different namespaces are overloads, and Foam uses the one that C# picks. The arguments decide, including between a generic and a non-generic step, and an import inside the namespace hides one at the top of the file.
+
+Foam reports FOAM202 when that does not lead to a single step: the arguments fit two steps equally well, or the call has a form in which Foam cannot follow the choice. It then does not know whose conditions and declared errors belong in the plan. For a call that fits two steps equally well, the C# compiler can report `CS0121` too.
 
 # How to fix it
 
-## Two static imports expose the same name
+## Two steps take the same inputs
 
-Use these declarations with either version of `Request` below:
+Use these declarations with each version of `Request` below:
 
 ```csharp
 using Foam;
@@ -44,15 +46,14 @@ namespace Archive
 }
 ```
 
-The bare `Load` matches both factories, even though the archive import is closer. This also applies when one import is global or the factories come from referenced assemblies.
+Both imports are in the same place and both steps take an `int`, so nothing tells them apart. Two `global using static` lines, or a global one next to one at the top of the file, count as the same place too.
 
 ```csharp
 using Foam;
+using static Archive.Steps;
 using static Catalog.Steps;
 
 namespace App;
-
-using static Archive.Steps;
 
 [Step]
 public sealed partial record Request(int Id)
@@ -61,7 +62,7 @@ public sealed partial record Request(int Id)
 }
 ```
 
-If you want the archive lookup, call `Archive.Steps.Load` directly. Use `Catalog.Steps.Load` for the catalog lookup.
+Name the namespace of the step you want. `Archive.Steps.Load` reads from the archive, `Catalog.Steps.Load` from the catalog.
 
 ```csharp
 using Foam;
@@ -75,67 +76,14 @@ public sealed partial record Request(int Id)
 }
 ```
 
-## A factory name has more than one generic arity
-
-Use these declarations with either version of `Request` below:
+The same applies when you pass the step by name instead of calling it:
 
 ```csharp
 using Foam;
-
-namespace Labels;
-
-[Step]
-public sealed partial record Adjust(IStep<int> Next)
-{
-    private IStep<int> Execute() => Next.Map(value => value + 1);
-}
-
-[Step]
-public sealed partial record Adjust<T>(IStep<T> Next)
-{
-    private IStep<T> Execute() => Next.Map(value => value);
-}
-```
-
-`Steps.Adjust` is already qualified, but both records are in the same namespace. The call does not say how many type arguments the factory takes.
-
-```csharp
-using Foam;
-
-namespace Labels;
-
-[Step]
-public sealed partial record Request(int Id)
-{
-    private IStep<int> Execute() => Steps.Adjust(Flow.Ok(Id));
-}
-```
-
-To select `Adjust<T>`, write its type argument. To select the non-generic record, use its positional constructor, `new Adjust(Flow.Ok(Id))`.
-
-```csharp
-using Foam;
-
-namespace Labels;
-
-[Step]
-public sealed partial record Request(int Id)
-{
-    private IStep<int> Execute() => Steps.Adjust<int>(Flow.Ok(Id));
-}
-```
-
-## A continuation names an ambiguous method group
-
-A method group passes a factory by name rather than calling it. Using the `Catalog` and `Archive` declarations from the first example, the bare `Load` still matches both factories.
-
-```csharp
-using Foam;
+using static Archive.Steps;
 using static Catalog.Steps;
 
 namespace App;
-
-using static Archive.Steps;
 
 [Step]
 public sealed partial record Request(int Id)
@@ -143,8 +91,6 @@ public sealed partial record Request(int Id)
     private IStep<string> Execute() => Flow.Ok(Id).Then(Load);
 }
 ```
-
-Qualify the method group, just as you would for a direct call. If the factory name has several generic arities, include the needed type arguments or use a lambda that constructs the intended record.
 
 ```csharp
 using Foam;
@@ -155,6 +101,64 @@ namespace App;
 public sealed partial record Request(int Id)
 {
     private IStep<string> Execute() => Flow.Ok(Id).Then(Archive.Steps.Load);
+}
+```
+
+## An argument fits both steps
+
+Use these declarations with either version of `Request` below:
+
+```csharp
+using Foam;
+
+namespace Catalog
+{
+    [Step]
+    public sealed partial record Find(string Title)
+    {
+        private Result<string> Execute() => Flow.Ok(Title ?? "Any title");
+    }
+}
+
+namespace Archive
+{
+    [Step]
+    public sealed partial record Find(int? Year)
+    {
+        private Result<string> Execute() => Flow.Ok($"Archived in {Year}");
+    }
+}
+```
+
+The inputs have different types, but `null` converts to both of them.
+
+```csharp
+using Foam;
+using static Archive.Steps;
+using static Catalog.Steps;
+
+namespace App;
+
+[Step]
+public sealed partial record Request
+{
+    private IStep<string> Execute() => Find(null);
+}
+```
+
+Give the argument a type, or name the namespace of the step. An argument of type `dynamic` needs the same: its type is only known at run time.
+
+```csharp
+using Foam;
+using static Archive.Steps;
+using static Catalog.Steps;
+
+namespace App;
+
+[Step]
+public sealed partial record Request
+{
+    private IStep<string> Execute() => Find((int?)null);
 }
 ```
 
@@ -177,50 +181,62 @@ namespace Catalog
 namespace Archive
 {
     [Step]
-    public sealed partial record Label(IStep<string> Next)
+    public sealed partial record Label(IStep<string> Next, int Year)
     {
-        private IStep<string> Execute() => Next.Map(title => $"Archived: {title}");
+        private IStep<string> Execute() => Next.Map(title => $"Archived in {Year}: {title}");
     }
 }
 ```
 
-Both namespace imports make a `Label` extension visible to Foam, even though C# finds the archive extension in the closer scope.
+Foam does not choose between wrappers that you call as an extension method, even though only one `Label` fits here.
 
 ```csharp
+using Archive;
 using Catalog;
 using Foam;
 
 namespace App;
 
-using Archive;
-
 [Step]
 public sealed partial record Request(string Title)
 {
-    private IStep<string> Execute() => Flow.Ok(Title).Label();
+    private IStep<string> Execute() => Flow.Ok(Title).Label(2024);
 }
 ```
 
-Use the intended wrapper's qualified `Steps` factory and pass the child as its first argument. If same-named wrappers differ by generic arity, you can also select a generic wrapper by writing its type arguments on the extension call.
+Call the factory of the wrapper and pass the child as its first argument. With both `Steps` classes imported, the arguments choose the wrapper.
 
 ```csharp
 using Foam;
+using static Archive.Steps;
+using static Catalog.Steps;
 
 namespace App;
 
 [Step]
 public sealed partial record Request(string Title)
 {
-    private IStep<string> Execute() => Archive.Steps.Label(Flow.Ok(Title));
+    private IStep<string> Execute() => Label(Flow.Ok(Title), 2024);
 }
 ```
 
+If the wrappers have a different number of type parameters, you can also keep the extension method and write its type arguments.
+
+## One of the steps is in a referenced project
+
+A call can be ambiguous for Foam although C# picks one step. This happens when one step is in your project, the other one is in a referenced project, and their values have different types.
+
+Foam reads your code before the factories of your own project exist. C# can then only find the step of the referenced project, and gives everything that uses the value the wrong type. Name the namespace of your own step, for example `Archive.Steps.Load(Id)`.
+
+The same happens when you import a helper method that has the name of the steps and returns an `IStep<T>` with another value type: name the namespace of the step, or rename the helper.
+
 # What not to do
 
-Do not reorder imports or move one into a closer scope to make C# prefer it. Foam can still see both candidates. If the conflict is between different generic arities, changing just the argument types does not remove the extra candidate.
+Do not move one import into a closer scope to silence the error. The closer import then wins for every call in that namespace, also for calls that need the other step. Keep all `using static` lines for steps in one place, best as `global using static` in one file.
 
 # Related
 
+- [Steps with the same name](../composition/index.md#steps-with-the-same-name): how a call picks its step.
 - [FOAM210: Unknown step](./foam210.md): no visible factory matches.
 - [FOAM206: Unexpected operation binding](./foam206.md): C# selects a different operation from the one Foam analyzed.
 - [Run a step on its own](../running-steps.md#run-a-step-in-a-script-or-a-test): find a generated factory in the step's namespace.

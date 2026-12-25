@@ -65,6 +65,61 @@ In the last row, both `select` and `Map` compute a value without running a step.
 
 The examples on the pages of this section leave out the record and its `Execute` method and show only the expression it returns. They use `using static Foam.Flow;` for Foam's own methods and `using static Projects.Steps;` for the steps. Foam generates the `Steps` class in the namespace of your steps, so replace `Projects` with that namespace in your own project.
 
+# Steps with the same name
+
+Steps in different namespaces can have the same name. C# picks one by the types of the arguments, as it does for overloaded methods. The operation gets the errors and conditions of that step only.
+
+Here, `Projects` and `Initiatives` each have a `CanWrite` step for their own type:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Initiatives.Steps;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public readonly partial record struct CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Ok() : Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public readonly partial record struct CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Ok() : Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    [Step]
+    public sealed partial record CanLink(Projects.Project Project, Initiatives.Initiative Initiative)
+    {
+        private IStep<Unit> Execute()
+            => CanWrite(Project).Then(_ => CanWrite(Initiative));
+    }
+}
+```
+
+The first call runs the check of `Projects` and the second one the check of `Initiatives`, so `CanLink` can return `ProjectLocked` or `InitiativeLocked`.
+
+Put all `using static` lines for steps in one place, best as `global using static` in one file. If you import `Projects.Steps` at the top of the file and `Initiatives.Steps` inside the namespace, the closer import hides the other one, and `CanWrite(Project)` no longer compiles.
+
+If two steps also take the same inputs, name the namespace in the call, as in `Projects.Steps.CanWrite(project)`. A call that fits both steps fails the build with [FOAM202](../diagnostics/foam202.md).
+
 # All functions
 
 Each name links to its explanation and examples.

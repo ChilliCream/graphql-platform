@@ -181,7 +181,7 @@ Failed: ProjectNotFound { Id = 3 }
 ## Follow these rules everywhere
 
 1. **Only an executor or a plan runs a step.** Keep `Execute` private and never call it. Inside a composition, never await, run or send anything: call the factory.
-2. **One match per step name.** If two imported namespaces declare the same step, qualify the call: `Projects.Steps.GetProjectById(id)`.
+2. **Steps in different namespaces can share a name.** C# picks one by the arguments. If two fit equally, qualify the call: `Projects.Steps.GetProjectById(id)`. See [composition](composition.md#use-one-step-name-in-several-namespaces).
 3. **A check covers the name it received.** A changed value needs a new name and its own check. See [conditions](conditions.md).
 4. **Fix the first FOAM diagnostic first.** Its message names the step, what Foam found, and the edit to make. Its page, such as `diagnostics/foam401.md`, is in the installed docs, which match your compiler: [diagnostics](diagnostics.md) says where they are and lists the frequent fixes. Done means the diagnostic is gone, the check or error that it protects is still in the plan, and a test covers it.
 

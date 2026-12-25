@@ -83,7 +83,8 @@ internal sealed class StepFileInfo
             ResultCases = [valueCase, .. (canFail ? ErrorCases : [])];
         }
         var resultInterface = hasTypedResult ? $", global::Foam.ITypedStep<{Value}, {Type}.Result>" : "";
-        Declaration = $"partial {shape.Declaration} {Type} : {(hasTypedErrors ? typed : step)}{resultInterface}";
+        PartialDeclaration = $"partial {shape.Declaration} {Type}";
+        Declaration = $"{PartialDeclaration} : {(hasTypedErrors ? typed : step)}{resultInterface}";
         var result = $"global::Foam.Result<{Value}>";
         _explicitEntry = contract.Name == "RunAsync" ? step : null;
         var method = _explicitEntry is null ? "RunAsync" : $"{step}.RunAsync";
@@ -172,6 +173,7 @@ internal sealed class StepFileInfo
     public string QualifiedType { get; }
     public string DisplayName { get; }
     public string Visibility { get; }
+    public string PartialDeclaration { get; }
     public string Declaration { get; }
     public EquatableArray<string> Errors { get; }
     public EquatableArray<string> RuntimeTagBounds { get; }
@@ -238,6 +240,9 @@ internal sealed class StepFileInfo
     /// </summary>
     public string InvokeRunAsync(string receiver)
         => (_explicitEntry is null ? receiver : $"(({_explicitEntry}){receiver})") + ".RunAsync(context)";
+
+    public string FactorySignature(IEnumerable<string> parameters)
+        => $"{Visibility} static {Type} {Type}({string.Join(", ", parameters)}){TypeParameterConstraints}";
 
     private static bool IsReferenceError(StepContract contract, string name)
         => contract.ErrorTypes.Any(type =>

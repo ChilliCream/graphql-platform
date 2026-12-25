@@ -45,6 +45,7 @@ public sealed class PlanBuilderTests
         "CallOperationInfo.IsHiddenByMember",
         "CallOperationInfo.IsRejectedByHidingStep",
         "CallOperationInfo.Name",
+        "CallOperationInfo.Overload",
         "CallOperationInfo.Source",
         "ChoiceOperationInfo.Binding",
         // Only flow analysis binds these. Lowering declares the variables of a condition from the pattern branches.

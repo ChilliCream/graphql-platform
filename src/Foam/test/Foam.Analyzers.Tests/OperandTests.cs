@@ -1161,7 +1161,10 @@ public sealed class OperandTests
             model,
             symbols,
             cancellationToken);
-        var inspector = new PlanInspector(context, new FactoryUsingResolver(compilation, default, cancellationToken));
+        var inspector = new PlanInspector(
+            context,
+            new FactoryUsingResolver(compilation, default, cancellationToken),
+            new OverloadBinder(compilation, declarations: null));
 
         Assert.True(inspector.TryHandle(symbols, method, model, cancellationToken, out var info));
 

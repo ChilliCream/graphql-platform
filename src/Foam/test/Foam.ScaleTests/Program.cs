@@ -23,6 +23,11 @@ if (args.Contains("--runtime"))
 }
 
 var count = args.Length == 0 ? 20_000 : int.Parse(args[0]);
+if (Array.IndexOf(args, "--overloads") is >= 0 and var overloads)
+{
+    OverloadMeasurements.Run(count, int.Parse(args[overloads + 1]));
+    return;
+}
 if (args.Contains("--inferred-calls"))
 {
     InferredCallMeasurements.Run(count, args.Contains("--track"), args.Contains("--verify"));

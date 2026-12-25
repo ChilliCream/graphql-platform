@@ -72,17 +72,16 @@ Foam.Bind.Root: Modified 1
 Foam.Candidates.Root: Modified 1
 Foam.Contract: Modified 1, Cached 1
 Foam.DeclarationSurface: Modified 1
-Foam.Declarations: Modified 1, Cached 2
+Foam.Declarations: Modified 2, Cached 1
 Foam.Dependencies: Unchanged 1
 Foam.Index: Modified 1
-Foam.Inspect: Modified 1, Unchanged 2
+Foam.Inspect: Modified 2, Unchanged 1
 Foam.InspectionCache: Modified 1
 Foam.Leaf: Modified 1, Cached 1
 Foam.Leaf.Sources: Modified 1, Cached 1
 Foam.Link: Cached 1
 Foam.Mocha.Module: Cached 1
 Foam.PlanNodeVerdict: Modified 1
-Foam.PlanRejection: Removed 1
 Foam.Root: Modified 1
 Foam.Root.PlanNodeDraft: Modified 1
 Foam.Root.PlanNodeSemantics: Modified 1
@@ -96,8 +95,7 @@ Foam.Steps.Files: Modified 2, Unchanged 1
 Unchanged Foam.Leaf.Alpha.Load.g.cs
 Added Foam.Leaf.Beta.Keep.g.cs
 Removed Foam.Leaf.Beta.Load.g.cs
-Added Foam.PlanNodes.App.Read.0.g.cs
-Removed Foam.RejectedPlan.App.Read.0.g.cs
+Modified Foam.PlanNodes.App.Read.0.g.cs
 Modified Foam.Root.App.Read.g.cs
 ```
 

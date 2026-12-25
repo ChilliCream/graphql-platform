@@ -63,10 +63,10 @@ Foam.Bind.Root: Modified 1
 Foam.Candidates.Root: Modified 1
 Foam.Contract: New 1, Cached 2
 Foam.DeclarationSurface: Modified 1
-Foam.Declarations: New 1, Cached 3
+Foam.Declarations: New 1, Modified 1, Cached 2
 Foam.Dependencies: Unchanged 1
 Foam.Index: Modified 1
-Foam.Inspect: New 1, Unchanged 3
+Foam.Inspect: New 1, Modified 1, Unchanged 2
 Foam.InspectionCache: Modified 1
 Foam.Leaf: New 1, Cached 2
 Foam.Leaf.Sources: New 1, Cached 2

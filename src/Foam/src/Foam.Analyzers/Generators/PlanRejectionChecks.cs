@@ -118,7 +118,11 @@ internal sealed class PlanRejectionChecks
                 or TypeNameDiagnostic.Anonymous
                 or TypeNameDiagnostic.Dynamic)
         || input.Rejection.Reason == "step-returning helper"
-            && input.BindingErrors.Any(issue => issue.DescriptorId == Errors.StepReturningHelper.Id);
+            && input.BindingErrors.Any(issue =>
+                issue.DescriptorId == Errors.StepReturningHelper.Id
+                // The call is ambiguous between a step and the helper.
+                || issue.DescriptorId == Errors.AmbiguousStep.Id && issue.Location == input.Rejection.Location
+            );
 
     private static HashSet<(string Id, Location Location)> EffectiveErrors(
         IEnumerable<Diagnostic> issues,

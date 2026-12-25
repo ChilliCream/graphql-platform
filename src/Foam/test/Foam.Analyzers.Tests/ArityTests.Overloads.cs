@@ -32,7 +32,7 @@ public partial class ArityTests
     [InlineData("Flow.Ok<Ready>(Id).Then(Steps.Choose)", "Id")]
     [InlineData("Flow.Ok<Ready>(42).Then(Steps.Choose)", "42")]
     [InlineData("Flow.Ok<Ready>(int.MaxValue).Then(Steps.Choose)", "int.MaxValue")]
-    public async Task Link_Should_ReportAmbiguity_When_AContinuationPayloadConvertsToASourceStep(
+    public async Task Link_Should_ReportTheIndirectStep_When_AContinuationPayloadConvertsToASourceStep(
         string body,
         string payload)
     {
@@ -49,13 +49,14 @@ public partial class ArityTests
         // assert
         var tree = run.Input.SyntaxTrees.Single(static tree => tree.FilePath == "Caller.cs");
         Assert.Equal(
-            [("FOAM205", "Caller.cs", payload), ("FOAM202", "Caller.cs", "Steps.Choose")],
+            [("FOAM205", "Caller.cs", payload), ("FOAM214", "Caller.cs", "Steps.Choose")],
             issues.Select(issue => GetDiagnosticDetails(issue, tree)));
         Assert.Contains($"'{payload}' creates an unexecuted step", issues[0].GetMessage(), StringComparison.Ordinal);
-        Assert.StartsWith("'Steps.Choose' in 'App.Caller' matches multiple steps.", issues[1].GetMessage(), StringComparison.Ordinal);
+        // C# picks the wrapper, because the payload is itself a step.
+        Assert.StartsWith("'App.Caller' composes", issues[1].GetMessage(), StringComparison.Ordinal);
         Assert.Equal(GetReadyPayloadSpan(tree), issues[0].Location.SourceSpan);
         Assert.Equal(("App", 1), GetSelectedFactory(run.Output, tree, "Choose"));
-        Assert.Null(run.Output.GetTypeByMetadataName("App.Caller+Error"));
+        Assert.Equal(["App.DeniedA"], GetContractErrors(run, "App.Caller"));
     }
 
     [Fact]
@@ -159,14 +160,13 @@ public partial class ArityTests
 
         // assert
         var tree = added.Input.SyntaxTrees.Single(static tree => tree.FilePath == "Caller.cs");
-        var issue = Assert.Single(await added.AnalyzeAsync());
-        Assert.Equal(("FOAM202", "Caller.cs", call), GetDiagnosticDetails(issue, tree));
-        Assert.StartsWith($"'{call}' in 'Consumer.Caller' matches multiple steps.", issue.GetMessage(), StringComparison.Ordinal);
+        Assert.Empty(await added.AnalyzeAsync());
         Assert.Equal((("Outside", 0), ("Outside", 1), ("Outside", 0)),
             (GetSelectedFactory(original.Output, tree, "Choose"), GetSelectedFactory(added.Output, tree, "Choose"),
                 GetSelectedFactory(restored.Output, tree, "Choose")));
         Assert.Equal(GetGeneratedFiles(fresh), GetGeneratedFiles(added));
         Assert.Equal(GetGeneratedFiles(original), GetGeneratedFiles(restored));
+        Assert.Equal(["Outside.DeniedA"], GetContractErrors(added, "Consumer.Caller"));
         Assert.Equal(["Outside.DeniedPlain"], GetContractErrors(restored, "Consumer.Caller"));
     }
 

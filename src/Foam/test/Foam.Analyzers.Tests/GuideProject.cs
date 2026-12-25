@@ -191,11 +191,11 @@ internal sealed partial class GuideProject
     }
 
     /// <summary>
-    /// Returns whether the block is a complete file with a namespace of its own.
+    /// Returns whether the block is a complete file with namespaces of its own.
     /// </summary>
     public static bool IsStandalone(string code)
-        => SyntaxFactory.ParseCompilationUnit(code, options: s_options).Members
-            is [FileScopedNamespaceDeclarationSyntax { Members.Count: > 0 }];
+        => SyntaxFactory.ParseCompilationUnit(code, options: s_options).Members is { Count: > 0 } members
+            && members.All(static member => member is BaseNamespaceDeclarationSyntax { Members.Count: > 0 });
 
     /// <summary>
     /// Returns whether the block only shows the head of a file.

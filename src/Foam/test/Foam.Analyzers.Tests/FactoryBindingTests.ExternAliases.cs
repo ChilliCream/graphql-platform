@@ -181,7 +181,7 @@ public partial class FactoryBindingTests
         Assert.Equal(["Producer", "Consumer", "Producer"],
             new[] { original, added, removed }.Select(r => GetBoundMethod(r, "Load").ContainingAssembly.Name));
         await AssertErrorAsync(original, "System.InvalidOperationException");
-        Assert.Equal("FOAM202", Assert.Single(added.GeneratorDiagnostics).Id);
+        await AssertErrorAsync(added, "Beta.Deleted");
         await AssertErrorAsync(removed, "System.InvalidOperationException");
         AssertPlanSource(removed, "App.Read", isLifted: true);
         await AssertMatchesFreshAsync(withCloserFactory, added);

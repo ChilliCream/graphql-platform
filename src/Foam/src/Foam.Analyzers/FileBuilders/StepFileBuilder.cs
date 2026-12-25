@@ -127,12 +127,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
             Writer.Line(
                 $"[global::{WellKnownTypes.GeneratedCode}(\"{WellKnownTypes.FactoryGenerator}\", \"{WellKnownTypes.FactoryGeneratorVersion}\")]");
         }
-        Writer.StartLine();
-        Writer.Write($"{model.Visibility} static {model.Type} {model.Type}(");
-        Writer.WriteSeparated(parameters);
-        Writer.Write(")");
-        Writer.Write(model.TypeParameterConstraints);
-        Writer.EndLine();
+        Writer.Line(model.FactorySignature(parameters));
         Writer.IncreaseIndent();
         Writer.StartLine();
         Writer.Write($"=> new {model.Type}(");

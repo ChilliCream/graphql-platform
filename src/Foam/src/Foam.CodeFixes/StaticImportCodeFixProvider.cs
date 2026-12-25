@@ -129,7 +129,7 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
                 continue;
             }
 
-            // Foam considers all visible static imports, even when C# would prefer a nearer one.
+            // The new import makes this call ambiguous, or hides the import that the call uses now.
             if (model.GetSymbolInfo(name, cancellationToken).Symbol
                     is { IsStatic: true, ContainingType: { } declaringType }
                 && !SymbolEqualityComparer.Default.Equals(factory, declaringType)

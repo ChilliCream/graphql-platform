@@ -147,6 +147,48 @@ public partial class GuideTests
         Assert.Equal(quoted, messages[0]);
     }
 
+    [Fact]
+    public async Task AmbiguousCallPage_Should_ReportOnlyTheBareCalls_When_CompilingEachExample()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM202");
+        var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
+        var quoted = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.TrimEnd();
+        var messages = new List<string>();
+        var reported = new List<int>();
+        var declarations = "";
+
+        // act
+        foreach (var (index, example) in examples.Index())
+        {
+            // Each section starts with the declarations of its examples.
+            if (!example.Contains("record Request", StringComparison.Ordinal))
+            {
+                declarations = example;
+                continue;
+            }
+
+            var test = new CompilationTest(declarations);
+            test.Add(example, "Example.cs");
+            var run = test.Run(allowAuthoredErrors: true);
+            var issues = await run.AnalyzeAsync();
+            if (issues.Length == 0)
+            {
+                run.AssertValid();
+                continue;
+            }
+
+            var issue = Assert.Single(issues);
+            Assert.Equal("FOAM202", issue.Id);
+            messages.Add(issue.GetMessage());
+            reported.Add(index);
+        }
+
+        // assert
+        Assert.Equal([1, 3, 6, 9], reported);
+        Assert.Equal(quoted, messages[0]);
+    }
+
     [Theory]
     [InlineData("=> Transaction(SaveBoth(First, Second))", "=> SaveBoth(First, Second)", 1)]
     [InlineData("[Step, Pre<TransactionScope>]\npublic sealed", "[Step]\npublic sealed", 2)]

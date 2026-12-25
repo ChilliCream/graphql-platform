@@ -20,6 +20,7 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
 {
     private readonly ConditionalWeakTable<SyntaxTree, FileInspection> _files = new();
     private readonly ConditionalWeakTable<SyntaxTree, ConcurrentDictionary<int, PlanNodeSemanticInput>> _plans = new();
+    private readonly ConcurrentDictionary<EquatableArray<StepIdentityInfo>, FactoryDeclarations> _factories = new();
     private readonly object _importsLock = new();
     private EquatableArray<int>? _globalImportTreeIndices;
 
@@ -40,35 +41,39 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
         }
         // Tree ordinals survive body-only edits. Resolve symbols against the current compilation.
         var usingResolver = new FactoryUsingResolver(csharpCompilation, globalImportTreeIndices, cancellationToken);
-        var results = ImmutableArray.CreateBuilder<InspectionInfo>();
-        ImmutableArray<DeclarationInfo>.Builder? pendingLoops = null;
-        foreach (var tree in compilation.SyntaxTrees)
+        var trees = csharpCompilation.SyntaxTrees;
+        var files = new FileInspection[trees.Length];
+        var hasOverloads = false;
+        for (var i = 0; i < files.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!_files.TryGetValue(tree, out var cached) || !cached.HasCurrentDependencies(compilation))
+            if (!_files.TryGetValue(trees[i], out var file) || !file.HasCurrentDependencies(compilation))
             {
-                var file = InspectFile(compilation, tree, usingResolver, cancellationToken);
-                if (!file.HasExternalParts)
+                file = InspectFile(
+                    csharpCompilation,
+                    trees[i],
+                    usingResolver,
+                    new OverloadBinder(csharpCompilation, declarations: null),
+                    cancellationToken);
+                if (!file.HasOverloads)
                 {
-                    // The current inspection supplies the dependencies even when its results are equal.
-                    if (equivalentTrees.TryGetValue(tree, out var originalTree)
-                        && _files.TryGetValue(originalTree, out var originalFile)
-                        && file.Results.AsSpan().SequenceEqual(originalFile.Results.AsSpan()))
-                    {
-                        file = file with { Results = originalFile.Results };
-                    }
-
-                    if (cached is not null)
-                    {
-                        // Another fork may publish between these calls. Each reader checks its own dependencies.
-                        _files.Remove(tree);
-                    }
-                    _files.GetValue(tree, _ => file);
+                    file = Remember(trees[i], file);
                 }
-                cached = file;
             }
-            results.AddRange(cached.Results);
-            if (cached is FileWithPendingLoops loops)
+            files[i] = file;
+            hasOverloads |= file.HasOverloads;
+        }
+        if (hasOverloads)
+        {
+            BindOverloads(csharpCompilation, files, usingResolver, cancellationToken);
+        }
+
+        var results = ImmutableArray.CreateBuilder<InspectionInfo>();
+        ImmutableArray<DeclarationInfo>.Builder? pendingLoops = null;
+        foreach (var file in files)
+        {
+            results.AddRange(file.Results);
+            if (file is FileWithPendingLoops loops)
             {
                 (pendingLoops ??= ImmutableArray.CreateBuilder<DeclarationInfo>()).AddRange(loops.Plans);
             }
@@ -76,6 +81,65 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
         return new(
             results.ToImmutable(),
             pendingLoops is null ? null : new(new(pendingLoops.ToImmutable()), new(compilation, this)));
+    }
+
+    // A call that can mean several steps needs every declaration first. Only the files with such a call are read twice.
+    private void BindOverloads(
+        CSharpCompilation compilation,
+        FileInspection[] files,
+        FactoryUsingResolver usingResolver,
+        CancellationToken cancellationToken)
+    {
+        var inspections = files.SelectMany(static file => file.Results).ToArray();
+        // A step gets no factory while its body has an error, and a body is not part of the declaration surface.
+        var rejected = new EquatableArray<StepIdentityInfo>(
+            inspections
+                .Where(static item => item.InvalidContract is not null)
+                .Select(static item => item.InvalidContract!.Identity));
+        var factories = _factories.GetOrAdd(
+            rejected,
+            _ =>
+                FactoryDeclarations.Create(
+                    inspections
+                        .Where(static item => item.Declaration is not null)
+                        .Select(static item => item.Declaration!),
+                    (CSharpParseOptions)compilation.SyntaxTrees[0].Options,
+                    cancellationToken));
+        var binder = new OverloadBinder(compilation, factories);
+        for (var i = 0; i < files.Length; i++)
+        {
+            if (files[i].HasOverloads && files[i].Factories != factories)
+            {
+                var tree = compilation.SyntaxTrees[i];
+                var file = InspectFile(compilation, tree, usingResolver, binder, cancellationToken) with
+                {
+                    HasOverloads = true,
+                    Factories = factories
+                };
+                files[i] = Remember(tree, file);
+            }
+        }
+    }
+
+    private FileInspection Remember(SyntaxTree tree, FileInspection file)
+    {
+        if (file.HasExternalParts)
+        {
+            return file;
+        }
+
+        // The current inspection supplies the dependencies even when its results are equal.
+        if (equivalentTrees.TryGetValue(tree, out var originalTree)
+            && _files.TryGetValue(originalTree, out var originalFile)
+            && file.Results.AsSpan().SequenceEqual(originalFile.Results.AsSpan()))
+        {
+            file = file with { Results = originalFile.Results };
+        }
+
+        // Another fork may publish between these calls. Each reader checks its own dependencies.
+        _files.Remove(tree);
+        _files.GetValue(tree, _ => file);
+        return file;
     }
 
     /// <summary>
@@ -103,15 +167,16 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
     }
 
     private FileInspection InspectFile(
-        Compilation compilation,
+        CSharpCompilation compilation,
         SyntaxTree tree,
         FactoryUsingResolver usingResolver,
+        OverloadBinder overloads,
         CancellationToken cancellationToken)
     {
         SemanticModel? model = null;
         ImmutableArray<InspectionInfo>.Builder? results = null;
         ImmutableArray<DeclarationInfo>.Builder? pendingLoops = null;
-        var inspector = new DeclarationInspector(usingResolver);
+        var inspector = new DeclarationInspector(usingResolver, overloads);
         var symbols = KnownTypeSymbols.GetOrCreate(compilation);
         var root = tree.GetRoot(cancellationToken);
         foreach (
@@ -142,9 +207,10 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
             .ToImmutableArray();
         var inspected = results?.ToImmutable() ?? [];
         var dependencies = dependencyTrees ?? [];
-        return pendingLoops is null
+        var file = pendingLoops is null
             ? new FileInspection(inspected, inspector.HasExternalParts, dependencies)
             : new FileWithPendingLoops(inspected, inspector.HasExternalParts, dependencies, pendingLoops.ToImmutable());
+        return overloads.NeedsDeclarations ? file with { HasOverloads = true } : file;
     }
 
     internal readonly record struct InspectionBatch(
@@ -162,6 +228,13 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
         bool HasExternalParts,
         ImmutableArray<WeakReference<SyntaxTree>> Dependencies)
     {
+        public bool HasOverloads { get; init; }
+
+        /// <summary>
+        /// The factories that the overloaded calls were bound against.
+        /// </summary>
+        public FactoryDeclarations? Factories { get; init; }
+
         public bool HasCurrentDependencies(Compilation compilation)
         {
             foreach (var dependency in Dependencies)

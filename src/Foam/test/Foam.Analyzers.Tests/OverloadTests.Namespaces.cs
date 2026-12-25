@@ -1,0 +1,406 @@
+namespace Foam.Analyzers.Tests;
+
+public sealed partial class OverloadTests
+{
+    private const string ProjectSteps = """
+        using Model;
+        namespace Projects
+        {
+            using Foam;
+            using static Foam.Flow;
+            public sealed record ProjectDenied(int Id);
+            [Step] public readonly partial record struct GetProjectById(int Id)
+            {
+                private Result<Project> Execute() => Ok(new Project(Id, "ann"));
+            }
+            [Step] public readonly partial record struct CanWrite(Session Session, [Post<Writable>] Project Project)
+            {
+                private Result<Unit> Execute()
+                    => Session.User == Ran.Add("Projects.CanWrite", Project).Owner
+                        ? Ok()
+                        : Error(new ProjectDenied(Project.Id));
+            }
+            [Step] public readonly partial record struct RenameProject([Pre<Writable>] Project Project)
+            {
+                private Result<int> Execute() => Ok(Project.Id);
+            }
+            [Step] public readonly partial record struct Audit(Session Session)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
+        }
+        """;
+
+    private const string InitiativeSteps = """
+        using Model;
+        namespace Initiatives
+        {
+            using Foam;
+            using static Foam.Flow;
+            public sealed record InitiativeDenied(int Id);
+            [Step] public readonly partial record struct GetInitiativeById(int Id)
+            {
+                private Result<Initiative> Execute() => Ok(new Initiative(Id, "ann"));
+            }
+            [Step]
+            public readonly partial record struct CanWrite(Session Session, [Post<Writable>] Initiative Initiative)
+            {
+                private Result<Unit> Execute()
+                    => Session.User == Ran.Add("Initiatives.CanWrite", Initiative).Owner
+                        ? Ok()
+                        : Error(new InitiativeDenied(Initiative.Id));
+            }
+            [Step] public readonly partial record struct Audit(Session Session)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
+        }
+        """;
+
+    private const string WriteModel = """
+        namespace Model;
+        public sealed record Session(string User);
+        public record Project(int Id, string Owner);
+        public sealed record OwnedProject(int Id) : Project(Id, "ann");
+        public sealed record Initiative(int Id, string Owner);
+        public sealed class Writable;
+        public static class Ran
+        {
+            public static readonly System.Collections.Generic.List<string> Steps = [];
+            public static T Add<T>(string step, T value) { Steps.Add(step); return value; }
+        }
+        """;
+
+    private const string GlobalImports = "global using static Projects.Steps;\nglobal using static Initiatives.Steps;";
+
+    private const string Rename = """
+        from p in GetProjectById(1)
+        from i in GetInitiativeById(2)
+        where CanWrite(Session, p)
+        where CanWrite(Session, i)
+        from r in RenameProject(p)
+        select r
+        """;
+
+    private const string ProjectThenInitiative =
+        "Projects.GetProjectById, Initiatives.GetInitiativeById, Projects.CanWrite, Initiatives.CanWrite, "
+        + "Projects.RenameProject";
+
+    private const string Ann = "new App.Case(new Model.Session(\"ann\"))";
+    private const string BothChecks = "Projects.CanWrite, Initiatives.CanWrite";
+
+    [Theory]
+    // Both imports are global.
+    [InlineData(GlobalImports, "", "")]
+    // Both imports are at the top of the file.
+    [InlineData("", "using static Projects.Steps;\nusing static Initiatives.Steps;", "")]
+    // C# reads a global import and an import at the top of the file as one scope.
+    [InlineData("global using static Projects.Steps;", "using static Initiatives.Steps;", "")]
+    // Both imports are inside the namespace.
+    [InlineData("", "", "using static Projects.Steps;\nusing static Initiatives.Steps;")]
+    public async Task Link_Should_ChooseTheStep_When_TwoNamespacesHaveTheSameStepName(
+        string globalImports,
+        string fileImports,
+        string namespaceImports)
+    {
+        // arrange
+        var test = CreateWrite(Rename, globalImports, fileImports, namespaceImports);
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann);
+
+        // assert
+        AssertChosen(ProjectThenInitiative, BothChecks, observation);
+    }
+
+    [Theory]
+    [InlineData("p", "Projects.CanWrite, ProjectDenied { Id = 1 }")]
+    [InlineData("i", "Initiatives.CanWrite, InitiativeDenied { Id = 2 }")]
+    public async Task Link_Should_FailWithTheErrorOfTheChosenStep_When_ItRejects(string value, string expected)
+    {
+        // arrange
+        var test = CreateWrite(
+            $"from p in GetProjectById(1) from i in GetInitiativeById(2) where CanWrite(Session, {value}) select 1");
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(
+            test,
+            "App.Case",
+            "new App.Case(new Model.Session(\"bob\"))");
+
+        // assert
+        Assert.Equal(expected, observation.Ran);
+    }
+
+    [Fact]
+    public async Task Link_Should_RequireTheCondition_When_OnlyTheOtherStepWasChecked()
+    {
+        // arrange
+        var test = CreateWrite(Rename.Replace("where CanWrite(Session, p)", "", StringComparison.Ordinal));
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case");
+
+        // assert
+        Assert.Equal(["FOAM401", "-"], [observation.FoamDiagnostics, observation.CSharpErrors]);
+    }
+
+    [Fact]
+    public async Task Link_Should_ReportAmbiguity_When_BothStepsHaveTheSameInputs()
+    {
+        // arrange
+        var test = CreateWrite("from a in Audit(Session) select 1");
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case");
+
+        // assert
+        Assert.Equal(["FOAM202", "CS0121"], [observation.FoamDiagnostics, observation.CSharpErrors]);
+        var issue = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("Initiatives.Audit;Projects.Audit", issue.Properties["foam.candidates"]);
+        Assert.Contains(
+            "'global::Initiatives.Steps.Audit(Session)', 'global::Projects.Steps.Audit(Session)'",
+            issue.GetMessage(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Link_Should_BuildTheAdvice_When_BothStepsHaveTheSameInputs()
+    {
+        // arrange
+        var test = CreateWrite(
+            "from a in global::Initiatives.Steps.Audit(Session) "
+                + "from b in global::Projects.Steps.Audit(Session) select 1");
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann);
+
+        // assert
+        AssertChosen("Initiatives.Audit, Projects.Audit", OverloadObservation.None, observation);
+    }
+
+    [Theory]
+    [InlineData("from p in GetProjectById(1) from i in GetInitiativeById(2) select CanWrite(Session, p)", "Projects")]
+    [InlineData(
+        "from p in GetProjectById(1) from i in GetInitiativeById(2) select CanWrite(Session, i)",
+        "Initiatives")]
+    public async Task Link_Should_AgreeWithCSharp_When_TheSelectClauseCallsAStep(string body, string chosen)
+    {
+        // arrange
+        var test = CreateWrite(body, result: chosen + ".CanWrite");
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann);
+
+        // assert
+        Assert.False(observation.HasSilentDifference, observation.ToString());
+        Assert.Equal(["FOAM205", "-"], [observation.FoamDiagnostics, observation.CSharpErrors]);
+        Assert.EndsWith(chosen + ".CanWrite", observation.CSharp, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Projects")]
+    [InlineData("Initiatives")]
+    public async Task Link_Should_ChooseTheStep_When_TheCallerIsInOneOfTheNamespaces(string ns)
+    {
+        // arrange
+        var test = CreateWrite("from a in Flow.Ok(1) select a");
+        test.Add(
+            DeclareCase(Rename).Replace("namespace App", "namespace " + ns, StringComparison.Ordinal),
+            "Inside.cs");
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(
+            test,
+            ns + ".Case",
+            Ann.Replace("App", ns, StringComparison.Ordinal));
+
+        // assert
+        AssertChosen(ProjectThenInitiative, BothChecks, observation);
+    }
+
+    [Theory]
+    [InlineData("Projects.CanWrite", "Initiatives.CanWrite")]
+    [InlineData("Initiatives.CanWrite", "Projects.CanWrite")]
+    public async Task Replace_Should_ReplaceOnlyThatStep_When_AnotherNamespaceHasTheSameStepName(
+        string replaced,
+        string remaining)
+    {
+        // arrange
+        var test = CreateWrite(Rename);
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(
+            test,
+            "App.Case",
+            Ann,
+            runtime: $"new Foam.StepRuntime({replaced}.Replace(static (step, context) => new(default(Foam.Unit))))");
+
+        // assert
+        Assert.Equal(remaining, observation.Ran);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Link_Should_ChooseTheStep_When_TheStepsAreReferenced(bool isOneLocal)
+    {
+        // arrange
+        var library = CreateLibrary(
+            isOneLocal ? ProjectSteps : ProjectSteps + InitiativeSteps.Replace("using Model;", ""));
+        var test = new CompilationTest(DeclareCase(Rename), reference: library.EmitReference());
+        test.Add(GlobalImports, "Imports.cs");
+        if (isOneLocal)
+        {
+            test.Add(InitiativeSteps, "Initiatives.cs");
+        }
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann, library);
+
+        // assert
+        AssertChosen(ProjectThenInitiative, BothChecks, observation);
+    }
+
+    [Theory]
+    [InlineData(true, "Friends.CanWrite")]
+    [InlineData(false, "Projects.CanWrite")]
+    public async Task Link_Should_IncludeAnInternalStep_When_ItsProjectIsAFriend(bool isFriend, string expected)
+    {
+        // arrange
+        var library = CreateLibrary(
+            ProjectSteps
+                + """
+
+                namespace Friends
+                {
+                    using Foam;
+                    [Step] internal sealed partial record CanWrite(Session Session, OwnedProject Project)
+                    {
+                        private Result<Unit> Execute() => Flow.Ok(Ran.Add("Friends.CanWrite", default(Unit)));
+                    }
+                }
+                """,
+            isFriend ? "[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"Consumer\")]\n" : "");
+        var test = new CompilationTest(
+            DeclareCase(
+                "from p in Ok(new OwnedProject(1)) where CanWrite(Session, p) select 1",
+                "using static Friends.Steps;"),
+            reference: library.EmitReference());
+        test.Add("global using static Projects.Steps;", "Imports.cs");
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann, library);
+
+        // assert
+        AssertChosen(expected, expected, observation);
+    }
+
+    [Theory]
+    [InlineData("Transaction(", ")")]
+    [InlineData("(", ").Transaction()")]
+    public async Task Link_Should_ChooseTheStep_When_AReferencedGenericWrapperContainsTheQuery(
+        string before,
+        string after)
+    {
+        // arrange
+        var library = CreateLibrary(
+            ProjectSteps
+                + """
+
+                namespace Shared
+                {
+                    using Foam;
+                    [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Next;
+                    }
+                }
+                """);
+        var test = new CompilationTest(
+            DeclareCase(before + Rename + after, "using Shared;\nusing static Shared.Steps;"),
+            reference: library.EmitReference());
+        test.Add(InitiativeSteps, "Initiatives.cs");
+        test.Add(GlobalImports, "Imports.cs");
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann, library);
+
+        // assert
+        AssertChosen("Shared.Transaction`1, " + ProjectThenInitiative, BothChecks, observation);
+    }
+
+    [Fact]
+    public async Task Link_Should_ChooseTheStep_When_TheCallerIsAMochaMessage()
+    {
+        // arrange
+        var test = new CompilationTest(WriteModel, withMocha: true);
+        test.Add(ProjectSteps, "Projects.cs");
+        test.Add(InitiativeSteps, "Initiatives.cs");
+        test.Add(GlobalImports, "Imports.cs");
+        test.Add(
+            DeclareCase(Rename).Replace("(Session Session)", "(Session Session) : Mocha.Mediator.IQuery<Case.Result>"),
+            "Case.cs");
+
+        // act
+        var observation = await OverloadObservation.ReadAsync(test, "App.Case");
+        var error = test.Run().Output.GetTypeByMetadataName("App.Case+Error")!;
+
+        // assert
+        AssertChosen(ProjectThenInitiative, OverloadObservation.None, observation);
+        Assert.Equal(
+            ["InitiativeDenied", "ProjectDenied"],
+            error
+                .GetUnionCaseFactories()
+                .SelectMany(static factory => factory.Parameters)
+                .Select(static parameter => parameter.Type.Name)
+                .Order());
+    }
+
+    private static RunResult CreateLibrary(string steps, string attributes = "")
+    {
+        // A using directive has to come before every declaration of the file.
+        var library = new CompilationTest(steps, "Library");
+        library.Add(attributes + WriteModel, "Model.cs");
+        var run = library.Run();
+        run.AssertValid();
+        return run;
+    }
+
+    private static CompilationTest CreateWrite(
+        string body,
+        string globalImports = GlobalImports,
+        string fileImports = "",
+        string namespaceImports = "",
+        string result = "int")
+    {
+        var test = new CompilationTest(WriteModel);
+        test.Add(ProjectSteps, "Projects.cs");
+        test.Add(InitiativeSteps, "Initiatives.cs");
+        test.Add(globalImports, "Imports.cs");
+        test.Add(DeclareCase(body, fileImports, namespaceImports, result), "Case.cs");
+        return test;
+    }
+
+    private static string DeclareCase(
+        string body,
+        string fileImports = "",
+        string namespaceImports = "",
+        string result = "int")
+        => $$"""
+            using Foam;
+            using Model;
+            using static Foam.Flow;
+            {{fileImports}}
+            namespace App;
+            {{namespaceImports}}
+            [Step] public sealed partial record Case(Session Session)
+            {
+                private IStep<{{result}}> Execute() => {{body}};
+            }
+            """;
+
+    private static void AssertChosen(string steps, string ran, OverloadObservation observation)
+        => Assert.Equal(new OverloadObservation(steps, steps, ran, "-", "-").ToString(), observation.ToString());
+}

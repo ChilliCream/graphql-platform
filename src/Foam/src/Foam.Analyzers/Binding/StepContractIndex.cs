@@ -90,6 +90,11 @@ internal sealed class StepContractIndex
         {
             return extension.Target is { } target ? FindContract(target) : call.Imported;
         }
+        if (call.Overload is { } overload)
+        {
+            ambiguous = overload.Selected is null;
+            return overload.Selected is { } selected ? call.Imported ?? FindContract(selected) : null;
+        }
         if (call.FactoryName is not { } name)
         {
             return null;
@@ -150,6 +155,10 @@ internal sealed class StepContractIndex
 
     public EquatableArray<StepIdentityInfo> GetAmbiguousFactories(CallOperationInfo call, DeclarationInfo owner)
     {
+        if (call.Overload is { } overload)
+        {
+            return new(DiagnosticChoices.Sort(overload.Tied, owner.Contract.Namespace));
+        }
         var matches = call.AmbiguousFactories.ToList();
         if (call.Imported is { } imported)
         {
