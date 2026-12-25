@@ -57,6 +57,37 @@ public sealed class ResolverResultTests
         }
 
         [Step]
+        public readonly partial record struct FindProjectNumber(string Name)
+        {
+            private int? Execute() => Name is "Launch" ? 1 : null;
+        }
+
+        [Step]
+        public sealed partial record CountNumbers(int[] Numbers)
+        {
+            private int Execute() => Numbers.Length;
+        }
+
+        public sealed class ProjectRow
+        {
+            public int Id { get; set; }
+
+            public string Name { get; set; } = "";
+        }
+
+        [Step]
+        public readonly partial record struct GetProjectRows
+        {
+            private List<ProjectRow> Execute()
+                =>
+                [
+                    new() { Id = 1, Name = "Launch" },
+                    new() { Id = 2, Name = "Archive" },
+                    new() { Id = 3, Name = "Plan" }
+                ];
+        }
+
+        [Step]
         public readonly partial record struct WaitForever
         {
             private async Task<int> Execute(
@@ -73,11 +104,39 @@ public sealed class ResolverResultTests
     private const string Attributes =
         """
         using System;
+        using System.Collections.Generic;
+        using System.Linq;
         using System.Reflection;
         using HotChocolate.Types;
         using HotChocolate.Types.Descriptors;
 
         namespace Board;
+
+        [AttributeUsage(AttributeTargets.Method)]
+        public sealed class TextAttribute : ObjectFieldDescriptorAttribute
+        {
+            protected override void OnConfigure(
+                IDescriptorContext context,
+                IObjectFieldDescriptor descriptor,
+                MemberInfo? member)
+                => descriptor.Type<StringType>();
+        }
+
+        [AttributeUsage(AttributeTargets.Method)]
+        public sealed class AddIdToNameAttribute : ObjectFieldDescriptorAttribute
+        {
+            protected override void OnConfigure(
+                IDescriptorContext context,
+                IObjectFieldDescriptor descriptor,
+                MemberInfo? member)
+                => descriptor.Use(static next => async context =>
+                {
+                    await next(context);
+                    context.Result = ((IEnumerable<ProjectRow>)context.Result!)
+                        .Select(static row => new ProjectRow { Name = $"{row.Name} {row.Id}" })
+                        .ToList();
+                });
+        }
 
         [AttributeUsage(AttributeTargets.Method)]
         public sealed class FormatNameAttribute : ObjectFieldDescriptorAttribute
@@ -423,13 +482,223 @@ public sealed class ResolverResultTests
             """);
     }
 
-    // Hot Chocolate completes the field of a [QueryType] member after its attributes, so there they see the step.
-    [Fact]
-    public async Task Execute_Should_InferTypeFromValue_When_QueryMethodHasAttributes()
+    [Theory]
+    [InlineData("[QueryType]")]
+    [InlineData("[Query]")]
+    public async Task BuildSchema_Should_InferTypeFromValue_When_ResolverHasPaging(string attribute)
+    {
+        // act
+        var executor = await CreateExecutorAsync(
+            attribute,
+            "[UsePaging] public static GetProjects GetAllProjects() => new();");
+
+        // assert
+        executor.Schema.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query {
+              allProjects(
+                "Returns the first _n_ elements from the list."
+                first: Int
+                "Returns the elements in the list that come after the specified cursor."
+                after: String
+                "Returns the last _n_ elements from the list."
+                last: Int
+                "Returns the elements in the list that come before the specified cursor."
+                before: String
+              ): AllProjectsConnection
+            }
+
+            "A connection to a list of items."
+            type AllProjectsConnection {
+              "Information to aid in pagination."
+              pageInfo: PageInfo!
+              "A list of edges."
+              edges: [AllProjectsEdge!]
+              "A flattened list of the nodes."
+              nodes: [Project!]
+            }
+
+            "An edge in a connection."
+            type AllProjectsEdge {
+              "A cursor for use in pagination."
+              cursor: String!
+              "The item at the end of the edge."
+              node: Project!
+            }
+
+            "Information about pagination in a connection."
+            type PageInfo {
+              "Indicates whether more edges exist following the set defined by the clients arguments."
+              hasNextPage: Boolean!
+              "Indicates whether more edges exist prior the set defined by the clients arguments."
+              hasPreviousPage: Boolean!
+              "When paginating backwards, the cursor to continue."
+              startCursor: String
+              "When paginating forwards, the cursor to continue."
+              endCursor: String
+            }
+
+            type Project {
+              id: Int!
+              name: String!
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("[QueryType]")]
+    [InlineData("[Query]")]
+    public async Task Execute_Should_RoundTripIds_When_ValueIsListOrNullable(string attribute)
+    {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = await CreateExecutorAsync(
+            attribute,
+            "[ID<Project>] public static GetProjectNumbers GetProjectIds() => new();",
+            "[ID<Project>] public static FindProjectNumber GetProjectId(string name) => new(name);",
+            "public static CountNumbers GetIdCount([ID<Project>] int[] ids) => new(ids);",
+            "public static GetProjectById GetProject([ID<Project>] int id) => new(id);");
+
+        // act
+        var idResult = await executor.ExecuteAsync(
+            """{ projectIds launch: projectId(name: "Launch") other: projectId(name: "Other") }""",
+            cancellationToken);
+        var valueResult = await executor.ExecuteAsync(
+            """{ idCount(ids: ["UHJvamVjdDox", "UHJvamVjdDoy"]) project(id: "UHJvamVjdDox") { name } }""",
+            cancellationToken);
+
+        // assert
+        executor.Schema.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query {
+              projectIds: [ID!]!
+              projectId(name: String!): ID
+              idCount(ids: [ID!]!): Int!
+              project(id: ID!): Project!
+            }
+
+            type Project {
+              id: Int!
+              name: String!
+            }
+            """);
+        idResult.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "projectIds": [
+                  "UHJvamVjdDox",
+                  "UHJvamVjdDoy"
+                ],
+                "launch": "UHJvamVjdDox",
+                "other": null
+              }
+            }
+            """);
+        valueResult.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "idCount": 2,
+                "project": {
+                  "name": "Launch"
+                }
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("[QueryType]")]
+    [InlineData("[Query]")]
+    public async Task Execute_Should_KeepTypeOfAttribute_When_AttributeSetsType(string attribute)
     {
         // arrange
         var executor = await CreateExecutorAsync(
-            "[Query]",
+            attribute,
+            "[Text] public static GetProjectNumber GetProjectText() => new(1);");
+
+        // act
+        var result = await executor.ExecuteAsync("{ projectText }", TestContext.Current.CancellationToken);
+
+        // assert
+        executor.Schema.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query {
+              projectText: String
+            }
+            """);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "projectText": "1"
+              }
+            }
+            """);
+    }
+
+    // The names end with 0 because the projection does not select the id.
+    [Theory]
+    [InlineData("[QueryType]")]
+    [InlineData("[Query]")]
+    public async Task Execute_Should_UseValue_When_ResolverHasProjectionFilteringAndSorting(string attribute)
+    {
+        // arrange
+        var executor = await CreateExecutorAsync(
+            attribute,
+            static services => services.AddGraphQL().AddProjections().AddFiltering().AddSorting(),
+            """
+            [AddIdToName(Order = 0)]
+            [UseProjection]
+            [UseFiltering]
+            [UseSorting]
+            public static GetProjectRows GetRows() => new();
+            """);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """{ rows(where: { name: { neq: "Plan" } }, order: [{ name: ASC }]) { name } }""",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "rows": [
+                  {
+                    "name": "Archive 0"
+                  },
+                  {
+                    "name": "Launch 0"
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("[QueryType]")]
+    [InlineData("[Query]")]
+    public async Task Execute_Should_InferTypeFromValue_When_ResolverHasAttributes(string attribute)
+    {
+        // arrange
+        var executor = await CreateExecutorAsync(
+            attribute,
             "[ID<Project>] public static GetProjectNumbers GetProjectIds() => new();",
             "[UsePaging] public static GetProjects GetAllProjects() => new();");
 
@@ -484,6 +753,7 @@ public sealed class ResolverResultTests
             using System.Threading;
             using System.Threading.Tasks;
             using HotChocolate;
+            using HotChocolate.Data;
             using HotChocolate.Types;
             using HotChocolate.Types.Relay;
 
