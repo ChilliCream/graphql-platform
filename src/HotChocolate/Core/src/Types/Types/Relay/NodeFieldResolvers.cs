@@ -107,24 +107,16 @@ internal static class NodeFieldResolvers
                     ct.ThrowIfCancellationRequested();
 
                     var task = tasks[i];
+                    object? result = null;
 
                     if (task.IsCompleted)
                     {
                         if (task.Exception is null)
                         {
-                            if (task.Result is IError error)
-                            {
-                                results[i] = null;
-                                context.ReportError(error.WithPath(context.Path.Append(i)));
-                            }
-                            else
-                            {
-                                results[i] = task.Result;
-                            }
+                            result = task.Result;
                         }
                         else
                         {
-                            results[i] = null;
                             ReportError(context, i, task.Exception);
                         }
                     }
@@ -132,13 +124,22 @@ internal static class NodeFieldResolvers
                     {
                         try
                         {
-                            results[i] = await task.ConfigureAwait(false);
+                            result = await task.ConfigureAwait(false);
                         }
                         catch (Exception ex)
                         {
-                            results[i] = null;
                             ReportError(context, i, ex);
                         }
+                    }
+
+                    if (result is IError error)
+                    {
+                        results[i] = null;
+                        context.ReportError(error.WithPath(context.Path.Append(i)));
+                    }
+                    else
+                    {
+                        results[i] = result;
                     }
                 }
 

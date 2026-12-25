@@ -345,6 +345,93 @@ public sealed class NodeResolverTests
         Assert.Empty(result.ExpectOperationResult().Errors);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Nodes_Should_ReportErrorOfElement_When_NodeResolverReturnsError(
+        bool completeAsynchronously)
+    {
+        // arrange
+        var executor =
+            await new ServiceCollection()
+                .AddGraphQLServer()
+                .AddGlobalObjectIdentification()
+                .AddObjectType(d =>
+                {
+                    d.Name("Entity");
+                    d.ImplementsNode()
+                        .ResolveNode<string>(async (_, id) =>
+                        {
+                            if (id == "foo")
+                            {
+                                return new Entity { Name = id };
+                            }
+
+                            if (completeAsynchronously)
+                            {
+                                await Task.Yield();
+                            }
+
+                            return ErrorBuilder.New()
+                                .SetMessage("The entity is locked.")
+                                .SetCode("ENTITY_LOCKED")
+                                .Build();
+                        })
+                        .Resolve(ctx => ctx.Parent<Entity>().Id);
+                    d.Field("name")
+                        .Type<StringType>()
+                        .Resolve(t => t.Parent<Entity>().Name);
+                })
+                .AddQueryType(d =>
+                {
+                    d.Name("Query")
+                        .Field("entity")
+                        .Type(new NamedTypeNode("Entity"))
+                        .Resolve(new Entity { Name = "foo" });
+                })
+                .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """
+            {
+                nodes(ids: ["RW50aXR5OmZvbw==", "RW50aXR5OmJhcg=="]) {
+                    ... on Entity {
+                        name
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The entity is locked.",
+                  "path": [
+                    "nodes",
+                    1
+                  ],
+                  "extensions": {
+                    "code": "ENTITY_LOCKED"
+                  }
+                }
+              ],
+              "data": {
+                "nodes": [
+                  {
+                    "name": "foo"
+                  },
+                  null
+                ]
+              }
+            }
+            """);
+    }
+
     [Fact]
     public async Task NodeResolver_QueryField_Without_Node_And_Nodes_Fields()
     {
