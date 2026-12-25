@@ -1,0 +1,7 @@
+<Project>
+  <!-- Hot Chocolate imports GreenDonut globally, where GreenDonut.Result<TValue> makes Foam's Result<T> ambiguous.
+       Its .targets files read this property. They run after the .props files of all packages and the project file. -->
+  <PropertyGroup>
+    <HotChocolateGreenDonutImplicitUsings Condition="'$(HotChocolateGreenDonutImplicitUsings)' == ''">disable</HotChocolateGreenDonutImplicitUsings>
+  </PropertyGroup>
+</Project>

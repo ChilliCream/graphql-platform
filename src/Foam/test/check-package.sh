@@ -595,4 +595,44 @@ diff -u expected.txt actual.txt
 dotnet run --no-build -- validate register > actual.txt
 diff -u expected.txt actual.txt
 
-echo 'Verified Foam, Foam.Resilience, Foam.Testing and Foam.Testing.Compilation packages, Mocha dispatch, the startup check across references, examples and compiler diagnostics.'
+# Hot Chocolate imports GreenDonut globally, whose Result<TValue> makes Foam's Result<T> ambiguous. Foam turns off
+# only that using, unless the project asks for it. The second project gets Foam only through its project reference.
+declare -A references=(
+    [AspNetCore]='<PackageReference Include="Foam" Version="0.1.0" />'
+    [AzureFunctions]='<ProjectReference Include="../../Startup/Library/Library.csproj" />'
+)
+for name in AspNetCore AzureFunctions; do
+    echo "Checking global usings: HotChocolate.$name"
+    mkdir -p "$work/HotChocolate/$name"
+    cd "$work/HotChocolate/$name"
+    files="$root/../HotChocolate/$name/src/MSBuild/HotChocolate.$name"
+    cat > "$name.csproj" <<PROJECT
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$files.props" />
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    ${references[$name]}
+  </ItemGroup>
+  <Import Project="$files.targets" />
+</Project>
+PROJECT
+    dotnet restore --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1
+    dotnet msbuild -getItem:Using > usings.json
+    if ! grep -Fq '"Identity": "HotChocolate.Types"' usings.json || grep -Fq '"Identity": "GreenDonut"' usings.json; then
+        cat usings.json
+        echo 'Expected the global usings of Hot Chocolate without GreenDonut.'
+        exit 1
+    fi
+    sed -i '/<ImplicitUsings>/a\    <HotChocolateGreenDonutImplicitUsings>enable</HotChocolateGreenDonutImplicitUsings>' "$name.csproj"
+    dotnet msbuild -getItem:Using > usings.json
+    if ! grep -Fq '"Identity": "GreenDonut"' usings.json; then
+        cat usings.json
+        echo 'Expected GreenDonut as a global using of a project that enables it.'
+        exit 1
+    fi
+done
+
+echo 'Verified Foam, Foam.Resilience, Foam.Testing and Foam.Testing.Compilation packages, Mocha dispatch, the startup check across references, global usings next to Hot Chocolate, examples and compiler diagnostics.'

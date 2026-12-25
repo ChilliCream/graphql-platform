@@ -31,7 +31,7 @@
     <None Remove="buildTransitive/**" />
     <!-- buildTransitive/ reaches a host that gets Foam through a project reference. NuGet then ignores build/ for
          direct consumers too, so both folders hold the same files. -->
-    <None Include="buildTransitive/*.targets" Pack="true" PackagePath="build/;buildTransitive/" />
+    <None Include="buildTransitive/*.props;buildTransitive/*.targets" Pack="true" PackagePath="build/;buildTransitive/" />
     <None
       Include="../Foam.Analyzers/bin/$(Configuration)/netstandard2.0/Foam.Analyzers.dll"
       Pack="true"

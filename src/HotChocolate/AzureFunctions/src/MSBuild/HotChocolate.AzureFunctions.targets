@@ -8,6 +8,6 @@
     <Using Include="HotChocolate.AzureFunctions" />
     <Using Include="HotChocolate.Types" />
     <Using Include="HotChocolate.Types.Relay" />
-    <Using Include="GreenDonut" />
+    <Using Include="GreenDonut" Condition="'$(HotChocolateGreenDonutImplicitUsings)' != 'disable'" />
   </ItemGroup>
 </Project>
