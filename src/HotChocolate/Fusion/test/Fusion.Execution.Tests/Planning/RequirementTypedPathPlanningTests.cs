@@ -326,6 +326,114 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_FetchNestedOrderOnce_When_ItsFieldHasATypeCondition()
+    {
+        // arrange
+        var schema = CreateSchemaWithNestedOrder();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  holderOrder {
+                    id
+                    tariff
+                    holderPrice
+                  }
+                }
+              }
+              other: firstOrder {
+                id
+                holderOrder {
+                  id
+                  tariff
+                  holderPrice
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchNestedOrderInSeparateOperations_When_ItIsSelectedAgainUnderAnotherCondition()
+    {
+        // arrange
+        var schema = CreateSchemaWithNestedOrder();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!, $includeAgain: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  tariff
+                  holderOrder {
+                    id
+                    holderPrice
+                  }
+                  ... @include(if: $includeAgain) {
+                    holderOrder {
+                      id
+                      holderPrice
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchWeightsInTheSameStep_When_NestedOrderIsConditional()
+    {
+        // arrange
+        var schema = CreateSchemaWithNestedOrder();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                holderOrder {
+                  id
+                  ... @include(if: $include) {
+                    weight
+                    seal
+                    holderPrice
+                  }
+                }
+              }
+              other: firstOrder {
+                id
+                holderOrder {
+                  id
+                  weight
+                  seal
+                  holderPrice
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_FetchFieldsInOneOperation_When_ConditionalFieldsHaveNoTypeCondition()
     {
         // arrange
@@ -686,6 +794,83 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
 
             type Company implements Holder {
               id: ID!
+            }
+            """);
+
+    private static FusionSchemaDefinition CreateSchemaWithNestedOrder()
+        => ComposeSchema(
+            """
+            # name: orders
+            type Query {
+              firstOrder: Order!
+              orderById(id: ID!): Order @lookup @internal
+              customerById(id: ID!): Customer @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              weight: Int
+              customer: Customer @shareable
+              holder: Holder
+            }
+
+            interface Holder {
+              id: ID!
+            }
+
+            type Customer implements Holder @key(fields: "id") {
+              id: ID!
+              boss: Holder
+            }
+
+            type Company implements Holder {
+              id: ID!
+            }
+            """,
+            """
+            # name: prices
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+              customerById(id: ID!): Customer @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              zone: Int
+              holderOrder(discount: Int @require(field: "holder<Customer>.discount")): Order
+              holderPrice(discount: Int @require(field: "holder<Customer>.discount")): Int
+            }
+
+            type Customer @key(fields: "id") {
+              id: ID!
+              discount: Int
+              badge(boss: ID @require(field: "boss<Customer>.id")): String @shareable
+            }
+            """,
+            """
+            # name: tariffs
+            type Query {
+              orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Order @key(fields: "id") {
+              id: ID!
+              tariff(zone: Int @require(field: "zone")): Int
+            }
+            """,
+            """
+            # name: seals
+            type Query {
+              orderByBadge(badge: String @is(field: "customer.badge")): Order @lookup @internal
+            }
+
+            type Order {
+              customer: Customer @shareable
+              seal: String
+            }
+
+            type Customer {
+              badge: String @shareable
             }
             """);
 

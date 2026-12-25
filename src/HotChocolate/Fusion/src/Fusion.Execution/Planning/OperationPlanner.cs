@@ -2130,6 +2130,22 @@ public sealed partial class OperationPlanner
 
         var updatedStep = currentStep with { Definition = operation, Requirements = requirements };
 
+        // The selection sets of a field with a type condition in its requirement are available
+        // to the fields that are planned after it.
+        if (_schema.HasTypeConditionsInRequirements
+            && current.DeferAnchorPath is null
+            && RequirementTypeConditions.HasConditions(
+                _schema,
+                current.SchemaName,
+                workItem.Selection.Field.DeclaringType,
+                sourceField.Requirements))
+        {
+            updatedStep = updatedStep with
+            {
+                SelectionSets = SelectionSetIndexer.CreateIdSet(operation.SelectionSet, index)
+            };
+        }
+
         steps = steps.SetById(updatedStep);
         var remainingCost =
             PlannerCostEstimator.EstimateRemainingCost(
@@ -2633,9 +2649,9 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Determines whether the type conditions of the requirements allow the field of
-    /// <paramref name="workItem"/> to be fetched by <paramref name="step"/>. All fields of a node with a
-    /// <see cref="PlanNode.DeferAnchorPath"/> can share an operation.
+    /// Determines whether the field of <paramref name="workItem"/> can be fetched by <paramref name="step"/>:
+    /// the requirements have the same type conditions, and a field with a type condition is not selected twice.
+    /// All fields of a node with a <see cref="PlanNode.DeferAnchorPath"/> can share an operation.
     /// </summary>
     internal static bool CanShareOperation(
         FusionSchemaDefinition schema,
@@ -2643,12 +2659,54 @@ public sealed partial class OperationPlanner
         OperationPlanStep step,
         FieldRequirementWorkItem workItem)
         => current.DeferAnchorPath is not null
-            || RequirementTypeConditions.CanAddField(
+            || (RequirementTypeConditions.CanAddField(
+                    schema,
+                    step,
+                    workItem.Selection.Path,
+                    workItem.Selection.Field.DeclaringType,
+                    workItem.Selection.Field.Sources[current.SchemaName].Requirements)
+                && !FetchesFieldWithTypeConditions(schema, current, step, workItem));
+
+    /// <summary>
+    /// Determines whether the field of <paramref name="workItem"/> has a requirement with a type condition
+    /// and <paramref name="step"/> already selects its response name for the same entity.
+    /// </summary>
+    private static bool FetchesFieldWithTypeConditions(
+        FusionSchemaDefinition schema,
+        PlanNode current,
+        OperationPlanStep step,
+        FieldRequirementWorkItem workItem)
+    {
+        var selection = workItem.Selection;
+
+        if (!schema.HasTypeConditionsInRequirements
+            || selection.Field.Sources[current.SchemaName].Requirements is not { } requirements
+            || !RequirementTypeConditions.HasConditions(
                 schema,
-                step,
-                workItem.Selection.Path,
-                workItem.Selection.Field.DeclaringType,
-                workItem.Selection.Field.Sources[current.SchemaName].Requirements);
+                current.SchemaName,
+                selection.Field.DeclaringType,
+                requirements)
+            || FindSelectionSet(
+                step.Definition.SelectionSet,
+                current.SelectionSetIndex,
+                selection.SelectionSetId) is not { } selectionSet)
+        {
+            return false;
+        }
+
+        var responseName = selection.Node.Alias?.Value ?? selection.Node.Name.Value;
+
+        foreach (var node in selectionSet.Selections)
+        {
+            if (node is FieldNode field
+                && responseName.Equals(field.Alias?.Value ?? field.Name.Value, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Determines whether the field of <paramref name="workItem"/>, a field in the
@@ -4101,7 +4159,7 @@ public sealed partial class OperationPlanner
 
     private static SelectionSetNode? FindSelectionSet(
         SelectionSetNode selectionSet,
-        SelectionSetIndexBuilder index,
+        ISelectionSetIndex index,
         uint targetSelectionSetId)
     {
         if (index.IsRegistered(selectionSet)

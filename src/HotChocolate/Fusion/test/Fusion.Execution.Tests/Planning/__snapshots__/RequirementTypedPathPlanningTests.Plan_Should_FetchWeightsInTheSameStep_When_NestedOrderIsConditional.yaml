@@ -1,0 +1,558 @@
+id: 2d638a2efd906661b95332f46b8279f5b25fe0475b1e52e0b734418b294d53d8
+operation:
+  - document: |
+      query($include: Boolean!) {
+        firstOrder {
+          id
+          id @fusion__requirement
+          holderOrder {
+            id
+            ... @include(if: $include) {
+              weight
+              seal
+              holderPrice
+              id @fusion__requirement
+              holder @fusion__requirement {
+                __typename @fusion__requirement
+                ... on Customer {
+                  discount @fusion__requirement
+                  id @fusion__requirement
+                }
+              }
+              customer @fusion__requirement {
+                badge @fusion__requirement
+                id @fusion__requirement
+                boss @fusion__requirement {
+                  __typename @fusion__requirement
+                  ... on Customer {
+                    id @fusion__requirement
+                  }
+                }
+              }
+            }
+          }
+          holder @fusion__requirement {
+            __typename @fusion__requirement
+            ... on Customer {
+              discount @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+        }
+        other: firstOrder {
+          id
+          id @fusion__requirement
+          holderOrder {
+            id
+            id @fusion__requirement
+            weight
+            seal
+            holderPrice
+            holder @fusion__requirement {
+              __typename @fusion__requirement
+              ... on Customer {
+                discount @fusion__requirement
+                id @fusion__requirement
+              }
+            }
+            customer @fusion__requirement {
+              badge @fusion__requirement
+              id @fusion__requirement
+              boss @fusion__requirement {
+                __typename @fusion__requirement
+                ... on Customer {
+                  id @fusion__requirement
+                }
+              }
+            }
+          }
+          holder @fusion__requirement {
+            __typename @fusion__requirement
+            ... on Customer {
+              discount @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 8
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          firstOrder {
+            id
+            holder {
+              __typename
+              ... on Customer {
+                id
+              }
+            }
+          }
+          other: firstOrder {
+            id
+            holder {
+              __typename
+              ... on Customer {
+                id
+              }
+            }
+          }
+        }
+      hash: 6615906cd3fa8cc0f571b424542ebf6ecd689010d718c8d9872dd8fd5472355e
+      shortHash: 6615906c
+      xxHash: 6978443944311583538
+    resultSelectionSet: >-
+      { firstOrder other }
+  - id: 2
+    type: Operation
+    schema: prices
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!, $__fusion_2_discount: Int) {
+          orderById(id: $__fusion_1_id) {
+            holderOrder(discount: $__fusion_2_discount) {
+              id
+            }
+          }
+        }
+      hash: 9af13cc9a4e4ff05ff92339a7849c13f17aa775051e58667c0cac78cf59c7900
+      shortHash: 9af13cc9
+      xxHash: 4921206488007258683
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { holderOrder }
+    source: $.orderById
+    target: $.other
+    batchingGroupId: 20
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.other
+        selectionMap: >-
+          id
+      - name: __fusion_2_discount
+        type: Int
+        path: $.other
+        selectionMap: >-
+          holder<Customer>.discount
+    dependencies:
+      - id: 1
+      - id: 10
+  - id: 11
+    type: Operation
+    schema: prices
+    operation:
+      name: Op_123456789101112_11
+      kind: Query
+      document: |
+        query Op_123456789101112_11(
+          $include: Boolean!
+          $__fusion_13_id: ID!
+          $__fusion_14_discount: Int
+        ) {
+          orderById(id: $__fusion_13_id) {
+            holderOrder(discount: $__fusion_14_discount) {
+              id
+              ... @include(if: $include) {
+                id
+              }
+            }
+          }
+        }
+      hash: 706e07d4988188cd5d383acc1e40357e4dc296b79aa674f4fcd43a2365d803e7
+      shortHash: 706e07d4
+      xxHash: 10522516248328488216
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { holderOrder }
+    source: $.orderById
+    target: $.firstOrder
+    batchingGroupId: 20
+    requirements:
+      - name: __fusion_13_id
+        type: ID!
+        path: $.firstOrder
+        selectionMap: >-
+          id
+      - name: __fusion_14_discount
+        type: Int
+        path: $.firstOrder
+        selectionMap: >-
+          holder<Customer>.discount
+    forwardedVariables:
+      - include
+    dependencies:
+      - id: 1
+      - id: 10
+  - id: 4
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_5_id: ID!) {
+          orderById(id: $__fusion_5_id) {
+            holder {
+              __typename
+              ... on Customer {
+                id
+              }
+            }
+            customer {
+              id
+              boss {
+                __typename
+                ... on Customer {
+                  id
+                }
+              }
+            }
+          }
+        }
+      hash: e286029b16fc7cafd22ff6e011ce3e6b144d1f0e10f15f156ce8f87e7617d3bb
+      shortHash: e286029b
+      xxHash: 10200118513521588883
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { holder customer }
+    source: $.orderById
+    target: $.other.holderOrder
+    batchingGroupId: 21
+    requirements:
+      - name: __fusion_5_id
+        type: ID!
+        path: $.other.holderOrder
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2
+  - id: 7
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_7
+      kind: Query
+      document: |
+        query Op_123456789101112_7($__fusion_8_id: ID!) {
+          orderById(id: $__fusion_8_id) {
+            weight
+          }
+        }
+      hash: e1c3f55689ca49104ea2ee3c6880e2b418f61dd7c510b9c69b5e9d741bcf0990
+      shortHash: e1c3f556
+      xxHash: 8600327210429554226
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { weight }
+    source: $.orderById
+    target: $.other.holderOrder
+    batchingGroupId: 21
+    requirements:
+      - name: __fusion_8_id
+        type: ID!
+        path: $.other.holderOrder
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2
+  - id: 13
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_13
+      kind: Query
+      document: |
+        query Op_123456789101112_13($__fusion_17_id: ID!) {
+          orderById(id: $__fusion_17_id) {
+            holder {
+              __typename
+              ... on Customer {
+                id
+              }
+            }
+            customer {
+              id
+              boss {
+                __typename
+                ... on Customer {
+                  id
+                }
+              }
+            }
+          }
+        }
+      hash: e45a38860ca7783c47a73c3d9394bbb7d808207741b899764d4af96c3465e707
+      shortHash: e45a3886
+      xxHash: 5286232046769691065
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { holder customer }
+    source: $.orderById
+    target: $.firstOrder.holderOrder
+    batchingGroupId: 21
+    requirements:
+      - name: __fusion_17_id
+        type: ID!
+        path: $.firstOrder.holderOrder
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $include
+        passingValue: true
+    dependencies:
+      - id: 11
+  - id: 16
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_16
+      kind: Query
+      document: |
+        query Op_123456789101112_16($__fusion_20_id: ID!) {
+          orderById(id: $__fusion_20_id) {
+            weight
+          }
+        }
+      hash: 2a071353ce2cbbdeb586e0498808e77d65c3d94fc0c1fbad596396c4f3328808
+      shortHash: 2a071353
+      xxHash: 10938953193013068087
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { weight }
+    source: $.orderById
+    target: $.firstOrder.holderOrder
+    batchingGroupId: 21
+    requirements:
+      - name: __fusion_20_id
+        type: ID!
+        path: $.firstOrder.holderOrder
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $include
+        passingValue: true
+    dependencies:
+      - id: 11
+  - id: 5
+    type: OperationBatch
+    schema: prices
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_6_id: ID!) {
+          customerById(id: $__fusion_6_id) {
+            discount
+          }
+        }
+      hash: 2db4c83fe19dd9422bb16f46e146108ee4d224f2ec8bf4eda3751b105258168d
+      shortHash: 2db4c83f
+      xxHash: 9920039155519549470
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { discount }
+    source: $.customerById
+    targets:
+      - $.other.holderOrder.holder<Customer>
+      - $.firstOrder.holderOrder.holder<Customer>
+    batchingGroupId: 22
+    requirements:
+      - name: __fusion_6_id
+        type: ID!
+        path: $.other.holderOrder.holder<Customer>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 4
+      - id: 10
+      - id: 13
+  - id: 9
+    type: OperationBatch
+    schema: prices
+    operation:
+      name: Op_123456789101112_9
+      kind: Query
+      document: |
+        query Op_123456789101112_9($__fusion_10_id: ID!, $__fusion_11_boss: ID) {
+          customerById(id: $__fusion_10_id) {
+            badge(boss: $__fusion_11_boss)
+          }
+        }
+      hash: 2d55e487d6b851dbcd6ffcf70ba3b7082c7c79233b063938e7ca29c93808b88e
+      shortHash: 2d55e487
+      xxHash: 10043818956134171940
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { badge }
+    source: $.customerById
+    targets:
+      - $.other.holderOrder.customer
+      - $.firstOrder.holderOrder.customer
+    batchingGroupId: 22
+    requirements:
+      - name: __fusion_10_id
+        type: ID!
+        path: $.other.holderOrder.customer
+        selectionMap: >-
+          id
+      - name: __fusion_11_boss
+        type: ID
+        path: $.other.holderOrder.customer
+        selectionMap: >-
+          boss<Customer>.id
+    dependencies:
+      - id: 4
+      - id: 13
+  - id: 3
+    type: Operation
+    schema: prices
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_discount: Int, $__fusion_4_id: ID!) {
+          orderById(id: $__fusion_4_id) {
+            holderPrice(discount: $__fusion_3_discount)
+          }
+        }
+      hash: 32c77b4115bfbb88b98ad11a6b961e6317dba4140bcf7e5aaf75409b5ee0961c
+      shortHash: 32c77b41
+      xxHash: 7961439593460736185
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { holderPrice }
+    source: $.orderById
+    target: $.other.holderOrder
+    batchingGroupId: 23
+    requirements:
+      - name: __fusion_3_discount
+        type: Int
+        path: $.other.holderOrder
+        selectionMap: >-
+          holder<Customer>.discount
+      - name: __fusion_4_id
+        type: ID!
+        path: $.other.holderOrder
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2
+      - id: 4
+      - id: 5
+  - id: 12
+    type: Operation
+    schema: prices
+    operation:
+      name: Op_123456789101112_12
+      kind: Query
+      document: |
+        query Op_123456789101112_12($__fusion_15_discount: Int, $__fusion_16_id: ID!) {
+          orderById(id: $__fusion_16_id) {
+            holderPrice(discount: $__fusion_15_discount)
+          }
+        }
+      hash: 5eb0673c88a999420e4dfddc6f81249ff2a070c051c6f621346daacab8c38c0e
+      shortHash: 5eb0673c
+      xxHash: 17001206782729709384
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { holderPrice }
+    source: $.orderById
+    target: $.firstOrder.holderOrder
+    batchingGroupId: 23
+    requirements:
+      - name: __fusion_15_discount
+        type: Int
+        path: $.firstOrder.holderOrder
+        selectionMap: >-
+          holder<Customer>.discount
+      - name: __fusion_16_id
+        type: ID!
+        path: $.firstOrder.holderOrder
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $include
+        passingValue: true
+    dependencies:
+      - id: 5
+      - id: 11
+      - id: 13
+  - id: 8
+    type: OperationBatch
+    schema: seals
+    operation:
+      name: Op_123456789101112_8
+      kind: Query
+      document: |
+        query Op_123456789101112_8($__fusion_9_badge: String) {
+          orderByBadge(badge: $__fusion_9_badge) {
+            seal
+          }
+        }
+      hash: 0d365313e26aad37a95db05f2c72381e6c5235d9bf2135466a9de48f415a82a8
+      shortHash: 0d365313
+      xxHash: 5928594369572799531
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { seal }
+    source: $.orderByBadge
+    targets:
+      - $.other.holderOrder
+      - $.firstOrder.holderOrder
+    batchingGroupId: 24
+    requirements:
+      - name: __fusion_9_badge
+        type: String
+        path: $.other.holderOrder
+        selectionMap: >-
+          customer.badge
+    dependencies:
+      - id: 4
+      - id: 9
+      - id: 13
+  - id: 10
+    type: OperationBatch
+    schema: prices
+    operation:
+      name: Op_123456789101112_10
+      kind: Query
+      document: |
+        query Op_123456789101112_10($__fusion_12_id: ID!) {
+          customerById(id: $__fusion_12_id) {
+            discount
+          }
+        }
+      hash: 2a0a642f19cbc755eb91c3a58e8b7248fd99b9a49f336e6c3fcfabe2f38c95a7
+      shortHash: 2a0a642f
+      xxHash: 14304384451698926050
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { discount }
+    source: $.customerById
+    targets:
+      - $.other.holder<Customer>
+      - $.firstOrder.holder<Customer>
+    batchingGroupId: 25
+    requirements:
+      - name: __fusion_12_id
+        type: ID!
+        path: $.other.holder<Customer>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
