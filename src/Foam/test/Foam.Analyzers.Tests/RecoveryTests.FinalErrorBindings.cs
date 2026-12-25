@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using Microsoft.CodeAnalysis;
 
 namespace Foam.Analyzers.Tests;
 
@@ -89,15 +90,16 @@ public partial class RecoveryTests
             var contract = step.GetCustomAttribute<StepContractAttribute>()!;
 
             // assert
+            var mismatches = AssertHiddenErrors(changed, diagnostics, expression.Split("__Error__").Length - 1);
             if (affectedSite == "Error")
             {
-                Assert.Empty(diagnostics);
+                Assert.Empty(mismatches);
                 Assert.Equal(affectedSite, RejectedRecoveryPattern(changed));
                 Assert.Equal(affectedSite, RejectedRecoveryPattern(fresh));
             }
             else
             {
-                Assert.Equal(affectedSite is null ? [] : [("FOAM302", affectedSite)], ErrorTypeSites(changed, diagnostics));
+                Assert.Equal(affectedSite is null ? [] : [("FOAM302", affectedSite)], ErrorTypeSites(changed, mismatches));
                 Assert.Empty(CompilerIssues(changed));
             }
             Assert.Equal(DescribeIssues(changed, diagnostics), DescribeIssues(fresh, await fresh.AnalyzeAsync()));
@@ -160,7 +162,8 @@ public partial class RecoveryTests
         try
         {
             // assert
-            Assert.Equal(expected, ErrorTypeSites(run, diagnostics));
+            var hidden = new[] { selector, replacement }.Count(static name => name == "Error");
+            Assert.Equal(expected, ErrorTypeSites(run, AssertHiddenErrors(run, diagnostics, hidden)));
             Assert.Equal("App.Error", Assert.Single(DeclaredRecoveryErrors(run, "App.Recovered")).ToDisplayString());
             if (selectorSite is not null)
             {
@@ -185,5 +188,14 @@ public partial class RecoveryTests
         {
             context.Unload();
         }
+    }
+
+    // FOAM107 names each hidden use. The other diagnostics are returned.
+    private static Diagnostic[] AssertHiddenErrors(RunResult run, Diagnostic[] diagnostics, int count)
+    {
+        var hidden = diagnostics.Where(static issue => issue.Id == "FOAM107").ToArray();
+        Assert.Equal(count, hidden.Length);
+        Assert.All(DescribeIssues(run, hidden), static issue => Assert.Equal("Error", issue.Source));
+        return diagnostics.Except(hidden).ToArray();
     }
 }

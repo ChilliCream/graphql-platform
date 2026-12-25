@@ -18,7 +18,7 @@ Foam generates a static `Plan` property on each step, and other members for resu
 
 A parameter named `Error`, including a positional input, hides `Flow.Error` inside the step. A property, field or other member named `Error` conflicts with the generated `Error` type. Foam reserves `Error` on every step that declares or can return a failure, whether the failures are declared or open, on a [wrapper](../wrapping-steps.md) that is not generic, and on a Mocha message whose response is the step's generated `Result`. Any other step can keep the name.
 
-The generated `Error` type also hides a type of your own that is named `Error`, in the namespace of the step or an imported one. Foam does not report this. C# reports an error such as CS1729 or CS0266 that names `YourStep.Error`. Write the namespace in front inside the step, as in `Projects.Error`, or rename your type.
+The generated `Error` type also hides a type of your own that is named `Error`, in the namespace of the step or an imported one. Foam reports each place where the code of the step uses the short name. [Name your type in full](#the-step-uses-your-own-type-named-error) there. Code outside the step still finds your type.
 
 `RunAsync` is the name of the generated entry. An input, property, field, nested type or type parameter with this name conflicts. A method conflicts only if it has the signature of the entry: exactly one parameter of type `StepContext`, passed by value, and no type parameters. A helper such as `RunAsync(int attempt)` is allowed, and so is a step type named `RunAsync`.
 
@@ -249,6 +249,54 @@ public sealed partial record WithLabel(IStep<string> Next, string Label)
 ```
 
 A generic wrapper has no generated result. It can keep the name as long as it has no error of its own.
+
+## The step uses your own type named `Error`
+
+Your type can keep its name, but inside the step the short name means the generated type. The message shows both:
+
+```text wrap
+'Error' in 'CheckQuantity' names the generated type 'CheckQuantity.Error', not 'global::Projects.Error'. Foam reserves 'Error' on this step. Write 'global::Projects.Error' instead, or 'CheckQuantity.Error' if you mean the generated type. See https://chillicream.com/docs/foam/diagnostics/foam107 or docs/diagnostics/foam107.md in the Foam package.
+```
+
+C# often reports an error at the same place, such as CS0117, CS0266 or CS1729. It does not when the generated type fits too, as in `typeof(Error)` or `value is Error`. Such code would compile and use the wrong type.
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+public enum Error { TooLow }
+
+public sealed record InvalidQuantity(Error Reason);
+
+[Step]
+public sealed partial record CheckQuantity(int Quantity)
+{
+    private Result<int> Execute()
+        => Quantity > 0 ? Flow.Ok(Quantity) : Flow.Error(new InvalidQuantity(Error.TooLow));
+}
+```
+
+Write the full name from the message:
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+public enum Error { TooLow }
+
+public sealed record InvalidQuantity(Error Reason);
+
+[Step]
+public sealed partial record CheckQuantity(int Quantity)
+{
+    private Result<int> Execute()
+        => Quantity > 0 ? Flow.Ok(Quantity) : Flow.Error(new InvalidQuantity(global::Projects.Error.TooLow));
+}
+```
+
+An alias with another name works too, such as `using QuantityError = Projects.Error;`. If the step inherits a property or field named `Error` from its base record, write `base.Error`.
 
 ## A Mocha message step declares `Handler`
 

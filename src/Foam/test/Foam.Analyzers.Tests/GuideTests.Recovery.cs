@@ -167,9 +167,12 @@ public partial class GuideTests
     }
 
     [Theory]
-    [InlineData(0, "FOAM107")]
-    [InlineData(1, null)]
-    public async Task ReservedErrorName_Should_ApplyToAWrapper_When_CompilingTheDiagnosticPage(
+    [InlineData("record WithLabel", 0, "FOAM107")]
+    [InlineData("record WithLabel", 1, null)]
+    [InlineData("record CheckQuantity", 0, "FOAM107")]
+    [InlineData("record CheckQuantity", 1, null)]
+    public async Task ReservedErrorName_Should_MatchTheText_When_CompilingTheDiagnosticPage(
+        string step,
         int index,
         string? expected)
     {
@@ -177,7 +180,7 @@ public partial class GuideTests
         var code = ChapterBlock()
             .Matches(ReadDiagnosticPage("FOAM107"))
             .Select(m => m.Groups["code"].Value)
-            .Where(s => s.Contains("record WithLabel", StringComparison.Ordinal))
+            .Where(s => s.Contains(step, StringComparison.Ordinal))
             .ElementAt(index);
         var test = new CompilationTest(ImplicitUsings);
         test.Add(code, "Example.cs");

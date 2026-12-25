@@ -7,7 +7,7 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 **A build reports in two rounds, so rebuild until it is clean.** While any step has an error of the first round, `dotnet build` prints nothing of the second, not even its warnings:
 
 - First round: most FOAM ids, such as FOAM201, FOAM211, FOAM212, FOAM221, FOAM222, FOAM308 and FOAM310.
-- Second round: FOAM205, FOAM207, FOAM208, FOAM209, FOAM220, FOAM227, FOAM301, FOAM307 and FOAM504, FOAM206 for a member that hides a step, FOAM210 for a step in another namespace that takes the arguments, and the C# errors, such as CS0029 and CS8121.
+- Second round: FOAM205, FOAM207, FOAM208, FOAM209, FOAM220, FOAM227, FOAM301, FOAM307 and FOAM504, FOAM107 for a type that the generated `Error` hides, FOAM206 for a member that hides a step, FOAM210 for a step in another namespace that takes the arguments, and the C# errors, such as CS0029 and CS8121.
 
 ## Find the page of an id
 
@@ -24,6 +24,7 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 | No `Execute`, two of them, or a composition whose `Execute` takes parameters | [FOAM102](../diagnostics/foam102.md), [FOAM103](../diagnostics/foam103.md) | One `Execute`. A composition takes no parameters: a service belongs on the leaf that uses it. |
 | A second constructor, an own property for an input, or `new Step { Input = ... }` | [FOAM104](../diagnostics/foam104.md), [FOAM215](../diagnostics/foam215.md) | Positional inputs only, set through the factory |
 | An input or member named `Plan`, `Result`, `RunAsync`, or `Error` on a step that can fail or a wrapper that is not generic | [FOAM107](../diagnostics/foam107.md) | Another name, such as `Reason` |
+| Your own type `Error` by its short name in such a step, where it means the generated `Error` | [FOAM107](../diagnostics/foam107.md) | The full name from the message, such as `global::Projects.Error` |
 | A `public` or `internal` `Execute` | [FOAM209](../diagnostics/foam209.md) | `private` |
 | A step call that Foam does not know: a typing error, or no `using static <Namespace>.Steps;` | [FOAM210](../diagnostics/foam210.md) | The name from the message, or the import |
 | A step name of two imported namespaces, with arguments that fit both equally | [FOAM202](../diagnostics/foam202.md) | `Projects.Steps.GetProjectById(id)` |

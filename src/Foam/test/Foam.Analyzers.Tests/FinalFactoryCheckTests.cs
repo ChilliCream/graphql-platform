@@ -182,10 +182,22 @@ public sealed class FinalFactoryCheckTests
         var run = test.RunFresh();
 
         // assert
-        var expected = await AssertDiagnosticAsync(control, "FOAM302", "Flow.Error(new Error())");
-        var actual = await AssertDiagnosticAsync(run, "FOAM302", "Flow.Error(new Error())");
+        var expected = await FindMismatchAsync(control);
+        var actual = await FindMismatchAsync(run);
         Assert.Contains("Name the concrete error type explicitly: 'global::App.Error'.", expected.GetMessage());
         Assert.Equal(expected.GetMessage(), actual.GetMessage());
+
+        static async Task<Diagnostic> FindMismatchAsync(RunResult run)
+        {
+            run.AssertValid();
+            var issues = await run.AnalyzeAsync();
+            Assert.Equal(
+                [("FOAM302", "Flow.Error(new Error())"), ("FOAM107", "Error")],
+                issues.Select(static issue => (
+                    issue.Id,
+                    issue.Location.SourceTree!.GetText().ToString(issue.Location.SourceSpan))));
+            return issues[0];
+        }
     }
 
     [Theory]

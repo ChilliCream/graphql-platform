@@ -124,7 +124,7 @@ public sealed partial record TranslateProjectError(int Id)
 }
 ```
 
-Use an unambiguous error type name in a pattern or result. For example, write `global::Projects.Error` if the composition's generated nested `Error` would hide your error type.
+Use an unambiguous error type name in a pattern or result. For example, write `global::Projects.Error` if the composition's generated nested `Error` would hide your error type. Foam then also reports [FOAM107](./foam107.md#the-step-uses-your-own-type-named-error) at the name.
 
 ## An overload changes the error type after generation
 

@@ -65,13 +65,13 @@ internal static class Errors
         "Two input names produce the same generated factory parameter name.");
 
     /// <summary>
-    /// A user member occupies a name reserved for generation.
+    /// A user member occupies a name reserved for generation, or a generated type hides a user type of that name.
     /// </summary>
     public static readonly DiagnosticDescriptor ReservedStepMember = Error(
         "FOAM107",
         "Reserved step member name",
         "{0}",
-        "A user member occupies a name reserved for generation.");
+        "A user member occupies a name reserved for generation, or a generated type hides a user type of that name.");
 
     /// <summary>
     /// The step type uses a name reserved for the generated factory or extension holder.
