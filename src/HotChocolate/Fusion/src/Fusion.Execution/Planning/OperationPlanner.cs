@@ -1998,9 +1998,19 @@ public sealed partial class OperationPlanner
             return;
         }
 
-        // next we try to inline the requirements into non-dependant siblings or parents.
         var steps = current.Steps;
         var index = current.SelectionSetIndex.ToBuilder();
+
+        // The step cannot select the field a second time, because each selection reads its
+        // requirements from variables of its own.
+        if (FindSelectionSet(currentStep.Definition.SelectionSet, index, workItem.Selection.SelectionSetId)
+                is { } existingSelectionSet
+            && HasArgumentConflict(workItem.Selection.Node, existingSelectionSet.Selections, inlineFragments: true))
+        {
+            return;
+        }
+
+        // next we try to inline the requirements into non-dependant siblings or parents.
         var requirementId = current.GetNextRequirementId(current.LastRequirementId);
         var requirementKey = $"__fusion_{requirementId}";
         var depthUpdates = CreateDependencyDepthUpdates(current);
