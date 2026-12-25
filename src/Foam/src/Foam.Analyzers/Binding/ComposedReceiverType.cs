@@ -177,8 +177,7 @@ internal sealed class ComposedReceiverType(
             .First(node => node.Span == operation.Location.Span);
 
     private ITypeSymbol? ReadOkValue(ExpressionSyntax expression)
-        => context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type
-            is INamedTypeSymbol { Arity: 1 } result
+        => context.ReadType(expression) is INamedTypeSymbol { Arity: 1 } result
         && !IsGuessed(expression.SpanStart, expression)
         && IsClosed(result.TypeArguments[0])
             ? result.TypeArguments[0]

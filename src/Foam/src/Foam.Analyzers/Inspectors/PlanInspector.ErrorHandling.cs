@@ -109,7 +109,7 @@ internal sealed partial class PlanInspector
         {
             return new FailOperationInfo(At(expression), null) { Syntax = new() { Form = PlanForm.MappedErrorThrow } };
         }
-        var type = Model.GetTypeInfo(expression, CancellationToken).Type;
+        var type = context.ReadType(expression);
         if (expression is SwitchExpressionSyntax match
             && (switchType is null || SymbolEqualityComparer.Default.Equals(type, switchType)))
         {

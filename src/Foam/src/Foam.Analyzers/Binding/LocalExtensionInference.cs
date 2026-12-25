@@ -141,7 +141,7 @@ internal static class LocalExtensionInference
                 {
                     continue;
                 }
-                var actual = model.GetTypeInfo(argument.Expression, cancellationToken).Type;
+                var actual = context.ReadType(argument.Expression);
                 if (isStableInferenceSource is not null
                     && (
                         actual is { TypeKind: TypeKind.Dynamic }

@@ -25,6 +25,18 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     );
     private readonly ConcurrentDictionary<INamedTypeSymbol, bool> _globalTypes = new(SymbolEqualityComparer.Default);
     private ConcurrentDictionary<INamedTypeSymbol, bool>? _globalErrorTypes;
+    private readonly ConcurrentDictionary<string, bool> _sourceSteps = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Reports whether the project itself declares a step of this name.
+    /// </summary>
+    public bool HasSourceStep(string name)
+        => _sourceSteps.GetOrAdd(
+            name,
+            key =>
+                compilation
+                    .GetSymbolsWithName(key, SymbolFilter.Type)
+                    .Any(type => ((INamedTypeSymbol)type).HasAttribute(_symbols.StepAttribute)));
 
     private string? GetExternAlias(INamedTypeSymbol type)
     {
@@ -143,6 +155,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             && (
                 arity is not null
                 || !UnboundValues.ReadsHelper(context.SemanticModel, expression, cancellationToken)
+                    && !context.IsGuess(expression)
                     && !selected.TypeArguments.Any(type =>
                         GuessedLoopTypes.Contains(context.SemanticModel, _symbols, expression, type, cancellationToken)
                     )))
@@ -154,7 +167,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             HasUnboundMethodTypeArguments(factory)
             && expression is InvocationExpressionSyntax call
             && readChildValue is not null
-                ? InferFactory(context.SemanticModel, call, factory, readChildValue, out hasUnnameableChild)
+                ? InferFactory(context, call, factory, readChildValue, out hasUnnameableChild)
                 : null;
         factory = inferred ?? factory;
         var returned = (INamedTypeSymbol)factory.ReturnType;
@@ -184,13 +197,14 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     }
 
     private IMethodSymbol? InferFactory(
-        SemanticModel model,
+        InspectionContext context,
         InvocationExpressionSyntax call,
         IMethodSymbol factory,
         Func<int, ITypeSymbol?> readChildValue,
         out bool hasUnnameableChild)
     {
         hasUnnameableChild = false;
+        var model = context.SemanticModel;
         var arguments = call.ArgumentList.Arguments;
         List<ArgumentSyntax>? substituted = null;
         ITypeSymbol?[]? aliasArguments = null;
@@ -218,12 +232,18 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 || readChildValue(i) is not { } value)
             {
                 canConstruct = false;
+                if (parameter is not null
+                    && SymbolExtensions.HasOpenType(parameter.Type, TypeParameterKind.Method)
+                    && context.IsGuess(argument.Expression))
+                {
+                    return null;
+                }
                 // The value of an earlier step has no type yet. It cannot decide a type argument here, but without a
                 // type C# does not bind the call.
                 if (parameter is not null
                     && !SymbolExtensions.HasOpenType(parameter.Type, TypeParameterKind.Method)
                     && model.GetTypeInfo(argument.Expression).Type is { } unbound
-                    && ValueExpressionInspector.IsUnbound(unbound)
+                    && (ValueExpressionInspector.IsUnbound(unbound) || context.IsGuess(argument.Expression))
                     && ReadValueName(parameter.Type) is { } parameterName)
                 {
                     substituted ??= arguments.ToList();

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -31,6 +32,7 @@ internal sealed class InspectionContext(
     public List<DiagnosticInfo> Diagnostics { get; } = [];
 
     private SortedSet<string>? _aliases;
+    private HashSet<SyntaxNode>? _guesses;
 
     public EquatableArray<string> ExternAliases => _aliases is null ? default : new(_aliases);
 
@@ -137,6 +139,38 @@ internal sealed class InspectionContext(
     public HashSet<SyntaxTree>? Dependencies { get; private set; }
 
     public void AddDependency(SyntaxTree tree) => (Dependencies ??= []).Add(tree);
+
+    /// <summary>
+    /// Records a call that C# binds to another step until the factories of the project exist.
+    /// </summary>
+    public void AddGuess(ExpressionSyntax call)
+    {
+        var callee = (call as InvocationExpressionSyntax)?.Expression ?? call;
+        (_guesses ??= []).Add((callee as MemberAccessExpressionSyntax)?.Name ?? callee);
+    }
+
+    /// <summary>
+    /// Reports whether C# takes the type of the expression or the variable from such a call.
+    /// </summary>
+    public bool IsGuess(SyntaxNode node)
+        => _guesses is not null && UnboundValues.ReadsCall(SemanticModel, node, _guesses, CancellationToken);
+
+    /// <summary>
+    /// Reports whether the type of the expression comes from such a call outside of it, through a variable.
+    /// </summary>
+    public bool ReadsOuterGuess(ExpressionSyntax expression)
+        => _guesses is not null
+        && UnboundValues.ReadsCall(
+            SemanticModel,
+            expression,
+            [.. _guesses.Where(call => !expression.Span.Contains(call.Span))],
+            CancellationToken);
+
+    /// <summary>
+    /// Gets the type of the expression, or <c>null</c> when it is a guess.
+    /// </summary>
+    public ITypeSymbol? ReadType(ExpressionSyntax expression)
+        => IsGuess(expression) ? null : SemanticModel.GetTypeInfo(expression, CancellationToken).Type;
 
     public void UseModelFor(SyntaxNode node)
     {

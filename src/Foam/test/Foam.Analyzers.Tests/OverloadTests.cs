@@ -283,13 +283,7 @@ public sealed partial class OverloadTests
         string result,
         string expected,
         string[] overloads)
-        // Before generation C# binds the first call to the referenced overload, whose value has another type.
-        => CheckAsync(
-            Layout.Mixed,
-            body,
-            result,
-            overloads.SequenceEqual(s_values) ? "FOAM202 / -" : expected,
-            overloads);
+        => CheckAsync(Layout.Mixed, body, result, expected, overloads);
 
     private static async Task CheckAsync(Layout layout, string body, string result, string expected, string[] overloads)
         => AssertOutcome(expected, await ObserveAsync(layout, body, result, overloads));
@@ -372,13 +366,16 @@ public sealed partial class OverloadTests
         return text.ToString();
     }
 
-    // An overload is written as its positional inputs, with an optional result type after an arrow.
+    // An overload is written as its positional inputs, with an optional result type after an arrow and its value after
+    // an equals sign.
     private static string DeclareOverload(int index, string overload, Layout layout)
     {
         var parts = overload.Split(" -> ");
         var generic = parts[0].StartsWith('<') ? parts[0][..(parts[0].IndexOf('>') + 1)] : "";
         var inputs = parts[0][generic.Length..];
-        var result = parts.Length == 1 ? "string" : parts[1];
+        var output = parts.Length == 1 ? ["string"] : parts[1].Split(" = ");
+        var result = output[0];
+        var value = output.Length == 1 ? Value(result) : output[1];
         var arity = generic.Length == 0 ? "" : "`" + generic.Split(',').Length;
         var returned = generic.Length == 0 ? $"Result<{result}>" : result;
         var ok = generic.Length == 0 ? "Flow.Ok" : "";
@@ -394,7 +391,7 @@ public sealed partial class OverloadTests
                 [Step] public {{record}} Load{{generic}}({{inputs}})
                 {
                     private {{returned}} Execute()
-                        => {{ok}}(Ran.Add<{{result}}>("N{{index}}.Load{{arity}}", {{Value(result)}}));
+                        => {{ok}}(Ran.Add<{{result}}>("N{{index}}.Load{{arity}}", {{value}}));
                 }
             }
             """;
@@ -406,6 +403,9 @@ public sealed partial class OverloadTests
             "string" => "\"\"",
             "Project" => "new Project(11)",
             "Initiative" => "new Initiative(12)",
+            "SubProject" => "new SubProject(13)",
+            "Project[]" => "[new Project(14)]",
+            "Lease" => "new Lease()",
             _ => "default!"
         };
 

@@ -73,7 +73,7 @@ public sealed partial class OverloadTests
     [InlineData(
         "from a in (from c in Load(Project) select c) from b in Steps.Note(Describe.It(a)) select b",
         "project")]
-    public async Task Link_Should_AskForTheNamespace_When_AReferencedOverloadReturnsAnotherType(
+    public async Task Link_Should_UseTheTypeOfTheLocalStep_When_AReferencedOverloadReturnsAnotherType(
         string body,
         string expected)
     {
@@ -101,14 +101,7 @@ public sealed partial class OverloadTests
             "Caller.cs",
             DeclareCaller(body.Replace("Load", "N0.Steps.Load", StringComparison.Ordinal), "string", Import(2)));
 
-        // act
-        var observation = await OverloadObservation.ReadAsync(test, entry: Entry, library: library);
-        var repaired = await OverloadObservation.ReadAsync(qualified, entry: Entry, library: library);
-
-        // assert
-        Assert.Contains("FOAM202", observation.FoamDiagnostics, StringComparison.Ordinal);
-        Assert.Equal(
-            (expected, OverloadObservation.None, OverloadObservation.None),
-            (repaired.Ran, repaired.FoamDiagnostics, repaired.CSharpErrors));
+        // act, assert
+        await CheckEqualsQualifiedAsync(test, qualified, library, expected);
     }
 }

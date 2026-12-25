@@ -26,7 +26,7 @@ internal sealed partial class PlanInspector
         var explicitItem = FindTypeArgument(call.Expression, 0) ?? body.Input.Type;
         var item = explicitItem is not null
             ? Model.GetTypeInfo(explicitItem, CancellationToken).Type
-            : ForEachTypes.ElementType(Model.Compilation, Model.GetTypeInfo(source, CancellationToken).Type);
+            : ForEachTypes.ElementType(Model.Compilation, context.ReadType(source));
         // Without a type, the linked plan reads the item again or reports the source.
         if (explicitItem is null
             && item is not null

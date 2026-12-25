@@ -1,3 +1,4 @@
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -8,8 +9,8 @@ namespace Foam.Analyzers.Analysis;
 /// <summary>
 /// Finds the expressions whose type C# cannot know yet. The value of a step has no type before its factory is
 /// generated. C# still binds a call on it to any extension method of that name, and gives the type of that method to
-/// the call and to every variable that is computed from it. A helper method that has the name of a step does
-/// the same to the call of the step.
+/// the call and to every variable that is computed from it. A helper method, or a step of a referenced project, that has
+/// the name of a step does the same to the call of the step.
 /// </summary>
 internal static class UnboundValues
 {
@@ -55,7 +56,26 @@ internal static class UnboundValues
         ExpressionSyntax expression,
         CancellationToken cancellationToken,
         Func<SimpleNameSyntax, bool>? isStep = null)
-        => DecideType(model, [expression], cancellationToken, onlyHelpers: true, isStep);
+        => DecideType(
+            model,
+            [expression],
+            cancellationToken,
+            (name, info) => BindsHelper(model, info) && isStep?.Invoke(name) != false);
+
+    /// <summary>
+    /// Reports whether C# takes the type of the expression, the lambda parameter or the pattern variable from one of the
+    /// calls, which are given by the name of the step.
+    /// </summary>
+    public static bool ReadsCall(
+        SemanticModel model,
+        SyntaxNode node,
+        HashSet<SyntaxNode> calls,
+        CancellationToken cancellationToken)
+        => DecideType(
+            model,
+            node is ExpressionSyntax ? [node] : FindSources(model, node, cancellationToken),
+            cancellationToken,
+            (name, _) => calls.Contains(name));
 
     /// <summary>
     /// Reports whether C# infers the result type of the call although an operand that takes part in it has no type. C#
@@ -141,12 +161,25 @@ internal static class UnboundValues
         }
     }
 
+    // C# cannot see the steps of the project yet, so it binds a call to a referenced step of the same name.
+    private static bool BindsReferencedStep(SemanticModel model, SymbolInfo info)
+    {
+        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
+        var methods = info.Symbol is { } bound ? [bound] : info.CandidateSymbols;
+        return methods
+            .OfType<IMethodSymbol>()
+            .Any(method =>
+                (method.ReducedFrom ?? method).HasAttribute(symbols.StepFactoryAttribute)
+                && ImportedStepContracts.For(model.Compilation).HasSourceStep(method.Name)
+            );
+    }
+
+    // Without isGuess, a variable without a type counts too, and so does every call that can mean another step.
     private static bool DecideType(
         SemanticModel model,
         IEnumerable<SyntaxNode> sources,
         CancellationToken cancellationToken,
-        bool onlyHelpers = false,
-        Func<SimpleNameSyntax, bool>? isStep = null)
+        Func<SimpleNameSyntax, SymbolInfo, bool>? isGuess = null)
     {
         var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         var pending = new Stack<SyntaxNode>(sources);
@@ -155,7 +188,7 @@ internal static class UnboundValues
             foreach (var name in ReadTypeSources(model, pending.Pop(), cancellationToken))
             {
                 var info = model.GetSymbolInfo(name, cancellationToken);
-                if (BindsHelper(model, info) && isStep?.Invoke(name) != false)
+                if (isGuess?.Invoke(name, info) ?? (BindsHelper(model, info) || BindsReferencedStep(model, info)))
                 {
                     return true;
                 }
@@ -169,7 +202,8 @@ internal static class UnboundValues
                     continue;
                 }
 
-                if (!onlyHelpers && ValueExpressionInspector.IsUnbound(model.GetTypeInfo(name, cancellationToken).Type))
+                if (isGuess is null
+                    && ValueExpressionInspector.IsUnbound(model.GetTypeInfo(name, cancellationToken).Type))
                 {
                     return true;
                 }
@@ -237,10 +271,7 @@ internal static class UnboundValues
         SingleVariableDesignationSyntax variable,
         CancellationToken cancellationToken)
     {
-        if (variable.Parent
-            is DeclarationPatternSyntax
-                or RecursivePatternSyntax { Type: not null }
-                or DeclarationExpressionSyntax { Type.IsVar: false })
+        if (variable.Parent is DeclarationPatternSyntax or DeclarationExpressionSyntax { Type.IsVar: false })
         {
             return [];
         }
@@ -249,6 +280,11 @@ internal static class UnboundValues
         {
             switch (node)
             {
+                // The type in 'Child { Name: var x }' or in 'Child and var x' decides, whatever the value is.
+                case RecursivePatternSyntax { Type: not null }:
+                case BinaryPatternSyntax { RawKind: (int)SyntaxKind.AndPattern } both
+                    when !both.Left.Span.Contains(variable.Span) && StatesType(model, both.Left, cancellationToken):
+                    return [];
                 case ArgumentSyntax { RefKindKeyword.RawKind: (int)SyntaxKind.OutKeyword } argument:
                     return FindSources(
                         model,
@@ -269,6 +305,21 @@ internal static class UnboundValues
         }
         return [];
     }
+
+    // C# parses the type in 'Child and var x' as a constant.
+    private static bool StatesType(SemanticModel model, PatternSyntax pattern, CancellationToken cancellationToken)
+        => pattern switch
+        {
+            DeclarationPatternSyntax or TypePatternSyntax or RecursivePatternSyntax { Type: not null } => true,
+            ConstantPatternSyntax constant => model.GetSymbolInfo(constant.Expression, cancellationToken).Symbol
+                is ITypeSymbol,
+            ParenthesizedPatternSyntax inner => StatesType(model, inner.Pattern, cancellationToken),
+            BinaryPatternSyntax { RawKind: (int)SyntaxKind.AndPattern } both => StatesType(
+                model,
+                both.Left,
+                cancellationToken) || StatesType(model, both.Right, cancellationToken),
+            _ => false
+        };
 
     private static IEnumerable<SyntaxNode> FindSources(
         SemanticModel model,

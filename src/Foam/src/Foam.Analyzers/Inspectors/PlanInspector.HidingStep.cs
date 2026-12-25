@@ -127,7 +127,7 @@ internal sealed partial class PlanInspector
         {
             return true;
         }
-        var type = Model.GetTypeInfo(value, CancellationToken).Type;
+        var type = context.ReadType(value);
         // Null, default, new() and lambdas have no type of their own, also not as elements of a tuple.
         // A generic method keeps its type parameter while C# cannot infer the type argument from a source step's value.
         if (type is null || SymbolExtensions.HasOpenType(type, TypeParameterKind.Method))

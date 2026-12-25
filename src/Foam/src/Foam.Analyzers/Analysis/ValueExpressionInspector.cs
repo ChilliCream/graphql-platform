@@ -14,6 +14,7 @@ internal readonly struct ValueExpressionInspector(
     SemanticModel model,
     KnownTypeSymbols symbols,
     int methodStart,
+    Func<SyntaxNode, bool> isGuess,
     CancellationToken cancellationToken)
 {
     public ValueExpressionInfo? ReadPattern(
@@ -26,7 +27,8 @@ internal readonly struct ValueExpressionInspector(
             return null;
         }
         var declared = PatternVariableTypes.Read(model, pattern, variable.Type, cancellationToken);
-        var type = ReadInferredType(matched, declared);
+        var isGuessed = isGuess(pattern);
+        var type = isGuessed ? null : ReadInferredType(matched, declared);
         if (matched is null)
         {
             return type is null ? null : new(null, type, false);
@@ -37,17 +39,38 @@ internal readonly struct ValueExpressionInspector(
         var keepsValue = source is null or { PreservesIdentity: true };
         if (type is null)
         {
-            // A `var` pattern on an unbound value is still a copy of that value.
-            return keepsValue ? new(binding, null, true) : null;
+            // A `var` pattern on an unbound value is still a copy of that value. In `is > 1 and var x`, only the plan
+            // knows the type that the constant leaves.
+            return keepsValue && !(isGuessed && FollowsNarrowing(pattern)) ? new(binding, null, true) : null;
         }
 
         var matchedType = model.GetTypeInfo(matched, cancellationToken).Type;
         bool? preservesIdentity =
             !keepsValue ? false
-            : IsUnbound(matchedType) ? null
+            : IsUnbound(matchedType) || isGuess(matched) ? null
             : SymbolEqualityComparer.Default.Equals(matchedType, declared)
                 || matchedType!.IsReferenceType && declared.IsReferenceType;
         return new(binding, type, preservesIdentity);
+    }
+
+    // C# narrows the value by a constant, and by types that are combined with 'or'.
+    private static bool FollowsNarrowing(SingleVariableDesignationSyntax variable)
+    {
+        return variable
+            .Ancestors()
+            .TakeWhile(static node => node is PatternSyntax)
+            .OfType<BinaryPatternSyntax>()
+            .Any(both => !both.Left.Span.Contains(variable.Span) && Narrows(both.Left));
+
+        static bool Narrows(PatternSyntax pattern)
+            => pattern switch
+            {
+                RelationalPatternSyntax or TypePatternSyntax => true,
+                ConstantPatternSyntax constant => !constant.Expression.IsKind(SyntaxKind.NullLiteralExpression),
+                ParenthesizedPatternSyntax inner => Narrows(inner.Pattern),
+                BinaryPatternSyntax both => Narrows(both.Left) || Narrows(both.Right),
+                _ => false
+            };
     }
 
     public ValueExpressionInfo? ReadUnit()
@@ -69,9 +92,7 @@ internal readonly struct ValueExpressionInspector(
             if (targetType is null)
             {
                 return
-                    mode == TypeRead.InferBinding
-                    && ReadInferredType(expression, model.GetTypeInfo(expression, cancellationToken).Type)
-                        is { } inferred
+                    mode == TypeRead.InferBinding && ReadInferredType(expression, ReadType(expression)) is { } inferred
                     ? new(binding, inferred, true)
                     : null;
             }
@@ -98,7 +119,7 @@ internal readonly struct ValueExpressionInspector(
                 return new(
                     variable,
                     resultType,
-                    targetType is null && IsUnbound(cast.Operand.Type)
+                    targetType is null && (IsUnbound(cast.Operand.Type) || isGuess(source))
                         ? null
                         : preservesCast
                             && (targetType is null || (preservesIdentity ?? type?.CanPassTo(targetType) == true)));
@@ -108,7 +129,7 @@ internal readonly struct ValueExpressionInspector(
         var valueType = targetType;
         if (valueType is null && mode != TypeRead.OmitType)
         {
-            var type = model.GetTypeInfo(expression, cancellationToken).Type;
+            var type = ReadType(expression);
             valueType = ReadInferredType(
                 expression,
                 type,
@@ -120,7 +141,9 @@ internal readonly struct ValueExpressionInspector(
     private bool? ReadContextualConversion(ExpressionSyntax expression, ITypeSymbol target)
     {
         var type = model.GetTypeInfo(expression, cancellationToken);
-        if (IsUnbound(type.Type) || !SymbolEqualityComparer.Default.Equals(type.ConvertedType, target))
+        if (IsUnbound(type.Type)
+            || isGuess(expression)
+            || !SymbolEqualityComparer.Default.Equals(type.ConvertedType, target))
         {
             return null;
         }
@@ -139,6 +162,9 @@ internal readonly struct ValueExpressionInspector(
         || source is not null && GuessedLoopTypes.Contains(model, symbols, source, type!, cancellationToken)
             ? null
             : FlowTypeInspector.Read(model.Compilation, type);
+
+    private ITypeSymbol? ReadType(ExpressionSyntax expression)
+        => isGuess(expression) ? null : model.GetTypeInfo(expression, cancellationToken).Type;
 
     // The generator runs before Steps exists. A value from a factory then has an error type, or keeps a type
     // parameter of the extension method that could not bind. Neither is the type of the value.

@@ -67,7 +67,7 @@ The examples on the pages of this section leave out the record and its `Execute`
 
 # Steps with the same name
 
-Steps in different namespaces can have the same name. C# picks one by the types of the arguments, as it does for overloaded methods. The operation gets the errors and conditions of that step only.
+Steps in different namespaces can have the same name. C# picks one by the types of the arguments, as it does for overloaded methods. It does not matter whether the steps are in your project or in a referenced one. The operation gets the errors and conditions of that step only.
 
 Here, `Projects` and `Initiatives` each have a `CanWrite` step for their own type:
 

@@ -149,7 +149,8 @@ internal sealed class ExtensionCallResolver(
             && !selected.TypeArguments.Any(type =>
                 ValueExpressionInspector.HasUnboundPart(type) || IsGuess(call, type)
             )
-            && !UnboundValues.ReadsHelper(Model, call, CancellationToken))
+            && !UnboundValues.ReadsHelper(Model, call, CancellationToken)
+            && !context.IsGuess(call))
         {
             factory = factory!.Arity == 0 ? factory : factory.Construct(selected!.TypeArguments.ToArray());
         }
@@ -159,7 +160,9 @@ internal sealed class ExtensionCallResolver(
         {
             factory = factory.Construct(typeArguments);
         }
-        else if (receiver is { } receiverValue && factory.Arity != 0)
+        else if (receiver is { } receiverValue
+            && factory.Arity != 0
+            && !call.ArgumentList.Arguments.Any(argument => context.IsGuess(argument.Expression)))
         {
             var receiverStep = _step!.Construct(receiverValue);
             var receiverType =
@@ -268,7 +271,8 @@ internal sealed class ExtensionCallResolver(
         if (actual is not null
             && GetValueType(actual) is { } actualValue
             && HasUsableValue(expression, actualValue)
-            && !UnboundValues.ReadsHelper(Model, expression, CancellationToken))
+            && !UnboundValues.ReadsHelper(Model, expression, CancellationToken)
+            && !context.IsGuess(expression))
         {
             return actualValue;
         }
@@ -282,7 +286,9 @@ internal sealed class ExtensionCallResolver(
         }
         if (operation is not CallOperationInfo call)
         {
-            return new ComposedReceiverType(context, _step, ReadReceiver, ReadMethodGroup).Infer(expression, operation)
+            return
+                !context.ReadsOuterGuess(expression)
+                && new ComposedReceiverType(context, _step, ReadReceiver, ReadMethodGroup).Infer(expression, operation)
                     is { } composed
                 && GetValueType(composed) is { } composedValue
                 && ComposedReceiverType.IsClosed(composedValue)

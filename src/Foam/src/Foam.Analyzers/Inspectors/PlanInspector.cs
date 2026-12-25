@@ -52,7 +52,7 @@ internal sealed partial class PlanInspector(
         }
 
         _methodStart = method.SpanStart;
-        _values = new(model, symbols, _methodStart, cancellationToken);
+        _values = new(model, symbols, _methodStart, context.IsGuess, cancellationToken);
         _factories.ReadDirectives(method);
         var expression =
             method.ExpressionBody?.Expression
@@ -696,7 +696,10 @@ internal sealed partial class PlanInspector(
             case "Error":
                 var explicitError = FindTypeArgument(call.Expression, 0);
                 var payload = args.Count == 1 ? args[0].Expression : null;
-                var type = SymbolExtensions.FindFailureType(Model, call, CancellationToken);
+                var type =
+                    explicitError is null && payload is not null && context.IsGuess(payload)
+                        ? null
+                        : SymbolExtensions.FindFailureType(Model, call, CancellationToken);
                 var error = FindContractErrorName(type);
                 return new FailOperationInfo(site, error)
                 {
@@ -706,8 +709,7 @@ internal sealed partial class PlanInspector(
                     ObservedErrorType =
                         error is null && (SyntaxNode?)explicitError is { } tag
                             ? Model.GetTypeInfo(tag, CancellationToken).Type?.ToDisplayString()
-                        : error is null && payload is not null
-                            ? Model.GetTypeInfo(payload, CancellationToken).Type?.ToDisplayString() : null,
+                        : error is null && payload is not null ? context.ReadType(payload)?.ToDisplayString() : null,
                     ExpressionOperands = ReadOperands(call) with { IsInvocation = true }
                 };
             case "Provide" when args.Count == 3:
@@ -1107,7 +1109,8 @@ internal sealed partial class PlanInspector(
                 ReadChildValue);
             if (value is not null)
             {
-                _extensions!.RecordValue(call, value);
+                _extensions ??= new(context, _factories, usingResolver, IsStableInferenceSource);
+                _extensions.RecordValue(call, value);
             }
         }
         var constructed =
@@ -1279,14 +1282,20 @@ internal sealed partial class PlanInspector(
         }
 
         var step = ((INamedTypeSymbol)selected.ReturnType).GetStepIdentity();
+        ITypeSymbol? selectedValue = null;
         if (FindOtherValue(expression, selected, step) is { } conflict)
         {
-            return (null, default, null, null, conflict);
+            selectedValue = conflict.Helper is null ? ReadSelectedValue(expression, selected) : null;
+            if (selectedValue is null)
+            {
+                return (null, default, null, null, conflict);
+            }
+            context.AddGuess(expression);
         }
         var overload = new OverloadInfo(step, default);
         if (overloads.IsLocal(selected))
         {
-            return (null, default, null, null, overload);
+            return (null, default, selectedValue, null, overload);
         }
         (imported, _, value, inaccessibleError) = ReadImportedFactory(
             expression,
@@ -1295,11 +1304,11 @@ internal sealed partial class PlanInspector(
             arity,
             readChildValue,
             selected);
-        return (imported, default, value, inaccessibleError, overload);
+        return (imported, default, value ?? selectedValue, inaccessibleError, overload);
     }
 
     // Without the generated factories C# can bind the call to a referenced step or to a helper method. The types of the
-    // expressions that use the value then belong to that method, so its value has to have the same type.
+    // expressions that use the value then belong to that method.
     private OverloadInfo? FindOtherValue(ExpressionSyntax expression, IMethodSymbol selected, StepIdentityInfo step)
     {
         var info = Model.GetSymbolInfo(expression, CancellationToken);
@@ -1307,7 +1316,7 @@ internal sealed partial class PlanInspector(
         if ((bound?.ReturnType ?? Model.GetTypeInfo(expression, CancellationToken).Type) is not INamedTypeSymbol other
             || other.GetStepIdentity() == step
             || ReadValue(other) is not { } value
-            || value == ReadValue((INamedTypeSymbol)selected.ReturnType))
+            || value.TypeName() == ReadValue((INamedTypeSymbol)selected.ReturnType)?.TypeName())
         {
             return null;
         }
@@ -1317,16 +1326,35 @@ internal sealed partial class PlanInspector(
         return bound?.HasAttribute(Symbols.StepFactoryAttribute) == false
             ? new(null, new([step])) { Helper = bound.ContainingType.ToDisplayString() + "." + bound.Name }
             : new(null, new([step, other.GetStepIdentity()]));
-
-        // A helper can return IStep<T> itself, which is not one of its own interfaces.
-        string? ReadValue(INamedTypeSymbol type)
-            => (
-                type.IsDefinition(Symbols.Step)
-                    ? type
-                    : type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)))
-                ?.TypeArguments[0]
-                .TypeName();
     }
+
+    // The value type that the call has once the factories exist, as a type of this compilation. None when the composition
+    // cannot name it, or when nothing says the types of a method group.
+    private ITypeSymbol? ReadSelectedValue(ExpressionSyntax expression, IMethodSymbol selected)
+    {
+        if (expression is not InvocationExpressionSyntax && (selected.Arity != 0 || !overloads.IsLocal(selected))
+            || ReadValue((INamedTypeSymbol)selected.ReturnType) is not { } value)
+        {
+            return null;
+        }
+
+        var type = Model
+            .GetSpeculativeTypeInfo(
+                expression.SpanStart,
+                SyntaxFactory.ParseTypeName(value.TypeName()),
+                SpeculativeBindingOption.BindAsTypeOrNamespace)
+            .Type;
+        return type is null || ValueExpressionInspector.IsUnbound(type) || ValueExpressionInspector.HasUnboundPart(type)
+            ? null
+            : type.WithNullableAnnotation(value.NullableAnnotation);
+    }
+
+    // A helper can return IStep<T> itself, which is not one of its own interfaces.
+    private ITypeSymbol? ReadValue(INamedTypeSymbol type)
+        => (
+            type.IsDefinition(Symbols.Step)
+                ? type
+                : type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)))?.TypeArguments[0];
 
     private (
         StepContract? Contract,
@@ -1553,7 +1581,7 @@ internal sealed partial class PlanInspector(
         {
             expression = generic.TypeArgumentList.Arguments[1];
         }
-        var type = Model.GetTypeInfo(expression, CancellationToken).Type;
+        var type = context.ReadType(expression);
         // During binding of a missing generated receiver, the compiler can
         // expose an unsubstituted type parameter. Let linking supply the type.
         return
@@ -1612,7 +1640,7 @@ internal sealed partial class PlanInspector(
             }
 
             var type = Model.GetTypeInfo(variable, CancellationToken).Type;
-            if (IsUnbound(type))
+            if (IsUnbound(type) || context.IsGuess(variable))
             {
                 type = null;
             }
@@ -1687,8 +1715,8 @@ internal sealed partial class PlanInspector(
 
     private ParameterTypeInfo? ReadParameterType(ParameterSyntax parameter)
     {
-        if (Model.GetDeclaredSymbol(parameter, CancellationToken)
-            is not { Type: { TypeKind: not TypeKind.Error } type })
+        if (Model.GetDeclaredSymbol(parameter, CancellationToken) is not { Type: { TypeKind: not TypeKind.Error } type }
+            || context.IsGuess(parameter))
         {
             return null;
         }

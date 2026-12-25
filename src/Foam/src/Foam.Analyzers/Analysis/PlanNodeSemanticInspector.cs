@@ -20,6 +20,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
     private static readonly ConditionalWeakTable<Compilation, CompilationFacts> s_facts = new();
 
     private bool _hasUnresolvedTarget;
+    private HashSet<SyntaxNode>? _guesses;
     private Dictionary<string, bool>? _childTypes;
     private PlanOperationInfo? _root;
     private Dictionary<int, string>? _linkedInputs;
@@ -89,6 +90,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         _computed = capture ?? new ComputedPlanTypes(model, method, cancellationToken);
         var computedTypes = _computed.Read(root);
         _root = root;
+        FindGuesses(root, method);
         Visit(root);
         if (rejectedCalls is { Count: > 1 })
         {
@@ -405,6 +407,29 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         return SymbolExtensions.Unwrap(expression);
     }
 
+    // Until the factories exist, C# can bind a call to another step than the one in the plan.
+    private void FindGuesses(PlanOperationInfo node, MethodDeclarationSyntax method)
+    {
+        if (node.Call is { } call
+            && node.Site is { Start: >= 0, Length: > 0 } site
+            && method.FindNode(new TextSpan(method.SpanStart + site.Start, site.Length), getInnermostNodeForTie: true)
+                is InvocationExpressionSyntax invocation
+            && model.GetTypeInfo(invocation, cancellationToken).Type is INamedTypeSymbol bound
+            && bound.HasAttribute(_symbols.StepContractAttribute)
+            && bound.GetStepIdentity() != call.Step)
+        {
+            (_guesses ??= []).Add(
+                (invocation.Expression as MemberAccessExpressionSyntax)?.Name ?? invocation.Expression);
+        }
+        foreach (var child in node.FlowChildren)
+        {
+            FindGuesses(child, method);
+        }
+    }
+
+    private bool IsGuess(ExpressionSyntax expression)
+        => _guesses is not null && UnboundValues.ReadsCall(model, expression, _guesses, cancellationToken);
+
     private PlanNodeCallTargetInfo ReadTarget(
         PlanOperationInfo node,
         ExpressionSyntax expression,
@@ -560,7 +585,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     CanNameHere(model, argument, ownerPosition)
                     && !GuessedLoopTypes.Contains(model, _symbols, expression, argument, cancellationToken)
                 )
-                && !UnboundValues.ReadsHelper(model, expression, cancellationToken))
+                && !UnboundValues.ReadsHelper(model, expression, cancellationToken)
+                && !IsGuess(expression))
             {
                 name +=
                     $"<{string.Join(", ", returned.TypeArguments.Select(argument => GeneratedTypeNames.For(Compilation).Format(argument)))}>";
@@ -1196,7 +1222,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
 
     private PlanNodeCallTargetInfo ImportedRejection(PlanOperationInfo node, ExpressionSyntax expression)
     {
-        var example = expression is InvocationExpressionSyntax call
+        var example = expression is InvocationExpressionSyntax call && !IsGuess(call)
             ? ImportedStepContracts.For(Compilation).VerifyExplicitTypeArguments(model, call, cancellationToken)
             : null;
         return example is null

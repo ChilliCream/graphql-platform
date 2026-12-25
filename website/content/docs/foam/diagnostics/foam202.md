@@ -222,13 +222,15 @@ public sealed partial record Request(string Title)
 
 If the wrappers have a different number of type parameters, you can also keep the extension method and write its type arguments.
 
-## One of the steps is in a referenced project
+## You pass the step by name and one of the steps is in a referenced project
 
-A call can be ambiguous for Foam although C# picks one step. This happens when one step is in your project, the other one is in a referenced project, and their values have different types.
+A call like `Load(Id)` picks its step by the arguments, also when one `Load` is in your project and the other one is in a referenced project. When you pass the step by name, as in `Flow.Ok(Id).Then(Load)`, Foam can report FOAM202 although C# picks one step.
 
-Foam reads your code before the factories of your own project exist. C# can then only find the step of the referenced project, and gives everything that uses the value the wrong type. Name the namespace of your own step, for example `Archive.Steps.Load(Id)`.
+Foam reads your code before the factories of your own project exist, so C# can only find the step of the referenced project at that point. If the values of the steps have different types, Foam has to work out the right one itself. For a step passed by name, it can do that only if the right step is in your project and has no type parameters. Otherwise, write the call as a lambda, `Then(id => Load(id))`. You can also name the namespace of the step, as in `Then(Archive.Steps.Load)`, unless the step is in your project and has type parameters.
 
-The same happens when you import a helper method that has the name of the steps and returns an `IStep<T>` with another value type: name the namespace of the step, or rename the helper.
+## A helper method has the name of the step
+
+If you import a helper method that has the name of the step and returns an `IStep<T>` with another value type, name the namespace of the step, for example `Archive.Steps.Load(Id)`, or rename the helper.
 
 # What not to do
 

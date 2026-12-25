@@ -287,7 +287,8 @@ internal partial class ComputedPlanTypes
         return SaveResult(node, type);
     }
 
-    // The errors and the resources of a step are known before the plan is linked, so they cannot be corrected here.
+    // The errors and the resources of a step are known before the plan is linked, so they cannot be corrected here. An
+    // operation that has no type yet did not take a guess.
     private bool RejectGuessedType(PlanOperationInfo node, ExpressionSyntax expression)
     {
         if (FindChangedType(expression) is not { } type)
@@ -305,7 +306,8 @@ internal partial class ComputedPlanTypes
 
     private (string? Type, bool IsRebound) ReadFail(PlanOperationInfo node, TypeSite context)
     {
-        if (node.Site is { } site && FindSite(site) is ExpressionSyntax error)
+        if (node is { OperationType: not null, Site: { } site }
+            && FindSite(site) is ExpressionSyntax error)
         {
             var isCall =
                 error is InvocationExpressionSyntax call
@@ -330,7 +332,7 @@ internal partial class ComputedPlanTypes
     private (string? Type, bool IsRebound) ReadProvide(PlanOperationInfo node, TypeSite context)
     {
         var isRejected =
-            node.Site is { } site
+            node is { OperationType: not null, Site: { } site }
             && FindSite(site) is InvocationExpressionSyntax { ArgumentList.Arguments: { Count: 2 } arguments } call
             && FindGenericName(call.Expression) is null
             && RejectGuessedType(node, SymbolExtensions.ArgumentFor(arguments, 1, "resource"));

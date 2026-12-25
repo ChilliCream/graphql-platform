@@ -36,6 +36,7 @@ internal sealed partial class PlanInspector
         && PlanNodeSemanticInspector.CanNameHere(Model, result.TypeArguments[0], call.SpanStart)
         && !GuessedLoopTypes.Contains(Model, Symbols, call, result.TypeArguments[0], CancellationToken)
         && !UnboundValues.ReadsHelper(Model, call, CancellationToken, IsBareStep)
+        && !context.IsGuess(call)
             ? FormatType(result.TypeArguments[0])
             : null;
 
