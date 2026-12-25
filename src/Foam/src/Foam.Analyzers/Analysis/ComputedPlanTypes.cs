@@ -169,9 +169,17 @@ internal partial class ComputedPlanTypes(
             recoverySource && node.FlowKind == Bind,
             innerWrites);
         var result = node.FlowKind == Do ? input : output;
-        return result.IsRebound || tupleItems is not null && known is null && result.Type is not null
-            ? SaveResult(node, result.Type)
-            : (known ?? result.Type, false);
+        if (result.IsRebound || tupleItems is not null && known is null && result.Type is not null)
+        {
+            return SaveResult(node, result.Type);
+        }
+
+        if (known is null && result.Type is not null)
+        {
+            // An operation that takes this one as its input reads the type here.
+            (_types ??= []).Add(new(node.Address, result.Type, null));
+        }
+        return (known ?? result.Type, false);
     }
 
     private (string? Type, bool IsRebound) ReadGroup(PlanOperationInfo node, TypeSite context)
@@ -604,6 +612,7 @@ internal partial class ComputedPlanTypes(
                 || known is null
                     && (
                         scope.Any(static slot => slot.IsTupleItem)
+                        || !isWrapperChild && SymbolExtensions.Unwrap(site) is IdentifierNameSyntax
                         || site.DescendantNodesAndSelf()
                             .Any(static item => item is AnonymousObjectCreationExpressionSyntax))))
         {
@@ -785,11 +794,18 @@ internal partial class ComputedPlanTypes(
                 return (wrapper.ValueType, false);
             }
         }
-        if (inferred is not null
-            || known is not null
-            || SymbolExtensions.Unwrap(value) is not IdentifierNameSyntax)
+        if (inferred is not null)
         {
-            (_types ??= []).Add(new(child.Address, inferred, inferred is null ? "unresolved Ok argument" : null));
+            (_types ??= []).Add(new(child.Address, inferred, null));
+        }
+        else if (known is not null || SymbolExtensions.Unwrap(value) is not IdentifierNameSyntax)
+        {
+            // The operations around the wrapper have no type either, so the rejection names its own site.
+            AddTypeRejection(
+                child,
+                wrapper.Site is { } call && FindSite(call) is { } wrapping ? wrapping : ok,
+                "unresolved Ok argument",
+                $"Flow.Ok<T>({value})");
         }
 
         if (inferred is not null && ReturnsChildType(wrapper, out _, out var canBeNull))

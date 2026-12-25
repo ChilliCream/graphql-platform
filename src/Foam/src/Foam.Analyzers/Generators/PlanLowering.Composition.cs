@@ -227,7 +227,6 @@ internal sealed partial class PlanLowering
                     when clause is { RangeVariable: { } range, FlowChildren.Count: 1 } && clause.Form != PlanForm.Typed:
                     if (ValueType(clause.FlowChildren[0]) is not { } valueType)
                     {
-                        RejectUnresolvedOkArgument(clause.FlowChildren[0]);
                         return null;
                     }
                     var step = Lower(clause.FlowChildren[0], valueType, visible);

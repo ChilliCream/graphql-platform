@@ -109,11 +109,10 @@ internal readonly struct ValueExpressionInspector(
         if (valueType is null && mode != TypeRead.OmitType)
         {
             var type = model.GetTypeInfo(expression, cancellationToken).Type;
-            // A type with an unbound part, such as a tuple that takes in a lambda parameter, is computed after linking.
-            if (mode == TypeRead.OpenShape || type is null || !HasUnboundPart(type))
-            {
-                valueType = ReadInferredType(expression, type);
-            }
+            valueType = ReadInferredType(
+                expression,
+                type,
+                keepsOpenShape: mode == TypeRead.OpenShape && type is { IsTupleType: false });
         }
         return valueType is null ? null : new(null, valueType, false);
     }
@@ -133,8 +132,10 @@ internal readonly struct ValueExpressionInspector(
             : null;
     }
 
-    private FlowTypeInfo? ReadInferredType(ExpressionSyntax? source, ITypeSymbol? type)
+    // A type with an unbound part, such as a tuple that takes in a lambda parameter, is computed after linking.
+    private FlowTypeInfo? ReadInferredType(ExpressionSyntax? source, ITypeSymbol? type, bool keepsOpenShape = false)
         => IsUnbound(type)
+        || !keepsOpenShape && HasUnboundPart(type!)
         || source is not null && GuessedLoopTypes.Contains(model, symbols, source, type!, cancellationToken)
             ? null
             : FlowTypeInspector.Read(model.Compilation, type);
@@ -183,7 +184,8 @@ internal readonly struct ValueExpressionInspector(
         OmitType,
 
         /// <summary>
-        /// Keeps the known shape of a type with an unbound part, for the diagnostics that name it.
+        /// Keeps the known shape of a type with an unbound part, for the diagnostics that name it. The plan computes the
+        /// type of a tuple, so a tuple has no such shape.
         /// </summary>
         OpenShape
     }

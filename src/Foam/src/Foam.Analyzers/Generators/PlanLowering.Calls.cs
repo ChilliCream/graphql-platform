@@ -164,26 +164,6 @@ internal sealed partial class PlanLowering
         return Add(boundary ? new ConvertedNode(type, emitted) : new CastNode(type, emitted));
     }
 
-    private void RejectUnresolvedOkArgument(PlanOperationInfo node)
-    {
-        if (node.FlowKind != Wrapper
-            || node.FlowChildren.Count != 1
-            || node.FlowChildren[0].ComputedType is not { Rejection: "unresolved Ok argument" }
-            || node.ExpressionOperands is not { } wrapper)
-        {
-            return;
-        }
-
-        var argument = node.FlowChildren[0].ExpressionOperands
-            is { IsInvocation: true, Arguments: { Count: 1 } arguments }
-            ? _text.ToString(arguments[0].Span)
-            : null;
-        _rejection ??= new("unresolved Ok argument", ReadLocation(wrapper.Expression.Span))
-        {
-            Detail = argument is null ? null : $"Flow.Ok<T>({argument})"
-        };
-    }
-
     private LoweredNode? WriteWrapper(
         PlanOperationInfo node,
         string type,
@@ -202,7 +182,6 @@ internal sealed partial class PlanLowering
             || ValueType(node.FlowChildren[0]) is not { } childType
             || ExpressionSpan(node.FlowChildren[0]) is not { } childSite)
         {
-            RejectUnresolvedOkArgument(node);
             return null;
         }
         var preceding = call.Arguments.Where(argument => argument.Span.End <= childSite.Start).ToArray();
