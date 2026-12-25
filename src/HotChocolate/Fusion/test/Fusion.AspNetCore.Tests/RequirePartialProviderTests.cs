@@ -1,11 +1,14 @@
 using System.Net;
 using System.Reflection;
+using HotChocolate.ApolloFederation.Resolvers;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using HotChocolate.Types.Descriptors;
 using Microsoft.Extensions.DependencyInjection;
+using ApolloKeyAttribute = HotChocolate.ApolloFederation.Types.KeyAttribute;
+using ApolloShareableAttribute = HotChocolate.ApolloFederation.Types.ShareableAttribute;
 
 namespace HotChocolate.Fusion;
 
@@ -171,14 +174,67 @@ public sealed class RequirePartialProviderTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Require_Should_LabelItemsOfOtherProviders_When_ApolloProviderIsOffline()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(["photo-1", "video-2"], offline: ["b"], useApolloPhotos: true);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_LabelItemsOfOtherProviders_When_OfflineApolloProviderRunsBatch()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(["photo-1", "video-2"], offline: ["b"], useApolloPhotos: true);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+                price
+              }
+            }
+            """);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
     private Task<Gateway> CreateGatewayAsync(
         string[] medias,
         string[] offline,
-        Func<HttpRequestMessage, Task<HttpResponseMessage>>? photoResponse = null)
+        Func<HttpRequestMessage, Task<HttpResponseMessage>>? photoResponse = null,
+        bool useApolloPhotos = false)
     {
         var b = CreateSourceSchema(
             "b",
-            x => x.AddQueryType<Photos.Query>(),
+            x =>
+            {
+                if (useApolloPhotos)
+                {
+                    x.AddApolloFederation()
+                        .AddQueryType<ApolloPhotos.Query>()
+                        .AddType<ApolloPhotos.Item>()
+                        .AddType<ApolloPhotos.Photo>();
+                }
+                else
+                {
+                    x.AddQueryType<Photos.Query>();
+                }
+            },
             isOffline: offline.Contains("b"),
             mockHttpResponse: photoResponse);
         var c = CreateSourceSchema(
@@ -313,6 +369,36 @@ public sealed class RequirePartialProviderTests : FusionTestBase
         {
             public Catalog.Owner? GetOwner() => new("owner-" + Id, "Owner of " + Id);
         }
+    }
+
+    // The Apollo Federation variant of b.
+    public static class ApolloPhotos
+    {
+        public sealed class Query
+        {
+            public string GetPing() => "pong";
+        }
+
+        [ApolloKey("id")]
+        public sealed record Item([property: ApolloShareable] string Id)
+        {
+            public int? GetPrice() => 10;
+
+            [ReferenceResolver]
+            public static Item ResolveReference(string id) => new(id);
+        }
+
+        [ApolloKey("id")]
+        public sealed record Photo(string Id)
+        {
+            public Owner? GetOwner() => new("owner-" + Id, "Owner of " + Id);
+
+            [ReferenceResolver]
+            public static Photo ResolveReference(string id) => new(id);
+        }
+
+        [ApolloShareable]
+        public sealed record Owner(string Id, string? Name);
     }
 
     // d serves the owner of each audio and the artist of each cover as a key only.
