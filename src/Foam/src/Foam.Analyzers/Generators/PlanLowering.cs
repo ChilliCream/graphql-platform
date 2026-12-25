@@ -204,6 +204,18 @@ internal sealed partial class PlanLowering(
             {
                 RejectComputedValue(node.FlowChildren[0]);
             }
+            if (FindUntyped(node)
+                is
+                {
+                    FlowKind: Ok,
+                    ExpressionOperands: { TypeArgumentCount: 0, Arguments: { Count: 1 } arguments } ok
+                })
+            {
+                _rejection ??= new("unresolved Ok argument", ReadLocation(ok.Expression.Span))
+                {
+                    Detail = $"Flow.Ok<T>({_text.ToString(arguments[0].Span)})"
+                };
+            }
 
             _rejection ??= new(Reason(node), ReadLocation(span));
         }
@@ -602,6 +614,24 @@ internal sealed partial class PlanLowering(
             _rejection ??= new(reason, ReadLocation(new(site.Start, site.Length)));
             return;
         }
+    }
+
+    // The first operation below the node that has no type. The ones that read its value cannot be written without it.
+    private PlanOperationInfo? FindUntyped(PlanOperationInfo node)
+    {
+        foreach (var child in node.FlowChildren)
+        {
+            if (FindUntyped(child) is { } untyped)
+            {
+                return untyped;
+            }
+            // A query clause and a failure never have a type.
+            if (child is not (QueryClauseOperationInfo or FailOperationInfo) && ValueType(child) is null)
+            {
+                return child;
+            }
+        }
+        return null;
     }
 
     private string Reason(PlanOperationInfo node)

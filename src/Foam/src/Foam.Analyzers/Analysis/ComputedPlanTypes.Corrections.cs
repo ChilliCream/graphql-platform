@@ -53,8 +53,10 @@ internal partial class ComputedPlanTypes
     public bool ReadsNullableValue(ExpressionSyntax expression)
         => ReadSlots(expression)?.Any(static slot => slot.Type?.IndexOf('?') >= 0) == true;
 
-    // The type with what the conditions around the expression prove about null. None outside of a conditional.
-    private string? InferInBranch(ExpressionSyntax expression)
+    // The type with what the conditions around the expression prove about null. None outside of a conditional. A copy
+    // from a switch arm does not state what the arm proves. Only the copy of an Ok value forgives null, so only that
+    // value reads the arm too.
+    private string? InferInBranch(ExpressionSyntax expression, bool isOkValue = false)
     {
         const NullableContext nullable = NullableContext.AnnotationsEnabled | NullableContext.WarningsEnabled;
         if ((model.GetNullableContext(expression.SpanStart) & nullable) != nullable)
@@ -67,38 +69,23 @@ internal partial class ComputedPlanTypes
         for (SyntaxNode node = expression; node != method; node = node.Parent!)
         {
             text = StateCondition(node, text, conditions);
+            if (isOkValue)
+            {
+                text = StateArm(node, text, conditions);
+            }
         }
-        if (conditions.Count == 0)
+        // Two variables of one name cannot both be parameters.
+        if (conditions.Count == 0
+            || ReadSlots([.. conditions, expression]) is not { } slots
+            || slots.Select(static slot => slot.Name).Distinct().Count() != slots.Count)
         {
             return null;
         }
 
-        var slots = new Dictionary<string, Slot>(StringComparer.Ordinal);
-        foreach (var part in conditions.Append(expression))
-        {
-            if (ReadSlots(part) is not { } reads)
-            {
-                return null;
-            }
-            foreach (var slot in reads)
-            {
-                if (conditions.Any(condition => condition.Span.Contains(method.SpanStart + slot.Declaration)))
-                {
-                    continue;
-                }
-                // Two variables of one name cannot both be parameters.
-                if (slots.TryGetValue(slot.Name, out var other) && other.Declaration != slot.Declaration)
-                {
-                    return null;
-                }
-                slots[slot.Name] = slot;
-            }
-        }
-        return InferExpression(
-                text,
-                slots.Values.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}"))
-            is { } result
-            ? ReadInferredType(result, expression.SpanStart, out _, requireWritableTuple: false)
+        return
+            InferExpression(text, slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}"))
+                is { } result
+            ? ReadInferredType(result, expression.SpanStart, out _, requireWritableTuple: isOkValue)
             : null;
     }
 
@@ -246,12 +233,42 @@ internal partial class ComputedPlanTypes
         => ReadLinkedType(type, position) is { TypeKind: not TypeKind.Error } linked
         && !SymbolEqualityComparer.Default.Equals(linked, authored);
 
-    // The variables that the expression reads, with their planned types. None when one of them has no planned type.
-    private List<Slot>? ReadSlots(SyntaxNode expression)
+    // Puts the text for a switch arm below the patterns that lead to it. The arms before it prove something too.
+    private static string StateArm(SyntaxNode value, string text, List<SyntaxNode> conditions)
+    {
+        if (value.Parent is not SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax match } arm
+            || value != arm.Expression)
+        {
+            return text;
+        }
+
+        conditions.Add(match.GoverningExpression);
+        var arms = new List<string>();
+        foreach (var tested in match.Arms.Take(match.Arms.IndexOf(arm) + 1))
+        {
+            conditions.Add(tested.Pattern);
+            if (tested.WhenClause is { } guard)
+            {
+                conditions.Add(guard);
+            }
+            arms.Add($"{tested.Pattern} {tested.WhenClause} => {(tested == arm ? text : "throw null!")}");
+        }
+        return $"({match.GoverningExpression}) switch {{ {string.Join(", ", arms)} }}";
+    }
+
+    private List<Slot>? ReadSlots(SyntaxNode expression) => ReadSlots([expression]);
+
+    // The variables that the parts read and none of them declares, with their planned types. None when one of them has
+    // no planned type.
+    private List<Slot>? ReadSlots(IReadOnlyList<SyntaxNode> parts)
     {
         var slots = new List<Slot>();
-        foreach (var (name, declaration) in ReadOuterVariables(expression))
+        foreach (var (name, declaration) in parts.SelectMany(ReadOuterVariables).Distinct())
         {
+            if (parts.Any(part => part.Span.Contains(method.SpanStart + declaration)))
+            {
+                continue;
+            }
             if (!_slotTypes.TryGetValue(declaration, out var type)
                 && !_variableTypes.TryGetValue(declaration, out type))
             {

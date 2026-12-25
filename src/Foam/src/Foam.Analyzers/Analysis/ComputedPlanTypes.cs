@@ -18,6 +18,7 @@ internal partial class ComputedPlanTypes(
     CancellationToken cancellationToken)
 {
     public const string ChildValueRejection = "child value type";
+    public const string OkValueRejection = "unsupported Ok value";
 
     private readonly GeneratedTypeNames _names = GeneratedTypeNames.For(model.Compilation);
     private readonly VariableWrites _writes = new(model, method, cancellationToken);
@@ -584,6 +585,11 @@ internal partial class ComputedPlanTypes(
                         is IArrayTypeSymbol
                             or INamedTypeSymbol { IsTupleType: false, TypeKind: not TypeKind.Error })
                 {
+                    if (InferOk(node, site, known, scope) is { } linked)
+                    {
+                        return linked;
+                    }
+
                     // The flow model already recorded the compound shape, including its unbound element.
                     AddTypeRejection(
                         node,
@@ -601,6 +607,11 @@ internal partial class ComputedPlanTypes(
             {
                 return known == value.TypeName() ? (known, false) : SaveResult(node, value.TypeName());
             }
+            else if (known is null && needsType && ReadOuterVariables(site).Count == 0)
+            {
+                // The flow model takes a bare name for a variable. This one is a member, so C# has its type.
+                return SaveResult(node, value.TypeName());
+            }
         }
         if (known?.IndexOf("<anonymous type:", StringComparison.Ordinal) >= 0)
         {
@@ -608,31 +619,59 @@ internal partial class ComputedPlanTypes(
             AddTypeRejection(node, site, TypeNameDiagnostic.Anonymous, "");
             return default;
         }
-        if (scope.Count != 0
-            && (
-                !isWrapperChild && SymbolExtensions.Unwrap(site) is TupleExpressionSyntax
-                || known is null
-                    && (
-                        scope.Any(static slot => slot.IsTupleItem)
-                        || !isWrapperChild && SymbolExtensions.Unwrap(site) is IdentifierNameSyntax
-                        || site.DescendantNodesAndSelf()
-                            .Any(static item => item is AnonymousObjectCreationExpressionSyntax))))
+
+        var infers =
+            !isWrapperChild && SymbolExtensions.Unwrap(site) is TupleExpressionSyntax
+            || known is null
+                && (
+                    !isWrapperChild && (needsType || SymbolExtensions.Unwrap(site) is IdentifierNameSyntax)
+                    || scope.Any(static slot => slot.IsTupleItem)
+                    || site.DescendantNodesAndSelf()
+                        .Any(static item => item is AnonymousObjectCreationExpressionSyntax));
+        return (infers ? InferOk(node, site, known, scope) : null) ?? (known, false);
+    }
+
+    // The type that C# infers for Ok from the argument, with the types of the plan. Null when the plan learns nothing.
+    private (string? Type, bool IsRebound)? InferOk(
+        PlanOperationInfo node,
+        ExpressionSyntax value,
+        string? known,
+        IReadOnlyList<Slot> scope)
+    {
+        // The scope lacks a resource and the variables of a condition. The plan has the types of those too.
+        var slots = ReadSlots(value) is { Count: > 0 } reads ? reads : scope;
+        var inferred = Infer(value, slots, out var rejection, out _, requireWritableTuple: true);
+        if (rejection is
+            {
+                Reason: TypeNameDiagnostic.FileLocal or TypeNameDiagnostic.Anonymous or TypeNameDiagnostic.Dynamic
+            } issue)
         {
-            var inferred = Infer(site, scope, out var rejection, out _, requireWritableTuple: true);
-            if (rejection is
-                {
-                    Reason: TypeNameDiagnostic.FileLocal or TypeNameDiagnostic.Anonymous or TypeNameDiagnostic.Dynamic
-                } issue)
-            {
-                AddTypeRejection(node, site, issue.Reason, issue.Type ?? "");
-                return default;
-            }
-            if (inferred is not null && inferred != known)
-            {
-                return SaveResult(node, inferred);
-            }
+            AddTypeRejection(node, value, issue.Reason, issue.Type ?? "");
+            return (null, false);
         }
-        return (known, false);
+        if (inferred?.IndexOf('?') >= 0)
+        {
+            inferred = InferInBranch(value, isOkValue: true) ?? inferred;
+        }
+        if (inferred is null || inferred == known)
+        {
+            return null;
+        }
+
+        if (ReadLinkedType(inferred, value.SpanStart) is { } type
+            && (type.IsRefLikeType || type.SpecialType == SpecialType.System_Void))
+        {
+            // C# has a type for the argument, but not as the type argument of Ok.
+            AddTypeRejection(
+                node,
+                value,
+                OkValueRejection,
+                type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat));
+            return (null, false);
+        }
+
+        // An operation that passes the value on can hold the same incomplete type, so it takes the correction.
+        return known is null ? SaveResult(node, inferred) : SaveCorrection(node, inferred);
     }
 
     private void CheckCopiedExpressions(PlanOperationInfo node, IReadOnlyList<Slot> scope)

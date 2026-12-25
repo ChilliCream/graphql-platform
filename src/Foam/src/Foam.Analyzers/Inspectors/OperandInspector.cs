@@ -192,6 +192,7 @@ internal static class OperandInspector
         {
             Arguments = ReadArguments(call, methodStart),
             IsInvocation = true,
+            TypeArgumentCount = FindGenericName(call)?.Arity ?? 0,
             IsExplicitNullableOk = ComputedPlanTypes.IsExplicitNullableOk(call)
         };
 

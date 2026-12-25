@@ -14,7 +14,8 @@ public sealed partial class IncrementalTests
         [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
         """;
     private const string GenericTail = "Then(x => Steps.Echo(x)).Map(y => y + 1)";
-    private const string OkTail = "Then(x => Flow.Ok(x + 1)).Map(y => y + 2)";
+    // A write to the value of an earlier step is never a plan.
+    private const string OkTail = "Then(x => Flow.Ok(x = 2)).Map(y => y + 2)";
 
     [Theory]
     [InlineData(GenericTail, "FOAM206")]

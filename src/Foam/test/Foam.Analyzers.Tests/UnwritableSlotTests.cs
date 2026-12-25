@@ -10,11 +10,14 @@ public class UnwritableSlotTests
     [InlineData("Helpers.Box((y, new Payload::Library.Row(1)))", "a.Value.Item1")]
     [InlineData("Helpers.Optional((y, new Payload::Library.Row(1)))", "a.GetValueOrDefault().Item1")]
     [InlineData("Helpers.List((y, new Payload::Library.Row(1)))", "a.Count")]
-    public void Generate_Should_ReportAtOk_When_ACompoundSlotHasAnUnresolvedElement(string value, string projection)
+    public async Task Generate_Should_InferTheSlot_When_AnElementComesFromAnEarlierStep(string value, string projection)
     {
         // arrange
-        var reference = new CompilationTest("namespace Library; public record Row(int Value);", "Payload")
-            .Run().EmitReference().WithAliases(["Payload"]);
+        var payload = new CompilationTest("namespace Library; public record Row(int Value);", "Payload").Run();
+        using var image = new MemoryStream();
+        Assert.True(payload.Output.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
+        var bytes = image.ToArray();
+        var reference = MetadataReference.CreateFromImage(bytes).WithAliases(["Payload"]);
         var test = new CompilationTest($$"""
             extern alias Payload;
             using Foam;
@@ -37,16 +40,10 @@ public class UnwritableSlotTests
         var run = test.Run();
 
         // assert
-        var issue = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM201", issue.Id);
-        Assert.Equal($"Flow.Ok({value})", issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
-            .ToString(issue.Location.SourceSpan));
-        Assert.Contains("cannot infer the value type of 'Flow.Ok'", issue.GetMessage());
-        Assert.Empty(run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
-            .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+        await GenericCompositionTests.AssertRunsAsync(run, 1, bytes);
     }
 
-    // These controls also pass without the unresolved-slot guard: their value types are writable.
+    // These controls also pass without the inference: C# knows their value types.
     [Theory]
     [InlineData("new[] { (y, 1) }")]
     [InlineData("new List<(int, int)> { (y, 1) }")]

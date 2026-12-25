@@ -88,6 +88,14 @@ internal static class PlanDiagnosticBuilder
                             rejection.Detail is { } form
                                 ? $" For this call, replace 'T' in '{form}' with the value type."
                                 : "")),
+            ComputedPlanTypes.OkValueRejection => FoamDiagnosticBuilder
+                .Create(Errors.UnrecognizedPlanConstruct, location)
+                .What($"'{owner}' cannot compose '{expression}'.")
+                .Found($"'Flow.Ok' cannot take a value of the type '{rejection.Detail}'.")
+                .Guide(
+                    rejection.Detail == "void"
+                        ? "Make this call in a step whose 'Execute' returns 'void', and compose that step."
+                        : "Pass a value whose type can be a type argument, for example an array instead of a span."),
             "projection binding error" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
                 .What($"'{owner}' cannot compose '{expression}'.")

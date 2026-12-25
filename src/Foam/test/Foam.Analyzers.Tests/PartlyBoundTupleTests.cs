@@ -126,7 +126,7 @@ public sealed class PartlyBoundTupleTests
     [InlineData(
         "Boxed(Later(2).Then(v => Ok((v, new List<Later.Error>()))).Finally(Ok())).Map(p => p.v)",
         "FOAM201",
-        "Boxed(Later(2).Then(v => Ok((v, new List<Later.Error>()))).Finally(Ok())).Map(p => p.v)")]
+        "Ok((v, new List<Later.Error>()))")]
     [InlineData(
         "WhenAll(Later(2).Then(v => Ok((v, new { v }))), Later(1)).Map((p, n) => p.v)",
         "FOAM222",
