@@ -1,0 +1,186 @@
+id: 207d8679a5cdc75cb00569df3322d1ee79369f3f9ef94e91717f50f00cd4d06f
+operation:
+  - document: |
+      {
+        orders {
+          id
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            id
+          }
+        }
+      hash: 04d6ec85293e19fa001d7e27c5189ca7edfe0853fcd99e7d691eed7cbb805d0d
+      shortHash: 04d6ec85
+      xxHash: 12531127302734738957
+    resultSelectionSet: >-
+      { orders }
+deliveryGroups:
+  - id: 0
+    path: $.orders
+incrementalPlans:
+  - deliveryGroupIds:
+      - 0
+    parentNodeId: 1
+    operation:
+      - document: |
+          {
+            orders {
+              holderPrice
+              price
+              id @fusion__requirement
+              customer @fusion__requirement {
+                discount @fusion__requirement
+                id @fusion__requirement
+              }
+              holder @fusion__requirement {
+                __typename @fusion__requirement
+                ... on Customer {
+                  discount @fusion__requirement
+                  id @fusion__requirement
+                }
+              }
+            }
+          }
+        kind: Query
+        id: 123456789101112#defer_0
+        hash: 123456789101112#defer_0
+        shortHash: "123456789101112"
+    nodes:
+      - id: 2
+        type: Operation
+        schema: prices
+        operation:
+          name: Op_defer_2
+          kind: Query
+          document: |
+            query Op_defer_2(
+              $__fusion_2_discount: Int!
+              $__fusion_3_id: ID!
+              $__fusion_5_discount: Int!
+            ) {
+              orderById(id: $__fusion_3_id) {
+                price(discount: $__fusion_2_discount)
+                holderPrice(discount: $__fusion_5_discount)
+              }
+            }
+          hash: fc7d1e4322de3cb6611642d9dce59fab0b8adfb9a12715a73aa219f3257f3a57
+          shortHash: fc7d1e43
+          xxHash: 8735525379801223695
+        lookupTypeName: Order
+        resultSelectionSet: >-
+          { price holderPrice }
+        source: $.orderById
+        target: $.orders
+        requirements:
+          - name: __fusion_2_discount
+            type: Int!
+            path: $.orders
+            selectionMap: >-
+              customer.discount
+          - name: __fusion_3_id
+            type: ID!
+            path: $.orders
+            selectionMap: >-
+              id
+          - name: __fusion_5_discount
+            type: Int!
+            path: $.orders
+            selectionMap: >-
+              holder<Customer>.discount
+        dependencies:
+          - id: 8
+          - id: 9
+      - id: 3
+        type: Operation
+        schema: orders
+        operation:
+          name: Op_defer_3
+          kind: Query
+          document: |
+            query Op_defer_3 {
+              orders {
+                customer {
+                  id
+                }
+                holder {
+                  __typename
+                  ... on Customer {
+                    id
+                  }
+                }
+              }
+            }
+          hash: 3356403e6bf192d96afb63cb8b871bffd406e80bfd42cc47e38c86ff530ea8e7
+          shortHash: 3356403e
+          xxHash: 6053774377187074487
+        resultSelectionSet: >-
+          { orders }
+        batchingGroupId: 8
+      - id: 5
+        type: OperationBatch
+        schema: orders
+        operation:
+          name: Op_defer_5
+          kind: Query
+          document: |
+            query Op_defer_5 {
+              orders {
+                id
+              }
+            }
+          hash: c08b92c36d6f4e5ddd88f7cc2dd9ba70d0e007d251f4e5a15d6b27916fafd68c
+          shortHash: c08b92c3
+          xxHash: 14745234095942004970
+        resultSelectionSet: >-
+          { orders }
+        targets:
+          - $
+          - $
+        batchingGroupId: 8
+      - id: 4
+        type: OperationBatch
+        schema: prices
+        operation:
+          name: Op_defer_4
+          kind: Query
+          document: |
+            query Op_defer_4($__fusion_4_id: ID!) {
+              customerById(id: $__fusion_4_id) {
+                discount
+              }
+            }
+          hash: e2d192bfa9ef063057a851b7ae06bc6852b5b66e01e45a18916d4c7930e6ef4f
+          shortHash: e2d192bf
+          xxHash: 9061698822088720664
+        lookupTypeName: Customer
+        resultSelectionSet: >-
+          { discount }
+        source: $.customerById
+        targets:
+          - $.orders.customer
+          - $.orders.holder<Customer>
+        batchingGroupId: 9
+        requirements:
+          - name: __fusion_4_id
+            type: ID!
+            path: $.orders.customer
+            selectionMap: >-
+              id
+        dependencies:
+          - id: 3

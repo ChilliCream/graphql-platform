@@ -35,6 +35,11 @@ internal readonly struct Backlog(
     /// </summary>
     public WorkItem Peek() => _items.Peek();
 
+    /// <summary>
+    /// Enumerates the work items, starting with the next one.
+    /// </summary>
+    public ImmutableStack<WorkItem>.Enumerator GetEnumerator() => _items.GetEnumerator();
+
     public bool HasSameItems(Backlog other) => ReferenceEquals(_items, other._items);
 
     /// <summary>

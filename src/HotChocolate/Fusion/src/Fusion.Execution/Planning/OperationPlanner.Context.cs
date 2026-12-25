@@ -111,6 +111,7 @@ public sealed partial class OperationPlanner
                     dependentStepId,
                     ref current,
                     excludedStep,
+                    excludedStepIds: null,
                     allowRequiringSchemaSteps: true,
                     index,
                     ref backlog,
@@ -774,6 +775,8 @@ public sealed partial class OperationPlanner
         return importsContext;
     }
 
+    // Only the enclosing scopes can provide the context, so a step that leaves out entities because of
+    // a type condition provides it when there is no other.
     private (int StepId, ScopeState Scope)? TryInlineContextRootInEnclosingScopes(
         SelectionPath rootPath,
         SelectionSetNode selections,
@@ -781,6 +784,31 @@ public sealed partial class OperationPlanner
         ParentPlanContext parentContext,
         PlanContextGraph contextGraph,
         Func<ParentPlanContext, ScopeState> scopeStateFor)
+        => TryInlineContextRootInEnclosingScopes(
+                rootPath,
+                selections,
+                preferredSchemaName,
+                parentContext,
+                contextGraph,
+                scopeStateFor,
+                allowTypeConditions: false)
+            ?? TryInlineContextRootInEnclosingScopes(
+                rootPath,
+                selections,
+                preferredSchemaName,
+                parentContext,
+                contextGraph,
+                scopeStateFor,
+                allowTypeConditions: true);
+
+    private (int StepId, ScopeState Scope)? TryInlineContextRootInEnclosingScopes(
+        SelectionPath rootPath,
+        SelectionSetNode selections,
+        string? preferredSchemaName,
+        ParentPlanContext parentContext,
+        PlanContextGraph contextGraph,
+        Func<ParentPlanContext, ScopeState> scopeStateFor,
+        bool allowTypeConditions)
     {
         for (var scope = parentContext; scope is not null; scope = contextGraph.GetEnclosingScope(scope))
         {
@@ -800,6 +828,7 @@ public sealed partial class OperationPlanner
                     _ => selections,
                     schemaName!,
                     scopeState,
+                    allowTypeConditions,
                     out var parentStepId,
                     out _))
                 {
