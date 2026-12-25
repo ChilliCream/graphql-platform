@@ -341,13 +341,13 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
         bool IsNeverNull(SyntaxNode part)
             => model.GetOperation(part, cancellationToken)
                 is IPatternOperation
+            {
+                InputType:
                 {
-                    InputType:
-                    {
-                        IsValueType: true,
-                        OriginalDefinition.SpecialType: not SpecialType.System_Nullable_T
-                    }
-                };
+                    IsValueType: true,
+                    OriginalDefinition.SpecialType: not SpecialType.System_Nullable_T
+                }
+            };
 
         // The member of the variable has the given position in a dotted name such as Inner.Count.
         void AddProperty(SubpatternSyntax property, int position)

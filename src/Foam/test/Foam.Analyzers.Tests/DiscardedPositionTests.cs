@@ -1,6 +1,5 @@
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 
 namespace Foam.Analyzers.Tests;
 
