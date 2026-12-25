@@ -21,6 +21,12 @@ public sealed partial class DocumentRewriter(
             ImmutableArray<ArgumentNode>.Empty,
             null);
 
+    /// <summary>
+    /// Gets a value indicating whether the rewriter resolves fields that are marked as inaccessible.
+    /// When false, such a field is treated as if it does not exist on its type.
+    /// </summary>
+    internal bool AllowInaccessibleFields { get; init; }
+
     public DocumentNode RewriteDocument(DocumentNode document, string? operationName = null)
     {
         var operation = document.GetOperation(operationName);
@@ -109,7 +115,7 @@ public sealed partial class DocumentRewriter(
 
         if (fieldNode.SelectionSet is not null && context.Type is IComplexTypeDefinition complexType)
         {
-            if (!complexType.Fields.TryGetField(fieldName, out var field))
+            if (!TryGetField(complexType, fieldName, out var field))
             {
                 throw ThrowHelper.FieldDoesNotExistOnType(fieldNode, complexType.Name);
             }
@@ -130,6 +136,26 @@ public sealed partial class DocumentRewriter(
         {
             CollectSelections(fieldNode.SelectionSet, fieldContext);
         }
+    }
+
+    private bool TryGetField(
+        IComplexTypeDefinition type,
+        string fieldName,
+        [NotNullWhen(true)] out IOutputFieldDefinition? field)
+    {
+        if (AllowInaccessibleFields && type is FusionComplexTypeDefinition fusionType)
+        {
+            if (fusionType.Fields.TryGetField(fieldName, allowInaccessibleFields: true, out var fusionField))
+            {
+                field = fusionField;
+                return true;
+            }
+
+            field = null;
+            return false;
+        }
+
+        return type.Fields.TryGetField(fieldName, out field);
     }
 
     private void CollectInlineFragment(InlineFragmentNode inlineFragment, Context context)
