@@ -350,7 +350,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 83ac9550c7ec5cb6d5eabc2582a31c146914964bde1f62589bf9a069fa4572f5
+  id: c6108a18343a369736146aaf8244ed1028bea3af599d23d486e52de22ccdd7d0
   operation:
     - document: |
         query($include: Boolean!, $includeAgain: Boolean!) {
@@ -457,6 +457,9 @@ operationPlan:
           path: $.firstOrder
           selectionMap: >-
             sku
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 16
     - id: 7
@@ -517,6 +520,9 @@ operationPlan:
           path: $.firstOrder
           selectionMap: >-
             id
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 1
     - id: 2
@@ -677,6 +683,9 @@ operationPlan:
           path: $.firstOrder.holderOrder
           selectionMap: >-
             id
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 2
         - id: 8

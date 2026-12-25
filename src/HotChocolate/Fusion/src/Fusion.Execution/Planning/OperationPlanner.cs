@@ -2243,7 +2243,7 @@ public sealed partial class OperationPlanner
                 lookup,
                 workItem.EstimatedDepth,
                 backlog,
-                workItem.Conditions,
+                conditions,
                 // A field that reads from a context is resolved through a lookup of the schema
                 // that serves the step of its parent, so that step provides the lookup key.
                 allowSourceSchemaReentry: workItem.Selection.Field.Sources[current.SchemaName]
@@ -2361,7 +2361,7 @@ public sealed partial class OperationPlanner
                 lookup.SchemaName,
                 ImmutableHashSet<int>.Empty.Add(stepId),
                 depthUpdates is null ? stepDepth : workItem.ParentDepth,
-                workItem.Conditions,
+                conditions,
                 workItem.SourceSchemaNodePolicy);
         }
 
@@ -2709,10 +2709,9 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Determines whether the field of <paramref name="workItem"/>, a field in the
-    /// <paramref name="backlog"/> that <paramref name="step"/> consumes, or a planned lookup of the same
-    /// entity has a requirement with a type condition. A node with a
-    /// <see cref="PlanNode.DeferAnchorPath"/> has none.
+    /// Determines whether the field of <paramref name="workItem"/>, a field of the same entity in the
+    /// <paramref name="backlog"/>, or a planned lookup of that entity has a requirement with a type
+    /// condition. A node with a <see cref="PlanNode.DeferAnchorPath"/> has none.
     /// </summary>
     private bool HasTypeConditions(
         PlanNode current,
@@ -2725,47 +2724,70 @@ public sealed partial class OperationPlanner
             return false;
         }
 
-        if (HasTypeConditions(workItem))
-        {
-            return true;
-        }
+        return (workItem.Selection.Field.Sources.TryGetMember(step.SchemaName!, out var source)
+                && source.Requirements is { } requirements
+                && RequirementTypeConditions.HasConditions(
+                    _schema,
+                    step.SchemaName!,
+                    workItem.Selection.Field.DeclaringType,
+                    requirements))
+            || HasTypeConditions(current, backlog, workItem.Selection.Path);
+    }
 
+    /// <summary>
+    /// Determines whether a planned lookup of the entity at <paramref name="path"/>, or a field of that
+    /// entity in the <paramref name="backlog"/>, has a requirement with a type condition.
+    /// </summary>
+    private bool HasTypeConditions(PlanNode current, Backlog backlog, SelectionPath path)
+    {
         foreach (var item in backlog)
         {
-            if (item is FieldRequirementWorkItem { Consumer: StepConsumer consumer } pending
-                && consumer.StepId == step.Id
-                && HasTypeConditions(pending))
+            switch (item)
             {
-                return true;
+                case OperationWorkItem { SelectionSet: { } selectionSet }
+                    when selectionSet.Path.Equals(path)
+                        && SelectsFieldWithTypeConditions(selectionSet.Type, selectionSet.Node):
+                case FieldRequirementWorkItem { Selection: { } selection }
+                    when selection.Path.Equals(path)
+                        && HasTypeConditions(selection.Field):
+                    return true;
             }
         }
 
         foreach (var planned in current.Steps)
         {
-            if (planned is OperationPlanStep { Lookup: not null } lookupStep
-                && string.Equals(lookupStep.SchemaName, step.SchemaName, StringComparison.Ordinal)
-                && lookupStep.Target.Equals(workItem.Selection.Path)
-                && !CanShareOperation(_schema, current, lookupStep, workItem))
+            if (planned is OperationPlanStep { Lookup: not null } step
+                && step.Target.Equals(path)
+                && !RequirementTypeConditions.CanProvideValues(_schema, step, path, path.Length))
             {
                 return true;
             }
         }
 
         return false;
+    }
 
-        bool HasTypeConditions(FieldRequirementWorkItem item)
-            => item.Selection.Field.Sources.TryGetMember(step.SchemaName!, out var source)
-                && source.Requirements is { } requirements
+    private bool HasTypeConditions(FusionOutputFieldDefinition field)
+    {
+        foreach (var source in field.Sources.Members)
+        {
+            if (source.Requirements is { } requirements
                 && RequirementTypeConditions.HasConditions(
                     _schema,
-                    step.SchemaName!,
-                    item.Selection.Field.DeclaringType,
-                    requirements);
+                    source.SchemaName,
+                    field.DeclaringType,
+                    requirements))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
     /// Adds the conditions of <paramref name="workItem"/> to the parts of its selection set in
-    /// <paramref name="unresolvable"/> that select a field with a type condition in a requirement.
+    /// <paramref name="unresolvable"/> when a field of that entity has a requirement with a type condition.
     /// </summary>
     private ImmutableStack<ConditionedSelectionSet> KeepConditions(
         PlanNode current,
@@ -2774,30 +2796,21 @@ public sealed partial class OperationPlanner
     {
         if (!_schema.HasTypeConditionsInRequirements
             || workItem.Conditions.Length == 0
-            || current.DeferAnchorPath is not null)
+            || current.DeferAnchorPath is not null
+            || unresolvable.IsEmpty
+            || !(SelectsFieldWithTypeConditions(workItem.SelectionSet.Type, workItem.SelectionSet.Node)
+                || HasTypeConditions(current, current.Backlog, workItem.SelectionSet.Path)))
         {
             return unresolvable;
         }
 
-        foreach (var entry in unresolvable)
-        {
-            if (KeepsConditions(entry.SelectionSet))
-            {
-                return [.. unresolvable.Reverse().Select(AddConditions)];
-            }
-        }
-
-        return unresolvable;
+        return [.. unresolvable.Reverse().Select(AddConditions)];
 
         ConditionedSelectionSet AddConditions(ConditionedSelectionSet entry)
-            => KeepsConditions(entry.SelectionSet)
-                ? entry with { Conditions = CombineConditions(workItem.Conditions, entry.Conditions) }
-                : entry;
-
-        bool KeepsConditions(SelectionSet selectionSet)
-            => selectionSet.Id == workItem.SelectionSet.Id
-                && selectionSet.Path.Equals(workItem.SelectionSet.Path)
-                && SelectsFieldWithTypeConditions(selectionSet.Type, selectionSet.Node);
+            => entry.SelectionSet.Id == workItem.SelectionSet.Id
+                && entry.SelectionSet.Path.Equals(workItem.SelectionSet.Path)
+                    ? entry with { Conditions = CombineConditions(workItem.Conditions, entry.Conditions) }
+                    : entry;
     }
 
     private bool SelectsFieldWithTypeConditions(ITypeDefinition type, SelectionSetNode selectionSet)
@@ -2824,17 +2837,9 @@ public sealed partial class OperationPlanner
                     allowInaccessibleFields: true,
                     out var field))
             {
-                foreach (var source in field.Sources.Members)
+                if (HasTypeConditions(field))
                 {
-                    if (source.Requirements is { } requirements
-                        && RequirementTypeConditions.HasConditions(
-                            _schema,
-                            source.SchemaName,
-                            complexType,
-                            requirements))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
         }

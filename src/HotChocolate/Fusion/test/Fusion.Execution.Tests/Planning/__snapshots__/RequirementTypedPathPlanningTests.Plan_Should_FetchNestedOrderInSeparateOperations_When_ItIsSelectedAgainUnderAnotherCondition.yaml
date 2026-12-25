@@ -1,4 +1,4 @@
-id: 488f056df2749f3b7f79f8925b803d93524cc31e8c376885acc6ab7536b89b8a
+id: 23fcfaf2bff112c99bdbbfd4081b1bcb3b89da340f0c54057e28f33d81c75ff7
 operation:
   - document: |
       query($include: Boolean!, $includeAgain: Boolean!) {
@@ -110,6 +110,9 @@ nodes:
         path: $.firstOrder
         selectionMap: >-
           id
+    conditions:
+      - variable: $include
+        passingValue: true
     dependencies:
       - id: 1
       - id: 17
@@ -171,6 +174,9 @@ nodes:
         path: $.firstOrder
         selectionMap: >-
           id
+    conditions:
+      - variable: $include
+        passingValue: true
     dependencies:
       - id: 1
   - id: 2
@@ -255,6 +261,82 @@ nodes:
     dependencies:
       - id: 1
       - id: 8
+  - id: 5
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_6_id: ID!) {
+          orderById(id: $__fusion_6_id) {
+            holder {
+              __typename
+              ... on Customer {
+                id
+              }
+            }
+          }
+        }
+      hash: bc5928046605314f651f68b76d7cf7c89cb15a312686bf099a94299c1f4e54b9
+      shortHash: bc592804
+      xxHash: 14601838485824061776
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { holder }
+    source: $.orderById
+    target: $.firstOrder.holderOrder
+    batchingGroupId: 19
+    requirements:
+      - name: __fusion_6_id
+        type: ID!
+        path: $.firstOrder.holderOrder
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $include
+        passingValue: true
+      - variable: $includeAgain
+        passingValue: true
+    dependencies:
+      - id: 3
+  - id: 10
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_10
+      kind: Query
+      document: |
+        query Op_123456789101112_10($__fusion_13_id: ID!) {
+          orderById(id: $__fusion_13_id) {
+            holder {
+              __typename
+              ... on Customer {
+                id
+              }
+            }
+          }
+        }
+      hash: 29cb3e027ead67b077e98a537993e541579d092f7b730db23ccdef21fd1e54ac
+      shortHash: 29cb3e02
+      xxHash: 16367320212233747273
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { holder }
+    source: $.orderById
+    target: $.firstOrder.holderOrder
+    batchingGroupId: 19
+    requirements:
+      - name: __fusion_13_id
+        type: ID!
+        path: $.firstOrder.holderOrder
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $include
+        passingValue: true
+    dependencies:
+      - id: 2
   - id: 4
     type: Operation
     schema: prices
@@ -275,7 +357,7 @@ nodes:
       { holderPrice }
     source: $.orderById
     target: $.firstOrder.holderOrder
-    batchingGroupId: 19
+    batchingGroupId: 20
     requirements:
       - name: __fusion_4_discount
         type: Int
@@ -316,7 +398,7 @@ nodes:
       { holderPrice }
     source: $.orderById
     target: $.firstOrder.holderOrder
-    batchingGroupId: 19
+    batchingGroupId: 20
     requirements:
       - name: __fusion_11_discount
         type: Int
@@ -333,45 +415,8 @@ nodes:
         passingValue: true
     dependencies:
       - id: 2
-      - id: 5
       - id: 6
-  - id: 5
-    type: OperationBatch
-    schema: orders
-    operation:
-      name: Op_123456789101112_5
-      kind: Query
-      document: |
-        query Op_123456789101112_5($__fusion_6_id: ID!) {
-          orderById(id: $__fusion_6_id) {
-            holder {
-              __typename
-              ... on Customer {
-                id
-              }
-            }
-          }
-        }
-      hash: bc5928046605314f651f68b76d7cf7c89cb15a312686bf099a94299c1f4e54b9
-      shortHash: bc592804
-      xxHash: 14601838485824061776
-    lookupTypeName: Order
-    resultSelectionSet: >-
-      { holder }
-    source: $.orderById
-    targets:
-      - $.firstOrder.holderOrder
-      - $.firstOrder.holderOrder
-    batchingGroupId: 20
-    requirements:
-      - name: __fusion_6_id
-        type: ID!
-        path: $.firstOrder.holderOrder
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 2
-      - id: 3
+      - id: 10
   - id: 6
     type: OperationBatch
     schema: prices
@@ -404,3 +449,4 @@ nodes:
     dependencies:
       - id: 5
       - id: 8
+      - id: 10

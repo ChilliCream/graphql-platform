@@ -101,38 +101,25 @@ sourceSchemas:
               }
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_707f6640_7($__fusion_8_id: String!) {
-                  orderById(id: $__fusion_8_id) {
-                    customer {
+          document: |
+            query Op_707f6640_7($__fusion_8_id: String!) {
+              orderById(id: $__fusion_8_id) {
+                customer {
+                  id
+                  boss {
+                    __typename
+                    ... on Customer {
                       id
-                      boss {
-                        __typename
-                        ... on Customer {
-                          id
-                        }
-                      }
                     }
                   }
                 }
-              variables: |
-                {
-                  "__fusion_8_id": "o2"
-                }
-            - document: |
-                query Op_707f6640_10($__fusion_12_id: String!) {
-                  orderById(id: $__fusion_12_id) {
-                    weight
-                  }
-                }
-              variables: |
-                {
-                  "__fusion_12_id": "o2"
-                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_8_id": "o2"
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -145,14 +132,6 @@ sourceSchemas:
                         "id": "c2"
                       }
                     }
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "orderById": {
-                    "weight": 2
                   }
                 }
               }
@@ -310,7 +289,7 @@ sourceSchemas:
         stock: String
       }
 operationPlan:
-  id: 1e2f9f3b7a0fcc5567f1fc755f1f7ffa3d73ce7816b2ca8affcdd905ed03c2f1
+  id: 6bcc478017c8066ac88cfba9c7fc76d58675b19badc9f01ce713bb39183f29f3
   operation:
     - document: |
         query($include: Boolean!) {
@@ -367,8 +346,8 @@ operationPlan:
       id: e01269333e979097da0310bc019c368f
       hash: 707f6640741bff6568c3fd49552a2548
       shortHash: 707f6640
-  searchSpace: 13
-  expandedNodes: 41
+  searchSpace: 2
+  expandedNodes: 8
   nodes:
     - id: 1
       type: Operation
@@ -476,28 +455,28 @@ operationPlan:
         - id: 2
         - id: 13
         - id: 14
-    - id: 9
+    - id: 10
       type: Operation
       schema: seals
       operation:
-        name: Op_707f6640_9
+        name: Op_707f6640_10
         kind: Query
         document: |
-          query Op_707f6640_9($__fusion_11_badge: String) {
-            orderByBadge(badge: $__fusion_11_badge) {
+          query Op_707f6640_10($__fusion_12_badge: String) {
+            orderByBadge(badge: $__fusion_12_badge) {
               seal
             }
           }
-        hash: 892040e95cccdfcb919ec7d1d70efbf7cd86ce7733448494cf89a2fd0ee53a46
-        shortHash: "892040e9"
-        xxHash: 11910057915668474519
+        hash: a96e07825fd57824dc92fd56a8dc4f591334d4c6df8695a96e4c521984712227
+        shortHash: a96e0782
+        xxHash: 17534444629242064685
       lookupTypeName: Order
       resultSelectionSet: >-
         { seal }
       source: $.orderByBadge
       target: $.firstOrder.holderOrder
       requirements:
-        - name: __fusion_11_badge
+        - name: __fusion_12_badge
           type: String
           path: $.firstOrder.holderOrder
           selectionMap: >-
@@ -619,21 +598,21 @@ operationPlan:
             id
       dependencies:
         - id: 2
-    - id: 10
+    - id: 9
       type: Operation
       schema: orders
       operation:
-        name: Op_707f6640_10
+        name: Op_707f6640_9
         kind: Query
         document: |
-          query Op_707f6640_10($__fusion_12_id: String!) {
-            orderById(id: $__fusion_12_id) {
+          query Op_707f6640_9($__fusion_11_id: String!) {
+            orderById(id: $__fusion_11_id) {
               weight
             }
           }
-        hash: 65ecabb9d11416a16440fadcb182ec0da57b12ad2f252894693f969d9f80fb50
-        shortHash: 65ecabb9
-        xxHash: 279982639022886002
+        hash: 87dece9530d1cb3dcadb23b5ca1ae3361735154addfa53dca186053f18348b63
+        shortHash: 87dece95
+        xxHash: 6016258915674620202
       lookupTypeName: Order
       resultSelectionSet: >-
         { weight }
@@ -641,11 +620,14 @@ operationPlan:
       target: $.firstOrder.holderOrder
       batchingGroupId: 13
       requirements:
-        - name: __fusion_12_id
+        - name: __fusion_11_id
           type: String!
           path: $.firstOrder.holderOrder
           selectionMap: >-
             id
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 2
     - id: 5

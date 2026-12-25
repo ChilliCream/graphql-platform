@@ -239,7 +239,7 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
             query Op_72f2bb01_5($__fusion_5_id: String!, $__fusion_6_zone: Int) {
               orderById(id: $__fusion_5_id) {
@@ -262,7 +262,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: b29c1a2450a64728fa0b05b8dd1e9ac501609e762f8239833175501294eded2e
+  id: f8ce810847709b86fc194a1028a5bc11e16743fa5e2c7f256639f7e0c0652a7e
   operation:
     - document: |
         query($include: Boolean!) {
@@ -341,7 +341,7 @@ operationPlan:
       forwardedVariables:
         - include
     - id: 2
-      type: OperationBatch
+      type: Operation
       schema: prices
       operation:
         name: Op_72f2bb01_2
@@ -359,9 +359,7 @@ operationPlan:
       resultSelectionSet: >-
         { zone }
       source: $.orderById
-      targets:
-        - $.other
-        - $.firstOrder
+      target: $.other
       batchingGroupId: 11
       requirements:
         - name: __fusion_1_id
@@ -400,6 +398,38 @@ operationPlan:
           path: $.other.holder<Customer>
           selectionMap: >-
             id
+      dependencies:
+        - id: 1
+    - id: 8
+      type: Operation
+      schema: prices
+      operation:
+        name: Op_72f2bb01_8
+        kind: Query
+        document: |
+          query Op_72f2bb01_8($__fusion_10_id: String!) {
+            orderById(id: $__fusion_10_id) {
+              zone
+            }
+          }
+        hash: 36d92e22c522cdc2a412708e44ad3057d9b31f1f2648c5ceeeed22cf27afe4d0
+        shortHash: 36d92e22
+        xxHash: 590137979647057040
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { zone }
+      source: $.orderById
+      target: $.firstOrder
+      batchingGroupId: 11
+      requirements:
+        - name: __fusion_10_id
+          type: String!
+          path: $.firstOrder
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 1
     - id: 3
@@ -476,7 +506,7 @@ operationPlan:
         - id: 1
         - id: 4
     - id: 5
-      type: OperationBatch
+      type: Operation
       schema: tariffs
       operation:
         name: Op_72f2bb01_5
@@ -494,9 +524,7 @@ operationPlan:
       resultSelectionSet: >-
         { tariff }
       source: $.orderById
-      targets:
-        - $.other
-        - $.firstOrder
+      target: $.other
       batchingGroupId: 13
       requirements:
         - name: __fusion_5_id
@@ -512,3 +540,41 @@ operationPlan:
       dependencies:
         - id: 1
         - id: 2
+    - id: 7
+      type: Operation
+      schema: tariffs
+      operation:
+        name: Op_72f2bb01_7
+        kind: Query
+        document: |
+          query Op_72f2bb01_7($__fusion_8_zone: Int, $__fusion_9_id: String!) {
+            orderById(id: $__fusion_9_id) {
+              tariff(zone: $__fusion_8_zone)
+            }
+          }
+        hash: bdf49d118a6f7b7cf5467ee5fcebeb4c17aa352bbaf6fc36e0661abe8340dbe4
+        shortHash: bdf49d11
+        xxHash: 2424321358232857104
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { tariff }
+      source: $.orderById
+      target: $.firstOrder
+      batchingGroupId: 13
+      requirements:
+        - name: __fusion_8_zone
+          type: Int
+          path: $.firstOrder
+          selectionMap: >-
+            zone
+        - name: __fusion_9_id
+          type: String!
+          path: $.firstOrder
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $include
+          passingValue: true
+      dependencies:
+        - id: 1
+        - id: 8

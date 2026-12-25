@@ -92,6 +92,114 @@ public sealed class RequireTypedPathNestedEntityTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result, postFix: includeAgain ? "Included" : "Excluded");
     }
 
+    [Fact]
+    public async Task Require_Should_RequestOnlyOrders_When_NestedOrderAndStockAreExcluded()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync();
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  holderOrder {
+                    id
+                  }
+                  stock
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal("orders", Assert.Single(gateway.Interactions).Key);
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_RequestOnlyOrders_When_TariffIsExcludedWithNestedOrderAndStock()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync();
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $include) {
+                  stock
+                  tariff
+                  holderOrder {
+                    id
+                    holderPrice
+                  }
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal("orders", Assert.Single(gateway.Interactions).Key);
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_ReturnSealOfOtherOrder_When_NestedFragmentIsExcluded()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync();
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                id
+                holderOrder {
+                  id
+                  ... @include(if: $include) {
+                    weight
+                    seal
+                    holderPrice
+                  }
+                }
+              }
+              other: firstOrder {
+                id
+                weight
+                seal
+                holderPrice
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["include"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
     private Task<Gateway> CreateGatewayAsync()
         => CreateCompositeSchemaAsync(
             [
