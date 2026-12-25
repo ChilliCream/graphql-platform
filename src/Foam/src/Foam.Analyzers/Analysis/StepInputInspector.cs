@@ -114,7 +114,7 @@ internal static class StepInputInspector
                 symbols,
                 name,
                 context.ReadConditions(attributes, symbols.PreAttribute, parameter),
-                context.ReadConditions(attributes, symbols.PostAttribute, parameter));
+                context.ReadConditions(attributes, symbols.EnsuringAttributes, parameter));
             if (context.HasUnnameableType)
             {
                 return null;
@@ -151,19 +151,33 @@ internal static class StepInputInspector
             symbol.OriginalDefinition.Type.IsDefinition(symbols.Step) && symbol.Type is INamedTypeSymbol step
                 ? step.TypeArguments[0]
                 : null;
+        var attributes = symbol.GetAttributes();
+        var owner = symbol.ContainingSymbol;
+        var (required, openRequires) = OpenConditions.Read(owner, attributes, symbols.PreNameAttribute, compilation);
+        var (ensured, openEnsures) = OpenConditions.Read(
+            owner,
+            attributes,
+            symbols.ProvesNameAttribute,
+            compilation,
+            skipErrorTypes: true);
         return new(
             symbol.Name,
             typeName ?? GeneratedTypeNames.For(compilation).Format(symbol.Type),
             SymbolExtensions.DefaultFor(symbol, typeName),
             child is null ? null : GeneratedTypeNames.For(compilation).Format(child),
-            requires ?? ReadConditions(symbol, symbols.PreAttribute, compilation))
+            Append(requires ?? ReadConditions(symbol, symbols.PreAttribute, compilation), required))
         {
-            Ensures = ensures ?? ReadConditions(symbol, symbols.PostAttribute, compilation),
+            Ensures = Append(ensures ?? ReadConditions(symbol, symbols.EnsuringAttributes, compilation), ensured),
+            OpenRequires = openRequires,
+            OpenEnsures = openEnsures,
             IsScalar = symbol.Type.IsScalar(),
             StaticType = FlowTypeInspector.Read(compilation, symbol.Type),
             ChildResultType = FlowTypeInspector.Read(compilation, child)
         };
     }
+
+    private static EquatableArray<string> Append(EquatableArray<string> facts, EquatableArray<string> named)
+        => named.Count == 0 ? facts : new(facts.Concat(named));
 
     internal static EquatableArray<string> ReadConditions(
         ISymbol symbol,

@@ -190,7 +190,7 @@ export function callerLines({
 
 export const PROVES = `[Step]
 public readonly partial record struct CanWrite(
-    [Post<Writable>] Project Project)
+    [Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute()
         => Project.Writable

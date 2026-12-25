@@ -295,7 +295,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
 
         var result = AnalyzeCore(operation, state, region);
         result.SuccessEnd ??= operation.Location;
-        var target = operation is CallOperationInfo call ? _state.Plan.GetBinding(call).Contract : null;
+        var target =
+            operation is CallOperationInfo call
+                ? OpenConditions.Close(call, _state.Plan.GetBinding(call), out _)
+                : null;
         return RecordSite(operation, result, target);
     }
 

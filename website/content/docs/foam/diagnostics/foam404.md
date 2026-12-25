@@ -14,7 +14,7 @@ description: "Unnamed postcondition argument: what this Foam build error means a
 
 # Why it fires
 
-When a step succeeds, `[Post<T>]` on an input establishes a fact about the exact value the step checked. Foam needs a name at the call site to track that value and its fact. An inline calculation or an omitted argument gives Foam no name to track.
+When a step succeeds, `[Proves<T>]` or `[Post<T>]` on an input establishes a fact about the exact value the step checked. Foam needs a name at the call site to track that value and its fact. An inline calculation or an omitted argument gives Foam no name to track.
 
 # How to fix it
 
@@ -30,7 +30,7 @@ public sealed class Positive;
 public sealed record InvalidQuantity(int Quantity);
 
 [Step]
-public sealed partial record CheckQuantity([Post<Positive>] int Quantity = 1)
+public sealed partial record CheckQuantity([Proves<Positive>] int Quantity = 1)
 {
     private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new InvalidQuantity(Quantity));
 }

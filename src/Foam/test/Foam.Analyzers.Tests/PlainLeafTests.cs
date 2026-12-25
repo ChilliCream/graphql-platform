@@ -255,7 +255,7 @@ public sealed class PlainLeafTests
             public sealed class Normalized;
             [Step] public sealed partial record Trim(string Text)
             {
-                [return: Post<Normalized>]
+                [return: Proves<Normalized>]
                 private string Execute() => Text.Trim();
             }
             [Step] public sealed partial record Read([Pre<Normalized>] string Text)

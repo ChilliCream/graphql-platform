@@ -8,7 +8,7 @@ Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project.
 
 | To test | Do |
 |---|---|
-| A leaf | Run it alone with `new StepExecutor(services)` and give it real or fake services. A check such as `CanWrite` needs one test that passes and one that fails, because the build trusts its `[Post]`. |
+| A leaf | Run it alone with `new StepExecutor(services)` and give it real or fake services. A check such as `CanWrite` needs one test that passes and one that fails, because the build trusts its `[Proves]`. |
 | A use case | Run the composition and **replace** the steps that touch the outside world, or the one step whose outcome the test is about. The composition under test does not change: its generated code runs, as in production. |
 | That a use case handles an error | Replace the step that can return it with a function that returns it |
 | That code builds without a FOAM diagnostic | The build of the project. The package `Foam.Testing.Compilation` is for tests that compile source text, see the end of this page. |

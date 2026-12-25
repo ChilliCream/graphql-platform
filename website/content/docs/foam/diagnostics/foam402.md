@@ -14,7 +14,7 @@ description: "Unproven postcondition: what this Foam build error means and how t
 
 # Why it fires
 
-A composition that declares `[Post<T>]` on an input or `[return: Post<T>]` on `Execute` must establish that fact on the original input or the returned value, respectively. If any successful path lacks the fact, Foam cannot guarantee that callers can rely on it. Foam trusts a leaf step's declared postcondition, so the leaf must implement the actual check.
+A composition that declares `[Post<T>]` on an input or `[return: Post<T>]` on `Execute` must establish that fact on the original input or the returned value, respectively. If any successful path lacks the fact, Foam cannot guarantee that callers can rely on it. Foam trusts a leaf that declares `[Proves<T>]`, so the leaf must implement the actual check.
 
 # How to fix it
 
@@ -30,7 +30,7 @@ public sealed class Positive;
 public sealed record InvalidQuantity(int Quantity);
 
 [Step]
-public sealed partial record CheckQuantity([Post<Positive>] int Quantity)
+public sealed partial record CheckQuantity([Proves<Positive>] int Quantity)
 {
     private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new InvalidQuantity(Quantity));
 }
@@ -242,7 +242,7 @@ public sealed partial record GetQuantityOrFallback(int Quantity, int Fallback)
 
 # What not to do
 
-Do not add another `[Post<T>]` annotation in place of the check. For example, moving the promise into a leaf that always returns `Ok()` may silence the diagnostic, but it lets callers rely on a fact that was never checked.
+Do not add another annotation in place of the check. For example, a leaf that declares `[Proves<T>]` and always returns `Ok()` silences the diagnostic, but it lets callers rely on a fact that was never checked.
 
 # Related
 

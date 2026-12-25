@@ -127,7 +127,7 @@ public sealed class Writable;
 
 [Step]
 public readonly partial record struct CanWrite(
-    [Post<Writable>] Project Project)
+    [Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute()
         => Project.Writable
@@ -136,7 +136,7 @@ public readonly partial record struct CanWrite(
 }
 ```
 
-`[Post<Writable>]` is short for postcondition. It promises that the project is writable after the step succeeds. The step itself finds that out at run time by reading `Project.Writable`, a `bool` property of the project. `Result<Unit>` with `Ok()` means the step can fail but returns no value on success.
+`[Proves<Writable>]` declares a postcondition. It promises that the project is writable after the step succeeds. The step itself finds that out at run time by reading `Project.Writable`, a `bool` property of the project. `Result<Unit>` with `Ok()` means the step can fail but returns no value on success.
 
 The `Rename` step saves the project with its new name:
 
@@ -166,7 +166,7 @@ A check on a different project does not count. If an operation has branches, the
 
 ## What Foam does not check
 
-Foam does not check whether `CanWrite` makes the right decision. It relies on the `[Post<Writable>]` attribute, not on the code inside the step. You still need to test the permission check.
+Foam does not check whether `CanWrite` makes the right decision. It relies on the `[Proves<Writable>]` attribute, not on the code inside the step. You still need to test the permission check.
 
 Foam checks requirements only inside operations. If you pass `Rename` directly to the executor, your code builds and the step runs without the permission check. In your application, run the `RenameProject` operation instead.
 

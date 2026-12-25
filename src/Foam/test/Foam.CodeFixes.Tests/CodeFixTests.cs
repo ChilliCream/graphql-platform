@@ -541,6 +541,85 @@ public sealed class CodeFixTests
         Assert.DoesNotContain(FoamCompilation.Verify(actual).Diagnostics, diagnostic => diagnostic.Id == id);
     }
 
+    [Theory]
+    [InlineData("[Post<Proof>] int Value", "", "[Proves<Proof>] int Value", "")]
+    [InlineData("[PostAttribute<Proof>] int Value", "", "[ProvesAttribute<Proof>] int Value", "")]
+    [InlineData("[Foam.Post<Proof>] int Value", "", "[Foam.Proves<Proof>] int Value", "")]
+    [InlineData(
+        "[global::Foam.PostAttribute<Proof>] int Value",
+        "",
+        "[global::Foam.ProvesAttribute<Proof>] int Value",
+        "")]
+    [InlineData("[Lib::Post<Proof>] int Value", "", "[Lib::Proves<Proof>] int Value", "")]
+    [InlineData("[Post<List<Proof>>] int Value", "", "[Proves<List<Proof>>] int Value", "")]
+    [InlineData("[Pre<Other>, Post<Proof>] int Value", "", "[Pre<Other>, Proves<Proof>] int Value", "")]
+    [InlineData("int Value", "[return: Post<Proof>]", "int Value", "[return: Proves<Proof>]")]
+    [InlineData(
+        "int Value",
+        "[return: Foam.PostAttribute<Proof>]",
+        "int Value",
+        "[return: Foam.ProvesAttribute<Proof>]")]
+    [InlineData("[/* a */ Post /* b */ <Proof>] int Value", "", "[/* a */ Proves /* b */ <Proof>] int Value", "")]
+    public async Task ApplyFix_Should_ChangeOnlyTheAttributeName_When_ALeafDeclaresPost(
+        string input,
+        string result,
+        string fixedInput,
+        string fixedResult)
+    {
+        // arrange
+        var before = Leaf(input, result);
+
+        // act
+        var actual = await ApplyAsync(before, "FOAM405");
+
+        // assert
+        Assert.Equal(Leaf(fixedInput, fixedResult), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData(
+        "[Post<Proof>, Post<Other>] int Value",
+        "",
+        "[Proves<Proof>, Proves<Other>] int Value",
+        "")]
+    [InlineData(
+        "[Foam.Post<Proof>] int Value",
+        "[return: PostAttribute<Proof>]",
+        "[Foam.Proves<Proof>] int Value",
+        "[return: ProvesAttribute<Proof>]")]
+    public async Task FixAll_Should_ChangeEveryAttribute_When_ALeafDeclaresPostTwice(
+        string input,
+        string result,
+        string fixedInput,
+        string fixedResult)
+    {
+        // act
+        var actual = await ApplyAllAsync(Leaf(input, result), "FOAM405");
+
+        // assert
+        Assert.Equal(Leaf(fixedInput, fixedResult), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task RegisterFix_Should_OfferNothing_When_ACompositionDeclaresProves()
+    {
+        // arrange
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(
+            workspace,
+            Leaf("[Proves<Proof>] int Value", "")
+            + "\n[Step] public partial record Both([Proves<Proof>] int Value) "
+            + "{ private IStep<int> Execute() => Steps.Check(Value); }");
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, "FOAM405")));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
     [Fact]
     public async Task FixAll_Should_ImportFactoryOnce_When_TwoCallsNeedTheSameDirective()
     {
@@ -746,6 +825,17 @@ public sealed class CodeFixTests
                 private static IStep<int> Make(int line) => Reserve(line);
                 private IStep<{{value}}> Execute() => {{plan}};
             }
+            """;
+
+    private static string Leaf(string input, string result)
+        => $$"""
+            using System.Collections.Generic;
+            using Foam;
+            using Lib = Foam;
+            namespace App;
+            public sealed class Proof;
+            public sealed class Other;
+            [Step] public partial record Check({{input}}) { {{result}} private int Execute() => Value; }
             """;
 
     private static Document AddDocument(AdhocWorkspace workspace, string source)

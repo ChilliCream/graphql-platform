@@ -41,7 +41,7 @@ public sealed class ParallelForEachGeneratorTests
         {
             private Order Execute() => new([new(3)], [new([new(4)])]);
         }
-        [Step] public readonly partial record struct Check([Post<Positive>] Amount Amount)
+        [Step] public readonly partial record struct Check([Proves<Positive>] Amount Amount)
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new Rejected());
         }
@@ -193,7 +193,7 @@ public sealed class ParallelForEachGeneratorTests
             {
                 private IStep<T> Execute() => Next;
             }
-            [Step] public readonly partial record struct Check<T>([Post<Checked>] T Item)
+            [Step] public readonly partial record struct Check<T>([Proves<Checked>] T Item)
             {
                 private Unit Execute() => default;
             }
@@ -393,7 +393,7 @@ public sealed class ParallelForEachGeneratorTests
             namespace Stock;
             public sealed record Amount(int Value);
             public sealed class Positive;
-            [Step] public readonly partial record struct Check([Post<Positive>] Amount Amount)
+            [Step] public readonly partial record struct Check([Proves<Positive>] Amount Amount)
             {
                 private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error("negative");
             }

@@ -101,6 +101,9 @@ A required check does not run, or Foam cannot prove that it does.
 | [FOAM402](./foam402.md) | Unproven postcondition                 | Error    |
 | [FOAM403](./foam403.md) | Condition without an establishing step | Error    |
 | [FOAM404](./foam404.md) | Unnamed postcondition argument         | Error    |
+| [FOAM405](./foam405.md) | Attribute for the other kind of step   | Error    |
+| [FOAM406](./foam406.md) | Unknown type parameter name            | Error    |
+| [FOAM407](./foam407.md) | Open condition type                    | Error    |
 
 # Scopes and resources
 

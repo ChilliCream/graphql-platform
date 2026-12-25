@@ -68,7 +68,7 @@ private IStep<Product> Execute()
        select updated;
 ```
 
-[CanWrite](Steps/CanWrite.cs) declares `[Post<Writable>]` on its product input. When the check succeeds, it establishes `Writable` for that snapshot. Restore `[Pre<Writable>]` on the `Product` parameter of `SaveProduct` so all successful paths to the write must establish that condition. Building without the check now gives `FOAM401` at the `product` argument of `SaveProduct`.
+[CanWrite](Steps/CanWrite.cs) declares `[Proves<Writable>]` on its product input. When the check succeeds, it establishes `Writable` for that snapshot. Restore `[Pre<Writable>]` on the `Product` parameter of `SaveProduct` so all successful paths to the write must establish that condition. Building without the check now gives `FOAM401` at the `product` argument of `SaveProduct`.
 
 Add the check between the lookup and the write. [GetProductById](Steps/GetProductById.cs) stays the lookup that the GET route uses, and the check sits next to the write it protects.
 

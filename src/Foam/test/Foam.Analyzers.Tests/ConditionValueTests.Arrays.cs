@@ -12,7 +12,7 @@ public partial class ConditionValueTests
         // arrange
         var declarations = "using System.Collections.Generic;\n" + Prices + """
 
-            [Step] public sealed partial record CheckArray([Post<Positive>] Cents[] Items)
+            [Step] public sealed partial record CheckArray([Proves<Positive>] Cents[] Items)
             {
                 private Result<Unit> Execute()
                     => Items.Length > 0 && Items[0].Value > 0 ? Ok() : Error(new NonPositive());

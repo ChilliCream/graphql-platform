@@ -236,7 +236,7 @@ public sealed class RecursiveCompositionTests
             Header
                 + $$"""
                 public record Proof;
-                [Step] public partial record Check([Post<Proof>] int Value) { private int Execute() => Value; }
+                [Step] public partial record Check([Proves<Proof>] int Value) { private int Execute() => Value; }
                 [Step] public partial record Read([Pre<Proof>] int Value) { private int Execute() => Value; }
                 [Step] public partial record A(int Depth, int Value)
                 {

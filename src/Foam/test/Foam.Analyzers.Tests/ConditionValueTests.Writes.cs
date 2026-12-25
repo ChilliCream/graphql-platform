@@ -60,7 +60,7 @@ public partial class ConditionValueTests
         var source = Imports + $$"""
             public struct Counter { public int Count; }
 
-            [Step] public sealed partial record CheckCount([Post<Positive>] Counter Value)
+            [Step] public sealed partial record CheckCount([Proves<Positive>] Counter Value)
             {
                 private Result<Unit> Execute() => Value.Count > 0 ? Ok() : Error(new NonPositive());
             }
@@ -157,7 +157,7 @@ public partial class ConditionValueTests
             public sealed class Label { public int Number { get; set; } }
             public readonly record struct Counter(int Count, Label Label);
 
-            [Step] public sealed partial record CheckCount([Post<Positive>] Counter Value)
+            [Step] public sealed partial record CheckCount([Proves<Positive>] Counter Value)
             {
                 private Result<Unit> Execute() => Value.Count > 0 ? Ok() : Error(new NonPositive());
             }
@@ -207,7 +207,7 @@ public partial class ConditionValueTests
                 private Counter Execute() => new() { Count = Id };
             }
 
-            [Step] public sealed partial record CheckCount([Post<Positive>] Counter Value)
+            [Step] public sealed partial record CheckCount([Proves<Positive>] Counter Value)
             {
                 private Result<Unit> Execute() => Value.Count > 0 ? Ok() : Error(new NonPositive());
             }

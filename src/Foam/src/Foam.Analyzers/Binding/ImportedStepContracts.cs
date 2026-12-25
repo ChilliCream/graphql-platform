@@ -853,6 +853,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         var bounds = data.NamedArguments.FirstOrDefault(static argument => argument.Key == "RuntimeTagBounds").Value;
         var boundEntries = bounds.Kind == TypedConstantKind.Array && !bounds.IsNull ? bounds.Values : [];
         var alias = GetExternAlias(type);
+        var named = ReadEnsuredTypeParameters(type, data);
         return new StepContract(type.NamespaceName(), type.Name, type.Arity, valueName, inputs)
         {
             HasOpenErrorContract = open,
@@ -900,7 +901,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             HasUncertainChildInputOrder =
                 inputs.Any(static input => input.IsChild) && !ForwardsPrimaryConstructorInputs(type, factory),
             ResultType = FlowTypeInspector.Read(compilation, step.TypeArguments[0]),
-            Ensures = full ? Types(args[1]) : default,
+            Ensures = new((full ? Types(args[1]) : default).Concat(named.Facts)),
+            OpenEnsures = named.Open,
             Requires = StepInputInspector.ReadConditions(type, _symbols.PreAttribute, compilation, runtime: true),
             ScopeType = scope,
             Resources = full ? RuntimeTypes(args[2]) : default,
@@ -923,6 +925,19 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             HasImplicitConversion = type.HasImplicitConversion()
         };
     }
+
+    private (EquatableArray<string> Facts, EquatableArray<string> Open) ReadEnsuredTypeParameters(
+        INamedTypeSymbol type,
+        AttributeData contract)
+        => contract.NamedArguments.FirstOrDefault(static argument => argument.Key == "EnsuresTypeParameters").Value
+            is { Kind: TypedConstantKind.Array, IsNull: false } names
+            ? OpenConditions.Read(
+                names.Values.Select(static name => name.Value).OfType<string>(),
+                type.TypeParameters,
+                type.TypeArguments,
+                compilation,
+                skipErrorTypes: true)
+            : default;
 
     private bool ForwardsPrimaryConstructorInputs(INamedTypeSymbol step, IMethodSymbol factory)
     {
@@ -1061,7 +1076,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         foreach (var attribute in attributes)
         {
             var type = attribute.AttributeClass;
-            if ((type.IsDefinition(_symbols.PreAttribute) || type.IsDefinition(_symbols.PostAttribute))
+            if ((type.IsDefinition(_symbols.PreAttribute) || type.IsDefinition(_symbols.EnsuringAttributes))
                 && !CanNameType(type!.TypeArguments[0]))
             {
                 return false;

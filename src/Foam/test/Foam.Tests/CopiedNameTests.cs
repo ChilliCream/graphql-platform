@@ -883,7 +883,7 @@ public sealed partial record CopiedNameEnumerate(CopiedNameLine Line)
 }
 
 [Step]
-public readonly partial record struct CopiedNameCheckLine([Post<CopiedNameWritable>] CopiedNameLine Line)
+public readonly partial record struct CopiedNameCheckLine([Proves<CopiedNameWritable>] CopiedNameLine Line)
 {
     private Result<Unit> Execute() => Line.Total > 0 ? Ok() : Error(new CopiedNameRejected());
 }

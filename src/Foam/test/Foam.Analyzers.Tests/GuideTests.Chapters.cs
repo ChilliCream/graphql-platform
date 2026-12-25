@@ -113,6 +113,45 @@ public partial class GuideTests
         }
     }
 
+    [Theory]
+    [InlineData("FOAM405", 0, 2)]
+    [InlineData("FOAM406", 0, 2)]
+    [InlineData("FOAM407", 0)]
+    public async Task ConditionAttributePage_Should_ReportOnlyTheWrongExamples_When_CompilingEachExample(
+        string id,
+        params int[] wrong)
+    {
+        // arrange
+        var page = ReadDiagnosticPage(id);
+        var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
+        var quoted = OutputBlock().Matches(page).Select(m => m.Groups["text"].Value.TrimEnd()).ToArray();
+        var messages = new List<string>();
+        var reported = new List<int>();
+
+        // act
+        foreach (var (index, example) in examples.Index())
+        {
+            var run = new CompilationTest(example).Run();
+            var issues = await run.AnalyzeAsync();
+            if (issues.Length == 0)
+            {
+                run.AssertValid();
+                continue;
+            }
+
+            var issue = Assert.Single(issues);
+            Assert.Equal(id, issue.Id);
+            messages.Add(issue.GetMessage());
+            reported.Add(index);
+        }
+
+        // assert
+        Assert.Equal(wrong.Length * 2, examples.Length);
+        Assert.Equal(wrong, reported);
+        Assert.NotEmpty(quoted);
+        Assert.Equal(quoted, messages.Take(quoted.Length));
+    }
+
     [Fact]
     public async Task SelfCallingMethodPage_Should_ReportOnlyTheFirstExample_When_CompilingEachExample()
     {

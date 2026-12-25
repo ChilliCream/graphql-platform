@@ -11,7 +11,7 @@ public record Writable;
 public record Denied;
 
 [Step]
-public partial record Check([Post<Writable>] int Item)
+public partial record Check([Proves<Writable>] int Item)
 {
     private Result<Unit> Execute() => Item > 0 ? Ok() : Error(new Denied());
 }

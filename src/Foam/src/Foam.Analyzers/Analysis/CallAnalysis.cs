@@ -59,6 +59,22 @@ internal sealed class CallAnalysis(
             }
         }
 
+        contract = OpenConditions.Close(operation, binding, out var unknownConditions)!;
+        // FOAM206 rejects a method group of a generic step in the same project, with or without a type argument.
+        if (operation.IsFactoryMethodGroup && !binding.Imported)
+        {
+            unknownConditions = [];
+        }
+        foreach (var condition in unknownConditions)
+        {
+            analysis.Diagnostics.Add(
+                FoamDiagnosticBuilder
+                    .Create(Errors.OpenConditionType, operation.Location)
+                    .Step(contract.DisplayName)
+                    .What($"'{call}' leaves the condition '{condition}' of '{contract.Name}' open.")
+                    .Guide($"Write a concrete type for '{condition}'.")
+                    .Build());
+        }
         var scope = resources.CheckCall(operation, contract, state, region);
         analysis.IncludeDiagnostics(scope.Diagnostics);
         var constructedResult = ConditionAnalysis.FindConstructedTypes(operation, contract)?.Result;

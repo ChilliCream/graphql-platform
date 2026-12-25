@@ -13,7 +13,7 @@ public sealed partial class OverloadTests
             {
                 private Result<Project> Execute() => Ok(new Project(Id, "ann"));
             }
-            [Step] public readonly partial record struct CanWrite(Session Session, [Post<Writable>] Project Project)
+            [Step] public readonly partial record struct CanWrite(Session Session, [Proves<Writable>] Project Project)
             {
                 private Result<Unit> Execute()
                     => Session.User == Ran.Add("Projects.CanWrite", Project).Owner
@@ -43,7 +43,7 @@ public sealed partial class OverloadTests
                 private Result<Initiative> Execute() => Ok(new Initiative(Id, "ann"));
             }
             [Step]
-            public readonly partial record struct CanWrite(Session Session, [Post<Writable>] Initiative Initiative)
+            public readonly partial record struct CanWrite(Session Session, [Proves<Writable>] Initiative Initiative)
             {
                 private Result<Unit> Execute()
                     => Session.User == Ran.Add("Initiatives.CanWrite", Initiative).Owner

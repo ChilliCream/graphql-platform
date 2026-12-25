@@ -9,7 +9,7 @@ description: "Condition without an establishing step: what this Foam build error
 # What you saw
 
 ```text wrap
-'Steps.Save(project)' requires 'Writable' on input 'Project' with value 'project'. No visible step establishes it on 'Project'. Add a leaf check with '[Post<Writable>] Project Project' that fails when the check fails. Start with '[Step] partial record CheckWritable([Post<Writable>] Project Project)'. Compose it before 'Steps.Save(project)'. Do not declare Post without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.
+'Steps.Save(project)' requires 'Writable' on input 'Project' with value 'project'. No visible step establishes it on 'Project'. Add a leaf check with '[Proves<Writable>] Project Project' that fails when the check fails. Start with '[Step] partial record CheckWritable([Proves<Writable>] Project Project)'. Compose it before 'Steps.Save(project)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.
 ```
 
 # Why it fires
@@ -57,7 +57,7 @@ public sealed partial record SaveProject(Project Project)
 }
 ```
 
-Add a leaf with `[Post<Writable>]` on its input. Return a failure when the project is not writable. Run the check with `Do` so that `Then` receives the same project, and the save does not run if the check fails.
+Add a leaf with `[Proves<Writable>]` on its input. Return a failure when the project is not writable. Run the check with `Do` so that `Then` receives the same project, and the save does not run if the check fails.
 
 ```csharp
 using Foam;
@@ -67,7 +67,7 @@ using static Projects.Steps;
 namespace Projects;
 
 [Step]
-public sealed partial record CheckWritable([Post<Writable>] Project Project)
+public sealed partial record CheckWritable([Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied());
 }
@@ -94,7 +94,7 @@ namespace Projects;
 public sealed record Folder(bool IsWritable);
 
 [Step]
-public sealed partial record CheckFolderWritable([Post<Writable>] Folder Folder)
+public sealed partial record CheckFolderWritable([Proves<Writable>] Folder Folder)
 {
     private Result<Unit> Execute() => Folder.IsWritable ? Ok() : Error(new AccessDenied());
 }
@@ -116,7 +116,7 @@ using static Projects.Steps;
 namespace Projects;
 
 [Step]
-public sealed partial record CheckProjectWritable([Post<Writable>] Project Project)
+public sealed partial record CheckProjectWritable([Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied());
 }
@@ -174,7 +174,7 @@ using static Orders.Steps;
 namespace Orders;
 
 [Step]
-public sealed partial record CheckPositive([Post<Positive>] int Quantity)
+public sealed partial record CheckPositive([Proves<Positive>] int Quantity)
 {
     private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new InvalidQuantity(Quantity));
 }
@@ -188,7 +188,7 @@ public sealed partial record ReserveDefault
 
 # What not to do
 
-Do not add `[Post<T>]` to a leaf that succeeds without checking. Foam trusts the leaf's promise, so the build can pass even when the value does not meet the condition. Keep `[Pre<T>]` on the step that needs the fact.
+Do not add `[Proves<T>]` to a leaf that succeeds without checking. Foam trusts the leaf's promise, so the build can pass even when the value does not meet the condition. Keep `[Pre<T>]` on the step that needs the fact.
 
 # Related
 

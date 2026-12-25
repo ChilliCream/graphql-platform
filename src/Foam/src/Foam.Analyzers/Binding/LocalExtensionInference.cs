@@ -48,7 +48,7 @@ internal static class LocalExtensionInference
         var record = input.Record;
         if (record.Arity is 0 or > StepIdentityInfo.MaximumArity
             || !TryConstruct(context, input, evidence, out var constructed, out var missing)
-            || missing == (1 << record.Arity) - 1)
+            || missing == (1 << record.Arity) - 1 && !constructed.TypeArguments.Any(OpenConditions.IsErrorType))
         {
             return null;
         }
@@ -103,9 +103,14 @@ internal static class LocalExtensionInference
             for (var i = 0; i < generic.Arity; i++)
             {
                 var syntax = generic.TypeArgumentList.Arguments[i];
-                if (model.GetTypeInfo(syntax, cancellationToken).Type is not { TypeKind: not TypeKind.Error } argument)
+                if (model.GetTypeInfo(syntax, cancellationToken).Type is not { } argument
+                    || argument.TypeKind == TypeKind.Error && evidence is null)
                 {
                     return false;
+                }
+                if (argument.TypeKind == TypeKind.Error)
+                {
+                    missing |= 1 << i;
                 }
                 // TypeInfo.Type on a written type argument omits its top-level annotation.
                 if (syntax is NullableTypeSyntax

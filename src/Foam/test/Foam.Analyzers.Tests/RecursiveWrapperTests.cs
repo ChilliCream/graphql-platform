@@ -36,7 +36,7 @@ public sealed class RecursiveWrapperTests
             public sealed record Order(List<Amount> Amounts);
             public sealed class Positive;
             [Step] public readonly partial record struct LoadOrder { private Order Execute() => new([new(3)]); }
-            [Step] public readonly partial record struct Check<T>([Post<Positive>] T Amount) { private Unit Execute() => default; }
+            [Step] public readonly partial record struct Check<T>([Proves<Positive>] T Amount) { private Unit Execute() => default; }
             [Step] public readonly partial record struct Read<T>([Pre<Positive>] T Amount) { private int Execute() => 1; }
             [Step] public partial record LWF(IStep<int> Child)
             {

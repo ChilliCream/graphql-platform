@@ -143,7 +143,7 @@ public sealed partial record GetProjectCached(int Id)
 
 ## Share steps between projects
 
-Steps in a class library work like steps in the same project. Foam stores the contract of each step in the compiled assembly: its errors, its `[Pre]` and `[Post]` conditions and its `[Scoped]` resources. The build of the project that calls a step checks against that contract.
+Steps in a class library work like steps in the same project. Foam stores the contract of each step in the compiled assembly: its errors, its `[Pre]`, `[Post]` and `[Proves]` conditions and its `[Scoped]` resources. The build of the project that calls a step checks against that contract.
 
 - **Make the steps public, and every type they mention too:** inputs, values, errors, facts and resources. An error that is less visible than its step is [FOAM222](../diagnostics/foam222.md).
 - **Import the factories where you call them:** `global using static Billing.Steps;` in the calling project, next to the one for its own namespace. Add `using Billing;` for the types and for the method form of a wrapper.

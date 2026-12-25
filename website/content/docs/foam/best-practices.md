@@ -134,7 +134,7 @@ GetProjectBySlug(Slug)
 
 A write step should take the project that passed the check, rather than its ID.
 
-A [condition](./conditions/index.md#ask-for-the-check) is something that must be true before a step runs. Here, the project must be writable. One step promises this with `[Post<Writable>]` and another requires it with `[Pre<Writable>]`.
+A [condition](./conditions/index.md#ask-for-the-check) is something that must be true before a step runs. Here, the project must be writable. One step promises this with `[Proves<Writable>]` and another requires it with `[Pre<Writable>]`.
 
 These attributes use a type to identify the condition, so we define an empty class called `Writable`. The Boolean property `Writable` is what `CanWrite` checks at run time.
 
@@ -143,7 +143,7 @@ public sealed class Writable;
 
 [Step]
 public readonly partial record struct CanWrite(
-    [Post<Writable>] Project Project)
+    [Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute()
         => Project.Writable
@@ -152,7 +152,7 @@ public readonly partial record struct CanWrite(
 }
 ```
 
-`[Post<Writable>]` promises that the condition holds for this project when `CanWrite` returns `Ok()`.
+`[Proves<Writable>]` promises that the condition holds for this project when `CanWrite` returns `Ok()`.
 
 `RenameById` takes an ID and loads the project again, costing another read and possibly changing a different version from the one checked. Instead, `Rename` takes the project and uses `[Pre<Writable>]` to require the promise for that exact project.
 

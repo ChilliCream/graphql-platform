@@ -50,6 +50,9 @@ FOAM401 | Foam | Error | Missing input condition
 FOAM402 | Foam | Error | Unproven postcondition
 FOAM403 | Foam | Error | Condition without an establishing step
 FOAM404 | Foam | Error | Unnamed postcondition argument
+FOAM405 | Foam | Error | Attribute for the other kind of step
+FOAM406 | Foam | Error | Unknown type parameter name
+FOAM407 | Foam | Error | Open condition type
 FOAM501 | Foam | Error | Missing enclosing scope
 FOAM502 | Foam | Error | Missing scoped resource
 FOAM503 | Foam | Error | Fallible cleanup

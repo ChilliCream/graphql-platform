@@ -13,7 +13,7 @@ public sealed class InputContractTests
         public record Denied;
 
         [Step]
-        public partial record Check([Post<Writable>] int Item)
+        public partial record Check([Proves<Writable>] int Item)
         {
             private Result<Unit> Execute() => Item > 0 ? Ok() : Error(new Denied());
         }
@@ -201,7 +201,7 @@ public sealed class InputContractTests
             public record Base;
 
             [Step]
-            public sealed partial record Check([Post<Writable>] int Item) : Base
+            public sealed partial record Check([Proves<Writable>] int Item) : Base
             {
                 private Result<Unit> Execute() => Ok();
             }

@@ -77,7 +77,7 @@ internal sealed partial record DoubleAfterValidation(int Value)
 internal sealed class NumberConfirmed;
 
 [Step]
-internal readonly partial record struct ConfirmNumber([Post<NumberConfirmed>] int Value)
+internal readonly partial record struct ConfirmNumber([Proves<NumberConfirmed>] int Value)
 {
     private Result<Unit> Execute() => Ok();
 }

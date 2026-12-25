@@ -22,7 +22,7 @@ public readonly partial record struct Load(int Id)
 }
 
 [Step]
-public readonly partial record struct Authorize([Post<Writable>] Item Item)
+public readonly partial record struct Authorize([Proves<Writable>] Item Item)
 {
     private Result<Unit> Execute() => Item.Id > 5 ? Ok() : Error(new Denied());
 }

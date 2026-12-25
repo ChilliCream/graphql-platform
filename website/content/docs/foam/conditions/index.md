@@ -23,7 +23,7 @@ public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct CanWrite([Post<Writable>] Project Project)
+public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute()
         => Project.Writable
@@ -32,7 +32,7 @@ public readonly partial record struct CanWrite([Post<Writable>] Project Project)
 }
 ```
 
-The `[Post<Writable>]` attribute on the input declares a postcondition: when `CanWrite` succeeds, the project it received is writable. The attribute only states the promise. The code in `Execute` has to do the actual check.
+The `[Proves<Writable>]` attribute on the input declares a postcondition: when `CanWrite` succeeds, the project it received is writable. The attribute only states the promise. The code in `Execute` has to do the actual check.
 
 The empty class `Writable` is a type you define to give the condition a name, while the `Project.Writable` property is a `bool` that holds the actual value.
 
@@ -141,7 +141,7 @@ public sealed record NameMissing(int Id);
 
 [Step]
 public readonly partial record struct CanPublish(
-    [Post<Complete>] Project Project)
+    [Proves<Complete>] Project Project)
 {
     private Result<Unit> Execute()
         => Project.Name.Length > 0
@@ -225,7 +225,7 @@ After `Validate`, `Publish` can rely on both `Writable` and `Complete` because i
 
 # Promise a condition on a return value
 
-A step can also promise a condition about the value it returns by putting `[return: Post<...>]` on its `Execute` method.
+A step can also promise a condition about the value it returns by putting `[return: Proves<...>]` on its `Execute` method.
 
 In this example, `CreateDraft` creates and saves a project that is always writable. It sets the writable flag itself, so it can promise `Writable` on the returned project without a separate check.
 
@@ -233,7 +233,7 @@ In this example, `CreateDraft` creates and saves a project that is always writab
 [Step]
 public readonly partial record struct CreateDraft(int Id)
 {
-    [return: Post<Writable>]
+    [return: Proves<Writable>]
     private Project Execute(ProjectStore store)
     {
         var draft = new Project(Id, "Draft", true);

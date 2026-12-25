@@ -148,7 +148,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-If `Rename` itself promised `Writable` on its return value with `[return: Post<Writable>]`, the second check would not be needed.
+If `Rename` itself promised `Writable` on its return value with `[return: Proves<Writable>]`, the second check would not be needed.
 
 # Make a changed copy in a step
 

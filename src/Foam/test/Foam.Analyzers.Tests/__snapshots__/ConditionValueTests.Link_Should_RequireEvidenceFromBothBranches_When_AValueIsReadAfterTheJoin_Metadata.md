@@ -23,15 +23,15 @@ public sealed record Magnitude(int Value)
 public sealed record NonPositive;
 public sealed class Positive;
 
-[Step] public sealed partial record Check([Post<Positive>] Cents Amount)
+[Step] public sealed partial record Check([Proves<Positive>] Cents Amount)
 {
     private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
 }
-[Step] public sealed partial record CheckWhole([Post<Positive>] Dollars Amount)
+[Step] public sealed partial record CheckWhole([Proves<Positive>] Dollars Amount)
 {
     private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
 }
-[Step] public sealed partial record CheckMagnitude([Post<Positive>] Magnitude Amount)
+[Step] public sealed partial record CheckMagnitude([Proves<Positive>] Magnitude Amount)
 {
     private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
 }

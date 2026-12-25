@@ -63,7 +63,7 @@ public sealed class LinkedForEachTests
         {
             private Order Execute() => new([new(3)], [new([new(4)])]);
         }
-        [Step] public readonly partial record struct Check<T>([Post<Positive>] T Amount)
+        [Step] public readonly partial record struct Check<T>([Proves<Positive>] T Amount)
         {
             private Unit Execute() => default;
         }
@@ -216,7 +216,7 @@ public sealed class LinkedForEachTests
             {
                 private IStep<T> Execute() => Next;
             }
-            [Step] public readonly partial record struct Check<T>([Post<Checked>] T Item)
+            [Step] public readonly partial record struct Check<T>([Proves<Checked>] T Item)
             {
                 private Unit Execute() => default;
             }

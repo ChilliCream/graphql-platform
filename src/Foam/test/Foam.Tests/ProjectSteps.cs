@@ -51,7 +51,7 @@ internal readonly partial record struct Lookup(int Id)
 }
 
 [Step]
-internal readonly partial record struct CanWrite([Post<Writable>] Project Project)
+internal readonly partial record struct CanWrite([Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute(Store store)
     {

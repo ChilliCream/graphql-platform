@@ -37,7 +37,7 @@ public sealed class NamedConstructorTests
             public record Writable;
 
             [Step]
-            public partial record Check([Post<Writable>] int Item)
+            public partial record Check([Proves<Writable>] int Item)
             {
                 private Result<Unit> Execute() => Ok();
             }

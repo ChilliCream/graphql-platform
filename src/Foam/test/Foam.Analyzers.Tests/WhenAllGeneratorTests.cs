@@ -50,13 +50,13 @@ public sealed class WhenAllGeneratorTests
         public sealed record Amount(int Value);
         public sealed record NotPositive;
         public sealed class Positive;
-        [Step] public readonly partial record struct Check([Post<Positive>] Amount Amount)
+        [Step] public readonly partial record struct Check([Proves<Positive>] Amount Amount)
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NotPositive());
         }
         [Step] public readonly partial record struct Load(int Number)
         {
-            [return: Post<Positive>]
+            [return: Proves<Positive>]
             private Result<Amount> Execute() => Number > 0 ? Ok(new Amount(Number)) : Error(new NotPositive());
         }
         [Step] public readonly partial record struct Read([Pre<Positive>] Amount Amount)

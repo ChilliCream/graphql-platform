@@ -31,9 +31,21 @@ internal static class ConstructedCallTypeInspector
             }
         }
         var result = ReadConstructedResult(compilation, symbols, type, hasProvenTypeArguments);
-        return inputs is null && result is null
+        var hasOpenConditions = HasOpenConditions(type, constructor, symbols);
+        return inputs is null && result is null && !hasOpenConditions
             ? null
-            : new(type.GetStepIdentity(), inputs is null ? default : new(inputs)) { Result = result };
+            : new(type.GetStepIdentity(), inputs is null ? default : new(inputs))
+            {
+                Result = result,
+                TypeArguments = hasOpenConditions
+                    ? new(
+                        type.TypeParameters.Select((parameter, i) =>
+                            (
+                                parameter.Name,
+                                OpenConditions.FindFact(type.TypeArguments[i], compilation),
+                                OpenConditions.IsErrorType(type.TypeArguments[i]))))
+                    : default
+            };
     }
 
     private static FlowTypeInfo? ReadConstructedResult(
@@ -83,6 +95,19 @@ internal static class ConstructedCallTypeInspector
             .GetAttributes()
             .Any(attribute =>
                 attribute.AttributeClass.IsDefinition(symbols.PreAttribute)
-                || attribute.AttributeClass.IsDefinition(symbols.PostAttribute)
+                || attribute.AttributeClass.IsDefinition(symbols.EnsuringAttributes)
+                || NamesTypeParameter(attribute, symbols)
             );
+
+    private static bool HasOpenConditions(INamedTypeSymbol type, IMethodSymbol constructor, KnownTypeSymbols symbols)
+        => constructor.Parameters.Any(parameter =>
+            parameter.GetAttributes().Any(attribute => NamesTypeParameter(attribute, symbols)))
+        || type.GetMembers("Execute")
+            .OfType<IMethodSymbol>()
+            .Any(method =>
+                method.GetReturnTypeAttributes().Any(attribute => NamesTypeParameter(attribute, symbols)));
+
+    private static bool NamesTypeParameter(AttributeData attribute, KnownTypeSymbols symbols)
+        => attribute.AttributeClass.IsDefinition(symbols.PreNameAttribute)
+        || attribute.AttributeClass.IsDefinition(symbols.ProvesNameAttribute);
 }

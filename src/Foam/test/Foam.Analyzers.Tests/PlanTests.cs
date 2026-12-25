@@ -25,7 +25,7 @@ public class PlanTests
         }
 
         [Step]
-        public readonly partial record struct Authorize([Post<Writable>] Item Item)
+        public readonly partial record struct Authorize([Proves<Writable>] Item Item)
         {
             private Result<Unit> Execute() => Item.Id > 5 ? Ok() : Error(new Denied());
         }
@@ -398,7 +398,7 @@ public class PlanTests
             }
 
             [Step]
-            public readonly partial record struct AuthorizePoint([Post<Writable>] Point Point)
+            public readonly partial record struct AuthorizePoint([Proves<Writable>] Point Point)
             {
                 private Result<Unit> Execute() => Ok();
             }

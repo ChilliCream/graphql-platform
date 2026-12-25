@@ -74,7 +74,7 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 |---|---|---|---|
 | Step | A verb phrase, because the factory call reads as a statement | `SaveProduct`, `RenameProject` | `ProductSaver`, `RenameStep` |
 | Lookup | `Get<Entity>By<Key>`, with no condition in the name, so that readers and writers share it | `GetProjectById` | `GetWritableProject` |
-| Check: a leaf that proves a condition | `Can<Verb>`, returns `Result<Unit>`, marks its input `[Post<...>]` | `CanWrite` | `WritePermissionCheck` |
+| Check: a leaf that proves a condition | `Can<Verb>`, returns `Result<Unit>`, marks its input `[Proves<...>]` | `CanWrite` | `WritePermissionCheck` |
 | Fact: the empty class that names the condition | An adjective | `Writable`, `Tracked` | `CanWriteMarker` |
 | Error | What happened, as a plain record that is at least as visible as the steps that return it ([FOAM222](../diagnostics/foam222.md)) | `ProjectNotFound`, `AccessDenied` | `ProjectNotFoundError`, `AccessException` |
 | Wrapper: a step that runs a step it receives | What it adds, with the child first as `IStep<T> Next` | `Transaction<T>`, `CountCalls<T>` | `StepRunner<T>` |
@@ -89,7 +89,7 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 namespace Projects;
 
 [Step]
-public readonly partial record struct CanWrite([Post<Writable>] Project Project)
+public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
 }
@@ -121,7 +121,7 @@ public sealed partial record GetWritableProject(int Id)
 ```
 
 - **Pass a leaf the value it works on.** `Rename(Project, Name)` works after any lookup. `RenameById(Id, Name)` would hide a second lookup.
-- **A write declares what it needs and leaves the check to the use case.** `[Post<Writable>]` says that a successful `CanWrite` proves its input is writable. `[Pre<Writable>]` makes the build fail when `Rename` gets a project without that proof. See [conditions](conditions.md).
+- **A write declares what it needs and leaves the check to the use case.** `[Proves<Writable>]` says that a successful `CanWrite` proves its input is writable. `[Pre<Writable>]` makes the build fail when `Rename` gets a project without that proof. See [conditions](conditions.md).
 - **Put behaviour around a step in a wrapper.** Write a transaction or an audit entry once, then use it as `Transaction(work)`. See [wrappers](wrappers.md). To time, log or trace steps, change no call and add a listener, see [observing](observing.md).
 - **Call a composition from another one only to run its whole use case.** To reuse a part of it, call its leaves.
 

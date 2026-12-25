@@ -57,7 +57,7 @@ public record Deleted;
     "WarningLevel": 0,
     "Location": "Read.cs: (8,63)-(8,65)",
     "MessageFormat": "{0}",
-    "Message": "'new Remote::Alpha.Load(Id)' requires 'Missing' on input 'id' with value 'Id'. No visible step establishes it on 'Int32'. Add a leaf check with '[Post<Remote::Alpha.Missing>] Int32 id' that fails when the check fails. Start with '[Step] partial record CheckMissing([Post<Remote::Alpha.Missing>] Int32 id)'. Compose it before 'new Remote::Alpha.Load(Id)'. Do not declare Post without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.",
+    "Message": "'new Remote::Alpha.Load(Id)' requires 'Missing' on input 'id' with value 'Id'. No visible step establishes it on 'Int32'. Add a leaf check with '[Proves<Remote::Alpha.Missing>] Int32 id' that fails when the check fails. Start with '[Step] partial record CheckMissing([Proves<Remote::Alpha.Missing>] Int32 id)'. Compose it before 'new Remote::Alpha.Load(Id)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [],

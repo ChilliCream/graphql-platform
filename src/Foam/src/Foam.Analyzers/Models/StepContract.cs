@@ -71,6 +71,33 @@ internal record StepContract(
 
     public EquatableArray<string> Ensures { get; init; }
 
+    /// <summary>
+    /// Gets the type parameters whose type arguments are facts on the returned value.
+    /// </summary>
+    public EquatableArray<string> OpenEnsures { get; init; }
+
+    /// <summary>
+    /// Gets whether a condition is unknown until the type arguments of a call are known.
+    /// </summary>
+    public bool HasOpenConditions
+    {
+        get
+        {
+            if (OpenEnsures.Count != 0)
+            {
+                return true;
+            }
+            foreach (var input in Inputs)
+            {
+                if (input.HasOpenConditions)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     public EquatableArray<string> Requires { get; init; }
 
     // A non-generic wrapper can be named directly by a step-level Pre<T>.

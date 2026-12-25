@@ -23,7 +23,7 @@ public class ScopeTests
             private Result<Item> Execute() => Ok(new Item(1));
         }
 
-        [Step] public partial record Check([Post<Writable>] Item Item)
+        [Step] public partial record Check([Proves<Writable>] Item Item)
         {
             private Result<Unit> Execute() => Item.Id > 0 ? Ok() : Error(new Locked());
         }
@@ -441,7 +441,7 @@ public class ScopeTests
 
     private const string AmountCheck = """
 
-        [Step] public sealed partial record CheckAmount([Post<Positive>] IAmount Amount)
+        [Step] public sealed partial record CheckAmount([Proves<Positive>] IAmount Amount)
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
         }
@@ -494,7 +494,7 @@ public class ScopeTests
         // arrange
         var declarations = Prices + AmountCheck + """
 
-            [Step] public sealed partial record CheckNumber([Post<Positive>] int Amount)
+            [Step] public sealed partial record CheckNumber([Proves<Positive>] int Amount)
             {
                 private Result<Unit> Execute() => Amount > 0 ? Ok() : Error(new NonPositive());
             }

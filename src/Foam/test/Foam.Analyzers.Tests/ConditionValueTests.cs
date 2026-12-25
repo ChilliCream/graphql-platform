@@ -27,15 +27,15 @@ public partial class ConditionValueTests
         public sealed record NonPositive;
         public sealed class Positive;
 
-        [Step] public sealed partial record Check([Post<Positive>] Cents Amount)
+        [Step] public sealed partial record Check([Proves<Positive>] Cents Amount)
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
         }
-        [Step] public sealed partial record CheckWhole([Post<Positive>] Dollars Amount)
+        [Step] public sealed partial record CheckWhole([Proves<Positive>] Dollars Amount)
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
         }
-        [Step] public sealed partial record CheckMagnitude([Post<Positive>] Magnitude Amount)
+        [Step] public sealed partial record CheckMagnitude([Proves<Positive>] Magnitude Amount)
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
         }
@@ -284,12 +284,12 @@ public partial class ConditionValueTests
                 public Tree<T> Item => this;
             }
 
-            [Step] public sealed partial record CheckArray([Post<Positive>] Cents[] Items)
+            [Step] public sealed partial record CheckArray([Proves<Positive>] Cents[] Items)
             {
                 private Result<Unit> Execute()
                     => Items.Length > 0 && Items[0].Value > 0 ? Ok() : Error(new NonPositive());
             }
-            [Step] public sealed partial record CheckView([Post<Positive>] View<Cents> Box)
+            [Step] public sealed partial record CheckView([Proves<Positive>] View<Cents> Box)
             {
                 private Result<Unit> Execute() => Box.Item.Value > 0 ? Ok() : Error(new NonPositive());
             }

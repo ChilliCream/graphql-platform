@@ -38,9 +38,9 @@ public sealed class MissingConditionEstablisherTests
         Assert.Equal(DiagnosticSeverity.Error, issue.Severity);
         Assert.Equal("Pre<Writable>", Steps.Substring(issue.Location.SourceSpan.Start, issue.Location.SourceSpan.Length));
         Assert.Equal("'Steps.Save(Item)' requires 'Writable' on input 'Item' with value 'Item'. "
-            + "No visible step establishes it on 'Item'. Add a leaf check with '[Post<Writable>] Item Item' that fails when the check fails. "
-            + "Start with '[Step] partial record CheckWritable([Post<Writable>] Item Item)'. Compose it before 'Steps.Save(Item)'. "
-            + "Do not declare Post without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.", issue.GetMessage());
+            + "No visible step establishes it on 'Item'. Add a leaf check with '[Proves<Writable>] Item Item' that fails when the check fails. "
+            + "Start with '[Step] partial record CheckWritable([Proves<Writable>] Item Item)'. Compose it before 'Steps.Save(Item)'. "
+            + "Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.", issue.GetMessage());
         Assert.Equal("", issue.Properties["foam.fix"]);
         var caller = Assert.Single(issue.AdditionalLocations);
         Assert.Equal(Steps.IndexOf("Steps.Save(Item)", StringComparison.Ordinal) + "Steps.Save(".Length, caller.SourceSpan.Start);
@@ -58,7 +58,7 @@ public sealed class MissingConditionEstablisherTests
         test.Add("""
             using Foam;
             namespace App;
-            [Step] public partial record CheckOther([Post<Writable>] string Item)
+            [Step] public partial record CheckOther([Proves<Writable>] string Item)
             {
                 private Result<string> Execute() => Flow.Ok(Item);
             }
@@ -80,7 +80,7 @@ public sealed class MissingConditionEstablisherTests
         const string check = """
             using Foam;
             namespace App;
-            [Step] public record CheckWritable([Post<Writable>] Item Item)
+            [Step] public record CheckWritable([Proves<Writable>] Item Item)
             {
                 private Result<Item> Execute() => Flow.Ok(Item);
             }
@@ -146,7 +146,7 @@ public sealed class MissingConditionEstablisherTests
         var checks = new CompilationTest($$"""
             using Foam;
             namespace Checks;
-            [Step] public partial record CheckWritable([Post<App.Writable>] {{checkInput}} Item)
+            [Step] public partial record CheckWritable([Proves<App.Writable>] {{checkInput}} Item)
             {
                 private Result<{{checkInput}}> Execute() => Flow.Ok(Item);
             }
@@ -178,7 +178,7 @@ public sealed class MissingConditionEstablisherTests
             using Foam;
             namespace Checks;
             public sealed class Reviewed;
-            [Step] public partial record CheckWritable([Pre<Reviewed>, Post<App.Writable>] App.Item Item)
+            [Step] public partial record CheckWritable([Pre<Reviewed>, Proves<App.Writable>] App.Item Item)
             {
                 private Result<App.Item> Execute() => Flow.Ok(Item);
             }

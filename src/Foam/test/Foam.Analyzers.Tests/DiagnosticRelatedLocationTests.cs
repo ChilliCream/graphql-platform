@@ -149,14 +149,14 @@ public sealed class DiagnosticRelatedLocationTests
             using static Foam.Flow;
             namespace App;
             public record Proof;
-            [Step] public partial record Check([Post<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
+            [Step] public partial record Check([Proves<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
             [Step] public partial record Read([Pre<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
             [Step] public partial record Run(int Value, bool Flag)
             {
                 private IStep<int> Execute() => (Flag ? Steps.Check(Value) : Ok(0)).Then(_ => Steps.Read(Value));
             }
             """);
-        test.Add("namespace App; [Foam.Step] public partial record Wrong([Foam.Post<Proof>] string Value) { private Foam.Result<string> Execute() => Foam.Flow.Ok(Value); }", "Wrong.cs");
+        test.Add("namespace App; [Foam.Step] public partial record Wrong([Foam.Proves<Proof>] string Value) { private Foam.Result<string> Execute() => Foam.Flow.Ok(Value); }", "Wrong.cs");
 
         // act
         var issue = Assert.Single(test.Run().GeneratorDiagnostics);
@@ -168,7 +168,7 @@ public sealed class DiagnosticRelatedLocationTests
             + "Do not assign to the checked name in Execute. A written name carries no facts.", "App.Check");
         AssertSite(test, Assert.Single(issue.AdditionalLocations), "Steps.cs", "Ok(0)");
 
-        test.Add("namespace App; [Foam.Step] public partial record OtherCheck([Foam.Post<Proof>] int Value) { private Foam.Result<int> Execute() => Foam.Flow.Ok(Value); }", "OtherCheck.cs");
+        test.Add("namespace App; [Foam.Step] public partial record OtherCheck([Foam.Proves<Proof>] int Value) { private Foam.Result<int> Execute() => Foam.Flow.Ok(Value); }", "OtherCheck.cs");
         var updated = test.Run();
         Assert.Equal("App.Check;App.OtherCheck", Assert.Single(updated.GeneratorDiagnostics).Properties["foam.candidates"]);
         Assert.All(updated.Result.TrackedSteps["Foam.Analyze.Root"].SelectMany(static step => step.Outputs),
@@ -184,7 +184,7 @@ public sealed class DiagnosticRelatedLocationTests
             using static Foam.Flow;
             namespace App;
             public record Proof;
-            [Step] public partial record Check(int Value) { [return: Post<Proof>] private Result<int> Execute() => Ok(Value); }
+            [Step] public partial record Check(int Value) { [return: Proves<Proof>] private Result<int> Execute() => Ok(Value); }
             [Step] public partial record Run(int Value, bool Flag)
             {
                 [return: Post<Proof>]

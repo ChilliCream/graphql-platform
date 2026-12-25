@@ -22,7 +22,7 @@ public sealed partial class OverloadTests
             public sealed record ProjectModel(int Id);
             public sealed record ProjectDenied(int Id);
 
-            [Step] public readonly partial record struct CanRead(Session Session, [Post<Readable>] ProjectModel Project)
+            [Step] public readonly partial record struct CanRead(Session Session, [Proves<Readable>] ProjectModel Project)
             {
                 private Result<Unit> Execute()
                     => Model.Ran.Add("Projects.CanRead", Session).IsAllowed
@@ -75,17 +75,17 @@ public sealed partial class OverloadTests
         "from i in GetInitiative(Id) where CanRead(Session, i) from entries in GetInitiativeEntries(i) select entries";
 
     [Theory]
-    [InlineData("[Post<Readable>]", "", ReadProject, "ProjectDenied", "-", "Projects.CanRead")]
-    [InlineData("[Post<Readable>]", "", ReadInitiative, "InitiativeDenied", "-", "Initiatives.CanRead")]
+    [InlineData("[Proves<Readable>]", "", ReadProject, "ProjectDenied", "-", "Projects.CanRead")]
+    [InlineData("[Proves<Readable>]", "", ReadInitiative, "InitiativeDenied", "-", "Initiatives.CanRead")]
     [InlineData(
-        "[Post<Readable>]",
+        "[Proves<Readable>]",
         "",
         "GetProject(Id).Do(p => CanRead(Session, p)).Then(p => GetProjectEntries(p))",
         "ProjectDenied",
         "-",
         "Projects.CanRead")]
     [InlineData(
-        "[Post<Readable>]",
+        "[Proves<Readable>]",
         "",
         "from p in GetProject(Id) from entries in GetProjectEntries(p) select entries",
         "",
@@ -95,7 +95,7 @@ public sealed partial class OverloadTests
     [InlineData("", "", ReadInitiative, "InitiativeDenied", "FOAM403", "-")]
     // The other step of this name needs a resource, the chosen one does not.
     [InlineData("", "[Scoped] Tenant tenant", ReadProject, "ProjectDenied", "-", "Projects.CanRead")]
-    [InlineData("[Post<Readable>]", "[Scoped] Tenant tenant", ReadInitiative, "InitiativeDenied", "-", null)]
+    [InlineData("[Proves<Readable>]", "[Scoped] Tenant tenant", ReadInitiative, "InitiativeDenied", "-", null)]
     public async Task Link_Should_UseTheContractOfTheChosenStep_When_TheContractsDiffer(
         string input,
         string scope,

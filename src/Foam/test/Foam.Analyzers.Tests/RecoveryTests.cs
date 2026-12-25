@@ -36,7 +36,7 @@ public partial class RecoveryTests
         [Step]
         public sealed partial record Always(int Id)
         {
-            [return: Post<Found>]
+            [return: Proves<Found>]
             private Result<int> Execute() => Ok(Id);
         }
 
@@ -47,7 +47,7 @@ public partial class RecoveryTests
         }
 
         [Step]
-        public sealed partial record Check([Post<Found>] int Value)
+        public sealed partial record Check([Proves<Found>] int Value)
         {
             private Result<Unit> Execute() => Value > 0 ? Ok() : Error(new Missing(Value));
         }

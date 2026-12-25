@@ -120,7 +120,15 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             ResultType = FlowTypeInspector.Read(model.Compilation, value),
             Ensures = method is null
                 ? default
-                : SymbolExtensions.GetAttributeTypes(method.GetReturnTypeAttributes(), symbols.PostAttribute)
+                : SymbolExtensions.GetAttributeTypes(method.GetReturnTypeAttributes(), symbols.EnsuringAttributes),
+            OpenEnsures = method is null
+                ? default
+                : OpenConditions.Read(
+                        method,
+                        method.GetReturnTypeAttributes(),
+                        symbols.ProvesNameAttribute,
+                        model.Compilation)
+                    .Open
         };
     }
 
@@ -349,6 +357,8 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         {
             return null;
         }
+        var conditions = new ConditionAttributeInspector(context, kind == ExecutionMethodKind.Composition);
+        inputs = conditions.InspectInputs(inputs);
         var contract = new StepContract(type.NamespaceName(), type.Name, type.Arity, value, inputs)
         {
             Errors = errors,
@@ -360,7 +370,8 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             OptionalResources = ReadDependencies(context, execution, ParameterSource.OptionalScope),
             HasUnknownServices = executionParameters.Any(static parameter => parameter.Kind == ParameterSource.Context),
             ResultType = FlowTypeInspector.Read(model.Compilation, resultType),
-            Ensures = context.ReadConditions(method.GetReturnTypeAttributes(), symbols.PostAttribute, body),
+            Ensures = context.ReadConditions(method.GetReturnTypeAttributes(), symbols.EnsuringAttributes, body),
+            OpenEnsures = conditions.InspectResult(method),
             // A provided resource can meet the requirement, so both use the runtime form of the type name.
             Requires = context.ReadConditions(type.GetAttributes(), symbols.PreAttribute, syntax, runtime: true),
             HasImplicitConversion = type.HasImplicitConversion(),
@@ -438,6 +449,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                     isClosedLeaf
                     && contract.Requires.Count == 0
                     && contract.Ensures.Count == 0
+                    && !contract.HasOpenConditions
                     && inputs.All(static input => input.Requires.Count == 0 && input.Ensures.Count == 0)
                     && executionParameters.Count == 0
                         ? RecordFlags.CanReplace

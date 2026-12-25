@@ -40,6 +40,11 @@ public sealed class StepContractAttribute(
     public Type[] Ensures { get; } = ensures;
 
     /// <summary>
+    /// Names of the step's type parameters whose type arguments are facts guaranteed on the returned value.
+    /// </summary>
+    public string[] EnsuresTypeParameters { get; set; } = [];
+
+    /// <summary>
     /// Resources required at invocation.
     /// </summary>
     public Type[] Resources { get; } = resources;

@@ -53,7 +53,7 @@ public sealed record AccessDenied;
 public sealed class Writable;
 
 [Step]
-public sealed partial record CheckWrite([Post<Writable>] Project Project)
+public sealed partial record CheckWrite([Proves<Writable>] Project Project)
 {
     private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied());
 }

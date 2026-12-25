@@ -19,7 +19,7 @@ public record Connection;
     private Result<Item> Execute() => Ok(new Item(1));
 }
 
-[Step] public partial record Check([Post<Writable>] Item Item)
+[Step] public partial record Check([Proves<Writable>] Item Item)
 {
     private Result<Unit> Execute() => Item.Id > 0 ? Ok() : Error(new Locked());
 }

@@ -629,7 +629,7 @@ public sealed partial class OverloadTests
                 .Replace("NAMESPACE", ns, StringComparison.Ordinal)
                 .Replace("INPUT", input, StringComparison.Ordinal)
                 .Replace("VALUE", value, StringComparison.Ordinal)
-                .Replace("CONDITION", isChecked ? "[return: Post<Lease>]" : "", StringComparison.Ordinal)
+                .Replace("CONDITION", isChecked ? "[return: Proves<Lease>]" : "", StringComparison.Ordinal)
                 .Replace("SCOPE", scope, StringComparison.Ordinal);
     }
 

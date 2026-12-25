@@ -154,6 +154,36 @@ internal static class Errors
         "A promised fact has no named value to attach to at the call site.");
 
     /// <summary>
+    /// A leaf declares a guarantee that Foam verifies, or a composition declares a check that Foam trusts.
+    /// </summary>
+    public static readonly DiagnosticDescriptor WrongConditionAttribute = Error(
+        "FOAM405",
+        "Attribute for the other kind of step",
+        "{0}",
+        "A leaf declares a guarantee that Foam verifies, or a composition declares a check that Foam trusts.",
+        WellKnownDiagnosticTags.NotConfigurable);
+
+    /// <summary>
+    /// A condition names a type parameter that the step does not have.
+    /// </summary>
+    public static readonly DiagnosticDescriptor UnknownConditionName = Error(
+        "FOAM406",
+        "Unknown type parameter name",
+        "{0}",
+        "A condition names a type parameter that the step does not have.",
+        WellKnownDiagnosticTags.NotConfigurable);
+
+    /// <summary>
+    /// The call does not decide the type argument that a condition of the step names.
+    /// </summary>
+    public static readonly DiagnosticDescriptor OpenConditionType = Error(
+        "FOAM407",
+        "Open condition type",
+        "{0}",
+        "The call does not decide the type argument that a condition of the step names.",
+        WellKnownDiagnosticTags.NotConfigurable);
+
+    /// <summary>
     /// The declaration does not expose a supported single-child wrapper contract.
     /// </summary>
     public static readonly DiagnosticDescriptor InvalidWrapperSignature = Error(
@@ -572,7 +602,12 @@ internal static class Errors
 
     public static DiagnosticDescriptor GetDescriptor(string id) => s_byId[id];
 
-    private static DiagnosticDescriptor Error(string id, string title, string message, string description)
+    private static DiagnosticDescriptor Error(
+        string id,
+        string title,
+        string message,
+        string description,
+        params string[] customTags)
         => Register(
             new(
                 id,
@@ -582,7 +617,8 @@ internal static class Errors
                 DiagnosticSeverity.Error,
                 isEnabledByDefault: true,
                 description: description,
-                helpLinkUri: DiagnosticDocs.HelpLink(id)));
+                helpLinkUri: DiagnosticDocs.HelpLink(id),
+                customTags: customTags));
 
     private static DiagnosticDescriptor Warning(string id, string title, string message, string description)
         => Register(

@@ -175,6 +175,12 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
                     model.HandledChildErrors.Count == 0
                         ? ""
                         : ", " + TypesArgument("HandledChildErrors", model.HandledChildErrors))
+                + (
+                    model.OpenEnsures.Count == 0
+                        ? ""
+                        : ", EnsuresTypeParameters = new string[] { "
+                            + string.Join(", ", model.OpenEnsures.Select(static name => $"\"{name}\""))
+                            + " }")
                 + (model.RecoversChild ? ", RecoversChild = true" : "")
                 + (model.IsSynchronousLeaf ? ", IsSynchronous = true" : "")
                 + ")]");

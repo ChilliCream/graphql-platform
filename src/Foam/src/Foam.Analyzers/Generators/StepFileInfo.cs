@@ -139,11 +139,16 @@ internal sealed class StepFileInfo
             LeafLocation = shape.PlanLocation;
         }
         Ensures = contract.Ensures;
+        OpenEnsures = contract.OpenEnsures;
         Resources = contract.Resources;
         Supplies = contract.Supplies;
         PreservesChildValue = contract.PreservesChildValue ? "true" : "false";
         HasDetailedContract =
-            Ensures.Count != 0 || Resources.Count != 0 || Supplies.Count != 0 || contract.PreservesChildValue;
+            Ensures.Count != 0
+            || OpenEnsures.Count != 0
+            || Resources.Count != 0
+            || Supplies.Count != 0
+            || contract.PreservesChildValue;
         HasReplace = !flags.HasFlag(RecordFlags.HasReplaceMember);
         HasAsyncResultExecute = flags.HasFlag(RecordFlags.AsyncResultExecute);
         CanReplace = flags.HasFlag(RecordFlags.CanReplace);
@@ -213,6 +218,7 @@ internal sealed class StepFileInfo
     public PlanDependencyInfo? LeafDependencies { get; }
     public LocationInfo? LeafLocation { get; }
     public EquatableArray<string> Ensures { get; }
+    public EquatableArray<string> OpenEnsures { get; }
     public EquatableArray<string> Resources { get; }
     public EquatableArray<string> Supplies { get; }
     public bool IsInvalid { get; }
@@ -267,7 +273,9 @@ internal sealed class StepFileInfo
     {
         var annotations =
             string.Concat(input.Requires.Select(static t => $"[global::Foam.PreAttribute<{t}>] "))
-            + string.Concat(input.Ensures.Select(static t => $"[global::Foam.PostAttribute<{t}>] "));
+            + string.Concat(input.OpenRequires.Select(static name => $"[global::Foam.PreAttribute(\"{name}\")] "))
+            + string.Concat(input.Ensures.Select(static t => $"[global::Foam.PostAttribute<{t}>] "))
+            + string.Concat(input.OpenEnsures.Select(static name => $"[global::Foam.ProvesAttribute(\"{name}\")] "));
         var suffix = input.Default is null ? "" : " = " + input.Default;
         return annotations + modifier + input.Type + " " + CSharpIdentifier.GetParameterName(input.Name) + suffix;
     }

@@ -295,7 +295,7 @@ internal sealed class StepContractIndex
     }
 
     private static bool MayEstablish(StepContract step, ContractRepair.Condition condition)
-        => step.Ensures.Contains(condition.Fact)
+        => (step.Ensures.Contains(condition.Fact) || step.OpenEnsures.Count != 0)
             && (
                 step.ResultType is not { } result
                 || result.CanPassTo(condition.Input.Type)
@@ -304,7 +304,7 @@ internal sealed class StepContractIndex
         || step.Inputs.Any(input => MayEstablish(input, condition));
 
     private static bool MayEstablish(StepInputInfo input, ContractRepair.Condition condition)
-        => input.Ensures.Contains(condition.Fact)
+        => (input.Ensures.Contains(condition.Fact) || input.OpenEnsures.Count != 0)
         && input.StaticType is { } target
         && (
             condition.Input.Type.CanPassTo(target)
@@ -346,7 +346,7 @@ internal sealed class StepContractIndex
         SortedSet<string>? aliases = null;
         GeneratedAliasMap.Collect(condition.Fact, ref aliases);
         var factReference = aliases is null ? fact : condition.Fact;
-        var parameter = $"[Post<{factReference}>] {type} {CSharpIdentifier.Escape(input)}";
+        var parameter = $"[Proves<{factReference}>] {type} {CSharpIdentifier.Escape(input)}";
         var check = "Check" + fact.Split('<')[0].Replace("@", "");
         var declaration = $"[Step] partial record {check}({parameter})";
         var builder = FoamDiagnosticBuilder
@@ -358,7 +358,7 @@ internal sealed class StepContractIndex
             .Found($"No visible step establishes it on '{type}'.")
             .Guide(
                 $"Add a leaf check with '{parameter}' that fails when the check fails. Start with '{declaration}'. Compose it before '{call}'.")
-            .Avoid("Do not declare Post without implementing the check.");
+            .Avoid("Do not declare Proves without implementing the check.");
         if (precondition is not null)
         {
             builder.At(issue.Location.ToLocation());

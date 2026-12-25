@@ -21,10 +21,19 @@ public sealed class StepCodeFixProvider : CodeFixProvider
     private const string NonPrivateExecute = "FOAM209";
     private const string StepsThatNeverRun = "FOAM220";
     private const string CollectionForEach = "FOAM221";
+    private const string WrongConditionAttribute = "FOAM405";
 
     /// <inheritdoc />
     public override ImmutableArray<string> FixableDiagnosticIds { get; } =
-    [InvalidRecord, StepUsedAsData, DiscardedValue, NonPrivateExecute, StepsThatNeverRun, CollectionForEach];
+    [
+        InvalidRecord,
+        StepUsedAsData,
+        DiscardedValue,
+        NonPrivateExecute,
+        StepsThatNeverRun,
+        CollectionForEach,
+        WrongConditionAttribute
+    ];
 
     /// <inheritdoc />
     public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
@@ -53,6 +62,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
                         context.CancellationToken)
                     .ConfigureAwait(false),
                 StepsThatNeverRun or CollectionForEach => ComposeForEach(operand, diagnostic),
+                WrongConditionAttribute => DeclareProves(token),
                 _ => null
             };
             if (edit is not { } change
@@ -233,6 +243,28 @@ public sealed class StepCodeFixProvider : CodeFixProvider
             .WithKeyword(keyword.WithLeadingTrivia(default(SyntaxTriviaList)))
             .AddModifiers(partial);
         return new("Add partial to the step record", record, replacement);
+    }
+
+    private static Edit? DeclareProves(SyntaxToken token)
+    {
+        var name = token.Parent?.FirstAncestorOrSelf<AttributeSyntax>()?.Name switch
+        {
+            QualifiedNameSyntax qualified => qualified.Right,
+            AliasQualifiedNameSyntax aliased => aliased.Name,
+            var unqualified => unqualified as SimpleNameSyntax
+        };
+        var replacement = name?.Identifier.ValueText switch
+        {
+            "Post" => "Proves",
+            "PostAttribute" => "ProvesAttribute",
+            _ => null
+        };
+        return replacement is null
+            ? null
+            : new(
+                "Declare the check with Proves",
+                name!,
+                name!.WithIdentifier(Identifier(replacement).WithTriviaFrom(name.Identifier)));
     }
 
     private static async Task<Edit?> TryMakeExecutePrivateAsync(

@@ -129,7 +129,7 @@ public class TupleElementPatternTests
                 }
             }
             [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Vet([Post<Writable>] {{type}} Value) { private Result<Unit> Execute() => Ok(); }
+            [Step] public partial record Vet([Proves<Writable>] {{type}} Value) { private Result<Unit> Execute() => Ok(); }
             [Step] public partial record Release([Pre<Writable>] {{type}} Value) { private int Execute() => 1; }
             [Step] public partial record Report { private IStep<int> Execute() => {{body}}; }
             """);

@@ -18,7 +18,7 @@ export function Contract() {
       <CodeBand link={LINK} />
       <div className="flex min-w-0 flex-col">
         <CodePane name="CanWrite.cs" lines={toLines(PROVES)} states={LINKED} />
-        <Verdict title="Post is a promise" color={OK}>
+        <Verdict title="Proves is a promise" color={OK}>
           When CanWrite succeeds, the project is Writable.
         </Verdict>
       </div>
