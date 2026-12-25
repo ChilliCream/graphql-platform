@@ -61,7 +61,7 @@ public sealed class ConnectorDirectiveTests
                 name: "api"
                 baseUrl: "https://api.example.com"
                 headers: [{ name: "Accept", value: "application/json" }]
-                pathSegments: "v1"
+                pathSegments: "$([\"v1\"])"
                 queryParams: "{ key: $(\"abc\") }"
                 isSuccess: "$response.status->eq(200)"
                 errors: { message: "error", extensions: "details" }
@@ -70,7 +70,7 @@ public sealed class ConnectorDirectiveTests
             }
 
             type Query {
-                products: [Product!]!
+                products(filter: String): [Product!]!
                     @http(
                         source: "api"
                         method: POST
@@ -78,8 +78,8 @@ public sealed class ConnectorDirectiveTests
                         headers: [{ name: "X-Id", from: "Id" }]
                         body: "{ filter: $args.filter }"
                         queryParams: "{ limit: $(10) }"
-                        pathSegments: "list"
-                        selection: "items"
+                        pathSegments: "$([\"list\"])"
+                        selection: "items[{ id name }]"
                         isSuccess: "$response.status->eq(200)"
                         errors: { message: "error" }
                     )
