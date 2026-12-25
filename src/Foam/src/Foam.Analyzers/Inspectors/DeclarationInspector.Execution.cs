@@ -235,12 +235,14 @@ internal sealed partial class DeclarationInspector
         var diagnostics = context.Diagnostics;
         var kind = execution.Kind;
         var childCount = inputs.Count(static input => input.IsChild);
+        if (type.Arity > 0 && childCount == 0 && kind != ExecutionMethodKind.Composition)
+        {
+            return ValidateGenericLeaf(context, execution, message);
+        }
         if (type.Arity > StepIdentityInfo.MaximumArity
             || childCount > 1
             || childCount > 0 && (kind != ExecutionMethodKind.Composition || message is not null)
-            || type.Arity > 0
-                && execution.Return is not (ExecutionReturn.Value or ExecutionReturn.Nothing)
-                && !IsGenericWrapper(type.TypeParameters[0], execution.ValueType, inputs)
+            || type.Arity > 0 && !IsGenericWrapper(type.TypeParameters[0], execution.ValueType, inputs)
             || type.Arity == 2 && !IsUnconstrained(type.TypeParameters[1]))
         {
             diagnostics.Add(InvalidWrapperSignature(context, execution, inputs, message, childCount));
@@ -248,6 +250,65 @@ internal sealed partial class DeclarationInspector
         }
         return true;
     }
+
+    private static bool ValidateGenericLeaf(
+        InspectionContext context,
+        ExecutionMethod execution,
+        MediatorMessageInfo? message)
+    {
+        var arity = context.Type.Arity;
+        if (arity > StepIdentityInfo.MaximumArity)
+        {
+            context.Diagnostics.Add(
+                InvalidGenericLeaf(
+                    context,
+                    execution,
+                    $"It has {arity} type parameters.",
+                    "Use at most two type parameters."));
+            return false;
+        }
+        if (message is not null)
+        {
+            context.Diagnostics.Add(
+                InvalidGenericLeaf(
+                    context,
+                    execution,
+                    "It is also a message.",
+                    "Move the message interface to a step without type parameters that calls this one."));
+            return false;
+        }
+        if (execution.Return == ExecutionReturn.Result && SymbolExtensions.HasOpenType(execution.ValueType))
+        {
+            var value = execution.ValueType.ToDisplayString(SymbolExtensions.s_nestedTypeFormat);
+            context.Diagnostics.Add(OpenGenericLeafResult(context, execution, $"value type '{value}'"));
+            return false;
+        }
+        return true;
+    }
+
+    private static DiagnosticInfo OpenGenericLeafResult(
+        InspectionContext context,
+        ExecutionMethod execution,
+        string part)
+        => InvalidGenericLeaf(
+            context,
+            execution,
+            $"Its {part} depends on a type parameter.",
+            "In a generic leaf that can fail, use a value type and error types without type parameters, "
+                + "such as 'Result<Unit>'. A generic leaf that cannot fail can return any value.");
+
+    private static DiagnosticInfo InvalidGenericLeaf(
+        InspectionContext context,
+        ExecutionMethod execution,
+        string found,
+        string guide)
+        => FoamDiagnosticBuilder
+            .Create(Errors.InvalidWrapperSignature, context.Site.ToLocation())
+            .Step(context.Type.GetStepIdentity().DisplayName)
+            .What($"The generic leaf '{context.Type.Name}' has an unsupported signature.")
+            .Found($"Found '{Signature(execution.Symbol)}'. {found}")
+            .Guide(guide)
+            .Build();
 
     private static DiagnosticInfo InvalidWrapperSignature(
         InspectionContext context,

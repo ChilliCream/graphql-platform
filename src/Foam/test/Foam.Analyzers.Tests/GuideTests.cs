@@ -205,6 +205,9 @@ public partial class GuideTests
     [InlineData("FOAM206", "public static double Total(this Box box)")]
     [InlineData("FOAM210", "public sealed partial record CheckInitiative(")]
     [InlineData("FOAM210", "public sealed partial record CheckProject(")]
+    [InlineData("FOAM505", "public sealed partial record Echo<T>(")]
+    [InlineData("FOAM505", "public sealed partial record CheckOwner<T>(")]
+    [InlineData("FOAM505", "public sealed partial record GetTypeName<T>")]
     public async Task DiagnosticPage_Should_QuoteTheMessage_When_CompilingAWrongAndACorrectExample(
         string id,
         string marker)
@@ -217,8 +220,8 @@ public partial class GuideTests
             .Where(code => code.Contains(marker, StringComparison.Ordinal))
             .ToArray();
         Assert.Equal(2, snippets.Length);
-        var wrong = new CompilationTest(snippets[0]);
-        var correct = new CompilationTest(snippets[1]);
+        var wrong = new CompilationTest(snippets[0], withMocha: true);
+        var correct = new CompilationTest(snippets[1], withMocha: true);
 
         // act
         var diagnostic = Assert.Single(await wrong.Run(allowAuthoredErrors: true).AnalyzeAsync());

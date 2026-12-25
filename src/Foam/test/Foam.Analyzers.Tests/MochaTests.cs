@@ -628,6 +628,8 @@ public class MochaTests
     [InlineData("StepPrecondition", "[Step, Pre<Missing>] partial record Read : M.IQuery<int> { private Result<int> Execute() => Ok(1); }", "FOAM603")]
     [InlineData("ParameterPrecondition", "[Step] partial record Read([Pre<Missing>] int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }", "FOAM603")]
     [InlineData("Wrapper", "[Step] partial record Read(IStep<int> Next) : M.IQuery<int> { private IStep<int> Execute() => Next; }", "FOAM505")]
+    [InlineData("GenericLeafValue", "[Step] partial record Read<T>(int Id) : M.IQuery<int> { private int Execute() => Id; }", "FOAM505")]
+    [InlineData("GenericLeafResult", "[Step] partial record Read<T>(int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }", "FOAM505")]
     [InlineData("ScopedDependency", "[Step] partial record Read : M.IQuery<int> { private IStep<int> Execute() => Steps.RequiresResource(); }", "FOAM502")]
     public async Task Inspect_Should_CheckMessageBoundaries_When_AnInterfaceMarksAStep(
         string caseName,

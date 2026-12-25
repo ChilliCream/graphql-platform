@@ -44,24 +44,33 @@ internal sealed class LeafInspector : ISyntaxInspector
         var errors = new SortedDictionary<string, ErrorTypeInfo>(StringComparer.Ordinal);
         var canFail = false;
         var hasRejectedOutcome = false;
+        string? openErrorType = null;
         foreach (var outcome in new LeafOutcomes(model, symbols, cancellationToken).ReadProvisional(method))
         {
             // A parameter named Error hides Flow.Error, so a call named Error counts even when it does not bind to it.
             canFail |=
                 outcome is InvocationExpressionSyntax failure && SymbolExtensions.NameOf(failure.Expression) == "Error";
-            if (outcome is InvocationExpressionSyntax call
-                && IsFlowCall(call, "Error")
-                && SymbolExtensions.FindFailureType(model, call, cancellationToken) is { } type
-                && SymbolExtensions.IsConcreteErrorType(type))
+            var type =
+                outcome is InvocationExpressionSyntax error && IsFlowCall(error, "Error")
+                    ? SymbolExtensions.FindFailureType(model, error, cancellationToken)
+                    : null;
+            if (type is not null && SymbolExtensions.HasOpenType(type))
             {
-                var error = context is null
+                // The annotation is the null state of the argument, which the author did not write.
+                openErrorType ??= type.WithNullableAnnotation(NullableAnnotation.None)
+                    .ToDisplayString(SymbolExtensions.s_nestedTypeFormat);
+                hasRejectedOutcome = true;
+            }
+            else if (type is not null && SymbolExtensions.IsConcreteErrorType(type))
+            {
+                var name = context is null
                     ? type.RuntimeTypeName()
-                    : context.WriteType(type, call, runtime: true, signature: true);
-                if (error is not null && !errors.ContainsKey(error))
+                    : context.WriteType(type, outcome, runtime: true, signature: true);
+                if (name is not null && !errors.ContainsKey(name))
                 {
-                    errors.Add(error, ErrorTypeInfo.From(type, model.Compilation));
+                    errors.Add(name, ErrorTypeInfo.From(type, model.Compilation));
                 }
-                if (error is null)
+                if (name is null)
                 {
                     break;
                 }
@@ -72,7 +81,10 @@ internal sealed class LeafInspector : ISyntaxInspector
                 hasRejectedOutcome = true;
             }
         }
-        return new(new(errors.Keys), new(errors.Values), canFail, hasRejectedOutcome);
+        return new(new(errors.Keys), new(errors.Values), canFail, hasRejectedOutcome)
+        {
+            OpenErrorType = openErrorType
+        };
 
         bool IsFlowCall(InvocationExpressionSyntax call, string name)
         {

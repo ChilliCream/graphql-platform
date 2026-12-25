@@ -778,27 +778,49 @@ public sealed class ProvesTests
         }
     }
 
-    [Fact]
-    public void Inspect_Should_RejectTheMessage_When_ANamedPreconditionStaysOpen()
+    [Theory]
+    [InlineData(
+        "Archive<TProof>([Pre(nameof(TProof))] Item Item) : ICommand { private void Execute() { } }",
+        "FOAM505",
+        "It is also a message.")]
+    [InlineData(
+        "Archive<TProof>([Pre(nameof(TProof))] Item Item) : ICommand { private IStep<Foam.Unit> Execute() => Ok(); }",
+        "FOAM505",
+        "'Archive' has an invalid wrapper signature.")]
+    [InlineData(
+        "Archive<T, TProof>(IStep<T> Next, [Pre(nameof(TProof))] Item Item) : IQuery<T> "
+            + "{ private IStep<T> Execute() => Next; }",
+        "FOAM505",
+        "'Archive' has an invalid wrapper signature.")]
+    [InlineData(
+        "Archive([Pre(\"TProof\")] Item Item) : ICommand { private void Execute() { } }",
+        "FOAM406",
+        "'Archive' names the condition 'TProof', but it has no type parameter with this name.")]
+    [InlineData(
+        "Archive([Pre(\"TProof\")] Item Item) : ICommand { private IStep<Foam.Unit> Execute() => Ok(); }",
+        "FOAM406",
+        "'Archive' names the condition 'TProof', but it has no type parameter with this name.")]
+    public void Inspect_Should_RejectTheDeclaration_When_AMessageNamesAPrecondition(
+        string step,
+        string id,
+        string message)
     {
         // act
         var result = new CompilationTest(
-            """
+            $$"""
             using Foam;
+            using Mocha.Mediator;
+            using static Foam.Flow;
             namespace App;
             public sealed record Item(int Id);
-            [Step] public readonly partial record struct Archive<TProof>([Pre(nameof(TProof))] Item Item)
-                : Mocha.Mediator.ICommand
-            {
-                private void Execute() { }
-            }
+            [Step] public sealed partial record {{step}}
             """,
             withMocha: true).Run();
 
         // assert
         var issue = Assert.Single(result.GeneratorDiagnostics);
-        Assert.Equal("FOAM603", issue.Id);
-        Assert.StartsWith("Message 'Archive' requires 'TProof' at entry.", issue.GetMessage());
+        Assert.Equal(id, issue.Id);
+        Assert.Contains(message, issue.GetMessage(), StringComparison.Ordinal);
     }
 
     private static string Caller(string plan)

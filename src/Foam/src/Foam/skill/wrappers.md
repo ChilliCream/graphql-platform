@@ -111,33 +111,37 @@ public sealed partial record Both<T>(IStep<T> Next, IStep<T> Other)
 A step can have type parameters in two forms, and every other form is [FOAM505](../diagnostics/foam505.md):
 
 - **A generic wrapper**, as above: the first type parameter is the type of the child and of the result.
-- **A generic leaf that cannot fail.** It returns a plain value or nothing, and its type parameters can have constraints. A generic leaf cannot return a `Result`, so it has no errors. Report "nothing found" as a value, such as `null`, and let the composition decide what that means:
+- **A generic leaf.** It has at most two type parameters, and both can have constraints. It cannot be a Mocha message. A leaf that cannot fail returns any value, such as `T?`, or nothing. A leaf that can fail returns `Result<X>`, where neither `X` nor any of its error types depends on a type parameter: `Result<Unit>` with `Error(new AccessDenied(...))` builds, `Result<T>` and `Error(new DeniedFor<T>(...))` do not. So one check can prove many conditions, see [conditions](conditions.md):
 
 ```csharp
-// Cache.cs
+// RequirePermission.cs
 namespace Projects;
 
-public sealed class Cache
+public interface IPermission { static abstract bool Allows(Project project); }
+public sealed class Printable : IPermission { public static bool Allows(Project project) => project.IsWritable; }
+
+[Step]
+public readonly partial record struct RequirePermission<TProof>([Proves(nameof(TProof))] Project Project)
+    where TProof : IPermission
 {
-    public Dictionary<string, object> Entries { get; } = [];
+    private Result<Unit> Execute() => TProof.Allows(Project) ? Ok() : Error(new AccessDenied(Project.Id));
 }
 
 [Step]
-public readonly partial record struct FindCached<T>(string Key) where T : class
+public readonly partial record struct Print([Pre<Printable>] Project Project)
 {
-    private T? Execute(Cache cache) => cache.Entries.GetValueOrDefault(Key) as T;
+    private string Execute() => $"Printed {Project.Name}";
 }
 
 [Step]
-public sealed partial record GetProjectCached(int Id)
+public sealed partial record PrintProject(int Id)
 {
-    private IStep<Project> Execute()
-        => FindCached<Project>($"project {Id}")
-            .Then(IStep<Project> (cached) => cached is null ? GetProjectById(Id) : Ok(cached));
+    private IStep<string> Execute()
+        => GetProjectById(Id).Do(project => RequirePermission<Printable>(project)).Then(project => Print(project));
 }
 ```
 
-- **Write the type arguments when C# cannot infer them**, as in `FindCached<Project>(...)`. `Audited(work, ...)` infers `T` from the work, also when the wrapper is in a referenced project. A few forms of a referenced wrapper still need the type argument, for example the method form after a `ForEach` whose body is `Ok(...)` of values of earlier steps. The build then reports [FOAM206](../diagnostics/foam206.md), which asks for it.
+- **Write the type arguments when C# cannot infer them**, as in `RequirePermission<Printable>(...)`. `Audited(work, ...)` infers `T` from the work, also when the wrapper is in a referenced project. A few forms of a referenced wrapper still need the type argument, for example the method form after a `ForEach` whose body is `Ok(...)` of values of earlier steps. The build then reports [FOAM206](../diagnostics/foam206.md), which asks for it.
 - **Map a value that names a generated type inside the work**, as in `Transaction(GetErrors().Map(errors => errors.Count))`. A wrapper from a referenced project cannot take `List<GetProjectById.Error>` as `T`, not even as a written type argument, because the type exists only after generation.
 - **To require a generic wrapper such as `Transaction<T>`, name the type that it provides:** `[Pre<TransactionScope>]` on the record, see [resources](resources.md). `[Pre<Wrapper>]` itself works only for a wrapper that is not generic.
 
@@ -159,8 +163,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Projects;
 
 var log = new AuditLog();
-var cache = new Cache { Entries = { ["project 7"] = new Project(7, "Cached", false) } };
-await using var services = new ServiceCollection().AddSingleton<ProjectStore>().AddSingleton(log).AddSingleton(cache).BuildServiceProvider();
+await using var services = new ServiceCollection().AddSingleton<ProjectStore>().AddSingleton(log).BuildServiceProvider();
 var executor = new StepExecutor(services);
 
 foreach (var id in new[] { 1, 2 })
@@ -174,8 +177,8 @@ foreach (var id in new[] { 1, 2 })
 }
 
 Console.WriteLine($"Audit: {string.Join(", ", log.Entries)}");
-Console.WriteLine((await executor.ExecuteAsync(GetProjectCached(7))).Value.Name);
-Console.WriteLine((await executor.ExecuteAsync(GetProjectCached(2))).Value.Name);
+Console.WriteLine((await executor.ExecuteAsync(PrintProject(1))).Value);
+Console.WriteLine($"Project 2 printed: {(await executor.ExecuteAsync(PrintProject(2))).IsOk}");
 
 var direct = await executor.ExecuteAsync(Audited(RenameProject(2, "Launch"), "direct"));
 Console.WriteLine(direct.IsOk ? direct.Value.Name : $"Failed: {direct.Error.Value}");
@@ -190,8 +193,8 @@ Console.WriteLine(await executor.ExecuteAsync(NameOf(GetProjectById(3))) switch
 Renamed to Launch
 Project 2 is read-only
 Audit: rename 1
-Cached
-Locked
+Printed Launch
+Project 2 printed: False
 Failed: AccessDenied { Id = 2 }
 Failed: ProjectNotFound { Id = 3 }
 ```

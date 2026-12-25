@@ -36,15 +36,10 @@ internal static class MessageContractValidator
             return;
         }
 
-        if (contract.Requires.Count != 0
-            || contract.Inputs.Any(static input => input.Requires.Count != 0 || input.OpenRequires.Count != 0))
+        if (contract.Requires.Count != 0 || contract.Inputs.Any(static input => input.Requires.Count != 0))
         {
-            var inputs = contract
-                .Inputs.Where(static input => input.Requires.Count != 0 || input.OpenRequires.Count != 0)
-                .ToArray();
-            var facts = contract
-                .Requires.Concat(inputs.SelectMany(static input => input.Requires.Concat(input.OpenRequires)))
-                .ToArray();
+            var inputs = contract.Inputs.Where(static input => input.Requires.Count != 0).ToArray();
+            var facts = contract.Requires.Concat(inputs.SelectMany(static input => input.Requires)).ToArray();
             var input = inputs.Length == 1 ? inputs[0].Name : "";
             var affected =
                 inputs.Length == 0 ? contract.Name : string.Join(", ", inputs.Select(static item => item.Name));

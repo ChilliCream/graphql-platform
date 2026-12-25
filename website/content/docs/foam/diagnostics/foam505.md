@@ -14,7 +14,9 @@ description: "Invalid wrapper signature: what this Foam build error means and ho
 
 # Why it fires
 
-A `[Step]` wrapper declares exactly one positional `IStep<T>` child and returns a plan from a parameterless `Execute()`. A generic wrapper has at most two type parameters and uses the first as both the child value and the result type. The first can have the constraint `class`, and then the result type can also be `T?`. No other constraint is supported. A generic leaf that returns a plain value or nothing does not need a child. Without a supported declaration, Foam cannot connect the caller's child to the wrapper plan and carry the child's contract through to the caller.
+A `[Step]` wrapper declares exactly one positional `IStep<T>` child and returns a plan from a parameterless `Execute()`. A generic wrapper has at most two type parameters and uses the first as both the child value and the result type. The first can have the constraint `class`, and then the result type can also be `T?`. No other constraint is supported. Without a supported declaration, Foam cannot connect the caller's child to the wrapper plan and carry the child's contract through to the caller.
+
+A generic leaf does not need a child. It has at most two type parameters, and both can have constraints. A leaf that cannot fail can return any value or nothing. A leaf that can fail returns `Result<X>`, where neither `X` nor any of its error types depends on a type parameter. A generic leaf cannot be a Mocha message.
 
 # How to fix it
 
@@ -73,9 +75,9 @@ public sealed partial record AppendTitleSuffix(IStep<string> Next, string Suffix
 }
 ```
 
-## A generic step has no child
+## A generic leaf returns `Result<T>`
 
-A generic data input does not make a step a wrapper:
+The value type of this leaf is its type parameter:
 
 ```csharp
 using Foam;
@@ -87,15 +89,59 @@ public sealed partial record Echo<T>(T Value)
 }
 ```
 
-Use a concrete type for a leaf or a childless composition. If the caller should supply work instead of data, declare an `IStep<T>` child and compose it from a parameterless `Execute()`.
+The message for a generic leaf names the type that depends on the type parameter:
+
+```text wrap
+The generic leaf 'Echo' has an unsupported signature. Found 'Foam.Result<T> Execute()'. Its value type 'T' depends on a type parameter. In a generic leaf that can fail, use a value type and error types without type parameters, such as 'Result<Unit>'. A generic leaf that cannot fail can return any value. See https://chillicream.com/docs/foam/diagnostics/foam505 or docs/diagnostics/foam505.md in the Foam package.
+```
+
+This leaf cannot fail, so return the value itself:
 
 ```csharp
 using Foam;
 
 [Step]
-public sealed partial record EchoTitle(string Value)
+public sealed partial record Echo<T>(T Value)
 {
-    private Result<string> Execute() => Flow.Ok(Value);
+    private T Execute() => Value;
+}
+```
+
+A generic composition always needs a child. Use a concrete type if it has none. If the caller should supply work instead of data, declare an `IStep<T>` child and compose it from a parameterless `Execute()`.
+
+## An error type of a generic leaf depends on a type parameter
+
+The value type `Unit` is supported here, but the error type `DeniedFor<T>` is not:
+
+```csharp
+using Foam;
+
+public sealed record DeniedFor<T>(T Resource);
+
+[Step]
+public sealed partial record CheckOwner<T>(T Resource, bool IsOwner)
+{
+    private Result<Unit> Execute()
+        => IsOwner ? Flow.Ok() : Flow.Error(new DeniedFor<T>(Resource));
+}
+```
+
+```text wrap
+The generic leaf 'CheckOwner' has an unsupported signature. Found 'Foam.Result<Foam.Unit> Execute()'. Its error type 'DeniedFor<T>' depends on a type parameter. In a generic leaf that can fail, use a value type and error types without type parameters, such as 'Result<Unit>'. A generic leaf that cannot fail can return any value. See https://chillicream.com/docs/foam/diagnostics/foam505 or docs/diagnostics/foam505.md in the Foam package.
+```
+
+Use an error type without type parameters. It can carry what the caller needs to know as data:
+
+```csharp
+using Foam;
+
+public sealed record Denied(string ResourceType);
+
+[Step]
+public sealed partial record CheckOwner<T>(T Resource, bool IsOwner)
+{
+    private Result<Unit> Execute()
+        => IsOwner ? Flow.Ok() : Flow.Error(new Denied(typeof(T).Name));
 }
 ```
 
@@ -275,6 +321,49 @@ public sealed partial record TrimTitle(IStep<string> Next)
 public sealed partial record ReadTitle(string Title) : Mocha.Mediator.IQuery<string>
 {
     private IStep<string> Execute() => EchoTitle(Title).TrimTitle();
+}
+```
+
+## A generic leaf is also a Mocha message
+
+A Mocha message cannot have type parameters, whatever the leaf returns. These examples also require `Mocha.Mediator`.
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+[Step]
+public sealed partial record GetTypeName<T> : Mocha.Mediator.IQuery<string>
+{
+    private string Execute() => typeof(T).Name;
+}
+```
+
+```text wrap
+The generic leaf 'GetTypeName' has an unsupported signature. Found 'string Execute()'. It is also a message. Move the message interface to a step without type parameters that calls this one. See https://chillicream.com/docs/foam/diagnostics/foam505 or docs/diagnostics/foam505.md in the Foam package.
+```
+
+Declare the message on a composition that calls the leaf with a concrete type:
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Project(int Id);
+
+[Step]
+public sealed partial record GetTypeName<T>
+{
+    private string Execute() => typeof(T).Name;
+}
+
+[Step]
+public sealed partial record GetProjectTypeName : Mocha.Mediator.IQuery<string>
+{
+    private IStep<string> Execute() => GetTypeName<Project>();
 }
 ```
 

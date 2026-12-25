@@ -339,6 +339,11 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             execution.Return == ExecutionReturn.Result
                 ? LeafInspector.Read(symbols, body, model, cancellationToken, context)
                 : null;
+        if (leaf?.OpenErrorType is { } openError)
+        {
+            diagnostics.Add(OpenGenericLeafResult(context, execution, $"error type '{openError}'"));
+            return null;
+        }
         if (context.HasUnnameableType)
         {
             return null;

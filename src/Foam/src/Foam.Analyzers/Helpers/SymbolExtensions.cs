@@ -20,6 +20,16 @@ internal static class SymbolExtensions
             SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers
                 | SymbolDisplayMiscellaneousOptions.ExpandValueTuple);
 
+    /// <summary>
+    /// Writes a type without its namespace but with its containing types, which can hold the open type parameter.
+    /// </summary>
+    internal static readonly SymbolDisplayFormat s_nestedTypeFormat = new(
+        typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypes,
+        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
+        miscellaneousOptions: SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers
+            | SymbolDisplayMiscellaneousOptions.UseSpecialTypes
+            | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
     public static string TypeName(this ITypeSymbol type)
         => type.SpecialType switch
         {
@@ -381,6 +391,10 @@ internal static class SymbolExtensions
         if (type is IArrayTypeSymbol array)
         {
             return HasOpenType(array.ElementType, parameterKind);
+        }
+        if (type is IPointerTypeSymbol pointer)
+        {
+            return HasOpenType(pointer.PointedAtType, parameterKind);
         }
         if (type is INamedTypeSymbol { IsGenericType: true } named)
         {
