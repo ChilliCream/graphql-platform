@@ -1879,12 +1879,19 @@ public sealed partial class OperationPlanner
                 ref backlog,
                 workItem.SourceSchemaNodePolicy);
 
+        // The operation builder assigns a new ID to the root selection set of a step
+        // without a lookup. Root fields without parent requirements can inline there directly.
+        var targetSelectionSetId = sourceField.Requirements.Requirements is null
+            && currentStep.Lookup is null
+            && workItem.Selection.Path.Equals(currentStep.Target)
+                ? currentStep.RootSelectionSetId
+                : workItem.Selection.SelectionSetId;
         var operation =
             InlineSelections(
                 currentStep.Definition,
                 index,
                 workItem.Selection.Field.DeclaringType,
-                workItem.Selection.SelectionSetId,
+                targetSelectionSetId,
                 new SelectionSetNode(
                     [workItem.Selection.Node.WithArguments(arguments).WithSelectionSet(childSelections)]));
 
@@ -3035,11 +3042,15 @@ public sealed partial class OperationPlanner
         var compositeField = workItem.Selection.Field;
         var sourceField = compositeField.Sources[current.SchemaName];
         var sourceRequirements = sourceField.Requirements!;
-        var requirements = sourceRequirements.Requirements!;
         requirementAliases = new RequirementAliasContext(
             sourceRequirements.Fields,
             current.RequirementAliases,
             aliasTypeConditions: false);
+
+        if (sourceRequirements.Requirements is not { } requirements)
+        {
+            return null;
+        }
 
         return TryInlineRequirements(
             requirements,
