@@ -366,6 +366,44 @@ public sealed class InterfaceObjectUpgradeTests : FusionTestBase
         ]);
     }
 
+    [Fact]
+    public async Task Upgrade_Should_NullNestedObject_When_NonNullFieldBelowItFails()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                id
+                x: label
+                m: mate {
+                  id
+                  twins {
+                    id
+                    y: inspection
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 2, B: 3
+            {"items":[{"id":"1","x":"Label[Owner 1]","m":null},{"id":"2","x":"Label[Owner 2]","m":null}]}[{"message":"The inspection failed.","path":["items",0,"m","twins",1,"y"]},{"message":"The inspection failed.","path":["items",1,"m","twins",1,"y"]}]
+            """,
+            """
+            A: 2, B: 3
+            {"items":[{"id":"2","x":"Label[Owner 2]","m":null},{"id":"1","x":"Label[Owner 1]","m":null}]}[{"message":"The inspection failed.","path":["items",0,"m","twins",0,"y"]},{"message":"The inspection failed.","path":["items",1,"m","twins",0,"y"]}]
+            """
+        ]);
+    }
+
     /// <summary>
     /// Executes the operation once for each order in which the first request can receive the
     /// items. Every result holds the requests per source schema and the response.
@@ -479,12 +517,17 @@ public sealed class InterfaceObjectUpgradeTests : FusionTestBase
         {
             public Item GetTwin() => new(Id == "1" ? "2" : "1");
 
+            public Item? GetMate() => GetTwin();
+
             public List<Item> GetTwins([Service] ListOrder order)
                 => order.Apply($"twins of {Id}", [new Item("1"), new Item("2")]);
 
             public string GetLabel([Require("ownerName")] string? name) => $"Label[{name}]";
 
             public string GetCode([Require("stock")] string? stock) => $"Code[{stock}]";
+
+            public string GetInspection([Require("ownerName")] string? name)
+                => Id == "2" ? throw new GraphQLException("The inspection failed.") : $"Inspection[{name}]";
         }
     }
 
