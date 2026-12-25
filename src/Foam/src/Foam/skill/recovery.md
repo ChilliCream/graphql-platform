@@ -1,6 +1,6 @@
 # Errors, recovery, retry and deadlines
 
-Read [SKILL.md](SKILL.md) first. This page adds steps to its `Projects` project. For depth, see [composition](../composition.md#handle-failures-with-orelse-and-maperror) for recovery and [resources](../resources.md#start-with-the-smallest-retry) for retries and deadlines.
+Read [SKILL.md](SKILL.md) first. This page adds steps to its `Projects` project. For depth, see the guides on [handling errors](../errors/handling-errors.md), [Retry](../errors/retry.md) and [Timeout](../errors/timeout.md).
 
 `OrElse`, `MapError` and `Retry` act on the errors a step returns. Exceptions and cancellation by the caller pass through them.
 

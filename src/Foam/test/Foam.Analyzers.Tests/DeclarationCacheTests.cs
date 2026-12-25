@@ -160,7 +160,7 @@ public class DeclarationCacheTests
         Assert.Equal("FOAM101", diagnostic.Id);
         Assert.Equal("'Invalid' has an invalid step declaration. Found 'public record Invalid(int Value = 1)'. "
             + "Declare it as a concrete, top-level partial record: 'partial record Invalid(int Value = 1)'. "
-            + "See https://chillicream.com/docs/foam/diagnostics/foam101 or docs/diagnostics/FOAM101.md in the Foam package.",
+            + "See https://chillicream.com/docs/foam/diagnostics/foam101 or docs/diagnostics/foam101.md in the Foam package.",
             diagnostic.GetMessage());
         Assert.Equal(["Renamed.cs"], edited.GeneratorDiagnostics
             .Select(static diagnostic => diagnostic.Location.GetLineSpan().Path));

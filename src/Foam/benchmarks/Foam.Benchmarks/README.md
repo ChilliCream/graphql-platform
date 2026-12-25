@@ -10,7 +10,7 @@ dotnet run -c Release --project benchmarks/Foam.Benchmarks -- \
   --job Dry --iterationCount 3 --warmupCount 1 --filter '*CompilerBenchmarks.*'
 ```
 
-All cases report managed bytes allocated per operation. The execution cases check outcomes, real suspension, and cleanup before measurement. The compiler cases generate from parsed sources at 20,000 step declarations, either with a fresh driver or after a private leaf contract edit. The `WithStepList` cases add an `IServiceCollection` reference, a service on most `Result` leaves and compositions that call a closed generic leaf, so that the generator also writes the step list of the startup check. See [Measure Foam](../../docs/benchmarks.md) for the workloads and numbers.
+All cases report managed bytes allocated per operation. The execution cases check outcomes, real suspension, and cleanup before measurement. The compiler cases generate from parsed sources at 20,000 step declarations, either with a fresh driver or after a private leaf contract edit. The `WithStepList` cases add an `IServiceCollection` reference, a service on most `Result` leaves and compositions that call a closed generic leaf, so that the generator also writes the step list of the startup check. See [Measure Foam](../../../../docs/foam/benchmarks.md) for the workloads and numbers.
 
 ## Plan construction and first use
 

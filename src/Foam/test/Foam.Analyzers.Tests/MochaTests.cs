@@ -490,7 +490,7 @@ public class MochaTests
         Assert.Equal(
             ("FOAM601", $"Message 'Read' cannot expose response '{displayName}'. Execute produces 'int' and can fail with 'none'. "
                 + "Use the generated result as the response: 'IQuery<Read.Result>'. Do not discard declared failures to keep a response-free command. "
-                + "See https://chillicream.com/docs/foam/diagnostics/foam601 or docs/diagnostics/FOAM601.md in the Foam package."),
+                + "See https://chillicream.com/docs/foam/diagnostics/foam601 or docs/diagnostics/foam601.md in the Foam package."),
             (issue.Id, issue.GetMessage()));
         Assert.Null(run.Output.GetTypeByMetadataName("Area.Read+Handler"));
         await run.GetSnapshot(caseName).MatchMarkdownAsync(TestContext.Current.CancellationToken);

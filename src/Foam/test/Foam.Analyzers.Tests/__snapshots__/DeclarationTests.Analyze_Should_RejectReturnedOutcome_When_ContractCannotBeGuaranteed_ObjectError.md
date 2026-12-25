@@ -20,7 +20,7 @@ using static Foam.Flow;
     "WarningLevel": 0,
     "Location": "Steps.cs: (3,61)-(3,80)",
     "MessageFormat": "{0}",
-    "Message": "'Error(new object())' in 'global::Bad' has no verified error type. The error type is 'object' and the contract expects 'none'. Use a concrete error type in 'Error(new object())'. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/FOAM302.md in the Foam package.",
+    "Message": "'Error(new object())' in 'global::Bad' has no verified error type. The error type is 'object' and the contract expects 'none'. Use a concrete error type in 'Error(new object())'. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/foam302.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -28,7 +28,7 @@ using static Foam.Flow;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM302.md",
+      "foam.docs": "docs/diagnostics/foam302.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

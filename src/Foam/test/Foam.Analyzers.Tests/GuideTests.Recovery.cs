@@ -6,27 +6,16 @@ namespace Foam.Analyzers.Tests;
 public partial class GuideTests
 {
     [Fact]
-    public async Task Composition_Should_ReportTheMissingCase_When_TheClosedSwitchOmitsAnError()
+    public async Task OrElse_Should_ReportTheMissingCase_When_TheClosedSwitchOmitsAnError()
     {
-        var test = new CompilationTest(ImplicitUsings);
-        AddTutorialSources(test, Read("getting-started"));
-        test.Add(
-            $$"""
-            using Foam;
-            using static Foam.Flow;
-            using static Projects.Steps;
-            namespace Projects;
-            [Step] public partial record Incomplete(int Id)
-            {
-                {{Snippet(Read("composition"), "// Incomplete:")}}
-            }
-            """,
-            "Incomplete.cs");
-
-        var run = test.Run();
+        const string page = "errors/handling-errors";
+        var run = CreateGuideProject(page)
+            .AddComposition("Incomplete(int Id)", "Project", Example(page, "", "// FOAM310"))
+            .Compile()
+            .Run();
         var error = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("FOAM310", error.Id);
-        Assert.Equal("Incomplete.cs", error.Location.GetMappedLineSpan().Path);
+        Assert.Equal("Incomplete.0.cs", error.Location.GetMappedLineSpan().Path);
         Assert.Contains("AccessDenied", error.GetMessage(), StringComparison.Ordinal);
         var diagnostics = await run
             .Output.WithAnalyzers(FoamAnalyzerSet.All)
@@ -135,7 +124,7 @@ public partial class GuideTests
     {
         var row = ReadDiagnosticPage("FOAM306")
             .Split('\n')
-            .Single(line => line.StartsWith($"| {example} |", StringComparison.Ordinal));
+            .Single(line => line.StartsWith($"| {example} ", StringComparison.Ordinal));
         var arm = row.Split('|')[wrong ? 2 : 3].Trim().Trim('`');
         var handler = example switch
         {
@@ -315,8 +304,7 @@ public partial class GuideTests
         Assert.Equal(index == 0 ? "FOAM913\n" : "1\n", output);
     }
 
-    private static string ReadDiagnosticPage(string id)
-        => File.ReadAllText(Path.Combine(FindFoamRoot(), "docs", "diagnostics", id + ".md")).ReplaceLineEndings("\n");
+    private static string ReadDiagnosticPage(string id) => Read($"diagnostics/{id.ToLowerInvariant()}");
 
     private static async Task AssertRecoveryDiagnostics(CompilationTest test, string? expected)
     {

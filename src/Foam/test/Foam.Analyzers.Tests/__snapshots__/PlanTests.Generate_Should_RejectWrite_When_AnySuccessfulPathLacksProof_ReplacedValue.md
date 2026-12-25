@@ -50,7 +50,7 @@ public sealed partial record Write(int Id)
     "WarningLevel": 0,
     "Location": "Steps.cs: (32,161)-(32,162)",
     "MessageFormat": "{0}",
-    "Message": "'Save(y)' requires 'Writable' on input 'Item' with value 'y'. The path 'Ok(new Item(1)) at line 33' reaches the call without that fact. Check the same value before the call using 'Authorize': 'global::Foam.Flow.Ok(y).Do(checkedValue => global::Orders.Steps.Authorize(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/FOAM401.md in the Foam package.",
+    "Message": "'Save(y)' requires 'Writable' on input 'Item' with value 'y'. The path 'Ok(new Item(1)) at line 33' reaches the call without that fact. Check the same value before the call using 'Authorize': 'global::Foam.Flow.Ok(y).Do(checkedValue => global::Orders.Steps.Authorize(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [
@@ -58,7 +58,7 @@ public sealed partial record Write(int Id)
     ],
     "Properties": {
       "foam.candidates": "Orders.Authorize",
-      "foam.docs": "docs/diagnostics/FOAM401.md",
+      "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Orders.Writable",
       "foam.fix": "",
       "foam.input": "Item",

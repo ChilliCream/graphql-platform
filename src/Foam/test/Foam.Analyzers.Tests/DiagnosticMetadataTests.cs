@@ -36,7 +36,7 @@ public sealed class DiagnosticMetadataTests
         var diagnostic = FoamDiagnostic.Create(descriptor, Location.None, "Run");
 
         // assert
-        Assert.Equal("docs/diagnostics/FOAM207.md", diagnostic.Properties["foam.docs"]);
+        Assert.Equal("docs/diagnostics/foam207.md", diagnostic.Properties["foam.docs"]);
         Assert.Equal("", diagnostic.Properties["foam.fix"]);
         Assert.Equal(6, diagnostic.Properties.Count);
     }

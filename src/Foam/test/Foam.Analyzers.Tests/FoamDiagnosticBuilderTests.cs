@@ -8,7 +8,7 @@ namespace Foam.Analyzers.Tests;
 
 public sealed class FoamDiagnosticBuilderTests
 {
-    private const string Docs = "See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/FOAM201.md in the Foam package.";
+    private const string Docs = "See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.";
 
     [Fact]
     public void Build_Should_KeepPartOrderAndProperties_When_AllPartsArePresent()
@@ -34,7 +34,7 @@ public sealed class FoamDiagnosticBuilderTests
         Assert.Equal("App.Writable", properties["foam.fact"]);
         Assert.Equal("Steps.Save(id)", properties["foam.fix"]);
         Assert.Equal("App.Steps.Load;App.Steps.Save", properties["foam.candidates"]);
-        Assert.Equal("docs/diagnostics/FOAM201.md", properties["foam.docs"]);
+        Assert.Equal("docs/diagnostics/foam201.md", properties["foam.docs"]);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class FoamDiagnosticBuilderTests
 
         // assert
         Assert.Equal("'Read().Do( Save())' discards a success value in 'Job'. 'Save()' returns 'int'." + fixSentence
-            + " See https://chillicream.com/docs/foam/diagnostics/foam208 or docs/diagnostics/FOAM208.md in the Foam package.",
+            + " See https://chillicream.com/docs/foam/diagnostics/foam208 or docs/diagnostics/foam208.md in the Foam package.",
             diagnostic.GetMessage());
     }
 

@@ -1,6 +1,6 @@
 # Branches, loops, groups and recursion
 
-Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the [composition guide](../composition.md).
+Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the [composition guide](../composition/index.md).
 
 A composition is one expression, and that expression is all Foam sees. Each shape below keeps every step call in it, so the build still knows the errors and the checks of each path. A statement, a loop of your own or a helper that returns a step hides calls: the build rejects it, see [diagnostics](diagnostics.md).
 
@@ -117,9 +117,9 @@ public sealed partial record HaveSameName(int First, int Second)
 ```
 
 - **`ForEach` and `ParallelForEach` return the values in the order of the items**, as an `ImmutableArray<T>`. When the body returns no value, the loop returns `IStep<Unit>`.
-- **Call `ForEach(items, ...)`, never `items.ForEach(...)` or `items.Select(...)`.** The list's own methods create steps and do not run them ([FOAM221](../diagnostics/FOAM221.md), [FOAM220](../diagnostics/FOAM220.md)).
-- **`ParallelForEach` adds no threads.** It overlaps the time that the items wait. A body in which nothing waits runs one item at a time ([FOAM226](../diagnostics/FOAM226.md)): use `ForEach` there. Without `maxDegreeOfParallelism` the limit is the processor count, which is 1 on one CPU, so set it for I/O.
-- **Items and branches that overlap share what they are given.** A `DbContext` from the service provider is one instance for all of them and is not safe for concurrent use, and the build cannot see it. Use `ForEach`, or [give each item its own](../resources.md#share-scoped-resources-safely). The build does see a shared `[Scoped]` resource ([FOAM512](../diagnostics/FOAM512.md)).
+- **Call `ForEach(items, ...)`, never `items.ForEach(...)` or `items.Select(...)`.** The list's own methods create steps and do not run them ([FOAM221](../diagnostics/foam221.md), [FOAM220](../diagnostics/foam220.md)).
+- **`ParallelForEach` adds no threads.** It overlaps the time that the items wait. A body in which nothing waits runs one item at a time ([FOAM226](../diagnostics/foam226.md)): use `ForEach` there. Without `maxDegreeOfParallelism` the limit is the processor count, which is 1 on one CPU, so set it for I/O.
+- **Items and branches that overlap share what they are given.** A `DbContext` from the service provider is one instance for all of them and is not safe for concurrent use, and the build cannot see it. Use `ForEach`, or [give each item its own](../composition/when-all.md#scoped-services-in-overlapping-steps). The build does see a shared `[Scoped]` resource ([FOAM512](../diagnostics/foam512.md)).
 - **`WhenAll` and `Validate` return a tuple.** Take it apart with one lambda parameter for each value: `.Map((first, second) => ...)` or `.Then((id, name) => ...)`.
 - **`Validate` is for steps that do not depend on each other.** After it, the errors of the steps inside are one `ValidationFailed`, and `failed.Errors` holds them as objects, in written order. A handler or a retry for one of those errors goes on the step inside.
 - **Prefer one leaf with one query** when a loop would make one database call for each item.
@@ -141,9 +141,9 @@ public sealed partial record GetPath(Folder Folder)
 }
 ```
 
-- **Give the recursion a branch that returns without the call.** The build reports [FOAM203](../diagnostics/FOAM203.md) only when no path of the cycle can return or fail. `GetPath` without its `null` branch still builds, because `ParseName` can fail. So a clean build does not prove that a recursion ends: check the branch yourself.
+- **Give the recursion a branch that returns without the call.** The build reports [FOAM203](../diagnostics/foam203.md) only when no path of the cycle can return or fail. `GetPath` without its `null` branch still builds, because `ParseName` can fail. So a clean build does not prove that a recursion ends: check the branch yourself.
 - **Declare nothing extra.** Foam finds the errors of the cycle, here `InvalidName`.
-- **Data with a cycle or a very deep tree ends in the exception [FOAM927](../diagnostics/FOAM927.md).** When the data can be read as a flat list, prefer a leaf that loops.
+- **Data with a cycle or a very deep tree ends in the exception [FOAM927](../diagnostics/foam927.md).** When the data can be read as a flat list, prefer a leaf that loops.
 
 ## Know when a step is created
 

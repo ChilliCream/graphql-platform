@@ -62,7 +62,7 @@ public partial record Transaction(IStep<int> Next)
     "WarningLevel": 0,
     "Location": "Steps.cs: (41,39)-(41,52)",
     "MessageFormat": "{0}",
-    "Message": "'Optional()' requires 'Writable' on input 'Id' with value '0'. No visible step establishes it on 'int'. Add a leaf check with '[Post<Writable>] int Id' that fails when the check fails. Start with '[Step] partial record CheckWritable([Post<Writable>] int Id)'. Compose it before 'Optional()'. Do not declare Post without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/FOAM403.md in the Foam package.",
+    "Message": "'Optional()' requires 'Writable' on input 'Id' with value '0'. No visible step establishes it on 'int'. Add a leaf check with '[Post<Writable>] int Id' that fails when the check fails. Start with '[Step] partial record CheckWritable([Post<Writable>] int Id)'. Compose it before 'Optional()'. Do not declare Post without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [
@@ -70,7 +70,7 @@ public partial record Transaction(IStep<int> Next)
     ],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM403.md",
+      "foam.docs": "docs/diagnostics/foam403.md",
       "foam.fact": "global::Sales.Writable",
       "foam.fix": "",
       "foam.input": "Id",

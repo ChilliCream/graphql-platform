@@ -251,7 +251,7 @@ public class ImportedWrapperGenerationTests
             Assert.Equal(
                 $"Foam cannot infer the type arguments for '{call}' in 'Application.Report'. "
                     + "The generator cannot verify the constructed factory. Write the factory's type arguments explicitly, or compose the child step directly. "
-                    + "See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/FOAM206.md in the Foam package.",
+                    + "See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
                 diagnostic.GetMessage());
         }
         Assert.DoesNotContain(

@@ -64,7 +64,7 @@ public partial record Run(int Item)
     "WarningLevel": 0,
     "Location": "Steps.cs: (9,59)-(9,75)",
     "MessageFormat": "{0}",
-    "Message": "'Application.Run' cannot compose 'new Verify(item)'. 'ObjectCreationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/FOAM201.md in the Foam package.",
+    "Message": "'Application.Run' cannot compose 'new Verify(item)'. 'ObjectCreationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -72,7 +72,7 @@ public partial record Run(int Item)
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM201.md",
+      "foam.docs": "docs/diagnostics/foam201.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -86,13 +86,13 @@ public partial record Run(int Item)
     "WarningLevel": 0,
     "Location": "Steps.cs: (9,91)-(9,95)",
     "MessageFormat": "{0}",
-    "Message": "'Save(item)' requires 'Writable' on input 'item' with value 'item'. Check the same value before the call using 'Check': 'global::Foam.Flow.Ok(item).Do(checkedValue => global::Contracts.Steps.Check(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/FOAM401.md in the Foam package.",
+    "Message": "'Save(item)' requires 'Writable' on input 'item' with value 'item'. Check the same value before the call using 'Check': 'global::Foam.Flow.Ok(item).Do(checkedValue => global::Contracts.Steps.Check(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "Contracts.Check",
-      "foam.docs": "docs/diagnostics/FOAM401.md",
+      "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Contracts.Writable",
       "foam.fix": "",
       "foam.input": "item",

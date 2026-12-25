@@ -97,7 +97,7 @@ Unchanged Foam.Root.App.Translated.g.cs
     "WarningLevel": 0,
     "Location": "Steps.cs: (19,106)-(19,135)",
     "MessageFormat": "{0}",
-    "Message": "'Flow.Error(Make(new Token()))' in 'global::App.Translated' has no verified error type. The error type is 'App.Actual' and the contract expects 'App.Old'. Name the concrete error type explicitly as 'global::App.Old'. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/FOAM302.md in the Foam package.",
+    "Message": "'Flow.Error(Make(new Token()))' in 'global::App.Translated' has no verified error type. The error type is 'App.Actual' and the contract expects 'App.Old'. Name the concrete error type explicitly as 'global::App.Old'. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/foam302.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -105,7 +105,7 @@ Unchanged Foam.Root.App.Translated.g.cs
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM302.md",
+      "foam.docs": "docs/diagnostics/foam302.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

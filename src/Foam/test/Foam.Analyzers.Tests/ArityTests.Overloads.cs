@@ -81,7 +81,7 @@ public partial class ArityTests
         var tree = run.Input.SyntaxTrees.Single(static tree => tree.FilePath == "Caller.cs");
         const string message = "'App.Caller' composes stored step value 'Id'. 'Id' is not a declared wrapper child. "
             + "Replace the stored value with a direct step expression at this site."
-            + " See https://chillicream.com/docs/foam/diagnostics/foam214 or docs/diagnostics/FOAM214.md in the Foam package.";
+            + " See https://chillicream.com/docs/foam/diagnostics/foam214 or docs/diagnostics/foam214.md in the Foam package.";
         Assert.Equal(("FOAM214", "Caller.cs", "Id"), GetDiagnosticDetails(issue, tree));
         Assert.Equal(message, issue.GetMessage());
         Assert.NotNull(run.Output.GetTypeByMetadataName("App.Caller+Error"));

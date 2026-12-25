@@ -26,7 +26,7 @@ using Foam;
     "WarningLevel": 0,
     "Location": "Steps.cs: (8,36)-(8,57)",
     "MessageFormat": "{0}",
-    "Message": "'Run' cannot compose 'Steps.Read().When(10)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/FOAM201.md in the Foam package.",
+    "Message": "'Run' cannot compose 'Steps.Read().When(10)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -35,7 +35,7 @@ using Foam;
     "Properties": {
       "foam.candidates": "",
       "foam.composition": "Run",
-      "foam.docs": "docs/diagnostics/FOAM201.md",
+      "foam.docs": "docs/diagnostics/foam201.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -50,7 +50,7 @@ using Foam;
     "WarningLevel": 0,
     "Location": "Steps.cs: (8,36)-(8,53)",
     "MessageFormat": "{0}",
-    "Message": "'Steps.Read().When(10)' in 'global::Run' binds to the wrong operation. C# selects 'Foam.IStep<int>.When<int>(int)', not 'Foam operation When'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/FOAM206.md in the Foam package.",
+    "Message": "'Steps.Read().When(10)' in 'global::Run' binds to the wrong operation. C# selects 'Foam.IStep<int>.When<int>(int)', not 'Foam operation When'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -58,7 +58,7 @@ using Foam;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM206.md",
+      "foam.docs": "docs/diagnostics/foam206.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

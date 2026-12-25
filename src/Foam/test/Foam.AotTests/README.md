@@ -23,7 +23,7 @@ while the services of a step and of a generic step closed by a composition are m
 registered it starts and runs the composition. A host that only calls `AddFoam()` starts without them.
 
 It also pins which of your frames an exception's stack trace keeps in optimized code, as
-[Stack traces](../../docs/architecture.md#stack-traces) describes. The project turns tiered
+[Stack traces](../../../../docs/foam/architecture.md#stack-traces) describes. The project turns tiered
 compilation off so that the managed run optimizes like the native one.
 
 The publish analyzes the runtime code reached by these scenarios. The Foam source generator runs

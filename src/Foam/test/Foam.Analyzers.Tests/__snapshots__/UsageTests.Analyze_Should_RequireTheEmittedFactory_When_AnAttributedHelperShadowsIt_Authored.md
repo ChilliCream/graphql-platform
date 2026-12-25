@@ -29,7 +29,7 @@ public record Unavailable;
     "WarningLevel": 0,
     "Location": "Steps.cs: (11,36)-(11,40)",
     "MessageFormat": "{0}",
-    "Message": "'Load()' in 'global::Read' binds to the wrong operation. C# selects 'Read.Load()', not 'Load'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/FOAM206.md in the Foam package.",
+    "Message": "'Load()' in 'global::Read' binds to the wrong operation. C# selects 'Read.Load()', not 'Load'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -37,7 +37,7 @@ public record Unavailable;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM206.md",
+      "foam.docs": "docs/diagnostics/foam206.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

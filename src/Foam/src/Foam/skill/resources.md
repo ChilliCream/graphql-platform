@@ -1,13 +1,13 @@
 # Resources, transactions and nested scopes
 
-Read [SKILL.md](SKILL.md) first. The blocks on this page form a project of their own. For the rules of a wrapper, see [wrappers](wrappers.md). For depth, see the guide on [resources](../resources.md).
+Read [SKILL.md](SKILL.md) first. The blocks on this page form a project of their own. For the rules of a wrapper, see [wrappers](wrappers.md). For depth, see the guide on [resources](../resources/index.md).
 
 | To | Write |
 |---|---|
 | Use a service from the service provider | A plain parameter of the leaf's `Execute` |
 | Use a resource that a surrounding step opened | A `[Scoped]` parameter of the leaf's `Execute` |
 | Hand a resource to every step inside `child` | `Provide(child, resource)`. `[Scoped]` finds it by its type. |
-| Open a resource and release it on every exit | `Using(acquire, resource => body)`. It disposes the resource after success, error, exception and cancellation. `Using(acquire, resource => body, resource => release)` runs a release step instead. A resource that is neither `IDisposable` nor `IAsyncDisposable` needs that form ([FOAM504](../diagnostics/FOAM504.md)). To clean up after work that opens no resource, write `work.Finally(release)`. A release step returns no value and cannot fail ([FOAM503](../diagnostics/FOAM503.md)). |
+| Open a resource and release it on every exit | `Using(acquire, resource => body)`. It disposes the resource after success, error, exception and cancellation. `Using(acquire, resource => body, resource => release)` runs a release step instead. A resource that is neither `IDisposable` nor `IAsyncDisposable` needs that form ([FOAM504](../diagnostics/foam504.md)). To clean up after work that opens no resource, write `work.Finally(release)`. A release step returns no value and cannot fail ([FOAM503](../diagnostics/foam503.md)). |
 | Make the build check that a step runs inside a transaction | `[Pre<TransactionScope>]` on the record, see [Require a scope](#require-a-scope) |
 
 ## Write a transaction once
@@ -78,11 +78,11 @@ public sealed partial record InsertOrder(string Order, string Line)
 ```
 
 - Run `Next` exactly once on each successful path. Its errors pass through the wrapper. `ExecuteAsync(Transaction(work))` returns them as an untyped `Failure` in the plain `Result<T>`, see [wrappers](wrappers.md). To handle an error by its type, call the wrapper inside a composition, such as `AddOrderWithGift` below.
-- A composition that opens no scope passes a `[Scoped]` parameter on to its caller, so the use case decides what one transaction covers. Run without that scope, the step throws [FOAM905](../diagnostics/FOAM905.md).
+- A composition that opens no scope passes a `[Scoped]` parameter on to its caller, so the use case decides what one transaction covers. Run without that scope, the step throws [FOAM905](../diagnostics/foam905.md).
 
 ## Require a scope
 
-`InsertOrder` writes two rows that belong together. `[Pre<TransactionScope>]` makes the build report each call outside of a `Provide` of a `TransactionScope` ([FOAM501](../diagnostics/FOAM501.md)). The type only names the scope, so all runs share one instance.
+`InsertOrder` writes two rows that belong together. `[Pre<TransactionScope>]` makes the build report each call outside of a `Provide` of a `TransactionScope` ([FOAM501](../diagnostics/foam501.md)). The type only names the scope, so all runs share one instance.
 
 - **The build checks that a `Provide` encloses the call, not that a transaction is open.** `Transaction` must begin and commit it. Provide the instance nowhere else.
 - **Only the build makes this check.** A step that must also fail at run time takes `[Scoped] TransactionScope` in its `Execute`.

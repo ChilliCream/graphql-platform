@@ -428,7 +428,7 @@ public sealed class RuntimeDiagnosticTests
     private static void AssertDiagnostic(Exception error, string code)
     {
         var url = $"https://chillicream.com/docs/foam/diagnostics/{code.ToLowerInvariant()}";
-        var path = $"docs/diagnostics/{code}.md";
+        var path = $"docs/diagnostics/{code.ToLowerInvariant()}.md";
         Assert.Equal(code, error.Data["foam.code"]);
         Assert.Equal(path, error.Data["foam.docs"]);
         Assert.Equal(url, error.HelpLink);

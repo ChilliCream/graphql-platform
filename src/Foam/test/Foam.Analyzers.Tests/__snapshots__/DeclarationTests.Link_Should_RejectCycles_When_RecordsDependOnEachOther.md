@@ -20,7 +20,7 @@ using static Steps;
     "WarningLevel": 0,
     "Location": "Steps.cs: (2,22)-(2,23)",
     "MessageFormat": "{0}",
-    "Message": "'A' never returns. Every path calls 'A → B → A' again. Add a path that returns without the recursive call. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/FOAM203.md in the Foam package.",
+    "Message": "'A' never returns. Every path calls 'A → B → A' again. Add a path that returns without the recursive call. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/foam203.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [
@@ -29,7 +29,7 @@ using static Steps;
     ],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM203.md",
+      "foam.docs": "docs/diagnostics/foam203.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -43,7 +43,7 @@ using static Steps;
     "WarningLevel": 0,
     "Location": "Steps.cs: (3,22)-(3,23)",
     "MessageFormat": "{0}",
-    "Message": "'B' never returns. Every path calls 'B → A → B' again. Add a path that returns without the recursive call. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/FOAM203.md in the Foam package.",
+    "Message": "'B' never returns. Every path calls 'B → A → B' again. Add a path that returns without the recursive call. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/foam203.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [
@@ -52,7 +52,7 @@ using static Steps;
     ],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM203.md",
+      "foam.docs": "docs/diagnostics/foam203.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

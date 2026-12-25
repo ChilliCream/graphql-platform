@@ -41,7 +41,7 @@ public sealed class PlanValidationTests
         Assert.EndsWith("PlanValidationTests.cs", site.Location!.Value.Path, StringComparison.Ordinal);
         Assert.Contains($"({site.Location.Value.Line},{site.Location.Value.Column})", error.Message);
         Assert.Equal("FOAM922", error.Data["foam.code"]);
-        Assert.Equal("docs/diagnostics/FOAM922.md", error.Data["foam.docs"]);
+        Assert.Equal("docs/diagnostics/foam922.md", error.Data["foam.docs"]);
         Assert.Equal("https://chillicream.com/docs/foam/diagnostics/foam922", error.HelpLink);
         Assert.DoesNotContain('\n', error.Message);
         Assert.Contains(nameof(Clock), error.Message);

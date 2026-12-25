@@ -40,7 +40,7 @@ public sealed class MissingConditionEstablisherTests
         Assert.Equal("'Steps.Save(Item)' requires 'Writable' on input 'Item' with value 'Item'. "
             + "No visible step establishes it on 'Item'. Add a leaf check with '[Post<Writable>] Item Item' that fails when the check fails. "
             + "Start with '[Step] partial record CheckWritable([Post<Writable>] Item Item)'. Compose it before 'Steps.Save(Item)'. "
-            + "Do not declare Post without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/FOAM403.md in the Foam package.", issue.GetMessage());
+            + "Do not declare Post without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.", issue.GetMessage());
         Assert.Equal("", issue.Properties["foam.fix"]);
         var caller = Assert.Single(issue.AdditionalLocations);
         Assert.Equal(Steps.IndexOf("Steps.Save(Item)", StringComparison.Ordinal) + "Steps.Save(".Length, caller.SourceSpan.Start);

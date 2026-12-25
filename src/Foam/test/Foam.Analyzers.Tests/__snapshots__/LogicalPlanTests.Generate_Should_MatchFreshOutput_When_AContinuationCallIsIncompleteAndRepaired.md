@@ -112,13 +112,13 @@ Unchanged Foam.Root.App.Inspect.g.cs
     "WarningLevel": 0,
     "Location": "Inspect.cs: (5,65)-(5,65)",
     "MessageFormat": "{0}",
-    "Message": "'Read(Id, )' cannot bind argument 'missing expression'. 'App.Read' accepts 'Id'. Match that argument to the declared input list. See https://chillicream.com/docs/foam/diagnostics/foam204 or docs/diagnostics/FOAM204.md in the Foam package.",
+    "Message": "'Read(Id, )' cannot bind argument 'missing expression'. 'App.Read' accepts 'Id'. Match that argument to the declared input list. See https://chillicream.com/docs/foam/diagnostics/foam204 or docs/diagnostics/foam204.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM204.md",
+      "foam.docs": "docs/diagnostics/foam204.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -132,7 +132,7 @@ Unchanged Foam.Root.App.Inspect.g.cs
     "WarningLevel": 0,
     "Location": "Inspect.cs: (5,65)-(5,66)",
     "MessageFormat": "{0}",
-    "Message": "'App.Inspect.Execute' does not have a liftable body. Correct the method syntax and return one composition expression. See https://chillicream.com/docs/foam/diagnostics/foam217 or docs/diagnostics/FOAM217.md in the Foam package.",
+    "Message": "'App.Inspect.Execute' does not have a liftable body. Correct the method syntax and return one composition expression. See https://chillicream.com/docs/foam/diagnostics/foam217 or docs/diagnostics/foam217.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -141,7 +141,7 @@ Unchanged Foam.Root.App.Inspect.g.cs
     "Properties": {
       "foam.candidates": "",
       "foam.composition": "App.Inspect",
-      "foam.docs": "docs/diagnostics/FOAM217.md",
+      "foam.docs": "docs/diagnostics/foam217.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

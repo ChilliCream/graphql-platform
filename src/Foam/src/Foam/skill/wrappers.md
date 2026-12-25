@@ -72,9 +72,9 @@ Foam generates two ways to call a wrapper whose first input is the `IStep<T>`: t
 
 Follow these rules. The build checks them:
 
-- **One child.** A wrapper has exactly one positional input of type `IStep<T>`, and a parameterless `Execute`. Put the child first and call it `Next`. A generic wrapper returns the `IStep<T>` of its child: it has at most two type parameters without constraints, and the first is the type of the child and of the result ([FOAM505](../diagnostics/FOAM505.md)). Only a wrapper that is not generic can return another type, as `NameOf` does.
-- **Run `Next` exactly once on each path that succeeds.** A path that returns a value without it, or runs it twice, is [FOAM506](../diagnostics/FOAM506.md). `Retry` may run it again, because it does so only after a failure.
-- **Leave the errors of `Next` alone.** A wrapper does not know them, so `OrElse` and `MapError` on `Next` are [FOAM507](../diagnostics/FOAM507.md). They pass through to the caller, who sees them in the result of the composition that calls the wrapper and handles them there.
+- **One child.** A wrapper has exactly one positional input of type `IStep<T>`, and a parameterless `Execute`. Put the child first and call it `Next`. A generic wrapper returns the `IStep<T>` of its child: it has at most two type parameters without constraints, and the first is the type of the child and of the result ([FOAM505](../diagnostics/foam505.md)). Only a wrapper that is not generic can return another type, as `NameOf` does.
+- **Run `Next` exactly once on each path that succeeds.** A path that returns a value without it, or runs it twice, is [FOAM506](../diagnostics/foam506.md). `Retry` may run it again, because it does so only after a failure.
+- **Leave the errors of `Next` alone.** A wrapper does not know them, so `OrElse` and `MapError` on `Next` are [FOAM507](../diagnostics/foam507.md). They pass through to the caller, who sees them in the result of the composition that calls the wrapper and handles them there.
 - **The order of wrappers is the order of the work.** `work.RetryWhenBusy().Audited(...)` writes one entry after all attempts. `work.Audited(...).RetryWhenBusy()` puts the audit inside each attempt.
 
 **You can pass a wrapper straight to `ExecuteAsync`.** A generic wrapper then returns the plain `Result<T>`, with the error of the child as an untyped `Failure`. A wrapper that is not generic, such as `NameOf`, has a result type of its own, with `Failure` as the case for the errors of the child. When the caller needs one case per error, call the wrapper inside a composition, such as `RenameAudited`, and run that. The program below shows all three.
@@ -100,7 +100,7 @@ public sealed partial record Both<T>(IStep<T> Next, IStep<T> Other)
 
 ## Write a generic step
 
-A step can have type parameters in two forms, and every other form is [FOAM505](../diagnostics/FOAM505.md):
+A step can have type parameters in two forms, and every other form is [FOAM505](../diagnostics/foam505.md):
 
 - **A generic wrapper**, as above: the first type parameter is the type of the child and of the result.
 - **A generic leaf that cannot fail.** It returns a plain value or nothing, and its type parameters can have constraints. A generic leaf cannot return a `Result`, so it has no errors. Report "nothing found" as a value, such as `null`, and let the composition decide what that means:
@@ -129,16 +129,16 @@ public sealed partial record GetProjectCached(int Id)
 }
 ```
 
-- **Write the type arguments when C# cannot infer them**, as in `FindCached<Project>(...)`. `Audited(work, ...)` infers `T` from the work. A generic wrapper from a referenced project does so for a step call, a chain, a query and a conditional. It can need the type argument, as in `Transaction<int>(...)`, when the work contains a `switch`, `WhenAll`, `ForEach`, `Using`, `Provide`, `Finally` or `When`. When Foam needs them, the build says so with [FOAM206](../diagnostics/FOAM206.md).
+- **Write the type arguments when C# cannot infer them**, as in `FindCached<Project>(...)`. `Audited(work, ...)` infers `T` from the work. A generic wrapper from a referenced project does so for a step call, a chain, a query and a conditional. It can need the type argument, as in `Transaction<int>(...)`, when the work contains a `switch`, `WhenAll`, `ForEach`, `Using`, `Provide`, `Finally` or `When`. When Foam needs them, the build says so with [FOAM206](../diagnostics/foam206.md).
 - **To require a generic wrapper such as `Transaction<T>`, name the type that it provides:** `[Pre<TransactionScope>]` on the record, see [resources](resources.md). `[Pre<Wrapper>]` itself works only for a wrapper that is not generic.
 
 ## Share steps between projects
 
 Steps in a class library work like steps in the same project. Foam stores the contract of each step in the compiled assembly: its errors, its `[Pre]` and `[Post]` conditions and its `[Scoped]` resources. The build of the project that calls a step checks against that contract.
 
-- **Make the steps public, and every type they mention too:** inputs, values, errors, facts and resources. An error that is less visible than its step is [FOAM222](../diagnostics/FOAM222.md).
+- **Make the steps public, and every type they mention too:** inputs, values, errors, facts and resources. An error that is less visible than its step is [FOAM222](../diagnostics/foam222.md).
 - **Import the factories where you call them:** `global using static Billing.Steps;` in the calling project, next to the one for its own namespace. Add `using Billing;` for the types and for the method form of a wrapper.
-- **Two namespaces with the same step name:** qualify the call as `Billing.Steps.GetInvoiceById(id)`, or the build reports [FOAM202](../diagnostics/FOAM202.md).
+- **Two namespaces with the same step name:** qualify the call as `Billing.Steps.GetInvoiceById(id)`, or the build reports [FOAM202](../diagnostics/foam202.md).
 - **Register the services that the library's leaves need** in the host. `ValidateOnStart()` in the host also covers referenced projects, see [running](running.md).
 - **Put shared wrappers, such as `Transaction<T>`, in the project that owns the resource.** Every use case then opens it the same way.
 

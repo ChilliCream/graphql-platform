@@ -146,7 +146,7 @@ public sealed record TryAgain<T, TError>(IStep<T> Work) : IStep<T>
     "WarningLevel": 0,
     "Location": "Steps.cs: (10,11)-(11,95)",
     "MessageFormat": "{0}",
-    "Message": "'Application.ReadReport' cannot compose 'ReadingLibrary.Steps.TryAgain<int, ReadBusy>( Steps.PrepareRead(Calls).Then(Steps.ReadValue(Calls, Ready, BusyReads, IsMissing)))'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/FOAM201.md in the Foam package.",
+    "Message": "'Application.ReadReport' cannot compose 'ReadingLibrary.Steps.TryAgain<int, ReadBusy>( Steps.PrepareRead(Calls).Then(Steps.ReadValue(Calls, Ready, BusyReads, IsMissing)))'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -154,7 +154,7 @@ public sealed record TryAgain<T, TError>(IStep<T> Work) : IStep<T>
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM201.md",
+      "foam.docs": "docs/diagnostics/foam201.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -168,7 +168,7 @@ public sealed record TryAgain<T, TError>(IStep<T> Work) : IStep<T>
     "WarningLevel": 0,
     "Location": "Steps.cs: (10,11)-(10,55)",
     "MessageFormat": "{0}",
-    "Message": "'ReadingLibrary.Steps.TryAgain<int, ReadBusy>( Steps.PrepareRead(Calls).Then(Steps.ReadValue(Calls, Ready, BusyReads, IsMissing)))' in 'global::Application.ReadReport' binds to the wrong operation. C# selects 'ReadingLibrary.Steps.TryAgain<int, Application.ReadBusy>(Foam.IStep<int>)', not 'Foam operation TryAgain'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/FOAM206.md in the Foam package.",
+    "Message": "'ReadingLibrary.Steps.TryAgain<int, ReadBusy>( Steps.PrepareRead(Calls).Then(Steps.ReadValue(Calls, Ready, BusyReads, IsMissing)))' in 'global::Application.ReadReport' binds to the wrong operation. C# selects 'ReadingLibrary.Steps.TryAgain<int, Application.ReadBusy>(Foam.IStep<int>)', not 'Foam operation TryAgain'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -176,7 +176,7 @@ public sealed record TryAgain<T, TError>(IStep<T> Work) : IStep<T>
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM206.md",
+      "foam.docs": "docs/diagnostics/foam206.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

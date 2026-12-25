@@ -45,7 +45,7 @@ namespace Fallback
     "WarningLevel": 0,
     "Location": "Steps.cs: (14,30)-(14,37)",
     "MessageFormat": "{0}",
-    "Message": "'Execute' in 'global::Fetch' has no verified error type. The error type is 'Unavailable' and the contract expects 'Lost, Unavailable'. Use an explicit concrete error type at the failure that changes the declared error set. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/FOAM302.md in the Foam package.",
+    "Message": "'Execute' in 'global::Fetch' has no verified error type. The error type is 'Unavailable' and the contract expects 'Lost, Unavailable'. Use an explicit concrete error type at the failure that changes the declared error set. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/foam302.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -53,7 +53,7 @@ namespace Fallback
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM302.md",
+      "foam.docs": "docs/diagnostics/foam302.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

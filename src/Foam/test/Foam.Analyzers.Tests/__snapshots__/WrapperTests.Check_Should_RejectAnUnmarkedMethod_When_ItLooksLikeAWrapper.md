@@ -59,7 +59,7 @@ public sealed partial record Observe<T>(IStep<T> Inner)
     "WarningLevel": 0,
     "Location": "Steps.cs: (16,36)-(16,54)",
     "MessageFormat": "{0}",
-    "Message": "'App.Run' cannot compose 'Store().Surprise()'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/FOAM201.md in the Foam package.",
+    "Message": "'App.Run' cannot compose 'Store().Surprise()'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -67,7 +67,7 @@ public sealed partial record Observe<T>(IStep<T> Inner)
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM201.md",
+      "foam.docs": "docs/diagnostics/foam201.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -81,7 +81,7 @@ public sealed partial record Observe<T>(IStep<T> Inner)
     "WarningLevel": 0,
     "Location": "Steps.cs: (16,36)-(16,52)",
     "MessageFormat": "{0}",
-    "Message": "'Store().Surprise()' in 'global::App.Run' binds to the wrong operation. C# selects 'Foam.IStep<int>.Surprise()', not 'Foam operation Surprise'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/FOAM206.md in the Foam package.",
+    "Message": "'Store().Surprise()' in 'global::App.Run' binds to the wrong operation. C# selects 'Foam.IStep<int>.Surprise()', not 'Foam operation Surprise'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -89,7 +89,7 @@ public sealed partial record Observe<T>(IStep<T> Inner)
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM206.md",
+      "foam.docs": "docs/diagnostics/foam206.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

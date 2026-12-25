@@ -972,7 +972,7 @@ public class UsageTests
         Assert.Equal("FOAM208", issue.Id);
         Assert.Equal($"'{body}' discards a success value in 'Read'. '{operand}' returns 'int'. "
             + $"Pass that value to the rest of the composition: '{fix}'. "
-            + "See https://chillicream.com/docs/foam/diagnostics/foam208 or docs/diagnostics/FOAM208.md in the Foam package.", issue.GetMessage());
+            + "See https://chillicream.com/docs/foam/diagnostics/foam208 or docs/diagnostics/foam208.md in the Foam package.", issue.GetMessage());
         Assert.Equal("Read", issue.Properties["foam.step"]);
         var replacement = Assert.IsType<string>(issue.Properties["foam.fix"]);
         Assert.Equal(fix, replacement);

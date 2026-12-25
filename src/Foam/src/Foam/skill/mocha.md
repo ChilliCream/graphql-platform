@@ -1,6 +1,6 @@
 # Steps as Mocha messages
 
-Read [SKILL.md](SKILL.md) first. This page adds steps to its `Projects` project, which also references `Mocha.Mediator`. For depth, see the [Mocha guide](../mocha.md).
+Read [SKILL.md](SKILL.md) first. This page adds steps to its `Projects` project, which also references `Mocha.Mediator`. For depth, see the [Mocha guide](../hosting.md#mocha).
 
 Use this page when the application already sends messages through Mocha's `ISender`. A step becomes a message when its record implements one Mocha message interface. Foam generates the handler.
 
@@ -13,7 +13,7 @@ Use this page when the application already sends messages through Mocha's `ISend
 | Cannot fail and returns `T` | `IQuery<T>` or `ICommand<T>` |
 | Cannot fail and returns no value | `ICommand` |
 
-`TheStep.Result` is the generated result type. Its cases are the value and each error, the same as with the executor. An interface that leaves out a possible error is [FOAM601](../diagnostics/FOAM601.md).
+`TheStep.Result` is the generated result type. Its cases are the value and each error, the same as with the executor. An interface that leaves out a possible error is [FOAM601](../diagnostics/foam601.md).
 
 ```csharp
 // Messages.cs
@@ -74,7 +74,7 @@ Send a query with `sender.QueryAsync(GetProject(1), cancellationToken)`.
 
 - **Send at the edge, compose inside.** Inside a composition, call the factory: `GetProject(Id).Then(...)`. The step then runs in the same plan, and the build checks its errors and conditions. Only the outer message goes through Mocha's pipeline.
 - **To send a message from a step, write a leaf** that takes `ISender` as a parameter of `Execute` and translates the response into its own `Ok` and `Error`.
-- **A message starts with no facts and no scoped resources.** Run the check and open the transaction inside its `Execute`. A `[Pre<...>]` on a message is [FOAM603](../diagnostics/FOAM603.md), and a missing resource is [FOAM502](../diagnostics/FOAM502.md).
-- **One interface for each step.** Two message interfaces are [FOAM602](../diagnostics/FOAM602.md).
+- **A message starts with no facts and no scoped resources.** Run the check and open the transaction inside its `Execute`. A `[Pre<...>]` on a message is [FOAM603](../diagnostics/foam603.md), and a missing resource is [FOAM502](../diagnostics/foam502.md).
+- **One interface for each step.** Two message interfaces are [FOAM602](../diagnostics/foam602.md).
 - **Keep the names `Result`, `Error` and `Handler` free** on a message record. Foam generates them.
 - **With the `Mocha.Analyzers` package, put the messages in their own project** and reference it from the host. In one project, Mocha's generator does not see the handlers that Foam generates and can report MO0001 or MO0020.

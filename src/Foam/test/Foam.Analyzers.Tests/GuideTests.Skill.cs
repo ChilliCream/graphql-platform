@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 
@@ -72,8 +71,7 @@ public partial class GuideTests
     public void Skill_Should_LinkOnlyToPackagedFiles_When_APageNamesAnotherPage(string page)
     {
         // arrange
-        var docs = Path.Combine(FindFoamRoot(), "docs");
-        var folder = Path.Combine(docs, "agents");
+        var files = PackagedDocs();
 
         // act
         var broken = SkillLink()
@@ -83,17 +81,8 @@ public partial class GuideTests
             .Where(path =>
             {
                 var name = path.Split('#')[0];
-                var file = Path.GetFullPath(Path.Combine(folder, name.Length == 0 ? page + ".md" : name));
-                // The package holds the Markdown files below docs, docs/llms.txt, and the skill in docs/agents.
-                var isInDocs = file.StartsWith(docs + Path.DirectorySeparatorChar, StringComparison.Ordinal);
-                if (Path.GetDirectoryName(file) == folder)
-                {
-                    file = Path.Combine(s_skillFolder, Path.GetFileName(file));
-                }
-
-                return !isInDocs
-                    || Path.GetExtension(file) is not (".md" or ".txt")
-                    || !File.Exists(file)
+                var target = Path.GetFullPath(Path.Combine("/docs/agents", name.Length == 0 ? page + ".md" : name));
+                return !files.TryGetValue(target, out var file)
                     || (path.Split('#') is [_, var anchor] && !HasHeading(file, anchor));
             });
 
@@ -187,26 +176,31 @@ public partial class GuideTests
     {
         // arrange
         const string page = "testing";
-        var run = SkillCompilation(SkillFiles(page)).Run();
-        run.AssertValid();
-        using var stream = new MemoryStream();
-        Assert.True(run.Output.Emit(stream, cancellationToken: TestContext.Current.CancellationToken).Success);
-        var tests = Assembly
-            .Load(stream.ToArray())
-            .GetTypes()
-            .SelectMany(type => type.GetMethods())
-            .Where(method => method.IsDefined(typeof(FactAttribute)))
-            .ToArray();
 
         // act
-        foreach (var test in tests)
-        {
-            await (Task)test.Invoke(Activator.CreateInstance(test.DeclaringType!), [])!;
-        }
+        var passed = await RunTestsAsync(SkillCompilation(SkillFiles(page)));
 
         // assert
-        Assert.Equal(FactMarker().Count(ReadSkillPage(page)), tests.Length);
-        Assert.NotEmpty(tests);
+        Assert.Equal(TestMarker().Count(ReadSkillPage(page)), passed);
+        Assert.NotEqual(0, passed);
+    }
+
+    // The Markdown files of the package by their path in it, as Foam.csproj packs them.
+    private static Dictionary<string, string> PackagedDocs()
+    {
+        var files = new Dictionary<string, string> { ["/docs/llms.txt"] = Path.Combine(s_skillFolder, "..", "llms.txt") };
+        Add(s_guideFolder, "/docs");
+        Add(Path.Combine(s_repositoryRoot, "docs", "foam"), "/docs");
+        Add(s_skillFolder, "/docs/agents");
+        return files;
+
+        void Add(string folder, string target)
+        {
+            foreach (var file in Directory.EnumerateFiles(folder, "*.md", SearchOption.AllDirectories))
+            {
+                files.Add(Path.GetFullPath(Path.Combine(target, Path.GetRelativePath(folder, file))), file);
+            }
+        }
     }
 
     private static CompilationTest SkillCompilation(Dictionary<string, string> files)
@@ -297,9 +291,6 @@ public partial class GuideTests
 
     [GeneratedRegex(@"^[ \t]*(```|~~~).*$", RegexOptions.Multiline)]
     private static partial Regex Fence();
-
-    [GeneratedRegex(@"^\s*\[Fact\]$", RegexOptions.Multiline)]
-    private static partial Regex FactMarker();
 
     [GeneratedRegex(@"\]\((?<path>[^)\s]+)\)")]
     private static partial Regex SkillLink();

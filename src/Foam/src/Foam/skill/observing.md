@@ -136,4 +136,4 @@ CanWrite failed: AccessDenied
 
 - **The runtime calls the tracing listener on every run of a traced step**, also when nothing collects the spans. With the default selection, that is every asynchronous step and every composition that calls one.
 - **A loop creates one span for each run.** `ForEach` over 1,000 items with an asynchronous step creates 1,000 spans of that step. Select fewer calls, or trace the composition and not the item step.
-- **Observing changes no result, no exception and no `AsyncLocal<T>` value** that your `[Step]` records return, throw or read. Only a step written by hand, without `[Step]`, can [behave differently](../observing-steps.md#what-changes-while-a-step-is-observed).
+- **Observing changes no result, no exception and no `AsyncLocal<T>` value** that your `[Step]` records return, throw or read. Only a step written by hand, without `[Step]`, can [behave differently](../runtime-plans.md#observe-steps-with-listeners).

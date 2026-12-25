@@ -1,6 +1,6 @@
 # Test steps
 
-Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. The tests use xUnit, and nothing in Foam depends on the test framework. For depth, see the guide on [replacing a step in a test](../testing.md).
+Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. The tests use xUnit, and nothing in Foam depends on the test framework. For depth, see the guide on [replacing a step in a test](../testing.md#replace-a-step).
 
 **In a test project of its own, add two global usings.** Such a project references the project of the steps and needs `global using Foam;`, and one `global using static Projects.Steps;` for each namespace whose steps the tests call. Without them the test class below does not compile: the build reports CS0246 for `StepReplacement`, then CS1955 at each factory call. The `Projects` project of this page has both.
 

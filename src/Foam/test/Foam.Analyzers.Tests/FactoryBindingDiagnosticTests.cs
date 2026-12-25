@@ -62,7 +62,7 @@ public sealed class FactoryBindingDiagnosticTests
             "'CanWrite' in 'global::Projects.Preview' binds to the wrong operation. "
                 + "C# selects the type 'global::Projects.CanWrite', not the Foam factory 'global::Projects.Steps.CanWrite(int)'. "
                 + "Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 "
-                + "or docs/diagnostics/FOAM206.md in the Foam package.",
+                + "or docs/diagnostics/foam206.md in the Foam package.",
             issue.GetMessage());
     }
 

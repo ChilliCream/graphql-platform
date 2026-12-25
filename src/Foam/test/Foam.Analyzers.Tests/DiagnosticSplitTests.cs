@@ -32,7 +32,7 @@ public sealed class DiagnosticSplitTests
 
         // assert
         var diagnostic = Assert.Single(run.GeneratorDiagnostics, issue => issue.Id == id);
-        Assert.Equal("docs/diagnostics/" + id + ".md", diagnostic.Properties["foam.docs"]);
+        Assert.Equal("docs/diagnostics/" + id.ToLowerInvariant() + ".md", diagnostic.Properties["foam.docs"]);
     }
 
     [Fact]

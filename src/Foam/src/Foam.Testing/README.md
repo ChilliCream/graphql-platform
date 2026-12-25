@@ -2,7 +2,7 @@
 
 `Foam.Testing` records which steps a test ran, prints plans and compares a generated method with its plan.
 
-To run a function instead of a step, you do not need this package. Every generated step has a `Replace` method, see [Replace a step in a test](../../docs/testing.md) (`docs/testing.md` in the `Foam` package).
+To run a function instead of a step, you do not need this package. Every generated step has a `Replace` method, see [Replace a step](https://chillicream.com/docs/foam/testing#replace-a-step) (`docs/testing.md` in the `Foam` package).
 
 ## Record the steps that ran
 
@@ -32,7 +32,7 @@ var result = await executor.ExecuteAsync(Lookup(42));
 
 ## Print a plan
 
-`plan.ToText()` prints the tree for snapshots, with the static step type of each call. It expands linked plans and marks recursive links instead of following them. The plan model is [experimental](../../docs/runtime-plans.md) (`docs/runtime-plans.md` in the `Foam` package).
+`plan.ToText()` prints the tree for snapshots, with the static step type of each call. It expands linked plans and marks recursive links instead of following them. The plan model is [experimental](../../../../docs/foam/runtime-plans.md) (`docs/runtime-plans.md` in the `Foam` package).
 
 ## Test diagnostics
 

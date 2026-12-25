@@ -53,7 +53,7 @@ public record Missing;
     "WarningLevel": 0,
     "Location": "Read.cs: (5,36)-(5,40)",
     "MessageFormat": "{0}",
-    "Message": "'Load(Id)' in 'global::App.Read' binds to the wrong operation. C# selects 'App.Base.Load(int)', not 'Alpha.Load'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/FOAM206.md in the Foam package.",
+    "Message": "'Load(Id)' in 'global::App.Read' binds to the wrong operation. C# selects 'App.Base.Load(int)', not 'Alpha.Load'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -61,7 +61,7 @@ public record Missing;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM206.md",
+      "foam.docs": "docs/diagnostics/foam206.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

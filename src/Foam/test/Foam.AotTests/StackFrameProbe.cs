@@ -20,7 +20,7 @@ internal sealed partial record LookupPipeline(int Index)
     private IStep<int> Execute() => Constant(Index).Map(index => s_values[index]);
 }
 
-// Pins which frames optimized code leaves in a trace. "Stack traces" in docs/architecture.md describes the limits.
+// Pins which frames optimized code leaves in a trace. "Stack traces" in docs/foam/architecture.md describes the limits.
 internal static class StackFrameProbe
 {
     private const string Lambda = "StackFrameProbe.<>c.";

@@ -464,7 +464,7 @@ public class GeneratedTypeNameTests
         AssertSignatureRejection(rejected, "Row");
         Assert.Equal("Generated code cannot expose the inaccessible type 'global::Read.Row' used in 'Read'. "
             + "Make the type accessible to generated code: use a public type for a public step, or an internal type for an internal step. "
-            + "See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/FOAM222.md in the Foam package.",
+            + "See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.",
             Assert.Single(rejected.GeneratorDiagnostics).GetMessage());
         corrected.AssertValid();
     }
@@ -662,7 +662,7 @@ public class GeneratedTypeNameTests
         Assert.Equal(
             "Generated code cannot expose the inaccessible type 'global::Read.Oops' used in 'Read'. "
                 + "Make the type accessible to generated code: use a public type for a public step, or an internal type for an internal step. "
-                + "See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/FOAM222.md in the Foam package.",
+                + "See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.",
             Assert.Single(run.GeneratorDiagnostics).GetMessage());
     }
 

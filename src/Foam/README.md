@@ -22,11 +22,11 @@ If the project disappeared, the caller gets `ProjectNotFound`. If the check deni
 
 Call `await executor.ExecuteAsync(RenameProject(1, "Launch"), cancellationToken)` with `using Foam;`, `using static Projects.Steps;`, and an `IStepExecutor` from `services.AddFoam()`. In a script or a console app, pass the services to the executor: `new StepExecutor(new ProjectStore())`. The leaves get their services from the `IServiceProvider` given to `new StepExecutor(...)`, or from the current scope when `AddFoam()` supplies the executor.
 
-[Write your first step](docs/getting-started.md) to see how a caller handles a missing project, then build the rename and try removing its check.
+[Write your first step](https://chillicream.com/docs/foam/first-step) to see how a caller handles a missing project, then [add the check](https://chillicream.com/docs/foam/conditions) and see the build fail without it.
 
 ## Run the finished example
 
-Use the .NET 11 SDK. From `Foam/`, run the [Projects example](examples/Projects).
+Use the .NET 11 SDK. From `src/Foam`, run the [Projects example](examples/Projects).
 
 ```sh
 dotnet run --project examples/Projects
@@ -46,17 +46,17 @@ The example uses an in-memory store. The final title lookup prints `Launch` beca
 
 ## Build on the example
 
-- [Compose steps](docs/composition.md) with query syntax or fluent methods. Follow the values through the rename and handle one kind of failure.
-- [Reuse a permission check](docs/conditions.md) when more than one operation needs the same permission.
-- [Run steps from your app](docs/dispatch.md) with services and cancellation. Match the outcomes your caller can receive.
-- [Replace a step in a test](docs/testing.md) to make a lookup return fixed data or a check fail.
+- [Compose steps](https://chillicream.com/docs/foam/composition) with query syntax or fluent methods, and [handle one kind of failure](https://chillicream.com/docs/foam/errors/handling-errors).
+- [Reuse a permission check](https://chillicream.com/docs/foam/conditions) when more than one operation needs the same permission.
+- [Run steps from your app](https://chillicream.com/docs/foam/running-steps) with services and cancellation. Match the outcomes your caller can receive.
+- [Replace a step in a test](https://chillicream.com/docs/foam/testing#replace-a-step) to make a lookup return fixed data or a check fail.
 - [Run a catalog API](examples/Catalog) that chains lookups, returns typed errors, and checks writes before saving.
 
 ## Optional integrations and tools
 
-- [Retry and manage resources](docs/resources.md) when storage can be busy or work needs cleanup. [Write a wrapper](docs/wrapping-steps.md) to share a resource boundary or count calls.
-- [Dispatch a step through Mocha](docs/mocha.md) if your app already uses its mediator.
-- [Observe steps](docs/observing-steps.md) with a listener that times, logs or traces the calls you select.
-- [Look up a build diagnostic](docs/diagnostics.md) by code.
+- [Retry](https://chillicream.com/docs/foam/errors/retry) when storage can be busy, and [manage resources](https://chillicream.com/docs/foam/resources) when work needs cleanup. The [Transactions example](examples/Transactions) does both. [Write a wrapper](https://chillicream.com/docs/foam/wrapping-steps) to share a resource boundary or count calls.
+- [Dispatch a step through Mocha](https://chillicream.com/docs/foam/hosting#mocha) if your app already uses its mediator.
+- [Observe steps](https://chillicream.com/docs/foam/observing-steps) with a listener that times, logs or traces the calls you select.
+- [Look up a build diagnostic](https://chillicream.com/docs/foam/diagnostics) by code.
 
-For work on Foam itself, see the [implementation guide](docs/architecture.md) and [benchmark instructions](docs/benchmarks.md).
+The source of these guides is in [`website/content/docs/foam`](../../website/content/docs/foam). The `Foam` package holds a copy in `docs/`. For work on Foam itself, see the [implementation guide](../../docs/foam/architecture.md), [how to write a diagnostic](../../docs/foam/diagnostic-messages.md) and the [benchmark instructions](../../docs/foam/benchmarks.md).

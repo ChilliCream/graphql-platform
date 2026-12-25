@@ -45,7 +45,7 @@ namespace Alpha; public record Missing;
     "WarningLevel": 0,
     "Location": "Read.cs: (8,40)-(8,68)",
     "MessageFormat": "{0}",
-    "Message": "'App.Read' cannot compose 'Remote::Alpha.Steps.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/FOAM201.md in the Foam package.",
+    "Message": "'App.Read' cannot compose 'Remote::Alpha.Steps.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -53,7 +53,7 @@ namespace Alpha; public record Missing;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM201.md",
+      "foam.docs": "docs/diagnostics/foam201.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

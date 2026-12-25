@@ -97,7 +97,7 @@ Modified Foam.Root.App.Read.g.cs
     "WarningLevel": 0,
     "Location": "Read.cs: (6,56)-(6,60)",
     "MessageFormat": "{0}",
-    "Message": "No step named 'Load' in 'Area.Beta.Steps'. Call the step as 'Alpha.Steps.Load(...)'. Step signature: 'Load(int)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/FOAM210.md in the Foam package.",
+    "Message": "No step named 'Load' in 'Area.Beta.Steps'. Call the step as 'Alpha.Steps.Load(...)'. Step signature: 'Load(int)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -105,7 +105,7 @@ Modified Foam.Root.App.Read.g.cs
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "Alpha.Steps.Load(int)",
-      "foam.docs": "docs/diagnostics/FOAM210.md",
+      "foam.docs": "docs/diagnostics/foam210.md",
       "foam.fact": "",
       "foam.fix": "Alpha.Steps.Load",
       "foam.input": "Load",

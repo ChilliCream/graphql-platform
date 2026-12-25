@@ -19,7 +19,7 @@ namespace App;
     "WarningLevel": 0,
     "Location": "Steps.cs: (2,74)-(2,78)",
     "MessageFormat": "{0}",
-    "Message": "'App.Job' builds steps dynamically in 'Work'. 'Work' determines the work at runtime. Run the data-dependent work inside a leaf returning 'Result<global::System.Int32>'. Compose that leaf at this site. Do not move dynamic plan construction into an 'IStep<T>' helper. See https://chillicream.com/docs/foam/diagnostics/foam213 or docs/diagnostics/FOAM213.md in the Foam package.",
+    "Message": "'App.Job' builds steps dynamically in 'Work'. 'Work' determines the work at runtime. Run the data-dependent work inside a leaf returning 'Result<global::System.Int32>'. Compose that leaf at this site. Do not move dynamic plan construction into an 'IStep<T>' helper. See https://chillicream.com/docs/foam/diagnostics/foam213 or docs/diagnostics/foam213.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -27,7 +27,7 @@ namespace App;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM213.md",
+      "foam.docs": "docs/diagnostics/foam213.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

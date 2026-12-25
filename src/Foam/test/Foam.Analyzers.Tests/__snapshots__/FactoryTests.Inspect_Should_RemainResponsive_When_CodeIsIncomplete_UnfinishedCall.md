@@ -45,7 +45,7 @@ using static Foam.Flow;
     "WarningLevel": 0,
     "Location": "Steps.cs: (4,76)-(4,84)",
     "MessageFormat": "{0}",
-    "Message": "'Unknown(' in 'Read' does not name a known step. No visible Foam factory matches 'Unknown'. Call the intended '[Step]' record through its namespace's 'Steps' factory. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/FOAM210.md in the Foam package.",
+    "Message": "'Unknown(' in 'Read' does not name a known step. No visible Foam factory matches 'Unknown'. Call the intended '[Step]' record through its namespace's 'Steps' factory. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -53,7 +53,7 @@ using static Foam.Flow;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM210.md",
+      "foam.docs": "docs/diagnostics/foam210.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -67,7 +67,7 @@ using static Foam.Flow;
     "WarningLevel": 0,
     "Location": "Steps.cs: (4,84)-(4,85)",
     "MessageFormat": "{0}",
-    "Message": "'Read.Execute' does not have a liftable body. Correct the method syntax and return one composition expression. See https://chillicream.com/docs/foam/diagnostics/foam217 or docs/diagnostics/FOAM217.md in the Foam package.",
+    "Message": "'Read.Execute' does not have a liftable body. Correct the method syntax and return one composition expression. See https://chillicream.com/docs/foam/diagnostics/foam217 or docs/diagnostics/foam217.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -76,7 +76,7 @@ using static Foam.Flow;
     "Properties": {
       "foam.candidates": "",
       "foam.composition": "Read",
-      "foam.docs": "docs/diagnostics/FOAM217.md",
+      "foam.docs": "docs/diagnostics/foam217.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

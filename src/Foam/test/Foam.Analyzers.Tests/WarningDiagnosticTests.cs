@@ -181,5 +181,5 @@ public sealed class WarningDiagnosticTests
         """);
 
     private static string Docs(string id)
-        => $"See https://chillicream.com/docs/foam/diagnostics/{id.ToLowerInvariant()} or docs/diagnostics/{id}.md in the Foam package.";
+        => $"See https://chillicream.com/docs/foam/diagnostics/{id.ToLowerInvariant()} or docs/diagnostics/{id.ToLowerInvariant()}.md in the Foam package.";
 }

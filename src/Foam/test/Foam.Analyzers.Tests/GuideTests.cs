@@ -18,11 +18,9 @@ public partial class GuideTests
     public void Diagnostics_Should_DocumentEveryRule_When_AnalyzerAddsAnId()
     {
         // arrange
-        var markdown = Read("diagnostics/README");
-        var start = markdown.IndexOf("\n## Catalog\n", StringComparison.Ordinal);
-        var end = markdown.IndexOf("\n### FOAM9xx: Runtime errors\n", StringComparison.Ordinal);
-        Assert.True(start >= 0, "The diagnostic catalog must have a '## Catalog' heading.");
-        Assert.True(end > start, "The runtime errors must follow the analyzer rules in the catalog.");
+        var markdown = Read("diagnostics/index");
+        var end = markdown.IndexOf("\n# Runtime errors\n", StringComparison.Ordinal);
+        Assert.True(end > 0, "The runtime errors must follow the analyzer rules in the catalog.");
         var ids = typeof(Errors)
             .GetFields(BindingFlags.Public | BindingFlags.Static)
             .Select(static field => field.GetValue(null))
@@ -32,7 +30,7 @@ public partial class GuideTests
 
         // act
         var documented = CatalogRow()
-            .Matches(markdown[start..end])
+            .Matches(markdown[..end])
             .Select(static match => match.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -62,129 +60,124 @@ public partial class GuideTests
         Assert.All(expectedRows, row => Assert.Contains(row, rows));
     }
 
-    [Fact]
-    public async Task Composition_Should_CompileEveryExample_When_UsingTheTutorialModel()
+    [Theory]
+    [MemberData(nameof(Syntaxes))]
+    public async Task FirstStep_Should_PrintTheDocumentedOutput_When_ReadInOrder(string syntax)
     {
         // arrange
-        var test = new CompilationTest(ImplicitUsings);
-        AddTutorialSources(test, Read("getting-started"));
-        test.Add(
-            """
-            using Foam;
-            using static Foam.Flow;
-            namespace Projects;
-            public sealed record EditRejected(int Id);
-
-            [Step] public partial record CreateProject(int Id)
-            {
-                private Result<Project> Execute() => Ok(new Project(Id, "New", true));
-            }
-            """,
-            "Create.cs");
-        var examples = MethodBlock().Matches(Read("composition"));
-        for (var i = 0; i < examples.Count; i++)
+        var page = Read("first-step");
+        var examples = GuideExample.ReadAll(page).Where(example => example.Syntax.Length == 0 || example.Syntax == syntax).ToArray();
+        var program = Array.FindIndex(examples, example => example.Code.Contains("new StepExecutor", StringComparison.Ordinal));
+        // The page tells the reader to write everything before the program into Steps.cs.
+        var steps = string.Join("\n\n", examples.Take(program).Select(example => example.Code));
+        var files = new Dictionary<string, string>
         {
-            test.Add(
-                $$"""
-                using Foam;
-                using static Foam.Flow;
-                namespace Projects;
-                [Step] public partial record Example{{i}}(int Id, string Name)
-                {
-                    {{examples[i].Groups["code"].Value}}
-                }
-                """,
-                $"Example{i}.cs");
-        }
+            ["Steps.cs"] = steps,
+            ["Program.cs"] = examples[program].Code
+        };
+        var readOnly = new Dictionary<string, string>
+        {
+            ["Steps.cs"] = steps,
+            ["Program.cs"] = WithReadOnlyProject(examples[program].Code)
+        };
+        var expected = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value;
 
         // act
-        var result = test.Run();
+        var output = await CompileAndRunAsync(files);
+        var readOnlyOutput = await CompileAndRunAsync(readOnly);
 
         // assert
-        Assert.True(examples.Count >= 10);
-        result.AssertValid();
-        Assert.Empty(await result.AnalyzeAsync());
+        Assert.Equal(expected, output);
+        // No step reads the flag yet.
+        Assert.Contains("The first call still prints `Renamed to Launch`", page, StringComparison.Ordinal);
+        Assert.Equal(expected, readOnlyOutput);
     }
 
-    [Fact]
-    public async Task GettingStarted_Should_RunAtEachCheckpoint_When_ReadInOrder()
+    [Theory]
+    [MemberData(nameof(Syntaxes))]
+    public async Task Conditions_Should_DenyTheReadOnlyProject_When_ContinuingTheFirstStep(string syntax)
     {
         // arrange
-        var files = new Dictionary<string, string>();
-        var outputs = new List<string>();
-        var markdown = Read("getting-started");
-        var expected = OutputBlock().Matches(markdown).Take(4).Select(m => m.Groups["text"].Value);
+        var program = WithDeniedArm(Example("first-step", "", "new StepExecutor"));
 
         // act
-        foreach (Match match in CodeBlock().Matches(markdown))
-        {
-            var path = match.Groups["file"].Value;
-            files[path] = match.Groups["code"].Value;
-            if (path == "Program.cs")
-            {
-                outputs.Add(await CompileAndRunAsync(files));
-            }
-        }
+        var writable = await RunProgramAsync(TutorialProject(syntax, isChecked: true).AddExample(program).Compile());
+        var readOnly = await RunProgramAsync(
+            TutorialProject(syntax, isChecked: true).AddExample(WithReadOnlyProject(program)).Compile());
 
         // assert
-        Assert.Equal(4, outputs.Count);
-        Assert.Equal(expected, outputs);
+        Assert.Equal("Renamed to Launch\nCannot find 99\n", writable);
+        Assert.Equal("Read-only project\nCannot find 99\n", readOnly);
     }
 
-    [Fact]
-    public async Task GettingStarted_Should_ReportBothDocumentedErrors_When_TheCheckIsRemoved()
+    [Theory]
+    [MemberData(nameof(Syntaxes))]
+    public async Task Conditions_Should_ReportBothErrors_When_TheCheckIsMissing(string syntax)
     {
         // arrange
-        var markdown = Read("getting-started");
-        var test = new CompilationTest(ImplicitUsings, outputKind: OutputKind.ConsoleApplication);
-        AddTutorialSources(test, markdown, omitCheck: true);
-        var program = CodeBlock().Matches(markdown).Last(m => m.Groups["file"].Value == "Program.cs");
-        test.Add(program.Groups["code"].Value, "Program.cs");
-        var expected = OutputBlock().Matches(markdown).Last().Groups["text"].Value.TrimEnd().Split('\n');
-        var cancellationToken = TestContext.Current.CancellationToken;
+        var program = WithDeniedArm(Example("first-step", "", "new StepExecutor"));
+        var test = TutorialProject(syntax, isChecked: false).AddExample(program).Compile();
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+        var issue = Assert.Single(await run.AnalyzeAsync());
+        var compiler = run
+            .Output.GetDiagnostics(TestContext.Current.CancellationToken)
+            .Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning);
+
+        // assert
+        Assert.Equal("FOAM401", issue.Id);
+        Assert.StartsWith(DocumentedMessage("conditions/index"), $"error {issue.Id}: {issue.GetMessage()}", StringComparison.Ordinal);
+        // Without the check, the operation cannot return AccessDenied, so the arm for it does not compile either.
+        Assert.Equal("CS8121", Assert.Single(compiler).Id);
+    }
+
+    [Theory]
+    [MemberData(nameof(Syntaxes))]
+    public async Task Conditions_Should_RequireAnArmForTheDenial_When_TheOperationChecksTheProject(string syntax)
+    {
+        // arrange
+        var program = Example("first-step", "", "new StepExecutor");
+        var test = TutorialProject(syntax, isChecked: true).AddExample(program).Compile();
 
         // act
         var run = test.Run();
-        var diagnostics = (await run.AnalyzeAsync())
-            .Concat(run.Output.GetDiagnostics(cancellationToken))
-            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(d =>
-            {
-                var location = d.Location.GetLineSpan();
-                var start = location.StartLinePosition;
-                var severity = d.Severity.ToString().ToLowerInvariant();
-                return $"{location.Path}({start.Line + 1},{start.Character + 1}): {severity} {d.Id}: {d.GetMessage()}";
-            });
+        var compiler = run
+            .Output.GetDiagnostics(TestContext.Current.CancellationToken)
+            .Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning);
 
         // assert
-        Assert.Equal(expected, diagnostics);
+        var issue = Assert.Single(compiler);
+        Assert.Equal("CS8509", issue.Id);
+        Assert.Contains("AccessDenied", issue.GetMessage(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task MissingConditionPage_Should_MatchTheDiagnostic_When_TheCheckIsMissing()
+    [Theory]
+    [MemberData(nameof(Syntaxes))]
+    public async Task MissingConditionPage_Should_MatchTheDiagnostic_When_TheCheckIsMissing(string syntax)
     {
         // arrange
-        var page = Read("diagnostics/FOAM401");
-        var snippets = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
-        Assert.Equal(3, snippets.Length);
-        var uncheckedPlan = new CompilationTest(snippets[0]);
-        uncheckedPlan.Add(snippets[1], "SaveProject.cs");
-        var checkedPlan = new CompilationTest(snippets[0]);
-        checkedPlan.Add(snippets[2], "SaveProject.cs");
+        var correct = Example("diagnostics/foam401", syntax, "Rename(project, Name)");
+        var missing = string.Join('\n', correct.Split('\n').Where(line => !line.Contains("CanWrite", StringComparison.Ordinal)));
+        Assert.NotEqual(correct, missing);
 
         // act
-        var diagnostic = Assert.Single(await uncheckedPlan.Run().AnalyzeAsync());
-        var repaired = checkedPlan.Run();
+        var issue = Assert.Single(await Compile(missing).Run().AnalyzeAsync());
+        var repaired = Compile(correct).Run();
 
         // assert
-        Assert.Equal("FOAM401", diagnostic.Id);
-        Assert.Equal(Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.Trim(), diagnostic.GetMessage());
-        Assert.Equal("Projects.Save", diagnostic.Properties["foam.step"]);
-        Assert.Equal("Project", diagnostic.Properties["foam.input"]);
-        Assert.Equal("global::Projects.Writable", diagnostic.Properties["foam.fact"]);
-        Assert.Equal("", diagnostic.Properties["foam.fix"]);
+        Assert.Equal("FOAM401", issue.Id);
+        Assert.StartsWith(DocumentedMessage("diagnostics/foam401"), $"error {issue.Id}: {issue.GetMessage()}", StringComparison.Ordinal);
+        Assert.Equal("Projects.Rename", issue.Properties["foam.step"]);
+        Assert.Equal("Project", issue.Properties["foam.input"]);
+        Assert.Equal("global::Projects.Writable", issue.Properties["foam.fact"]);
         repaired.AssertValid();
         Assert.Empty(await repaired.AnalyzeAsync());
+
+        CompilationTest Compile(string expression)
+            => CreateGuideProject("diagnostics/foam401")
+                .AddComposition("RenameChecked(int Id, string Name)", "Project", expression)
+                .Compile();
     }
 
     [Theory]
@@ -237,7 +230,9 @@ public partial class GuideTests
     public async Task RuntimePlans_Should_PrintTheDocumentedResults_When_InspectingAndRewriting()
     {
         // arrange
-        var chapter = Read("runtime-plans");
+        var chapter = File
+            .ReadAllText(Path.Combine(s_repositoryRoot, "docs", "foam", "runtime-plans.md"))
+            .ReplaceLineEndings("\n");
         var example = Assert.Single(ChapterBlock().Matches(chapter)).Groups["code"].Value;
         var files = new Dictionary<string, string> { ["Program.cs"] = example };
         var expected = Assert.Single(OutputBlock().Matches(chapter)).Groups["text"].Value;
@@ -249,83 +244,40 @@ public partial class GuideTests
         Assert.Equal(expected, output);
     }
 
-    [Fact]
-    public async Task Mocha_Should_CompileEveryExample_When_UsingTheProjectStore()
+    // The project of the reader after "Your First Step" and "Conditions", without the types that the other pages assume.
+    private static GuideProject TutorialProject(string syntax, bool isChecked)
+        => new GuideProject()
+            .AddDeclarations(GuideExample.ReadAll(Read("first-step")), syntax)
+            .AddDeclarations(GuideExample.ReadAll(Read("conditions/index")), syntax)
+            .AddComposition(
+                "RenameProject(int Id, string Name)",
+                "Project",
+                GuideExample
+                    .ReadAll(Read("conditions/index"))
+                    .First(example => example.Syntax == syntax && example.Ids.Length == (isChecked ? 0 : 1))
+                    .Code.Replace(" // FOAM401", "", StringComparison.Ordinal));
+
+    private static string WithReadOnlyProject(string program)
     {
-        // arrange
-        var chapter = Read("mocha");
-        var test = new CompilationTest(ImplicitUsings, outputKind: OutputKind.ConsoleApplication, withMocha: true);
-        test.AddReference(
-            MetadataReference.CreateFromFile(
-                typeof(Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions)
-                    .Assembly
-                    .Location));
-        var files = CodeBlock().Matches(chapter);
-        foreach (Match file in files)
-        {
-            test.Add(file.Groups["code"].Value, file.Groups["file"].Value);
-        }
-        test.Add(
-            $$"""
-            using Foam;
-            using static Foam.Flow;
-            using static Projects.Steps;
-            namespace Projects;
-
-            public sealed record InvalidName;
-
-            [Step]
-            internal readonly partial record struct Rename(Project Project, string Name)
-            {
-                private Result<Project> Execute(ProjectStore store)
-                {
-                    if (string.IsNullOrWhiteSpace(Name))
-                    {
-                        return Error(new InvalidName());
-                    }
-
-                    store.Current = Project with { Name = Name };
-                    return Ok(store.Current);
-                }
-            }
-
-            {{Snippet(chapter, "[Step]", "record RenameProject")}}
-            """,
-            "Rename.cs");
-
-        // act
-        var run = test.Run();
-
-        // assert
-        Assert.Equal(ChapterBlock().Matches(chapter).Count, files.Count + 1);
-        run.AssertValid();
-        Assert.Empty(await run.AnalyzeAsync());
+        const string writable = "store.Save(new Project(1, \"Draft\", Writable: true));";
+        Assert.Contains(writable, program, StringComparison.Ordinal);
+        return program.Replace(writable, Example("first-step", "", "Writable: false"), StringComparison.Ordinal);
     }
 
-    private static void AddTutorialSources(CompilationTest test, string chapter, bool omitCheck = false)
+    private static string WithDeniedArm(string program)
     {
-        foreach (Match match in CodeBlock().Matches(chapter))
-        {
-            var file = match.Groups["file"].Value;
-            if (file == "Program.cs")
-            {
-                continue;
-            }
-
-            var source = match.Groups["code"].Value;
-            if (omitCheck && file == "RenameProject.cs")
-            {
-                source = source.Replace("           where CanWrite(project)\n", "", StringComparison.Ordinal);
-            }
-
-            test.Add(source, file);
-        }
+        const string arm = "AccessDenied => \"Read-only project\"";
+        const string next = "ProjectNotFound missing =>";
+        Assert.Contains($"`{arm}`", Read("conditions/index"), StringComparison.Ordinal);
+        Assert.Contains(next, program, StringComparison.Ordinal);
+        return program.Replace(next, $"{arm},\n            {next}", StringComparison.Ordinal);
     }
 
-    private static async Task<string> CompileAndRunAsync(
-        Dictionary<string, string> files,
-        bool withResilience = false,
-        bool withTesting = false)
+    // A page quotes the start of a message, up to the part that suggests a fix.
+    private static string DocumentedMessage(string page)
+        => Assert.Single(OutputBlock().Matches(Read(page))).Groups["text"].Value.TrimEnd();
+
+    private static async Task<string> CompileAndRunAsync(Dictionary<string, string> files, bool withResilience = false)
     {
         var test = new CompilationTest(
             ImplicitUsings,
@@ -334,16 +286,16 @@ public partial class GuideTests
         AddDependencyInjection(test);
         test.AddReference(
             MetadataReference.CreateFromFile(typeof(System.Diagnostics.ActivitySource).Assembly.Location));
-        if (withTesting)
-        {
-            test.AddReference(MetadataReference.CreateFromFile(typeof(Foam.Testing.CallLog).Assembly.Location));
-        }
-
         foreach (var (path, source) in files)
         {
             test.Add(source, path);
         }
 
+        return await RunProgramAsync(test);
+    }
+
+    private static async Task<string> RunProgramAsync(CompilationTest test)
+    {
         var run = test.Run();
         run.AssertValid();
         Assert.Empty(await run.AnalyzeAsync());
@@ -379,8 +331,8 @@ public partial class GuideTests
                     .Location));
     }
 
-    private static string Read(string name)
-        => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "docs", name + ".md")).ReplaceLineEndings("\n");
+    private static string Read(string page)
+        => File.ReadAllText(Path.Combine(s_guideFolder, page + ".md")).ReplaceLineEndings("\n");
 
     private static string FindFoamRoot()
     {
@@ -398,14 +350,6 @@ public partial class GuideTests
         throw new DirectoryNotFoundException($"Could not find Foam.slnx above '{AppContext.BaseDirectory}'.");
     }
 
-    [GeneratedRegex(@"^\| (FOAM\d{3}) \|", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\| \[(FOAM\d{3})\]\([^)]+\) \|", RegexOptions.Multiline)]
     private static partial Regex CatalogRow();
-
-    [GeneratedRegex(@"^```csharp\n(?<code>private IStep<.*?)\n^```$", RegexOptions.Singleline | RegexOptions.Multiline)]
-    private static partial Regex MethodBlock();
-
-    [GeneratedRegex(
-        @"^```csharp\n// (?<file>\w+\.cs)\n(?<code>.*?)\n^```$",
-        RegexOptions.Singleline | RegexOptions.Multiline)]
-    private static partial Regex CodeBlock();
 }

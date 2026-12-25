@@ -76,9 +76,9 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 | Lookup | `Get<Entity>By<Key>`, with no condition in the name, so that readers and writers share it | `GetProjectById` | `GetWritableProject` |
 | Check: a leaf that proves a condition | `Can<Verb>`, returns `Result<Unit>`, marks its input `[Post<...>]` | `CanWrite` | `WritePermissionCheck` |
 | Fact: the empty class that names the condition | An adjective | `Writable`, `Tracked` | `CanWriteMarker` |
-| Error | What happened, as a plain record that is at least as visible as the steps that return it ([FOAM222](../diagnostics/FOAM222.md)) | `ProjectNotFound`, `AccessDenied` | `ProjectNotFoundError`, `AccessException` |
+| Error | What happened, as a plain record that is at least as visible as the steps that return it ([FOAM222](../diagnostics/foam222.md)) | `ProjectNotFound`, `AccessDenied` | `ProjectNotFoundError`, `AccessException` |
 | Wrapper: a step that runs a step it receives | What it adds, with the child first as `IStep<T> Next` | `Transaction<T>`, `CountCalls<T>` | `StepRunner<T>` |
-| Input or member of a step | Not a name that Foam generates: `Plan`, `Result`, `RunAsync`, and `Error` on a step that can fail or a wrapper that is not generic ([FOAM107](../diagnostics/FOAM107.md)) | `Reason` | `Error`, `Result` |
+| Input or member of a step | Not a name that Foam generates: `Plan`, `Result`, `RunAsync`, and `Error` on a step that can fail or a wrapper that is not generic ([FOAM107](../diagnostics/foam107.md)) | `Reason` | `Error`, `Result` |
 
 ## Cut steps for reuse
 
@@ -183,7 +183,7 @@ Failed: ProjectNotFound { Id = 3 }
 1. **Only an executor or a plan runs a step.** Keep `Execute` private and never call it. Inside a composition, never await, run or send anything: call the factory.
 2. **One match per step name.** If two imported namespaces declare the same step, qualify the call: `Projects.Steps.GetProjectById(id)`.
 3. **A check covers the name it received.** A changed value needs a new name and its own check. See [conditions](conditions.md).
-4. **Fix the first FOAM diagnostic first.** Its message names the step, what Foam found, and the edit to make. Its page is `diagnostics/<ID>.md` in the installed docs, which match your compiler: [diagnostics](diagnostics.md) says where they are and lists the frequent fixes. Done means the diagnostic is gone, the check or error that it protects is still in the plan, and a test covers it.
+4. **Fix the first FOAM diagnostic first.** Its message names the step, what Foam found, and the edit to make. Its page, such as `diagnostics/foam401.md`, is in the installed docs, which match your compiler: [diagnostics](diagnostics.md) says where they are and lists the frequent fixes. Done means the diagnostic is gone, the check or error that it protects is still in the plan, and a test covers it.
 
 ## Open the page for your task
 

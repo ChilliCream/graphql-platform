@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Foam.Tests;
 
-public sealed class RuntimeDiagnosticCatalogTests
+public sealed partial class RuntimeDiagnosticCatalogTests
 {
     [Fact]
     public void Catalog_Should_ListEveryRuntimeCode()
@@ -10,17 +10,18 @@ public sealed class RuntimeDiagnosticCatalogTests
         // arrange
         var foamRoot = FindFoamRoot();
         var source = File.ReadAllText(Path.Combine(foamRoot, "src", "Foam", "ThrowHelper.cs"));
-        var catalog = File.ReadAllText(Path.Combine(foamRoot, "docs", "diagnostics", "README.md"));
+        var catalog = File.ReadAllText(
+            Path.Combine(foamRoot, "..", "..", "website", "content", "docs", "foam", "diagnostics", "index.md"));
 
         // act
-        var sourceCodes = Regex
-            .Matches(source, "\"(FOAM9[0-9]{2})\"")
+        var sourceCodes = SourceCode()
+            .Matches(source)
             .Select(static match => match.Groups[1].Value)
             .Distinct()
             .Order(StringComparer.Ordinal)
             .ToArray();
-        var catalogCodes = Regex
-            .Matches(catalog, @"(?m)^\| (?:\[)?(FOAM9[0-9]{2})(?:\]\([^\r\n)]+\))? \|")
+        var catalogCodes = CatalogRow()
+            .Matches(catalog)
             .Select(static match => match.Groups[1].Value)
             .Order(StringComparer.Ordinal)
             .ToArray();
@@ -45,4 +46,10 @@ public sealed class RuntimeDiagnosticCatalogTests
 
         throw new DirectoryNotFoundException("Could not find the Foam solution directory.");
     }
+
+    [GeneratedRegex("\"(FOAM9[0-9]{2})\"")]
+    private static partial Regex SourceCode();
+
+    [GeneratedRegex(@"^\| \[(FOAM9[0-9]{2})\]\([^\r\n)]+\) \|", RegexOptions.Multiline)]
+    private static partial Regex CatalogRow();
 }

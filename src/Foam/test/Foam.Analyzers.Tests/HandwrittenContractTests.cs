@@ -95,7 +95,7 @@ public sealed class HandwrittenContractTests
         const string message = "'HandC' is composed in 'Owner' without its step contract. "
             + "Foam reads a '[StepContract]' only from another assembly, so 'HandC' can fail with unknown errors here. "
             + "Remove the attribute, or move 'HandC' to another project. "
-            + "See https://chillicream.com/docs/foam/diagnostics/foam224 or docs/diagnostics/FOAM224.md in the Foam package.";
+            + "See https://chillicream.com/docs/foam/diagnostics/foam224 or docs/diagnostics/foam224.md in the Foam package.";
         var tree = test.Compilation.SyntaxTrees.Single(tree => tree.FilePath == "Steps.cs");
         var spans = tree.GetRoot(TestContext.Current.CancellationToken).DescendantNodes()
             .OfType<ObjectCreationExpressionSyntax>().Select(creation => creation.Span).ToArray();

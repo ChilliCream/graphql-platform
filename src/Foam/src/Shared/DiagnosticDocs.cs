@@ -7,7 +7,7 @@ internal static class DiagnosticDocs
 {
     public const string BaseUrl = "https://chillicream.com/docs/foam/diagnostics/";
 
-    public static string PagePath(string id) => $"docs/diagnostics/{id.ToUpperInvariant()}.md";
+    public static string PagePath(string id) => $"docs/diagnostics/{id.ToLowerInvariant()}.md";
 
     public static string? HelpLink(string id) => Link(BaseUrl, id);
 

@@ -104,7 +104,7 @@ public class OptionalConstructorTests
         Assert.Equal("FOAM508", diagnostic.Id);
         Assert.Equal($"'{call}' omits child input '{inputName}'. 'Library.Verify' has no explicit child argument here. "
             + $"Pass the child directly as argument '{inputName}'. "
-            + "See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/FOAM508.md in the Foam package.",
+            + "See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/foam508.md in the Foam package.",
             diagnostic.GetMessage());
         Assert.Equal(call, consumer.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length));
         await run.GetSnapshot(caseName, reference: useReference ? producer : null, diagnostics: diagnostics)

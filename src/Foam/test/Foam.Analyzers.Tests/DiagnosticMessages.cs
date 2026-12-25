@@ -3,7 +3,7 @@ namespace Foam.Analyzers.Tests;
 internal static class DiagnosticMessages
 {
     public static string Docs(string id)
-        => $" See https://chillicream.com/docs/foam/diagnostics/{id.ToLowerInvariant()} or docs/diagnostics/{id}.md in the Foam package.";
+        => $" See https://chillicream.com/docs/foam/diagnostics/{id.ToLowerInvariant()} or docs/diagnostics/{id.ToLowerInvariant()}.md in the Foam package.";
 
     public static string MissingCondition(string call, string fact, string input, string value)
         => $"'{call}' requires '{fact}' on input '{input}' with value '{value}'.";

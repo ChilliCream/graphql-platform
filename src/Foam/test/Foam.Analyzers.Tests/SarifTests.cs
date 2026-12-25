@@ -68,7 +68,7 @@ public sealed class SarifTests
                 Assert.StartsWith("'Demo.A' never returns. Every path calls 'A → B → A' again.",
                     diagnostic.GetProperty("message").GetProperty("text").GetString(), StringComparison.Ordinal);
                 var properties = diagnostic.GetProperty("properties").GetProperty("customProperties");
-                Assert.Equal("docs/diagnostics/FOAM203.md", properties.GetProperty("foam.docs").GetString());
+                Assert.Equal("docs/diagnostics/foam203.md", properties.GetProperty("foam.docs").GetString());
                 Assert.Equal("Demo.A", properties.GetProperty("foam.step").GetString());
                 Assert.Equal([4, 5], diagnostic.GetProperty("relatedLocations").EnumerateArray()
                     .Select(location => location.GetProperty("physicalLocation").GetProperty("region").GetProperty("startLine").GetInt32()));

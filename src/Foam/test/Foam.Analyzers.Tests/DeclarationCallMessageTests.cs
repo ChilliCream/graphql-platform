@@ -24,7 +24,7 @@ public sealed class DeclarationCallMessageTests
         // assert
         var issue = Assert.Single(run.GeneratorDiagnostics, issue => issue.Id == id);
         Assert.DoesNotContain('\n', issue.GetMessage());
-        Assert.EndsWith($"See https://chillicream.com/docs/foam/diagnostics/{id.ToLowerInvariant()} or docs/diagnostics/{id}.md in the Foam package.",
+        Assert.EndsWith($"See https://chillicream.com/docs/foam/diagnostics/{id.ToLowerInvariant()} or docs/diagnostics/{id.ToLowerInvariant()}.md in the Foam package.",
             issue.GetMessage(), StringComparison.Ordinal);
         Assert.NotEmpty(issue.Properties["foam.step"]!);
         await run.GetSnapshot(caseName, diagnostics: [issue]).MatchMarkdownAsync(TestContext.Current.CancellationToken);

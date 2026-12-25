@@ -62,10 +62,10 @@ public sealed class StartupServiceCheckTests
                 + $"No service of type '{Namespace}Catalog' is registered for '{Namespace}FirstStep' at Steps.cs(1,2). "
                 + "Register the services before the host is built, or remove 'ValidateOnStart()' if this host does not "
                 + "run all of these steps. See https://chillicream.com/docs/foam/diagnostics/foam928 or "
-                + "docs/diagnostics/FOAM928.md in the Foam package.",
+                + "docs/diagnostics/foam928.md in the Foam package.",
             error.Message);
         Assert.Equal("FOAM928", error.Data["foam.code"]);
-        Assert.Equal("docs/diagnostics/FOAM928.md", error.Data["foam.docs"]);
+        Assert.Equal("docs/diagnostics/foam928.md", error.Data["foam.docs"]);
         Assert.Equal("https://chillicream.com/docs/foam/diagnostics/foam928", error.HelpLink);
         Assert.False(other.Started);
     }
@@ -423,7 +423,7 @@ public sealed class StartupServiceCheckTests
                 + "The provider supplies no 'IServiceProviderIsService' probe. "
                 + "Use a provider that supports checking registrations without resolving services, or remove "
                 + "'ValidateOnStart()'. See https://chillicream.com/docs/foam/diagnostics/foam929 or "
-                + "docs/diagnostics/FOAM929.md in the Foam package.",
+                + "docs/diagnostics/foam929.md in the Foam package.",
             error.Message);
         Assert.Equal("FOAM929", error.Data["foam.code"]);
     }
@@ -448,7 +448,7 @@ public sealed class StartupServiceCheckTests
                 + "No assembly that calls 'ValidateOnStart' supplied its steps. "
                 + "Build the project that calls 'ValidateOnStart' with the Foam source generator, or remove "
                 + "'ValidateOnStart()'. See https://chillicream.com/docs/foam/diagnostics/foam929 or "
-                + "docs/diagnostics/FOAM929.md in the Foam package.",
+                + "docs/diagnostics/foam929.md in the Foam package.",
             error.Message);
     }
 

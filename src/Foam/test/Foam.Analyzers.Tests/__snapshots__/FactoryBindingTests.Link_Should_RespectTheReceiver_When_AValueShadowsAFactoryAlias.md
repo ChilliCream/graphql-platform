@@ -48,7 +48,7 @@ public record Missing;
     "WarningLevel": 0,
     "Location": "Read.cs: (8,36)-(8,49)",
     "MessageFormat": "{0}",
-    "Message": "'App.Read' cannot compose 'Pick.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/FOAM201.md in the Foam package.",
+    "Message": "'App.Read' cannot compose 'Pick.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -56,7 +56,7 @@ public record Missing;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM201.md",
+      "foam.docs": "docs/diagnostics/foam201.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -70,7 +70,7 @@ public record Missing;
     "WarningLevel": 0,
     "Location": "Read.cs: (12,71)-(12,84)",
     "MessageFormat": "{0}",
-    "Message": "'App.ReadInLambda' cannot compose 'Pick.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/FOAM201.md in the Foam package.",
+    "Message": "'App.ReadInLambda' cannot compose 'Pick.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -78,7 +78,7 @@ public record Missing;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM201.md",
+      "foam.docs": "docs/diagnostics/foam201.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -92,7 +92,7 @@ public record Missing;
     "WarningLevel": 0,
     "Location": "Read.cs: (8,36)-(8,49)",
     "MessageFormat": "{0}",
-    "Message": "'App.Read' composes the result of helper 'Pick.Load'. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/FOAM212.md in the Foam package.",
+    "Message": "'App.Read' composes the result of helper 'Pick.Load'. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -101,7 +101,7 @@ public record Missing;
     "Properties": {
       "foam.candidates": "",
       "foam.composition": "App.Read",
-      "foam.docs": "docs/diagnostics/FOAM212.md",
+      "foam.docs": "docs/diagnostics/foam212.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",
@@ -116,7 +116,7 @@ public record Missing;
     "WarningLevel": 0,
     "Location": "Read.cs: (12,71)-(12,84)",
     "MessageFormat": "{0}",
-    "Message": "'App.ReadInLambda' composes the result of helper 'Pick.Load'. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/FOAM212.md in the Foam package.",
+    "Message": "'App.ReadInLambda' composes the result of helper 'Pick.Load'. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -125,7 +125,7 @@ public record Missing;
     "Properties": {
       "foam.candidates": "",
       "foam.composition": "App.ReadInLambda",
-      "foam.docs": "docs/diagnostics/FOAM212.md",
+      "foam.docs": "docs/diagnostics/foam212.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

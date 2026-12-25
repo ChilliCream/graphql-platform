@@ -1,6 +1,6 @@
 # Run a step and read its result
 
-Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the guide on [running work](../dispatch.md).
+Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the guide on [running work](../running-steps.md).
 
 There is one way to run a step: `await executor.ExecuteAsync(step, cancellationToken)`. It returns a `ValueTask`, also for a step in which nothing waits. A step has no method that you call yourself.
 
@@ -50,10 +50,10 @@ public sealed class RenameWorker(IServiceScopeFactory scopes)
 | `StepContext context` | The run itself: `context.Services`, `context.CancellationToken`, and `context.InvokeAsync(step)` |
 | Any other type | The service provider of the executor. The service is required, also when the parameter is nullable. |
 
-A service that is not registered throws an `InvalidOperationException` with the code [FOAM904](../diagnostics/FOAM904.md) when the first leaf that needs it runs. Two checks find it earlier, and neither resolves a service:
+A service that is not registered throws an `InvalidOperationException` with the code [FOAM904](../diagnostics/foam904.md) when the first leaf that needs it runs. Two checks find it earlier, and neither resolves a service:
 
-- **`ValidateOnStart()`** fails the start of a .NET host (`Host` or `WebApplication`) with [FOAM928](../diagnostics/FOAM928.md), which names every missing service and the steps that need it. It checks every step of the host project and of the projects it references, also a step that this host never runs. Call it only in a host that registers the services of all those steps.
-- **`Plan.Validate(provider).ThrowIfInvalid()`** checks one use case, with or without a host, and throws [FOAM922](../diagnostics/FOAM922.md), as the program below shows. Do not read `MissingServices` alone. A call that Foam could not check, such as a leaf of another project that the composition calls directly, is only in `UncheckedSteps`, also when its services are registered. `ThrowIfInvalid()` throws for either list. For an unchecked call, run the use case in a test.
+- **`ValidateOnStart()`** fails the start of a .NET host (`Host` or `WebApplication`) with [FOAM928](../diagnostics/foam928.md), which names every missing service and the steps that need it. It checks every step of the host project and of the projects it references, also a step that this host never runs. Call it only in a host that registers the services of all those steps.
+- **`Plan.Validate(provider).ThrowIfInvalid()`** checks one use case, with or without a host, and throws [FOAM922](../diagnostics/foam922.md), as the program below shows. Do not read `MissingServices` alone. A call that Foam could not check, such as a leaf of another project that the composition calls directly, is only in `UncheckedSteps`, also when its services are registered. `ThrowIfInvalid()` throws for either list. For an unchecked call, run the use case in a test.
 
 **Compose steps in a composition, not in a leaf.** A leaf can run a step with `context.InvokeAsync(step)` when only run-time data decides which step that is. Foam then checks nothing about that step: not its errors and not its conditions. `ProjectExists` shows the form:
 
@@ -189,6 +189,6 @@ Invalid: FOAM922, [FOAM922] Cannot verify the plan's service registrations. No s
 
 ## Use the rest when you need it
 
-- **Several kinds of success.** When a caller must tell two successful outcomes apart, such as `Assigned` and `AlreadyAssigned`, the leaf declares a union of them as its value. See [Keep multiple successful outcomes together](../dispatch.md#keep-multiple-successful-outcomes-together).
-- **Runtime async.** Foam works with the default compiler settings. The [setup section](../getting-started.md#set-up-a-console-app) of the tutorial names the project property that makes generated code faster.
+- **Several kinds of success.** When a caller must tell two successful outcomes apart, such as `Assigned` and `AlreadyAssigned`, the leaf declares a union of them as its value. See [Keep multiple successful outcomes together](../writing-steps.md#return-several-kinds-of-success).
+- **Runtime async.** Foam works with the default compiler settings. The guide on [running steps](../running-steps.md#runtime-async) names the project property that makes generated code faster.
 - **Mocha.** If the application sends messages through Mocha's `ISender`, a step can be the message, see [Mocha](mocha.md).

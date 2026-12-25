@@ -53,7 +53,7 @@ public sealed class CleanupDisposalTests
         Assert.Null(error.BodyException);
         Assert.Null(error.BodyFailure);
         Assert.Equal("FOAM923", error.Data["foam.code"]);
-        Assert.Equal("docs/diagnostics/FOAM923.md", error.Data["foam.docs"]);
+        Assert.Equal("docs/diagnostics/foam923.md", error.Data["foam.docs"]);
         Assert.Equal("https://chillicream.com/docs/foam/diagnostics/foam923", error.HelpLink);
         Assert.Equal(["body", "dispose"], calls);
     }

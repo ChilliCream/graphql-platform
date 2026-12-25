@@ -5,7 +5,7 @@ namespace Foam.Analyzers.Tests;
 public sealed class UnknownStepTests
 {
     private const string DiagnosticId = "FOAM210";
-    private const string Docs = "See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/FOAM210.md in the Foam package.";
+    private const string Docs = "See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.";
     private const string Projects = """
         using Foam;
         using static Foam.Flow;
@@ -207,7 +207,7 @@ public sealed class UnknownStepTests
         var issue = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal(DiagnosticId, issue.Id);
         Assert.Equal("Unknown step", issue.Descriptor.Title.ToString());
-        Assert.Equal("docs/diagnostics/FOAM210.md", issue.Properties["foam.docs"]);
+        Assert.Equal("docs/diagnostics/foam210.md", issue.Properties["foam.docs"]);
         var source = run.Input.SyntaxTrees.Single(tree => tree.FilePath == "Steps.cs").GetText();
         Assert.Equal(name, source.ToString(issue.Location.SourceSpan));
         Assert.Contains(run.Output.GetDiagnostics(TestContext.Current.CancellationToken),

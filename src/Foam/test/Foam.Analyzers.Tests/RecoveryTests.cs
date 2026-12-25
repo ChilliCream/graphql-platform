@@ -80,7 +80,7 @@ public partial class RecoveryTests
                 ? ""
                 : $"Select one intended error with a switch arm: {string.Join(" or ", fixes.Select(fix => $"'{fix}'"))}. ")
         + "Do not recover unrelated errors by default. "
-        + "See https://chillicream.com/docs/foam/diagnostics/foam304 or docs/diagnostics/FOAM304.md in the Foam package.";
+        + "See https://chillicream.com/docs/foam/diagnostics/foam304 or docs/diagnostics/foam304.md in the Foam package.";
 
     [Theory]
     [InlineData(false)]
@@ -393,13 +393,13 @@ public partial class RecoveryTests
                     "FOAM506",
                     "Wrapper 'Open' does not run child 'Next' exactly once on every successful path. "
                         + "Run the original child 'Next' once on each successful path. Do not replace the child with a synthetic Ok."
-                        + " See https://chillicream.com/docs/foam/diagnostics/foam506 or docs/diagnostics/FOAM506.md in the Foam package.",
+                        + " See https://chillicream.com/docs/foam/diagnostics/foam506 or docs/diagnostics/foam506.md in the Foam package.",
                     "Open"),
                 (
                     "FOAM507",
                     "Recovery 'OrElse' in 'Open' handles errors from child 'Next'. The child's error set is open inside the wrapper. "
                         + "Handle the error after calling 'Open', where the child's errors are known."
-                        + " See https://chillicream.com/docs/foam/diagnostics/foam507 or docs/diagnostics/FOAM507.md in the Foam package.",
+                        + " See https://chillicream.com/docs/foam/diagnostics/foam507 or docs/diagnostics/foam507.md in the Foam package.",
                     "Next.OrElse(failure => failure switch { Missing e => Ok(e.Id), _ => failure })"),
                 ("FOAM309", UnreachableFallback("Always(1)"), "Always(1).OrElse(Hidden())"),
                 (
@@ -505,7 +505,7 @@ public partial class RecoveryTests
             cancellationToken: TestContext.Current.CancellationToken);
 
     private static string DiagnosticTail(string id)
-        => $"See https://chillicream.com/docs/foam/diagnostics/{id.ToLowerInvariant()} or docs/diagnostics/{id}.md in the Foam package.";
+        => $"See https://chillicream.com/docs/foam/diagnostics/{id.ToLowerInvariant()} or docs/diagnostics/{id.ToLowerInvariant()}.md in the Foam package.";
 
     private static (string Id, string Source)[] ErrorTypeSites(RunResult run, IEnumerable<Diagnostic> diagnostics)
     {

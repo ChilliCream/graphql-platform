@@ -93,7 +93,7 @@ namespace Billing;
     "WarningLevel": 0,
     "Location": "Steps.cs: (16,32)-(16,37)",
     "MessageFormat": "{0}",
-    "Message": "'Read(value)' requires 'Positive' on input 'amount' with value 'value'. The path 'Ok(Other) at line 16' reaches the call without that fact. Check the same value before the call using 'KeptPromise', 'Check': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.Steps.Check(checkedValue)).Then(checkedValue => Read(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/FOAM401.md in the Foam package.",
+    "Message": "'Read(value)' requires 'Positive' on input 'amount' with value 'value'. The path 'Ok(Other) at line 16' reaches the call without that fact. Check the same value before the call using 'KeptPromise', 'Check': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.Steps.Check(checkedValue)).Then(checkedValue => Read(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [
@@ -101,7 +101,7 @@ namespace Billing;
     ],
     "Properties": {
       "foam.candidates": "Billing.KeptPromise;Prices.Check",
-      "foam.docs": "docs/diagnostics/FOAM401.md",
+      "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Prices.Positive",
       "foam.fix": "",
       "foam.input": "amount",
@@ -115,7 +115,7 @@ namespace Billing;
     "WarningLevel": 0,
     "Location": "Steps.cs: (19,36)-(19,43)",
     "MessageFormat": "{0}",
-    "Message": "'Promise' does not establish 'Positive' on 'Amount'. The successful path 'Ok() at line 22' lacks that fact. Establish 'Positive' on 'Amount' before returning success on that path. Do not add another Post annotation to stand in for a check. See https://chillicream.com/docs/foam/diagnostics/foam402 or docs/diagnostics/FOAM402.md in the Foam package.",
+    "Message": "'Promise' does not establish 'Positive' on 'Amount'. The successful path 'Ok() at line 22' lacks that fact. Establish 'Positive' on 'Amount' before returning success on that path. Do not add another Post annotation to stand in for a check. See https://chillicream.com/docs/foam/diagnostics/foam402 or docs/diagnostics/foam402.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [
@@ -123,7 +123,7 @@ namespace Billing;
     ],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM402.md",
+      "foam.docs": "docs/diagnostics/foam402.md",
       "foam.fact": "global::Prices.Positive",
       "foam.fix": "",
       "foam.input": "Amount",

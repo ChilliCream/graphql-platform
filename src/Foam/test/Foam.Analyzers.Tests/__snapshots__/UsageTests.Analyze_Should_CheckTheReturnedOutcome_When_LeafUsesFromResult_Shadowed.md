@@ -25,7 +25,7 @@ using System.Threading.Tasks;
     "WarningLevel": 0,
     "Location": "Steps.cs: (7,36)-(7,38)",
     "MessageFormat": "{0}",
-    "Message": "'Ok(1)' in 'global::Read' binds to the wrong operation. C# selects 'Read.Ok(int)', not 'Foam.Flow.Ok'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/FOAM206.md in the Foam package.",
+    "Message": "'Ok(1)' in 'global::Read' binds to the wrong operation. C# selects 'Read.Ok(int)', not 'Foam.Flow.Ok'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable"
@@ -33,7 +33,7 @@ using System.Threading.Tasks;
     "AdditionalLocations": [],
     "Properties": {
       "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/FOAM206.md",
+      "foam.docs": "docs/diagnostics/foam206.md",
       "foam.fact": "",
       "foam.fix": "",
       "foam.input": "",

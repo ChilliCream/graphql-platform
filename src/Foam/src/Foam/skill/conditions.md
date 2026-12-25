@@ -1,8 +1,8 @@
 # Conditions
 
-Read [SKILL.md](SKILL.md) first. This page adds steps to its `Projects` project. For depth, see the [conditions guide](../conditions.md).
+Read [SKILL.md](SKILL.md) first. This page adds steps to its `Projects` project. For depth, see the [conditions guide](../conditions/index.md).
 
-A **fact** is a condition that a check has proved for one value, named by an empty class such as `Writable`. The build tracks facts through the plan and reports [FOAM401](../diagnostics/FOAM401.md) when a step needs a fact that is missing on some path. The check itself runs with the plan.
+A **fact** is a condition that a check has proved for one value, named by an empty class such as `Writable`. The build tracks facts through the plan and reports [FOAM401](../diagnostics/foam401.md) when a step needs a fact that is missing on some path. The check itself runs with the plan.
 
 ## Declare a fact
 
@@ -156,9 +156,9 @@ public sealed partial record RenameTwice(int Id, string First, string Second)
 
 ## Fix what the build reports
 
-- [FOAM401](../diagnostics/FOAM401.md): a path reaches the step without the check. Add the check on that path, with the name the step receives.
-- [FOAM402](../diagnostics/FOAM402.md): a composition declares a `Post` that one of its paths does not prove. Run the check on that path.
-- [FOAM403](../diagnostics/FOAM403.md): no step proves the fact. Write a `Can<Verb>` leaf with a `[Post<...>]` input.
-- [FOAM404](../diagnostics/FOAM404.md): the check receives an expression. Name the value first, for example with `let`.
+- [FOAM401](../diagnostics/foam401.md): a path reaches the step without the check. Add the check on that path, with the name the step receives.
+- [FOAM402](../diagnostics/foam402.md): a composition declares a `Post` that one of its paths does not prove. Run the check on that path.
+- [FOAM403](../diagnostics/foam403.md): no step proves the fact. Write a `Can<Verb>` leaf with a `[Post<...>]` input.
+- [FOAM404](../diagnostics/foam404.md): the check receives an expression. Name the value first, for example with `let`.
 
 Foam checks the plan, not the data. If a value can change between the check and the write, let the write detect it and return an error such as `ProjectChanged`.

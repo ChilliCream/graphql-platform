@@ -33,7 +33,7 @@ fi
 # Check the instructions available to someone with only the package.
 package="$NUGET_PACKAGES/foam/0.1.0"
 docs="$package/docs"
-for entry in diagnostics/FOAM401.md agents/{SKILL,composition,conditions,diagnostics,mocha,observing,recovery,resources,running,testing,wrappers}.md observing-steps.md testing.md llms.txt; do
+for entry in index.md diagnostics/foam401.md agents/{SKILL,composition,conditions,diagnostics,mocha,observing,recovery,resources,running,testing,wrappers}.md composition/when-all.md observing-steps.md testing.md architecture.md llms.txt; do
     if [[ ! -f "$docs/$entry" ]]; then
         echo "Missing package entry: docs/$entry"
         exit 1
@@ -77,27 +77,60 @@ if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error CS1061' b
 fi
 mv DeadlineProbe.cs "$work/"
 
-# Compile the runnable composition examples as printed in the installed guide.
-composition_block() {
-    awk -v heading="## $1" -v fence="\`\`\`$2" '
-        $0 == heading { section = 1; next }
-        section && /^## / { exit }
-        section && $0 == fence { block = 1; next }
-        block && /^```$/ { closed = 1; exit }
-        block { print }
-        END { if (!closed) exit 1 }
-    ' "$docs/composition.md"
+# Run the programs of the installed guides: the tutorial, and the agent page for ForEach, WhenAll, ParallelForEach and
+# Validate, which continues the project of SKILL.md.
+page_output() {
+    awk '/^```text( wrap)?$/ { block = 1; next } block && /^```$/ { exit } block' "$1"
 }
-for heading in 'Run a step for each item with ForEach' 'Overlap independent steps with WhenAll' \
-    'Overlap item steps with ParallelForEach' 'Collect every failure with Validate'; do
-    echo "Checking packaged composition example: $heading"
-    composition_block "$heading" csharp > Program.cs
-    composition_block "$heading" text > expected.txt
-    dotnet build --no-restore -m:4 -p:TreatWarningsAsErrors=true
+page_files() {
+    awk '/^```csharp$/ { first = 1; next }
+        /^```$/ { first = 0; file = ""; next }
+        first { first = 0; if ($0 ~ /^\/\/ [A-Za-z]+\.cs$/) file = $2; next }
+        file { print > file }' "$1"
+}
+mkdir -p "$work/Guides"/{FirstStep,Composition}
+cd "$work/Guides/FirstStep"
+awk '/^<Linq>$/ { skip = 1 } /^<\/Linq>$/ { skip = 0 } skip { next }
+    /^```csharp$/ { block = 1; code = ""; next }
+    block && /^```$/ {
+        block = 0
+        if (code ~ /new StepExecutor/) { printf "%s", code > "Program.cs"; exit }
+        printf "%s\n", code > "Steps.cs"
+    }
+    block { code = code $0 "\n" }' "$docs/first-step.md"
+page_output "$docs/first-step.md" > expected.txt
+cd "$work/Guides/Composition"
+page_files "$docs/agents/SKILL.md"
+rm Program.cs
+page_files "$docs/agents/composition.md"
+page_output "$docs/agents/composition.md" > expected.txt
+for name in FirstStep Composition; do
+    echo "Checking packaged guide: $name"
+    cd "$work/Guides/$name"
+    test -s Program.cs
+    test -s expected.txt
+    cat > "$name.csproj" <<'PROJECT'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Foam" Version="0.1.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+  </ItemGroup>
+</Project>
+PROJECT
+    dotnet restore --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1
+    dotnet build --no-restore -m:1
     dotnet run --no-build > actual.txt
     diff -u expected.txt actual.txt
     cat actual.txt
 done
+cd "$work/Consumer"
 
 cp "$root"/examples/Projects/{*.cs,*/*.cs} .
 dotnet build --no-restore -m:1
@@ -307,17 +340,73 @@ cat > Mocha.csproj <<'PROJECT'
 </Project>
 PROJECT
 dotnet restore --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1
-awk '/^```csharp$/ { first = 1; next }
-    /^```$/ { first = 0; file = ""; next }
-    first { first = 0; if ($0 ~ /^\/\/ (Projects|Program|RecordProjectRead)\.cs$/) file = $2; next }
-    file { print > file }' "$root/docs/mocha.md"
-mv RecordProjectRead.cs "$work/GuideCommand.cs"
+cat > Projects.cs <<'PROJECTS'
+using Foam;
+using static Foam.Flow;
+
+[assembly: Mocha.Mediator.MediatorModule("Project")]
+
+namespace Projects;
+
+public sealed record Project(string Name);
+public sealed record Missing;
+
+public sealed class ProjectStore
+{
+    public Project Current { get; set; } = new("Draft");
+
+    public int ReadCount { get; private set; }
+
+    public void RecordRead() => ReadCount++;
+}
+
+[Step]
+public sealed partial record GetProject(int Id) : Mocha.Mediator.IQuery<GetProject.Result>
+{
+    private Result<Project> Execute(ProjectStore store) => Id == 1 ? Ok(store.Current) : Error(new Missing());
+}
+PROJECTS
+cat > Program.cs <<'PROGRAM'
+using Microsoft.Extensions.DependencyInjection;
+using Mocha.Mediator;
+using Projects;
+
+var services = new ServiceCollection();
+services.AddScoped<ProjectStore>();
+services.AddMediator().AddProjectSteps();
+
+await using var provider = services.BuildServiceProvider();
+await using var scope = provider.CreateAsyncScope();
+var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+GetProject.Result result = await sender.QueryAsync(new GetProject(1));
+Console.WriteLine(result switch
+{
+    Project project => project.Name,
+    Missing => "Project is missing"
+});
+PROGRAM
 dotnet build --no-restore -m:1
 dotnet run --no-build > actual.txt
 echo 'Draft' > expected.txt
 diff -u expected.txt actual.txt
 
-cp "$work/GuideCommand.cs" RecordProjectRead.cs
+cat > RecordProjectRead.cs <<'COMMAND'
+using Foam;
+using static Foam.Flow;
+
+namespace Projects;
+
+[Step]
+public sealed partial record RecordProjectRead : Mocha.Mediator.ICommand
+{
+    private Result<Unit> Execute(ProjectStore store)
+    {
+        store.RecordRead();
+        return Ok();
+    }
+}
+COMMAND
 cat >> Program.cs <<'PROGRAM'
 await sender.SendAsync(new RecordProjectRead());
 var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();

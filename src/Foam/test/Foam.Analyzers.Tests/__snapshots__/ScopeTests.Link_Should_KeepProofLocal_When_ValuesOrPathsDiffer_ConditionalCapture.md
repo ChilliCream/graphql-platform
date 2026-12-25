@@ -61,7 +61,7 @@ public partial record Transaction(IStep<int> Next)
     "WarningLevel": 0,
     "Location": "Steps.cs: (43,119)-(43,123)",
     "MessageFormat": "{0}",
-    "Message": "'Save(Item)' requires 'Writable' on input 'Item' with value 'Item'. The path 'Save(Item) at line 44' reaches the call without that fact. Check the same value before the call using 'Check': 'global::Foam.Flow.Ok(Item).Do(checkedValue => global::Sales.Steps.Check(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/FOAM401.md in the Foam package.",
+    "Message": "'Save(Item)' requires 'Writable' on input 'Item' with value 'Item'. The path 'Save(Item) at line 44' reaches the call without that fact. Check the same value before the call using 'Check': 'global::Foam.Flow.Ok(Item).Do(checkedValue => global::Sales.Steps.Check(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [],
     "AdditionalLocations": [
@@ -69,7 +69,7 @@ public partial record Transaction(IStep<int> Next)
     ],
     "Properties": {
       "foam.candidates": "Sales.Check",
-      "foam.docs": "docs/diagnostics/FOAM401.md",
+      "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Sales.Writable",
       "foam.fix": "",
       "foam.input": "Item",
