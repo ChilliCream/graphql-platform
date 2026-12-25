@@ -3908,9 +3908,9 @@ public sealed partial class OperationPlanner
             return selectionSet;
         }
 
-        foreach (var selection in selectionSet.Selections)
+        for (var i = 0; i < selectionSet.Selections.Count; i++)
         {
-            switch (selection)
+            switch (selectionSet.Selections[i])
             {
                 case FieldNode { SelectionSet: not null } field:
                 {
