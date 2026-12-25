@@ -1,0 +1,297 @@
+title: Defer_Should_FetchUnionField_When_AnotherSchemaHasLookupForType
+request:
+  document: |
+    {
+      item(id: "i2") {
+        id
+        ... @defer {
+          asset {
+            ... on Photo {
+              id
+              title
+            }
+            ... on Video {
+              id
+              title
+            }
+          }
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "item": {
+          "id": "i2"
+        }
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "item"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "item"
+        ],
+        "data": {
+          "asset": {
+            "id": "m2",
+            "title": "Video m2"
+          }
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "item": {
+          "asset": {
+            "id": "m2",
+            "title": "Video m2"
+          },
+          "id": "i2"
+        }
+      }
+    }
+  }
+sourceSchemas:
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        item(id: String!): Item
+        media(id: String!): Media
+        itemById(id: String!): Item @lookup @internal
+        photoById(id: String!): Photo @lookup @internal
+        videoById(id: String!): Video @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: String!
+        media: Media
+        asset: Asset
+      }
+
+      type Photo implements Media @key(fields: "id") {
+        id: String!
+        title: String!
+      }
+
+      type Video implements Media @key(fields: "id") {
+        id: String!
+        title: String!
+      }
+
+      interface Media {
+        id: String!
+        title: String!
+      }
+
+      union Asset = Photo | Video
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_59123b36_1 {
+              item(id: "i2") {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "item": {
+                    "id": "i2"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_1($__fusion_1_id: String!) {
+              itemById(id: $__fusion_1_id) {
+                asset {
+                  __typename
+                  ... on Photo {
+                    id
+                    title
+                  }
+                  ... on Video {
+                    id
+                    title
+                  }
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "i2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "asset": {
+                      "__typename": "Video",
+                      "id": "m2",
+                      "title": "Video m2"
+                    }
+                  }
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+        photoById(id: String!): Photo @lookup @internal
+        videoById(id: String!): Video @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: String!
+        stock: Int!
+      }
+
+      type Photo @key(fields: "id") {
+        id: String!
+        rating: Int!
+      }
+
+      type Video @key(fields: "id") {
+        id: String!
+        rating: Int!
+      }
+operationPlan:
+  id: 272237f141544d72fdbf0e1bd478c8ad31daff629d417c91162a1fb8cc971c17
+  operation:
+    - document: |
+        {
+          item(id: "i2") {
+            id
+            id @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 980ac24313b0717a7bde2be82f5b4563
+      hash: 59123b363ca86294045d0e949bea3bb1
+      shortHash: 59123b36
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_59123b36_1
+        kind: Query
+        document: |
+          query Op_59123b36_1 {
+            item(id: "i2") {
+              id
+            }
+          }
+        hash: 10d6927ef834bec335456085470211c77575680dc67caf44bae07e046f177931
+        shortHash: 10d6927e
+        xxHash: 5866521644691559805
+      resultSelectionSet: >-
+        { item }
+  deliveryGroups:
+    - id: 0
+      path: $.item
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 1
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.item
+          selectionMap: >-
+            id
+      operation:
+        - document: |
+            {
+              item(id: "i2") {
+                asset {
+                  __typename @fusion__requirement
+                  ... on Photo {
+                    id
+                    title
+                  }
+                  ... on Video {
+                    id
+                    title
+                  }
+                }
+                id @fusion__requirement
+              }
+            }
+          kind: Query
+          id: 980ac24313b0717a7bde2be82f5b4563#defer_0
+          hash: 59123b363ca86294045d0e949bea3bb1#defer_0
+          shortHash: 59123b36
+      nodes:
+        - id: 1
+          type: Operation
+          schema: c
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($__fusion_1_id: String!) {
+                itemById(id: $__fusion_1_id) {
+                  asset {
+                    __typename
+                    ... on Photo {
+                      id
+                      title
+                    }
+                    ... on Video {
+                      id
+                      title
+                    }
+                  }
+                }
+              }
+            hash: 1e082066c964580d48316c9a4983130ef39ff0d7acaef11744f1b45c1eab74e3
+            shortHash: "1e082066"
+            xxHash: 10471724385202539099
+          lookupTypeName: Item
+          resultSelectionSet: >-
+            { asset }
+          source: $.itemById
+          target: $.item
+          requirements:
+            - name: __fusion_1_id
+              type: String!
+              path: $.item
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
+using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using HotChocolate.Types.Relay;
 using Microsoft.Extensions.DependencyInjection;
@@ -2268,6 +2269,781 @@ public sealed class DeferTests : FusionTestBase
 
         // assert
         await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_Should_FetchFromParentSchemaLookup_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema("catalog", CatalogSchema);
+        using var server2 = CreateSourceSchema("reviews", ReviewsSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("catalog", server1),
+            ("reviews", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                productBySlug(slug: "table") {
+                    id
+                    ... @defer(label: "A") {
+                        name
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_ListAnchor_Should_FetchFromInternalLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            CreateItemSchema("itemById(id: String!): Item @lookup @internal"));
+        using var server2 = CreateSourceSchema("r", ItemLabelSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                items {
+                    id
+                    ... @defer {
+                        flatTags {
+                            name
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_ListAnchor_Should_FetchFromPublicLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            CreateItemSchema("item(id: String!): Item @lookup"));
+        using var server2 = CreateSourceSchema("r", ItemLabelSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                items {
+                    id
+                    ... @defer {
+                        flatTags {
+                            name
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_ListAnchor_Should_FetchFromLookupOfParentSchema_When_OtherSchemaHasNoRequirement()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            CreateItemSchema("itemById(id: String!): Item @lookup @internal"));
+        using var server2 = CreateSourceSchema(
+            "r",
+            """
+            type Query {
+                itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+                id: String!
+                other: String
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                items {
+                    id
+                    ... @defer {
+                        flatTags {
+                            name
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_NestedDefer_Should_FetchFromParentSchemaLookup_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema("catalog", CatalogSchema);
+        using var server2 = CreateSourceSchema("reviews", ReviewsSchema);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("catalog", server1),
+            ("reviews", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                productBySlug(slug: "table") {
+                    id
+                    ... @defer(label: "A") {
+                        name
+                        ... @defer(label: "B") {
+                            slug
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_Should_FetchFromParentSchemaLookup_When_ParentSchemaLooksUpByAnotherKey()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "catalog",
+            """
+            type Query {
+                productBySlug(slug: String!): Product @lookup
+            }
+
+            type Product {
+                id: Int! @shareable
+                slug: String! @shareable
+                name: String!
+            }
+            """);
+        using var server2 = CreateSourceSchema(
+            "reviews",
+            """
+            type Query {
+                productById(id: Int!): Product @lookup
+            }
+
+            type Product {
+                id: Int!
+                slug: String! @shareable
+                rating: Float!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("catalog", server1),
+            ("reviews", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                productBySlug(slug: "table") {
+                    id
+                    ... @defer(label: "A") {
+                        name
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_Should_FetchInterfaceField_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            b => b
+                .AddQueryType<AbstractFieldSourceC.Query>()
+                .AddType<AbstractFieldSourceC.Photo>()
+                .AddType<AbstractFieldSourceC.Video>(),
+            configureServices: s => s.AddSingleton<AbstractFieldSourceC.RootListOrder>());
+        using var server2 = CreateSourceSchema(
+            "r",
+            b => b.AddQueryType<AbstractFieldSourceR.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                item(id: "i2") {
+                    id
+                    ... @defer {
+                        media {
+                            id
+                            title
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_ListAnchor_Should_FetchInterfaceFieldOfSameItem_When_RootListChangesOrder()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            b => b
+                .AddQueryType<AbstractFieldSourceC.Query>()
+                .AddType<AbstractFieldSourceC.Photo>()
+                .AddType<AbstractFieldSourceC.Video>(),
+            configureServices: s => s.AddSingleton<AbstractFieldSourceC.RootListOrder>());
+        using var server2 = CreateSourceSchema(
+            "r",
+            b => b.AddQueryType<AbstractFieldSourceR.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                items {
+                    id
+                    ... @defer {
+                        media {
+                            id
+                            title
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_Should_FetchUnionField_When_AnotherSchemaHasLookupForType()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            b => b
+                .AddQueryType<AbstractFieldSourceC.Query>()
+                .AddType<AbstractFieldSourceC.Photo>()
+                .AddType<AbstractFieldSourceC.Video>(),
+            configureServices: s => s.AddSingleton<AbstractFieldSourceC.RootListOrder>());
+        using var server2 = CreateSourceSchema(
+            "r",
+            b => b.AddQueryType<AbstractFieldSourceR.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                item(id: "i2") {
+                    id
+                    ... @defer {
+                        asset {
+                            ... on Photo {
+                                id
+                                title
+                            }
+                            ... on Video {
+                                id
+                                title
+                            }
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_ListAnchor_Should_FetchUnionFieldOfSameItem_When_RootListChangesOrder()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            b => b
+                .AddQueryType<AbstractFieldSourceC.Query>()
+                .AddType<AbstractFieldSourceC.Photo>()
+                .AddType<AbstractFieldSourceC.Video>(),
+            configureServices: s => s.AddSingleton<AbstractFieldSourceC.RootListOrder>());
+        using var server2 = CreateSourceSchema(
+            "r",
+            b => b.AddQueryType<AbstractFieldSourceR.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                items {
+                    id
+                    ... @defer {
+                        asset {
+                            ... on Photo {
+                                id
+                                title
+                            }
+                            ... on Video {
+                                id
+                                title
+                            }
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_InterfaceAnchor_Should_FetchField_When_AnotherSchemaHasLookupForConcreteTypes()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            b => b
+                .AddQueryType<AbstractFieldSourceC.Query>()
+                .AddType<AbstractFieldSourceC.Photo>()
+                .AddType<AbstractFieldSourceC.Video>(),
+            configureServices: s => s.AddSingleton<AbstractFieldSourceC.RootListOrder>());
+        using var server2 = CreateSourceSchema(
+            "r",
+            b => b.AddQueryType<AbstractFieldSourceR.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                media(id: "m2") {
+                    id
+                    ... @defer {
+                        title
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_NestedInterfaceAnchor_Should_FetchField_When_AnotherSchemaHasLookupForConcreteTypes()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            b => b
+                .AddQueryType<AbstractFieldSourceC.Query>()
+                .AddType<AbstractFieldSourceC.Photo>()
+                .AddType<AbstractFieldSourceC.Video>(),
+            configureServices: s => s.AddSingleton<AbstractFieldSourceC.RootListOrder>());
+        using var server2 = CreateSourceSchema(
+            "r",
+            b => b.AddQueryType<AbstractFieldSourceR.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                item(id: "i2") {
+                    id
+                    media {
+                        id
+                        ... @defer {
+                            title
+                        }
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    [Fact]
+    public async Task Defer_TypedInterfaceAnchor_Should_FetchField_When_AnotherSchemaHasLookupForConcreteTypes()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "c",
+            b => b
+                .AddQueryType<AbstractFieldSourceC.Query>()
+                .AddType<AbstractFieldSourceC.Photo>()
+                .AddType<AbstractFieldSourceC.Video>(),
+            configureServices: s => s.AddSingleton<AbstractFieldSourceC.RootListOrder>());
+        using var server2 = CreateSourceSchema(
+            "r",
+            b => b.AddQueryType<AbstractFieldSourceR.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("c", server1),
+            ("r", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+                media(id: "m1") {
+                    id
+                    ... on Photo @defer {
+                        title
+                    }
+                }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+    }
+
+    private const string CatalogSchema =
+        """
+        type Query {
+            productById(id: Int!): Product @lookup @shareable
+            productBySlug(slug: String!): Product
+        }
+
+        type Product {
+            id: Int!
+            slug: String!
+            name: String!
+        }
+        """;
+
+    private const string ReviewsSchema =
+        """
+        type Query {
+            productById(id: Int!): Product @lookup @shareable
+        }
+
+        type Product {
+            id: Int!
+            rating: Float!
+        }
+        """;
+
+    private const string ItemLabelSchema =
+        """
+        type Query {
+            itemById(id: String!): Item @lookup @internal
+        }
+
+        type Item @key(fields: "id") {
+            id: String!
+            flatLabel(v: [String] @require(field: "flatTags[name]")): String!
+        }
+        """;
+
+    private static string CreateItemSchema(string lookupField)
+        => $$"""
+            type Query {
+                items: [Item!]!
+                {{lookupField}}
+            }
+
+            type Item @key(fields: "id") {
+                id: String!
+                flatTags: [Tag!]!
+            }
+
+            type Tag {
+                name: String!
+            }
+            """;
+
+    private static class AbstractFieldSourceC
+    {
+        // The root list starts one item later on every call.
+        public sealed class RootListOrder
+        {
+            private int _calls;
+
+            public List<Item> Next()
+            {
+                List<Item> items = [new("i1"), new("i2"), new("i3")];
+                var shift = (Interlocked.Increment(ref _calls) - 1) % items.Count;
+                return [.. items.Skip(shift), .. items.Take(shift)];
+            }
+        }
+
+        public sealed class Query
+        {
+            public List<Item> GetItems([Service] RootListOrder order) => order.Next();
+
+            public Item? GetItem(string id) => new(id);
+
+            public IMedia? GetMedia(string id) => CreateMedia(id);
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public Photo? GetPhotoById(string id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public Video? GetVideoById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public IMedia? Media => CreateMedia("m" + Id[1..]);
+
+            public IAsset? Asset => (IAsset)CreateMedia("m" + Id[1..]);
+        }
+
+        [InterfaceType("Media")]
+        public interface IMedia
+        {
+            string Id { get; }
+
+            string Title { get; }
+        }
+
+        [UnionType("Asset")]
+        public interface IAsset;
+
+        [EntityKey("id")]
+        public sealed record Photo(string Id) : IMedia, IAsset
+        {
+            public string Title => "Photo " + Id;
+        }
+
+        [EntityKey("id")]
+        public sealed record Video(string Id) : IMedia, IAsset
+        {
+            public string Title => "Video " + Id;
+        }
+
+        private static IMedia CreateMedia(string id) => id == "m2" ? new Video(id) : new Photo(id);
+    }
+
+    private static class AbstractFieldSourceR
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public Photo? GetPhotoById(string id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public Video? GetVideoById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public int Stock => 1;
+        }
+
+        [EntityKey("id")]
+        public sealed record Photo(string Id)
+        {
+            public int Rating => 2;
+        }
+
+        [EntityKey("id")]
+        public sealed record Video(string Id)
+        {
+            public int Rating => 3;
+        }
     }
 
     private static class NestedLookupSourceA
