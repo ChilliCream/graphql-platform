@@ -2435,22 +2435,6 @@ public sealed partial class OperationPlanner
             };
         }
 
-        // The selection sets of a field with a type condition in its requirement are available
-        // to the fields that are planned after it.
-        if (_schema.HasTypeConditionsInRequirements
-            && current.DeferAnchorPath is null
-            && RequirementTypeConditions.HasConditions(
-                _schema,
-                current.SchemaName,
-                workItem.Selection.Field.DeclaringType,
-                sourceField.Requirements))
-        {
-            updatedStep = updatedStep with
-            {
-                SelectionSets = SelectionSetIndexer.CreateIdSet(operation.SelectionSet, index)
-            };
-        }
-
         steps = steps.SetById(updatedStep);
         var remainingCost =
             PlannerCostEstimator.EstimateRemainingCost(
