@@ -449,6 +449,140 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
             """);
     }
 
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Holder_Should_BeNullWithError_When_LookupOfNonNullFieldFails(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateLookupGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ items { sku holder { name weight } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "items": [
+                  {
+                    "sku": "s1",
+                    "holder": {
+                      "name": "Box s1",
+                      "weight": 1
+                    }
+                  },
+                  {
+                    "sku": "s2",
+                    "holder": null
+                  },
+                  {
+                    "sku": "s3",
+                    "holder": {
+                      "name": "Box s3",
+                      "weight": 3
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "lookup of s2 failed",
+                  "path": [
+                    "items",
+                    1,
+                    "holder"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Item_Should_BeNullWithError_When_LookupOfNonNullFieldBelowNonNullObjectFails(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateLookupGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { sku box { name weight } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "sku": "s1",
+                      "box": {
+                        "name": "Box s1",
+                        "weight": 1
+                      }
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": null
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "sku": "s3",
+                      "box": {
+                        "name": "Box s3",
+                        "weight": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "lookup of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item",
+                    "box"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Holder_Should_KeepOtherFields_When_LookupOfRequirementFails(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateLookupGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ items { sku holder { name } cost } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: first);
+    }
+
     [Fact]
     public async Task Item_Should_KeepOtherFields_When_ErrorHandlingModeIsNull()
     {
@@ -569,6 +703,31 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
 
         return await CreateCompositeSchemaAsync(
             [("weights", weights), ("labels", labels), ("costs", costs)],
+            configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
+            enableGlobalObjectIdentification: false,
+            includeOperationPlan: false);
+    }
+
+    /// <summary>
+    /// Creates a gateway that looks up an item in two source schemas and merges the reply of the
+    /// source schema <paramref name="first"/> before the source schema <paramref name="second"/> answers.
+    /// </summary>
+    private async Task<Gateway> CreateLookupGatewayAsync(string first, string second)
+    {
+        var replyOrder = new ReplyOrder(first, second);
+        var catalog = CreateSourceSchema("catalog", b => b.AddQueryType<LookupCatalog.Query>());
+        var weights = CreateSourceSchema(
+            "weights",
+            b => b.AddQueryType<LookupWeights.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var labels = CreateSourceSchema(
+            "labels",
+            b => b.AddQueryType<LookupLabels.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var costs = CreateSourceSchema("costs", b => b.AddQueryType<LookupCosts.Query>());
+
+        return await CreateCompositeSchemaAsync(
+            [("catalog", catalog), ("weights", weights), ("labels", labels), ("costs", costs)],
             configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
             enableGlobalObjectIdentification: false,
             includeOperationPlan: false);
@@ -812,6 +971,106 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         public sealed record Vault([property: Shareable] string Id)
         {
             public string Title => $"Vault {Id}";
+        }
+    }
+
+    // catalog lists the items, weights and labels both look up an item and select below the same
+    // holder and box. The lookup of s2 in weights fails.
+    public static class LookupCatalog
+    {
+        public sealed class Query
+        {
+            public List<Item> Items => [new("s1"), new("s2"), new("s3")];
+
+            public List<Order> Orders => [new(1), new(2), new(3)];
+        }
+
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku);
+    }
+
+    public static class LookupWeights
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public async Task<Item?> GetItemBySku(
+                string sku,
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("weights", cancellationToken);
+                return sku is "s2" ? throw new GraphQLException("lookup of s2 failed") : new Item(sku);
+            }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public Box? Holder => new(Sku);
+
+            [Shareable]
+            public Box Box => new(Sku);
+        }
+
+        public sealed record Box([property: GraphQLIgnore] string Of)
+        {
+            public int Weight => Of[1] - '0';
+        }
+    }
+
+    public static class LookupLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public async Task<Item?> GetItemBySku(
+                string sku,
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("labels", cancellationToken);
+                return new Item(sku);
+            }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public Box? Holder => new(Sku);
+
+            [Shareable]
+            public Box Box => new(Sku);
+        }
+
+        public sealed record Box([property: GraphQLIgnore] string Of)
+        {
+            public string Name => $"Box {Of}";
+        }
+    }
+
+    public static class LookupCosts
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? GetCost([Require("holder.weight")] int? weight) => $"{Sku}:{weight}";
         }
     }
 
