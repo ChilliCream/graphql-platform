@@ -254,42 +254,7 @@ internal sealed class ExtensionCallResolver(
     public void RecordValue(ExpressionSyntax expression, ITypeSymbol value) => _receivers[expression.Span] = value;
 
     public ITypeSymbol? ReadStepValue(ExpressionSyntax expression, PlanOperationInfo operation)
-    {
-        if (ReadReceiver(expression, operation) is { } value
-            && HasUsableValue(expression, value))
-        {
-            return value;
-        }
-        if (operation is not CallOperationInfo call)
-        {
-            return null;
-        }
-        var source = call.Constructor is not null
-            ? Model.GetTypeInfo(expression, CancellationToken).Type as INamedTypeSymbol
-            : FindFactoryRecord(call);
-        if (source is null
-            || !IsSourceType(source)
-            || !source.HasAttribute(Symbols.StepAttribute))
-        {
-            return null;
-        }
-
-        if (call.Constructor is null && source.IsGenericType)
-        {
-            if (SymbolExtensions.Unwrap(expression) is not InvocationExpressionSyntax invocation
-                || StepConstructorInspector.FindSourceConstructor(source, CancellationToken) is not { } constructor
-                || !LocalExtensionInference.TryConstruct(
-                    context,
-                    new(invocation, source, constructor),
-                    out var constructed))
-            {
-                return null;
-            }
-            source = constructed;
-        }
-        var leafValue = GetDeclaredValueType(source);
-        return leafValue is not null && HasUsableValue(expression, leafValue) ? leafValue : null;
-    }
+        => ReadReceiver(expression, operation) is { } value && HasUsableValue(expression, value) ? value : null;
 
     private ITypeSymbol? ReadReceiver(ExpressionSyntax expression, PlanOperationInfo operation)
     {
@@ -299,8 +264,6 @@ internal sealed class ExtensionCallResolver(
             return receiver;
         }
 
-        var isComposition = ComposedReceiverType.IsSupported(expression, operation);
-        var recoverySource = operation.Kind == PlanOperationKind.Fallback ? FindRecoverySource(expression) : null;
         var actual = Model.GetTypeInfo(expression, CancellationToken).Type;
         if (actual is not null
             && GetValueType(actual) is { } actualValue
@@ -313,68 +276,69 @@ internal sealed class ExtensionCallResolver(
         {
             return null;
         }
-        if (isComposition
-            && new ComposedReceiverType(context, _step, ReadReceiver, ReadMethodGroup).Infer(expression, operation)
-                is { } composed)
+        if (operation.Kind == PlanOperationKind.Fallback)
         {
-            return composed.TypeArguments[0];
+            return FindRecoverySource(expression) is { } source ? ReadReceiver(source, operation.Children[0]) : null;
         }
-        if (recoverySource is not null
-            && ReadReceiver(recoverySource, operation.Children[0]) is { } left)
+        if (operation is not CallOperationInfo call)
         {
-            return left;
+            return new ComposedReceiverType(context, _step, ReadReceiver, ReadMethodGroup).Infer(expression, operation)
+                    is { } composed
+                && GetValueType(composed) is { } composedValue
+                && ComposedReceiverType.IsClosed(composedValue)
+                    ? composedValue
+                    : null;
         }
-        if (expression is not InvocationExpressionSyntax invocation
-            || operation is not CallOperationInfo { Extension: null } call)
+        if (call.Constructor is not null)
+        {
+            return actual is INamedTypeSymbol created && IsSourceType(created) ? GetDeclaredValueType(created) : null;
+        }
+        if (expression is not InvocationExpressionSyntax invocation || call.Extension is not null)
         {
             return null;
         }
-        if (call.Imported is not null && InferImportedFactory(invocation, call) is { } imported)
+
+        var value = call.Imported is not null
+            ? InferImportedFactory(invocation, call)
+            : ReadFactoryValue(invocation, call);
+        if (value is not null)
         {
-            _receivers[invocation.Span] = imported;
-            return imported;
+            _receivers[invocation.Span] = value;
         }
+        return value;
+    }
+
+    private ITypeSymbol? ReadFactoryValue(InvocationExpressionSyntax invocation, CallOperationInfo call)
+    {
         if (FindFactoryRecord(call) is not { } record
             || GetDeclaredValueType(record) is not { } value)
         {
             return null;
         }
-
-        var constructor = StepConstructorInspector.FindSourceConstructor(record, CancellationToken);
         if (!record.IsGenericType)
         {
             return value;
         }
-        if (constructor is null)
+        if (StepConstructorInspector.FindSourceConstructor(record, CancellationToken) is not { } constructor)
         {
             return null;
         }
 
-        var hasSingleGenericChild =
-            record.Arity == 1
-            && constructor.Parameters.Length == 1
-            && call.Arguments is { Count: 1 }
-            && call.Arguments[0].Computation is not null
-            && IsGenericChild(constructor.Parameters[0].Type, record.TypeParameters[0]);
+        // A generic wrapper has the value of its child. 'IStep<T>' is invariant, so no other argument changes it.
+        if (call.FactoryArity is null
+            && constructor.Parameters.FirstOrDefault(parameter => IsGenericChild(parameter.Type, value)) is { } input
+            && ReadChild(invocation, call, input) is { } child)
+        {
+            return child;
+        }
         // A fluent call such as Retry on a step that is not generated yet has an open type argument,
-        // which cannot be the value here. The value of the child then decides.
-        if (!LocalExtensionInference.TryConstruct(context, new(invocation, record, constructor), out var constructed)
-            || GetDeclaredValueType(constructed) is { } inferred && !HasUsableValue(invocation, inferred))
-        {
-            if (call.FactoryArity is not null
-                || !hasSingleGenericChild
-                || ReadChild(invocation, call) is not { } child)
-            {
-                return null;
-            }
-            constructed = record.Construct(child);
-        }
-        if (GetDeclaredValueType(constructed) is not { } constructedValue)
-        {
-            return null;
-        }
-        _receivers[invocation.Span] = constructedValue;
-        return constructedValue;
+        // which cannot be the value here.
+        return
+            LocalExtensionInference.TryConstruct(context, new(invocation, record, constructor), out var constructed)
+            && GetDeclaredValueType(constructed) is { } constructedValue
+            && HasUsableValue(invocation, constructedValue)
+            ? constructedValue
+            : null;
     }
 
     private static ExpressionSyntax? FindRecoverySource(ExpressionSyntax expression)
@@ -430,7 +394,7 @@ internal sealed class ExtensionCallResolver(
         }
         var definition = method.ConstructedFrom;
         if (!IsGenericChild(definition.Parameters[0].Type, definition.TypeParameters[0])
-            || ReadChild(invocation, operation) is not { } child)
+            || ReadChild(invocation, operation, definition.Parameters[0]) is not { } child)
         {
             return null;
         }
@@ -438,18 +402,33 @@ internal sealed class ExtensionCallResolver(
         return GetValueType(constructed.ReturnType);
     }
 
-    private bool IsGenericChild(ITypeSymbol parameter, ITypeParameterSymbol typeParameter)
+    private bool IsGenericChild(ITypeSymbol parameter, ITypeSymbol typeParameter)
         => parameter is INamedTypeSymbol child
         && SymbolEqualityComparer.Default.Equals(child.OriginalDefinition, _step)
         && SymbolEqualityComparer.Default.Equals(child.TypeArguments[0], typeParameter);
 
-    private ITypeSymbol? ReadChild(InvocationExpressionSyntax invocation, CallOperationInfo operation)
-        => operation.Arguments.Count == 1
-        && operation.Arguments[0].Computation is { } childCall
-        && ReadReceiver(invocation.ArgumentList.Arguments[0].Expression, childCall) is { } child
-        && !SymbolExtensions.HasOpenType(child)
-            ? child
-            : null;
+    private ITypeSymbol? ReadChild(
+        InvocationExpressionSyntax invocation,
+        CallOperationInfo operation,
+        IParameterSymbol parameter)
+    {
+        for (var i = 0; i < operation.Arguments.Count; i++)
+        {
+            var argument = operation.Arguments[i];
+            if (argument.Parameter is { } name
+                ? CSharpIdentifier.Escape(name) == CSharpIdentifier.GetParameterName(parameter.Name)
+                : i == parameter.Ordinal)
+            {
+                return
+                    argument.Computation is { } computation
+                    && ReadReceiver(invocation.ArgumentList.Arguments[i].Expression, computation) is { } child
+                    && !SymbolExtensions.HasOpenType(child)
+                    ? child
+                    : null;
+            }
+        }
+        return null;
+    }
 
     private INamedTypeSymbol? FindFactoryRecord(CallOperationInfo operation)
     {

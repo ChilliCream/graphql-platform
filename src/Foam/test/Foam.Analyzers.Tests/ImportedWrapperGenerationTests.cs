@@ -353,51 +353,6 @@ public class ImportedWrapperGenerationTests
         repairedRun.AssertValid();
     }
 
-    [Fact]
-    public async Task Generate_Should_OfferExplicitTypeAdvice_When_AnImportedNestedExtensionReceiverNeedsGeneration()
-    {
-        // arrange
-        const string call = "new Read().NestedGeneric()";
-        const string explicitCall = "new Read().NestedGeneric<int>()";
-        const string source = $$"""
-            using Foam;
-            using Wrappers;
-
-            namespace Application;
-
-            [Step]
-            public sealed partial record Read
-            {
-                private int Execute() => 42;
-            }
-
-            [Step]
-            public sealed partial record Report
-            {
-                private IStep<int> Execute() => {{call}};
-            }
-            """;
-        var reference = CreateProducer().EmitReference(metadataOnly: true);
-        var consumer = new CompilationTest(source, reference: reference);
-        var repaired = new CompilationTest(
-            source.Replace(call, explicitCall, StringComparison.Ordinal),
-            reference: reference);
-
-        // act
-        var unresolved = consumer.Run();
-        var run = repaired.Run();
-
-        // assert
-        var diagnostic = Assert.Single(unresolved.GeneratorDiagnostics);
-        Assert.Equal("FOAM206", diagnostic.Id);
-        Assert.Contains(
-            $"Specify the type arguments explicitly: '{explicitCall}'.",
-            diagnostic.GetMessage(),
-            StringComparison.Ordinal);
-        Assert.Empty(await run.AnalyzeAsync());
-        run.AssertValid();
-    }
-
     [Theory]
     [InlineData("Erred", "int, Never")]
     [InlineData("Closed", "int")]
@@ -1100,6 +1055,8 @@ public class ImportedWrapperGenerationTests
     [InlineData("new Read().Then(Wrappers.Steps.Guarded(Steps.Read()))", 42)]
     [InlineData("Wrappers.Steps.Guarded(new Read()).Then(Wrappers.Steps.Guarded(new Read()))", 42)]
     [InlineData("new Read().Then(Wrappers.Steps.NestedGeneric(new Read()))", 42)]
+    [InlineData("new Read().NestedGeneric()", 42)]
+    [InlineData("new Read().NestedGeneric<int>()", 42)]
     [InlineData(
         "Flow.Provide(Foam.Resilience.Steps.Timeout(new Read(), System.TimeSpan.FromSeconds(5)), \"r\")",
         42,

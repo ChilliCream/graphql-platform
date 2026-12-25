@@ -137,7 +137,8 @@ public sealed partial record GetProjectCached(int Id)
 }
 ```
 
-- **Write the type arguments when C# cannot infer them**, as in `FindCached<Project>(...)`. `Audited(work, ...)` infers `T` from the work. A generic wrapper from a referenced project does so for a step call, a chain, a query and a conditional. It can need the type argument, as in `Transaction<int>(...)`, when the work contains a `switch`, `WhenAll`, `ForEach`, `Using`, `Provide`, `Finally` or `When`. When Foam needs them, the build says so with [FOAM206](../diagnostics/foam206.md).
+- **Write the type arguments when C# cannot infer them**, as in `FindCached<Project>(...)`. `Audited(work, ...)` infers `T` from the work, also when the wrapper is in a referenced project. Such a wrapper still needs the type argument when the work itself computes its result from the value of an earlier step, as `b` in `Audited<int>(Load(id).Finally(Save()).Map(c => c + b), "sum")`, or when it is a `ForEach` whose body is `Ok(...)` of such values. Without it, the build reports [FOAM206](../diagnostics/foam206.md), or [FOAM201](../diagnostics/foam201.md) for a `Map` after `Finally` as above. The message of FOAM201 does not name the type argument.
+- **Map a value that names a generated type inside the work**, as in `Transaction(GetErrors().Map(errors => errors.Count))`. A wrapper from a referenced project cannot take `List<GetProjectById.Error>` as `T`, not even as a written type argument, because the type exists only after generation.
 - **To require a generic wrapper such as `Transaction<T>`, name the type that it provides:** `[Pre<TransactionScope>]` on the record, see [resources](resources.md). `[Pre<Wrapper>]` itself works only for a wrapper that is not generic.
 
 ## Share steps between projects

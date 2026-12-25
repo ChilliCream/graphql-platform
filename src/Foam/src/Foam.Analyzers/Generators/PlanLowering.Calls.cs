@@ -297,15 +297,18 @@ internal sealed partial class PlanLowering
             var construction = RewriteMappedCall(site, changes, call.FirstTokenEnd);
             var target = GetTarget(node, site, type, childType);
             var helper = UniqueName("Execute_Call_" + ShortName(node.Call?.Step.Name ?? type));
-            // Inference can widen a wrapper's result through a sibling argument. The
-            // return to the generated capture must not introduce another conversion warning.
+            // Inference can widen a wrapper's result through a sibling argument, and the plan's type of a choice
+            // omits the annotation of an explicit Ok<T?>. The return to the generated capture must not introduce
+            // another conversion warning.
             var resultBoundary =
                 declaredValue is null
                 && node.Call?.Step.Arity > 0
                 && node.FlowChildren[0].FlowKind != Ok
-                && (type != record.Contract.Value || type.EndsWith("?", StringComparison.Ordinal))
                 && source.WarningsEnabled
-                && call is { IsInvocation: true, TypeArgumentCount: 0, Arguments.Count: > 1 };
+                && call is { IsInvocation: true, TypeArgumentCount: 0 }
+                && (target.ReturnType.EndsWith($"<{childType}?>", StringComparison.Ordinal)
+                    || call.Arguments.Count > 1
+                        && (type != record.Contract.Value || type.EndsWith("?", StringComparison.Ordinal)));
             _helpers.Add(
                 new(
                     $"private {target.ReturnType} {helper}({parameters})",

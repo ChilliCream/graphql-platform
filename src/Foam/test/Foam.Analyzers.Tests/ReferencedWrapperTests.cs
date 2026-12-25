@@ -133,8 +133,59 @@ public sealed class ReferencedWrapperTests
     public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesAConditional(string body)
         => AssertSameResultAsync(body);
 
+    [Theory]
+    [InlineData("Transaction(Id switch { 1 => Load(1), _ => Load(2) })")]
+    [InlineData("Transaction(Id switch { var v when v > 1 => Load(v).Map(a => a + v), _ => Load(2) })")]
+    [InlineData("Transaction(Id > 1 ? Id switch { 2 => Load(1), _ => Load(2) } : Load(Id))")]
+    [InlineData("Transaction((Id switch { 1 => Load(1), _ => Load(2) }).Then(a => Load(a)))")]
+    [InlineData("Transaction(Load(Id).Then(a => a switch { 1 => Load(a), _ => Load(2) }))")]
+    [InlineData("Transaction(Load(Id).Then(a => a > 1 ? Ok(a) : Error(new Missing(a))))")]
+    [InlineData("Load(Id).Then(a => Transaction(a switch { 1 => Load(a), _ => Load(2) }))")]
+    [InlineData("Tagged(Id switch { 1 => Load(1), _ => Load(2) }, \"tag\")")]
+    [InlineData("Tagged(Id switch { var v when v > 1 => Load(v).Map(a => a + v), _ => Load(2) }, \"tag\")")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesASwitch(string body)
+        => AssertSameResultAsync(body);
+
+    [Theory]
+    [InlineData("Transaction(ForEach(new[] { 1, 2 }, i => Load(i))).Map(items => items[0])")]
+    [InlineData("Transaction(ForEach(new[] { 1, 2 }, i => Load(i)).Then(items => Load(items[1])))")]
+    [InlineData("Load(Id).Then(a => Transaction(ForEach(new[] { a, 2 }, i => Load(i)))).Map(items => items[0])")]
+    [InlineData("Transaction(Using(Load(Id), a => Load(a), _ => Ok()))")]
+    [InlineData("Transaction(Using(Load(Id), a => a > 1 ? Load(a) : Load(2), a => Save().When(a > 1)))")]
+    [InlineData("Using(Load(Id), a => Load(a), _ => Ok()).Transaction().UnitOfWork()")]
+    [InlineData("Transaction(Provide(Load(Id), new Box(1)))")]
+    [InlineData("from a in Load(Id) from b in Transaction(Provide(Load(a), new Box(a))) select a + b")]
+    [InlineData("Transaction(Load(Id).Finally(Save()))")]
+    [InlineData("Transaction(UnitOfWork(Load(Id).Finally(Save()).Then(a => Load(a))))")]
+    [InlineData("Tagged(tag: \"tag\", next: Load(Id).Finally(Save()))")]
+    [InlineData("Tagged(tag: \"tag\", next: from a in Load(Id) where Save() select a + 1)")]
+    [InlineData("Transaction(Load(Id).Do(a => Save().When(a > 1)))")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesAnotherOperation(string body)
+        => AssertSameResultAsync(body);
+
+    [Theory]
+    [InlineData("Transaction(new Load(Id).Then(a => Load(a)))")]
+    [InlineData("Transaction(Load(Id).Then(a => new Load(a)))")]
+    [InlineData("Transaction(Id > 1 ? new Load(Id) : new Load(2))")]
+    [InlineData("Transaction(new Keep<int>(Id).Finally(Save()))")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesAConstructedStep(string body)
+        => AssertSameResultAsync(body);
+
+    [Theory]
+    [InlineData("Transaction(Numbered(Load(Id), 1))")]
+    [InlineData("Transaction(Numbered(Load(Id).Then(a => Load(a)), 1))")]
+    [InlineData("Transaction(Numbered(number: 1, next: Load(Id)))")]
+    [InlineData("Transaction(Id > 1 ? Numbered(Load(Id), 1) : Numbered(Load(2), 2))")]
+    [InlineData("Tagged(Numbered(Load(Id), 1), \"tag\")")]
+    [InlineData("Transaction(Paired(Widen(Id), 2)).Map(value => (int)value)")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesAWrapperWithAnArgument(
+        string body)
+        => AssertSameResultAsync(body);
+
     // The branches run at the same time, so the order of their notes is open.
     [Theory]
+    [InlineData("Transaction(WhenAll(Load(Id), Load(2))).Map(both => both.Item1 + both.Item2)")]
+    [InlineData("Transaction(WhenAll(Load(Id), Load(2)).Then((a, b) => Load(a + b)))")]
     [InlineData("Transaction(WhenAll(Load(Id), Load(2)).Map(both => both.Item1))")]
     [InlineData("Transaction(Id > 1 ? WhenAll(Load(Id), Load(2)).Map(both => both.Item1) : Load(2))")]
     public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesParallelSteps(string body)
@@ -145,6 +196,7 @@ public sealed class ReferencedWrapperTests
     [InlineData("Transaction(Load(Id).OrElse(e => Load(2)).Then(a => Load(a)))")]
     [InlineData("Transaction(from a in Load(Id).OrElse(e => Load(2)) from b in Load(a) select b)")]
     [InlineData("Transaction(Id < 1 ? Load(Id).OrElse(e => Ok(4)) : Load(2))")]
+    [InlineData("Transaction(Load(Id).OrElse(e => Load(2)).Finally(Save()))")]
     public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesARecovery(string body)
         => AssertSameResultAsync(body, leaves: s_leaves[3..]);
 
@@ -159,13 +211,139 @@ public sealed class ReferencedWrapperTests
         "Transaction(Id > 1 ? FindName(Id) : GetName(2).Do(_ => Save())).Map(name => name is null ? 0 : name.Length)")]
     [InlineData(
         "Transaction(Id > 1 ? Ok(\"n\") : FindName(Id).Do(_ => Save())).Map(name => name is null ? 0 : name.Length)")]
+    [InlineData("Transaction(FindName(Id).Finally(Save())).Map(name => name is null ? 0 : name.Length)")]
+    [InlineData(
+        "Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null)).Map(name => name is null ? 0 : name.Length)")]
+    [InlineData(
+        "Transaction(Id switch { 1 => Ok<string?>(\"a\"), _ => Ok<string?>(null) }).Map(name => name is null ? 0 : 1)")]
+    [InlineData(
+        "(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null)).Transaction().Map(name => name is null ? 0 : name.Length)")]
+    [InlineData(
+        "Transaction(ForEach(new[] { 1, 2 }, i => FindName(i))).Map(names => names[0] is null ? 0 : names[0]!.Length)")]
     [InlineData("Transaction(GetPair(Id).Do(_ => Save())).Map(pair => pair.Left + pair.Right)")]
+    [InlineData("Transaction(Id switch { 1 => GetPair(1), _ => GetPair(2) }).Map(pair => pair.Left + pair.Right)")]
     [InlineData("Transaction(Id > 1 ? GetPair(Id) : GetPair(2)).Map(pair => pair.Left + pair.Right)")]
     [InlineData("Transaction(GetPair(Id).Then(pair => Load(pair.Left)))")]
     [InlineData("Transaction(Keep(Id).Then(a => Load(a)))")]
     [InlineData("Transaction(Keep((Left: Id, Right: 2)).Do(_ => Save())).Map(pair => pair.Left + pair.Right)")]
     public Task Generate_Should_KeepTheTypeOfTheValue_When_AReferencedWrapperTakesAPlainLeaf(string body)
         => AssertSameResultAsync(body, leaves: s_leaves[..1]);
+
+    // The value of the wrapper is 'string?', and the value of the composition is 'string'.
+    [Theory]
+    [InlineData("Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null)).Map(name => name ?? \"none\")")]
+    [InlineData("Transaction(Id switch { 1 => Ok<string?>(\"a\"), _ => Ok<string?>(null) }).Map(name => name ?? \"none\")")]
+    [InlineData("Transaction(Id > 1 ? Ok(FindText(Id)) : Ok<string?>(\"b\")).Map(name => name ?? \"none\")")]
+    [InlineData("Tagged(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null), \"tag\").Map(name => name ?? \"none\")")]
+    [InlineData("from name in Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null)) select name ?? \"none\"")]
+    public Task Generate_Should_KeepTheTypeOfTheValue_When_TheCompositionReturnsItWithoutTheAnnotation(string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1], result: "string");
+
+    [Theory]
+    [InlineData("CS8602", "Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null)).Map(name => name.Trim())")]
+    [InlineData("CS8619", "Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null))")]
+    [InlineData("CS8619", "Tagged(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null), \"tag\")")]
+    public void Generate_Should_KeepTheWarningsOfTheAuthor_When_AReferencedWrapperGivesANullableValue(
+        string id,
+        string body)
+    {
+        // arrange
+        var local = Create(body, s_leaves[..1], isReferenced: false, result: "string");
+        var referenced = Create(body, s_leaves[..1], isReferenced: true, result: "string");
+
+        // act
+        var expected = ReadWarnings(local.Run());
+        var actual = ReadWarnings(referenced.Run());
+
+        // assert
+        Assert.StartsWith("Steps.cs", Assert.Single(expected));
+        Assert.Contains(id, expected[0]);
+        Assert.Equal(expected, actual);
+    }
+
+    // No warning can come from these calls, so the generated code holds them as they are written.
+    [Theory]
+    [InlineData("Transaction(GetName(Id))", "return Transaction(__child____);")]
+    [InlineData("Transaction(FindName(Id)).Map(name => name ?? \"none\")", "return Transaction(__child_____);")]
+    [InlineData("Tagged(GetName(Id), \"tag\")", "return Tagged(__child____, \"tag\");")]
+    public void Generate_Should_KeepTheCallAsWritten_When_NoAnnotationIsLost(string body, string call)
+    {
+        // arrange
+        var test = Create(body, s_leaves[..1], isReferenced: true, result: "string");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Contains(
+            run.Result.GeneratedSources,
+            file => file.SourceText.ToString().Split('\n').Any(line => line.Trim() == call));
+    }
+
+    // The earlier value has no type until the factories exist. C# infers T from the other operand, which gives another
+    // type here.
+    [Theory]
+    [InlineData("Widen(Id).Then(b => Transaction(Load(Id).Map(c => First(c, b)))).Map(value => (int)value)")]
+    [InlineData(
+        "Widen(Id).Then(b => Transaction(Load(Id).Finally(Save()).Map(c => First(c, b)))).Map(value => (int)value)")]
+    [InlineData(
+        "Widen(Id).Then(b => Transaction(Id switch { 1 => Ok(First(b, 1)), _ => Ok(2L) })).Map(value => (int)value)")]
+    [InlineData(
+        "from b in Widen(Id) from r in Transaction(Load(Id).Finally(Save()).Map(c => First(c, b))) select (int)r")]
+    [InlineData(
+        "from b in Widen(Id) from r in Transaction(from c in Load(Id) let d = b select First(c, d)) select (int)r")]
+    [InlineData(
+        "GetAnimal().Then(b => Transaction(GetDog().Finally(Save()).Map(c => First(c, b)))).Map(animal => animal.Legs)")]
+    [InlineData(
+        "FindName(Id).Then(b => Transaction(GetName(Id).Finally(Save()).Map(c => First(c, b)))).Map(name => name?.Length ?? 0)")]
+    [InlineData(
+        "FindName(Id).Then(b => Transaction(GetName(Id).Finally(Save()).Map(c => First(b, c)))).Map(name => name?.Length ?? 0)")]
+    [InlineData(
+        "Widen(Id).Then(b => Transaction(Load(Id).Finally(Save()).Map(c => (c, d: b)).Map(p => First(p.c, p.d)))).Map(value => (int)value)")]
+    [InlineData(
+        "Widen(Id).Then(b => Transaction(Load(Id).Finally(Save()).Map(c => b.Or(c)))).Map(value => (int)value)")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_AGenericMethodInAChildReadsAnEarlierValue(string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
+
+    [Fact]
+    public Task Generate_Should_KeepTheAnnotation_When_AGenericMethodInAChildReadsAnEarlierNullableValue()
+        => AssertSameResultAsync(
+            "FindName(Id).Then(b => Transaction(GetName(Id).Finally(Save()).Map(c => First(b, c))))",
+            leaves: s_leaves[..1],
+            result: "string?");
+
+    // The wrapper has a second argument, so only the child gives the type. These children do not depend on a guess.
+    [Theory]
+    [InlineData("Load(Id).Then(b => Tagged<int>(Load(Id).Map(c => First(c, b)), \"tag\"))")]
+    [InlineData("Load(Id).Then(b => Tagged<int>(Load(Id).Map(c => b.Or(c)), \"tag\"))")]
+    [InlineData("Load(Id).Then(b => Tagged(Id > 1 ? Load(Id) : Load(First(b, 1)), \"tag\"))")]
+    [InlineData("Load(Id).Then(b => Tagged(First(b, 1) > 1 ? Load(Id) : Load(2), \"tag\"))")]
+    [InlineData("Load(Id).Then(b => Tagged(Load(Id).Map(c => At(c, b)), \"tag\"))")]
+    [InlineData("Load(Id).Then(b => Tagged(Load(Id).Map(c => new[] { c }.Count(x => x > b)), \"tag\"))")]
+    [InlineData("GetName(Id).Then(b => Tagged(Load(Id).Map(c => b.Contains(\"n\") ? c : 2), \"tag\"))")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_TheEarlierValueDoesNotDecideTheType(string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
+
+    // Nothing but the type of the earlier value tells whether C# infers the right type, so the call must state it.
+    [Fact]
+    public void Generate_Should_ReportTheCall_When_AnEarlierValueDecidesTheTypeBesideASecondArgument()
+    {
+        // arrange
+        var test = Create(
+            "Load(Id).Then(b => Tagged(Load(Id).Map(c => First(c, b)), \"tag\"))",
+            s_leaves[..1],
+            isReferenced: true);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.StartsWith(
+            "FOAM206 Foam cannot infer the type arguments for 'Tagged(Load(Id).Map(c => First(c, b)), \"tag\")'",
+            ReadMessage(Assert.Single(run.GeneratorDiagnostics)));
+        Assert.Empty(ReadWarnings(run));
+    }
 
     // C# binds Total() to the extension until the factories exist, so the type of the argument is a guess.
     [Theory]
@@ -187,41 +365,32 @@ public sealed class ReferencedWrapperTests
         Assert.Equal(expected, actual);
     }
 
-    [Theory]
-    [InlineData("int", "Id switch { 1 => Load(1), _ => Load(2) }", "")]
-    [InlineData("int", "WhenAll(Load(Id), Load(2)).Map(both => both.Item1).Then(a => Load(a))", "")]
-    [InlineData("ImmutableArray<int>", "ForEach(new[] { 1, 2 }, i => Load(i))", ".Map(items => items[0])")]
-    [InlineData("int", "Using(Load(Id), a => Load(a), _ => Ok())", "")]
-    [InlineData("int", "Provide(Load(Id), new Box(1))", "")]
-    [InlineData("int", "Load(Id).Finally(Save())", "")]
-    [InlineData("int", "Load(Id).Do(a => Save().When(a > 1))", "")]
-    public async Task Generate_Should_RequireTheTypeArgument_When_AReferencedWrapperTakesAnotherOperation(
-        string type,
-        string child,
-        string rest)
+    // The type exists only after generation, so nothing can name it for a wrapper that is already compiled.
+    [Fact]
+    public void Generate_Should_ReportTheCall_When_TheValueOfAReferencedWrapperNamesAGeneratedType()
     {
         // arrange
-        var test = Create($"Transaction({child}){rest}", s_leaves, isReferenced: true);
+        var test = Create("Transaction(GetErrors()).Then(_ => Load(Id))", s_leaves[..1], isReferenced: true);
 
         // act
         var run = test.Run();
 
         // assert
-        Assert.Equal(
-            Enumerable.Repeat("FOAM206", s_leaves.Length),
-            run.GeneratorDiagnostics.Select(static issue => issue.Id));
-        await AssertSameResultAsync($"Transaction<{type}>({child}){rest}", compareNotes: false);
+        Assert.StartsWith(
+            "FOAM206 Foam cannot infer the type arguments for 'Transaction(GetErrors())'",
+            ReadMessage(Assert.Single(run.GeneratorDiagnostics)));
     }
 
     private static async Task AssertSameResultAsync(
         string body,
         bool compareNotes = true,
-        (string Name, string Execute)[]? leaves = null)
+        (string Name, string Execute)[]? leaves = null,
+        string result = "int")
     {
         // arrange
         leaves ??= s_leaves;
-        var local = Create(body, leaves, isReferenced: false);
-        var referenced = Create(body, leaves, isReferenced: true);
+        var local = Create(body, leaves, isReferenced: false, result);
+        var referenced = Create(body, leaves, isReferenced: true, result);
 
         // act
         var expected = await RunAsync(local, isReferenced: false, compareNotes);
@@ -263,9 +432,22 @@ public sealed class ReferencedWrapperTests
         }
     }
 
+    private static string[] ReadWarnings(RunResult run)
+        =>
+        [
+            .. run
+                .Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)
+                .Select(static diagnostic => diagnostic.ToString())
+        ];
+
     private static string ReadMessage(Diagnostic diagnostic) => diagnostic.Id + " " + diagnostic.GetMessage();
 
-    private static CompilationTest Create(string body, (string Name, string Execute)[] leaves, bool isReferenced)
+    private static CompilationTest Create(
+        string body,
+        (string Name, string Execute)[] leaves,
+        bool isReferenced,
+        string result = "int")
     {
         var compositions = leaves.Select(leaf =>
             $$"""
@@ -276,7 +458,7 @@ public sealed class ReferencedWrapperTests
                 [Step] public sealed partial record Work(int Id) { private IStep<int> Execute() => Load(Id).Do(_ => Save()); }
                 [Step] public sealed partial record Run(int Id)
                 {
-                    private IStep<int> Execute() => {{body}};
+                    private IStep<{{result}}> Execute() => {{body}};
                 }
             }
 
@@ -292,12 +474,24 @@ public sealed class ReferencedWrapperTests
                 using App;
                 using static Lib.Steps;
                 using static App.Steps;
+                using static App.Helpers;
 
                 namespace App
                 {
                     public sealed record Missing(int Id);
                     public sealed record Box(int Size) { public int Total() => Size; }
                     public static class BoxExtensions { public static double Total(this Box box) => 9; }
+                    public class Animal { public int Legs => 4; }
+                    public sealed class Dog : Animal;
+                    public static class Helpers
+                    {
+                        public static T First<T>(T first, T second) => first;
+                        public static T Or<T>(this T first, T second) => first;
+                        public static T At<T>(T value, int index) => value;
+                        public static string? FindText(int id) => id > 1 ? "t" : null;
+                    }
+                    [Step] public readonly partial record struct GetAnimal { private Animal Execute() => new(); }
+                    [Step] public readonly partial record struct GetDog { private Dog Execute() => new(); }
                     [Step] public readonly partial record struct Save { private void Execute() => Lib.Log.Add("saved"); }
                     [Step] public readonly partial record struct Check { private Result<Unit> Execute() => Ok(); }
                     [Step] public readonly partial record struct Wait(int Id) { private async Task Execute() => await Task.Yield(); }
@@ -312,6 +506,20 @@ public sealed class ReferencedWrapperTests
                     }
                     [Step] public readonly partial record struct GetBox(int Id) { private Box Execute() => new(Id); }
                     [Step] public readonly partial record struct Keep<T>(T Value) { private T Execute() => Value; }
+                    [Step] public readonly partial record struct Widen(int Id) { private long Execute() => Id; }
+                    [Step] public sealed partial record Numbered<T>(IStep<T> Next, int Number)
+                    {
+                        private IStep<T> Execute() => Note($"number {Number}").Then(Next);
+                    }
+                    [Step] public sealed partial record Paired<T>(IStep<T> Next, T Other)
+                    {
+                        private IStep<T> Execute() => Note($"other {Other}").Then(Next);
+                    }
+                    [Step] public readonly partial record struct Deny(int Id)
+                    {
+                        private Result<int> Execute() => Id < 0 ? Error(new Missing(Id)) : Ok(Id);
+                    }
+                    [Step] public readonly partial record struct GetErrors { private List<Deny.Error> Execute() => []; }
 
                     public static class Host
                     {
@@ -322,8 +530,8 @@ public sealed class ReferencedWrapperTests
                             {{string.Concat(runs)}}
                             return (compiled.ToArray(), walked.ToArray());
 
-                            async Task AddAsync<TStep>(Plan<TStep, int> plan, Func<int, TStep> create)
-                                where TStep : IStep<int>
+                            async Task AddAsync<TStep, T>(Plan<TStep, T> plan, Func<int, TStep> create)
+                                where TStep : IStep<T>
                             {
                                 foreach (var id in new[] { -1, 0, 1, 2, 3 })
                                 {
@@ -332,8 +540,8 @@ public sealed class ReferencedWrapperTests
                                 }
                             }
 
-                            async Task<string> ReadAsync<TStep>(Plan<TStep, int> plan, TStep step)
-                                where TStep : IStep<int>
+                            async Task<string> ReadAsync<TStep, T>(Plan<TStep, T> plan, TStep step)
+                                where TStep : IStep<T>
                             {
                                 var result = await StepRuntime.Default.RunAsync(plan, step, default);
                                 var notes = Lib.Log.Take();

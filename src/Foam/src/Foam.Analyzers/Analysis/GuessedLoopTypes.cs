@@ -89,7 +89,10 @@ internal static class GuessedLoopTypes
         };
     }
 
-    private static bool IsGuessed(
+    /// <summary>
+    /// Reports whether the call is a loop that C# bound to the wrong overload.
+    /// </summary>
+    public static bool IsGuessed(
         SemanticModel model,
         KnownTypeSymbols symbols,
         InvocationExpressionSyntax call,

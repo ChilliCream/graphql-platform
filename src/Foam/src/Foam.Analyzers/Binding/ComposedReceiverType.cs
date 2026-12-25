@@ -1,3 +1,4 @@
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Inspectors;
 using Foam.Analyzers.Models;
@@ -9,22 +10,19 @@ using static Foam.Analyzers.Models.PlanOperationKind;
 namespace Foam.Analyzers.Binding;
 
 /// <summary>
-/// Infers the result of a composition whose factory operands are available for linking.
+/// Infers the result of a composition whose factories do not exist yet. Every step call becomes a value of its interface
+/// type, and C# binds the operations around the calls as they are written.
 /// </summary>
 internal sealed class ComposedReceiverType(
     InspectionContext context,
     INamedTypeSymbol step,
-    Func<InvocationExpressionSyntax, PlanOperationInfo, ITypeSymbol?> readOperand,
+    Func<ExpressionSyntax, PlanOperationInfo, ITypeSymbol?> readOperand,
     Func<CallOperationInfo, (ITypeSymbol Input, ITypeSymbol Value)?> readMethodGroup)
 {
-    private readonly Dictionary<ExpressionSyntax, ExpressionSyntax> _replacements = [];
+    // What replaces a node, given the node with the replacements inside of it.
+    private readonly Dictionary<ExpressionSyntax, Func<ExpressionSyntax, ExpressionSyntax>> _replacements = [];
 
-    public static bool IsSupported(ExpressionSyntax expression, PlanOperationInfo operation)
-        => expression is QueryExpressionSyntax && operation.Kind == Sequence
-        || expression is ConditionalExpressionSyntax && operation.Kind == Choice
-        || operation.Kind is Bind or Do && expression is BinaryExpressionSyntax or InvocationExpressionSyntax;
-
-    public INamedTypeSymbol? Infer(ExpressionSyntax expression, PlanOperationInfo operation)
+    public ITypeSymbol? Infer(ExpressionSyntax expression, PlanOperationInfo operation)
     {
         if (!Visit(expression, operation) || _replacements.Count == 0)
         {
@@ -33,113 +31,155 @@ internal sealed class ComposedReceiverType(
 
         // Keep the authored operators, continuations and query projections so the
         // compiler determines their result, including the types of range variables.
-        var probe = expression.ReplaceNodes(_replacements.Keys, (original, _) => _replacements[original]);
-        var info = context.SemanticModel.GetSpeculativeTypeInfo(
-            expression.SpanStart,
-            probe,
-            SpeculativeBindingOption.BindAsExpression);
-        return
-            info.Type is INamedTypeSymbol inferred
-            && SymbolEqualityComparer.Default.Equals(inferred.OriginalDefinition, step)
-            && IsClosed(inferred.TypeArguments[0])
-            ? inferred
-            : null;
+        var probe = _replacements.TryGetValue(expression, out var replace)
+            ? replace(ReplaceInside(expression))
+            : ReplaceInside(expression);
+        return IsGuessed(expression.SpanStart, probe)
+            ? null
+            : context
+                .SemanticModel.GetSpeculativeTypeInfo(
+                    expression.SpanStart,
+                    probe,
+                    SpeculativeBindingOption.BindAsExpression)
+                .Type;
     }
 
-    private bool Visit(ExpressionSyntax expression, PlanOperationInfo operation)
+    // Only the linked plan knows the type of the value of a step before this composition.
+    private bool IsGuessed(int position, ExpressionSyntax probe)
+    {
+        var statement = SyntaxFactory.ExpressionStatement(probe);
+        return context.SemanticModel.TryGetSpeculativeSemanticModel(position, statement, out var model)
+            && statement
+                .DescendantNodes()
+                .OfType<InvocationExpressionSyntax>()
+                .Any(call => UnboundValues.InfersWithoutType(model, call, context.CancellationToken));
+    }
+
+    private ExpressionSyntax ReplaceInside(ExpressionSyntax expression)
+        => expression.ReplaceNodes(
+            _replacements.Keys.Where(node => node != expression),
+            (original, rewritten) => _replacements[original](rewritten));
+
+    // Only a step call and a choice need a replacement. Any other operation takes its type from its children.
+    private bool Visit(ExpressionSyntax root, PlanOperationInfo operation)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
-        expression = SymbolExtensions.Unwrap(expression);
-        switch (expression)
+        switch (operation.Kind)
         {
-            case BinaryExpressionSyntax binary when operation.Kind is Bind or Do:
-                return Visit(binary.Left, operation.Children[0])
-                    && VisitContinuation(binary.Right, operation.Children[1]);
-            case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member } invocation
-                when operation.Kind is Bind or Do && invocation.ArgumentList.Arguments.Count == 1:
-                return Visit(member.Expression, operation.Children[0])
-                    && (
-                        operation.Children[1].Kind == Select
-                        || VisitContinuation(invocation.ArgumentList.Arguments[0].Expression, operation.Children[1]));
-            case QueryExpressionSyntax query when operation.Kind == Sequence:
-                if (!Visit(query.FromClause.Expression, operation.Children[0].Children[0]))
+            case Unknown:
+                return false;
+            // The items of the loop have no type yet, so C# would select the same overload again.
+            case ForEach or ParallelForEach
+                when FindSyntax(root, operation) is InvocationExpressionSyntax loop
+                    && GuessedLoopTypes.IsGuessed(
+                        context.SemanticModel,
+                        context.Symbols,
+                        loop,
+                        context.CancellationToken):
+                return false;
+            case Choice:
+                return VisitChoice(root, FindSyntax(root, operation), operation);
+            case Call or Fallback:
+                return VisitCall(FindSyntax(root, operation), operation);
+            default:
+                foreach (var child in operation.Children)
                 {
-                    return false;
-                }
-                for (var i = 0; i < query.Body.Clauses.Count; i++)
-                {
-                    var clause = operation.Children[i + 1];
-                    if (clause.Kind == Unknown
-                        || query.Body.Clauses[i] is FromClauseSyntax from && !Visit(from.Expression, clause.Children[0])
-                        || query.Body.Clauses[i] is WhereClauseSyntax where
-                            && !Visit(where.Condition, clause.Children[0]))
+                    if (!Visit(root, child))
                     {
                         return false;
                     }
                 }
                 return true;
-            case ConditionalExpressionSyntax conditional when operation.Kind == Choice:
-                return VisitConditional(conditional, operation);
-            case InvocationExpressionSyntax call
-                when operation.Kind is Call or Fallback && readOperand(call, operation) is { } operand:
-                if (!IsClosed(operand) || !Replace(call, step.Construct(operand)))
-                {
-                    return false;
-                }
-                return true;
-            case IdentifierNameSyntax
-            or MemberAccessExpressionSyntax
-                when operation is CallOperationInfo { IsFactoryMethodGroup: true } methodGroup
-                    && readMethodGroup(methodGroup) is { } method
-                    && context.Symbols.Func is { } func:
-                if (!IsClosed(method.Input)
-                    || !IsClosed(method.Value)
-                    || !Replace(expression, func.Construct(method.Input, step.Construct(method.Value))))
-                {
-                    return false;
-                }
-                return true;
-            default:
-                return operation.Kind is Call or Variable or Ok or Fail;
         }
     }
 
-    private bool VisitContinuation(ExpressionSyntax expression, PlanOperationInfo operation)
-        => Visit(
-            SymbolExtensions.Unwrap(expression) is LambdaExpressionSyntax { Body: ExpressionSyntax body }
-                ? body
-                : expression,
-            operation);
+    private bool VisitCall(ExpressionSyntax call, PlanOperationInfo operation)
+    {
+        if (operation is CallOperationInfo { IsFactoryMethodGroup: true } methodGroup)
+        {
+            return readMethodGroup(methodGroup) is not { } method
+                || context.Symbols.Func is not { } func
+                || IsClosed(method.Input)
+                    && IsClosed(method.Value)
+                    && Replace(call, func.Construct(method.Input, step.Construct(method.Value)));
+        }
+
+        // C# can still bind a call that is no step of this project.
+        return readOperand(call, operation) is not { } value || IsClosed(value) && Replace(call, step.Construct(value));
+    }
 
     // The plan gives a choice the type of its first branch. The branches can differ in nullable annotations and element
     // names, so the wrapper takes the type of the same branch. 'Error' has none, and 'Ok' only when C# binds its value.
-    private bool VisitConditional(ConditionalExpressionSyntax conditional, PlanOperationInfo operation)
+    private bool VisitChoice(ExpressionSyntax root, ExpressionSyntax choice, PlanOperationInfo operation)
     {
-        var first = ReadBranch(operation.Children[0]);
-        var okValue = first.Kind == Ok ? ReadOkValue(conditional.WhenTrue) : null;
-        var isFirst = okValue is not null || first.Kind is not (Ok or Fail);
-        var (typed, other) = isFirst
-            ? (conditional.WhenTrue, conditional.WhenFalse)
-            : (conditional.WhenFalse, conditional.WhenTrue);
-        if (okValue is not null
-                ? !Replace(typed, step.Construct(okValue))
-                : !Visit(typed, isFirst ? first : ReadBranch(operation.Children[1])))
+        var branches = ReadBranches(choice);
+        var typed = -1;
+        ITypeSymbol? okValue = null;
+        for (var i = 0; i < branches.Length; i++)
+        {
+            var branch = ReadBranch(operation.Children[i]);
+            if (IsFailure(branch))
+            {
+                continue;
+            }
+
+            okValue = branch.Kind == Ok ? ReadOkValue(branches[i]) : null;
+            if (branch.Kind != Ok || okValue is not null)
+            {
+                typed = i;
+                break;
+            }
+            // The rest of the composition can give this value its type when no other branch has one.
+            typed = typed < 0 ? i : typed;
+        }
+
+        if (typed < 0
+            || (okValue is not null
+                ? !Replace(branches[typed], step.Construct(okValue))
+                : !Visit(root, operation.Children[typed])))
         {
             return false;
         }
 
-        _replacements.Add(other, SyntaxFactory.LiteralExpression(SyntaxKind.DefaultLiteralExpression));
-        // Roslyn can fail when it binds a pattern again, and the condition has no part in the type. It stays when it
-        // declares variables, because the rest of the composition can read them.
-        return conditional.Condition.DescendantNodes().Any(static node => node is SingleVariableDesignationSyntax)
-            || Replace(
-                conditional.Condition,
-                context.SemanticModel.Compilation.GetSpecialType(SpecialType.System_Boolean));
+        // The rest of the composition can read the variables that a condition or a pattern declares. Without any, only
+        // the branch counts, and Roslyn can fail when it binds a pattern again.
+        if (choice
+                .DescendantNodes(node => !branches.Contains(node))
+                .Any(static node => node is SingleVariableDesignationSyntax))
+        {
+            foreach (var other in branches.Where((_, i) => i != typed))
+            {
+                _replacements.Add(
+                    other,
+                    static _ => SyntaxFactory.LiteralExpression(SyntaxKind.DefaultLiteralExpression));
+            }
+        }
+        else
+        {
+            _replacements.Add(choice, rewritten => ReadBranches(rewritten)[typed]);
+        }
+        return true;
     }
+
+    private static ExpressionSyntax[] ReadBranches(ExpressionSyntax choice)
+        => choice is ConditionalExpressionSyntax conditional
+            ? [conditional.WhenTrue, conditional.WhenFalse]
+            : [.. ((SwitchExpressionSyntax)choice).Arms.Select(static arm => arm.Expression)];
+
+    private static bool IsFailure(PlanOperationInfo operation)
+        => operation.Kind == Fail
+        || operation.Kind == Choice && operation.Children.All(static branch => IsFailure(ReadBranch(branch)));
+
+    private static ExpressionSyntax FindSyntax(ExpressionSyntax root, PlanOperationInfo operation)
+        => root.FindNode(operation.Location.Span, getInnermostNodeForTie: true)
+            .AncestorsAndSelf()
+            .OfType<ExpressionSyntax>()
+            .First(node => node.Span == operation.Location.Span);
 
     private ITypeSymbol? ReadOkValue(ExpressionSyntax expression)
         => context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type
             is INamedTypeSymbol { Arity: 1 } result
+        && !IsGuessed(expression.SpanStart, expression)
         && IsClosed(result.TypeArguments[0])
             ? result.TypeArguments[0]
             : null;
@@ -157,7 +197,7 @@ internal sealed class ComposedReceiverType(
             return false;
         }
 
-        _replacements.Add(expression, SyntaxFactory.DefaultExpression(type));
+        _replacements.Add(expression, _ => SyntaxFactory.DefaultExpression(type));
         return true;
     }
 
@@ -183,7 +223,7 @@ internal sealed class ComposedReceiverType(
         return SymbolEqualityComparer.Default.Equals(resolved.Type, symbol) ? name : null;
     }
 
-    private static bool IsClosed(ITypeSymbol type)
+    public static bool IsClosed(ITypeSymbol type)
         => type.TypeKind is not (TypeKind.Error or TypeKind.Dynamic)
         && !type.IsAnonymousType
         && !SymbolExtensions.HasOpenType(type);
