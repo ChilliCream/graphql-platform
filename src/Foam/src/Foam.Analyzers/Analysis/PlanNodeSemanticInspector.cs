@@ -117,12 +117,14 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             var span = new TextSpan(expression.SpanStart - method.SpanStart, expression.Span.Length);
             var typeInfo = model.GetTypeInfo(expression, cancellationToken);
             var type = _computed.FindChangedType(expression) ?? typeInfo.Type;
-            // An argument before the child can read the value of an earlier step, whose type only the plan knows. A
-            // method group takes the type of its target, so its own type says nothing here.
+            // An argument before the child can read the value of an earlier step, whose type only the plan knows. While
+            // a generated factory is missing, C# can also know the type but not that the value may be null. A method
+            // group takes the type of its target, so its own type says nothing here.
             if (type is not null
-                && ValueExpressionInspector.IsUnbound(type)
                 && captures?.Contains(span) == true
-                && _computed.FindPlannedType(expression) is { TypeKind: not TypeKind.Delegate } planned)
+                && (ValueExpressionInspector.IsUnbound(type) || _computed.ReadsNullableValue(expression))
+                && _computed.FindPlannedType(expression) is { TypeKind: not TypeKind.Delegate } planned
+                && (ValueExpressionInspector.IsUnbound(type) || SymbolEqualityComparer.Default.Equals(planned, type)))
             {
                 type = planned;
             }

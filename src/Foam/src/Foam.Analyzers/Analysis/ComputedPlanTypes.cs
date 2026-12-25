@@ -1813,17 +1813,7 @@ internal partial class ComputedPlanTypes(
         var conditions = new List<SyntaxNode>();
         for (var node = expression; !DeclaresVariable() && node != method; node = node.Parent!)
         {
-            switch (node.Parent)
-            {
-                case ConditionalExpressionSyntax conditional when node == conditional.WhenTrue:
-                    text = $"({conditional.Condition}) ? ({text}) : throw null!";
-                    conditions.Add(conditional.Condition);
-                    break;
-                case ConditionalExpressionSyntax conditional when node == conditional.WhenFalse:
-                    text = $"({conditional.Condition}) ? throw null! : ({text})";
-                    conditions.Add(conditional.Condition);
-                    break;
-            }
+            text = StateCondition(node, text, conditions);
         }
         if (!DeclaresVariable())
         {
@@ -1860,6 +1850,20 @@ internal partial class ComputedPlanTypes(
             : null;
 
         bool DeclaresVariable() => conditions.Any(condition => condition.Span.Contains(declaration));
+    }
+
+    // Puts the text for a branch below the condition that leads to it.
+    private static string StateCondition(SyntaxNode branch, string text, List<SyntaxNode> conditions)
+    {
+        if (branch.Parent is not ConditionalExpressionSyntax conditional || branch == conditional.Condition)
+        {
+            return text;
+        }
+
+        conditions.Add(conditional.Condition);
+        return branch == conditional.WhenTrue
+            ? $"({conditional.Condition}) ? ({text}) : throw null!"
+            : $"({conditional.Condition}) ? throw null! : ({text})";
     }
 
     private int? FindDeclaration(IdentifierNameSyntax identifier)

@@ -35,7 +35,7 @@ internal partial class ComputedPlanTypes
     public ITypeSymbol? FindPlannedType(ExpressionSyntax expression)
     {
         if (ReadSlots(expression) is not { Count: > 0 } slots
-            || Infer(expression, slots, out _, out _) is not { } type)
+            || (InferInBranch(expression) ?? Infer(expression, slots, out _, out _)) is not { } type)
         {
             return null;
         }
@@ -45,6 +45,61 @@ internal partial class ComputedPlanTypes
         return linked is not null && CanBeNull(linked) && type.EndsWith("?", StringComparison.Ordinal)
             ? linked.WithNullableAnnotation(NullableAnnotation.Annotated)
             : linked;
+    }
+
+    /// <summary>
+    /// Whether the expression reads a value of an earlier step whose planned type has a nullable part.
+    /// </summary>
+    public bool ReadsNullableValue(ExpressionSyntax expression)
+        => ReadSlots(expression)?.Any(static slot => slot.Type?.IndexOf('?') >= 0) == true;
+
+    // The type with what the conditions around the expression prove about null. None outside of a conditional.
+    private string? InferInBranch(ExpressionSyntax expression)
+    {
+        const NullableContext nullable = NullableContext.AnnotationsEnabled | NullableContext.WarningsEnabled;
+        if ((model.GetNullableContext(expression.SpanStart) & nullable) != nullable)
+        {
+            return null;
+        }
+
+        var text = expression.ToString();
+        var conditions = new List<SyntaxNode>();
+        for (SyntaxNode node = expression; node != method; node = node.Parent!)
+        {
+            text = StateCondition(node, text, conditions);
+        }
+        if (conditions.Count == 0)
+        {
+            return null;
+        }
+
+        var slots = new Dictionary<string, Slot>(StringComparer.Ordinal);
+        foreach (var part in conditions.Append(expression))
+        {
+            if (ReadSlots(part) is not { } reads)
+            {
+                return null;
+            }
+            foreach (var slot in reads)
+            {
+                if (conditions.Any(condition => condition.Span.Contains(method.SpanStart + slot.Declaration)))
+                {
+                    continue;
+                }
+                // Two variables of one name cannot both be parameters.
+                if (slots.TryGetValue(slot.Name, out var other) && other.Declaration != slot.Declaration)
+                {
+                    return null;
+                }
+                slots[slot.Name] = slot;
+            }
+        }
+        return InferExpression(
+                text,
+                slots.Values.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}"))
+            is { } result
+            ? ReadInferredType(result, expression.SpanStart, out _, requireWritableTuple: false)
+            : null;
     }
 
     /// <summary>
