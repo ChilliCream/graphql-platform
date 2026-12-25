@@ -84,7 +84,7 @@ Result<Project> result = await executor.ExecuteAsync(
 
 Its `Error` is a `Failure` that holds the `Type` and the `Value` of the error, so the compiler cannot tell you which errors are possible. Reading `Error` after a success throws an exception. Put the chain into an operation if you want a case for each error.
 
-Sometimes Foam cannot list every error of a step, for example when the step calls one that you wrote without `[Step]`. Its result then has the additional case `Failure`.
+Sometimes Foam cannot list every error of a step, for example when the step calls one that you wrote without `[Step]`. Its result then has the additional case `Failure`. So does the result of a [wrapper](./wrapping-steps.md) that is not generic, because it also returns the errors of the step you pass to it.
 
 # Cancel a run
 

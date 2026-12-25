@@ -39,7 +39,7 @@ const PARTS: readonly {
     title: "Where to read more",
     text: "A page on the web, and the same page in the package.",
     message:
-      "See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/FOAM401.md in the Foam package.",
+      "See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     color: FILM[3],
   },
 ];

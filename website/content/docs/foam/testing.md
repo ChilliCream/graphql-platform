@@ -160,7 +160,7 @@ public class DeniedRenameTests
 
 The function receives the step with the inputs of this call. Its second parameter is the `StepContext`, which holds the cancellation token and the services of the run.
 
-`new(...)` returns the outcome, either a value or one of the errors that the step declares. An error that the step cannot return does not compile, so a test cannot simulate a failure that never happens. A [wrapper](./wrapping-steps.md) and a step whose errors Foam cannot list are the exceptions, because their functions can return any `Failure`. The function of a generic wrapper returns `Ok(value)` or `Error(error)`.
+`new(...)` returns the outcome, either a value or one of the errors that the step declares. An error that the step cannot return does not compile, so a test cannot simulate a failure that never happens. A [wrapper](./wrapping-steps.md) and a step whose errors Foam cannot list are the exceptions, because their functions can return any `Failure`. The function of a generic wrapper returns `Ok(value)` or `Error(error)`. Return only errors that the operation around the wrapper knows. For any other error, `ExecuteAsync` throws an `InvalidOperationException`.
 
 `Projects.CanWrite` is the type of the step. With `using static Projects.Steps;`, the short name `CanWrite` means the generated method that creates the step, so the example writes the namespace in front. In a test class in a namespace below `Projects`, such as `Projects.Tests`, `CanWrite.Replace(...)` works too.
 
@@ -296,7 +296,7 @@ The log starts with the step you pass to the executor. A replaced step is in it 
 
 - The step you pass to the executor always runs itself. Foam replaces only the steps that it calls.
 - A replaced step does not start, so its services do not have to be registered.
-- An exception from the function ends the operation like an exception from the step.
+- An exception from the function ends the operation like an exception from the step. Returning `default` throws an `InvalidOperationException`.
 - The function can run more than once at the same time, for example in `ParallelForEach`.
 - Foam does not tell you when nothing calls the replaced step, so check something that only the replacement can produce.
 

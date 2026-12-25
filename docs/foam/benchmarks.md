@@ -20,7 +20,7 @@ BenchmarkDotNet writes Markdown, CSV and HTML reports. For comparisons, use the 
 
 Foam's .NET 11 projects enable runtime async. To get the full performance benefit in your app, add `<Features>$(Features);runtime-async=on</Features>` to a `<PropertyGroup>` in its `.csproj`, because that project compiles your steps and Foam's generated methods. The package does not enable the setting for you.
 
-> **Provisional measurements (2026-12-15).** Other builds were running on this machine. Re-measure on a quiet machine before using these numbers as a baseline.
+> **Provisional measurements (2026-12-15).** The machine was not idle. Measure again on an idle machine before using these numbers as a baseline.
 
 > **Measured before the single asynchronous entry.** All execution numbers on this page, including the cutover table, were measured when synchronous steps and compositions still had their own synchronous path. Every step now runs through one `ValueTask` entry, so expect today's execution to be slower. It has not been measured again.
 
@@ -47,7 +47,7 @@ The mixed case resumes reusable signals inline, after each asynchronous call has
 
 ### Synchronous plan measurements at cutover
 
-These BenchmarkDotNet measurements are from the typed-plan cutover, the change on 2026-12-15 that made every step run through its generated plan nodes. They report warmed execution on Linux x64, Ryzen 9 9950X, .NET 11.0.1 (SDK 11.0.100), BenchmarkDotNet 0.15.8. No concurrent job was known to be running in the measurement lane; other lanes were not checked.
+These BenchmarkDotNet measurements are from the typed-plan cutover, the change on 2026-12-15 that made every step run through its generated plan nodes. They report warmed execution on Linux x64, Ryzen 9 9950X, .NET 11.0.1 (SDK 11.0.100), BenchmarkDotNet 0.15.8. The machine may not have been idle.
 
 | Workload                                                   |     Mean | Managed bytes/op |
 | ---------------------------------------------------------- | -------: | ---------------: |

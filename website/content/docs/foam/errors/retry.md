@@ -150,7 +150,8 @@ ImportProject(Id)
 
 - If `when` returns `false`, Foam stops retrying and returns the error to the caller immediately.
 - If `delay` returns `null`, Foam uses the wait from the schedule.
-- If `delay` returns a wait, Foam uses it as it is. `MaxDelay` and `Jittered` do not change it.
+- If `delay` returns a wait, Foam uses it as it is. `MaxDelay` and `Jittered` do not change it. After a zero or negative wait, Foam retries at once.
+- If `when` or `delay` throws an exception, the caller receives it.
 
 The limits set by `Recurs` and `UpTo` still apply when the wait comes from the error.
 

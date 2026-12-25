@@ -149,7 +149,9 @@ Several steps can call the same listener at the same time. Keep the data for eac
 
 A listener must not throw exceptions. Foam does not catch an exception from a listener, so it ends the step as if the step itself had thrown.
 
-If you register several listeners, the first one starts first and ends last.
+If you register several listeners, the first one starts first and ends last. Calling `AddDiagnosticEventListener<FetchListener>()` twice adds one listener.
+
+Foam does not call a listener for a step that is canceled before it starts.
 
 ## Use a listener without a container
 
