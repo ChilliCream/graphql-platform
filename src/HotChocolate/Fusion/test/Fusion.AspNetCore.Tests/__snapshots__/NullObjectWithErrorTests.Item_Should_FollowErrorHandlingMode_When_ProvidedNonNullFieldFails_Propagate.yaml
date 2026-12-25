@@ -58,6 +58,25 @@ response:
             1,
             "item"
           ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "orders",
+            1,
+            "item",
+            "holder",
+            "holderCost"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "orders",
+            1,
+            "item",
+            "name"
+          ]
         }
       ]
     }

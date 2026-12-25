@@ -27,9 +27,7 @@ internal sealed class ValueCompletion
     private bool _propagateNullValues;
     private IObjectTypeDefinition? _typeMemoA;
     private IObjectTypeDefinition? _typeMemoB;
-    private ResultSelectionSet? _errorResult;
-    private CompositeResultElement _errorResultTarget;
-    private Dictionary<(ResultSelectionSet Result, int SelectionId), bool>? _nonNullFieldRequested;
+    private List<Path>? _failedPaths;
 
     public ValueCompletion(FetchResultStore store, int maxDepth)
     {
@@ -56,6 +54,7 @@ internal sealed class ValueCompletion
         _propagateNullValues = errorHandlingMode is not ErrorHandlingMode.Null;
         _typeMemoA = null;
         _typeMemoB = null;
+        _failedPaths?.Clear();
     }
 
     /// <summary>
@@ -69,9 +68,7 @@ internal sealed class ValueCompletion
         _propagateNullValues = false;
         _typeMemoA = null;
         _typeMemoB = null;
-        _errorResult = null;
-        _errorResultTarget = default;
-        _nonNullFieldRequested?.Clear();
+        _failedPaths = null;
     }
 
     /// <summary>
@@ -89,12 +86,6 @@ internal sealed class ValueCompletion
         ResultSelectionSet resultSelectionSet)
     {
         var sourceSnapshot = source.CreateSnapshot();
-
-        if (errorTrie is not null)
-        {
-            _errorResult = resultSelectionSet;
-            _errorResultTarget = target;
-        }
 
         if (sourceSnapshot.ValueKind is not JsonValueKind.Object)
         {
@@ -644,6 +635,86 @@ internal sealed class ValueCompletion
 
             default:
                 return true;
+        }
+    }
+
+    /// <summary>
+    /// Completes every object and list that a source schema returned as <c>null</c> with an error.
+    /// A non-null field below it that no result has a value for propagates its <c>null</c>.
+    /// </summary>
+    public void FinalizeFailedPaths()
+    {
+        if (_failedPaths is null)
+        {
+            return;
+        }
+
+        foreach (var path in _failedPaths)
+        {
+            if (_store.TryGetResult(path, out var element))
+            {
+                PropagateMissingValues(element);
+            }
+        }
+
+        _failedPaths.Clear();
+    }
+
+    /// <summary>
+    /// Propagates the <c>null</c> of every non-null field at or below <paramref name="current"/>
+    /// that is part of the response and has no value.
+    /// </summary>
+    private static void PropagateMissingValues(CompositeResultElement current)
+    {
+        if (current.IsNullOrInvalidated || current.IsNullMarker)
+        {
+            return;
+        }
+
+        switch (current.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var property in current.EnumerateObject())
+                {
+                    var field = property.Value;
+
+                    if (field.IsInternal || property.Selection is not { } selection)
+                    {
+                        continue;
+                    }
+
+                    if (selection.IsNonNull
+                        && (field.IsNullOrInvalidated || field.ValueKind is JsonValueKind.Undefined))
+                    {
+                        PropagateNullValues(current);
+                        return;
+                    }
+
+                    if (!selection.IsLeaf)
+                    {
+                        PropagateMissingValues(field);
+                    }
+
+                    if (current.IsNullOrInvalidated)
+                    {
+                        return;
+                    }
+                }
+
+                break;
+
+            case JsonValueKind.Array:
+                foreach (var element in current.EnumerateArray())
+                {
+                    PropagateMissingValues(element);
+
+                    if (current.IsNullOrInvalidated)
+                    {
+                        return;
+                    }
+                }
+
+                break;
         }
     }
 
@@ -1233,15 +1304,14 @@ internal sealed class ValueCompletion
         // or with a path below it.
         if (errorTrie?.FindFieldError() is { } nullErrorFromPath)
         {
-            ForwardError(nullErrorFromPath, target.Path);
+            var path = target.Path;
+            ForwardError(nullErrorFromPath, path);
 
-            // Without a value for a non-null field of the client the object stays null, whatever
-            // the other results have for it.
-            if (_propagateNullValues
-                && sourceValueKind is JsonValueKind.Null
-                && IsNonNullFieldRequested(target, selection))
+            // Another result can still deliver the object, so it is completed with the response.
+            if (_propagateNullValues && selection is { IsLeaf: false, IsInternal: false })
             {
-                target.SetNullValue();
+                _failedPaths ??= [];
+                _failedPaths.Add(path);
             }
         }
         else
@@ -1251,186 +1321,6 @@ internal sealed class ValueCompletion
 
         return true;
     }
-
-    /// <summary>
-    /// Determines whether the operation of the current result selects a non-null field of the
-    /// objects at <paramref name="target"/> that is part of the response.
-    /// </summary>
-    private bool IsNonNullFieldRequested(CompositeResultElement target, Selection selection)
-    {
-        if (selection.IsLeaf || _errorResult is not { Document: { } document } result)
-        {
-            return false;
-        }
-
-        _nonNullFieldRequested ??= [];
-
-        // The answer is the same for every item of a list and every entity of a batch.
-        if (!_nonNullFieldRequested.TryGetValue((result, selection.Id), out var isRequested))
-        {
-            isRequested = IsNonNullFieldRequested(target, selection, result, document);
-            _nonNullFieldRequested.Add((result, selection.Id), isRequested);
-        }
-
-        return isRequested;
-    }
-
-    private bool IsNonNullFieldRequested(
-        CompositeResultElement target,
-        Selection selection,
-        ResultSelectionSet result,
-        Utf8OperationDocument document)
-    {
-        var path = new List<(string? SourceName, ITypeDefinition? Type)>();
-
-        for (var i = 0; i < result.Source.Length; i++)
-        {
-            if (result.Source[i].Kind is SelectionPathSegmentKind.Field)
-            {
-                // An operation with a source path has a single root field, which any name matches.
-                path.Add((path.Count == 0 ? null : result.Source[i].Name, null));
-            }
-        }
-
-        var names = result;
-
-        foreach (var segment in target.CompactPath.Segments[_errorResultTarget.CompactPath.Length..])
-        {
-            if (segment >= 0)
-            {
-                var step = target.Operation.GetSelectionById(segment);
-                path.Add((GetSourceName(names, step), step.DeclaringSelectionSet.Type));
-                names = names?.TryGetChild(step.ResponseName);
-            }
-        }
-
-        var operations = document.GetOperations().GetEnumerator();
-        operations.MoveNext();
-
-        foreach (var type in _schema.GetPossibleTypes(selection.NamedType))
-        {
-            if (!DeclaresSelectedFields(type, selection))
-            {
-                continue;
-            }
-
-            var nonNullFields = new HashSet<string>(StringComparer.Ordinal);
-
-            foreach (var field in selection.GetSelectionSet(type)!.Selections)
-            {
-                if (field is { IsNonNull: true, IsInternal: false, Field.IsIntrospectionField: false }
-                    && !_store.Result.IsExcludedWide(field))
-                {
-                    nonNullFields.Add(GetSourceName(names, field));
-                }
-            }
-
-            if (nonNullFields.Count > 0
-                && SelectsAnyField(operations.Current.SelectionSet, [.. path, (null, type)], nonNullFields))
-            {
-                return true;
-            }
-        }
-
-        return false;
-
-        static string GetSourceName(ResultSelectionSet? names, Selection selection)
-            => names?.TryMapResponseName(selection.ResponseName, out var mapping) == true
-                ? mapping.SourceResponseName
-                : selection.ResponseName;
-    }
-
-    /// <summary>
-    /// Determines whether <paramref name="type"/> declares every field that
-    /// <paramref name="selection"/> selects on it. A type that does not has no selection set.
-    /// </summary>
-    private bool DeclaresSelectedFields(FusionObjectTypeDefinition type, Selection selection)
-    {
-        foreach (var node in selection.SyntaxNodes)
-        {
-            if (!DeclaresFields(node.Node.SelectionSet!))
-            {
-                return false;
-            }
-        }
-
-        return true;
-
-        bool DeclaresFields(SelectionSetNode selectionSet)
-        {
-            foreach (var node in selectionSet.Selections)
-            {
-                var isDeclared = node switch
-                {
-                    FieldNode field => field.Name.Value is IntrospectionFieldNames.TypeName
-                        || type.Fields.ContainsName(field.Name.Value, allowInaccessibleFields: true),
-                    InlineFragmentNode fragment => !IsTypeConditionMet(fragment.TypeCondition?.Name.Value, type)
-                        || DeclaresFields(fragment.SelectionSet),
-                    _ => true
-                };
-
-                if (!isDeclared)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-    }
-
-    /// <summary>
-    /// Determines whether <paramref name="selectionSet"/> selects one of <paramref name="fields"/>
-    /// at the end of <paramref name="path"/>. A step without a name matches every field, and a
-    /// step without a type every type condition.
-    /// </summary>
-    private bool SelectsAnyField(
-        Utf8SelectionSetNode selectionSet,
-        ReadOnlySpan<(string? SourceName, ITypeDefinition? Type)> path,
-        HashSet<string> fields)
-    {
-        var (sourceName, type) = path[0];
-
-        foreach (var selection in selectionSet.GetSelections())
-        {
-            if (selection.TryGetInlineFragment(out var fragment))
-            {
-                var typeCondition = fragment.HasTypeCondition ? fragment.TypeCondition : null;
-
-                if (IsTypeConditionMet(typeCondition, type) && SelectsAnyField(fragment.SelectionSet, path, fields))
-                {
-                    return true;
-                }
-
-                continue;
-            }
-
-            var field = selection.GetField();
-            var name = field.HasAlias ? field.Alias! : field.Name;
-
-            if (path.Length == 1)
-            {
-                if (fields.Contains(name))
-                {
-                    return true;
-                }
-            }
-            else if (field.HasSelectionSet
-                && (sourceName is null || sourceName == name)
-                && SelectsAnyField(field.SelectionSet, path[1..], fields))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private bool IsTypeConditionMet(string? typeCondition, ITypeDefinition? type)
-        => typeCondition is null
-            || type is not IObjectTypeDefinition
-            || (_schema.Types.TryGetType(typeCondition, allowInaccessibleFields: true, out var condition)
-                && condition.IsAssignableFrom(type));
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void AddFieldError(IError fieldError, CompositeResultElement target)

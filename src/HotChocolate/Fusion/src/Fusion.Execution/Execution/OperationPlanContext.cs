@@ -1135,6 +1135,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             _resultStore.FinalizeDeniedSelections(PolicyEvaluationResult);
         }
 
+        _resultStore.FinalizeFailedPaths();
+
         var environment = Schema.TryGetEnvironment();
 
         var trace = _collectTelemetry
