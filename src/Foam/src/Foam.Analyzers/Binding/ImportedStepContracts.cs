@@ -217,6 +217,18 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 || readChildValue(i) is not { } value)
             {
                 canConstruct = false;
+                // The value of an earlier step has no type yet. It cannot decide a type argument here, but without a
+                // type C# does not bind the call.
+                if (parameter is not null
+                    && !SymbolExtensions.HasOpenType(parameter.Type, TypeParameterKind.Method)
+                    && model.GetTypeInfo(argument.Expression).Type is { } unbound
+                    && ValueExpressionInspector.IsUnbound(unbound)
+                    && ReadValueName(parameter.Type) is { } parameterName)
+                {
+                    substituted ??= arguments.ToList();
+                    substituted[i] = argument.WithExpression(
+                        SyntaxFactory.DefaultExpression(SyntaxFactory.ParseTypeName(parameterName)));
+                }
                 continue;
             }
             if (ReadValueName(value) is not { } valueName)

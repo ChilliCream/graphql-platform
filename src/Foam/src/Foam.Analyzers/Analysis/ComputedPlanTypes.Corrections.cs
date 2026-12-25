@@ -33,9 +33,19 @@ internal partial class ComputedPlanTypes
     /// Gets the type that the expression has with the types of the plan.
     /// </summary>
     public ITypeSymbol? FindPlannedType(ExpressionSyntax expression)
-        => ReadSlots(expression) is { Count: > 0 } slots && Infer(expression, slots, out _, out _) is { } type
-            ? ReadLinkedType(type, expression.SpanStart)
-            : null;
+    {
+        if (ReadSlots(expression) is not { Count: > 0 } slots
+            || Infer(expression, slots, out _, out _) is not { } type)
+        {
+            return null;
+        }
+
+        // C# gives the type without the '?' that its name has.
+        var linked = ReadLinkedType(type, expression.SpanStart);
+        return linked is not null && CanBeNull(linked) && type.EndsWith("?", StringComparison.Ordinal)
+            ? linked.WithNullableAnnotation(NullableAnnotation.Annotated)
+            : linked;
+    }
 
     /// <summary>
     /// Infers the type arguments of a call as C# does, with the types of the plan. The call passes each expression to a

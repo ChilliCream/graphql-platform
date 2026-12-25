@@ -117,6 +117,15 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             var span = new TextSpan(expression.SpanStart - method.SpanStart, expression.Span.Length);
             var typeInfo = model.GetTypeInfo(expression, cancellationToken);
             var type = _computed.FindChangedType(expression) ?? typeInfo.Type;
+            // An argument before the child can read the value of an earlier step, whose type only the plan knows. A
+            // method group takes the type of its target, so its own type says nothing here.
+            if (type is not null
+                && ValueExpressionInspector.IsUnbound(type)
+                && captures?.Contains(span) == true
+                && _computed.FindPlannedType(expression) is { TypeKind: not TypeKind.Delegate } planned)
+            {
+                type = planned;
+            }
             if (type is null
                 && typeInfo.ConvertedType?.TypeKind == TypeKind.Delegate
                 && SymbolExtensions.Unwrap(expression) is SimpleNameSyntax or MemberAccessExpressionSyntax)
