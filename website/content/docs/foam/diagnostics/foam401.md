@@ -176,4 +176,38 @@ GetProjectById(Id)
 
 If `IsExternal` is false, `CanWrite` does not run and `Rename` would receive an unchecked project. To fix the error, remove `When` so that the check always runs.
 
+# The operation can change the checked value
+
+Foam does not track conditions for a name that the operation writes to, wherever the write is. The writes are the ones that [FOAM201](./foam201.md#a-copied-expression-writes-or-hides-a-composition-value) lists. Checking the name again does not help. Give the changed value a new name in a step of its own, as in [Check a changed copy](#check-a-changed-copy).
+
+If the checked value is a struct, a call to one of its methods counts as a write unless the method is `readonly`, even when it changes nothing. A call to an extension method that takes the struct by `ref` counts as well. Mark the method, or the whole struct, `readonly`.
+
+For a struct returned by a step, Foam works from a list of the methods that its type can reach. The list ends after five nested members, or earlier when a `ref` property or indexer leads back to the same type. Behind that end, these uses remove the condition too:
+
+- a call to any method except `Equals`, `GetHashCode`, `ToString` and `CompareTo`, even when it is `readonly`
+- a comparison with `null`
+- passing the value to a method that Foam cannot resolve yet
+
+A condition is also lost when an extension with a `ref` receiver is in scope and has the name of a member that your code uses, even if that extension takes another type:
+
+- an indexer extension, for an index such as `value[0]`
+- an extension property `Length` or `Count`, for an index from the end or a range such as `value[^1]` or `value[1..]`
+- an extension method `Cast`, for a range variable with a type such as `from int id in value`
+
+Foam does not notice when a property getter or an indexer getter changes the struct. The same is true of `Equals`, `GetHashCode`, `ToString` and `CompareTo`, of the `GetEnumerator` that `foreach` or a spread calls, and of the `GetAsyncEnumerator` that `await foreach` calls. The condition then still counts, although it may no longer hold. Mark these members `readonly`, and the C# compiler reports such a change.
+
+# An optional input is left out
+
+Suppose `Reserve` declares the input `[Pre<Positive>] int Quantity = 1`. Calling `Reserve()` uses the default value `1`, but no step has established `Positive` for it, so Foam reports FOAM401 for the whole call. Passing the number yourself with `Reserve(1)` does not establish the condition either.
+
+If `CheckQuantity` establishes `Positive`, give the number a name and check it:
+
+```csharp
+Ok(1)
+    .Do(quantity => CheckQuantity(quantity))
+    .Then(quantity => Reserve(quantity))
+```
+
+If no step establishes the condition, Foam reports [FOAM403](./foam403.md) instead.
+
 The [Conditions](../conditions/index.md) page explains where a check counts in branches, in loops and in groups of steps.

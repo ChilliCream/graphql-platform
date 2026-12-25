@@ -154,6 +154,18 @@ ImportProject(Id)
 
 The limits set by `Recurs` and `UpTo` still apply when the wait comes from the error.
 
+# Retry after two different errors
+
+`On<...>` names one error. To react to a second one, chain another `Retry`:
+
+```csharp
+ImportProject(Id)
+    .Retry(On<RateLimited>(Recurs(2)))
+    .Retry(On<StoreBusy>(Recurs(1)))
+```
+
+The outer `Retry` runs the inner one again from the start, so the numbers multiply. This example can call `ImportProject` up to six times.
+
 # Schedules
 
 A schedule decides how many attempts a step gets and how long Foam waits before each retry. You pass it to `Retry` inside `On<...>`.

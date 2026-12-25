@@ -149,10 +149,23 @@ Several steps can call the same listener at the same time. Keep the data for eac
 
 A listener must not throw exceptions. Foam does not catch an exception from a listener, so it ends the step as if the step itself had thrown.
 
+If you register several listeners, the first one starts first and ends last.
+
+## Use a listener without a container
+
+In a script or a test, pass the listeners to a `StepRuntime` and the runtime to the executor:
+
+```csharp
+var executor = new StepExecutor(
+    new StepRuntime(new FetchListener(logger)), services);
+```
+
+The second argument is the service provider for the steps. To run something else instead of a step in a test, [replace the step](./testing.md#replace-a-step).
+
 # What observing costs
 
-Foam normally runs an entire operation as a single compiled method. When tracing or a listener observes one of its steps, Foam runs the steps separately instead, which adds overhead.
+Observing does not change how Foam runs an operation. The same generated code runs, with the same results, exceptions and stack traces. The cost is the call to your listener, or to the one that `AddInstrumentation()` adds, on every run of a selected step.
 
-Without a filter, `AddInstrumentation()` affects every operation that contains an async step, even when nothing collects the spans. To limit the overhead, select only the steps you want to know more about, using a filter for tracing or `CanHandle` in a listener.
+Each run of a traced step creates one span, also in loops and in recursion. When nothing collects the spans, Foam creates none, but it still calls the listener.
 
-Foam cannot always tell in advance which steps an operation runs, for example when it receives a step as an input. In this case, enabling tracing or registering any listener can cause Foam to run the steps separately, even if you did not select that step.
+To limit the cost, select only the steps you want to know more about, using a filter for tracing or `CanHandle` in a listener. Foam asks `CanHandle` about a call when that call first runs and keeps the answer, so a call you do not select costs almost nothing afterward.

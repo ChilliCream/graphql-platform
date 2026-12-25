@@ -1,11 +1,11 @@
 ---
 title: "Testing"
-description: "Test a single Foam step, a whole operation and a retry, and test that a missing check fails the build."
+description: "Test a single Foam step, a whole operation and a retry, replace a step in a test, and test that a missing check fails the build."
 ---
 
 To test a step, you run it with an executor, as your application does, and check the value or the expected error it returns. An expected error is a failure returned as a value, such as `ProjectNotFound`, rather than an exception.
 
-This page shows how to test a single step, a whole operation and a retry, and how to test that a missing check causes the build to fail. The examples use xUnit v3, and you only need a Foam testing package for the build test.
+This page shows how to test a single step, a whole operation and a retry, how to replace a step in a test, and how to test that a missing check causes the build to fail. The examples use xUnit v3. You only need a Foam testing package to record which steps ran and for the build test.
 
 Most of the examples use the `RenameProject` operation from [Conditions](./conditions/index.md). It combines three steps: `GetProjectById` loads the project, `CanWrite` checks that it may be changed, and `Rename` saves the new name.
 
@@ -130,7 +130,177 @@ public class RenameProjectTests
 
 Checking both names matters because the operation could return the renamed project without saving it. Only read `result.Value` when you expect success, because it throws if the result contains an error.
 
-To change the behavior of a step within the operation, replace the service it uses. A supported way to replace an entire step in a test is [planned](./execution-plans.md).
+To change the behavior of a step within the operation, replace the service it uses or [replace the step itself](#replace-a-step).
+
+# Replace a step
+
+Foam generates a static `Replace` method for every step. You pass it a function, and in the test that function runs instead of the step. The operation itself does not change, so the test still covers the code your application runs.
+
+This test replaces the lookup and the permission check of `RenameProject`. It needs no store, because neither step runs:
+
+```csharp
+public class DeniedRenameTests
+{
+    [Fact]
+    public async Task Reports_a_denied_project()
+    {
+        var lookup = Projects.GetProjectById.Replace(
+            (step, _) => new(new Project(step.Id, "Draft", Writable: true)));
+        var denied = Projects.CanWrite.Replace(
+            (step, _) => new(new AccessDenied(step.Project.Id)));
+        var executor = new StepExecutor(new StepRuntime(lookup, denied));
+
+        var result = await executor.ExecuteAsync(
+            RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
+
+        Assert.True(result is AccessDenied { Id: 1 });
+    }
+}
+```
+
+The function receives the step with the inputs of this call. Its second parameter is the `StepContext`, which holds the cancellation token and the services of the run.
+
+`new(...)` returns the outcome, either a value or one of the errors that the step declares. An error that the step cannot return does not compile, so a test cannot simulate a failure that never happens. A [wrapper](./wrapping-steps.md) and a step whose errors Foam cannot list are the exceptions, because their functions can return any `Failure`. The function of a generic wrapper returns `Ok(value)` or `Error(error)`.
+
+`Projects.CanWrite` is the type of the step. With `using static Projects.Steps;`, the short name `CanWrite` means the generated method that creates the step, so the example writes the namespace in front. In a test class in a namespace below `Projects`, such as `Projects.Tests`, `CanWrite.Replace(...)` works too.
+
+You can also replace a whole operation. `RenameProject.Replace(...)` stands in for it wherever another operation calls it.
+
+## Wait inside a replacement
+
+To wait before returning the outcome, write an `async` function. This one denies access after 30 seconds, for example to test a [timeout](./errors/timeout.md):
+
+```csharp
+var slow = Projects.CanWrite.Replace(async (step, context) =>
+{
+    await Task.Delay(TimeSpan.FromSeconds(30), context.CancellationToken);
+    return new AccessDenied(step.Project.Id);
+});
+```
+
+Pass on the token of the context, so that the test can cancel the run while the function waits.
+
+The function can also run the step it replaces. This one holds the check until the test lets it continue:
+
+```csharp
+var entered = new TaskCompletionSource();
+var release = new TaskCompletionSource();
+var held = Projects.CanWrite.Replace(async (step, context) =>
+{
+    entered.TrySetResult();
+    await release.Task.WaitAsync(context.CancellationToken);
+    return Projects.CanWrite.Result.From(await step.RunAsync(context));
+});
+```
+
+The test awaits `entered.Task`, checks what it wants to check, and calls `release.SetResult()`. Await `entered.Task` with a timeout, because it never completes if nothing calls the step.
+
+`step.RunAsync(context)` runs the step as part of the replaced call. `context.InvokeAsync(step)` runs it as a separate call, so a [listener](./observing-steps.md#write-a-listener) sees two calls. If the function calls an operation that contains the replaced step again, the function runs for that call too. Avoid a function that does this every time, because the run would never end.
+
+## Replace only one call
+
+A replacement applies to every call of its step. To replace only one of them, name the operation and the number of the call with `In`.
+
+`CompareProjects` loads two projects with the same step and compares their names:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+[Step]
+public sealed partial record CompareProjects(int First, int Second)
+{
+    private IStep<bool> Execute()
+        => from first in GetProjectById(First)
+           from second in GetProjectById(Second)
+           select first.Name == second.Name;
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+[Step]
+public sealed partial record CompareProjects(int First, int Second)
+{
+    private IStep<bool> Execute()
+        => GetProjectById(First)
+            .Then(first => GetProjectById(Second)
+                .Map(second => first.Name == second.Name));
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+This test lets only the second lookup fail:
+
+```csharp
+public class CompareProjectsTests
+{
+    [Fact]
+    public async Task Reports_the_second_project_as_missing()
+    {
+        var found = Projects.GetProjectById.Replace(
+            (step, _) => new(new Project(step.Id, "Draft", Writable: true)));
+        var missing = Projects.GetProjectById.Replace(
+            (step, _) => new(new ProjectNotFound(step.Id)));
+        var runtime = new StepRuntime(
+            missing.In<CompareProjects>(call: 2), found);
+
+        var result = await new StepExecutor(runtime).ExecuteAsync(
+            CompareProjects(1, 2), TestContext.Current.CancellationToken);
+
+        Assert.True(result is ProjectNotFound { Id: 2 });
+    }
+}
+```
+
+Foam counts the calls of each step from 1, in the order in which you write them in the operation. A call in a loop has one number. Without `call`, `In` covers all calls that the operation itself makes, but not those of the operations it calls.
+
+If several replacements match a call, Foam uses the first one in the list, so put the specific one first.
+
+## Check which steps ran
+
+`CallLog` records every step that runs, with its inputs. It comes from the `Foam.Testing` package. Pass it to the runtime together with the replacements:
+
+```csharp
+using Foam.Testing;
+
+public class RenameCallTests
+{
+    [Fact]
+    public async Task Does_not_rename_a_locked_project()
+    {
+        var locked = new Project(1, "Draft", Writable: false);
+        var lookup = Projects.GetProjectById.Replace((_, _) => new(locked));
+        var log = new CallLog();
+        var executor = new StepExecutor(new StepRuntime([log], [lookup]));
+
+        await executor.ExecuteAsync(
+            RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [RenameProject(1, "Launch"), GetProjectById(1), CanWrite(locked)],
+            log.Calls);
+    }
+}
+```
+
+The log starts with the step you pass to the executor. A replaced step is in it too, and a retried step appears once for every attempt. `Rename` is missing here, because the check failed.
+
+`Retry` and `Timeout` appear in the log as steps of their own, which a test cannot write in the expected list. If the operation uses them, compare only the steps you care about, for example with `log.Calls.OfType<GetProjectById>()`.
+
+## Rules for a replacement
+
+- The step you pass to the executor always runs itself. Foam replaces only the steps that it calls.
+- A replaced step does not start, so its services do not have to be registered.
+- An exception from the function ends the operation like an exception from the step.
+- The function can run more than once at the same time, for example in `ParallelForEach`.
+- Foam does not tell you when nothing calls the replaced step, so check something that only the replacement can produce.
+
+Foam does not generate `Replace` for a step that is called `Replace`, already has a member with that name, or calls another `Replace` by its short name.
 
 # Test a retry without waiting
 
@@ -211,6 +381,8 @@ The fake clock only moves when the test calls `Advance`. If the test awaited the
 Each new wait starts only after another failed try, so moving the clock forward by one large amount may not be enough to finish the operation. The test therefore moves the clock in a loop and uses `await Task.Yield()` to give the operation a chance to continue after each advance.
 
 The assertions check the result and the number of tries, but do not verify how long each wait lasts.
+
+A schedule with [`Jittered`](./errors/retry.md#stop-retrying-after-a-set-time) shortens its waits at random. To get the same waits in every run of the test, provide a random source with a fixed seed in the same way, as in `Provide(OpenLease(), new Random(42))`. Give each run its own `Random`, because it is not safe to share between runs that overlap.
 
 # Test that a missing check fails the build
 

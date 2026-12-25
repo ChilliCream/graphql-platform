@@ -39,7 +39,7 @@ public sealed class ProjectService(IStepExecutor executor)
 }
 ```
 
-Foam collects the expected errors of the operation at build time, so the switch does not need a default case. If you add a step that can return another expected error, the compiler warns you that the switch is missing a case.
+Foam collects the expected errors of the operation at build time, so the switch does not need a default case. If you add a step that can return another expected error, the compiler warns you that the switch is missing a case. If the value of the operation can be `null`, as in `IStep<Project?>`, the switch also needs an arm for `null`, which is a success and not an error.
 
 Always run the whole operation, not one of its steps. `Rename` requires a project that `CanWrite` has checked, but Foam verifies this only inside operations. If you pass `Rename` directly to the executor, the code builds and the new name is saved without the check. See [Conditions](./conditions/index.md) for how these checks work.
 
@@ -70,6 +70,21 @@ else
 If you only need to know whether the operation succeeded, use `IsOk`. You can read the `Value` property directly when you already know that the operation succeeded, for example after checking `IsOk`. Reading `Value` on a failed result throws an `InvalidOperationException`.
 
 You can also use `TryGetError` to get the expected error if there is one. When a step has no expected errors, Foam generates a result type that has neither `Error` nor `TryGetError`.
+
+Prefer the `switch` over the cases, because the compiler checks it. Two patterns build without a warning and can throw at run time. The pattern `result is { Value: var project }` reads `Value` even when the step failed. A `switch` that has only arms such as `{ Error: ProjectNotFound }` has no arm for a success.
+
+## Results without a list of errors
+
+Foam generates a result type for each step you declare. A chain that you build outside of a step has none, and neither does a [generic wrapper](./wrapping-steps.md) that you pass to the executor yourself. For these, `ExecuteAsync` returns a plain `Result<T>`:
+
+```csharp
+Result<Project> result = await executor.ExecuteAsync(
+    GetProjectById(id).Do(project => CanWrite(project)), ct);
+```
+
+Its `Error` is a `Failure` that holds the `Type` and the `Value` of the error, so the compiler cannot tell you which errors are possible. Reading `Error` after a success throws an exception. Put the chain into an operation if you want a case for each error.
+
+Sometimes Foam cannot list every error of a step, for example when the step calls one that you wrote without `[Step]`. Its result then has the additional case `Failure`.
 
 # Cancel a run
 
@@ -128,7 +143,17 @@ In an application with a .NET host, such as an ASP.NET Core application, a missi
 [FOAM928] Services needed by the application's steps are not registered. No service of type 'Projects.ProjectApi' is registered for 'Projects.FetchProject' at FetchProject.cs(7,35).
 ```
 
-The check covers all steps Foam finds in your project and its referenced projects, even those your application never runs. Only enable it if your application registers the services for all those steps.
+To run the check only during development, call `ValidateOnStart` on the value that `AddFoam` returns. Here, `builder` is the host builder of your application:
+
+```csharp
+var foam = builder.Services.AddFoam();
+if (builder.Environment.IsDevelopment())
+{
+    foam.ValidateOnStart();
+}
+```
+
+The check covers all steps Foam finds in your project and its referenced projects, even those your application never runs. Only enable it if your application registers the services for all those steps. If two applications share a project with steps, call `ValidateOnStart` in the applications, not in the shared project.
 
 The check does not cover every step. For example, Foam does not find a step from a package that one of your operations calls directly (see [FOAM928](./diagnostics/foam928.md) for the exact rules). If such a step needs a missing service, you only find out when it runs.
 
@@ -155,3 +180,13 @@ var result = await executor.ExecuteAsync(RenameProject(1, "Launch"));
 The result holds the project with the new name `Launch`.
 
 If none of the steps in your operation needs a service, `new StepExecutor()` is enough.
+
+# Runtime async
+
+Foam works with the default compiler settings. The code that Foam generates is compiled in your project, and it runs faster with the runtime async feature of .NET 11. To turn the feature on, add this property to your project file:
+
+```xml
+<PropertyGroup>
+  <Features>$(Features);runtime-async=on</Features>
+</PropertyGroup>
+```

@@ -176,6 +176,7 @@ gilgardosh
 Giroux
 gitdir
 githubcli
+globalconfig
 Goldshtein
 googlebot
 grafbase
@@ -247,6 +248,7 @@ lookback
 LPUTF
 lscache
 ltrimstr
+makeref
 managedcode
 maperror
 Marek
@@ -308,6 +310,7 @@ nodesep
 nofile
 nologo
 nonmatching
+nonnull
 nopush
 Normen
 notarytool

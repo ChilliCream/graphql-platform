@@ -1,19 +1,19 @@
 ---
 title: "Execution Plans"
-description: "Execution plans are a planned Foam feature that would show the steps of an operation before it runs and let a test replace one of them."
+description: "Execution plans are a planned Foam feature that would show the steps of an operation before it runs."
 ---
 
 <FeatureStatus status="planned" />
 
-An **execution plan** is a planned feature in Foam that would list the steps an operation can run. You would read the plan without running the operation, and a test could replace a single step in it. Some of this already exists in the code, but it is not part of the supported API and can change.
+An **execution plan** is a planned feature in Foam that would list the steps an operation can run. You would read the plan without running the operation. Some of this already exists in the code, but it is not part of the supported API and can change.
 
-# Read a plan or replace a step
+# Read a plan
 
 An execution plan for `RenameProject` would show which step can return each expected error and which checks a step requires. The operation has three steps: `GetProjectById` loads a project, `CanWrite` checks whether you may edit it, and `Rename` saves the new name.
 
-Both `GetProjectById` and `Rename` use `ProjectStore`, the class that finds and saves projects, so replacing it in a test means that both the lookup and the write use the replacement. With an execution plan, a test could replace only `Rename` with a step such as `FakeRename`, which saves nothing, while keeping the real lookup and permission check.
+You do not need a plan to replace a single step in a test. Every step already has a [`Replace` method](./testing.md#replace-a-step) for that, so a test can replace only `Rename` and keep the real lookup and permission check.
 
-Here is what an execution plan for `RenameProject` could look like, with two views: "Read it" and "Replace a step".
+Here is what an execution plan for `RenameProject` could look like. The view "Replace a step" shows how the plan would change if you exchanged one of its steps.
 
 <FoamPlan />
 

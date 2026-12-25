@@ -59,6 +59,8 @@ To make `RenameProject` a command, add `ICommand<TResponse>` to its record. Its 
 <Linq>
 
 ```csharp
+using Mocha.Mediator;
+
 [Step]
 public sealed partial record RenameProject(int Id, string Name)
     : ICommand<RenameProject.Result>
@@ -75,6 +77,8 @@ public sealed partial record RenameProject(int Id, string Name)
 <Fluent>
 
 ```csharp
+using Mocha.Mediator;
+
 [Step]
 public sealed partial record RenameProject(int Id, string Name)
     : ICommand<RenameProject.Result>
@@ -139,6 +143,12 @@ app.MapGet("/projects/{id:int}", async (
 For a command, call `SendAsync` instead, for example `sender.SendAsync(RenameProject(id, name), ct)`.
 
 The result is the same as when you run the step with an [executor](./running-steps.md). The steps get their services from the service scope that Mocha supplies. Exceptions, including those from cancellation, go back to the code that sent the message.
+
+[Tracing and listeners](./observing-steps.md) that you register with `AddFoam()` also observe the steps of a message. To [check the registered services at startup](./running-steps.md#check-services-at-startup), call `services.AddFoam().ValidateOnStart()` as usual, because `AddProjectSteps` does not check them.
+
+## Send a message from a step
+
+A leaf can also send a message itself. Take `ISender` as a parameter of `Execute`, await the response and return its errors with `Error(...)`. The message goes through Mocha's middleware, and Foam sees only the errors that your step returns.
 
 # Planned: return a step from an endpoint or resolver
 

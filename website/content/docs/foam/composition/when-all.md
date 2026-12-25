@@ -42,7 +42,7 @@ In LINQ, the values arrive in a single tuple, and `let` gives each part a name. 
 
 If a step fails, Foam asks the steps that are still running to cancel. Cancellation is only a request, so `WhenAll` still waits until every step it started has finished.
 
-If several steps return an error, you get the one that comes first in the list, no matter which step finishes first. If a step throws for any reason other than being canceled, the caller gets the exception instead.
+If several steps return an error, you get the one that comes first in the list, no matter which step finishes first. If a step throws for any reason other than being canceled, the caller gets the exception instead. If the caller cancels the run and no step has failed, `WhenAll` throws an `OperationCanceledException` with the token of the caller.
 
 ## Check a value from WhenAll
 
@@ -74,7 +74,9 @@ ParallelForEach(
 
 ## Limit how many items run
 
-The `maxDegreeOfParallelism` parameter limits how many items can run at once. If you leave it out, the limit is the number of processors.
+The `maxDegreeOfParallelism` parameter limits how many items can run at once. If you leave it out, the limit is the number of processors. In a container with a single processor, the items then run one at a time, so set the limit yourself for steps that wait for a network call. A good value is what the other side allows, such as the size of its connection pool. The limit must be at least 1. Any other number throws an `ArgumentOutOfRangeException`, and a constant one already fails the build with [FOAM227](../diagnostics/foam227.md). Only `-1` is allowed too, and it means the default.
+
+Each loop has its own limit. If you put one `ParallelForEach` inside another, the two limits multiply.
 
 ## Results and errors
 
@@ -89,3 +91,62 @@ The results are in the same order as the input items, even if a later item finis
 Do not use the same `DbContext` in steps that can overlap. `AddDbContext` registers the context as a scoped service by default, so two steps in `WhenAll` or `ParallelForEach` that request the same context share one instance (see [services of the run](../running-steps.md#services-and-scopes)). That instance can only run one query at a time.
 
 Run these steps one after the other instead, for example with `ForEach`, or let each step create its own context with Entity Framework Core's `IDbContextFactory`.
+
+You can also open a context for each item with [`Using`](../resources/index.md#using) and pass it to the steps inside with [`Provide`](../resources/transactions.md#provide). In this complete example, `PriceContext` stands for your `DbContext`:
+
+```csharp
+using System;
+using System.Collections.Immutable;
+using System.Threading;
+using System.Threading.Tasks;
+using Foam;
+using static Foam.Flow;
+using static Shop.Steps;
+
+namespace Shop;
+
+public sealed class PriceContext : IAsyncDisposable
+{
+    public async ValueTask<int> FindAsync(
+        string sku, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return sku.Length;
+    }
+
+    public ValueTask DisposeAsync() => default;
+}
+
+public interface IPriceContextFactory
+{
+    PriceContext Create();
+}
+
+[Step]
+public sealed partial record OpenPriceContext
+{
+    private PriceContext Execute(IPriceContextFactory factory)
+        => factory.Create();
+}
+
+[Step]
+public sealed partial record GetPrice(string Sku)
+{
+    private ValueTask<int> Execute(
+        [Scoped] PriceContext context, CancellationToken cancellationToken)
+        => context.FindAsync(Sku, cancellationToken);
+}
+
+[Step]
+public sealed partial record GetPrices(string[] Skus)
+{
+    private IStep<ImmutableArray<int>> Execute()
+        => ParallelForEach(
+            Skus,
+            sku => Using(
+                OpenPriceContext(),
+                context => Provide(GetPrice(sku), context)));
+}
+```
+
+If you put `Provide` around the loop instead, all items share one context, and Foam reports the warning [FOAM512](../diagnostics/foam512.md). Foam cannot see a context that the steps get from the service provider, so it does not warn you about that case.

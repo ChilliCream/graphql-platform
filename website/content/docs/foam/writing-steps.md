@@ -65,6 +65,30 @@ Foam does not look inside the helper method, so the build fails with [FOAM301](.
 
 A helper method can still return an ordinary value, such as a `bool` or a nullable `Project`, which `Execute` then uses to decide whether to return `Ok` or `Error`.
 
+The same applies when another class returns a `Result`. Foam cannot see which errors it contains, so read the result in the step and return each error with `Error(...)`.
+
+## Return several kinds of success
+
+A step can succeed in more than one way. If the caller needs to tell the outcomes apart, declare a C# union for them and use it as the value of the step:
+
+```csharp
+public sealed record Assigned;
+public sealed record AlreadyAssigned;
+
+[Step]
+public readonly partial record struct Assign(bool AlreadyMember)
+{
+    public union Success(Assigned, AlreadyAssigned);
+
+    private Result<Success> Execute()
+        => AlreadyMember
+            ? Ok<Success>(new AlreadyAssigned())
+            : Ok<Success>(new Assigned());
+}
+```
+
+An operation that calls `Assign` receives an `Assign.Success` and can use a `switch` to handle the two cases.
+
 # Call an HTTP service
 
 Keep the HTTP details in a class of your own and let the step decide what the answer means to its caller. `ProjectApi` is a class you write to wrap `HttpClient`. Its `FindAsync` method returns the project or `null` if the project does not exist.

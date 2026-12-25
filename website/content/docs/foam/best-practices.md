@@ -289,7 +289,7 @@ Good names let someone understand an operation without opening each of its steps
 | An error: what happened                                                    | `ProjectNotFound` | `ProjectNotFoundError` |
 | A [wrapper](./wrapping-steps.md), a step around another step: what it adds | `Transaction`     | `StepRunner`           |
 
-Do not name an input `Plan` or `Result`, or `Error` on a step that can fail. Foam uses these names itself, so the build fails with [FOAM107](./diagnostics/foam107.md).
+Do not name an input `Plan`, `Result` or `RunAsync`, or `Error` on a step that can fail. Foam uses these names itself, so the build fails with [FOAM107](./diagnostics/foam107.md).
 
 # Combine steps into operations
 

@@ -55,7 +55,7 @@ To try the same step again, use [`Retry`](./retry.md).
 <Linq>
 
 ```csharp
-from project in GetProjectById(Id)
+from project in GetProjectById(Id) // FOAM304
     .OrElse(CreateProject(Id))
 select project
 ```
@@ -64,7 +64,7 @@ select project
 <Fluent>
 
 ```csharp
-GetProjectById(Id)
+GetProjectById(Id) // FOAM304
     .OrElse(CreateProject(Id))
 ```
 
@@ -76,6 +76,17 @@ If `GetProjectById` later also returns `AccessDenied`, the operation will try to
 For this reason, Foam reports the build warning [FOAM304](../diagnostics/foam304.md) even when `ProjectNotFound` is the only expected error of the lookup today.
 
 Keep the `switch` with the `_ => error` arm, so that any new expected error reaches the caller until you decide how to handle it.
+
+If you leave out that arm, the switch has to name every expected error. This operation can return `AccessDenied` as well, so the build fails with [FOAM310](../diagnostics/foam310.md):
+
+```csharp
+GetProjectById(Id)
+    .Do(project => CanWrite(project))
+    .OrElse(error => error switch // FOAM310
+    {
+        ProjectNotFound missing => CreateProject(missing.Id)
+    })
+```
 
 # MapError
 
@@ -119,7 +130,7 @@ GetProjectById(Id)
 
 Inside `MapError`, you return the new error itself. There is no need to wrap it in `Error(...)`.
 
-`MapError` can change an error, but it cannot run another step. Use [`OrElse`](#orelse) for that.
+`MapError` can change an error, but it cannot run another step. Use [`OrElse`](#orelse) for that. If one arm of an `OrElse` only replaces the error while the others run a step, that arm returns `Error(new ProjectNotFound(denied.Id))`.
 
 # Validate
 
@@ -202,6 +213,19 @@ The first switch needs no default case because Foam knows that `NewProject` retu
 ## Handle errors inside or after Validate
 
 An `OrElse` attached to `CanUseEmail` inside `Validate` receives an `InvalidEmail`. An `OrElse` attached after `Validate` receives a single `ValidationFailed` containing all the errors. The same applies to `MapError` and `Retry`.
+
+When one `Validate` is inside another, the errors of the inner group join the list of the outer one. To keep them together, replace the `ValidationFailed` of the inner group with an error of your own, such as `record ContactRejected(ImmutableArray<object> Errors)`:
+
+```csharp
+Validate(CanUseName(Contact), CanUseEmail(Owner))
+    .MapError(error => error switch
+    {
+        ValidationFailed failed => new ContactRejected(failed.Errors),
+        _ => error
+    })
+```
+
+If you return the collected errors over HTTP, `System.Text.Json` writes each one by its run-time type, without the name of that type. With a source-generated `JsonSerializerContext`, register every error type with `[JsonSerializable]`.
 
 ## When a check throws
 

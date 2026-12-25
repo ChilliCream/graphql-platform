@@ -7,16 +7,18 @@ A condition belongs to the exact value for which it was established, not to the 
 
 This table shows when a condition still holds after a check:
 
-| After the check, you                            | Still checked?                                                |
-| ----------------------------------------------- | ------------------------------------------------------------- |
-| use the same value under another `let` name     | Yes                                                           |
-| replace the error of the check with `MapError`  | Yes                                                           |
-| return the checked value from the operation     | Yes, for the caller                                           |
-| make a changed copy with `project with { ... }` | No, [make the copy in a step](#make-a-changed-copy-in-a-step) |
-| load the project a second time                  | No                                                            |
-| use the project that `Rename` returns           | No                                                            |
-| turn the denial into a success with `OrElse`    | [No](#ignored-denials-and-skipped-checks)                     |
-| skip the check with `When`                      | [No](#ignored-denials-and-skipped-checks)                     |
+| After the check, you                                  | Still checked?                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------- |
+| use the same value under another `let` name           | Yes                                                           |
+| replace the error of the check with `MapError`        | Yes                                                           |
+| return the checked value from the operation           | Yes, for the caller                                           |
+| make a changed copy with `project with { ... }`       | No, [make the copy in a step](#make-a-changed-copy-in-a-step) |
+| load the project a second time                        | No                                                            |
+| use the project that `Rename` returns                 | No                                                            |
+| turn the denial into a success with `OrElse`          | [No](#ignored-denials-and-skipped-checks)                     |
+| skip the check with `When`                            | [No](#ignored-denials-and-skipped-checks)                     |
+| assign to the name anywhere in the operation          | No, use a new name for the changed value                      |
+| cast it through `object` or to an unrelated interface | No                                                            |
 
 `MapError` is a method you can call on a step to replace the error it returns on failure.
 

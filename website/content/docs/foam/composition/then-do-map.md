@@ -96,7 +96,7 @@ LogStart("Load project")
 </Fluent>
 </SyntaxTabs>
 
-`GetProjectById` still runs only after `LogStart` has succeeded.
+`GetProjectById` still runs only after `LogStart` has succeeded. Its input, however, is read when the chain is built. Use a lambda, as in `.Then(_ => GetProjectById(Id))`, if an input has to be read after the previous step has run.
 
 # Do
 

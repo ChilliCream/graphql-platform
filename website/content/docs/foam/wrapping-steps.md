@@ -59,9 +59,9 @@ var message = await executor.ExecuteAsync(OpenProject(1), ct) switch
 };
 ```
 
-Do not pass `GetProjectById(1).CountCalls()` directly to `ExecuteAsync`. If the lookup returns an error, the call throws an `InvalidOperationException` instead of returning that error. Run an operation such as `OpenProject` instead.
-
 `CountCalls` is written to work with any step, without knowing which step it will wrap. Its own result therefore does not list the errors of the wrapped step.
+
+You can still pass `GetProjectById(1).CountCalls()` directly to `ExecuteAsync`. You then get a plain `Result<Project>`, whose `Error` is a `Failure` with the type and the value of the error. The compiler cannot tell you which errors to handle, so run an operation such as `OpenProject` when you need a case for each of them.
 
 # Choose the position next to Retry
 
@@ -134,3 +134,84 @@ GetProjectById(Id)
 </SyntaxTabs>
 
 Using `CountCalls` on the same lookup as well would count a missing project twice.
+
+# Require a scope
+
+Some steps may only run inside a certain wrapper. `SaveOrder`, for example, should always be part of a transaction. Put `[Pre<TransactionScope>]` on the record of the step, and the build checks that every call is inside a [`Provide`](./resources/transactions.md#provide) of a `TransactionScope`.
+
+`TransactionScope` is a class that you write. It only names the scope and holds no data, so one shared instance is enough:
+
+```csharp
+using System;
+using Foam;
+using static Foam.Flow;
+using static Orders.Steps;
+
+namespace Orders;
+
+public interface IOrderStore
+{
+    IDisposable Begin();
+    void Commit();
+    void Save(int id);
+}
+
+public sealed class TransactionScope
+{
+    private TransactionScope() { }
+
+    public static TransactionScope Instance { get; } = new();
+}
+
+[Step]
+public readonly partial record struct BeginTransaction
+{
+    private IDisposable Execute(IOrderStore store) => store.Begin();
+}
+
+[Step]
+public readonly partial record struct CommitTransaction
+{
+    private void Execute(IOrderStore store) => store.Commit();
+}
+
+[Step]
+public sealed partial record Transaction<T>(IStep<T> Next)
+{
+    private IStep<T> Execute()
+        => Using(
+            BeginTransaction(),
+            _ => Provide(Next, TransactionScope.Instance)
+                .Do(CommitTransaction()));
+}
+
+[Step, Pre<TransactionScope>]
+public readonly partial record struct SaveOrder(int Id)
+{
+    private void Execute(IOrderStore store) => store.Save(Id);
+}
+
+// Calls SaveOrder without opening the scope, so it requires the scope too.
+[Step, Pre<TransactionScope>]
+public sealed partial record SaveBoth(int First, int Second)
+{
+    private IStep<Unit> Execute()
+        => SaveOrder(First).Then(SaveOrder(Second));
+}
+
+[Step]
+public sealed partial record PlaceOrders(int First, int Second)
+{
+    private IStep<Unit> Execute() => Transaction(SaveBoth(First, Second));
+}
+```
+
+Without `Transaction(...)` in `PlaceOrders`, or without `[Pre<TransactionScope>]` on `SaveBoth`, the build fails with [FOAM501](./diagnostics/foam501.md). The wrapper can also open the scope through another wrapper.
+
+The build checks that a `Provide` surrounds the call, not that a transaction is open. `Transaction` has to begin and commit it, so provide `TransactionScope.Instance` only there.
+
+Only the build makes this check. An executor that runs `SaveOrder` directly runs it without a transaction. If the step must also fail at run time, add the parameter `[Scoped] TransactionScope scope` to its `Execute` method. Without the scope, the step then throws an exception ([FOAM905](./diagnostics/foam905.md)).
+
+If steps in other projects require the scope, `TransactionScope` must be public. Its `Instance` can stay internal, and then only wrappers in its own project can provide it.
+
+When a wrapper is not generic, a step can also name the wrapper itself, as in `[Pre<Audit>]` for a wrapper called `Audit`.
