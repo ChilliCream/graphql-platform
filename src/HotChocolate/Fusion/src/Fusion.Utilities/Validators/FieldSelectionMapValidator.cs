@@ -94,7 +94,9 @@ public sealed class FieldSelectionMapValidator(
     {
         if (GetPath(node) is { } path && (path.ContextName is { } name
             ? !ValueSelectionToSelectionSetRewriter.IsParentContext(name.Value)
-            : context.OutputTypes.Count == 0))
+            : context.GetLambdaBinding(path) is { } binding
+                ? binding.ElementType is null
+                : context.OutputTypes.Count == 0))
         {
             var projection = node switch
             {
@@ -166,6 +168,77 @@ public sealed class FieldSelectionMapValidator(
             : null;
     }
 
+    protected override ISyntaxVisitorAction VisitChildren(
+        FunctionCallNode node,
+        FieldSelectionMapValidatorContext context)
+    {
+        var enclosingReceiver = context.Receiver;
+        var receiver = new FieldSelectionMapValidatorContext.FunctionReceiver(node.Receiver);
+        context.Receiver = receiver;
+        var action = Visit(node.Receiver, node, context);
+        context.Receiver = enclosingReceiver;
+
+        if (action.Kind == SyntaxVisitorActionKind.Break)
+        {
+            return Break;
+        }
+
+        var enclosingReceiverTypes = context.LambdaReceiverTypes;
+        context.LambdaReceiverTypes = receiver.Types;
+
+        foreach (var argument in node.Arguments)
+        {
+            action = Visit(argument, node, context);
+
+            if (action.Kind == SyntaxVisitorActionKind.Break)
+            {
+                break;
+            }
+        }
+
+        context.LambdaReceiverTypes = enclosingReceiverTypes;
+
+        // Function chains carry the schema-backed receiver type for member validation.
+        if (enclosingReceiver is not null && ReferenceEquals(enclosingReceiver.Node, node))
+        {
+            enclosingReceiver.Types.UnionWith(receiver.Types);
+        }
+
+        return action.Kind == SyntaxVisitorActionKind.Break ? Break : Continue;
+    }
+
+    protected override ISyntaxVisitorAction VisitChildren(
+        LambdaNode node,
+        FieldSelectionMapValidatorContext context)
+    {
+        var enclosingBinding = context.Lambda;
+
+        if (context.LambdaReceiverTypes is not { Count: > 0 } receiverTypes)
+        {
+            context.Lambda = new(node.Parameter.Value, null, enclosingBinding);
+            var action = Visit(node.Body, node, context);
+            context.Lambda = enclosingBinding;
+            return action;
+        }
+
+        foreach (var receiverType in receiverTypes)
+        {
+            var elementType = receiverType.NullableType() is ListType list
+                ? list.ElementType
+                : receiverType;
+            context.Lambda = new(node.Parameter.Value, elementType, enclosingBinding);
+            var action = Visit(node.Body, node, context);
+            context.Lambda = enclosingBinding;
+
+            if (action.Kind == SyntaxVisitorActionKind.Break)
+            {
+                return Break;
+            }
+        }
+
+        return Continue;
+    }
+
     private static PathNode? GetPath(IFieldSelectionMapSyntaxNode node)
         => node switch
         {
@@ -211,6 +284,11 @@ public sealed class FieldSelectionMapValidator(
             return EnterContextPath(node, contextName, context);
         }
 
+        if (context.GetLambdaBinding(node)?.ElementType is { } elementType)
+        {
+            context.OutputTypes.Push(elementType);
+        }
+
         if (node.TypeName is { } typeName)
         {
             if (!schema.Types.TryGetType(typeName.Value, out var conditionType))
@@ -242,6 +320,32 @@ public sealed class FieldSelectionMapValidator(
             }
         }
 
+        return Continue;
+    }
+
+    protected override ISyntaxVisitorAction VisitChildren(
+        PathNode node,
+        FieldSelectionMapValidatorContext context)
+    {
+        if (context.GetLambdaBinding(node) is null)
+        {
+            return base.VisitChildren(node, context);
+        }
+
+        var parameter = node.PathSegment;
+        var action = ApplySegmentTypeCondition(parameter, context);
+
+        if (action.Kind == SyntaxVisitorActionKind.Break)
+        {
+            return Break;
+        }
+
+        if (parameter.PathSegment is { } member)
+        {
+            return Visit(member, node, context);
+        }
+
+        context.TerminalTypes.Push(context.OutputTypes.Peek());
         return Continue;
     }
 
@@ -315,14 +419,26 @@ public sealed class FieldSelectionMapValidator(
             context.OutputTypes.Pop();
         }
 
+        var isLambdaPath = context.GetLambdaBinding(node) is not null;
+
+        if (isLambdaPath)
+        {
+            context.OutputTypes.Pop();
+        }
+
         var terminalType = context.TerminalTypes.Pop();
+
+        if (context.Receiver is { } receiver && ReferenceEquals(receiver.Node, node))
+        {
+            receiver.Types.Add(terminalType);
+        }
 
         if (context.Nodes.TryPeek(out var contextNode)
             && contextNode is PathObjectValueSelectionNode or PathListValueSelectionNode)
         {
             context.OutputTypes.Push(terminalType);
         }
-        else if (terminalType.IsComplexType())
+        else if (!isLambdaPath && terminalType.IsComplexType())
         {
             context.Errors.Add(
                 string.Format(
@@ -379,7 +495,17 @@ public sealed class FieldSelectionMapValidator(
             }
             else
             {
-                if (node.PathSegment is null)
+                if (node.PathSegment is not null)
+                {
+                    context.Errors.Add(
+                        string.Format(
+                            FieldSelectionMapValidator_FieldInvalidSubselections,
+                            node.FieldName));
+
+                    return Break;
+                }
+
+                if (!IsLambdaPath(context))
                 {
                     var fieldType = field.Type;
                     var inputType = context.InputTypes.Peek();
@@ -421,18 +547,9 @@ public sealed class FieldSelectionMapValidator(
 
                         return Break;
                     }
-
-                    context.OutputTypes.Push(field.Type);
                 }
-                else
-                {
-                    context.Errors.Add(
-                        string.Format(
-                            FieldSelectionMapValidator_FieldInvalidSubselections,
-                            node.FieldName));
 
-                    return Break;
-                }
+                context.OutputTypes.Push(field.Type);
             }
 
             if (field.Type.IsNullableType())
@@ -456,6 +573,18 @@ public sealed class FieldSelectionMapValidator(
             return Break;
         }
 
+        return ApplySegmentTypeCondition(node, context);
+    }
+
+    private static bool IsLambdaPath(FieldSelectionMapValidatorContext context)
+        => context.Lambda is not null
+            && context.Nodes.OfType<PathNode>().FirstOrDefault() is { } path
+            && context.GetLambdaBinding(path) is not null;
+
+    private ISyntaxVisitorAction ApplySegmentTypeCondition(
+        PathSegmentNode node,
+        FieldSelectionMapValidatorContext context)
+    {
         if (node.TypeName is { } typeName)
         {
             if (!schema.Types.TryGetType(typeName.Value, out var conditionType))
@@ -778,6 +907,40 @@ public sealed class FieldSelectionMapValidatorContext
 
         ContextTypes = parent.ContextTypes;
         ResolvedContextPath = resolvedContextPath;
+        Lambda = parent.Lambda;
+        LambdaReceiverTypes = parent.LambdaReceiverTypes;
+        Receiver = parent.Receiver;
+    }
+
+    internal LambdaBinding? Lambda { get; set; }
+
+    internal HashSet<IType>? LambdaReceiverTypes { get; set; }
+
+    internal FunctionReceiver? Receiver { get; set; }
+
+    internal LambdaBinding? GetLambdaBinding(PathNode path)
+    {
+        if (path.ContextName is null)
+        {
+            for (var binding = Lambda; binding is not null; binding = binding.Enclosing)
+            {
+                if (path.PathSegment.FieldName.Value.Equals(binding.Parameter, StringComparison.Ordinal))
+                {
+                    return binding;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    internal sealed record LambdaBinding(string Parameter, IType? ElementType, LambdaBinding? Enclosing);
+
+    internal sealed class FunctionReceiver(IValueSelectionNode node)
+    {
+        public IValueSelectionNode Node { get; } = node;
+
+        public HashSet<IType> Types { get; } = [];
     }
 
     public IReadOnlyDictionary<string, ImmutableArray<ITypeDefinition>> ContextTypes { get; }
