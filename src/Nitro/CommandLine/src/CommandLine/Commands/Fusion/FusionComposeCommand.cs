@@ -778,6 +778,14 @@ internal sealed class FusionComposeCommand : Command
                     + FormatMultilineMessage(entry.ExtensionsFormatter.Invoke(entry.Extensions));
             }
 
+            if (entry.Resolution is not null)
+            {
+                message +=
+                    Environment.NewLine
+                    + "   Fix: "
+                    + FormatMultilineMessage(entry.Resolution);
+            }
+
             if (writeAsGraphQLComments)
             {
                 message = $"# {message.Replace(Environment.NewLine, Environment.NewLine + "# ")}";

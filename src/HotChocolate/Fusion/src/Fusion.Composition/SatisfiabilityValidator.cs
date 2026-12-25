@@ -262,6 +262,9 @@ internal sealed partial class SatisfiabilityValidator
                     .SetCode(LogEntryCodes.UnsatisfiableQueryPath)
                     .SetSeverity(LogSeverity.Error)
                     .SetExtension("error", error)
+                    .SetResolution(
+                        SatisfiabilityValidator_UnableToAccessField_Resolution,
+                        field.Coordinate)
                     .Build());
         }
     }
@@ -911,6 +914,9 @@ internal sealed partial class SatisfiabilityValidator
                         .SetCode(LogEntryCodes.UnsatisfiableQueryPath)
                         .SetSeverity(LogSeverity.Error)
                         .SetExtension("error", error)
+                        .SetResolution(
+                            SatisfiabilityValidator_NodeTypeHasNoNodeLookup_Resolution,
+                            possibleType.Name)
                         .Build());
             }
         }
@@ -1139,12 +1145,12 @@ internal sealed partial class SatisfiabilityValidator
         {
             const string message =
                 "No source schema provides a non-internal 'Query.node<Node>' lookup field.";
-
             _log.Write(
                 LogEntryBuilder.New()
                     .SetMessage(message)
                     .SetCode(LogEntryCodes.UnsatisfiableQueryPath)
                     .SetSeverity(LogSeverity.Error)
+                    .SetResolution(SatisfiabilityValidator_NoNodeLookup_Resolution)
                     .Build());
             return;
         }
@@ -1168,6 +1174,9 @@ internal sealed partial class SatisfiabilityValidator
                 .SetCode(LogEntryCodes.UnsatisfiableQueryPath)
                 .SetSeverity(severity)
                 .SetExtension("error", error)
+                .SetResolution(
+                    SatisfiabilityValidator_NodeTypeHasNoNodeLookup_Resolution,
+                    possibleType.Name)
                 .Build());
     }
 

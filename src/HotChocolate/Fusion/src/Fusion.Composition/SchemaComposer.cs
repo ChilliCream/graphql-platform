@@ -14,6 +14,7 @@ using HotChocolate.Fusion.Results;
 using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Fusion.SourceSchemaValidationRules;
 using HotChocolate.Types.Mutable;
+using static HotChocolate.Fusion.Properties.CompositionResources;
 using LogSeverity = HotChocolate.Fusion.Logging.LogSeverity;
 
 namespace HotChocolate.Fusion;
@@ -43,20 +44,23 @@ internal sealed class SchemaComposer
         if (!Enum.IsDefined(_schemaComposerOptions.Merger.EnumValuesMergeBehavior))
         {
             return InvalidEnumValuesMergeBehavior(
-                $"The enum values merge behavior '{_schemaComposerOptions.Merger.EnumValuesMergeBehavior}' is invalid.");
+                $"The enum values merge behavior '{_schemaComposerOptions.Merger.EnumValuesMergeBehavior}' is invalid.",
+                SchemaComposer_InvalidEnumValuesMergeBehavior_Resolution);
         }
 
         if (!Enum.IsDefined(_schemaComposerOptions.Merger.NodeResolution))
         {
             return InvalidNodeResolution(
-                $"The node resolution mode '{_schemaComposerOptions.Merger.NodeResolution}' is invalid.");
+                $"The node resolution mode '{_schemaComposerOptions.Merger.NodeResolution}' is invalid.",
+                SchemaComposer_InvalidNodeResolution_Resolution);
         }
 
         if (_schemaComposerOptions.Merger.NodeResolution is NodeResolution.SourceSchema
             && !_schemaComposerOptions.Merger.EnableGlobalObjectIdentification)
         {
             return InvalidNodeResolution(
-                "Source-schema node resolution requires global object identification to be enabled.");
+                "Source-schema node resolution requires global object identification to be enabled.",
+                SchemaComposer_NodeResolutionRequiresGlobalObjectIdentification_Resolution);
         }
 
         if (!Enum.IsDefined(
@@ -66,7 +70,8 @@ internal sealed class SchemaComposer
             return InvalidShareableFieldRuntimeTypeRouting(
                 "The shareable field runtime type routing mode "
                 + $"'{_schemaComposerOptions.ApolloFederationCompatibility.ShareableFieldRuntimeTypeRouting}' "
-                + "is invalid.");
+                + "is invalid.",
+                SchemaComposer_InvalidShareableFieldRuntimeTypeRouting_Resolution);
         }
 
         // Parse Source Schemas
@@ -316,11 +321,12 @@ internal sealed class SchemaComposer
         return mergedSchema;
     }
 
-    private CompositionError InvalidEnumValuesMergeBehavior(string message)
+    private CompositionError InvalidEnumValuesMergeBehavior(string message, string resolution)
     {
         _log.Write(
             LogEntryBuilder.New()
                 .SetMessage(message)
+                .SetResolution(resolution)
                 .SetCode(LogEntryCodes.InvalidEnumValuesMergeBehavior)
                 .SetSeverity(LogSeverity.Error)
                 .Build());
@@ -328,11 +334,12 @@ internal sealed class SchemaComposer
         return new CompositionError(message);
     }
 
-    private CompositionError InvalidNodeResolution(string message)
+    private CompositionError InvalidNodeResolution(string message, string resolution)
     {
         _log.Write(
             LogEntryBuilder.New()
                 .SetMessage(message)
+                .SetResolution(resolution)
                 .SetCode(LogEntryCodes.InvalidNodeResolution)
                 .SetSeverity(LogSeverity.Error)
                 .Build());
@@ -340,11 +347,12 @@ internal sealed class SchemaComposer
         return new CompositionError(message);
     }
 
-    private CompositionError InvalidShareableFieldRuntimeTypeRouting(string message)
+    private CompositionError InvalidShareableFieldRuntimeTypeRouting(string message, string resolution)
     {
         _log.Write(
             LogEntryBuilder.New()
                 .SetMessage(message)
+                .SetResolution(resolution)
                 .SetCode(LogEntryCodes.InvalidShareableFieldRuntimeTypeRouting)
                 .SetSeverity(LogSeverity.Error)
                 .Build());

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
+using static HotChocolate.Fusion.Properties.CompositionResources;
 
 namespace HotChocolate.Fusion;
 
@@ -556,6 +557,7 @@ internal sealed partial class SettingsComposer
                     + "The composed configuration uses its 'url', which might not be reachable "
                     + "from the local development environment.",
                     context.SchemaName)
+                .SetResolution(SettingsComposer_DevUrlMissing_Resolution, context.SchemaName)
                 .SetCode(LogEntryCodes.SourceSchemaDevUrlMissing)
                 .SetSeverity(LogSeverity.Warning)
                 .Build());
@@ -578,6 +580,10 @@ internal sealed partial class SettingsComposer
                     context.SchemaName,
                     context.Environment,
                     fallback)
+                .SetResolution(
+                    SettingsComposer_UrlVariableUnresolved_Resolution,
+                    context.Environment,
+                    context.SchemaName)
                 .SetCode(LogEntryCodes.SourceSchemaUrlVariableUnresolved)
                 .SetSeverity(LogSeverity.Warning)
                 .Build());
