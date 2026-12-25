@@ -386,9 +386,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                 ValueLocation = LocationInfo.At(body.ReturnType.GetLocation())
             };
         }
-        if (plan is not null && !contract.HasChild && HasName(context.Type, "Error"))
+        if (plan is not null && HasName(context.Type, "Error"))
         {
-            // A composition gets a nested Error only if linking finds an escaping failure.
+            // A composition gets a nested Error only if it is a wrapper or linking finds an escaping failure.
             plan = plan with { ErrorNameTaken = true };
         }
         var visibility = type.DeclaredAccessibility == Accessibility.Public ? "public" : "internal";

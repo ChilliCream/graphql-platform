@@ -66,6 +66,40 @@ namespace Wrappers
         true)]
     partial record struct Wrap : global::Foam.IStep<global::System.Int32>, global::Foam.ITypedStep<global::System.Int32, Wrap.Result>
     {
+        [global::System.Runtime.CompilerServices.Union]
+        public readonly struct Error : Error.IUnionMembers
+        {
+            private readonly byte _tag;
+            private readonly global::Foam.Failure _case1;
+
+            private Error(global::Foam.Failure value)
+            {
+                _case1 = value;
+                _tag = 1;
+            }
+
+            object? IUnionMembers.Value => _tag switch
+            {
+                1 => _case1,
+                _ => null,
+            };
+            bool IUnionMembers.HasValue => _tag != 0;
+
+            bool IUnionMembers.TryGetValue(out global::Foam.Failure value)
+            {
+                value = _tag == 1 ? _case1 : default!;
+                return _tag == 1;
+            }
+
+            public interface IUnionMembers
+            {
+                object? Value { get; }
+                bool HasValue { get; }
+                bool TryGetValue(out global::Foam.Failure value);
+
+                static Error Create(global::Foam.Failure value) => new(value);
+            }
+        }
         public static global::Foam.StepReplacement Replace(global::System.Func<Wrap, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
         {
             global::System.ArgumentNullException.ThrowIfNull(replacement);
@@ -78,16 +112,23 @@ namespace Wrappers
         {
             private readonly byte _tag;
             private readonly global::System.Int32 _case1;
+            private readonly global::Foam.Failure _case2;
 
             private Result(global::System.Int32 value)
             {
                 _case1 = value;
                 _tag = 1;
             }
+            private Result(global::Foam.Failure value)
+            {
+                _case2 = value;
+                _tag = 2;
+            }
 
             object IUnionMembers.Value => _tag switch
             {
                 1 => _case1,
+                2 => _case2,
                 _ => (object?)null,
             };
             bool IUnionMembers.HasValue => _tag != 0;
@@ -96,6 +137,12 @@ namespace Wrappers
             {
                 value = _tag == 1 ? _case1 : default!;
                 return _tag == 1;
+            }
+
+            bool IUnionMembers.TryGetValue(out global::Foam.Failure value)
+            {
+                value = _tag == 2 ? _case2 : default!;
+                return _tag == 2;
             }
 
             public bool IsOk => _tag == 1;
@@ -107,16 +154,33 @@ namespace Wrappers
                 return IsOk;
             }
 
+            public global::Wrappers.Wrap.Error Error
+            {
+                get
+                {
+                    if (_tag == 2) return _case2;
+                    return default;
+                }
+            }
+
+            public bool TryGetError(out global::Wrappers.Wrap.Error error)
+            {
+                error = Error;
+                return _tag > 1;
+            }
+
             public global::Foam.Result<global::System.Int32> ToResult() => _tag switch
             {
                 1 => global::Foam.Flow.Ok<global::System.Int32>(_case1),
+                2 => _case2,
                 _ => throw new global::System.InvalidOperationException("The replacement returned no outcome."),
             };
 
             public static Result From(global::Foam.Result<global::System.Int32> result)
             {
                 if (result.IsOk) return new Result(result.Value);
-                throw new global::System.InvalidOperationException($"Unexpected failure '{result.Error.Type}' in Wrappers.Wrap.");
+                var failure = result.Error;
+                return new Result(failure);
             }
 
             public interface IUnionMembers
@@ -124,8 +188,10 @@ namespace Wrappers
                 object Value { get; }
                 bool HasValue { get; }
                 bool TryGetValue(out global::System.Int32 value);
+                bool TryGetValue(out global::Foam.Failure value);
 
                 static Result Create(global::System.Int32 value) => new(value);
+                static Result Create(global::Foam.Failure value) => new(value);
             }
         }
         public static global::Foam.Plan<global::Wrappers.Wrap, global::System.Int32> Plan => __FoamPlanHolder.Plan;

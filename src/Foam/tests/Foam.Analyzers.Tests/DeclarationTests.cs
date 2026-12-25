@@ -327,6 +327,71 @@ public class DeclarationTests
         Assert.Empty(await run.AnalyzeAsync());
     }
 
+    [Theory]
+    [InlineData("Check(IStep<int> Next, string Error)", "private IStep<int> Execute() => Provide(Next, Error);")]
+    [InlineData("Check(IStep<int> Error)", "private IStep<int> Execute() => Error;")]
+    [InlineData("Check(IStep<int> Next)", "public int Error => 1; private IStep<int> Execute() => Next;")]
+    [InlineData("Check(IStep<int> Next)", "public sealed record Error; private IStep<int> Execute() => Next;")]
+    [InlineData("Error(IStep<int> Next)", "private IStep<int> Execute() => Next;")]
+    [InlineData("Check(IStep<int> Next, int Error)", "private IStep<int> Execute() => Refuse(Error).Then(Next);")]
+    [InlineData("Check<T>(IStep<T> Next, int Error)", "private IStep<T> Execute() => Refuse(Error).Then(Next);")]
+    public async Task Analyze_Should_ReportOnlyTheReservedName_When_AWrapperDeclaresError(
+        string declaration,
+        string members)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+            using static Steps;
+
+            public record Rejected(int Id);
+
+            [Step] public partial record Refuse(int Id)
+            {
+                private Result<Unit> Execute() => Flow.Error(new Rejected(Id));
+            }
+
+            [Step] public partial record {{declaration}} { {{members}} }
+            """);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var issue = Assert.Single(await run.AnalyzeAsync());
+        Assert.Equal("FOAM107", issue.Id);
+        Assert.Contains("declares reserved member 'Error'", issue.GetMessage());
+        Assert.DoesNotContain(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
+    [Theory]
+    [InlineData("Check<T>(IStep<T> Next, string Error)", "private IStep<T> Execute() => Provide(Next, Error);")]
+    [InlineData("Check<T>(IStep<T> Next)", "public int Error => 1; private IStep<T> Execute() => Next;")]
+    public async Task Analyze_Should_AllowTheName_When_AGenericWrapperHasNoErrorOfItsOwn(
+        string declaration,
+        string members)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+
+            [Step] public partial record {{declaration}} { {{members}} }
+            """);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+    }
+
     [Fact]
     public async Task Inspect_Should_SuggestAValidWrapper_When_ExecuteRunsTheChildDirectly()
     {

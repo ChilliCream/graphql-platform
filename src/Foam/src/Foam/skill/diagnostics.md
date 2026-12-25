@@ -23,7 +23,7 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 | A step that is a class, not `partial`, nested in a type, or a `record struct` without `readonly` | [FOAM101](../diagnostics/FOAM101.md) | A top-level `sealed partial record` or `readonly partial record struct` |
 | No `Execute`, two of them, or a composition whose `Execute` takes parameters | [FOAM102](../diagnostics/FOAM102.md), [FOAM103](../diagnostics/FOAM103.md) | One `Execute`. A composition takes no parameters: a service belongs on the leaf that uses it. |
 | A second constructor, an own property for an input, or `new Step { Input = ... }` | [FOAM104](../diagnostics/FOAM104.md), [FOAM215](../diagnostics/FOAM215.md) | Positional inputs only, set through the factory |
-| An input or member named `Plan`, `Result`, `RunAsync`, or `Error` on a step that can fail | [FOAM107](../diagnostics/FOAM107.md) | Another name, such as `Reason` |
+| An input or member named `Plan`, `Result`, `RunAsync`, or `Error` on a step that can fail or a wrapper that is not generic | [FOAM107](../diagnostics/FOAM107.md) | Another name, such as `Reason` |
 | A `public` or `internal` `Execute` | [FOAM209](../diagnostics/FOAM209.md) | `private` |
 | A step call that Foam does not know: a typing error, or no `using static <Namespace>.Steps;` | [FOAM210](../diagnostics/FOAM210.md) | The name from the message, or the import |
 | A step name that exists in two imported namespaces | [FOAM202](../diagnostics/FOAM202.md) | `Projects.Steps.GetProjectById(id)` |

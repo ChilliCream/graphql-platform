@@ -34,6 +34,7 @@ internal sealed class StepFileInfo
         var typed = $"global::Foam.IStep<{Value}, {(Errors.Count == 0 ? "global::Foam.Never" : Type + ".Error")}>";
         IsSynchronousLeaf = shape.Kind == ExecutionMethodKind.Sync;
         HasOpenErrorContract = contract.HasOpenErrorContract;
+        HasFailureCase = contract.HasFailureCase;
         IsInvalid = contract.IsInvalid;
         // An invalid signature's empty error set does not mean the step cannot fail.
         var hasRejectedErrorSignature =
@@ -51,7 +52,7 @@ internal sealed class StepFileInfo
         if (hasValidResultContract || hasTypedErrors && Errors.Count != 0)
         {
             ErrorCases = CreateErrorCases(contract);
-            if (HasOpenErrorContract && !Errors.Contains(FailureCase))
+            if (HasFailureCase && !Errors.Contains(FailureCase))
             {
                 var canHoldFailure = contract.ErrorTypes.Any(error =>
                     error.CanContainBoxedFailure && IsReferenceError(contract, error.Name)
@@ -63,7 +64,10 @@ internal sealed class StepFileInfo
         var canFail = !ErrorCases.IsDefaultOrEmpty;
         var isTypeParameter = contract.ResultType is { IsTypeParameter: true };
         var runtimeValue = contract.ResultType?.RuntimeName ?? shape.RuntimeValue;
-        var useUntypedResult = canFail && (isTypeParameter || ErrorCases.Any(item => item.Type == runtimeValue));
+        // A generic wrapper without an error of its own still fails with the errors of its child.
+        var useUntypedResult = isTypeParameter
+            ? canFail || contract.HasChild
+            : canFail && ErrorCases.Any(item => item.Type == runtimeValue);
         var hasTypedResult = hasValidResultContract && !useUntypedResult;
         // Keep the response type bound when an earlier diagnostic rejects message dispatch.
         if (hasTypedResult || shape.Message is { HasResult: true } && !useUntypedResult)
@@ -210,6 +214,7 @@ internal sealed class StepFileInfo
     public string PreservesChildValue { get; }
     public bool HasDetailedContract { get; }
     public bool HasOpenErrorContract { get; }
+    public bool HasFailureCase { get; }
 
     /// <summary>
     /// Gets whether the step gets the generated Replace. It does not when the author uses the name.

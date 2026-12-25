@@ -110,16 +110,23 @@ namespace Beta
         {
             private readonly byte _tag;
             private readonly object? _reference;
+            private readonly global::Foam.Failure _case2;
 
             private Error(object? value, byte tag)
             {
                 _reference = value;
                 _tag = value is null ? (byte)0 : tag;
             }
+            private Error(global::Foam.Failure value)
+            {
+                _case2 = value;
+                _tag = 2;
+            }
 
             object? IUnionMembers.Value => _tag switch
             {
                 1 => _reference,
+                2 => _case2,
                 _ => null,
             };
             bool IUnionMembers.HasValue => _tag != 0;
@@ -135,13 +142,21 @@ namespace Beta
                 return false;
             }
 
+            bool IUnionMembers.TryGetValue(out global::Foam.Failure value)
+            {
+                value = _tag == 2 ? _case2 : default!;
+                return _tag == 2;
+            }
+
             public interface IUnionMembers
             {
                 object? Value { get; }
                 bool HasValue { get; }
                 bool TryGetValue([global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out global::Beta.Deleted value);
+                bool TryGetValue(out global::Foam.Failure value);
 
                 static Error Create(global::Beta.Deleted value) => new(value, 1);
+                static Error Create(global::Foam.Failure value) => new(value);
             }
         }
         public static global::Foam.StepReplacement Replace(global::System.Func<Wrap, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
@@ -157,6 +172,7 @@ namespace Beta
             private readonly byte _tag;
             private readonly object? _reference;
             private readonly global::System.Int32 _case1;
+            private readonly global::Foam.Failure _case3;
 
             private Result(object? value, byte tag)
             {
@@ -168,11 +184,17 @@ namespace Beta
                 _case1 = value;
                 _tag = 1;
             }
+            private Result(global::Foam.Failure value)
+            {
+                _case3 = value;
+                _tag = 3;
+            }
 
             object IUnionMembers.Value => _tag switch
             {
                 1 => _case1,
                 2 => _reference,
+                3 => _case3,
                 _ => (object?)null,
             };
             bool IUnionMembers.HasValue => _tag != 0;
@@ -194,6 +216,12 @@ namespace Beta
                 return false;
             }
 
+            bool IUnionMembers.TryGetValue(out global::Foam.Failure value)
+            {
+                value = _tag == 3 ? _case3 : default!;
+                return _tag == 3;
+            }
+
             public bool IsOk => _tag == 1;
             public global::System.Int32 Value => IsOk ? _case1 : throw new global::System.InvalidOperationException("The step failed. Read Error, or check IsOk first.");
 
@@ -208,6 +236,7 @@ namespace Beta
                 get
                 {
                     if (_tag == 2) return (global::Beta.Deleted)_reference!;
+                    if (_tag == 3) return _case3;
                     return default;
                 }
             }
@@ -222,6 +251,7 @@ namespace Beta
             {
                 1 => global::Foam.Flow.Ok<global::System.Int32>(_case1),
                 2 => global::Foam.Flow.Error((global::Beta.Deleted)_reference!),
+                3 => _case3,
                 _ => throw new global::System.InvalidOperationException("The replacement returned no outcome."),
             };
 
@@ -230,7 +260,7 @@ namespace Beta
                 if (result.IsOk) return new Result(result.Value);
                 var failure = result.Error;
                 if (failure.Type == typeof(global::Beta.Deleted)) return new Result((global::Beta.Deleted)failure.Value, 2);
-                throw new global::System.InvalidOperationException($"Unexpected failure '{result.Error.Type}' in Beta.Wrap.");
+                return new Result(failure);
             }
 
             public interface IUnionMembers
@@ -239,9 +269,11 @@ namespace Beta
                 bool HasValue { get; }
                 bool TryGetValue(out global::System.Int32 value);
                 bool TryGetValue([global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out global::Beta.Deleted value);
+                bool TryGetValue(out global::Foam.Failure value);
 
                 static Result Create(global::System.Int32 value) => new(value);
                 static Result Create(global::Beta.Deleted value) => new(value, 2);
+                static Result Create(global::Foam.Failure value) => new(value);
             }
         }
         public static global::Foam.Plan<global::Beta.Wrap, global::System.Int32> Plan => __FoamPlanHolder.Plan;

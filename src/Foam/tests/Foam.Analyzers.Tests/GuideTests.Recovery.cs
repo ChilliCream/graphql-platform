@@ -170,6 +170,77 @@ public partial class GuideTests
     }
 
     [Theory]
+    [InlineData(0, "FOAM107")]
+    [InlineData(1, null)]
+    public async Task ReservedErrorName_Should_ApplyToAWrapper_When_CompilingTheDiagnosticPage(
+        int index,
+        string? expected)
+    {
+        // arrange
+        var code = ChapterBlock()
+            .Matches(ReadDiagnosticPage("FOAM107"))
+            .Select(m => m.Groups["code"].Value)
+            .Where(s => s.Contains("record WithLabel", StringComparison.Ordinal))
+            .ElementAt(index);
+        var test = new CompilationTest(ImplicitUsings);
+        test.Add(code, "Example.cs");
+
+        // act & assert
+        await AssertRecoveryDiagnostics(test, expected);
+    }
+
+    [Theory]
+    [InlineData("IStep<int>", "Own().Map(project => project.Id)", "FOAM201")]
+    [InlineData("IStep<Project>", "Own()", "FOAM201,FOAM212")]
+    [InlineData("IStep<int>", "BuildLookup(Id).Map(project => project.Id)", "FOAM201")]
+    [InlineData("IStep<Project>", "BuildLookup(Id)", "FOAM201,FOAM212")]
+    [InlineData("IStep<int>", "ProjectQueries.BuildLookup(Id).Map(project => project.Id)", "FOAM212")]
+    [InlineData("IStep<Project>", "ProjectQueries.BuildLookup(Id)", "FOAM212")]
+    public async Task StepReturningHelper_Should_ReportTheDocumentedIds_When_TheBuildRuns(
+        string type,
+        string expression,
+        string expected)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Projects.ProjectQueries;
+            using static Projects.Steps;
+
+            namespace Projects;
+
+            public sealed record Project(int Id);
+
+            public static class ProjectQueries
+            {
+                public static IStep<Project> BuildLookup(int id) => Steps.LoadProject(id);
+            }
+
+            [Step]
+            public sealed partial record LoadProject(int Id)
+            {
+                private Result<Project> Execute() => Flow.Ok(new Project(Id));
+            }
+
+            [Step]
+            public sealed partial record ReadProject(int Id)
+            {
+                private IStep<Project> Own() => Steps.LoadProject(Id);
+
+                private {{type}} Execute() => {{expression}};
+            }
+            """);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Equal(expected.Split(','), run.GeneratorDiagnostics.Select(d => d.Id).Order(StringComparer.Ordinal));
+        Assert.Single(await run.AnalyzeAsync(), d => d.Id == "FOAM206");
+    }
+
+    [Theory]
     [InlineData("_ => default", "FOAM201")]
     [InlineData("_ => (MyError)default", null)]
     public async Task ErrorMapping_Should_RequireAResultType_When_CompilingTheDiagnosticPage(

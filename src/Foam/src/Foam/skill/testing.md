@@ -149,7 +149,7 @@ public sealed class RenameProjectTests
 }
 ```
 
-**The function** receives the step with the inputs of this call, and the `StepContext`. It returns a `ValueTask` of the step's own result type. A value and each error that the step declares convert to that type, so `new(value)` and `new(error)` are complete outcomes, and an `async` function returns the value or the error itself. An error that the step does not declare does not compile, so a test cannot simulate a failure that the step never returns. `Unit` is `default(Unit)`.
+**The function** receives the step with the inputs of this call, and the `StepContext`. It returns a `ValueTask` of the step's own result type. A value and each error that the step declares convert to that type, so `new(value)` and `new(error)` are complete outcomes, and an `async` function returns the value or the error itself. An error that the step does not declare does not compile, so a test cannot simulate a failure that the step never returns. The function of a [wrapper](wrappers.md), or of a step whose errors Foam cannot list, can return any `Failure`, such as `Error(new X(...))`. The function of a generic wrapper returns the plain `Result<T>`, so write `Ok(value)` for a value too. Return only errors that the composition around the wrapper knows: for any other one, `ExecuteAsync` throws an `InvalidOperationException`. `Unit` is `default(Unit)`.
 
 **The name.** `CanWrite.Replace` needs the step type. In a file that imports `Projects.Steps`, the short name `CanWrite` means the type only inside the namespace `Projects` or a namespace below it, such as `Projects.Tests` above. Everywhere else it means the factory method, and the build reports CS0119. Write the namespace in front there:
 

@@ -78,7 +78,7 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 | Fact: the empty class that names the condition | An adjective | `Writable`, `Tracked` | `CanWriteMarker` |
 | Error | What happened, as a plain record that is at least as visible as the steps that return it ([FOAM222](../diagnostics/FOAM222.md)) | `ProjectNotFound`, `AccessDenied` | `ProjectNotFoundError`, `AccessException` |
 | Wrapper: a step that runs a step it receives | What it adds, with the child first as `IStep<T> Next` | `Transaction<T>`, `CountCalls<T>` | `StepRunner<T>` |
-| Input or member of a step | Not a name that Foam generates: `Plan`, `Result`, `RunAsync`, and `Error` on a step that can fail ([FOAM107](../diagnostics/FOAM107.md)) | `Reason` | `Error`, `Result` |
+| Input or member of a step | Not a name that Foam generates: `Plan`, `Result`, `RunAsync`, and `Error` on a step that can fail or a wrapper that is not generic ([FOAM107](../diagnostics/FOAM107.md)) | `Reason` | `Error`, `Result` |
 
 ## Cut steps for reuse
 

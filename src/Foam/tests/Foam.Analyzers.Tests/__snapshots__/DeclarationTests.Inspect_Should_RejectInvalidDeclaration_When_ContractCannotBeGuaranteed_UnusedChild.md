@@ -107,70 +107,13 @@ public static partial class StepExtensions
 }
 
 [global::Foam.StepContractAttribute]
-partial record Bad<T> : global::Foam.IStep<T>, global::Foam.ITypedStep<T, Bad<T>.Result>
+partial record Bad<T> : global::Foam.IStep<T>
 {
-    public static global::Foam.StepReplacement Replace(global::System.Func<Bad<T>, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
+    internal static global::Foam.StepReplacement Replace(global::System.Func<Bad<T>, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<global::Foam.Result<T>>> replacement)
     {
         global::System.ArgumentNullException.ThrowIfNull(replacement);
 
-        return new global::Foam.StepReplacement.For<Bad<T>, T>(
-            [global::System.Diagnostics.StackTraceHidden] async (step, context) => (await replacement(step, context).ConfigureAwait(false)).ToResult());
-    }
-    [global::System.Runtime.CompilerServices.Union]
-    public readonly struct Result : Result.IUnionMembers, global::Foam.IStepResult<Result, T>
-    {
-        private readonly byte _tag;
-        private readonly T _case1;
-
-        private Result(T value)
-        {
-            _case1 = value;
-            _tag = 1;
-        }
-
-        object? IUnionMembers.Value => _tag switch
-        {
-            1 => _case1,
-            _ => (object?)null,
-        };
-        bool IUnionMembers.HasValue => _tag != 0 && (_tag != 1 || _case1 is { });
-
-        bool IUnionMembers.TryGetValue(out T value)
-        {
-            var hasValue = _tag == 1 && _case1 is { };
-            value = hasValue ? _case1 : default!;
-            return hasValue;
-        }
-
-        public bool IsOk => _tag == 1;
-        public T Value => IsOk ? _case1 : throw new global::System.InvalidOperationException("The step failed. Read Error, or check IsOk first.");
-
-        public bool TryGetValue([global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value)
-        {
-            value = IsOk ? _case1 : default!;
-            return IsOk;
-        }
-
-        public global::Foam.Result<T> ToResult() => _tag switch
-        {
-            1 => global::Foam.Flow.Ok<T>(_case1),
-            _ => throw new global::System.InvalidOperationException("The replacement returned no outcome."),
-        };
-
-        public static Result From(global::Foam.Result<T> result)
-        {
-            if (result.IsOk) return new Result(result.Value);
-            throw new global::System.InvalidOperationException($"Unexpected failure '{result.Error.Type}' in Bad.");
-        }
-
-        public interface IUnionMembers
-        {
-            object? Value { get; }
-            bool HasValue { get; }
-            bool TryGetValue(out T value);
-
-            static Result Create(T value) => new(value);
-        }
+        return new global::Foam.StepReplacement.For<Bad<T>, T>(replacement);
     }
     public static global::Foam.Plan<global::Bad<T>, T> Plan => __FoamPlanHolder.Plan;
     global::Foam.IPlan<T> global::Foam.IStep<T>.Plan => Plan;

@@ -79,14 +79,14 @@ An exception that a leaf throws leaves `ExecuteAsync` in the same way.
 
 ## Read the result
 
-A named `[Step]` returns its own result type, `RenameProject.Result`. Its cases are the value type and each error that the step can return, so a `switch` over it is complete when it names them all:
+A named `[Step]` other than a generic wrapper returns its own result type, such as `RenameProject.Result`. Its cases are the value type and each error that the step can return, so a `switch` over it is complete when it names them all:
 
 | The result | Arms of the `switch` |
 |---|---|
 | A value and errors | `Project project => ...`, and one arm for each error type |
 | A nullable value | The same, and `null => ...` |
 | No value (`IStep<Unit>`) | `Unit => ...`, and one arm for each error type |
-| A step whose errors Foam cannot list, such as one that calls a hand-written step | The same, and `Failure failure => ...` for the unknown ones |
+| A step whose errors Foam cannot list, such as one that calls a hand-written step, or a [wrapper](wrappers.md) that is not generic | The same, and `Failure failure => ...` for the unknown ones |
 
 When an error is added to a step, the build reports CS8509 at every `switch` that has no arm for it. When an error is gone, for example because a check was removed, the build reports CS8121 at the arm that names it:
 
@@ -124,7 +124,7 @@ For a single question, use the members:
 
 Two shapes fail at run time. `result is { Value: var project }` compiles without a warning and throws on a failed result, so check `IsOk` first. A `switch` with only `{ Error: ... }` arms throws on a success. The compiler reports that in some places only, as the warning CS8655, so do not wait for it: add an arm for the value.
 
-**A chain outside of a step and an `IStep<T>` variable return the plain `Result<T>`.** It has `IsOk`, `Value` and `Error` only. `Value` and `Error` each throw when read on the other outcome, and `Error` is an untyped `Failure`: `Error.Value` is the error as an `object`, and `Error.Type` is its type. To get the typed cases, give the chain a name as a composition.
+**A chain outside of a step, an `IStep<T>` variable and a generic wrapper return the plain `Result<T>`.** It has `IsOk`, `Value` and `Error` only. `Value` and `Error` each throw when read on the other outcome, and `Error` is an untyped `Failure`: `Error.Value` is the error as an `object`, and `Error.Type` is its type. To get the typed cases, call the chain or the wrapper inside a composition and run that.
 
 ```csharp
 // Program.cs

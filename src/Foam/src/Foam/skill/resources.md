@@ -77,7 +77,7 @@ public sealed partial record InsertOrder(string Order, string Line)
 }
 ```
 
-- Run `Next` exactly once on each successful path. Its errors pass through the wrapper. Call the wrapper inside a named composition such as `AddOrderWithGift` below, handle the errors there, and run that composition. `ExecuteAsync(Transaction(work))` can throw an `InvalidOperationException` when `work` returns an error.
+- Run `Next` exactly once on each successful path. Its errors pass through the wrapper. `ExecuteAsync(Transaction(work))` returns them as an untyped `Failure` in the plain `Result<T>`, see [wrappers](wrappers.md). To handle an error by its type, call the wrapper inside a composition, such as `AddOrderWithGift` below.
 - A composition that opens no scope passes a `[Scoped]` parameter on to its caller, so the use case decides what one transaction covers. Run without that scope, the step throws [FOAM905](../diagnostics/FOAM905.md).
 
 ## Require a scope

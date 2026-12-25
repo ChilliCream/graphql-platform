@@ -103,6 +103,12 @@ internal record StepContract(
         }
     }
 
+    /// <summary>
+    /// Gets whether the typed result has a case for a failure that the declaration cannot list. A wrapper also fails
+    /// with the errors of its child, but its callers know them, so its contract does not declare open errors.
+    /// </summary>
+    public bool HasFailureCase => HasOpenErrorContract || (HasChild && ResultType is not { IsTypeParameter: true });
+
     public bool HasUncertainChildInputOrder { get; init; }
 
     public bool UsesChildResultParameter(int inputIndex)

@@ -923,7 +923,7 @@ public class ProvidedScopeTests
                     private static readonly StepReplacement s_inside = App.Inside.Replace((step, context) => new(step.Id + 10));
                     // Runs the child without the scope.
                     private static readonly StepReplacement s_open =
-                        App.Open<int>.Replace(async (step, context) => App.Open<int>.Result.From(await context.InvokeAsync(step.Next)));
+                        App.Open<int>.Replace((step, context) => context.InvokeAsync(step.Next));
 
                     public static Task<int> Original() => Run(CallInside());
                     public static Task<int> Replaced() => Run(CallInside(), s_inside);

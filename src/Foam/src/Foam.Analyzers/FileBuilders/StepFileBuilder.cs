@@ -364,7 +364,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
                 Writer.Line(
                     $"if (failure.Type == failure.Value.GetType() && typeof({bound}).IsAssignableFrom(failure.Type)) return new Result({arguments});");
             }
-            if (model.HasOpenErrorContract)
+            if (model.HasFailureCase)
             {
                 Writer.Line("return new Result(failure);");
                 Writer.Close();

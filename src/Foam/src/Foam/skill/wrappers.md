@@ -76,7 +76,8 @@ Follow these rules. The build checks them:
 - **Run `Next` exactly once on each path that succeeds.** A path that returns a value without it, or runs it twice, is [FOAM506](../diagnostics/FOAM506.md). `Retry` may run it again, because it does so only after a failure.
 - **Leave the errors of `Next` alone.** A wrapper does not know them, so `OrElse` and `MapError` on `Next` are [FOAM507](../diagnostics/FOAM507.md). They pass through to the caller, who sees them in the result of the composition that calls the wrapper and handles them there.
 - **The order of wrappers is the order of the work.** `work.RetryWhenBusy().Audited(...)` writes one entry after all attempts. `work.Audited(...).RetryWhenBusy()` puts the audit inside each attempt.
-- **Call a wrapper inside a named composition**, such as `RenameAudited`, and run that. Its result has the errors of the child as cases. A wrapper call that is passed straight to `ExecuteAsync` has no case for them: when the child returns an error, the call throws an `InvalidOperationException`, as the last lines of the program below show.
+
+**You can pass a wrapper straight to `ExecuteAsync`.** A generic wrapper then returns the plain `Result<T>`, with the error of the child as an untyped `Failure`. A wrapper that is not generic, such as `NameOf`, has a result type of its own, with `Failure` as the case for the errors of the child. When the caller needs one case per error, call the wrapper inside a composition, such as `RenameAudited`, and run that. The program below shows all three.
 
 ```csharp
 // Wrong.cs
@@ -167,14 +168,13 @@ Console.WriteLine($"Audit: {string.Join(", ", log.Entries)}");
 Console.WriteLine((await executor.ExecuteAsync(GetProjectCached(7))).Value.Name);
 Console.WriteLine((await executor.ExecuteAsync(GetProjectCached(2))).Value.Name);
 
-try
+var direct = await executor.ExecuteAsync(Audited(RenameProject(2, "Launch"), "direct"));
+Console.WriteLine(direct.IsOk ? direct.Value.Name : $"Failed: {direct.Error.Value}");
+Console.WriteLine(await executor.ExecuteAsync(NameOf(GetProjectById(3))) switch
 {
-    await executor.ExecuteAsync(Audited(RenameProject(2, "Launch"), "direct"));
-}
-catch (InvalidOperationException exception)
-{
-    Console.WriteLine($"Direct: {exception.Message}");
-}
+    string name => name,
+    Failure failure => $"Failed: {failure.Value}"
+});
 ```
 
 ```text
@@ -183,5 +183,6 @@ Project 2 is read-only
 Audit: rename 1
 Cached
 Locked
-Direct: Unexpected failure 'Projects.AccessDenied' in Projects.Audited.
+Failed: AccessDenied { Id = 2 }
+Failed: ProjectNotFound { Id = 3 }
 ```

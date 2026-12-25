@@ -141,7 +141,8 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var site = body.Location;
         var hasOpenErrors =
             result.HasOpenErrorContract || (result.MessageErrorSource & MessageErrorSource.UnknownCall) != 0;
-        var hasReservedError = body.ErrorNameTaken && (result.Errors.Count > 0 || hasOpenErrors);
+        var hasReservedError =
+            body.ErrorNameTaken && (result.Errors.Count > 0 || hasOpenErrors || contract.HasFailureCase);
         if (hasReservedError)
         {
             _state.Diagnostics.Add(
