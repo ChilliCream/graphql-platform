@@ -243,4 +243,131 @@ public sealed class ApolloSelfRequirementPlanningTests : FusionTestBase
         // assert
         MatchSnapshot(plan);
     }
+
+    [Fact]
+    public void Plan_Should_FetchRequiredLeafFromOtherSubgraph_When_RequiresPassesThroughLocalField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key", "@external", "@requires"])
+
+            type Query {
+              feed: [Post]
+            }
+
+            type Post @key(fields: "id") {
+              id: ID!
+              byNovice: Boolean! @external
+              byExpert: Boolean! @requires(fields: "byNovice")
+            }
+
+            type Author @key(fields: "id") {
+              id: ID!
+              name: String!
+              yearsOfExperience: Int!
+            }
+            """,
+            """
+            # name: b
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key", "@external", "@requires"])
+
+            type Post @key(fields: "id") {
+              id: ID!
+              author: Author!
+              byNovice: Boolean! @requires(fields: "author { yearsOfExperience }")
+            }
+
+            type Author @key(fields: "id") {
+              id: ID!
+              yearsOfExperience: Int! @external
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              feed {
+                id
+                byNovice
+                byExpert
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchRequiredLeafFromOtherSubgraph_When_RequiresPassesThroughLocalFieldWithArgument()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: c
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key"])
+
+            type Query {
+              feed: [Post]
+            }
+
+            type Post @key(fields: "id") {
+              id: ID!
+            }
+
+            type Comment @key(fields: "id") {
+              id: ID!
+              authorId: ID
+            }
+            """,
+            """
+            # name: d
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key", "@external", "@requires"])
+
+            type Post @key(fields: "id") {
+              id: ID!
+              comments(limit: Int!): [Comment]
+              author: Author @requires(fields: "comments(limit: 3) { authorId }")
+            }
+
+            type Comment @key(fields: "id") {
+              id: ID!
+              authorId: ID @external
+            }
+
+            type Author {
+              id: ID!
+              name: String
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              feed {
+                id
+                comments(limit: 1) {
+                  id
+                }
+                author {
+                  id
+                  name
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
 }

@@ -1,0 +1,645 @@
+title: Execute_Should_FetchRequiredLeaf_When_RequiresPassesThroughLocalListWithArgument
+request:
+  document: |
+    {
+      feed {
+        id
+        comments(limit: 1) {
+          id
+        }
+        author {
+          id
+          name
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "feed": [
+          {
+            "id": "p1",
+            "comments": [
+              {
+                "id": "k1"
+              }
+            ],
+            "author": {
+              "id": "u3",
+              "name": "Author u3"
+            }
+          },
+          {
+            "id": "p2",
+            "comments": [
+              {
+                "id": "k5"
+              }
+            ],
+            "author": {
+              "id": "u1",
+              "name": "Author u1"
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: c
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@key", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        feed: [Post!]!
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Comment @key(fields: "id") {
+        id: ID!
+        authorId: ID
+      }
+
+      type Post @key(fields: "id") {
+        id: ID!
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = Post | Comment
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification URL."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_a2e444c3_1 {
+              feed {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "id": "p1"
+                    },
+                    {
+                      "id": "p2"
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query($representations: [_Any!]!) {
+              _entities(representations: $representations) {
+                ... on Comment {
+                  authorId
+                }
+              }
+            }
+          variables: |
+            {
+              "representations": [
+                {
+                  "__typename": "Comment",
+                  "id": "k1"
+                },
+                {
+                  "__typename": "Comment",
+                  "id": "k2"
+                },
+                {
+                  "__typename": "Comment",
+                  "id": "k3"
+                },
+                {
+                  "__typename": "Comment",
+                  "id": "k5"
+                },
+                {
+                  "__typename": "Comment",
+                  "id": "k6"
+                },
+                {
+                  "__typename": "Comment",
+                  "id": "k7"
+                }
+              ]
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "authorId": "u1"
+                    },
+                    {
+                      "authorId": "u2"
+                    },
+                    {
+                      "authorId": "u3"
+                    },
+                    {
+                      "authorId": "u2"
+                    },
+                    {
+                      "authorId": "u3"
+                    },
+                    {
+                      "authorId": "u1"
+                    }
+                  ]
+                }
+              }
+  - name: d
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@external", "@key", "@requires", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Author {
+        id: String!
+        name: String!
+      }
+
+      type Comment @key(fields: "id") {
+        id: ID!
+        authorId: ID @external
+      }
+
+      type Post @key(fields: "id") {
+        id: ID!
+        comments(limit: Int!): [Comment]
+        author: Author @requires(fields: "comments(limit: 3) { authorId }")
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = Post | Comment
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification URL."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      "Used to annotate the required input fieldset from a base type for a resolver."
+      directive @requires(fields: FieldSet!) on FIELD_DEFINITION
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query($representations: [_Any!]!) {
+              _entities(representations: $representations) {
+                ... on Post {
+                  author {
+                    id
+                    name
+                  }
+                }
+              }
+            }
+          variables: |
+            {
+              "representations": [
+                {
+                  "__typename": "Post",
+                  "comments": [
+                    {
+                      "authorId": "u1"
+                    },
+                    {
+                      "authorId": "u2"
+                    },
+                    {
+                      "authorId": "u3"
+                    }
+                  ],
+                  "id": "p1"
+                },
+                {
+                  "__typename": "Post",
+                  "comments": [
+                    {
+                      "authorId": "u2"
+                    },
+                    {
+                      "authorId": "u3"
+                    },
+                    {
+                      "authorId": "u1"
+                    }
+                  ],
+                  "id": "p2"
+                }
+              ]
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "author": {
+                        "id": "u3",
+                        "name": "Author u3"
+                      }
+                    },
+                    {
+                      "author": {
+                        "id": "u1",
+                        "name": "Author u1"
+                      }
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Post {
+                      comments(limit: 1) {
+                        id
+                      }
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Post",
+                      "id": "p1"
+                    },
+                    {
+                      "__typename": "Post",
+                      "id": "p2"
+                    }
+                  ]
+                }
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Post {
+                      fusion__requirement_comments_0: comments(limit: 3) {
+                        id
+                      }
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Post",
+                      "id": "p1"
+                    },
+                    {
+                      "__typename": "Post",
+                      "id": "p2"
+                    }
+                  ]
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "comments": [
+                        {
+                          "id": "k1"
+                        }
+                      ]
+                    },
+                    {
+                      "comments": [
+                        {
+                          "id": "k5"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "fusion__requirement_comments_0": [
+                        {
+                          "id": "k1"
+                        },
+                        {
+                          "id": "k2"
+                        },
+                        {
+                          "id": "k3"
+                        }
+                      ]
+                    },
+                    {
+                      "fusion__requirement_comments_0": [
+                        {
+                          "id": "k5"
+                        },
+                        {
+                          "id": "k6"
+                        },
+                        {
+                          "id": "k7"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: 168e2d647f16a74fabe21c2147a10142d276c8caaf4ee295112af77fb8c5d860
+  operation:
+    - document: |
+        {
+          feed {
+            id
+            id @fusion__requirement
+            comments(limit: 1) {
+              id
+            }
+            author {
+              id
+              name
+            }
+            fusion__requirement_comments_0: comments(limit: 3) @fusion__requirement {
+              authorId @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: e2b65db1137520550da53df782a86f6c
+      hash: a2e444c380fa38720e44d6123bd8554c
+      shortHash: a2e444c3
+  searchSpace: 2
+  expandedNodes: 9
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_a2e444c3_1
+        kind: Query
+        document: |
+          query Op_a2e444c3_1 {
+            feed {
+              id
+            }
+          }
+        hash: b3a12cc23aa74d87e6858706fcd961e66ff31e7eb836041d91c51563fbc25049
+        shortHash: b3a12cc2
+        xxHash: 6801940408532161352
+      resultSelectionSet: >-
+        { feed }
+    - id: 3
+      type: ApolloOperation
+      schema: d
+      operation:
+        name: Op_a2e444c3_3
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Post {
+                author {
+                  id
+                  name
+                }
+              }
+            }
+          }
+        hash: 82a06f2f8b616679f345ff8e7697cdac8576506569250278c6a562c5da2bad3f
+        shortHash: 82a06f2f
+        xxHash: 4047190055128884103
+      entityType: Post
+      resultSelectionSet: >-
+        { author }
+      source: $._entities
+      target: $.feed
+      requirements:
+        - name: __fusion_2_comments
+          type: "[CommentInput_252833139]"
+          path: $.feed
+          internalAlias: fusion__requirement_comments_0
+          selectionMap: >-
+            comments(limit: 3)[{
+              authorId: authorId
+            }]
+        - name: __fusion_3_id
+          type: ID!
+          path: $.feed
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 4
+    - id: 4
+      type: ApolloOperation
+      schema: c
+      operation:
+        name: Op_a2e444c3_4
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Comment {
+                authorId
+              }
+            }
+          }
+        hash: fb2120c0c1412f483d028a0b660df7197f25ff5254600f0a159770047d4c5b5f
+        shortHash: fb2120c0
+        xxHash: 11349146267317475328
+      entityType: Comment
+      resultSelectionSet: >-
+        { authorId }
+      source: $._entities
+      target: $.feed.fusion__requirement_comments_0
+      requirements:
+        - name: __fusion_4_id
+          type: ID!
+          path: $.feed.fusion__requirement_comments_0
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 6
+    - id: 2
+      type: ApolloOperationBatch
+      schema: d
+      operation:
+        name: Op_a2e444c3_2
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Post {
+                comments(limit: 1) {
+                  id
+                }
+              }
+            }
+          }
+        hash: 3c67c7305aa658e16ce565326e34b43bddbf6224f6e5edf0baa013b4a523531d
+        shortHash: 3c67c730
+        xxHash: 12779209334505648625
+      entityType: Post
+      resultSelectionSet: >-
+        { comments }
+      source: $._entities
+      target: $.feed
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.feed
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 5
+      type: ApolloOperationBatch
+      schema: d
+      operation:
+        name: Op_a2e444c3_5
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Post {
+                fusion__requirement_comments_0: comments(limit: 3) {
+                  id
+                }
+              }
+            }
+          }
+        hash: 1d6d99677a67b0c9d0c66c1ac2e1d079a50d7f53456cf7d951cfc3f68319b8eb
+        shortHash: 1d6d9967
+        xxHash: 4602065600843210193
+      entityType: Post
+      resultSelectionSet: >-
+        { fusion__requirement_comments_0 }
+      source: $._entities
+      target: $.feed
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_5_id
+          type: ID!
+          path: $.feed
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

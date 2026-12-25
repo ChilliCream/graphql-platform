@@ -1,0 +1,182 @@
+id: c855e856e307ba1e788b9f164319b1796d1f48e13e25ac690bac885f254a2053
+operation:
+  - document: |
+      {
+        feed {
+          id
+          id @fusion__requirement
+          comments(limit: 1) {
+            id
+          }
+          author {
+            id
+            name
+          }
+          fusion__requirement_comments_0: comments(limit: 3) @fusion__requirement {
+            authorId @fusion__requirement
+            id @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 9
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          feed {
+            id
+          }
+        }
+      hash: 02ded7007eddf9297a68005f976a649f5f97d46626d95d2ade2e0937217bc862
+      shortHash: 02ded700
+      xxHash: 8477123692868294708
+    resultSelectionSet: >-
+      { feed }
+  - id: 3
+    type: ApolloOperation
+    schema: d
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Post {
+              author {
+                id
+                name
+              }
+            }
+          }
+        }
+      hash: 82a06f2f8b616679f345ff8e7697cdac8576506569250278c6a562c5da2bad3f
+      shortHash: 82a06f2f
+      xxHash: 4047190055128884103
+    entityType: Post
+    resultSelectionSet: >-
+      { author }
+    source: $._entities
+    target: $.feed
+    requirements:
+      - name: __fusion_2_comments
+        type: "[CommentInput_252833139]"
+        path: $.feed
+        internalAlias: fusion__requirement_comments_0
+        selectionMap: >-
+          comments(limit: 3)[{
+            authorId: authorId
+          }]
+      - name: __fusion_3_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 4
+  - id: 4
+    type: ApolloOperation
+    schema: c
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Comment {
+              authorId
+            }
+          }
+        }
+      hash: fb2120c0c1412f483d028a0b660df7197f25ff5254600f0a159770047d4c5b5f
+      shortHash: fb2120c0
+      xxHash: 11349146267317475328
+    entityType: Comment
+    resultSelectionSet: >-
+      { authorId }
+    source: $._entities
+    target: $.feed.fusion__requirement_comments_0
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.feed.fusion__requirement_comments_0
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 6
+  - id: 2
+    type: ApolloOperationBatch
+    schema: d
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Post {
+              comments(limit: 1) {
+                id
+              }
+            }
+          }
+        }
+      hash: 3c67c7305aa658e16ce565326e34b43bddbf6224f6e5edf0baa013b4a523531d
+      shortHash: 3c67c730
+      xxHash: 12779209334505648625
+    entityType: Post
+    resultSelectionSet: >-
+      { comments }
+    source: $._entities
+    target: $.feed
+    batchingGroupId: 6
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 5
+    type: ApolloOperationBatch
+    schema: d
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Post {
+              fusion__requirement_comments_0: comments(limit: 3) {
+                id
+              }
+            }
+          }
+        }
+      hash: 1d6d99677a67b0c9d0c66c1ac2e1d079a50d7f53456cf7d951cfc3f68319b8eb
+      shortHash: 1d6d9967
+      xxHash: 4602065600843210193
+    entityType: Post
+    resultSelectionSet: >-
+      { fusion__requirement_comments_0 }
+    source: $._entities
+    target: $.feed
+    batchingGroupId: 6
+    requirements:
+      - name: __fusion_5_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
