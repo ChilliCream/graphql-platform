@@ -258,7 +258,7 @@ partial record Read
     public static global::Foam.PlanNode<Read, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Read, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Read, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Read.cs", 9, 41), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<Read, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Read.cs", 9, 41), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private Remote::Alpha.Load Execute_Call_Load()

@@ -326,6 +326,76 @@ public sealed class PlanValidationTests
     }
 
     [Fact]
+    public void Validate_Should_ReportEachCall_When_TwoCallsLinkThePlanOfTheSameLeaf()
+    {
+        // arrange
+        SourceLocation firstLocation = new("Consumer.cs", 8, 12);
+        SourceLocation secondLocation = new("Consumer.cs", 9, 16);
+        var first = CallImported(ValidationRead<string>.Plan.Root, firstLocation);
+        var second = CallImported(ValidationRead<string>.Plan.Root, secondLocation);
+        var plan = new Plan<ValidationRoot, int>(
+            PlanNode.Then(first, PlanNode.Lambda(PlanNode.Parameter<int>("ignored"), second)));
+
+        // act
+        var result = plan.Validate(new Probe());
+
+        // assert
+        Assert.Empty(result.UncheckedSteps);
+        var missing = Assert.Single(result.MissingServices);
+        Assert.Equal(typeof(Store<string>), missing.ServiceType);
+        Assert.Equal([firstLocation, secondLocation], missing.Steps.Select(static site => site.Location!.Value));
+    }
+
+    [Fact]
+    public void Validate_Should_Pass_When_TheContractOfALinkedLeafHasDefaultServices()
+    {
+        // arrange
+        var leaf = CreateLeaf(new() { Services = default });
+        var plan = new Plan<ValidationRoot, int>(CallImported(leaf, new("Consumer.cs", 8, 12)));
+
+        // act
+        var result = plan.Validate(new Probe());
+
+        // assert
+        result.ThrowIfInvalid();
+    }
+
+    [Fact]
+    public void Validate_Should_LeaveTheCallUnchecked_When_ALinkedLeafDispatchesItsChild()
+    {
+        // arrange
+        SourceLocation location = new("Consumer.cs", 8, 12);
+        var leaf = CreateLeaf(new() { DispatchedChildInput = 0 });
+        var plan = new Plan<ValidationRoot, int>(CallImported(leaf, location));
+
+        // act
+        var result = plan.Validate(new Probe());
+
+        // assert
+        Assert.Empty(result.MissingServices);
+        Assert.Equal(location, Assert.Single(result.UncheckedSteps).Location);
+    }
+
+    [Fact]
+    public void Validate_Should_CheckTheCallsOfThePlan_When_ALinkedLeafPlanIsAComposition()
+    {
+        // arrange
+        SourceLocation location = new("Consumer.cs", 8, 12);
+        var plan = new Plan<ValidationRoot, int>(CallImported(ValidationNested.Plan.Root, location));
+
+        // act
+        var missing = plan.Validate(new Probe());
+        var registered = plan.Validate(new Probe(typeof(Store<string>), typeof(Clock)));
+
+        // assert
+        Assert.Equal(
+            [typeof(ValidationRead<string>), typeof(ValidationTimed)],
+            missing.MissingServices.Select(static item => Assert.Single(item.Steps).StepType));
+        Assert.Empty(missing.UncheckedSteps);
+        registered.ThrowIfInvalid();
+    }
+
+    [Fact]
     public void Validate_Should_BeUnavailable_When_TheProviderCannotCheckRegistrations()
     {
         // arrange
@@ -933,6 +1003,21 @@ public sealed class PlanValidationTests
         var capture = Assert.IsType<ThenNode<ValidationWrapped, ValidationWrapper, int>>(invocation.Continuation.Body);
         return Assert.IsAssignableFrom<CallNode<ValidationWrapped, ValidationWrapper, int>>(capture.Continuation.Body);
     }
+
+    // The contract that the generator writes for a call of a leaf of another assembly.
+    private static CallNode<ValidationRoot, ValidationRead<string>, int> CallImported(
+        PlanNode leaf,
+        SourceLocation location)
+        => PlanNode.CallAsync<ValidationRoot, ValidationRead<string>, int>(
+            static (ref _, _) => throw new NotSupportedException(),
+            contract: new() { LeafPlan = () => leaf, HasCompleteServices = false },
+            location: location);
+
+    private static PlanNode CreateLeaf(CallContract contract)
+        => PlanNode.LeafAsync<ValidationRead<string>, int>(
+            static (ref _, _) => throw new NotSupportedException(),
+            contract,
+            []);
 
     private sealed class Probe(params Type[] registered) : IServiceProvider, IServiceProviderIsService
     {

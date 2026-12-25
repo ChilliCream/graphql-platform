@@ -79,6 +79,7 @@ public sealed class HiddenSurfaceTests
     [InlineData(typeof(Retry<,>), "Plan")]
     [InlineData(typeof(Timeout<>), "Plan")]
     [InlineData(typeof(Plan<,>), "IsRunByStepEntry")]
+    [InlineData(typeof(CallContract), "LeafPlan")]
     public void Member_Should_BeHiddenFromSuggestions_When_OnlyFoamAndGeneratedCodeCallIt(Type type, string name)
     {
         // act

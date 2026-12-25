@@ -40,7 +40,8 @@ public sealed class PlanValidationResult
     /// </summary>
     /// <remarks>
     /// This check is strict: a plan may still run even when one of its calls cannot be checked,
-    /// for example when an imported handwritten wrapper's child dispatch is unchecked.
+    /// for example when the child dispatch of an imported handwritten wrapper whose contract declares the child
+    /// is unchecked.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The plan's service registrations could not be verified.</exception>
     public void ThrowIfInvalid()

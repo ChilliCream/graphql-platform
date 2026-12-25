@@ -33,11 +33,13 @@ internal sealed partial class PlanLowering
         var expectedFactory = target.FactoryResult is { } expected ? Substitute(expected) : null;
         var contractStepType = target.ContractStepType is { } contractType ? Substitute(contractType) : null;
         var serviceOwner = target.HasLocalServices ? contractStepType : null;
+        var leafPlan = target.LeafPlan is { } leaf ? Substitute(leaf) : null;
         if (target.StepType is not { } step)
         {
             return new("CallAsync", Step(result), ExpectedFactory: expectedFactory)
             {
                 ServiceOwner = serviceOwner,
+                LeafPlan = leafPlan,
                 ContractStepType = contractStepType
             };
         }
@@ -60,7 +62,8 @@ internal sealed partial class PlanLowering
         {
             // Among the leaves, only a synchronous one is called by its own type.
             IsSynchronous = target.SharedPlan is null,
-            ServiceOwner = serviceOwner
+            ServiceOwner = serviceOwner,
+            LeafPlan = leafPlan
         };
 
         string Substitute(string value)

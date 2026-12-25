@@ -455,7 +455,8 @@ if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error FOAM601' 
 fi
 
 # A host checks the steps of the projects it references, not those of packages. The host gets Foam only through
-# its project reference. Both libraries have the same step, which needs a service of its library.
+# its project reference. Both libraries have the same step, which needs a service of its library. The host also
+# closes a generic step of the project and calls a step of the package. Those two are checked at the calls.
 startup="$work/Startup"
 mkdir -p "$startup"/{Library,Packaged,Host}
 cd "$startup"
@@ -487,6 +488,26 @@ public sealed partial record CountProducts
 }
 STEPS
 done
+cat >> Library/Steps.cs <<'STEPS'
+
+public interface IStore<T>;
+
+[Step]
+public sealed partial record ReadStore<T>
+{
+    private int Execute(IStore<T> store) => 2;
+}
+STEPS
+cat >> Packaged/Steps.cs <<'STEPS'
+
+public interface IPriceList;
+
+[Step]
+public sealed partial record ReadPrices
+{
+    private int Execute(IPriceList prices) => 3;
+}
+STEPS
 cat > Host/Host.csproj <<'PROJECT'
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -520,6 +541,8 @@ if (args.Contains("validate"))
 if (args.Contains("register"))
 {
     builder.Services.AddSingleton<Library.ICatalog, Catalog>();
+    builder.Services.AddSingleton<Library.IStore<Order>, Catalog>();
+    builder.Services.AddSingleton<Packaged.IPriceList, Catalog>();
 }
 
 using var host = builder.Build();
@@ -534,7 +557,21 @@ catch (InvalidOperationException error)
     Console.WriteLine(error.Message);
 }
 
-sealed class Catalog : Library.ICatalog;
+sealed class Order;
+
+sealed class Catalog : Library.ICatalog, Library.IStore<Order>, Packaged.IPriceList;
+
+[Step]
+sealed partial record ReadOrders
+{
+    private IStep<int> Execute() => Library.Steps.ReadStore<Order>();
+}
+
+[Step]
+sealed partial record ReadPackagedPrices
+{
+    private IStep<int> Execute() => Packaged.Steps.ReadPrices();
+}
 PROGRAM
 dotnet restore Packaged --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1
 dotnet pack Packaged -c Release --no-restore -o "$startup/feed" -m:1
@@ -542,12 +579,16 @@ cd Host
 dotnet restore --source "$work/feed" --source "$startup/feed" --source "$cache" -p:NuGetAudit=false -m:1
 dotnet build --no-restore -m:1
 dotnet run --no-build -- validate > actual.txt
-missing="[FOAM928] Services needed by the application's steps are not registered. "
-missing+="No service of type 'Library.ICatalog' is registered for 'Library.CountProducts' at "
-if ! grep -Fq "$missing" actual.txt || grep -Fq Packaged actual.txt; then
-    cat actual.txt
-    exit 1
-fi
+for missing in \
+    "[FOAM928] Services needed by the application's steps are not registered. " \
+    "No service of type 'Library.ICatalog' is registered for 'Library.CountProducts' at Steps.cs(" \
+    "No service of type 'Library.IStore<Order>' is registered for 'Library.ReadStore<Order>' at Program.cs(" \
+    "No service of type 'Packaged.IPriceList' is registered for 'Packaged.ReadPrices' at Program.cs("; do
+    if ! grep -Fq "$missing" actual.txt || grep -Fq Packaged.ICatalog actual.txt; then
+        cat actual.txt
+        exit 1
+    fi
+done
 echo 'Started next to Packaged.CountProducts' > expected.txt
 dotnet run --no-build > actual.txt
 diff -u expected.txt actual.txt

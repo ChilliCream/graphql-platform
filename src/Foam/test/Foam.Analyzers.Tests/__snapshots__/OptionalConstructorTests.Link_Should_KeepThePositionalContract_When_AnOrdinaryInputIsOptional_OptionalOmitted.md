@@ -67,7 +67,7 @@ partial record Run
     public static global::Foam.PlanNode<Run, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Run, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Run, global::Library.Verify, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Verify(), parametersRead: [], contract: new() { HasCompleteServices = false }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 37), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<Run, global::Library.Verify, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Verify(), parametersRead: [], contract: new() { LeafPlan = static () => global::Library.Verify.Plan.Root, HasCompleteServices = false }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 37), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private global::Library.Verify Execute_Call_Verify()

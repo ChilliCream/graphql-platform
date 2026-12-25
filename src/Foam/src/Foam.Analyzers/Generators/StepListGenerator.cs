@@ -12,8 +12,8 @@ namespace Foam.Analyzers.Generators;
 /// <summary>
 /// Lists the steps of an assembly for the startup check: the leaves that need services, and the compositions whose
 /// plans reach closed generic steps of the assembly or services declared inside referenced compositions. The lists
-/// of referenced projects are called too. A call into another assembly carries no services, so a referenced leaf is
-/// checked only through such a list: not when it is generic, and not when it belongs to a package.
+/// of referenced projects are called too. A referenced leaf that is on no list, because it is generic or belongs to a
+/// package, is checked through the plan that a call into another assembly links.
 /// </summary>
 internal sealed class StepListGenerator : ISyntaxGenerator<StepListInfo?>
 {

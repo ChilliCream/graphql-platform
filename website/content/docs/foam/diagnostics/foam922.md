@@ -62,7 +62,7 @@ public sealed partial record ReadOne
 
 ## A declared service is not registered
 
-The provider supports validation, but it has no registration for `Catalog`. Foam reports the missing service type and the site that needs it. For a step that a composition calls, that site is the call, while the runtime [FOAM904](./foam904.md) error reports the leaf's `Execute` declaration.
+The provider supports validation, but it has no registration for `Catalog`. Foam reports the missing service type and the site that needs it. For a step that a composition calls, also one of another project or package, that site is the call, while the runtime [FOAM904](./foam904.md) error reports the leaf's `Execute` declaration.
 
 ```csharp
 using Foam;
@@ -174,7 +174,9 @@ sealed record Refresh : IStep<int>
 }
 ```
 
-A call also stays unchecked when its contract is incomplete, as for an imported generated leaf whose service dependencies are not fully recorded. Wrapper child dispatch is unchecked when the calling plan does not expose the child or Foam cannot verify that the wrapper forwards it, as with an imported handwritten wrapper. Foam checks through `Retry`, `Timeout` and generated wrappers when the calling plan exposes the child, so prefer those where possible. If the calling plan exposes a child but Foam cannot verify that the wrapper forwards it, validation checks that child as if it runs, so a missing service can be reported for a child the wrapper never runs. A wrapper's plan on its own cannot inspect the child supplied at runtime. Replacing a wrapper call's factory also leaves its child dispatch unchecked, including a rewrite with `CallNode.Update(create, reads)` and a new factory, such as the call recorders in `Foam.Testing`. Foam still checks any recorded services, so a single exception can report both missing registrations and unchecked calls.
+A call also stays unchecked when its contract is incomplete, as for a leaf that takes a `StepContext`, because Foam cannot see which services the leaf gets from it. Declare the services as `Execute` parameters instead where you can.
+
+Wrapper child dispatch is unchecked when the calling plan does not expose the child or Foam cannot verify that the wrapper forwards it, as with an imported handwritten wrapper whose contract declares the child. Foam checks through `Retry`, `Timeout` and generated wrappers when the calling plan exposes the child, so prefer those where possible. If the calling plan exposes a child but Foam cannot verify that the wrapper forwards it, validation checks that child as if it runs, so a missing service can be reported for a child the wrapper never runs. A wrapper's plan on its own cannot inspect the child supplied at runtime. Replacing a wrapper call's factory also leaves its child dispatch unchecked, including a rewrite with `CallNode.Update(create, reads)` and a new factory, such as the call recorders in `Foam.Testing`. Foam still checks any recorded services, so a single exception can report both missing registrations and unchecked calls.
 
 # What not to do
 

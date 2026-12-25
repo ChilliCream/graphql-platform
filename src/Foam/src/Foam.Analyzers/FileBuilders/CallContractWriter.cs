@@ -9,7 +9,7 @@ internal sealed class CallContractWriter(CodeWriter code)
 {
     private bool _hasMembers;
 
-    public void Write(PlanDependencyInfo dependencies, string? serviceKeys, string? stepType)
+    public void Write(PlanDependencyInfo dependencies, string? serviceKeys, string? stepType, string? leafPlan = null)
     {
         if (stepType is not null)
         {
@@ -20,6 +20,11 @@ internal sealed class CallContractWriter(CodeWriter code)
         {
             BeginMember("Services");
             code.Write(serviceKeys);
+        }
+        if (leafPlan is not null)
+        {
+            BeginMember("LeafPlan");
+            code.Write($"static () => {leafPlan}.Plan.Root");
         }
         if (dependencies.HasUnknownServices)
         {
@@ -57,7 +62,8 @@ internal sealed class CallContractWriter(CodeWriter code)
         PlanDependencyInfo dependencies,
         string? serviceOwner,
         string? stepType,
-        bool hasLinkedPlan)
+        bool hasLinkedPlan,
+        string? leafPlan)
     {
         // The linked plan holds the actual call sites. An aggregate would go stale on rewrite.
         var unknown =
@@ -67,7 +73,8 @@ internal sealed class CallContractWriter(CodeWriter code)
         new CallContractWriter(code).Write(
             dependencies with { HasUnknownServices = unknown },
             serviceOwner is null ? null : $"{serviceOwner}.__FoamServiceContract.Types",
-            stepType);
+            stepType,
+            leafPlan);
         return code.ToString();
     }
 

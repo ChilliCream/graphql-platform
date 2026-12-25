@@ -33,6 +33,9 @@ public abstract class PlanNode
 
     internal virtual PlanNode WithoutCompiledMethod() => this;
 
+    // The declared dependencies of the leaf whose plan has this root. Null for every other node.
+    internal virtual CallContract? LeafContract => null;
+
     [ThreadStatic]
     private static HashSet<PlanNode>? s_linkedPlans;
 

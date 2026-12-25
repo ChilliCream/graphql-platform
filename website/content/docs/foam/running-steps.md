@@ -155,7 +155,7 @@ if (builder.Environment.IsDevelopment())
 
 The check covers all steps Foam finds in your project and its referenced projects, even those your application never runs. Only enable it if your application registers the services for all those steps. If two applications share a project with steps, call `ValidateOnStart` in the applications, not in the shared project.
 
-The check does not cover every step. For example, Foam does not find a step from a package that one of your operations calls directly (see [FOAM928](./diagnostics/foam928.md) for the exact rules). If such a step needs a missing service, you only find out when it runs.
+The check also covers the steps from packages that your operations call. It does not cover every service. For example, Foam does not know which services a step gets through a `StepContext` parameter (see [FOAM928](./diagnostics/foam928.md) for the exact rules). If such a service is missing, you only find out when the step runs.
 
 The check looks only at service registrations and does not create the services, so a registered service can still fail when it is created.
 

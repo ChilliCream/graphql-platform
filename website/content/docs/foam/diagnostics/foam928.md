@@ -18,13 +18,15 @@ description: "Missing services at startup: what this Foam runtime error means an
 
 The application's steps are those of the project that calls `ValidateOnStart()` and of the projects it references, directly or indirectly. Packages and plain DLL references are libraries, so their unused steps do not fail the start. A project that the caller cannot see, because of `DisableTransitiveProjectReferences` or `PrivateAssets="all"` on a reference in between, is not checked. If several projects call `ValidateOnStart()`, their steps are combined.
 
-One exception lists every missing service. For each service it names at most five steps and counts the others. The host fails to start before any hosted service starts. Calls whose service requirements Foam cannot inspect are not reported.
+One exception lists every missing service. For each service it names at most five steps and counts the others. The host fails to start before any hosted service starts.
 
-A call into another project or package does not carry the services of the called step. So these are not checked, and a missing service raises FOAM904 when the step runs:
+The check also follows the calls that your compositions make into other projects and packages. It checks a generic step for the type arguments of the call, such as `ReadStore<Order>()`, and a step of a package that a composition calls directly or through a composition of that package. When a composition of the project that calls `ValidateOnStart()` calls such a step directly, the exception names that call, not the declaration of the step.
 
-- A generic step that a composition of another project closes, such as a `ReadStore<Order>()` call in the host to a generic step of a class library. A generic step is checked where a composition of its own project closes it.
-- A step of a package that one of your compositions calls directly. What a composition of the package calls is checked when your composition calls that composition.
+Foam cannot check these, and a missing service raises FOAM904 when the step runs:
+
 - A generic step that no composition closes, for example one that only application code runs.
+- What a step gets through its `StepContext` parameter, such as `context.Get<Clock>()` or the steps that it runs with `context.InvokeAsync(step)`. The other parameters of the step are checked.
+- A handwritten call without a service contract, see [FOAM922](./foam922.md).
 
 # How to fix it
 
@@ -100,4 +102,5 @@ Do not register a factory that returns `null` or throws only to pass the check. 
 # Related
 
 - [FOAM904: Missing service](./foam904.md): a required service could not be resolved while running a step.
+- [FOAM922: Unverified plan services](./foam922.md): the check of one plan with `Plan.Validate`.
 - [FOAM929: Unavailable startup check](./foam929.md): the check could not run.

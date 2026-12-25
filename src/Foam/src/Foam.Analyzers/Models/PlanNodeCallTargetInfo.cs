@@ -26,6 +26,9 @@ internal readonly record struct PlanNodeCallTargetInfo(string Address, string? S
 
     public bool HasLocalServices { get; init; }
 
+    // The leaf of another assembly whose public plan declares its services.
+    public string? LeafPlan { get; init; }
+
     // These are substituted with the types inferred by lowering when the authored call
     // itself is unresolved (e.g. a factory lambda without a C# target before generation).
     public const string ChildType = "#child";

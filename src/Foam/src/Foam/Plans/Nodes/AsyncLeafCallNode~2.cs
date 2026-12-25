@@ -25,6 +25,8 @@ internal sealed class AsyncLeafCallNode<TRoot, TResult> : CallNode<TRoot, TRoot,
 
     internal override bool ComputeIsSynchronous() => _isSynchronous;
 
+    internal override CallContract? LeafContract => Contract;
+
     [StackTraceHidden]
     internal override ValueTask<Result<TResult>> DispatchAsync(RootHolder<TRoot> root, Scope scope, StepContext context)
         => _invoke(ref root.Value, context);

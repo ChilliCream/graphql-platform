@@ -625,11 +625,19 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 OpenResult = openResult,
                 TypeArgumentsExample = openExample,
                 SharedPlan = composition ? name : null,
+                LeafPlan = external && !composition && HasPublicPlan(symbol!) ? name : null,
                 FactoryResult = isFactory ? name : null
             },
             name,
             hasLocalServices);
     }
+
+    private bool HasPublicPlan(INamedTypeSymbol step)
+        => step.GetMembers("Plan")
+            .Any(member =>
+                member is IPropertySymbol { IsStatic: true, DeclaredAccessibility: Accessibility.Public } plan
+                && plan.Type.IsDefinition(_symbols.Plan)
+            );
 
     private bool IsSynchronousContract(INamedTypeSymbol step)
         => step.GetAttributes()

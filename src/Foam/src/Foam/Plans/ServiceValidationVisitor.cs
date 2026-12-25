@@ -208,7 +208,7 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
         _dispatchesChild |= dispatchesChild && contract!.DispatchedChildInput == _childInput;
         var uncoveredDispatch = dispatchesChild && contract!.DispatchedChildInput != _childInput;
         if (uncoveredDispatch
-            || contract is { HasCompleteServices: false }
+            || contract is { HasCompleteServices: false, LeafPlan: null }
             || contract is null && plan is null)
         {
             if (node.Location is null && uncoveredDispatch)
@@ -222,6 +222,11 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
             && _reportedMissing.Add(node))
         {
             CheckServices(stepType, contract.Services, node.Location);
+        }
+
+        if (contract?.LeafPlan is { } leafPlan)
+        {
+            CheckLeaf(leafPlan(), stepType, node.Location);
         }
 
         if (plan is not null)
@@ -244,6 +249,28 @@ internal sealed class ServiceValidationVisitor(IServiceProviderIsService probe) 
             }
         }
         return node;
+    }
+
+    private void CheckLeaf(PlanNode leaf, Type stepType, SourceLocation? callLocation)
+    {
+        if (leaf.LeafContract is not { } contract)
+        {
+            // A handwritten step can publish a plan that calls other steps.
+            VisitPlan(leaf, -1, callLocation);
+            return;
+        }
+
+        // The leaf's own location is in another assembly, so the report names the call.
+        if (!contract.Services.IsDefaultOrEmpty)
+        {
+            CheckServices(stepType, contract.Services, callLocation);
+        }
+
+        // A leaf runs its child itself, so the plan cannot show which child that is.
+        if (!contract.HasCompleteServices || contract.DispatchedChildInput >= 0)
+        {
+            ReportUnchecked(stepType, callLocation);
+        }
     }
 
     private (int Index, ParameterNode Parameter, PlanNode Construction, Argument Argument)? FindChildArgument(

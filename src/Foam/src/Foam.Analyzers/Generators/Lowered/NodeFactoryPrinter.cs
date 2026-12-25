@@ -118,7 +118,8 @@ internal sealed class NodeFactoryPrinter(string owner) : LoweredVisitor<string>
                     call.Dependencies,
                     target.ServiceOwner,
                     target.ContractStepType,
-                    hasLinkedPlan: target.Plan.Length != 0)
+                    hasLinkedPlan: target.Plan.Length != 0,
+                    leafPlan: target.LeafPlan)
             : node.Call.FlowKind == Variable && node.Call.ChildInputIndex >= 0
                 ? CallContractWriter.FormatChildDispatch(node.Call.ChildInputIndex) : "null";
         var factoryMethod = target.ChildArgument is null ? target.FactoryMethod : "CallWithChildArgument";

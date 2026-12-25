@@ -86,16 +86,19 @@ public sealed partial class LogicalPlanTests
         // act
         var plan = ReadPlan(test.Run(), "Consumer.Caller");
         var messages = PlanTools.CheckServices(plan, static _ => false).ToArray();
+        var json = PlanTools.ToJson(plan);
 
         // assert
-        // The imported composition links its plan and contributes the store key. The direct imported leaf is unchecked.
+        Assert.Contains("\"hasCompleteServices\": false", json);
+        // The imported composition links its plan and contributes the store key. A direct call of an imported leaf
+        // never claims complete services, because only validation follows the plan of the leaf.
         Assert.Equal(["Missing: Projects.ProjectStore", "Missing: System.IServiceProvider",
             "Unknown: service metadata is incomplete."],
             messages);
     }
 
     [Fact]
-    public void Validate_Should_ReportAnUncheckedSite_When_TheChildIsAnImportedGeneratedLeaf()
+    public void Validate_Should_ReportTheMissingServiceAtTheCall_When_TheChildIsAnImportedGeneratedLeaf()
     {
         // arrange
         var reference = MetadataReference.CreateFromFile(typeof(GetProjectById).Assembly.Location);
@@ -120,10 +123,12 @@ public sealed partial class LogicalPlanTests
 
         // assert
         Assert.True(result.IsAvailable);
-        Assert.Empty(result.MissingServices);
-        var site = Assert.Single(result.UncheckedSteps);
+        Assert.Empty(result.UncheckedSteps);
+        var missing = Assert.Single(result.MissingServices);
+        Assert.Equal(typeof(ProjectStore), missing.ServiceType);
+        var site = Assert.Single(missing.Steps);
         Assert.Equal(typeof(GetProjectById), site.StepType);
-        Assert.NotNull(site.Location);
+        Assert.Equal(new SourceLocation("Steps.cs", 8, 41), site.Location);
         Assert.Throws<InvalidOperationException>(result.ThrowIfInvalid);
     }
 

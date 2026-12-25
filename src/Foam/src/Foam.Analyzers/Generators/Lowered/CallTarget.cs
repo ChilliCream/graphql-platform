@@ -14,6 +14,8 @@ internal sealed record CallTarget(
 
     public string? ServiceOwner { get; init; }
 
+    public string? LeafPlan { get; init; }
+
     public string? ContractStepType { get; init; }
 
     public (int Index, string Parameter, LoweredNode Construction)? ChildArgument { get; init; }

@@ -264,6 +264,72 @@ public sealed class StartupServiceCheckTests
     }
 
     [Fact]
+    public async Task ValidateOnStart_Should_NameTheCall_When_TheHostClosesAGenericStepOfAReferencedProject()
+    {
+        // arrange
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddFoam().ValidateOnStart();
+        AddStepServices(builder.Services, typeof(IStock<Archive>));
+        using var host = builder.Build();
+
+        // act
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.StartAsync(TestContext.Current.CancellationToken)
+        );
+
+        // assert
+        Assert.Contains(
+            $"not registered. No service of type '{Fixtures}Domain.IStock<{Namespace}Archive>' is registered for "
+                + $"'{Fixtures}Domain.CountStock<{Namespace}Archive>' at StartupSteps.cs(57,37). Register the services",
+            error.Message);
+        Assert.Equal("FOAM928", error.Data["foam.code"]);
+    }
+
+    [Fact]
+    public async Task ValidateOnStart_Should_NameTheCall_When_AHostCompositionCallsALeafThatIsOnNoList()
+    {
+        // arrange
+        var builder = Host.CreateApplicationBuilder();
+        // The steps of a package are on no list that the host checks, so only the plan of the caller leads to them.
+        builder.Services.AddFoam().ValidateOnStart(static check => check.Add(ReadPrice.Plan.Root));
+        using var host = builder.Build();
+
+        // act
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.StartAsync(TestContext.Current.CancellationToken)
+        );
+
+        // assert
+        Assert.Contains(
+            $"not registered. No service of type '{Fixtures}Domain.IPriceList' is registered for "
+                + $"'{Fixtures}Domain.GetPrice' at StartupSteps.cs(63,37). Register the services",
+            error.Message);
+        Assert.Equal("FOAM928", error.Data["foam.code"]);
+    }
+
+    [Fact]
+    public async Task ValidateOnStart_Should_StartAndRunTheSteps_When_TheServicesOfImportedLeavesAreRegistered()
+    {
+        // arrange
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddFoam().ValidateOnStart();
+        AddStepServices(builder.Services);
+        builder.Services.AddSingleton<IStock<Archive>, Inventory>().AddSingleton<IPriceList, Inventory>();
+        using var host = builder.Build();
+
+        // act
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await using var scope = host.Services.CreateAsyncScope();
+        var executor = scope.ServiceProvider.GetRequiredService<IStepExecutor>();
+        var stock = await executor.ExecuteAsync(new CountArchiveStock(), TestContext.Current.CancellationToken);
+        var price = await executor.ExecuteAsync(new ReadPrice(), TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal((1, 1), (stock.Value, price.Value));
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task ValidateOnStart_Should_ReportTheStepsOfReferencedProjects_When_TheirServicesAreMissing()
     {
         // arrange
@@ -503,6 +569,7 @@ public sealed class StartupServiceCheckTests
             typeof(IStore<Vault>),
             typeof(IOrderBook),
             typeof(IPriceList),
+            typeof(IStock<Archive>),
             typeof(IWarehouse)
         ];
         foreach (var service in stepServices.Where(service => service != missing))
@@ -578,6 +645,8 @@ internal sealed class Clock;
 internal interface IStore<T>;
 
 internal sealed class Store<T> : IStore<T>;
+
+internal sealed class Inventory : IStock<Archive>, IPriceList;
 
 internal sealed class RetentionOptions;
 

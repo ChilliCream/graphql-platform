@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.ComponentModel;
+using System.Text.Json.Serialization;
 
 namespace Foam;
 
@@ -28,8 +30,18 @@ public sealed record CallContract
     /// <summary>
     /// Whether the call itself has complete service dependency information. A composition call
     /// carries no keys. Follow <see cref="CallNode{TRoot,TStep,TResult}.Plan"/> to check the callee's service information.
+    /// It is false for a call of a leaf of another assembly, also when <see cref="LeafPlan"/> declares its services.
     /// </summary>
     public bool HasCompleteServices { get; init; } = true;
+
+    /// <summary>
+    /// Returns the root of the plan that a called leaf of another assembly publishes. That plan declares the
+    /// services of the leaf, and validation reports them at this call.
+    /// The Foam source generator writes it. Do not set it in your own code.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    [JsonIgnore]
+    public Func<PlanNode>? LeafPlan { get; init; }
 
     /// <summary>
     /// The zero-based position in the enclosing step's primary constructor of the input this call dispatches,

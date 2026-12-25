@@ -390,7 +390,7 @@ partial record Direct
     public static global::Foam.PlanNode<Direct, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Direct, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Direct, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Direct self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Direct.cs", 9, 41), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<Direct, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Direct self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Direct.cs", 9, 41), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Direct self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private Remote::Alpha.Load Execute_Call_Load()
@@ -454,7 +454,7 @@ partial record MethodGroup
     {
         var node0 = global::Foam.PlanNode.Ok<MethodGroup, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.Scope scope) => self.Execute_Ok_Int32(), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
         var node1 = global::Foam.PlanNode.Ok<MethodGroup, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41), parametersRead: [__FoamPlanHolder.Variable___prepared]);
-        var node2 = global::Foam.PlanNode.CallAsync<MethodGroup, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.Scope scope) => self.Execute_Call_Load(scope.Get(__FoamPlanHolder.Variable___argument)), parametersRead: [__FoamPlanHolder.Variable___argument], contract: new() { HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("MethodGroup.cs", 9, 58), call: 1, isSynchronous: true);
+        var node2 = global::Foam.PlanNode.CallAsync<MethodGroup, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.Scope scope) => self.Execute_Call_Load(scope.Get(__FoamPlanHolder.Variable___argument)), parametersRead: [__FoamPlanHolder.Variable___argument], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("MethodGroup.cs", 9, 58), call: 1, isSynchronous: true);
         var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___argument, node2, new global::Foam.SourceLocation("MethodGroup.cs", 9, 58)), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
         var node4 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node3, new global::Foam.SourceLocation("MethodGroup.cs", 9, 41)), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
         return node4.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.StepContext context) => self.RunAsync(context));
@@ -524,7 +524,7 @@ partial record NamespaceAlias
     public static global::Foam.PlanNode<NamespaceAlias, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<NamespaceAlias, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<NamespaceAlias, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref NamespaceAlias self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("NamespaceAlias.cs", 9, 41), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<NamespaceAlias, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref NamespaceAlias self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("NamespaceAlias.cs", 9, 41), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref NamespaceAlias self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private Remote::Alpha.Load Execute_Call_Load()
@@ -582,7 +582,7 @@ partial record Static
     public static global::Foam.PlanNode<Static, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Static, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Static, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Static self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Static.cs", 9, 41), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<Static, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Static self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Static.cs", 9, 41), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Static self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private Remote::Alpha.Load Execute_Call_Load()

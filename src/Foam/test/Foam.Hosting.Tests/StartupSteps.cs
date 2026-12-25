@@ -50,3 +50,15 @@ internal sealed partial record CheckSeal
 {
     private Result<int> Execute() => Error(new SealBroken());
 }
+
+[Step]
+internal sealed partial record CountArchiveStock
+{
+    private IStep<int> Execute() => HostingFixtures.Domain.Steps.CountStock<Archive>();
+}
+
+[Step]
+internal sealed partial record ReadPrice
+{
+    private IStep<int> Execute() => HostingFixtures.Domain.Steps.GetPrice();
+}
