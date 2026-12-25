@@ -27,7 +27,7 @@ internal sealed class ValueCompletion
     private bool _propagateNullValues;
     private IObjectTypeDefinition? _typeMemoA;
     private IObjectTypeDefinition? _typeMemoB;
-    private List<Path>? _failedPaths;
+    private List<(Path Path, IError? Error)>? _failedPaths;
 
     public ValueCompletion(FetchResultStore store, int maxDepth)
     {
@@ -649,11 +649,12 @@ internal sealed class ValueCompletion
             return;
         }
 
-        foreach (var path in _failedPaths)
+        foreach (var (path, error) in _failedPaths)
         {
-            if (_store.TryGetResult(path, out var element))
+            if (_store.TryGetResult(path, out var element)
+                && PropagateMissingValues(element))
             {
-                PropagateMissingValues(element);
+                ForwardError(error, path);
             }
         }
 
@@ -661,15 +662,33 @@ internal sealed class ValueCompletion
     }
 
     /// <summary>
+    /// Remembers an object or a list that a source schema failed to return. The <paramref name="error"/>
+    /// is reported only when a value is missing in it, and is <c>null</c> when it was reported already.
+    /// </summary>
+    private void RememberFailedPath(Selection selection, Path path, IError? error)
+    {
+        if (_propagateNullValues && selection is { IsLeaf: false, IsInternal: false })
+        {
+            _failedPaths ??= [];
+            _failedPaths.Add((path, error));
+        }
+    }
+
+    /// <summary>
     /// Propagates the <c>null</c> of every non-null field at or below <paramref name="current"/>
     /// that is part of the response and has no value.
     /// </summary>
-    private static void PropagateMissingValues(CompositeResultElement current)
+    /// <returns>
+    /// <c>true</c>, if a <c>null</c> was propagated.
+    /// </returns>
+    private static bool PropagateMissingValues(CompositeResultElement current)
     {
         if (current.IsNullOrInvalidated || current.IsNullMarker)
         {
-            return;
+            return false;
         }
+
+        var propagated = false;
 
         switch (current.ValueKind)
         {
@@ -687,17 +706,17 @@ internal sealed class ValueCompletion
                         && (field.IsNullOrInvalidated || field.ValueKind is JsonValueKind.Undefined))
                     {
                         PropagateNullValues(current);
-                        return;
+                        return true;
                     }
 
                     if (!selection.IsLeaf)
                     {
-                        PropagateMissingValues(field);
+                        propagated |= PropagateMissingValues(field);
                     }
 
                     if (current.IsNullOrInvalidated)
                     {
-                        return;
+                        return true;
                     }
                 }
 
@@ -706,16 +725,18 @@ internal sealed class ValueCompletion
             case JsonValueKind.Array:
                 foreach (var element in current.EnumerateArray())
                 {
-                    PropagateMissingValues(element);
+                    propagated |= PropagateMissingValues(element);
 
                     if (current.IsNullOrInvalidated)
                     {
-                        return;
+                        return true;
                     }
                 }
 
                 break;
         }
+
+        return propagated;
     }
 
     private bool ApplyDenial(
@@ -882,6 +903,8 @@ internal sealed class ValueCompletion
                     return !PropagateNullValues(target);
                 }
 
+                RememberFailedPath(selection, fieldPath, error: null);
+
                 if (errorTrie.Count == 1)
                 {
                     lookupError ??= fieldErrorTrie.Error;
@@ -893,18 +916,28 @@ internal sealed class ValueCompletion
         {
             if (!objectContext.TryGetVisibleProperty(responseName, out var field, out var selection)
                 || !IsLookupField(resultSelectionSet, selection)
-                || field.ValueKind is not JsonValueKind.Undefined
                 || (errorTrie.Count > 0 && TryGetFieldErrorTrie(responseName, out _)))
             {
                 continue;
             }
 
+            var fieldPath = path.Append(responseName);
             lookupError ??= errorTrie.FindFirstReportedError();
-            ForwardError(lookupError, path.Append(responseName));
+
+            // The error of a field that another result delivered is reported only when a value is missing in it.
+            if (field.ValueKind is not JsonValueKind.Undefined)
+            {
+                RememberFailedPath(selection, fieldPath, lookupError);
+                continue;
+            }
+
+            ForwardError(lookupError, fieldPath);
             if (_errorHandlingMode is ErrorHandlingMode.Propagate && selection.IsNonNull)
             {
                 return !PropagateNullValues(target);
             }
+
+            RememberFailedPath(selection, fieldPath, error: null);
         }
 
         return true;
@@ -1308,11 +1341,7 @@ internal sealed class ValueCompletion
             ForwardError(nullErrorFromPath, path);
 
             // Another result can still deliver the object, so it is completed with the response.
-            if (_propagateNullValues && selection is { IsLeaf: false, IsInternal: false })
-            {
-                _failedPaths ??= [];
-                _failedPaths.Add(path);
-            }
+            RememberFailedPath(selection, path, error: null);
         }
         else
         {
