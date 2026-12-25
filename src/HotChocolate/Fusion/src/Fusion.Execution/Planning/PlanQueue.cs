@@ -114,10 +114,19 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         }
     }
 
-    private void EnqueueRootPlanNodes(
+    /// <summary>
+    /// Enqueues one branch per source schema a root work item may be planned against.
+    /// </summary>
+    public void EnqueueRootPlanNodes(
         PlanNode planNodeTemplate,
         OperationWorkItem workItem)
     {
+        if (workItem.TargetSchema is { } targetSchema)
+        {
+            Enqueue(planNodeTemplate with { SchemaName = targetSchema, ResolutionCost = 0 });
+            return;
+        }
+
         foreach (var (schemaName, resolutionCost) in schema.GetPossibleSchemas(workItem.SelectionSet))
         {
             Enqueue(planNodeTemplate with

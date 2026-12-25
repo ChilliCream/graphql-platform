@@ -7,6 +7,7 @@ namespace HotChocolate.Fusion.Types.Completion;
 
 internal sealed record ConnectorMetadata(
     ImmutableDictionary<string, ConnectorDefinition> Connectors,
+    ImmutableDictionary<string, SchemaCoordinate> Attachments,
     ImmutableDictionary<(string Origin, string Name), HttpSourceDefinition> HttpSources,
     RouterContextDefinition? RouterContext)
 {
@@ -15,6 +16,8 @@ internal sealed record ConnectorMetadata(
         ImmutableDictionary<string, SourceSchemaInfo> sourceSchemas)
     {
         var connectors = ImmutableDictionary.CreateBuilder<string, ConnectorDefinition>(StringComparer.Ordinal);
+        var attachments =
+            ImmutableDictionary.CreateBuilder<string, SchemaCoordinate>(StringComparer.Ordinal);
         var httpSources = ImmutableDictionary.CreateBuilder<(string, string), HttpSourceDefinition>();
 
         foreach (var definition in document.Definitions)
@@ -39,7 +42,11 @@ internal sealed record ConnectorMetadata(
             }
         }
 
-        return new ConnectorMetadata(connectors.ToImmutable(), httpSources.ToImmutable(), ReadRouterContext(document));
+        return new ConnectorMetadata(
+            connectors.ToImmutable(),
+            attachments.ToImmutable(),
+            httpSources.ToImmutable(),
+            ReadRouterContext(document));
 
         void ReadHttpSources(IReadOnlyList<DirectiveNode> directives)
         {
@@ -62,7 +69,9 @@ internal sealed record ConnectorMetadata(
             {
                 if (HttpDirectiveParser.CanParse(directive))
                 {
-                    Add(HttpDirectiveParser.Parse(directive, typeName, sourceSchemas));
+                    Add(
+                        HttpDirectiveParser.Parse(directive, typeName, sourceSchemas),
+                        new SchemaCoordinate(typeName));
                 }
             }
 
@@ -72,18 +81,40 @@ internal sealed record ConnectorMetadata(
                 {
                     if (HttpDirectiveParser.CanParse(directive))
                     {
-                        Add(HttpDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas));
+                        Add(
+                            HttpDirectiveParser.Parse(
+                                directive,
+                                $"{typeName}.{field.Name.Value}",
+                                sourceSchemas),
+                            new SchemaCoordinate(typeName, field.Name.Value));
                     }
                     else if (MapDirectiveParser.CanParse(directive))
                     {
-                        Add(MapDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas));
+                        Add(
+                            MapDirectiveParser.Parse(
+                                directive,
+                                $"{typeName}.{field.Name.Value}",
+                                sourceSchemas),
+                            new SchemaCoordinate(typeName, field.Name.Value));
                     }
                 }
             }
         }
 
-        void Add(ConnectorDefinition connector)
-            => connectors.TryAdd(connector.SourceSchema.Name, connector);
+        void Add(ConnectorDefinition connector, SchemaCoordinate attachment)
+        {
+            var name = connector.SourceSchema.Name;
+
+            if (connectors.TryAdd(name, connector))
+            {
+                attachments.Add(name, attachment);
+            }
+            else
+            {
+                // A source declared more than once has no unique attachment.
+                attachments.Remove(name);
+            }
+        }
     }
 
     private static RouterContextDefinition? ReadRouterContext(DocumentNode document)
