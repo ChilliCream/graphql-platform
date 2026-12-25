@@ -2306,7 +2306,14 @@ public sealed partial class OperationPlanner
                     continue;
                 }
 
-                WireStandaloneDependency(compiledOperation, entry, childEntry);
+                if (IsPartialProviderDependency(compiledOperation, entry, childEntry))
+                {
+                    childEntry.AddDependent(entry);
+                    entry.AddOptionalDependency(childEntry);
+                    continue;
+                }
+
+                WireStandaloneDependency(entry, childEntry);
             }
         }
     }
@@ -2320,15 +2327,11 @@ public sealed partial class OperationPlanner
             or NodeFieldExecutionNode
             or EventStreamExecutionNode;
 
-    private static void WireStandaloneDependency(
-        Operation compiledOperation,
-        ExecutionNode entry,
-        ExecutionNode dependency)
+    private static void WireStandaloneDependency(ExecutionNode entry, ExecutionNode dependency)
     {
         dependency.AddDependent(entry);
 
-        if (IsEntityReuseOrderingDependency(entry, dependency)
-            || IsPartialProviderDependency(compiledOperation, entry, dependency))
+        if (IsEntityReuseOrderingDependency(entry, dependency))
         {
             entry.AddOptionalDependency(dependency);
         }
