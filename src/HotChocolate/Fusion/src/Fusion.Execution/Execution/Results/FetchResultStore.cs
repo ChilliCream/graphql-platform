@@ -1023,6 +1023,16 @@ AddErrors_Next:
         }
     }
 
+    public void FinalizeFailedPaths()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        lock (_lock)
+        {
+            _valueCompletion.FinalizeFailedPaths();
+        }
+    }
+
     private bool SaveSafeResult(
         CompositeResultElement resultData,
         CompactPath path,
