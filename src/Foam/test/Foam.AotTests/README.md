@@ -3,9 +3,9 @@
 From the repository root on Linux x64 with the .NET Native AOT prerequisites installed:
 
 ```sh
-dotnet run --project Foam/tests/Foam.AotTests -c Release
-dotnet publish Foam/tests/Foam.AotTests -c Release -r linux-x64
-./Foam/tests/Foam.AotTests/bin/Release/net11.0/linux-x64/publish/Foam.AotTests
+dotnet run --project src/Foam/test/Foam.AotTests -c Release
+dotnet publish src/Foam/test/Foam.AotTests -c Release -r linux-x64
+./src/Foam/test/Foam.AotTests/bin/Release/net11.0/linux-x64/publish/Foam.AotTests
 ```
 
 The managed and native runs should print the same results and exit with code 0. The app checks

@@ -9,7 +9,7 @@
     <DefineConstants>$(DefineConstants);PLAN_STARTUP_AOT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Workloads/CompilerWorkload.cs" Link="Workloads/CompilerWorkload.cs"
+    <Compile Include="../../test/Workloads/CompilerWorkload.cs" Link="Workloads/CompilerWorkload.cs"
              Condition="'$(PlanStartupProbe)' != 'true'" />
     <Compile Remove="CompilerBenchmarks.cs" Condition="'$(PlanStartupProbe)' == 'true'" />
     <ProjectReference Include="../../src/Foam/Foam.csproj" />

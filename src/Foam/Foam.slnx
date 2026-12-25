@@ -6,20 +6,22 @@
     <Project Path="src/Foam.Analyzers/Foam.Analyzers.csproj" />
     <Project Path="src/Foam.CodeFixes/Foam.CodeFixes.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Foam.Tests/Foam.Tests.csproj" />
-    <Project Path="tests/Foam.Hosting.Tests/Foam.Hosting.Tests.csproj" />
-    <Project Path="tests/Foam.Mocha.Tests/Foam.Mocha.Tests.csproj" />
-    <Project Path="tests/Foam.Resilience.Tests/Foam.Resilience.Tests.csproj" />
-    <Project Path="tests/Foam.WrapperFixtures/Foam.WrapperFixtures.csproj" />
-    <Project Path="tests/Foam.HostingFixtures/Foam.HostingFixtures.csproj" />
-    <Project Path="tests/Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
-    <Project Path="tests/Foam.Testing.Tests/Foam.Testing.Tests.csproj" />
-    <Project Path="tests/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj" />
-    <Project Path="tests/Foam.CodeFixes.Tests/Foam.CodeFixes.Tests.csproj" />
-    <Project Path="tests/Foam.Benchmarks/Foam.Benchmarks.csproj" />
-    <Project Path="tests/Foam.ScaleTests/Foam.ScaleTests.csproj" />
-    <Project Path="tests/Foam.AotTests/Foam.AotTests.csproj" />
+  <Folder Name="/test/">
+    <Project Path="test/Foam.Tests/Foam.Tests.csproj" />
+    <Project Path="test/Foam.Hosting.Tests/Foam.Hosting.Tests.csproj" />
+    <Project Path="test/Foam.Mocha.Tests/Foam.Mocha.Tests.csproj" />
+    <Project Path="test/Foam.Resilience.Tests/Foam.Resilience.Tests.csproj" />
+    <Project Path="test/Foam.WrapperFixtures/Foam.WrapperFixtures.csproj" />
+    <Project Path="test/Foam.HostingFixtures/Foam.HostingFixtures.csproj" />
+    <Project Path="test/Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
+    <Project Path="test/Foam.Testing.Tests/Foam.Testing.Tests.csproj" />
+    <Project Path="test/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj" />
+    <Project Path="test/Foam.CodeFixes.Tests/Foam.CodeFixes.Tests.csproj" />
+    <Project Path="test/Foam.ScaleTests/Foam.ScaleTests.csproj" />
+    <Project Path="test/Foam.AotTests/Foam.AotTests.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Foam.Benchmarks/Foam.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/examples/">
     <Project Path="examples/Catalog/Catalog.csproj" />

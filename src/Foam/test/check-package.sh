@@ -143,7 +143,7 @@ EXHAUSTIVE
 dotnet build --no-restore -m:4 -p:TreatWarningsAsErrors=true
 
 # Check that a per-file .editorconfig also silences a warning in its generated copy.
-bash "$root/tests/Foam.Analyzers.Tests/check-mapped-warnings.sh" "$work/feed"
+bash "$root/test/Foam.Analyzers.Tests/check-mapped-warnings.sh" "$work/feed"
 
 # The generator reports the catalog ID for a missing check.
 sed '/where CanWrite(project)/d' "$root/examples/Projects/Compositions/RenameProject.cs" > RenameProject.cs
