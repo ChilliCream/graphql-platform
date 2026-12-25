@@ -1565,14 +1565,14 @@ public sealed class RequireConditionTests : FusionTestBase
         {
             public Item Twin => new(Id == "1" ? "2" : "1");
 
-            public string GetLabel([Require("ownerName")] string? name) => $"L[{name}]";
+            public string? GetLabel([Require("ownerName")] string? name) => $"L[{name}]";
 
-            public string GetGrade([Require("rating")] string? rating) => $"G[{rating}]";
+            public string? GetGrade([Require("rating")] string? rating) => $"G[{rating}]";
 
-            public string GetBoth([Require("ownerName")] string? name, [Require("rating")] string? rating)
+            public string? GetBoth([Require("ownerName")] string? name, [Require("rating")] string? rating)
                 => $"Z[{name},{rating}]";
 
-            public Vendor GetVendor([Require("ownerName")] string? name) => new(name ?? "none");
+            public Vendor? GetVendor([Require("ownerName")] string? name) => new(name ?? "none");
         }
 
         [EntityKey("id")]
@@ -1591,9 +1591,9 @@ public sealed class RequireConditionTests : FusionTestBase
         [EntityKey("id")]
         public sealed record Item(string Id)
         {
-            public string GetBanner([Require("label")] string? label) => $"B[{label}]";
+            public string? GetBanner([Require("label")] string? label) => $"B[{label}]";
 
-            public string GetTax([Require("price")] string? price) => $"X[{price}]";
+            public string? GetTax([Require("price")] string? price) => $"X[{price}]";
         }
     }
 
