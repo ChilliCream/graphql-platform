@@ -326,6 +326,11 @@ Get(4) switch { int i when Text != null =>
 }
     private global::Take Execute_Call_Take(global::System.Int32 i)
 {
+#line hidden
+#pragma warning disable
+__FoamAssume(Get(4) switch { int __foam_i when Text != null => true && __FoamBind(i = __foam_i) });
+#pragma warning restore
+#pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
 #line (8,80)-(8,86) 7 "Steps.cs"
@@ -336,6 +341,11 @@ return Take(i);
 }
     private global::Take Execute_Call_Take2(global::System.Object x)
 {
+#line hidden
+#pragma warning disable
+__FoamAssume(Get(4) switch { int i when Text != null => throw null!, var __foam_x => true && __FoamBind(x = __foam_x) });
+#pragma warning restore
+#pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
 #line (8,98)-(8,110) 7 "Steps.cs"
@@ -344,6 +354,11 @@ return Take(Kind(x));
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
+    [global::System.Diagnostics.Conditional("FOAM_NULL_FACTS")]
+    private static void __FoamAssume([global::System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool condition)
+    {
+    }
+    private static bool __FoamBind<TFoamValue>(TFoamValue value) => true;
 }
 
 ```

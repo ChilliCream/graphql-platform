@@ -59,6 +59,29 @@ internal sealed record FlowTypeInfo(
 
     public bool ContainsObject => IsObject || Arguments.Any(static argument => argument.ContainsObject);
 
+    /// <summary>
+    /// The type without the <c>?</c> that its name ends with.
+    /// </summary>
+    public FlowTypeInfo WithoutNull()
+    {
+        if (!DisplayName.EndsWith("?", StringComparison.Ordinal))
+        {
+            return this;
+        }
+
+        // A value type with a '?' is a Nullable<T>, so the type without it is the argument.
+        var type = IsReferenceType || IsTypeParameter ? this : Arguments[0];
+        return type with
+        {
+            DisplayName = Trim(DisplayName)!,
+            RuntimeName = Trim(RuntimeName),
+            AuthoredName = Trim(AuthoredName)
+        };
+
+        static string? Trim(string? name)
+            => name?.EndsWith("?", StringComparison.Ordinal) == true ? name.Substring(0, name.Length - 1) : name;
+    }
+
     public bool CanPassTo(FlowTypeInfo target)
     {
         if (IsSameType(target)

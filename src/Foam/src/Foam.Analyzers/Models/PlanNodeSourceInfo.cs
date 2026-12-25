@@ -126,8 +126,8 @@ internal sealed record PlanNodeSourceInfo(
         foreach (
             var identifier in method
                 .DescendantNodes()
-                .OfType<ConditionalExpressionSyntax>()
-                .SelectMany(static conditional => conditional.Condition.DescendantNodesAndSelf())
+                .SelectMany(ReadTests)
+                .SelectMany(static test => test.DescendantNodesAndSelf())
                 .OfType<SimpleNameSyntax>()
                 .Distinct())
         {
@@ -164,6 +164,17 @@ internal sealed record PlanNodeSourceInfo(
                 yield return (start, member, null);
             }
         }
+
+        // The parts of a conditional or a switch that decide which branch runs.
+        static IEnumerable<SyntaxNode> ReadTests(SyntaxNode node)
+            => node switch
+            {
+                ConditionalExpressionSyntax conditional => [conditional.Condition],
+                SwitchExpressionSyntax match => [match.GoverningExpression],
+                SwitchExpressionArmSyntax { WhenClause: { } guard } arm => [arm.Pattern, guard],
+                SwitchExpressionArmSyntax arm => [arm.Pattern],
+                _ => []
+            };
     }
 
     // Where a pattern names a constant or a type, C# takes a variable of the first name instead of the type or

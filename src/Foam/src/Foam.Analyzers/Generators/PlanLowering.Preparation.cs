@@ -94,7 +94,7 @@ internal sealed partial class PlanLowering
             && node.ConditionalOperands is { } conditional
             && node.FlowChildren.Count == 2)
         {
-            AddConditionReads(conditional, scope);
+            AddBranches(conditional, scope);
             if (node.FlowChildren.Any(static branch => branch.Form == PlanForm.Pattern))
             {
                 return WritePatternConditional(node, type, scope, conditional, next);

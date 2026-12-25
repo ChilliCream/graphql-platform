@@ -54,6 +54,18 @@ internal sealed class FlowValue(
         };
 
     /// <summary>
+    /// The same value after a test that it is not null.
+    /// </summary>
+    public FlowValue WithoutNull()
+        => Type?.EndsWith("?", StringComparison.Ordinal) == true
+            ? new(Type.Substring(0, Type.Length - 1), IsChild, StaticType?.WithoutNull(), Identity)
+            {
+                HasUnknownFacts = HasUnknownFacts,
+                HasDeclaredType = HasDeclaredType
+            }
+            : this;
+
+    /// <summary>
     /// The value as a lambda parameter that differs from it in dynamic only.
     /// </summary>
     public FlowValue WithParameterType(ParameterTypeInfo parameter)

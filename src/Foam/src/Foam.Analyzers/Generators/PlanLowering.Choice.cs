@@ -25,6 +25,7 @@ internal sealed partial class PlanLowering
         {
             return null;
         }
+        AddBranches(match, scope);
         var bodies = new List<LoweredNode>();
         var replaceSubject = failure is not null && match.UnwrappedSubject != failure.Name;
         var offset = replaceSubject ? 1 : 0;

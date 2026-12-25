@@ -762,6 +762,11 @@ Item switch { var same =>
 }
     private global::Sales.Save Execute_Call_Save(global::Sales.Item same)
 {
+#line hidden
+#pragma warning disable
+__FoamAssume(Item switch { var __foam_same => true && __FoamBind(same = __foam_same) });
+#pragma warning restore
+#pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
 #line (44,86)-(44,95) 7 "Steps.cs"
@@ -770,6 +775,11 @@ return Save(same);
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
+    [global::System.Diagnostics.Conditional("FOAM_NULL_FACTS")]
+    private static void __FoamAssume([global::System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool condition)
+    {
+    }
+    private static bool __FoamBind<TFoamValue>(TFoamValue value) => true;
 }
 }
 

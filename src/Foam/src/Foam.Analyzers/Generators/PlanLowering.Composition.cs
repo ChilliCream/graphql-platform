@@ -110,7 +110,7 @@ internal sealed partial class PlanLowering
         {
             return null;
         }
-        AddConditionReads(conditional, scope);
+        AddBranches(conditional, scope);
         if (node.FlowChildren.Any(static branch => branch.Form == PlanForm.Pattern))
         {
             return WritePatternConditional(node, type, scope, conditional, PrepareContinuation.Identity(type));

@@ -6,13 +6,70 @@ namespace Foam.Analyzers.Generators;
 
 internal sealed partial class PlanLowering
 {
-    // The lowered conditionals and the slots their conditions read, by the start of the condition.
-    private readonly Dictionary<int, (ConditionalOperandsInfo Conditional, Slot[] Reads)> _conditions = [];
+    // The branches of the lowered conditionals and switches with the tests that lead to them, by the start of the
+    // condition or the switch keyword.
+    private readonly Dictionary<int, EnclosingBranch[]> _branches = [];
     private string? _assumeMethod;
     private string? _bindMethod;
 
-    private void AddConditionReads(ConditionalOperandsInfo conditional, IReadOnlyList<Slot> scope)
-        => _conditions[conditional.Condition.Span.Start] = (conditional, Reads(conditional.Condition.Span, scope));
+    private void AddBranches(ConditionalOperandsInfo conditional, IReadOnlyList<Slot> scope)
+    {
+        var condition = conditional.Condition.Span;
+        var whenTrue = new EnclosingBranch(conditional.WhenTrue, Reads(condition, scope))
+        {
+            Tests = [condition],
+            // The assumption takes a bool, which operator true does not give. A call with a dynamic argument binds at
+            // run time, so the compiler emits it despite its attribute.
+            ConvertsToBool = conditional.IsDynamic || conditional.UsesTrueOperator,
+            Variables = [.. conditional.Variables],
+            Uses = [.. conditional.Uses],
+            Holds = true,
+            NeverRuns = conditional.Constant == false
+        };
+        _branches[condition.Start] =
+        [
+            whenTrue,
+            whenTrue with { Branch = conditional.WhenFalse, Holds = false, NeverRuns = conditional.Constant == true }
+        ];
+    }
+
+    // An arm runs when its test holds and those of the arms before it do not. Of those, only one that can take null
+    // tells something about the value.
+    private void AddBranches(SwitchOperandsInfo match, IReadOnlyList<Slot> scope)
+    {
+        var branches = new List<EnclosingBranch>();
+        TextSpan? subject = match.UnwrappedSubject is null ? match.Subject.Span : null;
+        var before = new List<SwitchArmTestInfo>();
+        for (var i = 0; i < match.Tests.Count; i++)
+        {
+            var test = match.Tests[i];
+            if (!test.IsEmpty || before.Count != 0)
+            {
+                SwitchArmTestInfo[] tests = [.. before, test];
+                TextSpan[] spans = [.. tests.Select(static item => item.Span)];
+                var restated = subject is null ? spans : [subject.Value, .. spans];
+                branches.Add(
+                    new(match.Results[i], [.. restated.SelectMany(span => Reads(span, scope)).Distinct()])
+                    {
+                        IsSwitch = true,
+                        Subject = subject,
+                        Tests = spans,
+                        Variables = [.. tests.SelectMany(static item => item.Variables)],
+                        Uses =
+                        [
+                            .. subject is null ? default : match.SubjectUses,
+                            .. tests.SelectMany(static item => item.Uses)
+                        ],
+                        Holds = true
+                    });
+            }
+            if (test.CanTakeNull)
+            {
+                before.Add(test);
+            }
+        }
+        _branches[match.Keyword.Start] = [.. branches];
+    }
 
     // A branch is copied away from its condition and loses the flow state C# derived from it.
     // State the condition again, in a call the compiler analyses but never emits, so that the
@@ -63,7 +120,7 @@ internal sealed partial class PlanLowering
                     && !reference.NamesType
                     && !parameters.Any(parameter => parameter.Declaration == reference.Declaration)
                     && branches.Any(branch =>
-                        branch.Conditional.Variables.Any(variable => variable.Identifier.Start == reference.Declaration)
+                        branch.Variables.Any(variable => variable.Identifier.Start == reference.Declaration)
                     )
                 )
                 .Select(static reference => reference.Name)
@@ -72,20 +129,12 @@ internal sealed partial class PlanLowering
     // The inner condition may depend on the outer one, so the outer branch comes first.
     private List<EnclosingBranch>? EnclosingBranches(TextSpan copy)
     {
-        List<EnclosingBranch>? branches = null;
-        foreach (var (conditional, reads) in _conditions.Values)
-        {
-            if (conditional.WhenTrue.Contains(copy))
-            {
-                (branches ??= []).Add(new(conditional, conditional.WhenTrue, reads));
-            }
-            else if (conditional.WhenFalse.Contains(copy))
-            {
-                (branches ??= []).Add(new(conditional, conditional.WhenFalse, reads));
-            }
-        }
-        branches?.Sort(static (left, right) => right.Branch.Length.CompareTo(left.Branch.Length));
-        return branches;
+        var branches = _branches
+            .Values.SelectMany(static branches => branches)
+            .Where(branch => branch.Branch.Contains(copy))
+            .OrderByDescending(static branch => branch.Branch.Length)
+            .ToList();
+        return branches.Count == 0 ? null : branches;
     }
 
     private string? NullFacts(
@@ -110,7 +159,7 @@ internal sealed partial class PlanLowering
         var stated = new Stack<EnclosingBranch>();
         foreach (var item in branches.Reverse())
         {
-            var names = ReadNarrowedNames(item.Conditional).ToList();
+            var names = ReadNarrowedNames(item).ToList();
             if (names.Any(copied.Contains))
             {
                 stated.Push(item);
@@ -131,9 +180,7 @@ internal sealed partial class PlanLowering
                 facts.Add(fact);
             }
         }
-        var neverRuns = branches.Any(static item =>
-            item.Conditional.Constant is { } value && value != (item.Branch == item.Conditional.WhenTrue)
-        );
+        var neverRuns = branches.Any(static item => item.NeverRuns);
         if (facts.Count == 0 && !neverRuns)
         {
             return null;
@@ -168,11 +215,11 @@ internal sealed partial class PlanLowering
         return $"{_assumeMethod}({argument});\n";
     }
 
-    private IEnumerable<string> ReadNarrowedNames(ConditionalOperandsInfo conditional)
+    private IEnumerable<string> ReadNarrowedNames(EnclosingBranch branch)
         => source
-            .ConditionNames.Where(item => item.Name is not null && conditional.Condition.Span.Contains(item.Start))
+            .ConditionNames.Where(item => item.Name is not null && branch.IsTested(item.Start))
             .Select(static item => item.Name!)
-            .Concat(conditional.Variables.Select(static variable => variable.Name));
+            .Concat(branch.Variables.Select(static variable => variable.Name));
 
     // A variable keeps its authored name unless it is taken. The names of this fact are then taken too,
     // and a later fact reads the same variable through them.
@@ -184,15 +231,13 @@ internal sealed partial class PlanLowering
         HashSet<string> bare,
         Dictionary<int, string> earlier)
     {
-        var (conditional, branch, reads) = enclosing;
-        var condition = conditional.Condition.Span;
+        var reads = enclosing.Reads;
         // A query of the condition can declare the name of an outer variable again, so the name alone does not tell
         // which variable is read.
         var names = new Dictionary<int, string>();
         var changes = new List<TextChange>();
         var assignments = new List<string>();
-        foreach (
-            var declared in conditional.Variables.GroupBy(static variable => variable.Name, StringComparer.Ordinal))
+        foreach (var declared in enclosing.Variables.GroupBy(static variable => variable.Name, StringComparer.Ordinal))
         {
             var name = declared.Key;
             var local = taken.Contains(name) || bare.Contains(name) ? UniqueName("__foam_" + name) : name;
@@ -219,7 +264,7 @@ internal sealed partial class PlanLowering
         var locals = "";
         var typeNames = new HashSet<string>(StringComparer.Ordinal);
         var receivers = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var use in conditional.Uses)
+        foreach (var use in enclosing.Uses)
         {
             var name = use.Name;
             var slot = reads.LastOrDefault(read => read.Name.TrimStart('@') == name);
@@ -310,25 +355,29 @@ internal sealed partial class PlanLowering
             return null;
         }
 
-        var text = _text
-            .GetSubText(condition)
-            .WithChanges(
-                changes
-                    .OrderBy(static change => change.Span.Start)
-                    .Select(change => new TextChange(
-                        new(change.Span.Start - condition.Start, change.Span.Length),
-                        change.NewText!)))
-            .ToString();
         var binds = "";
         if (assignments.Count != 0)
         {
             _bindMethod ??= UniqueName("__FoamBind");
             binds = string.Concat(assignments.Select(assignment => $" && {_bindMethod}({assignment})"));
         }
-        if (conditional.IsDynamic || conditional.UsesTrueOperator)
+        var text = Restate(enclosing.Tests[enclosing.Tests.Length - 1]);
+        if (enclosing.IsSwitch)
         {
-            // The assumption takes a bool, which operator true does not give. A call with a dynamic argument binds at run
-            // time, so the compiler emits it despite its attribute.
+            // The tests of an error switch are guards without their patterns.
+            var pattern = enclosing.Subject is null ? "_ " : "";
+            var value = enclosing.Subject is { } subject ? Restate(subject) : "true";
+            // The compiler takes from its own switch what the arm proves, because no other arm gives a value. A
+            // variable of the arm ends with it.
+            var others = enclosing.Tests.Take(enclosing.Tests.Length - 1);
+            text =
+                $"{value} switch {{ "
+                + string.Concat(others.Select(test => $"{pattern}{Restate(test)} => throw null!, "))
+                + $"{pattern}{text} => true{binds} }}";
+            binds = "";
+        }
+        else if (enclosing.ConvertsToBool)
+        {
             text = $"({text}) ? true : false";
         }
         taken.UnionWith(names.Values);
@@ -336,7 +385,19 @@ internal sealed partial class PlanLowering
         {
             earlier[item.Key] = item.Value;
         }
-        return (locals, text, branch == conditional.WhenTrue, binds);
+        return (locals, text, enclosing.Holds, binds);
+
+        string Restate(TextSpan part)
+            => _text
+                .GetSubText(part)
+                .WithChanges(
+                    changes
+                        .Where(change => part.Contains(change.Span))
+                        .OrderBy(static change => change.Span.Start)
+                        .Select(change => new TextChange(
+                            new(change.Span.Start - part.Start, change.Span.Length),
+                            change.NewText!)))
+                .ToString();
 
         bool Qualify(ConditionUseInfo use)
         {
@@ -365,5 +426,29 @@ internal sealed partial class PlanLowering
         => (use.Flags & ConditionUseFlags.AnonymousMember) != 0 ? $"{_text.ToString(use.Span)} = {local}"
         : (use.Flags & ConditionUseFlags.TupleElement) != 0 ? $"{_text.ToString(use.Span)}: {local}" : local;
 
-    private readonly record struct EnclosingBranch(ConditionalOperandsInfo Conditional, TextSpan Branch, Slot[] Reads);
+    // A branch of a conditional or a switch with the authored tests that lead to it. The tests of a switch are those of
+    // its arms up to this one.
+    private sealed record EnclosingBranch(TextSpan Branch, Slot[] Reads)
+    {
+        public bool IsSwitch { get; init; }
+
+        // None for an error switch.
+        public TextSpan? Subject { get; init; }
+
+        public TextSpan[] Tests { get; init; } = [];
+
+        public bool ConvertsToBool { get; init; }
+
+        public ConditionVariableInfo[] Variables { get; init; } = [];
+
+        public ConditionUseInfo[] Uses { get; init; } = [];
+
+        // Whether the condition holds where the branch runs.
+        public bool Holds { get; init; }
+
+        public bool NeverRuns { get; init; }
+
+        public bool IsTested(int position)
+            => Subject?.Contains(position) == true || Tests.Any(test => test.Contains(position));
+    }
 }

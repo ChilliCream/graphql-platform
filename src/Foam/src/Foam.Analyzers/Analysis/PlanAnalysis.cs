@@ -394,7 +394,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var original = state.Lookup(expression.Binding);
         if (expression.Type is not { } type)
         {
-            return original;
+            return expression.ExcludesNull ? original?.WithoutNull() : original;
         }
         if (original is null)
         {

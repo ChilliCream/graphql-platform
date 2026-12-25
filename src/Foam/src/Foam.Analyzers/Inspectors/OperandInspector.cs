@@ -89,12 +89,78 @@ internal static class OperandInspector
         }
 
         var subject = match.GoverningExpression;
+        List<ConditionVariableInfo>? subjectVariables = null;
+        List<ConditionUseInfo>? subjectUses = null;
+        ReadTest(subject, methodStart, ref subjectVariables, ref subjectUses);
         return new(ReadExpression(match, methodStart), new(Relative(subject.Span, methodStart)))
         {
             Keyword = Relative(match.SwitchKeyword.Span, methodStart),
             SubjectFirstTokenEnd = subject.GetFirstToken().Span.End - methodStart,
             UnwrappedSubject = isErrorSwitch ? SymbolExtensions.Unwrap(subject).ToString() : null,
-            Results = new(results)
+            Results = new(results),
+            Tests = subjectVariables is not null
+                ? default
+                : new(
+                    match.Arms.Select(arm =>
+                        isErrorSwitch ? ReadErrorArmTest(arm, subjectUses, methodStart) : ReadArmTest(arm, methodStart)
+                    )),
+            SubjectUses = subjectUses is null ? default : new(subjectUses)
+        };
+    }
+
+    private static SwitchArmTestInfo ReadArmTest(SwitchExpressionArmSyntax arm, int methodStart)
+    {
+        List<ConditionVariableInfo>? variables = null;
+        List<ConditionUseInfo>? uses = null;
+        ReadTest(arm.Pattern, methodStart, ref variables, ref uses);
+        if (arm.WhenClause is { } guard)
+        {
+            ReadTest(guard.Condition, methodStart, ref variables, ref uses);
+        }
+
+        var end = (arm.WhenClause ?? (SyntaxNode)arm.Pattern).Span.End;
+        return new(Relative(TextSpan.FromBounds(arm.Pattern.SpanStart, end), methodStart))
+        {
+            IsEmpty = arm is { Pattern: DiscardPatternSyntax, WhenClause: null },
+            CanTakeNull =
+                arm.WhenClause is not null
+                || arm.Pattern.DescendantNodesAndSelf()
+                    .Any(static node =>
+                        node.RawKind is (int)SyntaxKind.NullLiteralExpression or (int)SyntaxKind.NotPattern
+                    ),
+            Variables = variables is null ? default : new(variables),
+            Uses = uses is null ? default : new(uses)
+        };
+    }
+
+    // C# does not accept the patterns of an error switch outside the switch that lowering rewrites. A guard that does
+    // not read the error still proves what it says about other values.
+    private static SwitchArmTestInfo ReadErrorArmTest(
+        SwitchExpressionArmSyntax arm,
+        List<ConditionUseInfo>? subjectUses,
+        int methodStart)
+    {
+        List<ConditionVariableInfo>? variables = null;
+        List<ConditionUseInfo>? uses = null;
+        if (arm.WhenClause is { } guard)
+        {
+            ReadTest(guard.Condition, methodStart, ref variables, ref uses);
+        }
+
+        var declared = ProjectionNames.ReadDeclarations(arm.Pattern);
+        if (uses is null
+            || uses.Any(use =>
+                declared?.ContainsKey(use.Name) == true || subjectUses?.Any(item => item.Name == use.Name) == true
+            ))
+        {
+            return new(default) { IsEmpty = true };
+        }
+
+        return new(Relative(arm.WhenClause!.Span, methodStart))
+        {
+            CanTakeNull = arm.Pattern is DiscardPatternSyntax,
+            Variables = variables is null ? default : new(variables),
+            Uses = new(uses)
         };
     }
 
@@ -103,33 +169,9 @@ internal static class OperandInspector
     public static ConditionalOperandsInfo ReadConditional(ConditionalExpressionSyntax conditional, int methodStart)
     {
         var condition = conditional.Condition;
-        var declarations = ProjectionNames.ReadDeclarations(condition);
         List<ConditionVariableInfo>? variables = null;
-        foreach (var declared in declarations ?? [])
-        {
-            // A name declared inside a lambda stays local to it.
-            foreach (var declaration in declared.Value.Where(static item => item.ConflictsWithParameter))
-            {
-                var isPatternVariable =
-                    condition.FindToken(declaration.Name.Start).Parent is SingleVariableDesignationSyntax;
-                (variables ??= []).Add(new(declared.Key, Relative(declaration.Name, methodStart), isPatternVariable));
-            }
-        }
-
         List<ConditionUseInfo>? uses = null;
-        foreach (var identifier in condition.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
-        {
-            var name = identifier.Identifier.ValueText;
-            if (!VariableReferences.IsVariableName(identifier)
-                || declarations?.TryGetValue(name, out var declared) == true
-                    && declared.Any(item => !item.ConflictsWithParameter && item.Scope.Contains(identifier.Span)))
-            {
-                continue;
-            }
-
-            (uses ??= []).Add(new(name, Relative(identifier.Span, methodStart), ReadUseFlags(identifier)));
-        }
-
+        ReadTest(condition, methodStart, ref variables, ref uses);
         return new(
             ReadExpression(condition, methodStart),
             Relative(conditional.WhenTrue.Span, methodStart),
@@ -141,6 +183,38 @@ internal static class OperandInspector
             Variables = variables is null ? default : new(variables),
             Uses = uses is null ? default : new(uses)
         };
+    }
+
+    private static void ReadTest(
+        SyntaxNode test,
+        int methodStart,
+        ref List<ConditionVariableInfo>? variables,
+        ref List<ConditionUseInfo>? uses)
+    {
+        var declarations = ProjectionNames.ReadDeclarations(test);
+        foreach (var declared in declarations ?? [])
+        {
+            // A name declared inside a lambda stays local to it.
+            foreach (var declaration in declared.Value.Where(static item => item.ConflictsWithParameter))
+            {
+                var isPatternVariable =
+                    test.FindToken(declaration.Name.Start).Parent is SingleVariableDesignationSyntax;
+                (variables ??= []).Add(new(declared.Key, Relative(declaration.Name, methodStart), isPatternVariable));
+            }
+        }
+
+        foreach (var identifier in test.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+        {
+            var name = identifier.Identifier.ValueText;
+            if (!VariableReferences.IsVariableName(identifier)
+                || declarations?.TryGetValue(name, out var declared) == true
+                    && declared.Any(item => !item.ConflictsWithParameter && item.Scope.Contains(identifier.Span)))
+            {
+                continue;
+            }
+
+            (uses ??= []).Add(new(name, Relative(identifier.Span, methodStart), ReadUseFlags(identifier)));
+        }
     }
 
     internal static ConditionUseFlags ReadUseFlags(IdentifierNameSyntax identifier)

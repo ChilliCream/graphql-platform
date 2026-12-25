@@ -17,7 +17,15 @@ internal static class AuthoredResult
         await AssertSameAsync<T>(run.Output, stepName, 5);
     }
 
-    public static async Task AssertSameAsync<T>(Compilation output, string stepName, params object?[] inputs)
+    public static Task AssertSameAsync<T>(Compilation output, string stepName, params object?[] inputs)
+        => AssertSameAsync<T>(output, library: null, stepName, inputs);
+
+    // The library is the image of the project that the compilation references.
+    public static async Task AssertSameAsync<T>(
+        Compilation output,
+        byte[]? library,
+        string stepName,
+        params object?[] inputs)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var image = new MemoryStream();
@@ -26,6 +34,11 @@ internal static class AuthoredResult
         var loadContext = new AssemblyLoadContext(nameof(AuthoredResult), isCollectible: true);
         try
         {
+            if (library is not null)
+            {
+                loadContext.LoadFromStream(new MemoryStream(library));
+            }
+
             var stepType = loadContext.LoadFromStream(image).GetType(stepName, throwOnError: true)!;
             var step = (IStep<T>)Activator.CreateInstance(stepType, inputs)!;
             var execute = stepType.GetMethod("Execute", BindingFlags.Instance | BindingFlags.NonPublic)!;

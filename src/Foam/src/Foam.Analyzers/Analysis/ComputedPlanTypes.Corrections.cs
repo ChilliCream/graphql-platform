@@ -53,10 +53,9 @@ internal partial class ComputedPlanTypes
     public bool ReadsNullableValue(ExpressionSyntax expression)
         => ReadSlots(expression)?.Any(static slot => slot.Type?.IndexOf('?') >= 0) == true;
 
-    // The type with what the conditions around the expression prove about null. None outside of a conditional. A copy
-    // from a switch arm does not state what the arm proves. Only the copy of an Ok value forgives null, so only that
-    // value reads the arm too.
-    private string? InferInBranch(ExpressionSyntax expression, bool isOkValue = false)
+    // The type with what the conditions and the switch arms around the expression prove about null. None outside of
+    // them.
+    private string? InferInBranch(ExpressionSyntax expression, bool requireWritableTuple = false)
     {
         const NullableContext nullable = NullableContext.AnnotationsEnabled | NullableContext.WarningsEnabled;
         if ((model.GetNullableContext(expression.SpanStart) & nullable) != nullable)
@@ -68,11 +67,7 @@ internal partial class ComputedPlanTypes
         var conditions = new List<SyntaxNode>();
         for (SyntaxNode node = expression; node != method; node = node.Parent!)
         {
-            text = StateCondition(node, text, conditions);
-            if (isOkValue)
-            {
-                text = StateArm(node, text, conditions);
-            }
+            text = StateArm(node, StateCondition(node, text, conditions), conditions);
         }
         // Two variables of one name cannot both be parameters.
         if (conditions.Count == 0
@@ -85,7 +80,7 @@ internal partial class ComputedPlanTypes
         return
             InferExpression(text, slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}"))
                 is { } result
-            ? ReadInferredType(result, expression.SpanStart, out _, requireWritableTuple: isOkValue)
+            ? ReadInferredType(result, expression.SpanStart, out _, requireWritableTuple)
             : null;
     }
 

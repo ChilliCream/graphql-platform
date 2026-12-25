@@ -303,7 +303,6 @@ internal sealed partial class PlanLowering
             var resultBoundary =
                 declaredValue is null
                 && node.Call?.Step.Arity > 0
-                && node.FlowChildren[0].FlowKind != Ok
                 && source.WarningsEnabled
                 && call is { IsInvocation: true, TypeArgumentCount: 0 }
                 && (target.ReturnType.EndsWith($"<{childType}?>", StringComparison.Ordinal)

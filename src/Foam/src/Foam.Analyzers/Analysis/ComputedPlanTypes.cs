@@ -622,6 +622,8 @@ internal partial class ComputedPlanTypes(
 
         var infers =
             !isWrapperChild && SymbolExtensions.Unwrap(site) is TupleExpressionSyntax
+            // The planned type of a value does not say that a condition around Ok proves that it is not null.
+            || needsType && known?.IndexOf('?') >= 0 && FindGenericName(invocation.Expression) is null
             || known is null
                 && (
                     !isWrapperChild && (needsType || SymbolExtensions.Unwrap(site) is IdentifierNameSyntax)
@@ -651,7 +653,7 @@ internal partial class ComputedPlanTypes(
         }
         if (inferred?.IndexOf('?') >= 0)
         {
-            inferred = InferInBranch(value, isOkValue: true) ?? inferred;
+            inferred = InferInBranch(value, requireWritableTuple: true) ?? inferred;
         }
         if (inferred is null || inferred == known)
         {
@@ -763,6 +765,15 @@ internal partial class ComputedPlanTypes(
             return (null, false);
         }
 
+        if (known is not null && InferSharedType(wrapper, child, known) is { } shared)
+        {
+            // The step that the wrapper receives has this type too.
+            SaveChildType(child, shared);
+            return ReturnsChildType(wrapper, out _, out var canReturnNull)
+                ? SaveResult(wrapper, AddNull(shared, canReturnNull))
+                : (wrapper.ValueType, false);
+        }
+
         if (known is not null && (wrapper.ValueType is null || IsCorrected(child)))
         {
             // Some child types, such as a Map over a generated factory, become known only here.
@@ -858,6 +869,118 @@ internal partial class ComputedPlanTypes(
         }
 
         return (wrapper.ValueType, false);
+    }
+
+    // The type of the child when another argument gives the same type parameter a value that may be null, as in
+    // Lead<T>(T Value, IStep<T> Next). C# infers one type from both. Null when the child alone decides.
+    private string? InferSharedType(PlanOperationInfo wrapper, PlanOperationInfo child, string known)
+    {
+        if (!ConvertsWithoutNullCheck(child)
+            || ReadWrapperTypeArguments(wrapper) is not null
+            || wrapper.Site is not { } site
+            || FindSite(site) is not InvocationExpressionSyntax call
+            || child.Site is not { } childSite
+            || FindSite(childSite) is not { } childArgument
+            || FindChildParameter(wrapper, out var step) is not { } parameter
+            || !SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, step)
+            || FindConstructor(wrapper.Call!) is not { } constructor)
+        {
+            return null;
+        }
+
+        var inputs = constructor.Parameters.Where((_, i) => i != wrapper.ChildInputIndex).ToArray();
+        var arguments = call.ArgumentList.Arguments.Where(item => !item.Span.Contains(childArgument.Span)).ToArray();
+        var signature = new List<string>();
+        var names = new List<string>();
+        var types = new List<string>();
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            var input = arguments[i].NameColon is { Name.Identifier.ValueText: var name }
+                ? inputs.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
+                : inputs.ElementAtOrDefault(i);
+            if (input is null
+                || !SymbolExtensions.HasOpenType(input.Type, TypeParameterKind.Type))
+            {
+                continue;
+            }
+            if (InferArgument(arguments[i].Expression) is not { } type)
+            {
+                return null;
+            }
+            signature.Add($"{_names.Format(input.Type)} value{i}");
+            names.Add($"value{i}");
+            types.Add(type);
+        }
+        if (types.All(static type => type.IndexOf('?') < 0))
+        {
+            return null;
+        }
+
+        var typeParameters = step!.TypeParameters.Select(static type => CSharpIdentifier.Escape(type.Name));
+        signature.Add($"global::Foam.IStep<{CSharpIdentifier.Escape(parameter.Name)}> child");
+        names.Add("child");
+        types.Add($"global::Foam.IStep<{known}>");
+        var inferred = BindProbe(
+            $"<{string.Join(", ", typeParameters)}>({string.Join(", ", signature)})",
+            string.Join(", ", names),
+            types.Zip(names, static (type, name) => $"{type} {name}"));
+        if (inferred is null)
+        {
+            return null;
+        }
+
+        var result = inferred
+            .TypeArguments[parameter.Ordinal]
+            .WithNullableAnnotation(inferred.TypeArgumentNullableAnnotations[parameter.Ordinal]);
+        return
+            SymbolEqualityComparer.Default.Equals(result, ReadLinkedType(known, call.SpanStart))
+            && ComposedReceiverType.ReadTypeName(model, call.SpanStart, result)?.ToString() is { } shared
+            && shared != known
+            ? shared
+            : null;
+    }
+
+    // C# compares the nullability of the type arguments when the child is a generic step or an operation on a step. It
+    // warns there, and so must the copy. It does not compare them for a result or for a step without type parameters.
+    private static bool ConvertsWithoutNullCheck(PlanOperationInfo child)
+        => child.FlowKind switch
+        {
+            Ok or Fail => true,
+            Call => child.Call?.Step.Arity == 0,
+            Choice => child.FlowChildren.All(ConvertsWithoutNullCheck),
+            _ => false
+        };
+
+    private string? InferArgument(ExpressionSyntax argument)
+    {
+        if (InferInBranch(argument) is { } narrowed)
+        {
+            return narrowed;
+        }
+        if (ReadSlots(argument) is not { } slots)
+        {
+            return null;
+        }
+        if (slots.Count > 0)
+        {
+            return Infer(argument, slots, out _, out _);
+        }
+        return InferExpression(argument.ToString(), []) is { } type
+            ? ReadInferredType(type, argument.SpanStart, out _, requireWritableTuple: false)
+            : null;
+    }
+
+    private void SaveChildType(PlanOperationInfo child, string type)
+    {
+        var index = _types?.FindIndex(entry => entry.Address == child.Address) ?? -1;
+        if (index < 0)
+        {
+            SaveResult(child, type);
+        }
+        else
+        {
+            _types![index] = _types[index] with { Type = type };
+        }
     }
 
     // The scalar type may omit the nullable annotation of an explicit Ok<T?>.
@@ -1927,9 +2050,8 @@ internal partial class ComputedPlanTypes(
             : type;
     }
 
-    // Generated factories can leave the null state of a variable unknown, so read it again from the conditions
-    // that lead to the expression, with the types of the plan. A copy from a switch arm does not state what the
-    // arm proves, so the arm is not read either.
+    // Generated factories can leave the null state of a variable unknown, so read it again from the conditions and the
+    // switch arms that lead to the expression, with the types of the plan.
     private string? InferVariableType(
         SyntaxNode expression,
         (string Name, int Declaration) variable,
@@ -1947,7 +2069,7 @@ internal partial class ComputedPlanTypes(
         var conditions = new List<SyntaxNode>();
         for (var node = expression; !DeclaresVariable() && node != method; node = node.Parent!)
         {
-            text = StateCondition(node, text, conditions);
+            text = StateArm(node, StateCondition(node, text, conditions), conditions);
         }
         if (!DeclaresVariable())
         {

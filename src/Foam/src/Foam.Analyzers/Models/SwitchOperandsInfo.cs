@@ -17,4 +17,10 @@ internal sealed record SwitchOperandsInfo(OperandInfo Expression, SelectorInfo S
 
     // The result expression of each arm.
     public EquatableArray<TextSpan> Results { get; init; }
+
+    // The test of each arm, for an error switch only the guard. None when the subject declares a variable.
+    public EquatableArray<SwitchArmTestInfo> Tests { get; init; }
+
+    // The identifiers of the subject that can name a variable or a type, in document order.
+    public EquatableArray<ConditionUseInfo> SubjectUses { get; init; }
 }

@@ -41,7 +41,9 @@ internal readonly struct ValueExpressionInspector(
         {
             // A `var` pattern on an unbound value is still a copy of that value. In `is > 1 and var x`, only the plan
             // knows the type that the constant leaves.
-            return keepsValue && !(isGuessed && FollowsNarrowing(pattern)) ? new(binding, null, true) : null;
+            return keepsValue && !(isGuessed && FollowsNarrowing(pattern))
+                ? new(binding, null, true) { ExcludesNull = ExcludesNull(model, pattern, cancellationToken) }
+                : null;
         }
 
         var matchedType = model.GetTypeInfo(matched, cancellationToken).Type;
@@ -71,6 +73,43 @@ internal readonly struct ValueExpressionInspector(
                 BinaryPatternSyntax both => Narrows(both.Left) || Narrows(both.Right),
                 _ => false
             };
+    }
+
+    // C# removes the '?' for a pattern such as `{ }` or `[..]`, and for a `var` pattern that follows one. It keeps the
+    // type after any `not` pattern, also after `not null`.
+    private static bool ExcludesNull(
+        SemanticModel model,
+        SingleVariableDesignationSyntax variable,
+        CancellationToken cancellationToken)
+    {
+        return variable.Parent is RecursivePatternSyntax or ListPatternSyntax
+            || variable
+                .Ancestors()
+                .TakeWhile(static node => node is PatternSyntax)
+                .OfType<BinaryPatternSyntax>()
+                .Any(both => !both.Left.Span.Contains(variable.Span) && Excludes(both.Left));
+
+        bool Excludes(PatternSyntax pattern)
+            => pattern switch
+            {
+                RecursivePatternSyntax { Type: { } type } => IsValueType(type),
+                RecursivePatternSyntax or ListPatternSyntax or RelationalPatternSyntax => true,
+                VarPatternSyntax { Designation: ParenthesizedVariableDesignationSyntax } => true,
+                DeclarationPatternSyntax { Type: var type } => IsValueType(type),
+                TypePatternSyntax { Type: var type } => IsValueType(type),
+                // C# parses the name of a type as a constant.
+                ConstantPatternSyntax { Expression: var value } => IsValueType(value)
+                    || model.GetConstantValue(value, cancellationToken) is { HasValue: true, Value: not null },
+                ParenthesizedPatternSyntax inner => Excludes(inner.Pattern),
+                BinaryPatternSyntax { RawKind: (int)SyntaxKind.AndPattern } both => Excludes(both.Left)
+                    || Excludes(both.Right),
+                BinaryPatternSyntax either => Excludes(either.Left) && Excludes(either.Right),
+                _ => false
+            };
+
+        // An int? that is one of two interfaces is still an int? in C#.
+        bool IsValueType(ExpressionSyntax type)
+            => model.GetSymbolInfo(type, cancellationToken).Symbol is ITypeSymbol { IsValueType: true };
     }
 
     public ValueExpressionInfo? ReadUnit()
