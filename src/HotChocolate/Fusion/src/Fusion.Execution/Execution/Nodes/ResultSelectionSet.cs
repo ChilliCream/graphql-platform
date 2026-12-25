@@ -1,3 +1,4 @@
+using HotChocolate.Execution;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Language;
@@ -68,6 +69,29 @@ internal sealed class ResultSelectionSet
     internal ReadOnlySpan<ResultFragment> Fragments => _fragments;
 
     public bool HasSourceResponseNameMappings { get; }
+
+    /// <summary>
+    /// Gets the operation that fetches this selection set, or <c>null</c> when the results for
+    /// this selection set are not fetched by an operation.
+    /// </summary>
+    internal Utf8OperationDocument? Document { get; private set; }
+
+    /// <summary>
+    /// Gets the path to this selection set in the results of <see cref="Document"/>.
+    /// </summary>
+    internal SelectionPath Source { get; private set; } = SelectionPath.Root;
+
+    /// <summary>
+    /// Creates a copy of this selection set that is fetched by <paramref name="document"/> and
+    /// found at <paramref name="source"/> in its results.
+    /// </summary>
+    internal ResultSelectionSet WithOperation(Utf8OperationDocument document, SelectionPath source)
+    {
+        var copy = (ResultSelectionSet)MemberwiseClone();
+        copy.Document = document;
+        copy.Source = source;
+        return copy;
+    }
 
     /// <summary>
     /// Gets a value indicating whether the objects described by this selection set are opaque

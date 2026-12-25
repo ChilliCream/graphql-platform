@@ -68,7 +68,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
         _target = target;
         _requirements = requirements;
         _forwardedVariables = forwardedVariables;
-        _resultSelectionSet = resultSelectionSet;
+        _resultSelectionSet = resultSelectionSet.WithOperation(lookup.OperationDocument, s_entitiesSource);
         _conditions = conditions;
         _conditionAlternatives = conditionAlternatives;
         _requiresFileUpload = requiresFileUpload;

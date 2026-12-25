@@ -42,7 +42,7 @@ internal abstract class OperationDefinition : IOperationPlanNode
         Source = source;
         _requirements = requirements;
         _forwardedVariables = forwardedVariables;
-        ResultSelectionSet = resultSelectionSet;
+        ResultSelectionSet = resultSelectionSet.WithOperation(Document, source);
         _conditions = conditions;
         _conditionAlternatives = conditionAlternatives;
         RequiresFileUpload = requiresFileUpload;

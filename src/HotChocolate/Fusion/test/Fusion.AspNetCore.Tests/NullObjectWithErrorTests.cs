@@ -1,0 +1,567 @@
+using System.Reflection;
+using HotChocolate.Fusion.Diagnostics;
+using HotChocolate.Fusion.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Language;
+using HotChocolate.Transport.Http;
+using HotChocolate.Types;
+using HotChocolate.Types.Composite;
+using HotChocolate.Types.Descriptors;
+using Microsoft.Extensions.DependencyInjection;
+using OperationRequest = HotChocolate.Transport.OperationRequest;
+
+namespace HotChocolate.Fusion;
+
+public sealed class NullObjectWithErrorTests : FusionTestBase
+{
+    [Theory]
+    [InlineData("first", "weight holder { sku holderCost }")]
+    [InlineData("last", "holder { sku holderCost } weight")]
+    public async Task Item_Should_BeNullWithError_When_ProvidedNonNullFieldFails(string position, string fields)
+    {
+        // arrange
+        using var orders = CreateSourceSchema(
+            "orders",
+            b => b.AddQueryType<Orders.Query>().AddType<Orders.Crate>().AddType<Orders.Bag>());
+        using var shipping = CreateSourceSchema(
+            "shipping",
+            b => b.AddQueryType<Shipping.Query>().AddType<Shipping.IHolder>());
+        using var inventory = CreateSourceSchema("inventory", b => b.AddQueryType<Inventory.Query>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("orders", orders), ("shipping", shipping), ("inventory", inventory)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest($"{{ orders {{ nr item {{ sku name {fields} }} }} }}");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: position);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Item_Should_BeNullWithError_When_NonNullFieldFailsInOneOfTwoReplies(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { sku weight label } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: first);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task List_Should_BeNullWithError_When_NonNullFieldOfElementFailsInOneOfTwoReplies(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr items { weight label } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: first);
+    }
+
+    [Fact]
+    public async Task ListElement_Should_BeNullWithBothErrors_When_LaterReplyHasErrorBelowNullElement()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync("weights", "labels");
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr nullableItems { weight label stock } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Item_Should_KeepOtherFields_When_FailedReplyHasOnlyRequirement()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync("labels", "weights");
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label cost } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Item_Should_KeepOtherFields_When_FailedReplyHasOnlyRequirementAndNullableField()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync("labels", "weights");
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label note cost } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Item_Should_KeepOtherFields_When_ErrorHandlingModeIsNull()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync("weights", "labels");
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            "{ orders { nr item { weight label } } }",
+            onError: ErrorHandlingMode.Null);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Holder_Should_KeepOtherFields_When_FailedReplyOfInterfaceHasOnlyRequirement()
+    {
+        // arrange
+        using var depots = CreateSourceSchema(
+            "depots",
+            b => b.AddQueryType<Depots.Query>().AddType<Depots.Crate>().AddType<Depots.Bag>());
+        using var parts = CreateSourceSchema(
+            "parts",
+            b => b.AddQueryType<Parts.Query>().AddType<Parts.IHolder>());
+        using var tags = CreateSourceSchema(
+            "tags",
+            b => b.AddQueryType<Tags.Query>().AddType<Tags.Crate>().AddType<Tags.Bag>());
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("depots", depots), ("parts", parts), ("tags", tags)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ depots { nr holder { sku part { cost } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    /// <summary>
+    /// Creates a gateway that merges the reply of the source schema <paramref name="first"/>
+    /// before the source schema <paramref name="second"/> answers.
+    /// </summary>
+    private async Task<Gateway> CreateGatewayAsync(string first, string second)
+    {
+        var replyOrder = new ReplyOrder(first, second);
+        var weights = CreateSourceSchema(
+            "weights",
+            b => b.AddQueryType<Weights.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var labels = CreateSourceSchema(
+            "labels",
+            b => b.AddQueryType<Labels.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var costs = CreateSourceSchema("costs", b => b.AddQueryType<Costs.Query>());
+
+        return await CreateCompositeSchemaAsync(
+            [("weights", weights), ("labels", labels), ("costs", costs)],
+            configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
+            enableGlobalObjectIdentification: false);
+    }
+
+    private static Task<GraphQLHttpResponse> PostAsync(GraphQLHttpClient client, OperationRequest request)
+        => client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+    private static int GetWeightOf(string sku)
+        => sku is "s2" ? throw new GraphQLException("weight of s2 failed") : sku[1] - '0';
+
+    /// <summary>
+    /// Holds back the reply of the second source schema until the node of the first has completed.
+    /// </summary>
+    public sealed class ReplyOrder(string first, string second) : FusionExecutionDiagnosticEventListener
+    {
+        private readonly TaskCompletionSource _firstCompleted =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task WaitForTurnAsync(string schemaName, CancellationToken cancellationToken)
+            => schemaName == second
+                ? _firstCompleted.Task.WaitAsync(cancellationToken)
+                : Task.CompletedTask;
+
+        public override IDisposable ExecuteOperationNode(
+            OperationPlanContext context,
+            OperationExecutionNode node,
+            string schemaName)
+            => schemaName == first
+                ? new Completion(_firstCompleted)
+                : base.ExecuteOperationNode(context, node, schemaName);
+
+        private sealed class Completion(TaskCompletionSource source) : IDisposable
+        {
+            public void Dispose() => source.TrySetResult();
+        }
+    }
+
+    // weights and labels both list the orders with their items, costs requires the weight.
+    // The weight of s2 fails.
+    public static class Weights
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public async Task<List<Order>> GetOrders(
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("weights", cancellationToken);
+                return [new(1), new(2), new(3)];
+            }
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+
+            public List<Item>? Items => [new($"s{Nr}"), new($"s{Nr + 3}")];
+
+            public List<Item?>? NullableItems => [new($"s{Nr}"), new($"s{Nr + 3}")];
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public int Weight => GetWeightOf(Sku);
+
+            public string? Note => $"Note {Sku}";
+        }
+    }
+
+    public static class Labels
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public async Task<List<Order>> GetOrders(
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("labels", cancellationToken);
+                return [new(1), new(2), new(3)];
+            }
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+
+            public List<Item>? Items => [new($"s{Nr}"), new($"s{Nr + 3}")];
+
+            public List<Item?>? NullableItems => [new($"s{Nr}"), new($"s{Nr + 3}")];
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? Label => $"Label {Sku}";
+
+            public int? Stock => Sku is "s2" ? throw new GraphQLException("stock of s2 failed") : 5;
+        }
+    }
+
+    public static class Costs
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? GetCost([Require("weight")] int weight) => $"{Sku}:{weight}";
+        }
+    }
+
+    // orders provides the weight of an item and of its holder, and is asked for the holders again.
+    public static class Orders
+    {
+        public sealed class Query
+        {
+            public List<Order> Orders => [new(1), new(2), new(3)];
+        }
+
+        public sealed record Order(int Nr)
+        {
+            [Provides("weight")]
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item(string Sku)
+        {
+            [ExternalField]
+            public int Weight => GetWeightOf(Sku);
+
+            [Provides("... on Crate { weight } ... on Bag { weight }")]
+            public IHolder? Holder => Sku is "s3" ? new Bag("b3") : new Crate($"c{Sku[1]}");
+        }
+
+        [InterfaceType("Holder")]
+        public interface IHolder
+        {
+            string Sku { get; }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : IHolder
+        {
+            [ExternalField]
+            public int Weight => GetWeightOf(Sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IHolder
+        {
+            [ExternalField]
+            public int Weight => GetWeightOf(Sku);
+        }
+    }
+
+    public static class Shipping
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Crate? GetCrateBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Bag? GetBagBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item(string Sku)
+        {
+            public string? Name => $"Name {Sku}";
+        }
+
+        [InterfaceType("Holder")]
+        public interface IHolder
+        {
+            string? GetHolderCost(int? weight);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : IHolder
+        {
+            public string? GetHolderCost([Require("weight")] int? weight) => $"{Sku}:{weight}";
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IHolder
+        {
+            public string? GetHolderCost([Require("weight")] int? weight) => $"{Sku}:{weight}";
+        }
+    }
+
+    public static class Inventory
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Crate? GetCrateBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Bag? GetBagBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item(string Sku)
+        {
+            public int Weight => 1;
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku)
+        {
+            public int Weight => 1;
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku)
+        {
+            public int Weight => 1;
+        }
+    }
+
+    // depots provides the weight of a crate, tags looks up a holder by its interface, and the cost
+    // of a part requires the weight of the crate or the depot that holds it.
+    public static class Depots
+    {
+        public sealed class Query
+        {
+            public List<Depot> Depots => [new(1), new(2)];
+        }
+
+        [EntityKey("nr")]
+        public sealed record Depot(int Nr)
+        {
+            public int Weight => 10 * Nr;
+
+            [Provides("... on Crate { weight }")]
+            public IHolder? Holder => new Crate($"s{Nr}");
+        }
+
+        [InterfaceType("Holder")]
+        public interface IHolder
+        {
+            string Sku { get; }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : IHolder
+        {
+            [ExternalField]
+            public int Weight => GetWeightOf(Sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IHolder;
+    }
+
+    public static class Parts
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Depot? GetDepotByNr(int nr) => new(nr);
+
+            [Lookup]
+            [Internal]
+            public Crate? GetCrateBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Bag? GetBagBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Part? GetPartById(string id) => new(id);
+        }
+
+        [InterfaceType("Holder")]
+        public interface IHolder
+        {
+            Part? Part { get; }
+        }
+
+        [EntityKey("nr")]
+        [Context("box")]
+        public sealed record Depot(int Nr)
+        {
+            public string? Name => $"Depot {Nr}";
+        }
+
+        [EntityKey("sku")]
+        [Context("box")]
+        public sealed record Crate(string Sku) : IHolder
+        {
+            public Part? Part => new($"p{Sku[1]}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IHolder
+        {
+            public Part? Part => new($"p{Sku[1]}");
+        }
+
+        [EntityKey("id")]
+        public sealed record Part(string Id)
+        {
+            public string? GetCost([Require("$box.weight")] int weight) => $"{Id}:{weight}";
+        }
+    }
+
+    public static class Tags
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public IHolder? GetHolderBySku(string sku) => sku[0] is 'b' ? new Bag(sku) : new Crate(sku);
+
+            [Lookup]
+            [Internal]
+            public Crate? GetCrateBySku(string sku) => new(sku);
+        }
+
+        [InterfaceType("Holder")]
+        [EntityKey("sku")]
+        public interface IHolder
+        {
+            string Sku { get; }
+
+            string? Tag { get; }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : IHolder
+        {
+            public string? Tag => $"Tag {Sku}";
+
+            public int Weight => 1;
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IHolder
+        {
+            public string? Tag => $"Tag {Sku}";
+        }
+    }
+
+    public sealed class ExternalFieldAttribute : ObjectFieldDescriptorAttribute
+    {
+        protected override void OnConfigure(
+            IDescriptorContext context,
+            IObjectFieldDescriptor descriptor,
+            MemberInfo? member)
+            => descriptor.Directive(External.Instance);
+    }
+}

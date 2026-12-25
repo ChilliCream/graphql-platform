@@ -560,8 +560,12 @@ public sealed partial class CompositeResultDocument : IDisposable
         => !selection.IsIncludedUnchecked(_includeFlags)
             || selection.IsDeferredUnchecked(_deferFlags);
 
+    /// <summary>
+    /// Gets a value indicating whether the skip, include and defer conditions of this request
+    /// exclude <paramref name="selection"/> from the response.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool IsExcludedWide(Selection selection)
+    internal bool IsExcludedWide(Selection selection)
         => !selection.IsIncludedWide(_includeFlags, _wideIncludeFlags)
             || selection.IsDeferredWide(_deferFlags, _wideDeferFlags);
 

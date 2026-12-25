@@ -1,0 +1,253 @@
+title: Item_Should_KeepOtherFields_When_ErrorHandlingModeIsNull
+request:
+  onError: "Null"
+  document: |
+    {
+      orders {
+        nr
+        item {
+          weight
+          label
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 1,
+            "item": {
+              "weight": 1,
+              "label": "Label s1"
+            }
+          },
+          {
+            "nr": 2,
+            "item": {
+              "weight": null,
+              "label": "Label s2"
+            }
+          },
+          {
+            "nr": 3,
+            "item": {
+              "weight": 3,
+              "label": "Label s3"
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "weight of s2 failed",
+          "path": [
+            "orders",
+            1,
+            "item"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: weights
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]! @shareable
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        weight: Int!
+        note: String
+      }
+
+      type Order @shareable {
+        nr: Int!
+        item: Item
+        items: [Item!]
+        nullableItems: [Item]
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_e1e304ff_2 {
+              orders {
+                item {
+                  weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "weight of s2 failed",
+                    "path": [
+                      "orders",
+                      1,
+                      "item",
+                      "weight"
+                    ]
+                  }
+                ],
+                "data": {
+                  "orders": [
+                    {
+                      "item": {
+                        "weight": 1
+                      }
+                    },
+                    {
+                      "item": null
+                    },
+                    {
+                      "item": {
+                        "weight": 3
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: labels
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]! @shareable
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        label: String
+        stock: Int
+      }
+
+      type Order @shareable {
+        nr: Int!
+        item: Item
+        items: [Item!]
+        nullableItems: [Item]
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_e1e304ff_1 {
+              orders {
+                nr
+                item {
+                  label
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 1,
+                      "item": {
+                        "label": "Label s1"
+                      }
+                    },
+                    {
+                      "nr": 2,
+                      "item": {
+                        "label": "Label s2"
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "item": {
+                        "label": "Label s3"
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: costs
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        cost(weight: Int! @require(field: "weight")): String
+        sku: String! @shareable
+      }
+operationPlan:
+  id: 09ce7acf90f66ee794e2a2a6d2e14a6ad1a77bc2d5540696e2f0f27e3a2ca7d6
+  operation:
+    - document: |
+        {
+          orders {
+            nr
+            item {
+              weight
+              label
+            }
+          }
+        }
+      kind: Query
+      id: e1e304ff2a0abb727de62d8eef867695
+      hash: e1e304ff2a0abb727de62d8eef867695
+      shortHash: e1e304ff
+  searchSpace: 2
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: labels
+      operation:
+        name: Op_e1e304ff_1
+        kind: Query
+        document: |
+          query Op_e1e304ff_1 {
+            orders {
+              nr
+              item {
+                label
+              }
+            }
+          }
+        hash: 5a6c410dbee4ecbafeb8469751f10515dbfee2bdf50150670c4802ffc73ebf4c
+        shortHash: 5a6c410d
+        xxHash: 12581242543821102302
+      resultSelectionSet: >-
+        { orders { nr item } }
+    - id: 2
+      type: Operation
+      schema: weights
+      operation:
+        name: Op_e1e304ff_2
+        kind: Query
+        document: |
+          query Op_e1e304ff_2 {
+            orders {
+              item {
+                weight
+              }
+            }
+          }
+        hash: f125d14de5803fc57181c69100f525d120daaf4bf2a215eebd096f22662262d4
+        shortHash: f125d14d
+        xxHash: 10819863374999652753
+      resultSelectionSet: >-
+        { orders { item } }
