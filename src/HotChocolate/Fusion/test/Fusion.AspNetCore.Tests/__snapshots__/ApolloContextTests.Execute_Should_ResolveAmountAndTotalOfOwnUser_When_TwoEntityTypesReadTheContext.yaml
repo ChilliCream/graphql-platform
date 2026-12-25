@@ -303,42 +303,6 @@ sourceSchemas:
                   ],
                   "__fusion_1_currencyCode": "EUR"
                 }
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "_entities": [
-                    {
-                      "totalInUserCurrency": 1000
-                    },
-                    {
-                      "totalInUserCurrency": 2000
-                    },
-                    {
-                      "totalInUserCurrency": 5000
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "_entities": [
-                    {
-                      "totalInUserCurrency": 6000
-                    },
-                    {
-                      "totalInUserCurrency": 8000
-                    }
-                  ]
-                }
-              }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
             - document: |
                 query($representations: [_Any!]!, $__fusion_3_currencyCode: String) {
                   _entities(representations: $representations) {
@@ -395,6 +359,35 @@ sourceSchemas:
                 "data": {
                   "_entities": [
                     {
+                      "totalInUserCurrency": 1000
+                    },
+                    {
+                      "totalInUserCurrency": 2000
+                    },
+                    {
+                      "totalInUserCurrency": 5000
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "totalInUserCurrency": 6000
+                    },
+                    {
+                      "totalInUserCurrency": 8000
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
                       "amountInUserCurrency": 100
                     },
                     {
@@ -420,7 +413,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: fb37e966c016810ec6b5a8f26d5e68204e776ffb64c3aca065333a1a9e370569
+  id: 7410d70bcf82c84dcc4f8429ebf2452204fb6f9826fdef9426b45d6b997626bf
   operation:
     - document: |
         {
@@ -473,7 +466,7 @@ operationPlan:
       resultSelectionSet: >-
         { users }
     - id: 2
-      type: ApolloOperation
+      type: ApolloOperationBatch
       schema: billing
       operation:
         name: Op_8a79de87_2
@@ -494,6 +487,7 @@ operationPlan:
         { totalInUserCurrency }
       source: $._entities
       target: $.users.invoices
+      batchingGroupId: 4
       requirements:
         - name: __fusion_1_currencyCode
           type: String
@@ -510,9 +504,8 @@ operationPlan:
             id
       dependencies:
         - id: 1
-        - id: 3
     - id: 3
-      type: ApolloOperation
+      type: ApolloOperationBatch
       schema: billing
       operation:
         name: Op_8a79de87_3
@@ -533,6 +526,7 @@ operationPlan:
         { amountInUserCurrency }
       source: $._entities
       target: $.users.transactions
+      batchingGroupId: 4
       requirements:
         - name: __fusion_3_currencyCode
           type: String

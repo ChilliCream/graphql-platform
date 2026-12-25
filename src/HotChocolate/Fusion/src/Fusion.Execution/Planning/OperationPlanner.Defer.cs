@@ -212,8 +212,8 @@ public sealed partial class OperationPlanner
 
         var index = SelectionSetIndexer.Create(deferredOperation);
 
-        var possiblePlans = new PlanQueue(_schema);
         PlanNode node;
+        SelectionSet? selectionSet = null;
 
         // The anchor type for the mutation, non-root branch below, used to report
         // DeferredMutationLookupRequiredException when no incremental plan is found.
@@ -233,7 +233,6 @@ public sealed partial class OperationPlanner
 
             // A defer anchored at the operation root has nothing to key a lookup off of;
             // it is planned like a normal root-rooted operation.
-            SelectionSet selectionSet;
             (node, selectionSet) = CreateQueryPlanBase(
                 deferredOperation,
                 "defer",
@@ -244,16 +243,6 @@ public sealed partial class OperationPlanner
             if (node.Backlog.IsEmpty)
             {
                 return new DeferIncrementalPlanResult([], null);
-            }
-
-            foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(selectionSet))
-            {
-                possiblePlans.Enqueue(
-                    node with
-                    {
-                        SchemaName = schemaName,
-                        ResolutionCost = resolutionCost
-                    });
             }
         }
         else if (TryLocateNodeFieldAnchor(deferredOperation, descriptor.Path, out var nodeFieldNode))
@@ -275,7 +264,6 @@ public sealed partial class OperationPlanner
                 index,
                 backlog,
                 reservedRequirementIds);
-            possiblePlans.EnqueueBranches(node);
         }
         else
         {
@@ -298,8 +286,7 @@ public sealed partial class OperationPlanner
                 // operation root to source a lookup key, so the incremental plan is seeded as
                 // a normal mutation root fetch instead. The resulting key-only producer step is
                 // later dropped and routed to the parent scope so the mutation runs exactly once.
-                SelectionSet mutationSelectionSet;
-                (node, mutationSelectionSet) = CreateMutationPlanBase(
+                (node, selectionSet) = CreateMutationPlanBase(
                     deferredOperation,
                     "defer",
                     index,
@@ -309,16 +296,6 @@ public sealed partial class OperationPlanner
                 if (node.Backlog.IsEmpty)
                 {
                     return new DeferIncrementalPlanResult([], null);
-                }
-
-                foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(mutationSelectionSet))
-                {
-                    possiblePlans.Enqueue(
-                        node with
-                        {
-                            SchemaName = schemaName,
-                            ResolutionCost = resolutionCost
-                        });
                 }
             }
             else
@@ -345,16 +322,16 @@ public sealed partial class OperationPlanner
                     index,
                     backlog,
                     reservedRequirementIds);
-                possiblePlans.EnqueueBranches(node);
             }
         }
 
-        if (possiblePlans.Count < 1)
-        {
-            possiblePlans.Enqueue(node);
-        }
-
-        var plan = Plan(operationId + "#defer_" + incrementalPlanId, possiblePlans, budget, cancellationToken);
+        var plan = Plan(
+            operationId + "#defer_" + incrementalPlanId,
+            node,
+            selectionSet,
+            budget,
+            hasDeferredFragments: true,
+            cancellationToken);
 
         if (!plan.HasValue)
         {
@@ -2287,7 +2264,7 @@ public sealed partial class OperationPlanner
             return ([], []);
         }
 
-        var ctx = new ExecutionPlanBuildContext(nextNodeId);
+        var ctx = new ExecutionPlanBuildContext(nextNodeId, hasDeferredFragments: true);
 
         planSteps = TransformPlanSteps(planSteps, deferredOperation, marker);
 

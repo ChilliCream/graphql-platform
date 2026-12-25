@@ -26,6 +26,7 @@ public sealed partial class OperationPlanner
         Lookup lookup,
         int dependentStepId,
         int stepDepth,
+        ExecutionNodeCondition[]? conditions,
         OperationPlanStep? excludedStep,
         ref PlanNode current,
         SelectionSetIndexBuilder index,
@@ -107,6 +108,7 @@ public sealed partial class OperationPlanner
                 var leftover = TryInlineRequirements(
                     selections,
                     target,
+                    conditions,
                     workItem.SourceSchemaNodePolicy,
                     dependentStepId,
                     ref current,

@@ -231,7 +231,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 8678bf73c9fcfac01f68e3a06a2bd1d34cfe6d339768f5896e8538aab2048bdb
+  id: e2f6bb34a647252fc2a9153fc939afb7975ab2f68db95149f7da5c1737ad86f1
   operation:
     - document: |
         query GetProduct($id: ID!, $include: Boolean!) {
@@ -349,6 +349,9 @@ operationPlan:
           path: $.node<Product>
           selectionMap: >-
             productId
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 3
     - id: 6
@@ -377,5 +380,8 @@ operationPlan:
           path: $.node<Product>.reviews.author
           selectionMap: >-
             userId
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 5

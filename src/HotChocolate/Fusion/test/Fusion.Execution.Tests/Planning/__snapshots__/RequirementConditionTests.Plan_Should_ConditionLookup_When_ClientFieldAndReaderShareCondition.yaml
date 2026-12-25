@@ -1,0 +1,108 @@
+id: 42917905e85f5342185783c46c71c540c53390b195004f727ff8b5dc17a0d56c
+operation:
+  - document: |
+      query($a: Boolean!, $b: Boolean!) {
+        items {
+          id
+          id @fusion__requirement
+          ownerName @fusion__requirement
+          x: stock @skip(if: $a) @include(if: $b)
+          y: tag @skip(if: $a)
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 6
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+          }
+        }
+      hash: efd9f65c8271fd13995bb7f4dd46e9ad1866548b471f11f9d71703e6370d0319
+      shortHash: efd9f65c
+      xxHash: 8425488985817744940
+    resultSelectionSet: >-
+      { items }
+  - id: 2
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($a: Boolean!, $b: Boolean!, $__fusion_1_id: String!) {
+          itemById(id: $__fusion_1_id) {
+            x: stock @skip(if: $a) @include(if: $b)
+            ownerName
+          }
+        }
+      hash: 46dc31fd79fa2ccf25a2619f07c4c203105c8e4e6e21231e8ad24fbbce02fecd
+      shortHash: 46dc31fd
+      xxHash: 31571930432921276
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { x ownerName }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: false
+    forwardedVariables:
+      - a
+      - b
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: e
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: String!, $__fusion_3_name: String) {
+          itemById(id: $__fusion_2_id) {
+            y: tag(name: $__fusion_3_name)
+          }
+        }
+      hash: 6b1ce3d850c52b849b5d7f5d553d933aad974debbc309b9e2161eeb57160497d
+      shortHash: 6b1ce3d8
+      xxHash: 7629897754279499792
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { y }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_2_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+      - name: __fusion_3_name
+        type: String
+        path: $.items
+        selectionMap: >-
+          ownerName
+    conditions:
+      - variable: $a
+        passingValue: false
+    dependencies:
+      - id: 1
+      - id: 2

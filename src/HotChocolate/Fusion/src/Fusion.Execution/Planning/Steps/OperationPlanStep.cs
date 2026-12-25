@@ -13,7 +13,14 @@ public record OperationPlanStep : PlanStep
     private const int StackAllocWordLimit = 32;
     private const int StackAllocDependentLimit = 32;
 
-    public required OperationDefinitionNode Definition { get; init; }
+    // Holds the definition, or the shared client conditions together with their definition.
+    private readonly object? _definition;
+
+    public required OperationDefinitionNode Definition
+    {
+        get => _definition as OperationDefinitionNode ?? ((SharedClientConditions)_definition!).Definition;
+        init => _definition = value;
+    }
 
     public required ITypeDefinition Type { get; init; }
 
@@ -40,6 +47,35 @@ public record OperationPlanStep : PlanStep
     public Lookup? Lookup { get; init; }
 
     internal EventStreamPlan? EventStreamPlan { get; init; }
+
+    /// <summary>
+    /// The conditions that all selections of the client in this step share, or <c>null</c> when they
+    /// share no more than <see cref="Conditions"/>. Setting <see cref="Definition"/> resets them.
+    /// </summary>
+    internal SharedClientConditions? ClientConditions
+    {
+        get => _definition as SharedClientConditions;
+        init
+        {
+            if (value is not null)
+            {
+                _definition = value;
+            }
+            else if (_definition is SharedClientConditions shared)
+            {
+                _definition = shared.Definition;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets <see cref="ClientConditions"/> for a new definition of this step that adds no selection
+    /// of the client, or <c>null</c> when this step has none.
+    /// </summary>
+    internal SharedClientConditions? GetClientConditionsFor(OperationDefinitionNode definition)
+        => ClientConditions is { } shared
+            ? new SharedClientConditions(definition, shared.Conditions)
+            : null;
 
     public bool DependsOn(OperationPlanStep otherStep, ImmutableList<PlanStep> allSteps)
     {
@@ -143,4 +179,11 @@ public record OperationPlanStep : PlanStep
             }
         }
     }
+
+    /// <summary>
+    /// The conditions that all selections of the client in <paramref name="Definition"/> share.
+    /// </summary>
+    internal sealed record SharedClientConditions(
+        OperationDefinitionNode Definition,
+        ExecutionNodeCondition[] Conditions);
 }

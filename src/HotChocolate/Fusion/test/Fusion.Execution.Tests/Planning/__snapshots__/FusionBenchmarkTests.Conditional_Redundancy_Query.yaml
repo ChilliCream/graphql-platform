@@ -1,4 +1,4 @@
-id: 688af56d10dfbdb4ea1073692585dd80f39bb544b6b65603d05129bc87b8dab1
+id: 3993846dca8c72f5778af56e059e64f8577e5d1f2258b7feffce8ac94e093818
 operation:
   - document: |
       query(
@@ -379,6 +379,11 @@ nodes:
         path: $.viewer.reviews.edges.node.author.reviews.nodes
         selectionMap: >-
           id
+    conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $includeDetails
+        passingValue: true
     dependencies:
       - id: 13
   - id: 4

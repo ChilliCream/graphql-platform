@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Types;
@@ -27,6 +27,25 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
     /// The number of plan nodes currently in the queue.
     /// </summary>
     public int Count => _queue.Count;
+
+    /// <summary>
+    /// Whether planning rejects key providers and step merges that can make the steps of a plan
+    /// depend on each other in a cycle.
+    /// </summary>
+    public bool AvoidCyclicSteps { get; init; }
+
+    /// <summary>
+    /// Whether the planned operation has deferred fragments. The conditions of readers are ignored
+    /// for such an operation.
+    /// </summary>
+    public bool HasDeferredFragments { get; init; }
+
+    /// <summary>
+    /// Gets the conditions that a step has to run for so that a reader with
+    /// <paramref name="conditions"/> can read from it, or <c>null</c> for any step.
+    /// </summary>
+    public ExecutionNodeCondition[]? GetReaderConditions(ExecutionNodeCondition[] conditions)
+        => HasDeferredFragments ? null : conditions;
 
     /// <summary>
     /// Removes and returns the cheapest plan node.
@@ -144,6 +163,11 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         var allCandidateSchemas = candidates is null
             ? planNodeTemplate.GetCandidateSchemas(workItem.SelectionSet.Id)
             : candidates.Select(candidate => candidate.SchemaName).ToImmutableHashSet();
+        allCandidateSchemas = RemoveConditionalSchemas(
+            allCandidateSchemas,
+            planNodeTemplate,
+            workItem.SelectionSet.Id,
+            GetReaderConditions(workItem.Conditions));
 
         // If this work item already carries a chosen lookup, keep it and
         // only align the node schema to the lookup schema.
@@ -286,7 +310,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 {
                     var path = workItem.SelectionSet.Path;
                     if ((!workItem.AllowSourceSchemaReentry && fromSchema == lookup.SchemaName)
-                        || !step.Target.IsParentOfOrSame(path))
+                        || !step.Target.IsParentOfOrSame(path)
+                        || !OperationPlanner.RunsForConditions(step, GetReaderConditions(workItem.Conditions)))
                     {
                         continue;
                     }
@@ -388,7 +413,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 && independent
                 && schema.TryGetBestDirectLookup(type, existingSchemas.Remove(candidate), candidate, out var direct)
                 && !IsSelfCyclicLookup(workItem, direct)
-                && HasIndependentKey(type, workItem.SelectionSet.Path, direct, keyCandidates)
+                && HasIndependentKey(type, workItem, direct, keyCandidates)
                 && !AddsCompetingKeyProvider(type, direct, candidateSchemas, existingSchemas))
             {
                 lookup = direct;
@@ -456,7 +481,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
 
     private bool HasIndependentKey(
         FusionObjectTypeDefinition type,
-        SelectionPath path,
+        OperationWorkItem workItem,
         Lookup lookup,
         (OperationPlanStep Step, int Index, string SchemaName)[] keyCandidates)
     {
@@ -482,7 +507,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             foreach (var (step, _, schemaName) in keyCandidates)
             {
                 if (schemaName != lookup.SchemaName
-                    && step.Target.IsParentOfOrSame(path)
+                    && step.Target.IsParentOfOrSame(workItem.SelectionSet.Path)
+                    && OperationPlanner.RunsForConditions(step, GetReaderConditions(workItem.Conditions))
                     && resolution.ContainsSchema(schemaName)
                     && !resolution.HasRequirements(schemaName))
                 {
@@ -826,6 +852,51 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                     && t.FieldType.Name.Equals(possibleType.Name, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Removes the schemas from <paramref name="schemaNames"/> whose steps can all be skipped
+    /// while a reader with <paramref name="conditions"/> runs.
+    /// </summary>
+    private static ImmutableHashSet<string> RemoveConditionalSchemas(
+        ImmutableHashSet<string> schemaNames,
+        PlanNode plan,
+        uint selectionSetId,
+        ExecutionNodeCondition[]? conditions)
+    {
+        if (conditions is null)
+        {
+            return schemaNames;
+        }
+
+        for (var i = 0; i < plan.Steps.Count; i++)
+        {
+            if (plan.Steps[i] is OperationPlanStep { Conditions.Length: > 0, SchemaName: { } schemaName } step
+                && step.SelectionSets.Contains(selectionSetId)
+                && !HasStepForConditions(plan, selectionSetId, schemaName, conditions))
+            {
+                schemaNames = schemaNames.Remove(schemaName);
+            }
+        }
+
+        return schemaNames;
+
+        static bool HasStepForConditions(
+            PlanNode plan,
+            uint selectionSetId,
+            string schemaName,
+            ExecutionNodeCondition[] conditions)
+        {
+            foreach (var (step, _, candidateSchema) in plan.GetCandidateSteps(selectionSetId))
+            {
+                if (candidateSchema == schemaName && OperationPlanner.RunsForConditions(step, conditions))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     private static double EstimateRemainingCost(PlanNode planNodeTemplate, Backlog branchBacklog)
         => PlannerCostEstimator.EstimateRemainingCost(
             planNodeTemplate.Options,
@@ -992,6 +1063,11 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         var allCandidateSchemas = candidates is null
             ? planNodeTemplate.GetCandidateSchemas(workItem.Selection.SelectionSetId)
             : candidates.Select(candidate => candidate.SchemaName).ToImmutableHashSet();
+        allCandidateSchemas = RemoveConditionalSchemas(
+            allCandidateSchemas,
+            planNodeTemplate,
+            workItem.Selection.SelectionSetId,
+            GetReaderConditions(workItem.Conditions));
         var selectionSetType = workItem.Selection.Field.DeclaringType;
 
         // Requirement planning can fork into inline and lookup paths.
@@ -1094,7 +1170,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         foreach (var (step, _, _) in candidates)
         {
             if (!OperationPlanner.IsEligibleLookupKeyProvider(
-                    step, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
+                    step, path, lookup, GetReaderConditions(item.Conditions), allowReentry, consumerStep,
+                    AvoidCyclicSteps ? item.Dependents : [], plan.Steps, processedSchemas))
             {
                 continue;
             }

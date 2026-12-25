@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 19, 0);
+    public static Version Version { get; } = new(2, 31, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -290,8 +290,6 @@ public sealed partial class OperationPlanner
             // gateway serves directly without planning against any source schema.
             if (!node.Backlog.IsEmpty)
             {
-                var possiblePlans = new PlanQueue(_schema);
-
                 if (mainOperationDefinition.Operation == OperationType.Subscription
                     && TryResolveEventStream(selectionSet, out var subscriptionField))
                 {
@@ -300,6 +298,7 @@ public sealed partial class OperationPlanner
                         node,
                         subscriptionField,
                         budget,
+                        hasDeferredFragments: deferSplit.HasValue,
                         cancellationToken);
 
                     internalOperationDefinition = eventStreamPlan.InternalOperationDefinition;
@@ -308,32 +307,16 @@ public sealed partial class OperationPlanner
                     expandedNodes = eventStreamPlan.ExpandedNodes;
                     stepCount = eventStreamPlan.StepCount;
                 }
-                else
-                {
-                    // Enqueue a seed plan per candidate schema, each represents a possible plan branch.
-                    foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(selectionSet))
-                    {
-                        possiblePlans.Enqueue(
-                            node with
-                            {
-                                SchemaName = schemaName,
-                                ResolutionCost = resolutionCost
-                            });
-                    }
-                }
 
                 if (planSteps.IsEmpty)
                 {
-                    // For plans that cannot be branched we simply enqueue the plan node.
-                    // This often happens when we have computed fields like `node` which will be
-                    // expanded later.
-                    if (possiblePlans.Count < 1)
-                    {
-                        possiblePlans.Enqueue(node);
-                    }
-
-                    // Now that we have seeded the possible plans we can start planning.
-                    var plan = Plan(id, possiblePlans, budget, cancellationToken);
+                    var plan = Plan(
+                        id,
+                        node,
+                        selectionSet,
+                        budget,
+                        hasDeferredFragments: deferSplit.HasValue,
+                        cancellationToken);
 
                     if (!plan.HasValue)
                     {
@@ -430,6 +413,7 @@ public sealed partial class OperationPlanner
                 operation,
                 mainOperationDefinition,
                 planSteps,
+                hasDeferredFragments: deferSplit.HasValue,
                 deliveryGroups,
                 incrementalPlans,
                 searchSpace,
@@ -548,10 +532,82 @@ public sealed partial class OperationPlanner
 
     private PlanResult? Plan(
         string operationId,
-        PlanQueue possiblePlans,
+        PlanNode seed,
+        SelectionSet? selectionSet,
         PlanningBudget budget,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
+        var possiblePlans = CreateSeededQueue(seed, selectionSet, avoidCyclicSteps: false, hasDeferredFragments);
+        var plan = Search(operationId, possiblePlans, budget, out var stats, cancellationToken);
+
+        if (plan.HasValue || !stats.HasCyclicPlans || hasDeferredFragments)
+        {
+            return plan;
+        }
+
+        // Every complete plan was cyclic, so a second search rejects the choices that close a cycle.
+        // It runs only when the first search finds no plan, so a plan found without it is kept.
+        possiblePlans = CreateSeededQueue(seed, selectionSet, avoidCyclicSteps: true, hasDeferredFragments);
+        plan = Search(operationId, possiblePlans, budget, out var retryStats, cancellationToken);
+
+        return plan is { } result
+            ? result with
+            {
+                SearchSpace = Math.Max(stats.SearchSpace, retryStats.SearchSpace),
+                ExpandedNodes = stats.ExpandedNodes + retryStats.ExpandedNodes
+            }
+            : null;
+    }
+
+    // Creates a queue with the plans that a search starts from: one per schema that can resolve the
+    // selection set, the branches of the next work item if there is no selection set, or only the
+    // seed if it already has a schema or cannot be branched.
+    private PlanQueue CreateSeededQueue(
+        PlanNode seed,
+        SelectionSet? selectionSet,
+        bool avoidCyclicSteps,
+        bool hasDeferredFragments)
+    {
+        var possiblePlans = new PlanQueue(_schema)
+        {
+            AvoidCyclicSteps = avoidCyclicSteps,
+            HasDeferredFragments = hasDeferredFragments
+        };
+
+        if (selectionSet is not null)
+        {
+            foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(selectionSet))
+            {
+                possiblePlans.Enqueue(
+                    seed with
+                    {
+                        SchemaName = schemaName,
+                        ResolutionCost = resolutionCost
+                    });
+            }
+        }
+        else if (seed.SchemaName == Planning.PlanNode.UnresolvedSchemaName)
+        {
+            possiblePlans.EnqueueBranches(seed);
+        }
+
+        if (possiblePlans.Count < 1)
+        {
+            possiblePlans.Enqueue(seed);
+        }
+
+        return possiblePlans;
+    }
+
+    private PlanResult? Search(
+        string operationId,
+        PlanQueue possiblePlans,
+        PlanningBudget budget,
+        out SearchStats stats,
+        CancellationToken cancellationToken)
+    {
+        var hasCyclicPlans = false;
         var eventSource = PlannerEventSource.Log;
         var emitPlannerEvents = budget.EmitPlannerEvents;
         var searchSpace = possiblePlans.Count;
@@ -572,6 +628,7 @@ public sealed partial class OperationPlanner
         // We discard a cyclic greedy plan here and reject cyclic candidates during the search below.
         if (bestCompletePlan is not null && HasCyclicStepDependencies(bestCompletePlan.Steps))
         {
+            hasCyclicPlans = true;
             bestCompletePlan = null;
         }
 
@@ -616,6 +673,7 @@ public sealed partial class OperationPlanner
                 // Reject candidates whose step-dependency graph is cyclic; they cannot be scheduled.
                 if (HasCyclicStepDependencies(current.Steps))
                 {
+                    hasCyclicPlans = true;
                     continue;
                 }
 
@@ -691,6 +749,8 @@ public sealed partial class OperationPlanner
             budget.EnsureQueueSize(operationId, queueCountAfterExpansion);
         }
 
+        stats = new SearchStats(searchSpace, expandedNodes, hasCyclicPlans);
+
         if (bestCompletePlan is null)
         {
             return null;
@@ -728,7 +788,11 @@ public sealed partial class OperationPlanner
             return null;
         }
 
-        var candidates = new PlanQueue(_schema);
+        var candidates = new PlanQueue(_schema)
+        {
+            AvoidCyclicSteps = possiblePlans.AvoidCyclicSteps,
+            HasDeferredFragments = possiblePlans.HasDeferredFragments
+        };
 
         while (true)
         {
@@ -966,18 +1030,17 @@ public sealed partial class OperationPlanner
         PlanNode seed,
         SubscriptionField subscriptionField,
         PlanningBudget budget,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
-        var possiblePlans = new PlanQueue(_schema);
-        possiblePlans.Enqueue(
-            seed with
-            {
-                SchemaName = subscriptionField.SchemaName,
-                EventStreamDirective = subscriptionField.Directive,
-                ResolutionCost = 0
-            });
+        seed = seed with
+        {
+            SchemaName = subscriptionField.SchemaName,
+            EventStreamDirective = subscriptionField.Directive,
+            ResolutionCost = 0
+        };
 
-        var plan = Plan(operationId, possiblePlans, budget, cancellationToken);
+        var plan = Plan(operationId, seed, selectionSet: null, budget, hasDeferredFragments, cancellationToken);
 
         if (!plan.HasValue)
         {
@@ -1122,7 +1185,15 @@ public sealed partial class OperationPlanner
         PlanNode current,
         Backlog backlog,
         PlanQueue possiblePlans)
-        => PlanSelections(workItem, current, null, backlog, possiblePlans, depthUpdates: null);
+        => PlanSelections(
+            workItem,
+            current,
+            lookup: null,
+            backlog,
+            possiblePlans,
+            depthUpdates: null,
+            stepConditions: workItem.Conditions,
+            clientConditions: workItem.Conditions);
 
     private void PlanLookupSelections(
         OperationWorkItem workItem,
@@ -1132,16 +1203,23 @@ public sealed partial class OperationPlanner
         PlanQueue possiblePlans)
     {
         var depthUpdates = CreateDependencyDepthUpdates(current);
+        var stepId = current.Steps.NextId();
+        var clientConditions = possiblePlans.HasDeferredFragments
+            ? workItem.Conditions
+            : GetLookupStepConditions(workItem, lookup.SchemaName);
+        var stepConditions = clientConditions;
         current = InlineLookupRequirements(
             workItem.SelectionSet,
             current,
             lookup,
             workItem.EstimatedDepth,
             backlog,
-            workItem.Conditions,
+            stepConditions,
+            possiblePlans.GetReaderConditions(stepConditions),
             workItem.AllowSourceSchemaReentry,
             workItem.SourceSchemaNodePolicy,
             consumerStep: null,
+            possiblePlans.AvoidCyclicSteps ? workItem.Dependents : [],
             depthUpdates,
             out var unresolvedRequirements);
 
@@ -1169,13 +1247,94 @@ public sealed partial class OperationPlanner
             return;
         }
 
+        // The step only has to keep the conditions of its selections when a step that provides
+        // its key relies on them. Otherwise it stays open to readers with other conditions.
+        if (current.Backlog.HasSameItems(backlog)
+            && !HasConditionalProvider(current.Steps, stepId, workItem.Conditions))
+        {
+            stepConditions = workItem.Conditions;
+        }
+
         PlanSelections(
             workItem,
             current,
             lookup,
             current.Backlog,
             possiblePlans,
-            depthUpdates);
+            depthUpdates,
+            stepConditions,
+            clientConditions);
+    }
+
+    // Gets the conditions of the work item and the conditions that all of its selections that the
+    // schema can serve have in common.
+    private static ExecutionNodeCondition[] GetLookupStepConditions(
+        OperationWorkItem workItem,
+        string schemaName)
+    {
+        List<ISelectionNode>? selections = null;
+        var availableSelections = workItem.SelectionSet.Selections;
+
+        for (var i = 0; i < availableSelections.Count; i++)
+        {
+            var selection = availableSelections[i];
+
+            if (selection is FieldNode field
+                && workItem.SelectionSet.Type is FusionComplexTypeDefinition type
+                && type.Fields.TryGetField(field.Name.Value, allowInaccessibleFields: true, out var definition)
+                && !definition.Sources.TryGetMember(schemaName, out _))
+            {
+                continue;
+            }
+
+            if (selection.Directives.Count == 0)
+            {
+                return workItem.Conditions;
+            }
+
+            selections ??= [];
+            selections.Add(selection);
+        }
+
+        if (selections is null)
+        {
+            return workItem.Conditions;
+        }
+
+        var leafConditions = new List<HashSet<ExecutionNodeCondition>>();
+        CollectLeafConditions(new SelectionSetNode(selections), [], leafConditions);
+
+        if (leafConditions.Count == 0)
+        {
+            return workItem.Conditions;
+        }
+
+        var commonConditions = leafConditions[0];
+
+        for (var i = 1; i < leafConditions.Count; i++)
+        {
+            commonConditions.IntersectWith(leafConditions[i]);
+        }
+
+        return CombineConditions(workItem.Conditions, SortConditions(commonConditions));
+    }
+
+    private static bool HasConditionalProvider(
+        ImmutableList<PlanStep> steps,
+        int stepId,
+        ExecutionNodeCondition[] conditions)
+    {
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (steps[i] is OperationPlanStep { Conditions.Length: > 0 } step
+                && step.Dependents.Contains(stepId)
+                && !RunsForConditions(step, conditions))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void PlanSelections(
@@ -1184,7 +1343,9 @@ public sealed partial class OperationPlanner
         Lookup? lookup,
         Backlog backlog,
         PlanQueue possiblePlans,
-        List<(int Provider, int Dependent)>? depthUpdates)
+        List<(int Provider, int Dependent)>? depthUpdates,
+        ExecutionNodeCondition[] stepConditions,
+        ExecutionNodeCondition[] clientConditions)
     {
         var stepId = current.Steps.NextId();
         var stepDepth = current.Options.UseDependencyDepth
@@ -1239,7 +1400,7 @@ public sealed partial class OperationPlanner
         // Steps that depend on this work item's data also depend on the parts that
         // this step could not resolve, so the child lookups inherit its dependents.
         backlog = backlog.PushUnresolvable(
-            unresolvable,
+            AddConditions(unresolvable, possiblePlans.GetReaderConditions(workItem.Conditions)),
             current.SchemaName,
             stepDepth,
             dependents: workItem.Dependents,
@@ -1252,7 +1413,7 @@ public sealed partial class OperationPlanner
                 : null,
             keyProviderStepId: current.Options.UseDependencyDepth ? stepId : null);
         backlog = backlog.PushRequirements(
-            fieldsWithRequirements,
+            AddConditions(fieldsWithRequirements, possiblePlans.GetReaderConditions(workItem.Conditions)),
             new StepConsumer(stepId),
             workItem.Dependents,
             stepDepth,
@@ -1324,7 +1485,10 @@ public sealed partial class OperationPlanner
             SelectionSets = SelectionSetIndexer.CreateIdSet(definition.SelectionSet, index),
             Dependents = workItem.Dependents,
             Requirements = requirements,
-            Conditions = workItem.Conditions,
+            Conditions = stepConditions,
+            ClientConditions = clientConditions.Length > stepConditions.Length
+                ? new OperationPlanStep.SharedClientConditions(definition, clientConditions)
+                : null,
             Target = workItem.SelectionSet.Path,
             Source = source,
             Lookup = lookup
@@ -1372,10 +1536,12 @@ public sealed partial class OperationPlanner
         Lookup lookup,
         int lookupStepDepth,
         Backlog backlog,
-        ExecutionNodeCondition[]? conditions,
+        ExecutionNodeCondition[] conditions,
+        ExecutionNodeCondition[]? readerConditions,
         bool allowSourceSchemaReentry,
         SourceSchemaNodePlanningPolicy? sourceSchemaNodePolicy,
         OperationPlanStep? consumerStep,
+        ImmutableHashSet<int> excludedDependents,
         List<(int Provider, int Dependent)>? depthUpdates,
         out SelectionSetNode? unresolvedRequirements)
     {
@@ -1422,7 +1588,8 @@ public sealed partial class OperationPlanner
         foreach (var (step, stepIndex, _) in current.GetCandidateSteps(workItemSelectionSet.Id))
         {
             if (!IsEligibleLookupKeyProvider(
-                    step, workItemSelectionSet.Path, lookup, allowSourceSchemaReentry, consumerStep, steps, processed))
+                    step, workItemSelectionSet.Path, lookup, readerConditions, allowSourceSchemaReentry,
+                    consumerStep, excludedDependents, steps, processed))
             {
                 continue;
             }
@@ -1467,6 +1634,7 @@ public sealed partial class OperationPlanner
                 var updatedStep = step with
                 {
                     Definition = operation,
+                    ClientConditions = step.GetClientConditionsFor(operation),
 
                     // we need to update the selection sets that this plan step
                     // has as the requirement could have introduced new ones.
@@ -1485,7 +1653,7 @@ public sealed partial class OperationPlanner
                 // fields of the inlined requirement that carry their own requirements are not
                 // resolvable in the step yet, so they are planned on behalf of the step.
                 backlog = backlog.PushRequirements(
-                    fieldsWithRequirements,
+                    AddConditions(fieldsWithRequirements, readerConditions),
                     new StepConsumer(step.Id),
                     [lookupStepId],
                     GetOperationStepDepth(current, step.Id),
@@ -1502,7 +1670,7 @@ public sealed partial class OperationPlanner
                     }
 
                     backlog = backlog.PushUnresolvable(
-                        unresolvable,
+                        AddConditions(unresolvable, readerConditions),
                         current.SchemaName,
                         GetOperationStepDepth(current, step.Id),
                         dependents: ImmutableHashSet<int>.Empty.Add(lookupStepId),
@@ -1526,8 +1694,10 @@ public sealed partial class OperationPlanner
                 steps,
                 index,
                 workItemSelectionSet.Id,
-                workItemSelectionSet.Path) is { } ancestorMatch
+                workItemSelectionSet.Path,
+                readerConditions) is { } ancestorMatch
             && (consumerStep is null || !ancestorMatch.Step.DependsOn(consumerStep, steps))
+            && !IsOrDependsOnAny(ancestorMatch.Step, excludedDependents, steps)
             && processed.Add(ancestorMatch.Step.SchemaName!)
             && (allowSourceSchemaReentry
                 || !lookup.SchemaName.Equals(ancestorMatch.Step.SchemaName)
@@ -1548,7 +1718,7 @@ public sealed partial class OperationPlanner
                 depthUpdates?.Add((ancestorMatch.Step.Id, lookupStepId));
 
                 backlog = backlog.PushRequirements(
-                    ancestorFieldsWithRequirements,
+                    AddConditions(ancestorFieldsWithRequirements, readerConditions),
                     new StepConsumer(ancestorMatch.Step.Id),
                     [lookupStepId],
                     GetOperationStepDepth(current, ancestorMatch.Step.Id),
@@ -1565,7 +1735,7 @@ public sealed partial class OperationPlanner
                     }
 
                     backlog = backlog.PushUnresolvable(
-                        unresolvable,
+                        AddConditions(unresolvable, readerConditions),
                         current.SchemaName,
                         GetOperationStepDepth(current, ancestorMatch.Step.Id),
                         dependents: ImmutableHashSet<int>.Empty.Add(lookupStepId),
@@ -1594,7 +1764,7 @@ public sealed partial class OperationPlanner
                 depthUpdates is null
                     ? lookupStepDepth
                     : GetNewStepDepth(current, lookupStepId, depthUpdates) - 1,
-                conditions ?? [],
+                conditions,
                 sourceSchemaNodePolicy);
         }
 
@@ -1780,12 +1950,16 @@ public sealed partial class OperationPlanner
         OperationPlanStep step,
         SelectionPath path,
         Lookup lookup,
+        ExecutionNodeCondition[]? conditions,
         bool allowSourceSchemaReentry,
         OperationPlanStep? consumerStep,
+        ImmutableHashSet<int> excludedDependents,
         ImmutableList<PlanStep> steps,
         HashSet<string> processedSchemas)
         => step.Target.IsParentOfOrSame(path)
+            && RunsForConditions(step, conditions)
             && (consumerStep is null || !step.DependsOn(consumerStep, steps))
+            && !IsOrDependsOnAny(step, excludedDependents, steps)
             && processedSchemas.Add(step.SchemaName!)
             && (allowSourceSchemaReentry
                 || !lookup.SchemaName.Equals(step.SchemaName)
@@ -1995,6 +2169,8 @@ public sealed partial class OperationPlanner
                     stepConsumer.StepId,
                     ref current,
                     currentStep,
+                    // the field becomes part of the step, so the step reads the requirements.
+                    possiblePlans.GetReaderConditions(currentStep.Conditions),
                     index,
                     ref backlog,
                     ref steps,
@@ -2039,6 +2215,7 @@ public sealed partial class OperationPlanner
                     : workItem.EstimatedDepth,
                 workItem.Selection,
                 workItem.Dependents,
+                possiblePlans.GetReaderConditions(workItem.Conditions),
                 current,
                 index,
                 ref backlog,
@@ -2077,7 +2254,11 @@ public sealed partial class OperationPlanner
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
         }
 
-        var updatedStep = currentStep with { Definition = operation, Requirements = requirements };
+        var updatedStep = currentStep with
+        {
+            Definition = operation,
+            Requirements = requirements
+        };
 
         steps = steps.SetById(updatedStep);
         var remainingCost =
@@ -2138,6 +2319,7 @@ public sealed partial class OperationPlanner
                 workItem,
                 lookup,
                 stepConsumer.StepId,
+                possiblePlans,
                 out var existingStep,
                 out var existingStepIndex);
 
@@ -2156,12 +2338,14 @@ public sealed partial class OperationPlanner
                 workItem.EstimatedDepth,
                 backlog,
                 workItem.Conditions,
+                possiblePlans.GetReaderConditions(workItem.Conditions),
                 // A field that reads from a context is resolved through a lookup of the schema
                 // that serves the step of its parent, so that step provides the lookup key.
                 allowSourceSchemaReentry: workItem.Selection.Field.Sources[current.SchemaName]
                     .Requirements is { ContextRequirements.Count: > 0 },
                 workItem.SourceSchemaNodePolicy,
                 currentStep,
+                possiblePlans.AvoidCyclicSteps ? workItem.Dependents : [],
                 depthUpdates,
                 out _);
             backlog = current.Backlog;
@@ -2213,6 +2397,7 @@ public sealed partial class OperationPlanner
                     stepId,
                     ref current,
                     mergeWithExistingStep ? existingStep : currentStep,
+                    possiblePlans.GetReaderConditions(workItem.Conditions),
                     indexBuilder,
                     ref backlog,
                     ref steps,
@@ -2231,6 +2416,7 @@ public sealed partial class OperationPlanner
                 lookup,
                 stepId,
                 stepDepth,
+                possiblePlans.GetReaderConditions(workItem.Conditions),
                 mergeWithExistingStep ? existingStep : null,
                 ref current,
                 indexBuilder,
@@ -2321,6 +2507,7 @@ public sealed partial class OperationPlanner
                 stepDepth,
                 workItem.Selection,
                 workItem.Dependents,
+                possiblePlans.GetReaderConditions(workItem.Conditions),
                 current,
                 indexBuilder,
                 ref backlog,
@@ -2467,8 +2654,9 @@ public sealed partial class OperationPlanner
             RootSelectionSetId = index.GetId(selectionSetNode),
             SelectionSets = SelectionSetIndexer.CreateIdSet(definition.SelectionSet, indexBuilder),
             Requirements = requirements,
-            // The consumer step lists this lookup as a dependent when it provides the lookup key.
-            Dependents = currentStep.Dependents.Remove(stepId),
+            Dependents = possiblePlans.HasDeferredFragments
+                ? currentStep.Dependents.Remove(stepId)
+                : workItem.Dependents,
             Conditions = workItem.Conditions,
             Target = workItem.Selection.Path,
             Source = source,
@@ -2514,6 +2702,7 @@ public sealed partial class OperationPlanner
         FieldRequirementWorkItem workItem,
         Lookup lookup,
         int consumerStepId,
+        PlanQueue possiblePlans,
         out OperationPlanStep step,
         out int stepIndex)
     {
@@ -2529,7 +2718,10 @@ public sealed partial class OperationPlanner
                     workItem.Selection.Field.DeclaringType.Name,
                     StringComparison.Ordinal)
                 && ConditionsEqual(candidate.Conditions, workItem.Conditions)
-                && !IsOrDependsOnAny(candidate, workItem.Dependents, current.Steps))
+                && !IsOrDependsOnAny(candidate, workItem.Dependents, current.Steps)
+                && (!possiblePlans.AvoidCyclicSteps || candidate.Dependents.IsSubsetOf(workItem.Dependents))
+                && (possiblePlans.HasDeferredFragments
+                    || !DelaysConditionalDependents(candidate, workItem, current.Steps)))
             {
                 step = candidate;
                 stepIndex = i;
@@ -2582,6 +2774,108 @@ public sealed partial class OperationPlanner
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Determines whether other dependents of the key-only step <paramref name="candidate"/> wait for
+    /// the requirements of <paramref name="workItem"/> when its field is merged into the step. Always
+    /// <c>false</c> when neither the work item nor a step has conditions.
+    /// </summary>
+    private static bool DelaysConditionalDependents(
+        OperationPlanStep candidate,
+        FieldRequirementWorkItem workItem,
+        ImmutableList<PlanStep> steps)
+        => IsKeyOnlyLookup(candidate)
+            && (workItem.Conditions.Length > 0 || HasConditionalStep(steps))
+            && !candidate.Dependents.IsSubsetOf(workItem.Dependents);
+
+    private static bool HasConditionalStep(ImmutableList<PlanStep> steps)
+    {
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (steps[i] is OperationPlanStep { Conditions.Length: > 0 })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Determines whether <paramref name="step"/> runs whenever a reader with
+    /// <paramref name="conditions"/> runs, so that the reader can depend on it.
+    /// </summary>
+    internal static bool RunsForConditions(
+        OperationPlanStep step,
+        ExecutionNodeCondition[]? conditions)
+        => step.Conditions.Length == 0 || conditions is null || IsSubset(step.Conditions, conditions);
+
+    private static bool IsSubset(ExecutionNodeCondition[] subset, ExecutionNodeCondition[] superset)
+    {
+        foreach (var condition in subset)
+        {
+            if (Array.IndexOf(superset, condition) < 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Adds the conditions of a reader to the conditions of the selection sets planned for it.
+    private static ImmutableStack<ConditionedSelectionSet> AddConditions(
+        ImmutableStack<ConditionedSelectionSet> selectionSets,
+        ExecutionNodeCondition[]? conditions)
+    {
+        if (conditions is null or [] || selectionSets.IsEmpty)
+        {
+            return selectionSets;
+        }
+
+        var result = ImmutableStack<ConditionedSelectionSet>.Empty;
+
+        foreach (var entry in selectionSets.Reverse())
+        {
+            result = result.Push(entry with { Conditions = CombineConditions(conditions, entry.Conditions) });
+        }
+
+        return result;
+    }
+
+    // Adds the conditions of a reader to the conditions of the fields planned for it.
+    private static ImmutableStack<ConditionedFieldSelection> AddConditions(
+        ImmutableStack<ConditionedFieldSelection> fields,
+        ExecutionNodeCondition[]? conditions)
+    {
+        if (conditions is null or [] || fields.IsEmpty)
+        {
+            return fields;
+        }
+
+        var result = ImmutableStack<ConditionedFieldSelection>.Empty;
+
+        foreach (var entry in fields.Reverse())
+        {
+            result = result.Push(entry with { Conditions = CombineConditions(conditions, entry.Conditions) });
+        }
+
+        return result;
+    }
+
+    private static ExecutionNodeCondition[] CombineConditions(
+        ExecutionNodeCondition[]? conditions,
+        ExecutionNodeCondition[] additionalConditions)
+    {
+        if (conditions is null || IsSubset(conditions, additionalConditions))
+        {
+            return additionalConditions;
+        }
+
+        return IsSubset(additionalConditions, conditions)
+            ? conditions
+            : [.. conditions.Union(additionalConditions)];
     }
 
     private void PlanNodeLookup(
@@ -3038,6 +3332,7 @@ public sealed partial class OperationPlanner
         int stepDepth,
         FieldSelection selection,
         ImmutableHashSet<int> dependents,
+        ExecutionNodeCondition[]? conditions,
         PlanNode current,
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
@@ -3076,13 +3371,13 @@ public sealed partial class OperationPlanner
             ? null
             : SourceSchemaNodePlanningPolicy.Descendant;
         backlog = backlog.PushUnresolvable(
-            unresolvable,
+            AddConditions(unresolvable, conditions),
             current.SchemaName,
             stepDepth,
             sourceSchemaNodePolicy: descendantPolicy,
             keyProviderStepId: current.Options.UseDependencyDepth ? stepId : null);
         backlog = backlog.PushRequirements(
-            fieldsWithRequirements,
+            AddConditions(fieldsWithRequirements, conditions),
             new StepConsumer(stepId),
             dependents,
             stepDepth,
@@ -3191,6 +3486,7 @@ public sealed partial class OperationPlanner
         int dependentStepId,
         ref PlanNode current,
         OperationPlanStep currentStep,
+        ExecutionNodeCondition[]? conditions,
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
         ref ImmutableList<PlanStep> steps,
@@ -3212,6 +3508,7 @@ public sealed partial class OperationPlanner
                 workItem.Selection.SelectionSetId,
                 workItem.Selection.Field.DeclaringType,
                 workItem.Selection.Path),
+            conditions,
             workItem.SourceSchemaNodePolicy,
             dependentStepId,
             ref current,
@@ -3226,11 +3523,13 @@ public sealed partial class OperationPlanner
 
     // Tries to inline the requirement selections into the steps that select the selection set of
     // the target. Returns the selections that no step could take, or null if all were inlined.
-    // The excluded step and the steps that depend on it never take the selections, and steps of
-    // the requiring schema only take them when allowRequiringSchemaSteps is set.
+    // The excluded step, the steps that depend on it, and the steps that do not run for all
+    // readers with the conditions never take the selections. Steps of the requiring schema only
+    // take them when allowRequiringSchemaSteps is set.
     private SelectionSetNode? TryInlineRequirements(
         SelectionSetNode requirementSelections,
         RequirementTarget target,
+        ExecutionNodeCondition[]? conditions,
         SourceSchemaNodePlanningPolicy? sourceSchemaNodePolicy,
         int dependentStepId,
         ref PlanNode current,
@@ -3296,6 +3595,13 @@ public sealed partial class OperationPlanner
 
         foreach (var (step, stepIndex, schemaName) in current.GetCandidateSteps(target.SelectionSetId))
         {
+            if (!RunsForConditions(step, conditions))
+            {
+                // we cannot inline the field requirements into a step that can be skipped
+                // while the step that reads them runs.
+                continue;
+            }
+
             if (IsOrDependsOn(step, excludedStep, steps))
             {
                 // we cannot inline the field requirements into the step that requires
@@ -3344,7 +3650,7 @@ public sealed partial class OperationPlanner
             // fields of the inlined requirement that carry their own requirements are not
             // resolvable in the step yet, so they are planned on behalf of the step.
             backlog = backlog.PushRequirements(
-                nestedFieldsWithRequirements,
+                AddConditions(nestedFieldsWithRequirements, conditions),
                 new StepConsumer(step.Id),
                 [dependentStepId],
                 GetOperationStepDepth(current, step.Id),
@@ -3379,7 +3685,7 @@ public sealed partial class OperationPlanner
                             Dependents = ImmutableHashSet<int>.Empty.Add(dependentStepId),
                             ParentDepth = GetOperationStepDepth(current, step.Id),
                             KeyProviderStepId = current.Options.UseDependencyDepth ? step.Id : null,
-                            Conditions = entry.Conditions,
+                            Conditions = CombineConditions(conditions, entry.Conditions),
                             SourceSchemaNodePolicy = sourceSchemaNodePolicy is null
                                 ? null
                                 : SourceSchemaNodePlanningPolicy.Descendant
@@ -3417,7 +3723,8 @@ public sealed partial class OperationPlanner
                 steps,
                 index,
                 target.SelectionSetId,
-                target.Path) is { } ancestorMatch
+                target.Path,
+                conditions) is { } ancestorMatch
             && !IsOrDependsOn(ancestorMatch.Step, excludedStep, steps)
             && (allowRequiringSchemaSteps
                 || !string.Equals(ancestorMatch.Step.SchemaName, current.SchemaName, StringComparison.Ordinal)))
@@ -3435,7 +3742,7 @@ public sealed partial class OperationPlanner
                 }
 
                 backlog = backlog.PushRequirements(
-                    nestedAncestorFieldsWithRequirements,
+                    AddConditions(nestedAncestorFieldsWithRequirements, conditions),
                     new StepConsumer(ancestorMatch.Step.Id),
                     [dependentStepId],
                     GetOperationStepDepth(current, ancestorMatch.Step.Id),
@@ -3464,7 +3771,7 @@ public sealed partial class OperationPlanner
                                 Dependents = ImmutableHashSet<int>.Empty.Add(dependentStepId),
                                 ParentDepth = GetOperationStepDepth(current, ancestorMatch.Step.Id),
                                 KeyProviderStepId = current.Options.UseDependencyDepth ? ancestorMatch.Step.Id : null,
-                                Conditions = entry.Conditions,
+                                Conditions = CombineConditions(conditions, entry.Conditions),
                                 SourceSchemaNodePolicy = sourceSchemaNodePolicy is null
                                     ? null
                                     : SourceSchemaNodePlanningPolicy.Descendant
@@ -3636,6 +3943,7 @@ public sealed partial class OperationPlanner
         updatedStep = step with
         {
             Definition = operation,
+            ClientConditions = step.GetClientConditionsFor(operation),
 
             // the requirement can introduce selection sets whose unresolvable children are
             // planned as lookups, and those lookups read their key from this step.
@@ -4692,7 +5000,8 @@ public sealed partial class OperationPlanner
         ImmutableList<PlanStep> steps,
         SelectionSetIndexBuilder index,
         uint targetSelectionSetId,
-        SelectionPath targetPath)
+        SelectionPath targetPath,
+        ExecutionNodeCondition[]? conditions)
     {
         // Walk the internal operation AST depth-first, tracking:
         // - A stack of (SelectionSetNode, ISelectionNode, ITypeDefinition) from root to current
@@ -4702,7 +5011,7 @@ public sealed partial class OperationPlanner
 
         return WalkSelectionSet(
             internalOperation.SelectionSet, rootType, path,
-            SelectionPath.Root, _schema, steps, index, targetSelectionSetId, targetPath);
+            SelectionPath.Root, _schema, steps, index, targetSelectionSetId, targetPath, conditions);
 
         static AncestorStepMatch? WalkSelectionSet(
             SelectionSetNode selectionSet,
@@ -4713,7 +5022,8 @@ public sealed partial class OperationPlanner
             ImmutableList<PlanStep> steps,
             SelectionSetIndexBuilder index,
             uint targetSelectionSetId,
-            SelectionPath targetPath)
+            SelectionPath targetPath,
+            ExecutionNodeCondition[]? conditions)
         {
             var selectionSetId = index.GetId(selectionSet);
 
@@ -4739,6 +5049,7 @@ public sealed partial class OperationPlanner
                             && step.SelectionSets.Contains(candidateSelectionSetId)
                             && step.Target.IsParentOfOrSame(targetPath)
                             && !string.IsNullOrEmpty(step.SchemaName)
+                            && RunsForConditions(step, conditions)
                             && IsConnectorChainResolvable(path, i, currentType, step.SchemaName))
                         {
                             var connectors = new List<AncestorConnector>(path.Count - i);
@@ -4787,7 +5098,8 @@ public sealed partial class OperationPlanner
                                 steps,
                                 index,
                                 targetSelectionSetId,
-                                targetPath);
+                                targetPath,
+                                conditions);
                             if (result is not null)
                             {
                                 return result;
@@ -4816,7 +5128,8 @@ public sealed partial class OperationPlanner
                             steps,
                             index,
                             targetSelectionSetId,
-                            targetPath);
+                            targetPath,
+                            conditions);
                         if (fragmentResult is not null)
                         {
                             return fragmentResult;
@@ -4945,6 +5258,7 @@ public sealed partial class OperationPlanner
         var updatedStep = match.Step with
         {
             Definition = operation,
+            ClientConditions = match.Step.GetClientConditionsFor(operation),
             SelectionSets = SelectionSetIndexer.CreateIdSet(operation.SelectionSet, index),
             Dependents = match.Step.Dependents.Add(dependentStepId)
         };
@@ -5043,6 +5357,11 @@ public sealed partial class OperationPlanner
         int SearchSpace,
         int ExpandedNodes,
         int StepCount);
+
+    private readonly record struct SearchStats(
+        int SearchSpace,
+        int ExpandedNodes,
+        bool HasCyclicPlans);
 
     private readonly struct OperationStepCostState(
         int maxDepth,
