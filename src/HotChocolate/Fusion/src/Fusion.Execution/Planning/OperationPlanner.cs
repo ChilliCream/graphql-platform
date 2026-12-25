@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 28, 0);
+    public static Version Version { get; } = new(2, 21, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1239,7 +1239,7 @@ public sealed partial class OperationPlanner
         // Steps that depend on this work item's data also depend on the parts that
         // this step could not resolve, so the child lookups inherit its dependents.
         backlog = backlog.PushUnresolvable(
-            unresolvable,
+            KeepConditions(current, workItem, unresolvable),
             current.SchemaName,
             stepDepth,
             dependents: workItem.Dependents,
@@ -1422,7 +1422,14 @@ public sealed partial class OperationPlanner
         foreach (var (step, stepIndex, _) in current.GetCandidateSteps(workItemSelectionSet.Id))
         {
             if (!IsEligibleLookupKeyProvider(
-                    step, workItemSelectionSet.Path, lookup, allowSourceSchemaReentry, consumerStep, steps, processed))
+                    _schema,
+                    step,
+                    workItemSelectionSet.Path,
+                    lookup,
+                    allowSourceSchemaReentry,
+                    consumerStep,
+                    steps,
+                    processed))
             {
                 continue;
             }
@@ -1777,6 +1784,7 @@ public sealed partial class OperationPlanner
     }
 
     internal static bool IsEligibleLookupKeyProvider(
+        FusionSchemaDefinition schema,
         OperationPlanStep step,
         SelectionPath path,
         Lookup lookup,
@@ -1786,6 +1794,7 @@ public sealed partial class OperationPlanner
         HashSet<string> processedSchemas)
         => step.Target.IsParentOfOrSame(path)
             && (consumerStep is null || !step.DependsOn(consumerStep, steps))
+            && RequirementTypeConditions.CanProvideValues(schema, step, path, path.Length)
             && processedSchemas.Add(step.SchemaName!)
             && (allowSourceSchemaReentry
                 || !lookup.SchemaName.Equals(step.SchemaName)
@@ -1982,6 +1991,13 @@ public sealed partial class OperationPlanner
             return;
         }
 
+        // The field gets an operation of its own if the step would lose entities by its type conditions,
+        // or the field by those of the step.
+        if (!CanShareOperation(_schema, current, currentStep, workItem))
+        {
+            return;
+        }
+
         // next we try to inline the requirements into non-dependant siblings or parents.
         var steps = current.Steps;
         var index = current.SelectionSetIndex.ToBuilder();
@@ -1995,6 +2011,7 @@ public sealed partial class OperationPlanner
                     stepConsumer.StepId,
                     ref current,
                     currentStep,
+                    excludedStepIds: null,
                     index,
                     ref backlog,
                     ref steps,
@@ -2132,14 +2149,35 @@ public sealed partial class OperationPlanner
             return;
         }
 
+        var isInSchemaOfConsumer =
+            string.Equals(currentStep.SchemaName, current.SchemaName, StringComparison.Ordinal);
+        var isSplitFromConsumer =
+            isInSchemaOfConsumer && !CanShareOperation(_schema, current, currentStep, workItem);
+        ExecutionNodeCondition[] stepConditions = [];
+
+        // The conditions of the work item are relative to the consumer step. A field that type conditions
+        // keep apart from the other fields of that step is only fetched when the step is.
+        if (currentStep.Conditions.Length > 0
+            && isInSchemaOfConsumer
+            && (isSplitFromConsumer || HasTypeConditions(current, currentStep, workItem, backlog)))
+        {
+            stepConditions = currentStep.Conditions;
+        }
+
         var mergeWithExistingStep =
             TryFindMergeableRequirementLookupStep(
                 current,
                 workItem,
+                stepConditions,
                 lookup,
                 stepConsumer.StepId,
                 out var existingStep,
-                out var existingStepIndex);
+                out var existingStepIndex,
+                out var isSplitFromLookup);
+        var isSplitByTypeConditions = !mergeWithExistingStep && (isSplitFromConsumer || isSplitFromLookup);
+        var conditions = mergeWithExistingStep
+            ? existingStep.Conditions
+            : CombineConditions(stepConditions, workItem.Conditions);
 
         var depthUpdates = CreateDependencyDepthUpdates(current);
         if (!mergeWithExistingStep)
@@ -2207,12 +2245,15 @@ public sealed partial class OperationPlanner
         }
         else
         {
+            // The consumer step does not wait for a field that is split by type conditions, so the steps
+            // that depend on the consumer step can provide the requirements of that field.
             leftoverRequirements =
                 TryInlineFieldRequirements(
                     workItem,
                     stepId,
                     ref current,
-                    mergeWithExistingStep ? existingStep : currentStep,
+                    isSplitByTypeConditions ? null : mergeWithExistingStep ? existingStep : currentStep,
+                    isSplitByTypeConditions ? GetExcludedProviders(workItem, conditions, steps) : null,
                     indexBuilder,
                     ref backlog,
                     ref steps,
@@ -2468,8 +2509,11 @@ public sealed partial class OperationPlanner
             SelectionSets = SelectionSetIndexer.CreateIdSet(definition.SelectionSet, indexBuilder),
             Requirements = requirements,
             // The consumer step lists this lookup as a dependent when it provides the lookup key.
-            Dependents = currentStep.Dependents.Remove(stepId),
-            Conditions = workItem.Conditions,
+            // It also lists the lookup that this one is split from, which does not wait for this one.
+            Dependents = isSplitByTypeConditions
+                ? workItem.Dependents
+                : currentStep.Dependents.Remove(stepId),
+            Conditions = conditions,
             Target = workItem.Selection.Path,
             Source = source,
             Lookup = lookup
@@ -2509,14 +2553,18 @@ public sealed partial class OperationPlanner
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
     }
 
-    private static bool TryFindMergeableRequirementLookupStep(
+    private bool TryFindMergeableRequirementLookupStep(
         PlanNode current,
         FieldRequirementWorkItem workItem,
+        ExecutionNodeCondition[] stepConditions,
         Lookup lookup,
         int consumerStepId,
         out OperationPlanStep step,
-        out int stepIndex)
+        out int stepIndex,
+        out bool isSplitByTypeConditions)
     {
+        isSplitByTypeConditions = false;
+
         for (var i = 0; i < current.Steps.Count; i++)
         {
             if (current.Steps[i] is OperationPlanStep candidate
@@ -2528,9 +2576,15 @@ public sealed partial class OperationPlanner
                 && candidate.Type.Name.Equals(
                     workItem.Selection.Field.DeclaringType.Name,
                     StringComparison.Ordinal)
-                && ConditionsEqual(candidate.Conditions, workItem.Conditions)
+                && ConditionsEqual(candidate.Conditions, stepConditions, workItem.Conditions)
                 && !IsOrDependsOnAny(candidate, workItem.Dependents, current.Steps))
             {
+                if (!CanShareOperation(_schema, current, candidate, workItem))
+                {
+                    isSplitByTypeConditions = true;
+                    continue;
+                }
+
                 step = candidate;
                 stepIndex = i;
                 return true;
@@ -2543,14 +2597,194 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
+    /// Determines whether the type conditions of the requirements allow the field of
+    /// <paramref name="workItem"/> to be fetched by <paramref name="step"/>. All fields of a node with a
+    /// <see cref="PlanNode.DeferAnchorPath"/> can share an operation.
+    /// </summary>
+    internal static bool CanShareOperation(
+        FusionSchemaDefinition schema,
+        PlanNode current,
+        OperationPlanStep step,
+        FieldRequirementWorkItem workItem)
+        => current.DeferAnchorPath is not null
+            || RequirementTypeConditions.CanAddField(
+                schema,
+                step,
+                workItem.Selection.Path,
+                workItem.Selection.Field.DeclaringType,
+                workItem.Selection.Field.Sources[current.SchemaName].Requirements);
+
+    /// <summary>
+    /// Determines whether the field of <paramref name="workItem"/>, a field in the
+    /// <paramref name="backlog"/> that <paramref name="step"/> consumes, or a planned lookup of the same
+    /// entity has a requirement with a type condition. A node with a
+    /// <see cref="PlanNode.DeferAnchorPath"/> has none.
+    /// </summary>
+    private bool HasTypeConditions(
+        PlanNode current,
+        OperationPlanStep step,
+        FieldRequirementWorkItem workItem,
+        Backlog backlog)
+    {
+        if (current.DeferAnchorPath is not null || !_schema.HasTypeConditionsInRequirements)
+        {
+            return false;
+        }
+
+        if (HasTypeConditions(workItem))
+        {
+            return true;
+        }
+
+        foreach (var item in backlog)
+        {
+            if (item is FieldRequirementWorkItem { Consumer: StepConsumer consumer } pending
+                && consumer.StepId == step.Id
+                && HasTypeConditions(pending))
+            {
+                return true;
+            }
+        }
+
+        foreach (var planned in current.Steps)
+        {
+            if (planned is OperationPlanStep { Lookup: not null } lookupStep
+                && string.Equals(lookupStep.SchemaName, step.SchemaName, StringComparison.Ordinal)
+                && lookupStep.Target.Equals(workItem.Selection.Path)
+                && !CanShareOperation(_schema, current, lookupStep, workItem))
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        bool HasTypeConditions(FieldRequirementWorkItem item)
+            => item.Selection.Field.Sources.TryGetMember(step.SchemaName!, out var source)
+                && source.Requirements is { } requirements
+                && RequirementTypeConditions.HasConditions(
+                    _schema,
+                    step.SchemaName!,
+                    item.Selection.Field.DeclaringType,
+                    requirements);
+    }
+
+    /// <summary>
+    /// Adds the conditions of <paramref name="workItem"/> to the parts of its selection set in
+    /// <paramref name="unresolvable"/> that select a field with a type condition in a requirement.
+    /// </summary>
+    private ImmutableStack<ConditionedSelectionSet> KeepConditions(
+        PlanNode current,
+        OperationWorkItem workItem,
+        ImmutableStack<ConditionedSelectionSet> unresolvable)
+    {
+        if (!_schema.HasTypeConditionsInRequirements
+            || workItem.Conditions.Length == 0
+            || current.DeferAnchorPath is not null)
+        {
+            return unresolvable;
+        }
+
+        foreach (var entry in unresolvable)
+        {
+            if (KeepsConditions(entry.SelectionSet))
+            {
+                return [.. unresolvable.Reverse().Select(AddConditions)];
+            }
+        }
+
+        return unresolvable;
+
+        ConditionedSelectionSet AddConditions(ConditionedSelectionSet entry)
+            => KeepsConditions(entry.SelectionSet)
+                ? entry with { Conditions = CombineConditions(workItem.Conditions, entry.Conditions) }
+                : entry;
+
+        bool KeepsConditions(SelectionSet selectionSet)
+            => selectionSet.Id == workItem.SelectionSet.Id
+                && selectionSet.Path.Equals(workItem.SelectionSet.Path)
+                && SelectsFieldWithTypeConditions(selectionSet.Type, selectionSet.Node);
+    }
+
+    private bool SelectsFieldWithTypeConditions(ITypeDefinition type, SelectionSetNode selectionSet)
+    {
+        for (var i = 0; i < selectionSet.Selections.Count; i++)
+        {
+            var selection = selectionSet.Selections[i];
+
+            if (selection is InlineFragmentNode fragment)
+            {
+                var fragmentType = fragment.TypeCondition is { } typeCondition
+                    ? _schema.Types[typeCondition.Name.Value]
+                    : type;
+
+                if (SelectsFieldWithTypeConditions(fragmentType, fragment.SelectionSet))
+                {
+                    return true;
+                }
+            }
+            else if (selection is FieldNode fieldNode
+                && type is FusionComplexTypeDefinition complexType
+                && complexType.Fields.TryGetField(
+                    fieldNode.Name.Value,
+                    allowInaccessibleFields: true,
+                    out var field))
+            {
+                foreach (var source in field.Sources.Members)
+                {
+                    if (source.Requirements is { } requirements
+                        && RequirementTypeConditions.HasConditions(
+                            _schema,
+                            source.SchemaName,
+                            complexType,
+                            requirements))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gets the steps that cannot provide the requirements of the field of <paramref name="workItem"/>:
+    /// those that need the field, and those with a condition that is not one of <paramref name="conditions"/>.
+    /// </summary>
+    private static ImmutableHashSet<int> GetExcludedProviders(
+        FieldRequirementWorkItem workItem,
+        ExecutionNodeCondition[] conditions,
+        ImmutableList<PlanStep> steps)
+    {
+        var excluded = workItem.Dependents;
+
+        foreach (var step in steps)
+        {
+            if (step is OperationPlanStep operationStep
+                && operationStep.Conditions.Any(condition => !conditions.Contains(condition)))
+            {
+                excluded = excluded.Add(step.Id);
+            }
+        }
+
+        return excluded;
+    }
+
+    /// <summary>
     /// Determines whether <paramref name="step"/> is one of <paramref name="stepIds"/> or
     /// depends on one of them.
     /// </summary>
     private static bool IsOrDependsOnAny(
         OperationPlanStep step,
-        ImmutableHashSet<int> stepIds,
+        ImmutableHashSet<int>? stepIds,
         ImmutableList<PlanStep> steps)
     {
+        if (stepIds is null)
+        {
+            return false;
+        }
+
         foreach (var stepId in stepIds)
         {
             if (stepId == step.Id
@@ -2564,25 +2798,41 @@ public sealed partial class OperationPlanner
         return false;
     }
 
+    // Compares the conditions with the result of CombineConditions without creating it.
     private static bool ConditionsEqual(
-        ExecutionNodeCondition[] left,
-        ExecutionNodeCondition[] right)
+        ExecutionNodeCondition[] combined,
+        ExecutionNodeCondition[] stepConditions,
+        ExecutionNodeCondition[] conditions)
     {
-        if (left.Length != right.Length)
+        if (!combined.AsSpan().StartsWith(stepConditions))
         {
             return false;
         }
 
-        for (var i = 0; i < left.Length; i++)
+        var index = stepConditions.Length;
+
+        foreach (var condition in conditions)
         {
-            if (!left[i].Equals(right[i]))
+            if (stepConditions.AsSpan().Contains(condition))
+            {
+                continue;
+            }
+
+            if (index == combined.Length || !combined[index].Equals(condition))
             {
                 return false;
             }
+
+            index++;
         }
 
-        return true;
+        return index == combined.Length;
     }
+
+    private static ExecutionNodeCondition[] CombineConditions(
+        ExecutionNodeCondition[] stepConditions,
+        ExecutionNodeCondition[] conditions)
+        => stepConditions.Length == 0 ? conditions : [.. stepConditions.Union(conditions)];
 
     private void PlanNodeLookup(
         NodeLookupWorkItem workItem,
@@ -3190,7 +3440,8 @@ public sealed partial class OperationPlanner
         FieldRequirementWorkItem workItem,
         int dependentStepId,
         ref PlanNode current,
-        OperationPlanStep currentStep,
+        OperationPlanStep? excludedStep,
+        ImmutableHashSet<int>? excludedStepIds,
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
         ref ImmutableList<PlanStep> steps,
@@ -3215,7 +3466,8 @@ public sealed partial class OperationPlanner
             workItem.SourceSchemaNodePolicy,
             dependentStepId,
             ref current,
-            currentStep,
+            excludedStep,
+            excludedStepIds,
             allowRequiringSchemaSteps: false,
             index,
             ref backlog,
@@ -3226,7 +3478,7 @@ public sealed partial class OperationPlanner
 
     // Tries to inline the requirement selections into the steps that select the selection set of
     // the target. Returns the selections that no step could take, or null if all were inlined.
-    // The excluded step and the steps that depend on it never take the selections, and steps of
+    // The excluded steps and the steps that depend on them never take the selections, and steps of
     // the requiring schema only take them when allowRequiringSchemaSteps is set.
     private SelectionSetNode? TryInlineRequirements(
         SelectionSetNode requirementSelections,
@@ -3235,6 +3487,7 @@ public sealed partial class OperationPlanner
         int dependentStepId,
         ref PlanNode current,
         OperationPlanStep? excludedStep,
+        ImmutableHashSet<int>? excludedStepIds,
         bool allowRequiringSchemaSteps,
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
@@ -3296,7 +3549,7 @@ public sealed partial class OperationPlanner
 
         foreach (var (step, stepIndex, schemaName) in current.GetCandidateSteps(target.SelectionSetId))
         {
-            if (IsOrDependsOn(step, excludedStep, steps))
+            if (IsOrDependsOn(step, excludedStep, steps) || IsOrDependsOnAny(step, excludedStepIds, steps))
             {
                 // we cannot inline the field requirements into the step that requires
                 // or into an operation step that depends on it.
@@ -3309,6 +3562,12 @@ public sealed partial class OperationPlanner
                 // the required data is not natively resolvable in the requiring field's schema
                 // (composition forbids declaring the required leaves there), so a step of that
                 // schema could only carry the path, adding a dead selection and a spurious dependency.
+                continue;
+            }
+
+            if (!RequirementTypeConditions.CanProvideValues(_schema, step, target.Path, target.Path.Length))
+            {
+                // the step does not fetch the entities that its type conditions do not match.
                 continue;
             }
 
@@ -3419,6 +3678,7 @@ public sealed partial class OperationPlanner
                 target.SelectionSetId,
                 target.Path) is { } ancestorMatch
             && !IsOrDependsOn(ancestorMatch.Step, excludedStep, steps)
+            && !IsOrDependsOnAny(ancestorMatch.Step, excludedStepIds, steps)
             && (allowRequiringSchemaSteps
                 || !string.Equals(ancestorMatch.Step.SchemaName, current.SchemaName, StringComparison.Ordinal)))
         {
@@ -4815,9 +5075,16 @@ public sealed partial class OperationPlanner
             {
                 // Found the target. Trace back to find the deepest ancestor SS ID
                 // that exists in any step's SelectionSets.
+                var ancestorPathLength = targetPath.Length;
+
                 for (var i = path.Count - 1; i >= 0; i--)
                 {
                     var entry = path[i];
+
+                    if (entry.ConnectingNode is not InlineFragmentNode { TypeCondition: null })
+                    {
+                        ancestorPathLength--;
+                    }
 
                     if (entry.ConnectingNode is not InlineFragmentNode)
                     {
@@ -4832,6 +5099,11 @@ public sealed partial class OperationPlanner
                             && step.SelectionSets.Contains(candidateSelectionSetId)
                             && step.Target.IsParentOfOrSame(targetPath)
                             && !string.IsNullOrEmpty(step.SchemaName)
+                            && RequirementTypeConditions.CanProvideValues(
+                                schema,
+                                step,
+                                targetPath,
+                                ancestorPathLength)
                             && IsConnectorChainResolvable(path, i, currentType, step.SchemaName))
                         {
                             var connectors = new List<AncestorConnector>(path.Count - i);
