@@ -239,7 +239,7 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_FetchOtherOrderWithoutCondition_When_FieldWithTypedPathIsNotPlannedYet()
+    public void Plan_Should_FetchOtherOrderWithoutCondition_When_FieldWithTypedPathIsPlannedSecond()
     {
         // arrange
         var schema = CreateSchema();
@@ -253,6 +253,35 @@ public sealed class RequirementTypedPathPlanningTests : FusionTestBase
                 ... @include(if: $include) {
                   price
                   holderPrice
+                  factorPrice
+                }
+              }
+              other: firstOrder {
+                price
+                factorPrice
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchOtherOrderWithoutCondition_When_FieldWithTypedPathIsPlannedLast()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($include: Boolean!) {
+              firstOrder {
+                ... @include(if: $include) {
+                  holderPrice
+                  price
                   factorPrice
                 }
               }
