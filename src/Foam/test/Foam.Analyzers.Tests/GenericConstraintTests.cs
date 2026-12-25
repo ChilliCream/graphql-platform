@@ -274,7 +274,7 @@ public sealed class GenericConstraintTests
     }
 
     [Fact]
-    public async Task Analyze_Should_ReportTheBindingMismatch_When_AnOverloadFailsForAnotherReason()
+    public async Task Analyze_Should_ReportOnlyTheArgument_When_AnOverloadFailsForAnotherReason()
     {
         // arrange
         var test = new CompilationTest(
@@ -297,7 +297,7 @@ public sealed class GenericConstraintTests
         var run = test.Run();
 
         // assert
-        Assert.Contains(await run.AnalyzeAsync(), diagnostic => diagnostic.Id == "FOAM206");
+        Assert.Equal("FOAM204", Assert.Single(await run.AnalyzeAsync()).Id);
         Assert.Contains(
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Id == "CS1501" && diagnostic.Location.SourceTree?.FilePath == "Steps.cs");

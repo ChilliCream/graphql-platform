@@ -203,6 +203,8 @@ public partial class GuideTests
     [InlineData("FOAM204", "public sealed partial record Validate(string Order)")]
     [InlineData("FOAM204", "public sealed partial record FindTaskCount(int Id)")]
     [InlineData("FOAM206", "public static double Total(this Box box)")]
+    [InlineData("FOAM210", "public sealed partial record CheckInitiative(")]
+    [InlineData("FOAM210", "public sealed partial record CheckProject(")]
     public async Task DiagnosticPage_Should_QuoteTheMessage_When_CompilingAWrongAndACorrectExample(
         string id,
         string marker)
@@ -227,6 +229,39 @@ public partial class GuideTests
         Assert.Contains($"\n{diagnostic.GetMessage()}\n", page, StringComparison.Ordinal);
         repaired.AssertValid();
         Assert.Empty(await repaired.AnalyzeAsync());
+    }
+
+    [Fact]
+    public async Task UnexpectedOperationPage_Should_RecommendTheCast_When_AnotherGeneratorDeclaresTheArgument()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM206");
+        var snippets = ChapterBlock()
+            .Matches(page)
+            .Select(m => m.Groups["code"].Value)
+            .Where(code => code.Contains("Drafts", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(3, snippets.Length);
+
+        // act
+        var diagnostic = Assert.Single(await AddGenerated(snippets[1]).AnalyzeAsync());
+        var repaired = AddGenerated(snippets[2]);
+
+        // assert
+        Assert.Equal("FOAM206", diagnostic.Id);
+        Assert.Contains($"\n{diagnostic.GetMessage()}\n", page, StringComparison.Ordinal);
+        repaired.AssertValid();
+        Assert.Empty(await repaired.AnalyzeAsync());
+
+        // Foam runs before the output of the other generator is there.
+        RunResult AddGenerated(string code)
+        {
+            var run = new CompilationTest(code).Run(allowAuthoredErrors: true);
+            var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+                snippets[0],
+                (Microsoft.CodeAnalysis.CSharp.CSharpParseOptions)run.Output.SyntaxTrees[0].Options);
+            return run with { Output = run.Output.AddSyntaxTrees(tree) };
+        }
     }
 
     [Fact]

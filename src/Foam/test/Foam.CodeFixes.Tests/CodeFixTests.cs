@@ -411,6 +411,69 @@ public sealed class CodeFixTests
         Assert.Empty(actions);
     }
 
+    private const string OverloadSource = """
+        using Foam;
+        using static Other.Steps;
+
+        namespace App
+        {
+            [Step] public sealed partial record Read(string Name)
+            {
+                private IStep<int> Execute() => Load(Name);
+            }
+        }
+
+        namespace Other
+        {
+            [Step] public sealed partial record Load(int Id)
+            {
+                private Result<int> Execute() => Flow.Ok(Id);
+            }
+        }
+
+        namespace Storage
+        {
+            [Step] public sealed partial record Load(string Name)
+            {
+                private Result<int> Execute() => Flow.Ok(Name.Length);
+            }
+        }
+        """;
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_AddUsingStatic_When_OnlyTheStepOfAnotherNamespaceTakesTheArguments()
+    {
+        // arrange
+        var expected = OverloadSource.Replace(
+            "namespace App\n{\n",
+            "namespace App\n{\n    using static global::Storage.Steps;\n\n",
+            StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAsync(OverloadSource, "FOAM210");
+
+        // assert
+        Assert.Equal(expected, actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_ANearerImportHidesTheStepThatFits()
+    {
+        // arrange
+        var source = OverloadSource
+            .Replace("using static Other.Steps;", "using static Storage.Steps;", StringComparison.Ordinal)
+            .Replace("namespace App\n{\n", "namespace App\n{\n    using static Other.Steps;\n", StringComparison.Ordinal);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, "FOAM210")));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
     [Theory]
     [InlineData("Loadd()")]
     [InlineData("Unknown()")]

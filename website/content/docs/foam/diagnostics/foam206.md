@@ -40,6 +40,8 @@ Foam cannot infer the type arguments for 'Wrappers.Steps.Constrained(new ReadS()
 
 A factory, composition operation, or outcome must bind to the operation Foam analyzed. If C# picks a different method or Foam cannot verify a generic factory's type arguments, Foam cannot guarantee that the code runs the work and produces the failures described by the plan.
 
+When C# already rejects the call with an error of its own, Foam does not report FOAM206 as well. If only an import is missing or hidden, it reports [FOAM210](./foam210.md) next to the C# error.
+
 # How to fix it
 
 Compile each example separately.
@@ -515,6 +517,111 @@ public sealed partial record Preview(int Id)
 
 A call whose type arguments stay the same needs no change. With a step `Larger<T>(T Left, T Right)`, the call `Larger(box.Total(), 2.0)` uses `double` with either type of `box.Total()`. Tuple types with different element names count as different type arguments.
 
+## Another source generator declares an argument
+
+Source generators do not see each other's code. If an argument comes from another generator, Foam does not know its type. When several imported steps share the name of the call, Foam then has to guess which one you mean, and C# can pick a different one later.
+
+Here another generator adds this class to your project:
+
+```csharp
+namespace Projects;
+
+public static class Drafts
+{
+    public static Project Current { get; } = new(1, true);
+}
+```
+
+Foam cannot see that `Drafts.Current` is a `Project`:
+
+```csharp
+using Foam;
+using static Initiatives.Steps;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    [Step]
+    public sealed partial record CheckDraft
+    {
+        private IStep<Unit> Execute() => CanWrite(Projects.Drafts.Current);
+    }
+}
+```
+
+```text wrap
+'CanWrite(Projects.Drafts.Current)' in 'global::Planning.CheckDraft' binds to the wrong operation. C# selects 'Projects.Steps.CanWrite(Projects.Project)', not 'Initiatives.CanWrite'. Foam cannot see the type of 'Projects.Drafts.Current' while it generates code. Cast the argument to its type. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+Cast the argument to its type. Foam can read the type from the cast.
+
+```csharp
+using Foam;
+using static Initiatives.Steps;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    [Step]
+    public sealed partial record CheckDraft
+    {
+        private IStep<Unit> Execute() => CanWrite((Projects.Project)Projects.Drafts.Current);
+    }
+}
+```
+
 ## A factory overload or its inferred types change after generation
 
 Even a qualified call can bind differently once generated interfaces are present. For example, a record may become an `IStep<int>`, making an authored overload in a referenced assembly a better match than the generated factory taking `object`. Use argument types that match the intended factory's declared inputs. If the factory itself is correct but its inferred type arguments changed, specify the intended type arguments explicitly. This example needs a separate assembly that declares the factory and competing overload.
@@ -527,7 +634,7 @@ Do not assume that changing a helper's return type to the intended step record f
 
 - [FOAM201: Unrecognized plan construct](./foam201.md): the generator cannot turn an expression into a plan node.
 - [FOAM202: Ambiguous step call](./foam202.md): more than one Foam factory matches.
-- [FOAM210: Unknown step](./foam210.md): no visible Foam factory matches.
+- [FOAM210: Unknown step](./foam210.md): no visible Foam factory matches, or its import is missing or hidden.
 - [FOAM216: Non-positional step constructor call](./foam216.md): C# selects a constructor other than the positional one.
 - [FOAM302: Unknown error type](./foam302.md): an error type does not match the one Foam inferred.
 - [Compose steps](../composition/index.md): use Foam factories and combinators to build the plan.

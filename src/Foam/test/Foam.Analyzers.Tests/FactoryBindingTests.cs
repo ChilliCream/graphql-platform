@@ -353,14 +353,14 @@ public partial class FactoryBindingTests
 
     [Theory]
     [InlineData("NearestFactory", "global using static Helpers;", "using static Alpha.Steps;", "int", null)]
-    [InlineData("NearestOrdinary", "global using static Alpha.Steps;", "using static Helpers;", "string", "FOAM206")]
-    [InlineData("SameScope", "global using static Helpers; global using static Alpha.Steps;", "", "int", "FOAM206")]
+    [InlineData("NearestOrdinary", "global using static Alpha.Steps;", "using static Helpers;", "string", "CS1503")]
+    [InlineData("SameScope", "global using static Helpers; global using static Alpha.Steps;", "", "int", "CS0121")]
     public async Task Link_Should_UseTheFirstScopeWithTheName_When_StaticImportsOverlap(
         string name,
         string globalImports,
         string localImports,
         string helperParameter,
-        string? expectedDiagnostic)
+        string? expectedError)
     {
         // arrange
         var test = Create("Load(Id)", localImports);
@@ -377,9 +377,15 @@ public partial class FactoryBindingTests
         var run = test.Run();
 
         // assert
-        Assert.Empty(run.GeneratorDiagnostics);
-        Assert.Equal(expectedDiagnostic is null ? [] : [expectedDiagnostic],
-            (await run.AnalyzeAsync()).Select(static issue => issue.Id));
+        Assert.Empty(await run.AnalyzeAsync());
+        Assert.Equal(
+            expectedError is null ? [] : [expectedError],
+            run
+                .Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(issue =>
+                    issue.Severity == DiagnosticSeverity.Error && run.Input.ContainsSyntaxTree(issue.Location.SourceTree)
+                )
+                .Select(static issue => issue.Id));
         await AssertMatchesFreshAsync(test, run);
         await run.GetSnapshot(name).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }

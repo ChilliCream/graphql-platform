@@ -16,7 +16,7 @@ public sealed partial class OverloadTests
         "using static N0.Steps;",
         "using static N1.Steps;",
         "Load(Project)",
-        "FOAM206 / CS1503, CS1503 (generated)")]
+        "- / CS1503, CS1503 (generated)")]
     [InlineData("using static N0.Steps;\nusing static N1.Steps;", "using static N0.Steps;", "Load(Project)", "#0")]
     public async Task Link_Should_FollowTheScopes_When_TheImportsAreInSeveral(
         string outer,

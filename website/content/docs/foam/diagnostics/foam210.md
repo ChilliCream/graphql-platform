@@ -92,6 +92,192 @@ public sealed partial record ShowTitle(int Id)
 }
 ```
 
+## Only a step in another namespace takes the arguments
+
+[Steps in different namespaces can share a name](../composition/index.md). When only one of them is imported, C# checks the arguments against that step alone. Here it reports CS1503, because `Projects.CanWrite` does not take an `Initiative`. Foam then looks for a step of the same name that does.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    [Step]
+    public sealed partial record CheckInitiative(Initiatives.Initiative Initiative)
+    {
+        private IStep<Unit> Execute() => CanWrite(Initiative);
+    }
+}
+```
+
+```text wrap
+'CanWrite' is declared in 'Initiatives' but not imported here. Add 'using static Initiatives.Steps;' or write 'Initiatives.Steps.CanWrite(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
+```
+
+Import the second namespace next to the first one. C# then chooses by the arguments.
+
+```csharp
+using Foam;
+using static Initiatives.Steps;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    [Step]
+    public sealed partial record CheckInitiative(Initiatives.Initiative Initiative)
+    {
+        private IStep<Unit> Execute() => CanWrite(Initiative);
+    }
+}
+```
+
+If several other steps would take the arguments, or none does, you get only the C# error.
+
+## A nearer import hides the step
+
+Both namespaces are imported here, but `using static Initiatives.Steps;` is inside `namespace Planning`. C# uses the nearest import that has the name, so it never looks at `Projects.CanWrite` and reports CS1503.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    using static Initiatives.Steps;
+
+    [Step]
+    public sealed partial record CheckProject(Projects.Project Project)
+    {
+        private IStep<Unit> Execute() => CanWrite(Project);
+    }
+}
+```
+
+```text wrap
+'CanWrite' is also declared in 'Projects', but a nearer 'using static' hides it. Put both imports in the same place or write 'Projects.Steps.CanWrite(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
+```
+
+Put both imports at the top of the file. A `global using static` counts as one at the top of the file.
+
+```csharp
+using Foam;
+using static Initiatives.Steps;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    [Step]
+    public sealed partial record CheckProject(Projects.Project Project)
+    {
+        private IStep<Unit> Execute() => CanWrite(Project);
+    }
+}
+```
+
 ## The call names the wrong `Steps` class
 
 This `Steps` refers to `App.Steps`, which has a factory for `ShowTitle`, not `LoadTitle`.

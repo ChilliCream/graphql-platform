@@ -16,6 +16,8 @@ internal sealed class CompositionFactoryCheck
     private readonly SemanticModel _model;
     private readonly CancellationToken _cancellationToken;
     private readonly KnownTypeSymbols _symbols;
+    private readonly MethodDeclarationSyntax _syntax;
+    private int? _firstCompilerError;
 
     public CompositionFactoryCheck(
         SemanticModel model,
@@ -27,6 +29,7 @@ internal sealed class CompositionFactoryCheck
         _model = model;
         _cancellationToken = cancellationToken;
         _symbols = symbols;
+        _syntax = syntax;
         var authoredTree = syntax.SyntaxTree;
         var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
         var planTree = owner
@@ -92,6 +95,21 @@ internal sealed class CompositionFactoryCheck
         return _model.GetSymbolInfo(expression, _cancellationToken).Symbol is not IMethodSymbol selected
             || !IsFactory(selected, _model.Compilation, _symbols)
             || !SymbolEqualityComparer.Default.Equals(selected.ReturnType, expected);
+    }
+
+    /// <summary>
+    /// Reads whether C# reports an error for the expression or before it in the composition. An earlier error, such as
+    /// one in an earlier clause of a query, can leave the expression without a symbol and without an error of its own.
+    /// </summary>
+    public bool HasCompilerErrorBefore(ExpressionSyntax expression)
+    {
+        _firstCompilerError ??= _model
+            .GetDiagnostics(_syntax.Span, _cancellationToken)
+            .Where(static diagnostic => diagnostic.DefaultSeverity == DiagnosticSeverity.Error)
+            .Select(static diagnostic => diagnostic.Location.SourceSpan.Start)
+            .DefaultIfEmpty(int.MaxValue)
+            .Min();
+        return _firstCompilerError < expression.Span.End;
     }
 
     public static bool IsFactory(IMethodSymbol method, Compilation compilation, KnownTypeSymbols symbols)

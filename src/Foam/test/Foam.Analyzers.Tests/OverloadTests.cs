@@ -222,9 +222,9 @@ public sealed partial class OverloadTests
             { "Load(Project, Initiative)", "string", "#1", ["Entity A, Entity B", "Project A, Entity B"] },
             { "Load(Project, Project)", "string", "FOAM202 / CS0121", ["Entity A, Project B", "Project A, Entity B"] },
             { "Load((dynamic)Project)", "string", "FOAM202 / -", s_two },
-            { "Load(Money)", "string", "FOAM206 / CS1503, CS1503 (generated)", s_two },
-            { "Load(Project, 1, 2)", "string", "FOAM206, FOAM204 / CS1501, CS1501 (generated)", s_two },
-            { "Load(Unknown)", "string", "FOAM206 / CS0103, CS0103 (generated)", s_two },
+            { "Load(Money)", "string", "- / CS1503, CS1503 (generated)", s_two },
+            { "Load(Project, 1, 2)", "string", "FOAM204 / CS1501, CS1501 (generated)", s_two },
+            { "Load(Unknown)", "string", "- / CS0103, CS0103 (generated)", s_two },
             // Generic arity.
             { "Load(Project)", "string", "#0", ["Project V", "<T>T V"] },
             { "Load(Text)", "string", "#1`1", ["Project V", "<T>T V"] },

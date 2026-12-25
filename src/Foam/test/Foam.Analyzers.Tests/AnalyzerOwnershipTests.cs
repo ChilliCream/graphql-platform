@@ -22,7 +22,6 @@ public sealed class AnalyzerOwnershipTests
         Assert.All(owners, owner => Assert.Single(owner));
         Assert.DoesNotContain("FOAM101", owners.Select(static group => group.Key));
         Assert.DoesNotContain("FOAM201", owners.Select(static group => group.Key));
-        Assert.DoesNotContain("FOAM210", owners.Select(static group => group.Key));
     }
 
     [Theory]

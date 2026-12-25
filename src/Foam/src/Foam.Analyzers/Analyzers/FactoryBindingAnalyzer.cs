@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -13,9 +14,11 @@ namespace Foam.Analyzers.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
 {
+    private const string QualifyTarget = "Qualify the intended target.";
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-    [Errors.UnexpectedOperation, Errors.UnknownErrorType];
+    [Errors.UnexpectedOperation, Errors.UnknownErrorType, Errors.UnknownStep];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -137,20 +140,21 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         string call,
         string actual,
         string expected)
-        => ReportUnexpected(context, location, call, $"C# selects '{actual}', not '{expected}'.");
+        => ReportMismatch(context, location, call, $"C# selects '{actual}', not '{expected}'.", QualifyTarget);
 
-    private static void ReportUnexpected(
+    private static void ReportMismatch(
         SyntaxNodeAnalysisContext context,
         Location location,
         string call,
-        string found)
+        string found,
+        string guide)
         => context.ReportDiagnostic(
             FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
                 .Step(StepName(context))
                 .What($"'{call}' in '{StepName(context)}' binds to the wrong operation.")
                 .Found(found)
-                .Guide("Qualify the intended target.")
+                .Guide(guide)
                 .BuildDiagnostic());
 
     private static bool MatchesRuntimeErrors(HashSet<ITypeSymbol> errors, TypedConstant emittedErrors)
@@ -237,14 +241,29 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             return false;
         }
         var target = expression is InvocationExpressionSyntax call ? call.Expression : expression;
-        var info = context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken);
-        var actual = info.Symbol;
-        var expected = factories.ExpectedTarget(expression);
-        if (expected is not null && IsFactoryConstraintFailure(context, target, info, expected))
+        var actual = context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol;
+        if (actual is null && factories.HasCompilerErrorBefore(expression))
         {
+            // The C# error is enough, unless a step that fits is only out of sight.
+            if (expression is InvocationExpressionSyntax rejected
+                && UnknownStepSuggestions
+                    .For(
+                        context.Compilation,
+                        KnownTypeSymbols.GetOrCreate(context.Compilation),
+                        context.CancellationToken)
+                    .FindImport(
+                        context.SemanticModel,
+                        rejected,
+                        ((IMethodSymbol)context.ContainingSymbol!).ContainingType,
+                        context.CancellationToken)
+                    is { } diagnostic)
+            {
+                context.ReportDiagnostic(diagnostic);
+            }
             return true;
         }
 
+        var expected = factories.ExpectedTarget(expression);
         var actualName = actual?.ToDisplayString() ?? "no operation";
         var expectedName = expected?.ToDisplayString() ?? "the factory construction used in the plan";
         if (actual is not null
@@ -259,11 +278,29 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     SymbolDisplayParameterOptions.IncludeType | SymbolDisplayParameterOptions.IncludeParamsRefOut);
             actualName = actual.ToDisplayString(format);
             var selected = actual is ITypeSymbol ? $"the type '{actualName}'" : $"'{actualName}'";
-            ReportUnexpected(
+            ReportMismatch(
                 context,
                 target.GetLocation(),
                 expression.ToString(),
-                $"C# selects {selected}, not the Foam factory '{factory.ToDisplayString(format)}'.");
+                $"C# selects {selected}, not the Foam factory '{factory.ToDisplayString(format)}'.",
+                QualifyTarget);
+        }
+        else if (expression is InvocationExpressionSyntax { ArgumentList.Arguments.Count: > 0 } planned
+            && actual is IMethodSymbol { ReducedFrom: null } other
+            && expected is not null
+            && other.Name == expected.Name
+            && !SymbolEqualityComparer.Default.Equals(other.ReturnType.OriginalDefinition, expected.OriginalDefinition)
+            && CompositionFactoryCheck.IsFactory(
+                other,
+                context.Compilation,
+                KnownTypeSymbols.GetOrCreate(context.Compilation)))
+        {
+            ReportMismatch(
+                context,
+                target.GetLocation(),
+                expression.ToString(),
+                $"C# selects '{actualName}', not '{expectedName}'.",
+                RecommendCast(planned, other, FindExpectedFactory(context.Compilation, expected)));
         }
         else
         {
@@ -273,43 +310,28 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         return true;
     }
 
-    private static bool IsFactoryConstraintFailure(
-        SyntaxNodeAnalysisContext context,
-        ExpressionSyntax target,
-        SymbolInfo info,
-        ITypeSymbol expected)
+    // Foam chose before it could see the type of an argument, so C# found another step that fits better.
+    private static string RecommendCast(InvocationExpressionSyntax call, IMethodSymbol selected, IMethodSymbol? planned)
     {
-        if (info is not { Symbol: null, CandidateReason: CandidateReason.OverloadResolutionFailure }
-            || info.CandidateSymbols.Length != 1
-            || info.CandidateSymbols[0] is not IMethodSymbol candidate
-            || !SymbolEqualityComparer.Default.Equals(candidate.ReturnType, expected)
-            || !CompositionFactoryCheck.IsFactory(
-                candidate,
-                context.Compilation,
-                KnownTypeSymbols.GetOrCreate(context.Compilation)))
-        {
-            return false;
-        }
-
-        // C# already reports the constraint violation for this factory.
-        return context
-            .SemanticModel.GetDiagnostics(target.Span, context.CancellationToken)
-            .Any(static diagnostic =>
-                diagnostic.Severity == DiagnosticSeverity.Error && IsConstraintError(diagnostic.Id)
-            );
+        var changed = call
+            .ArgumentList.Arguments.Where(
+                (argument, index) =>
+                    planned is not null
+                    && !SymbolEqualityComparer.Default.Equals(
+                        FindParameterType(selected, argument, index),
+                        FindParameterType(planned, argument, index)))
+            .ToArray();
+        return changed.Length == 1
+            ? $"Foam cannot see the type of '{changed[0].Expression}' while it generates code. "
+                + "Cast the argument to its type."
+            : "Foam cannot see the type of at least one argument while it generates code. "
+                + "Cast the arguments to their types.";
     }
 
-    private static bool IsConstraintError(string id)
-        => id
-            is "CS0310"
-                or "CS0311"
-                or "CS0312"
-                or "CS0313"
-                or "CS0314"
-                or "CS0315"
-                or "CS0452"
-                or "CS0453"
-                or "CS8377";
+    private static ITypeSymbol? FindParameterType(IMethodSymbol method, ArgumentSyntax argument, int index)
+        => argument.NameColon is { Name.Identifier.ValueText: var name }
+            ? method.Parameters.FirstOrDefault(parameter => parameter.Name == name)?.Type
+            : method.Parameters.ElementAtOrDefault(index)?.Type;
 
     private static IMethodSymbol? FindExpectedFactory(Compilation compilation, ITypeSymbol expected)
     {

@@ -3,6 +3,7 @@ using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Binding;
@@ -117,20 +118,14 @@ internal sealed class UnknownStepSuggestions
         var imported = scopes.Any(match.Matches);
         var signature = match.Signature();
         var factoryName = CSharpIdentifier.Escape(match.Record.Name);
-        var qualifiedName = $"{match.FactoryType}.{factoryName}";
+        var qualifiedName = match.QualifiedName;
         var candidates = new[] { match.QualifiedSignature() };
         if (bestDistance == 0
             && !imported
             && match.CanQualify
             && expression is SimpleNameSyntax)
         {
-            var directive = $"using static {match.FactoryType};";
-            var ns = match.Namespace.Length == 0 ? "the global namespace" : $"'{match.Namespace}'";
-            return builder
-                .What($"'{name}' is declared in {ns} but not imported here.")
-                .FixWithMessage(directive, $"Add '{directive}' or write '{qualifiedName}(...)'.")
-                .CandidatesWithoutMessage(candidates)
-                .Build();
+            return WithMissingImport(builder, match, name).Build();
         }
         if (bestDistance == 0 && !imported && match.CanQualify)
         {
@@ -153,6 +148,104 @@ internal sealed class UnknownStepSuggestions
         }
         return builder.Candidates(candidates).Build();
     }
+
+    /// <summary>
+    /// Explains a call that C# rejects although one step of the same name in another namespace accepts it.
+    /// </summary>
+    public Diagnostic? FindImport(
+        SemanticModel model,
+        InvocationExpressionSyntax call,
+        INamedTypeSymbol owner,
+        CancellationToken cancellationToken)
+    {
+        if (call.Expression is not SimpleNameSyntax name
+            || FindAcceptingStep(model, call, name, cancellationToken) is not { } match)
+        {
+            return null;
+        }
+
+        var visible = model.GetMemberGroup(name, cancellationToken);
+        var imports = new HashSet<ISymbol>(
+            model
+                .GetImportScopes(name.SpanStart, cancellationToken)
+                .SelectMany(static scope => scope.Imports)
+                .Select(static import => import.NamespaceOrType),
+            SymbolEqualityComparer.Default);
+        // An import changes nothing when C# saw the step already or when a member of the composition hides every import.
+        if (visible.IsEmpty
+            || visible.Any(method =>
+                !imports.Contains(method.ContainingType)
+                || SymbolEqualityComparer.Default.Equals(method.ContainingType, match.Factory)
+            ))
+        {
+            return null;
+        }
+
+        var builder = FoamDiagnosticBuilder
+            .Create(Errors.UnknownStep, name.Identifier.GetLocation())
+            .Step(owner.GetStepIdentity().DisplayName)
+            .Input(name.Identifier.ValueText);
+        return (
+            imports.Contains(match.Factory)
+                ? WithHiddenImport(builder, match.Step, name.Identifier.ValueText)
+                : WithMissingImport(builder, match.Step, name.Identifier.ValueText)).BuildDiagnostic();
+    }
+
+    private (Candidate Step, INamedTypeSymbol Factory)? FindAcceptingStep(
+        SemanticModel model,
+        InvocationExpressionSyntax call,
+        SimpleNameSyntax name,
+        CancellationToken cancellationToken)
+    {
+        (Candidate, INamedTypeSymbol)? match = null;
+        foreach (var candidate in _candidates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!candidate.CanQualify || candidate.Record.Name != name.Identifier.ValueText)
+            {
+                continue;
+            }
+
+            var qualified = call.WithExpression(
+                SyntaxFactory.MemberAccessExpression(
+                    SyntaxKind.SimpleMemberAccessExpression,
+                    SyntaxFactory.ParseExpression(candidate.FactoryType),
+                    name.WithoutTrivia()));
+            var info = model.GetSpeculativeSymbolInfo(
+                call.SpanStart,
+                qualified,
+                SpeculativeBindingOption.BindAsExpression);
+            if (info.Symbol is not IMethodSymbol method
+                || !SymbolEqualityComparer.Default.Equals(method.ReturnType.OriginalDefinition, candidate.Record))
+            {
+                continue;
+            }
+            if (match is not null)
+            {
+                return null;
+            }
+
+            match = (candidate, method.ContainingType);
+        }
+        return match;
+    }
+
+    private static FoamDiagnosticBuilder WithMissingImport(FoamDiagnosticBuilder builder, Candidate step, string name)
+    {
+        var directive = $"using static {step.FactoryType};";
+        return builder
+            .What($"'{name}' is declared in {step.NamespaceText} but not imported here.")
+            .FixWithMessage(directive, $"Add '{directive}' or write '{step.QualifiedName}(...)'.")
+            .CandidatesWithoutMessage([step.QualifiedSignature()]);
+    }
+
+    private static FoamDiagnosticBuilder WithHiddenImport(FoamDiagnosticBuilder builder, Candidate step, string name)
+        => builder
+            .What($"'{name}' is also declared in {step.NamespaceText}, but a nearer 'using static' hides it.")
+            .FixWithMessage(
+                step.QualifiedName,
+                $"Put both imports in the same place or write '{step.QualifiedName}(...)'.")
+            .CandidatesWithoutMessage([step.QualifiedSignature()]);
 
     private static IEnumerable<INamespaceSymbol> Namespaces(INamespaceSymbol root, CancellationToken cancellationToken)
     {
@@ -216,6 +309,10 @@ internal sealed class UnknownStepSuggestions
         public string Namespace => Record.NamespaceName();
 
         public string FactoryType => Namespace.Length == 0 ? "global::Steps" : $"{Namespace}.Steps";
+
+        public string NamespaceText => Namespace.Length == 0 ? "the global namespace" : $"'{Namespace}'";
+
+        public string QualifiedName => $"{FactoryType}.{CSharpIdentifier.Escape(Record.Name)}";
 
         public bool Matches(FactoryReceiverInfo scope)
             => Namespace == scope.Namespace

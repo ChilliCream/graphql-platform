@@ -104,7 +104,7 @@ public sealed partial record Inspect(int Id)
 }
 ```
 
-When an extra argument or unknown label prevents C# from binding `Steps.Read(...)`, Foam also reports [FOAM206](./foam206.md). The same applies to wrapper extension calls such as `step.Retry(...)`, where the receiver fills the first input and appears as `next` in the accepted input list.
+A factory call such as `Steps.Read(Id, 5)` reports FOAM204 in the same way, next to the C# error. In a wrapper extension call such as `step.Retry(...)`, the receiver fills the first input and appears as `next` in the accepted input list. If a step with the same name in another namespace takes the arguments of a bare call, Foam also reports [FOAM210](./foam210.md#only-a-step-in-another-namespace-takes-the-arguments), which names the missing import.
 
 ## The call is unfinished
 
