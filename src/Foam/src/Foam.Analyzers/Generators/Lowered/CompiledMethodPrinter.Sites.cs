@@ -62,8 +62,8 @@ internal sealed partial class CompiledMethodPrinter
             WritePart(Members, state.Name, method);
         }
 
-        var contract = $" : {FoamType}IAsync{shape.Operation}Operations<{shape.TypeArguments}>";
-        WriteState(Members, state, contract, parts.Select(part => Forward(state, part)));
+        var contract = InterfaceName($"{FoamType}IAsync{shape.Operation}Operations<{shape.TypeArguments}>", _owner);
+        WriteState(Members, state, " : " + contract, parts.Select(part => Forward(state, part)));
         return InvokeSite(state, shape, admission, name);
     }
 
@@ -191,7 +191,10 @@ internal sealed partial class CompiledMethodPrinter
                 .Prepend($"internal readonly {Owner} Receiver = receiver;");
 
         public string Create(CompiledMethodPrinter printer)
-            => $"new {Name}({string.Join(", ", Captures.Slots.Keys.Select(printer.ReadLocal).Prepend(printer.ReadReceiver()))})";
+        {
+            var values = Captures.Slots.Keys.Select(slot => Pass(slot, printer.ReadLocal(slot), Owner));
+            return $"new {Name}({string.Join(", ", values.Prepend(printer.ReadReceiver()))})";
+        }
     }
 
     private sealed class SiteCaptures

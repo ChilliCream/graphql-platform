@@ -60,10 +60,11 @@ internal sealed partial class CompiledMethodPrinter
     private static void WriteWrapperChild(List<string> members, SiteState state, CompiledPart method)
     {
         WritePart(members, state.Name, method);
+        var contract = InterfaceName(Step(method.Part.Type), state.Owner);
         members.Add(Hidden);
         members.Add(
             $"private sealed class {state.Name}({state.Parameters}) : "
-                + $"{Step(method.Part.Type)}, {FoamType}IUnobservedStep");
+                + $"{contract}, {FoamType}IUnobservedStep");
         members.Add("{");
         foreach (var field in state.Fields)
         {
@@ -75,7 +76,7 @@ internal sealed partial class CompiledMethodPrinter
         members.Add($"    private static readonly {plan} s_plan = new(");
         members.Add($"        {leaf}({Hidden} static (ref {state.Name} child, {SiteContext}) => {Call("child")},");
         members.Add($"            {FoamType}CallContract.Empty, []));");
-        members.Add($"    {FoamType}IPlan<{type}> {FoamType}IStep<{type}>.Plan => s_plan;");
+        members.Add($"    {FoamType}IPlan<{type}> {contract}.Plan => s_plan;");
         members.Add("    " + EditorBrowsableNever);
         members.Add($"    public {PartType(type)} RunAsync({SiteContext}) => {Call("this")};");
         members.Add("}");

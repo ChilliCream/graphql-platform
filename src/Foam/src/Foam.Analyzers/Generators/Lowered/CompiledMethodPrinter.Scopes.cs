@@ -107,7 +107,7 @@ internal sealed partial class CompiledMethodPrinter
         }
 
         WritePart(Members, site.Name, method);
-        var argument = resource is null ? "" : $"{Use(resource)}, ";
+        var argument = resource is null ? "" : $"{Pass(part.Resource!, Use(resource), _owner)}, ";
         var value = _names.Take(name ?? LowerFirst(part.Name));
         return Await(
             $"{site.Name}_{part.Name}(site, {argument}{_context}).ConfigureAwait(false)",

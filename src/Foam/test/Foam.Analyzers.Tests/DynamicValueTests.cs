@@ -249,6 +249,145 @@ public sealed class DynamicValueTests
         Assert.Equal(values.Plain, values.Walked);
     }
 
+    // C# does not let a class or a struct implement an interface with dynamic in its type arguments.
+    [Theory]
+    // The resource, the body and the release of Using.
+    [InlineData(
+        "Flow.Using(Steps.GiveLater<dynamic>(4), x => Steps.Take((int)Kind(x)), x => Steps.Close((int)x))",
+        "(int)Kind(Value)")]
+    [InlineData(
+        "Flow.Using<dynamic, dynamic>(Steps.Give<dynamic>(4), x => Steps.GiveLater<dynamic>((object)(x + 1)), x => Steps.CloseLater((int)x)).Then(y => Steps.Take((int)Kind(y)))",
+        "(int)Kind(Value + 1)")]
+    [InlineData(
+        "Flow.Using(Steps.GiveLater(Items), x => Steps.GiveLater<dynamic>((object)x[0]), x => Steps.CloseLater((int)x[0])).Map(y => (int)Kind(y))",
+        "(int)Kind(Items[0])")]
+    [InlineData(
+        "Flow.Using<dynamic, int>(Steps.Give<object>(4), x => Steps.GiveLater<int>((int)Kind(x)), x => Steps.CloseLater((int)x))",
+        "(int)Kind(Value)")]
+    [InlineData(
+        "Flow.Using<object, int>(Steps.Give<dynamic>(4), x => Steps.GiveLater<int>(Kind(x)), x => Steps.CloseLater((int)x))",
+        "Kind((object)Value)")]
+    [InlineData(
+        "Flow.Using<dynamic?, int>(Steps.Give<dynamic?>(null), x => Steps.GiveLater<int>(x == null ? 1 : 2), x => Steps.CloseLater(3))",
+        "1")]
+    [InlineData(
+        "Flow.Ok(new System.IO.MemoryStream()).Then(m => Flow.Using(Steps.GiveLater<dynamic>(m), x => Steps.Take(1)).Map(x => m.CanRead ? x : 2))",
+        "2")]
+    [InlineData(
+        "Flow.Using(Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Take(5)), x => Steps.GiveLater<int>(x.Item2), x => Steps.Close((int)x.Item1)).Map(y => y + 1)",
+        "6")]
+    // The branches of WhenAll.
+    [InlineData(
+        "Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Take(5)).Then((a, b) => Steps.Take((int)Kind(a) + b))",
+        "(int)Kind(Value) + 5")]
+    [InlineData(
+        "Flow.WhenAll(Steps.Take(5), Steps.GiveLater<dynamic>(4)).Map((a, b) => (int)Kind(b) + a)",
+        "(int)Kind(Value) + 5")]
+    [InlineData(
+        "Flow.WhenAll(Steps.Give<dynamic>(4), Steps.GiveLater(Items), Steps.Give(Pair)).Then((a, b, c) => Steps.Take((int)Kind(a) + (int)Kind(b[0]) + (int)Kind(c.A) + c.B))",
+        "(int)Kind(Value) + (int)Kind(Items[0]) + (int)Kind(Pair.A) + Pair.B")]
+    [InlineData(
+        "from p in Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Give<dynamic?>(5)) from y in Steps.Take((int)Kind(p.Item1) + (int)Kind(p.Item2)) select y",
+        "(int)Kind(Value) + (int)Kind(Value + 1)")]
+    [InlineData(
+        "Flow.WhenAll(Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Take(5)), Steps.Take(6)).Map((a, b) => (int)Kind(a.Item1) + b)",
+        "(int)Kind(Value) + 6")]
+    [InlineData(
+        "Flow.WhenAll(Steps.Give(new Dictionary<string, dynamic[]> { [\"a\"] = [4] }), Steps.Take(5)).Map((a, b) => (int)Kind(a[\"a\"][0]) + b)",
+        "(int)Kind(Value) + 5")]
+    [InlineData(
+        "Steps.Give<dynamic>(4).Then(x => Flow.WhenAll(Steps.Take((int)Kind(x)), Steps.GiveLater<dynamic>((object)x))).Map((a, b) => a + (int)b)",
+        "(int)Kind(Value) + 4")]
+    // The child of a wrapper.
+    [InlineData(
+        "Steps.Same(Flow.Ok(new List<dynamic> { Value })).Then(x => Steps.Take((int)Kind(x[0])))",
+        "(int)Kind(Value)")]
+    [InlineData(
+        "Steps.Same(Steps.GiveLater<dynamic>(4).Then(x => Steps.Give<dynamic>((object)(x + 1)))).Then(x => Steps.Take((int)Kind(x)))",
+        "(int)Kind(Value + 1)")]
+    [InlineData("Steps.Same(Flow.Ok(Pair)).Then(x => Steps.Take((int)Kind(x.A) + x.B))", "(int)Kind(Pair.A) + Pair.B")]
+    [InlineData(
+        "Steps.Same(Steps.Same(Steps.Give<dynamic>(4).Do(Steps.Close(1)))).Then(x => Steps.Take((int)Kind(x)))",
+        "(int)Kind(Value)")]
+    [InlineData("Steps.Open(Steps.Give<dynamic>(4).Do(Steps.Close(1)))", "(int)Kind(Value)")]
+    [InlineData(
+        "Steps.Same(Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Take(5))).Then(x => Steps.Take((int)Kind(x.Item1)))",
+        "(int)Kind(Value)")]
+    // The results of a concurrent loop.
+    [InlineData(
+        "Flow.ParallelForEach(Numbers, i => Steps.GiveLater<dynamic>(i)).Map(all => (int)Kind(all[1]))",
+        "(int)Kind(Value - 2)")]
+    public async Task Generate_Should_RunLikePlainCSharp_When_AGeneratedTypeNamesADynamicValue(
+        string body,
+        string plain)
+    {
+        // arrange
+        var run = CreateTest(body, plain).Run();
+
+        // act
+        var values = await RunAsync(run);
+
+        // assert
+        Assert.Equal(values.Plain, values.Compiled);
+        Assert.Equal(values.Plain, values.Walked);
+    }
+
+    [Theory]
+    [InlineData(
+        "Library.Steps.Same<dynamic>(Library.Steps.GiveLater<dynamic>(4).Do(Steps.Close(1))).Then(x => Steps.Take((int)Kind(x)))",
+        "(int)Kind(Value)")]
+    [InlineData(
+        "Library.Steps.Same(Flow.Ok(new List<dynamic> { Value })).Then(x => Steps.Take((int)Kind(x[0])))",
+        "(int)Kind(Value)")]
+    [InlineData("Library.Steps.Open(Steps.Give<dynamic>(4).Do(Steps.Close(1)))", "(int)Value + 1")]
+    [InlineData(
+        "Flow.WhenAll(Library.Steps.GiveLater<dynamic>(4), Steps.Take(5)).Map((a, b) => (int)Kind(a) + b)",
+        "(int)Kind(Value) + 5")]
+    [InlineData(
+        "Flow.Using(Library.Steps.GiveLater<dynamic>(4), x => Steps.Take((int)Kind(x)), x => Steps.Close((int)x))",
+        "(int)Kind(Value)")]
+    public async Task Generate_Should_RunLikePlainCSharp_When_AReferencedStepGivesADynamicValue(
+        string body,
+        string plain)
+    {
+        // arrange
+        var library = CreateLibrary().Run();
+        var test = CreateTest(body, plain);
+        test.AddReference(library.EmitReference());
+
+        // act
+        var values = await RunAsync(test.Run(), library);
+
+        // assert
+        Assert.Equal(values.Plain, values.Compiled);
+        Assert.Equal(values.Plain, values.Walked);
+    }
+
+    [Theory]
+    [InlineData(
+        "Library.Steps.Same(Steps.GiveLater<dynamic>(4)).Then(x => Steps.Take((int)x))",
+        "FOAM206",
+        "Library.Steps.Same(Steps.GiveLater<dynamic>(4))")]
+    [InlineData(
+        "Flow.ParallelForEach(new List<dynamic> { 4 }, (dynamic i) => Steps.GiveLater<int>((int)i)).Map(all => all[0])",
+        "FOAM201",
+        "new List<dynamic> { 4 }")]
+    public void Generate_Should_ReportTheExpression_When_ADynamicTypeCannotBeRead(string body, string id, string source)
+    {
+        // arrange
+        var test = CreateTest(body, "0");
+        test.AddReference(CreateLibrary().Run().EmitReference());
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+
+        // assert
+        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal(id, diagnostic.Id);
+        var text = run.Input.SyntaxTrees.First().GetText(TestContext.Current.CancellationToken);
+        Assert.Equal(source, text.ToString(diagnostic.Location.SourceSpan));
+    }
+
     [Theory]
     [InlineData("Flow.ForEach(Items, i => Steps.Take((int)i)).Map(all => all.Length)", "FOAM201")]
     [InlineData("from x in Steps.Take(4) let d = (dynamic)x from y in Steps.Take((int)d) select y", "FOAM222")]
@@ -392,6 +531,73 @@ public sealed class DynamicValueTests
     }
 
     [Theory]
+    [InlineData("Report<@dynamic>")]
+    [InlineData("Report")]
+    public void Generate_Should_KeepTheName_When_AGeneratedTypeNamesAnotherTypeNamedDynamic(string record)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            {{(record == "Report" ? "public sealed class @dynamic;" : "")}}
+            [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            [Step] public partial record {{record}}(IStep<@dynamic> Child)
+            {
+                private IStep<@dynamic> Execute()
+                    => Steps.Same(Child.Then(x => Steps.Give(x)))
+                        .Then(x => Flow.WhenAll(Steps.Give<@dynamic>(x), Steps.Give(1)).Map((a, b) => a));
+            }
+            """);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.DoesNotContain(
+            run.Result.GeneratedSources,
+            static source => source.SourceText.ToString().Contains("IStep<object>", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(
+        "Flow.Using<dynamic, int>(Steps.Give<dynamic>(4), y => Steps.GiveLater<int>((int)y), y => Steps.CloseLater((int)y))")]
+    [InlineData("Flow.WhenAll(Steps.Take((int)x), Steps.Give<dynamic>((object)x)).Map((a, b) => a)")]
+    public void Generate_Should_NotBindAGeneratedMethodAtRunTime_When_ItTakesADynamicValue(string body)
+    {
+        // arrange
+        var test = CreateTest($"Steps.Give<dynamic>(4).Then(x => {body})", "0");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        var kinds = run
+            .Output.SyntaxTrees.Where(static tree => tree.FilePath.Contains("PlanNodes", StringComparison.Ordinal))
+            .SelectMany(tree =>
+            {
+                var model = run.Output.GetSemanticModel(tree);
+                return tree.GetRoot(TestContext.Current.CancellationToken)
+                    .DescendantNodes()
+                    .OfType<ExpressionSyntax>()
+                    .Where(static call =>
+                        call switch
+                        {
+                            InvocationExpressionSyntax { Expression: var method } => method.ToString(),
+                            ObjectCreationExpressionSyntax { Type: var type } => type.ToString(),
+                            _ => ""
+                        } is var name && name.StartsWith("__FoamSite_", StringComparison.Ordinal))
+                    .Select(call => model.GetOperation(call, TestContext.Current.CancellationToken)!.Kind);
+            })
+            .ToArray();
+        Assert.Contains(OperationKind.ObjectCreation, kinds);
+        Assert.DoesNotContain(OperationKind.DynamicInvocation, kinds);
+        Assert.DoesNotContain(OperationKind.DynamicObjectCreation, kinds);
+    }
+
+    [Theory]
     [InlineData("Steps.Label(Read(4), Steps.Take(1))")]
     [InlineData("Steps.Tag<int>(Flow.Ok<int>(1), new string('a', (int)Kind(x) - 2000))")]
     [InlineData(
@@ -428,11 +634,26 @@ public sealed class DynamicValueTests
             $$"""
             using System.Collections.Generic;
             using System.Linq;
+            using System.Threading.Tasks;
             using Foam;
             [Step] public partial record Take(int Value) { private int Execute() => Value; }
             [Step] public partial record Box(object Value) { private object Execute() => Value; }
             [Step] public partial record Hold(object Value) { private int Execute() => 1; }
             [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record GiveLater<T>(T Value)
+            {
+                private async ValueTask<T> Execute() { await Task.Yield(); return Value; }
+            }
+            [Step] public partial record Close(int Value) { private void Execute() { } }
+            [Step] public partial record CloseLater(int Value)
+            {
+                private async ValueTask Execute() => await Task.Yield();
+            }
+            [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            [Step] public partial record Open(IStep<dynamic> Child)
+            {
+                private IStep<int> Execute() => Child.Then(x => Steps.Take(2000 + (int)x));
+            }
             public sealed record Checked;
             [Step] public partial record Check([Post<Checked>] object Item) { private void Execute() { } }
             [Step] public partial record Use([Pre<Checked>] object Item) { private int Execute() => 1; }
@@ -470,6 +691,35 @@ public sealed class DynamicValueTests
                 private static int[] Numbers => [1, 2];
             }
             """);
+        AddDynamicReferences(test);
+        return test;
+    }
+
+    private static CompilationTest CreateLibrary()
+    {
+        var library = new CompilationTest(
+            """
+            using System.Threading.Tasks;
+            using Foam;
+            namespace Library;
+            [Step] public partial record Take(int Value) { private int Execute() => Value; }
+            [Step] public partial record GiveLater<T>(T Value)
+            {
+                private async ValueTask<T> Execute() { await Task.Yield(); return Value; }
+            }
+            [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            [Step] public partial record Open(IStep<dynamic> Child)
+            {
+                private IStep<int> Execute() => Child.Then(x => Steps.Take((int)(x + 1)));
+            }
+            """,
+            "Library");
+        AddDynamicReferences(library);
+        return library;
+    }
+
+    private static void AddDynamicReferences(CompilationTest test)
+    {
         foreach (
             var type in new[]
             {
@@ -479,10 +729,9 @@ public sealed class DynamicValueTests
         {
             test.AddReference(MetadataReference.CreateFromFile(type.Assembly.Location));
         }
-        return test;
     }
 
-    private static async Task<(int Plain, int Compiled, int Walked)> RunAsync(RunResult run)
+    private static async Task<(int Plain, int Compiled, int Walked)> RunAsync(RunResult run, RunResult? library = null)
     {
         run.AssertValid();
         using var image = new MemoryStream();
@@ -492,6 +741,15 @@ public sealed class DynamicValueTests
         var context = new AssemblyLoadContext(nameof(DynamicValueTests), isCollectible: true);
         try
         {
+            if (library is not null)
+            {
+                using var libraryImage = new MemoryStream();
+                Assert.True(
+                    library.Output.Emit(libraryImage, cancellationToken: TestContext.Current.CancellationToken).Success);
+                libraryImage.Position = 0;
+                context.LoadFromStream(libraryImage);
+            }
+
             var type = context.LoadFromStream(image).GetType("Composition", throwOnError: true)!;
             var step = Activator.CreateInstance(type, 4, "text")!;
             var plain = (int)type.GetMethod("Plain")!.Invoke(step, null)!;
