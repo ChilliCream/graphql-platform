@@ -16,7 +16,8 @@ internal static class MutableComplexTypeDefinitionExtensions
                 complexType.Directives.AsEnumerable().Any(
                     d =>
                         d.Name == DirectiveNames.Key
-                        && ((StringValueNode)d.Arguments[ArgumentNames.Fields]).Value.Equals(keyFields));
+                        && d.Arguments[ArgumentNames.Fields] is StringValueNode fields
+                        && fields.Value.Equals(keyFields));
 
             if (!keyDirectiveExists)
             {
