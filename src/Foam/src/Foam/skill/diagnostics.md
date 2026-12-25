@@ -18,6 +18,8 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 
 `NoWarn`, `.editorconfig` and `#pragma warning disable` can switch off a Foam warning, but never a Foam error. An exception to a condition belongs in the code, as a leaf with `[Proves<X>]` that contains the reason, or as a `Provide` around the call.
 
+The warning [FOAM701](../diagnostics/foam701.md) means that the build ran without analyzers and skipped errors such as FOAM205, FOAM207, FOAM209, FOAM301 and FOAM504, so build again with `-p:RunAnalyzers=true` before you call the code clean.
+
 ## Match what you wrote
 
 | You wrote | Id | Write |

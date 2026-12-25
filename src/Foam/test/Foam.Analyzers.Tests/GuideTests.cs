@@ -21,11 +21,14 @@ public partial class GuideTests
         var markdown = Read("diagnostics/index");
         var end = markdown.IndexOf("\n# Runtime errors\n", StringComparison.Ordinal);
         Assert.True(end > 0, "The runtime errors must follow the analyzer rules in the catalog.");
+        // MSBuild reports the ids of the build files, so they have no descriptor.
+        var targets = File.ReadAllText(Path.Combine(FindFoamRoot(), "src", "Foam", "buildTransitive", "Foam.targets"));
         var ids = typeof(Errors)
             .GetFields(BindingFlags.Public | BindingFlags.Static)
             .Select(static field => field.GetValue(null))
             .OfType<DiagnosticDescriptor>()
             .Select(static rule => rule.Id)
+            .Concat(TargetCode().Matches(targets).Select(static match => match.Groups[1].Value))
             .ToHashSet(StringComparer.Ordinal);
 
         // act
@@ -396,4 +399,7 @@ public partial class GuideTests
 
     [GeneratedRegex(@"^\| \[(FOAM\d{3})\]\([^)]+\) \|", RegexOptions.Multiline)]
     private static partial Regex CatalogRow();
+
+    [GeneratedRegex(@"\bCode=""(FOAM\d{3})""")]
+    private static partial Regex TargetCode();
 }

@@ -635,4 +635,77 @@ PROJECT
     fi
 done
 
-echo 'Verified Foam, Foam.Resilience, Foam.Testing and Foam.Testing.Compilation packages, Mocha dispatch, the startup check across references, global usings next to Hot Chocolate, examples and compiler diagnostics.'
+# Without analyzers the compiler skips Foam errors silently, so the build warns once for each project. The library has
+# two target frameworks. The host gets Foam only through its project reference.
+analyzers="$work/Analyzers"
+mkdir -p "$analyzers"/{Library,Host}
+cd "$analyzers"
+cat > Library/Library.csproj <<'PROJECT'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net11.0-windows</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Foam" Version="0.1.0" />
+  </ItemGroup>
+</Project>
+PROJECT
+cat > Host/Host.csproj <<'PROJECT'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Library/Library.csproj" />
+  </ItemGroup>
+</Project>
+PROJECT
+# The build rejects the public Execute with FOAM209, but only when the analyzers run.
+for name in Library Host; do
+    cat > "$name/Steps.cs" <<STEPS
+using Foam;
+
+namespace $name;
+
+[Step]
+public sealed partial record CountProducts
+{
+    public int Execute() => 1;
+}
+STEPS
+done
+dotnet restore Host --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1
+
+# Pass the project, the expected Foam messages and the settings. 'dotnet msbuild' prints each message only once.
+check_analyzers() {
+    local project="$1" expected="$2"
+    shift 2
+    echo "Checking analyzers: $project $*"
+    local actual result=0
+    dotnet msbuild "$project" -t:Rebuild -v:m -tl:off -m:1 "$@" > build.log 2>&1 || result=$?
+    actual="$(grep -oE '[A-Za-z]+[.](csproj|cs)[^ ]* ?: (warning|error) FOAM[0-9]+' build.log |
+        sed -E 's/[.](csproj|cs)[^ ]* ?:/:/' | sort | paste -sd, -)" || true
+    if [[ "$actual" != "$expected" || ("$expected" != *error* && "$result" != 0) ]]; then
+        cat build.log
+        echo "Expected '$expected' but got '$actual' with exit code $result."
+        exit 1
+    fi
+}
+checked='Steps: error FOAM209,Steps: error FOAM209'
+check_analyzers Library "$checked"
+check_analyzers Library "$checked" -p:RunAnalyzers=true -p:RunAnalyzersDuringBuild=false
+check_analyzers Library 'Library: warning FOAM701' -p:RunAnalyzers=false
+if ! grep -Fqx "$(sed -nE 's/^.*warning FOAM701: (.*) \[.*$/\1/p' build.log)" "$docs/diagnostics/foam701.md"; then
+    cat build.log
+    echo 'The page of FOAM701 does not quote its message.'
+    exit 1
+fi
+check_analyzers Library 'Library: warning FOAM701' -p:RunAnalyzersDuringBuild=false
+check_analyzers Library 'Library: error FOAM701' -p:RunAnalyzers=false -p:TreatWarningsAsErrors=true
+check_analyzers Library '' -p:RunAnalyzers=false -p:TreatWarningsAsErrors=true -p:NoWarn=FOAM701
+check_analyzers Library '' -p:RunAnalyzers=false -p:DesignTimeBuild=true
+check_analyzers Host 'Host: warning FOAM701,Library: warning FOAM701' -p:RunAnalyzers=false
+
+echo 'Verified Foam, Foam.Resilience, Foam.Testing and Foam.Testing.Compilation packages, Mocha dispatch, the startup check across references, global usings next to Hot Chocolate, the warning for skipped analyzers, examples and compiler diagnostics.'

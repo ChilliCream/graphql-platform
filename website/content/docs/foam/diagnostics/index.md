@@ -138,6 +138,14 @@ A step cannot be used as a Mocha message.
 | [FOAM603](./foam603.md) | Message entry precondition    | Error    |
 | [FOAM604](./foam604.md) | Method that calls itself      | Error    |
 
+# Build settings
+
+A setting of your project keeps Foam from checking your steps.
+
+| Code                    | Meaning                | Severity |
+| ----------------------- | ---------------------- | -------- |
+| [FOAM701](./foam701.md) | Analyzers switched off | Warning  |
+
 # Runtime errors
 
 Foam throws these while your code runs. The message starts with the code in square brackets.

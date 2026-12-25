@@ -6,4 +6,31 @@
   <Target Name="FoamReportDocsPath" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
     <Message Importance="Normal" Text="Foam docs: $(FoamDocsPath)" />
   </Target>
+  <!-- The compiler skips all analyzers under this condition, see _ComputeSkipAnalyzers in Microsoft.Managed.Core.targets.
+       A multi-targeted project imports this file in the build of each target framework. MSBuild runs a target only once
+       for the same project file and global properties, so these builds share one warning. MSBuild does not apply
+       TreatWarningsAsErrors to the warnings of targets, so it is passed on under the name that MSBuild reads. -->
+  <Target
+    Name="FoamCheckAnalyzersRun"
+    BeforeTargets="PrepareForBuild"
+    Condition="'$(DesignTimeBuild)' != 'true' and ('$(RunAnalyzers)' == 'false' or ('$(RunAnalyzers)' == '' and '$(RunAnalyzersDuringBuild)' == 'false'))"
+  >
+    <PropertyGroup>
+      <_FoamTreatWarningsAsErrors>$(MSBuildTreatWarningsAsErrors)</_FoamTreatWarningsAsErrors>
+      <_FoamTreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == 'true'">true</_FoamTreatWarningsAsErrors>
+    </PropertyGroup>
+    <MSBuild
+      Projects="$(MSBuildThisFileFullPath)"
+      Targets="FoamWarnAnalyzersSkipped"
+      Properties="FoamProject=$(MSBuildProjectFullPath);MSBuildTreatWarningsAsErrors=$(_FoamTreatWarningsAsErrors);MSBuildWarningsAsErrors=$(MSBuildWarningsAsErrors);MSBuildWarningsNotAsErrors=$(MSBuildWarningsNotAsErrors);MSBuildWarningsAsMessages=$(MSBuildWarningsAsMessages)"
+      RemoveProperties="TargetFramework;RuntimeIdentifier"
+    />
+  </Target>
+  <Target Name="FoamWarnAnalyzersSkipped">
+    <Warning
+      Code="FOAM701"
+      File="$(FoamProject)"
+      Text="The analyzers are switched off, so Foam did not check for steps that never run, steps that are executed directly, unclear outcomes and resources that are not released. Remove 'RunAnalyzers=false' at least in CI."
+    />
+  </Target>
 </Project>
