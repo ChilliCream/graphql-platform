@@ -48,7 +48,7 @@ Compile each example separately.
 
 ## A member hides a factory
 
-The member `Preview.LoadTitle` wins over the factory brought in by `using static`. An accessible member inherited from a base type can win the same way.
+The member `Preview.LoadTitle` wins over the factory brought in by `using static`. An accessible member inherited from a base type can win the same way. When the member does not return the step record itself, for example `IStep<string> LoadTitle()`, a build reports [FOAM201](./foam201.md#a-member-of-the-composition-hides-a-step) instead.
 
 ```csharp
 using Foam;

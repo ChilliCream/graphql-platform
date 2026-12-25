@@ -10,6 +10,7 @@ namespace Foam.Analyzers.Analysis;
 internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
 {
     public const string HiddenOperationRejection = "hidden operation";
+    public const string HiddenStepRejection = "hidden step";
 
     public ArgumentResult CheckArguments(CallOperationInfo operation, StepContract contract, FlowState state)
     {

@@ -74,6 +74,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         var calls = new List<PlanNodeCallTargetInfo>();
         Dictionary<TextSpan, string>? importedArguments = null;
         HashSet<TextSpan>? captures = null;
+        Dictionary<TextSpan, ITypeSymbol>? defaults = null;
         List<(int Index, TextSpan Span)>? rejectedCalls = null;
         var names = GeneratedTypeNames.For(Compilation);
         SortedSet<string>? aliases = null;
@@ -129,6 +130,11 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 && (ValueExpressionInspector.IsUnbound(type) || SymbolEqualityComparer.Default.Equals(planned, type)))
             {
                 type = planned;
+            }
+            if (type is null or { TypeKind: TypeKind.Error }
+                && defaults?.TryGetValue(span, out var target) == true)
+            {
+                type = target;
             }
             if (type is null
                 && typeInfo.ConvertedType?.TypeKind == TypeKind.Delegate
@@ -226,6 +232,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         {
             Captures = new(types.Where(static item => item.UnwritableSpan is not null)),
             DynamicVariables = _computed.DynamicVariables,
+            RefStructVariables = _computed.RefStructVariables,
             ExternAliases = aliases is null ? default : new(aliases),
             Rejection = FindRejection(root, computedTypes, calls)
         };
@@ -297,12 +304,18 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                             ObjectCreationExpressionSyntax creation => creation.ArgumentList?.Arguments ?? default,
                             _ => default
                         };
-                        foreach (var argument in arguments)
+                        for (var i = 0; i < arguments.Count; i++)
                         {
-                            if (argument.Span.End <= method.SpanStart + child.Start)
+                            if (arguments[i].Span.End <= method.SpanStart + child.Start)
                             {
-                                var value = argument.Expression;
-                                (captures ??= []).Add(new(value.SpanStart - method.SpanStart, value.Span.Length));
+                                var value = arguments[i].Expression;
+                                var capture = new TextSpan(value.SpanStart - method.SpanStart, value.Span.Length);
+                                (captures ??= []).Add(capture);
+                                if (UnwrapArgument(value).IsKind(SyntaxKind.DefaultLiteralExpression)
+                                    && FindDefaultType(node, arguments[i], i, computedTypes) is { } parameter)
+                                {
+                                    (defaults ??= [])[capture] = parameter;
+                                }
                             }
                         }
                     }
@@ -1171,6 +1184,30 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         var type = computedTypes.LastOrDefault(computed => computed.Address == child.Address).Type ?? child.ValueType;
         return type is not null && _computed!.ReadLinkedType(type, position) is { TypeKind: not TypeKind.Error } linked
             ? linked
+            : null;
+    }
+
+    // 'default' has the type of its parameter, which C# does not know before the factory of the wrapper is generated.
+    private ITypeSymbol? FindDefaultType(
+        PlanOperationInfo wrapper,
+        ArgumentSyntax argument,
+        int index,
+        EquatableArray<ComputedPlanTypeInfo> computedTypes)
+    {
+        if (wrapper.Call is not { } call
+            || FindStepSymbol(call) is not { } step
+            || FindStepConstructor(step) is not { } constructor
+            || FindParameter(constructor, argument, index) is not { } parameter)
+        {
+            return null;
+        }
+
+        if (!SymbolExtensions.HasOpenType(parameter.Type))
+        {
+            return parameter.Type;
+        }
+        return SymbolEqualityComparer.Default.Equals(parameter.Type, FindChildParameter(constructor))
+            ? FindChildType(wrapper, computedTypes, argument.SpanStart)
             : null;
     }
 

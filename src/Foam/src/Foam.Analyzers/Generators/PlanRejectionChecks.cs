@@ -120,8 +120,11 @@ internal sealed class PlanRejectionChecks
         || input.Rejection.Reason == "step-returning helper"
             && input.BindingErrors.Any(issue =>
                 issue.DescriptorId == Errors.StepReturningHelper.Id
-                // The call is ambiguous between a step and the helper.
-                || issue.DescriptorId == Errors.AmbiguousStep.Id && issue.Location == input.Rejection.Location
+                // The call is ambiguous between a step and the helper, or the helper hides the step.
+                || (
+                    issue.DescriptorId == Errors.AmbiguousStep.Id
+                    || issue.Properties.Rejects(ConditionAnalysis.HiddenStepRejection))
+                    && issue.Location == input.Rejection.Location
             );
 
     // No setting lowers an error, but a SuppressMessage attribute can still hide it.

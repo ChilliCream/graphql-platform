@@ -1020,8 +1020,8 @@ public class UsageTests
         var issues = await run.AnalyzeAsync();
 
         // assert
-        Assert.Empty(run.GeneratorDiagnostics);
-        Assert.Equal(["FOAM206"], issues.Select(static issue => issue.Id));
+        Assert.Equal("FOAM201", Assert.Single(run.GeneratorDiagnostics).Id);
+        Assert.Equal(["FOAM201", "FOAM206"], issues.Select(static issue => issue.Id));
         await run.GetSnapshot(diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 

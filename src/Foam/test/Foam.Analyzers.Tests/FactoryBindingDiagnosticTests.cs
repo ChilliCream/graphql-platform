@@ -125,4 +125,54 @@ public sealed class FactoryBindingDiagnosticTests
                 .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
                 .ToString(issue.Location.SourceSpan));
     }
+
+    [Theory]
+    [InlineData("private static IStep<int> Load(int id) => Flow.Ok(id);", "Load(Id)", "Projects.Load")]
+    [InlineData("private static IStep<int> Load(int id) => Flow.Ok(id);", "Flow.Ok(Id).Then(Load)", "Projects.Load")]
+    [InlineData("private static IStep<int> Keep(int id) => Flow.Ok(id);", "Keep(Id)", "Projects.Keep<T>")]
+    [InlineData("", "Make(Id).Then(Load => Load(Id))", "Projects.Load")]
+    [InlineData("private static IStep<int> Ok(int id) => Load(id);", "Ok(Id)", "Foam operation Ok")]
+    public async Task Analyze_Should_NameTheIntendedTarget_When_TheCompositionHidesIt(
+        string member,
+        string body,
+        string expected)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using System;
+            using Foam;
+            using static Foam.Flow;
+            using static Projects.Steps;
+            namespace Projects;
+
+            [Step] public sealed partial record Load(int Id)
+            {
+                private int Execute() => Id;
+            }
+
+            [Step] public sealed partial record Keep<T>(T Value)
+            {
+                private T Execute() => Value;
+            }
+
+            [Step] public sealed partial record Make(int Id)
+            {
+                private Func<int, IStep<int>> Execute() => id => Flow.Ok(id);
+            }
+
+            [Step] public sealed partial record Preview(int Id)
+            {
+                {{member}}
+                private IStep<int> Execute() => {{body}};
+            }
+            """);
+
+        // act
+        var diagnostics = await test.Run().AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(diagnostics, static issue => issue.Id == "FOAM206");
+        Assert.Contains($"', not '{expected}'. Qualify", issue.GetMessage(), StringComparison.Ordinal);
+    }
 }

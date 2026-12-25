@@ -26,6 +26,7 @@ internal partial class ComputedPlanTypes(
 
     // The types of the pattern variables and resources, by declaration. Their copies receive them as slots.
     private readonly Dictionary<int, string> _variableTypes = [];
+    private readonly SortedDictionary<int, string> _refStructVariables = [];
     private List<ComputedPlanTypeInfo>? _types;
     private (TextSpan Span, string Name)? _copiedWrite;
     private PlanOperationInfo? _root;
@@ -46,6 +47,12 @@ internal partial class ComputedPlanTypes(
             }
         }
     }
+
+    /// <summary>
+    /// The pattern and out variables of a ref struct type, with the name of the type. Read fills them.
+    /// </summary>
+    public EquatableArray<(int Declaration, string Type)> RefStructVariables
+        => new(_refStructVariables.Select(static variable => (variable.Key, variable.Value)));
 
     public EquatableArray<ComputedPlanTypeInfo> Read(PlanOperationInfo root)
     {
@@ -1972,6 +1979,7 @@ internal partial class ComputedPlanTypes(
         {
             SaveCorrection(binding, changed);
             _variableTypes[binding.LocalDeclarations[0]] = changed;
+            RecordRefStruct(binding, ReadLinkedType(changed, variable.SpanStart));
             return changed;
         }
 
@@ -1997,7 +2005,21 @@ internal partial class ComputedPlanTypes(
         {
             _variableTypes[binding.LocalDeclarations[0]] = type;
         }
+        RecordRefStruct(
+            binding,
+            declared is null or { TypeKind: TypeKind.Error } && type is not null
+                ? ReadLinkedType(type, variable.SpanStart)
+                : declared);
         return type;
+    }
+
+    private void RecordRefStruct(PlanOperationInfo binding, ITypeSymbol? type)
+    {
+        if (type is { IsRefLikeType: true })
+        {
+            _refStructVariables[binding.LocalDeclarations[0]] =
+                type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        }
     }
 
     private string? InferPatternType(SingleVariableDesignationSyntax variable, IReadOnlyList<Slot> scope)

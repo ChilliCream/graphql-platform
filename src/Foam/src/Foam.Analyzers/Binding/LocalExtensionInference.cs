@@ -157,6 +157,11 @@ internal static class LocalExtensionInference
                 if (isStableInferenceSource is null
                     && (actual is null or { TypeKind: TypeKind.Error }))
                 {
+                    if (parameter.Type.IsDefinition(context.Symbols.Step)
+                        && input.ReadChildValue?.Invoke(i) is { } childValue)
+                    {
+                        inference.InferChild(((INamedTypeSymbol)parameter.Type).TypeArguments[0], childValue);
+                    }
                     continue;
                 }
                 inference.Infer(parameter.Type, actual);
@@ -189,7 +194,14 @@ internal static class LocalExtensionInference
         InvocationExpressionSyntax Call,
         INamedTypeSymbol Record,
         IMethodSymbol Constructor,
-        ITypeSymbol? ReceiverValue = null);
+        ITypeSymbol? ReceiverValue = null)
+    {
+        /// <summary>
+        /// Reads the value of the child step at an argument index. C# has no type for a child whose factory is not
+        /// generated yet.
+        /// </summary>
+        public Func<int, ITypeSymbol?>? ReadChildValue { get; init; }
+    }
 
     internal readonly record struct InferenceEvidence(
         ReceiverEvidence Receiver,
@@ -213,8 +225,17 @@ internal static class LocalExtensionInference
     {
         // Without stability evidence, FixCandidates decides between all the argument types.
         private readonly List<ITypeSymbol>?[] _candidates = new List<ITypeSymbol>?[record.Arity];
+        private (int Ordinal, ITypeSymbol Value)? _child;
 
         public int Uncertain { get; private set; }
+
+        public void InferChild(ITypeSymbol parameter, ITypeSymbol value)
+        {
+            if (parameter is ITypeParameterSymbol variable)
+            {
+                _child = (variable.Ordinal, value);
+            }
+        }
 
         public void Infer(ITypeSymbol parameter, ITypeSymbol? actual)
         {
@@ -273,8 +294,21 @@ internal static class LocalExtensionInference
         {
             for (var i = 0; i < _candidates.Length; i++)
             {
-                if (_candidates[i] is { } candidates
-                    && FindCommonType(compilation, candidates) is { } common)
+                if (_candidates[i] is not { } candidates)
+                {
+                    continue;
+                }
+
+                // 'IStep<T>' is invariant, so the child fixes the type. The other arguments can only add the '?'.
+                if (_child is { } child && child.Ordinal == i)
+                {
+                    types[i] =
+                        child.Value.IsReferenceType
+                        && candidates.Any(static type => type.NullableAnnotation == NullableAnnotation.Annotated)
+                            ? child.Value.WithNullableAnnotation(NullableAnnotation.Annotated)
+                            : child.Value;
+                }
+                else if (FindCommonType(compilation, candidates) is { } common)
                 {
                     types[i] = common;
                 }

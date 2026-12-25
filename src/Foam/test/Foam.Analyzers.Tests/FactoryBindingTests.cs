@@ -186,9 +186,9 @@ public partial class FactoryBindingTests
         var run = test.Run();
 
         // assert
-        Assert.Empty(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM206", Assert.Single(await run.AnalyzeAsync()).Id);
-        Assert.NotNull(run.Output.GetTypeByMetadataName("App.Read+Error"));
+        Assert.Equal("FOAM201", Assert.Single(run.GeneratorDiagnostics).Id);
+        Assert.Equal(["FOAM201", "FOAM206"], (await run.AnalyzeAsync()).Select(static issue => issue.Id));
+        Assert.Null(run.Output.GetTypeByMetadataName("App.Read+Error"));
     }
 
     [Theory]
@@ -414,9 +414,9 @@ public partial class FactoryBindingTests
         var run = test.Run();
 
         // assert
-        Assert.Equal(("App.Read", "Alpha.Missing"), GetBinding(run, "Load", "App.Read"));
-        Assert.Empty(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM206", Assert.Single(await run.AnalyzeAsync()).Id);
+        Assert.Equal(("App.Read", null), GetBinding(run, "Load", "App.Read"));
+        Assert.Equal("FOAM201", Assert.Single(run.GeneratorDiagnostics).Id);
+        Assert.Equal(["FOAM201", "FOAM206"], (await run.AnalyzeAsync()).Select(static issue => issue.Id));
         await AssertMatchesFreshAsync(test, run);
     }
 
@@ -452,8 +452,8 @@ public partial class FactoryBindingTests
     [Theory]
     [InlineData("Invocation", "private", "Load(Id)", "Alpha.Steps", "Alpha.Missing", new string[0])]
     [InlineData("MethodGroup", "private", "Flow.Ok(Id).Then(Load)", "Alpha.Steps", "Alpha.Missing", new string[0])]
-    [InlineData("ProtectedInvocation", "protected", "Load(Id)", "App.Base", "Alpha.Missing", new string[0])]
-    [InlineData("ProtectedMethodGroup", "protected", "Flow.Ok(Id).Then(Load)", "App.Base", "Alpha.Missing", new string[0])]
+    [InlineData("ProtectedInvocation", "protected", "Load(Id)", "App.Base", null, new[] { "FOAM201" })]
+    [InlineData("ProtectedMethodGroup", "protected", "Flow.Ok(Id).Then(Load)", "App.Base", null, new[] { "FOAM201" })]
     public async Task Link_Should_RespectAccessibility_When_ABaseMemberSharesAnImportedName(
         string name,
         string accessibility,

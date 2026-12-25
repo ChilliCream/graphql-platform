@@ -393,7 +393,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 call.Expression.GetLocation(),
                 call.ToString(),
                 method.ToDisplayString(),
-                $"Foam operation {name}");
+                FindHiddenStep(context, call.Expression, symbols) ?? $"Foam operation {name}");
             return;
         }
         if (CompositionOperations.IsFactory(method, symbols) || !CompositionOperations.IsFramework(method, marker))
@@ -453,9 +453,26 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 expression.GetLocation(),
                 expression.ToString(),
                 method.ToDisplayString(),
-                $"the declared Foam factory for {method.Name}");
+                FindHiddenStep(context, expression, symbols) ?? $"the declared Foam factory for {method.Name}");
         }
     }
+
+    // A rejected composition has no plan that names the step, but its factory is still imported under the written name.
+    private static string? FindHiddenStep(
+        SyntaxNodeAnalysisContext context,
+        ExpressionSyntax target,
+        KnownTypeSymbols symbols)
+        => target is SimpleNameSyntax { Identifier.ValueText: var name }
+            ? context
+                .SemanticModel.GetImportScopes(target.SpanStart, context.CancellationToken)
+                .SelectMany(static scope => scope.Imports)
+                .Select(static import => import.NamespaceOrType)
+                .OfType<INamedTypeSymbol>()
+                .SelectMany(type => type.GetMembers(name))
+                .OfType<IMethodSymbol>()
+                .FirstOrDefault(method => CompositionFactoryCheck.IsFactory(method, context.Compilation, symbols))
+                ?.ReturnType.ToDisplayString()
+            : null;
 
     private readonly record struct BindingChecks(
         INamedTypeSymbol Marker,

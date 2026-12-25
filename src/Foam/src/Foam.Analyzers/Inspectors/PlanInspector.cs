@@ -977,6 +977,8 @@ internal sealed partial class PlanInspector(
             var (imported, ambiguous, _, inaccessibleError, overload) = canBindFactory
                 ? ReadFactory(expression, receiver, name, arity, readChildValue: null)
                 : default;
+            var otherTarget =
+                overload is null && ambiguous.Count == 0 ? ReadOtherTarget(expression, imported) : null;
             // A method group of a wrapper is rewritten around its child like a call.
             var factoryOperands = OperandInspector.ReadCall(expression, _methodStart);
             var input = Declare(expression.GetFirstToken(), "$input", PlanRole.Source, 1);
@@ -993,10 +995,13 @@ internal sealed partial class PlanInspector(
                 FactoryArity = arity,
                 IsFactoryMethodGroup = true,
                 AmbiguousFactories = ambiguous,
-                Overload = overload,
-                BindingDiagnostic = inaccessibleError is null
-                    ? null
-                    : InaccessibleErrorDiagnostic(expression, inaccessibleError)
+                Overload = otherTarget is null ? overload : OverloadInfo.Other,
+                BindingDiagnostic =
+                    otherTarget
+                    ?? (
+                        inaccessibleError is null
+                            ? null
+                            : InaccessibleErrorDiagnostic(expression, inaccessibleError))
             };
             return new ContinuationOperationInfo(kind, site, new([first, factory]), input.Name)
             {
@@ -1123,10 +1128,15 @@ internal sealed partial class PlanInspector(
                 _extensions.RecordValue(call, value);
             }
         }
+        // The diagnostic for a member with the name of an operation also names the operation.
+        var otherTarget =
+            overload is null && ambiguous.Count == 0 && !binding.IsHiddenByMember
+                ? ReadOtherTarget(call, imported)
+                : null;
         var constructed =
             constructorTypes is not null ? new EquatableArray<ConstructedCallInfo>([constructorTypes])
             : receiver is null && factoryName is not null && call is InvocationExpressionSyntax factoryCall
-                ? ReadConstructedFactoryTypes(factoryCall, factory, factoryName, arity) : default;
+                ? ReadConstructedFactoryTypes(factoryCall, factory, factoryName, arity, ReadChildValue) : default;
         var method = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
         var isStepHelper =
             method?.HasAttribute(Symbols.StepFactoryAttribute) == false
@@ -1143,16 +1153,18 @@ internal sealed partial class PlanInspector(
             FactoryArity = arity,
             ConstructedTypes = constructed,
             AmbiguousFactories = ambiguous,
-            Overload = overload,
+            Overload = otherTarget is null ? overload : OverloadInfo.Other,
             HiddenOperation = binding.HiddenOperation,
             IsHiddenByMember = binding.IsHiddenByMember,
             CanStepBehindMemberTakeCall = binding.CanStepBehindMemberTakeCall,
             IsRejectedByHidingStep = binding.IsRejectedByHidingStep,
             CanFallBackToFlow = binding.CanFallBackToFlow,
             BindingDiagnostic =
-                imported is null && ambiguous.Count == 0
-                    ? ReadUnboundCallDiagnostic(call, method, extensionBinding, factory, inaccessibleError)
-                    : null,
+                otherTarget
+                ?? (
+                    imported is null && ambiguous.Count == 0
+                        ? ReadUnboundCallDiagnostic(call, method, extensionBinding, factory, inaccessibleError)
+                        : null),
             BoundStepHelper = isStepHelper ? method!.Name : null,
             HelperResultType = isStepHelper ? method!.ReturnType.ToDisplayString() : null,
             Source = Source(call),
@@ -1317,6 +1329,52 @@ internal sealed partial class PlanInspector(
         return (imported, default, value ?? selectedValue, inaccessibleError, overload);
     }
 
+    // C# finds a member of the composition before an imported factory, and an imported helper method can fit better.
+    private DiagnosticInfo? ReadOtherTarget(ExpressionSyntax call, StepContract? imported)
+    {
+        var invocation = call as InvocationExpressionSyntax;
+        if ((invocation?.Expression ?? call) is not SimpleNameSyntax name)
+        {
+            return null;
+        }
+
+        var info = Model.GetSymbolInfo(call, CancellationToken);
+        // A delegate from a step whose factory is not generated yet has no type, so C# knows only its variable.
+        var candidates =
+            (info.Symbol ?? Model.GetSymbolInfo(name, CancellationToken).Symbol) is { } bound
+                ? [bound]
+                : info.CandidateSymbols;
+        if (candidates.All(symbol => symbol is INamedTypeSymbol || symbol.HasAttribute(Symbols.StepFactoryAttribute))
+            || (imported?.Identity ?? FindSourceSteps(name, factory: null).FirstOrDefault()?.GetStepIdentity())
+                is not { } step
+            || overloads.BindOther(call, CancellationToken) is not { } other)
+        {
+            return null;
+        }
+
+        // A step with the name of a Foam operation has a diagnostic of its own. The generated code can call a method
+        // that returns the step itself, and FOAM206 reports that call. A generic step stays here, because the method can
+        // return it with other type arguments than the plan uses.
+        if (other.ContainingType.IsDefinition(Symbols.Flow)
+            || step.Arity == 0
+                && other is IMethodSymbol { ReturnType: INamedTypeSymbol returned }
+                && returned.GetStepIdentity() == step)
+        {
+            return null;
+        }
+
+        var owner = Owner.GetStepIdentity().DisplayName;
+        var factory = DiagnosticChoices.Factory(step) + (invocation is null ? "" : "(...)");
+        return FoamDiagnosticBuilder
+            .Create(Errors.UnrecognizedPlanConstruct, call.GetLocation())
+            .Step(owner)
+            .What($"'{owner}' cannot compose '{FoamMessage.SingleLine(call.ToString())}'.")
+            .Found($"C# finds '{other.ToDisplayString()}' before the step '{DiagnosticChoices.Identity(step)}'.")
+            .Guide($"Write '{factory}' for the step, or rename the other member.")
+            .PlanRejection(ConditionAnalysis.HiddenStepRejection, owner)
+            .Build();
+    }
+
     // Without the generated factories C# can bind the call to a referenced step or to a helper method. The types of the
     // expressions that use the value then belong to that method.
     private OverloadInfo? FindOtherValue(ExpressionSyntax expression, IMethodSymbol selected, StepIdentityInfo step)
@@ -1390,7 +1448,8 @@ internal sealed partial class PlanInspector(
         InvocationExpressionSyntax call,
         FactoryReceiverInfo? factory,
         string name,
-        int? arity)
+        int? arity,
+        Func<int, ITypeSymbol?> readChildValue)
     {
         if (arity == 0)
         {
@@ -1410,7 +1469,10 @@ internal sealed partial class PlanInspector(
                     && record.IsRecord
                     && record.HasAttribute(Symbols.StepAttribute)
                     && StepConstructorInspector.FindSourceConstructor(record, CancellationToken) is { } constructor
-                    && ReadConstructedFactory(new(call, record, constructor)) is { } concrete)
+                    && ReadConstructedFactory(
+                        new(call, record, constructor) { ReadChildValue = readChildValue }
+                    )
+                        is { } concrete)
                 {
                     (types ??= []).Add(concrete);
                 }

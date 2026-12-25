@@ -22,6 +22,11 @@ internal sealed record PlanNodeSemanticsInfo(PlanOperationInfo Plan, LinePositio
     public EquatableArray<DynamicVariableInfo> DynamicVariables { get; init; }
 
     /// <summary>
+    /// The variables that no branch can read, because a ref struct cannot be a value of the plan.
+    /// </summary>
+    public EquatableArray<(int Declaration, string Type)> RefStructVariables { get; init; }
+
+    /// <summary>
     /// The first reason that the read found why the plan cannot be lowered.
     /// </summary>
     public PlanNodeSemanticRejection? Rejection { get; init; }

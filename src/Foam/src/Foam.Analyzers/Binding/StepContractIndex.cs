@@ -92,7 +92,7 @@ internal sealed class StepContractIndex
         }
         if (call.Overload is { } overload)
         {
-            ambiguous = overload.Selected is null;
+            ambiguous = overload.Tied.Count != 0;
             return overload.Selected is { } selected ? call.Imported ?? FindContract(selected) : null;
         }
         if (call.FactoryName is not { } name)

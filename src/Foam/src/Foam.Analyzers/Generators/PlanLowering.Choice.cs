@@ -9,6 +9,8 @@ namespace Foam.Analyzers.Generators;
 
 internal sealed partial class PlanLowering
 {
+    public const string RefStructRejection = "ref struct in a branch";
+
     private LoweredNode? WriteSwitch(
         PlanOperationInfo node,
         string type,
@@ -138,6 +140,17 @@ internal sealed partial class PlanLowering
                         ))
                     {
                         continue;
+                    }
+                    foreach (var variable in semantics.RefStructVariables)
+                    {
+                        if (variable.Declaration == declaration && binding.Site is { } site)
+                        {
+                            _rejection ??= new(RefStructRejection, ReadLocation(site))
+                            {
+                                Detail = variable.Type
+                            };
+                            return null;
+                        }
                     }
                     // A variable for a part of the value does not have the type of the selector, but 'object' takes any part.
                     var fallback =

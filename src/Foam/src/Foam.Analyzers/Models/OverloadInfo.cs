@@ -8,6 +8,11 @@ namespace Foam.Analyzers.Models;
 internal sealed record OverloadInfo(StepIdentityInfo? Selected, EquatableArray<StepIdentityInfo> Tied)
 {
     /// <summary>
+    /// C# picks a member or a helper method that is no step.
+    /// </summary>
+    public static readonly OverloadInfo Other = new(null, default);
+
+    /// <summary>
     /// Gets the method that C# binds the call to before the factories are generated, if it is not a factory itself.
     /// </summary>
     public string? Helper { get; init; }

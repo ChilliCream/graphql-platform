@@ -272,6 +272,71 @@ A variable that a condition declares reaches the branches and the rest of the co
 
 Any other write in the condition itself is accepted, because it happens before a branch takes the value.
 
+## A branch reads a span from the condition
+
+A condition can match a span and keep a part of it in a variable. When a branch reads that variable, Foam has to store its value in the plan until the branch runs. C# does not allow that for a ref struct, such as `ReadOnlySpan<char>` or `Span<int>`. Here the first branch reads `code`, a part of the span `Key.AsSpan()`:
+
+```csharp
+using System;
+using Foam;
+using static App.Steps;
+
+namespace App;
+
+[Step]
+public sealed partial record FindProject(string Code)
+{
+    private string Execute() => "Project " + Code;
+}
+
+[Step]
+public sealed partial record FindTask(string Key)
+{
+    private string Execute() => "Task " + Key;
+}
+
+[Step]
+public sealed partial record Find(string Key)
+{
+    private IStep<string> Execute()
+        => Key.AsSpan() is ['P', '-', .. var code] ? FindProject(code.ToString()) : FindTask(Key);
+}
+```
+
+```text wrap
+'App.Find' cannot compose the branch that reads 'code'. 'code' has the type 'ReadOnlySpan<char>', and a branch cannot take a ref struct. Match the value that it comes from, for example the string or the array, or compute what the branch needs with 'Map' first. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+```
+
+Match the string itself. The same pattern works, and `code` is then a `string`:
+
+```csharp
+using Foam;
+using static App.Steps;
+
+namespace App;
+
+[Step]
+public sealed partial record FindProject(string Code)
+{
+    private string Execute() => "Project " + Code;
+}
+
+[Step]
+public sealed partial record FindTask(string Key)
+{
+    private string Execute() => "Task " + Key;
+}
+
+[Step]
+public sealed partial record Find(string Key)
+{
+    private IStep<string> Execute()
+        => Key is ['P', '-', .. var code] ? FindProject(code) : FindTask(Key);
+}
+```
+
+The same rule applies to a span from an `out` argument. A span that only the condition reads is fine, as in `Key.AsSpan() is var text && text.Length > 2`.
+
 ## A call does not resolve to a plan operation
 
 If the message points to a qualified call or a method group, check that it refers to the intended Foam factory. An alias or a competing extension can keep Foam from resolving the call. Qualify the intended factory through its namespace's `Steps` class. If an extension call also reports [FOAM206](./foam206.md), check which method C# selected before choosing a replacement. When Foam recognizes an imported factory but cannot infer type arguments it can use in the plan, it reports FOAM206 at the call, including a nested call.
@@ -395,6 +460,63 @@ public sealed partial record Register(bool Validate, string Email)
     private IStep<string> Execute() => Steps.Validate(Email);
 }
 ```
+
+## A member of the composition hides a step
+
+A composition can have a method with the same name as a step that it calls. C# looks for a bare name among the members of the composition before it looks at `using static App.Steps`, so the call runs the method and not the step. Here `GetName(Id)` was meant for the step, but it calls the private method:
+
+```csharp
+using Foam;
+using static App.Steps;
+using static Foam.Flow;
+
+namespace App;
+
+[Step]
+public sealed partial record GetName(int Id)
+{
+    private string Execute() => $"User {Id}";
+}
+
+[Step]
+public sealed partial record Welcome(int Id)
+{
+    private IStep<string> Execute() => GetName(Id).Map(name => $"Welcome, {name}");
+
+    private static IStep<string> GetName(int id) => Ok("guest");
+}
+```
+
+```text wrap
+'App.Welcome' cannot compose 'GetName(Id)'. C# finds 'App.Welcome.GetName(int)' before the step 'App.GetName'. Write 'global::App.Steps.GetName(...)' for the step, or rename the other member. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+```
+
+Rename the method, or name the class of the factory in the call. In the namespace of the step, `Steps.GetName(...)` is enough:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+namespace App;
+
+[Step]
+public sealed partial record GetName(int Id)
+{
+    private string Execute() => $"User {Id}";
+}
+
+[Step]
+public sealed partial record Welcome(int Id)
+{
+    private IStep<string> Execute() => Steps.GetName(Id).Map(name => $"Welcome, {name}");
+
+    private static IStep<string> GetName(int id) => Ok("guest");
+}
+```
+
+Other names can take the call too: an inherited method, a method from another `using static` that fits the arguments better, or a variable that holds a delegate, such as the lambda parameter in `Then(GetName => GetName(Id))`. The same two fixes work.
+
+An editor also shows [FOAM206](./foam206.md#a-member-hides-a-factory) at the call. When the method returns the step record itself and the record has no type parameters, FOAM206 is the only error.
 
 ## A step of your own has the name of a Foam operation
 

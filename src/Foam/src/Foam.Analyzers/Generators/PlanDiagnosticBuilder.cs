@@ -96,6 +96,12 @@ internal static class PlanDiagnosticBuilder
                     rejection.Detail == "void"
                         ? "Make this call in a step whose 'Execute' returns 'void', and compose that step."
                         : "Pass a value whose type can be a type argument, for example an array instead of a span."),
+            PlanLowering.RefStructRejection => FoamDiagnosticBuilder
+                .Create(Errors.UnrecognizedPlanConstruct, location)
+                .What($"'{owner}' cannot compose the branch that reads '{expression}'.")
+                .Found($"'{expression}' has the type '{rejection.Detail}', and a branch cannot take a ref struct.")
+                .Guide(
+                    "Match the value that it comes from, for example the string or the array, or compute what the branch needs with 'Map' first."),
             "projection binding error" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
                 .What($"'{owner}' cannot compose '{expression}'.")

@@ -61,6 +61,22 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
             : (candidates.FirstOrDefault(), default);
     }
 
+    /// <summary>
+    /// Reads the member or the helper method that C# picks for the call instead of a factory. None when C# picks a
+    /// factory or reports an error of its own.
+    /// </summary>
+    public ISymbol? BindOther(ExpressionSyntax expression, CancellationToken cancellationToken)
+    {
+        if (Bind(expression, cancellationToken) is not { Selected: null, Tied.Count: 0 } || _model is null)
+        {
+            return null;
+        }
+
+        // A call of a delegate binds to its Invoke method, which has the name of nothing in the source.
+        var target = expression is InvocationExpressionSyntax call ? call.Expression : expression;
+        return _model.GetSymbolInfo(target, cancellationToken).Symbol;
+    }
+
     public bool IsLocal(IMethodSymbol factory)
         => SymbolEqualityComparer.Default.Equals(factory.ContainingAssembly, _compilation!.Assembly);
 
