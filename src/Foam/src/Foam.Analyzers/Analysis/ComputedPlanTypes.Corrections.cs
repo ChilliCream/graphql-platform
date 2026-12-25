@@ -87,7 +87,7 @@ internal partial class ComputedPlanTypes
         return
             ReadGuessedType(expression, known) is { } guessed
             && ReadSlots(expression) is { } slots
-            && Infer(expression, slots, out _, out mayContainNull, preserveNullability) is { } type
+            && InferOrDynamic(expression, slots, out mayContainNull, preserveNullability) is { } type
             && IsOtherType(type, guessed, expression.SpanStart)
             ? type
             : null;
@@ -154,7 +154,7 @@ internal partial class ComputedPlanTypes
         return null;
 
         string? InferFrom(ExpressionSyntax expression, string text)
-            => ReadSlots(expression) is { } slots ? Infer(expression, slots, out _, out _, text: text) : null;
+            => ReadSlots(expression) is { } slots ? InferOrDynamic(expression, slots, out _, text: text) : null;
     }
 
     // The type that the pattern states for the variable. Another generator can supply it, so C# does not know it yet. The

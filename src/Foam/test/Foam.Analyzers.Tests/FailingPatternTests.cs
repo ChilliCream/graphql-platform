@@ -24,6 +24,7 @@ public sealed class FailingPatternTests
     [InlineData($"Steps.Give(new Either(4)).Then(D => Steps.Give(D.N > 1 && D is {Pattern})).Map(b => b ? 1 : 2)")]
     [InlineData($"Steps.Give(new Named()).Map(D => {{ var found = D is {Pattern}; return found ? 1 : 2; }})")]
     [InlineData($"Steps.Give(new Named()).Then(D => D is {Pattern} and var z ? Steps.Take(z is null ? 1 : 2) : Steps.Take(2))")]
+    [InlineData($"Steps.Give(new Named()).Then(D => D is {Pattern} and var z && z is not null ? Steps.Take(1) : Steps.Take(2))")]
     [InlineData($"Steps.Give(new Holder()).Then(D => Steps.Both(D.Total(), D.Value is {Pattern})).Map(b => 1)")]
     public void Generate_Should_GiveTheSameOutput_When_RoslynFailsOnAnEarlierComposition(string body)
         => AssertLeavesOtherCompositionsAlone(Compose(body));

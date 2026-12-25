@@ -1131,6 +1131,12 @@ internal partial class ComputedPlanTypes(
             && expression is ExpressionSyntax guessed
             && FindChangedType(guessed, known, preserveNullability, out var mayBeNull) is { } changed)
         {
+            if (changed == "dynamic")
+            {
+                AddTypeRejection(node, expression, TypeNameDiagnostic.Dynamic, "");
+                return null;
+            }
+
             SaveCorrection(node, changed);
             if (queryWarnings && mayBeNull)
             {
@@ -1742,18 +1748,16 @@ internal partial class ComputedPlanTypes(
         var name = variable.Identifier.Text;
         return variable.Ancestors().FirstOrDefault(DeclaresPattern) switch
         {
-            IsPatternExpressionSyntax pattern => Infer(
+            IsPatternExpressionSyntax pattern => InferOrDynamic(
                 pattern,
                 scope,
-                out _,
                 out _,
                 text: $"({pattern}) ? {name} : throw null!"),
             // Another part of an arm can declare the variable, where its pattern says nothing about the type.
             SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax match } arm
-                when arm.Pattern.Span.Contains(variable.Span) => Infer(
+                when arm.Pattern.Span.Contains(variable.Span) => InferOrDynamic(
                 match,
                 scope,
-                out _,
                 out _,
                 text: $"({match.GoverningExpression}) switch {{ {arm.Pattern} => {name}, _ => throw null! }}"),
             _ => null
@@ -1961,6 +1965,11 @@ internal partial class ComputedPlanTypes(
             || info.Nullability.FlowState == NullableFlowState.None)
         {
             return null;
+        }
+
+        if (type.TypeKind == TypeKind.Dynamic)
+        {
+            type = ReadProbedVariableType(rebound, body, type);
         }
 
         return CanBeNull(type)

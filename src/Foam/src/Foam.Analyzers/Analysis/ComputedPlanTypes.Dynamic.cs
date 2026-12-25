@@ -87,6 +87,34 @@ internal partial class ComputedPlanTypes
         return _names.Format(authored.WithNullableAnnotation(NullableAnnotation.NotAnnotated));
     }
 
+    // Infer names no type for a dynamic value. A pattern variable can have it, the value of a Map or a let cannot.
+    private string? InferOrDynamic(
+        SyntaxNode expression,
+        IReadOnlyList<Slot> scope,
+        out bool mayContainNull,
+        bool preserveNullability = true,
+        string? text = null)
+        => Infer(expression, scope, out var rejection, out mayContainNull, preserveNullability, text: text)
+            ?? (rejection?.Reason == TypeNameDiagnostic.Dynamic ? "dynamic" : null);
+
+    // The type that C# gives the pattern variable that a probe selects, as in `(value is object and var x) ? x : ...`.
+    private ITypeSymbol ReadProbedVariableType(SemanticModel probe, ExpressionSyntax body, ITypeSymbol type)
+    {
+        var selected = body switch
+        {
+            ConditionalExpressionSyntax conditional => conditional.WhenTrue,
+            SwitchExpressionSyntax { Arms: { Count: > 0 } arms } => arms[0].Expression,
+            _ => null
+        };
+        return
+            selected is IdentifierNameSyntax name
+            && probe.GetSymbolInfo(name, cancellationToken).Symbol is ILocalSymbol local
+            && local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
+                is SingleVariableDesignationSyntax variable
+            ? PatternVariableTypes.Read(probe, variable, type, cancellationToken)
+            : type;
+    }
+
     private void ReadCondition(PlanOperationInfo node, IReadOnlyList<Slot> scope)
     {
         if (node.Site is { } site
