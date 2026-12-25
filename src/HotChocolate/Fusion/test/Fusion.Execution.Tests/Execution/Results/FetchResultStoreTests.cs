@@ -2639,6 +2639,108 @@ public sealed class FetchResultStoreTests : FusionTestBase
         Assert.True(result.IsDefaultOrEmpty);
     }
 
+    [Theory]
+    [InlineData(
+        "[[[Cell!]!]!]!",
+        "[[[String]]]",
+        """[[[{"x":"a"},{"x":"b"}],[{"x":"c"}]],[[{"x":"d"}]]]""",
+        """[[["a","b"],["c"]],[["d"]]]""")]
+    [InlineData(
+        "[[[Cell!]]]",
+        "[[[String]]]",
+        """[[[{"x":"a"}],null,[]],null,[[]]]""",
+        """[[["a"],null,[]],null,[[]]]""")]
+    [InlineData("[[[Cell!]!]!]!", "[[[String]]]", "[]", "[]")]
+    [InlineData("[[[Cell!]!]!]!", "[[[String]]]", "[[]]", "[[]]")]
+    [InlineData("[[[Cell!]!]!]!", "[[[String]]]", "[[[]]]", "[[[]]]")]
+    public void CreateVariableValueSets_Should_MapEveryLevel_When_RequirementSelectsFromThreeLevelsOfLists(
+        string cubeType,
+        string requirementType,
+        string cube,
+        string expected)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            $$"""
+            # name: test
+            type Query {
+              foos: [Foo]
+            }
+
+            type Foo {
+              id: ID!
+              cube: {{cubeType}}
+            }
+
+            type Cell {
+              x: String!
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ foos { id cube { x } } }",
+            $$$"""{"data":{"foos":[{"id":"1","cube":{{{cube}}}}]}}""",
+            resultArena,
+            sourceArena);
+
+        // act
+        var result = store.CreateVariableValueSets(
+            SelectionPath.Root.AppendField("foos"),
+            [],
+            [Requirement("__fusion_1_cube", "cube[[[x]]]", Utf8GraphQLParser.Syntax.ParseTypeReference(requirementType))]);
+
+        // assert
+        var entry = Assert.Single(result);
+        Assert.Equal($$$"""{"__fusion_1_cube":{{{expected}}}}""", Normalize(entry.Values));
+    }
+
+    [Theory]
+    [InlineData("[[[String]]!]", """[[[{"x":"a"}]],null]""")]
+    [InlineData("[[[String]!]]", "[[null]]")]
+    public void CreateVariableValueSets_Should_SkipElement_When_NonNullListPositionInNestedListIsNull(
+        string requirementType,
+        string cube)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              foos: [Foo]
+            }
+
+            type Foo {
+              id: ID!
+              cube: [[[Cell!]]]
+            }
+
+            type Cell {
+              x: String!
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ foos { id cube { x } } }",
+            $$$"""{"data":{"foos":[{"id":"1","cube":{{{cube}}}}]}}""",
+            resultArena,
+            sourceArena);
+
+        // act
+        var result = store.CreateVariableValueSets(
+            SelectionPath.Root.AppendField("foos"),
+            [],
+            [Requirement("__fusion_1_cube", "cube[[[x]]]", Utf8GraphQLParser.Syntax.ParseTypeReference(requirementType))]);
+
+        // assert
+        Assert.True(result.IsDefaultOrEmpty);
+    }
+
     [Fact]
     public void CreateVariableValueSets_Should_ReadContextFromAncestor_When_TransactionsShareOneUser()
     {
