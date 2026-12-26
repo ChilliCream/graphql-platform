@@ -1,7 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Mocha must not report a missing handler for the steps of this project. -->
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);MO0001;MO0020</WarningsAsErrors>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../examples/Mocha/Features/Features.csproj" />
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../Mocha/src/Mocha.Analyzers/Mocha.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.Extensions.Hosting" VersionOverride="11.0.0" />
     <ProjectReference Include="../../../Mocha/src/Mocha.Mediator/Mocha.Mediator.csproj" />

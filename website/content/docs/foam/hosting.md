@@ -32,7 +32,7 @@ Exceptions are not cases in the `switch`. They go to your application's usual [e
 
 In an application that uses the [Mocha mediator](../mocha/mediator/index.md), a Foam step can itself be the message that you send. Foam generates the handler that runs the step, so you do not have to write one that only forwards the call. The step also goes through your mediator's middleware like any other message.
 
-To use this integration, the project that contains your steps needs the `Mocha.Mediator` package. If you also write Mocha handlers yourself and use the `Mocha.Analyzers` package to register them, keep your Foam steps in a separate C# project. Mocha's generator cannot see handlers that Foam generates in the same project, so it can warn that they are missing.
+To use this integration, the project that contains your steps needs the `Mocha.Mediator` package. If you also write Mocha handlers yourself and use the `Mocha.Analyzers` package to register them, you can keep them in the same C# project as your steps. Mocha then generates one registration method for your handlers and Foam generates [another one for the steps](#register-the-steps), so call both.
 
 ## Turn a step into a query or a command
 
