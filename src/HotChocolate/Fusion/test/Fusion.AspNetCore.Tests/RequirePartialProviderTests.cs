@@ -153,6 +153,37 @@ public sealed class RequirePartialProviderTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_LabelItemsOfOtherProviders_When_ClientSelectsObjectOfOtherRequirement()
+    {
+        // arrange
+        // the cover label reads the cover, and b delivers nothing for it
+        using var gateway = await CreateGatewayAsync(
+            ["photo-1", "video-2"],
+            offline: ["b"],
+            useItemLookup: true);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+                coverLabel
+                cover {
+                  id
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
     public async Task Require_Should_LabelItemsOfOtherProviders_When_OfflineProviderAlsoServesPriceOfItem()
     {
         // arrange
@@ -242,7 +273,8 @@ public sealed class RequirePartialProviderTests : FusionTestBase
         string[] medias,
         string[] offline,
         Func<HttpRequestMessage, Task<HttpResponseMessage>>? photoResponse = null,
-        bool useApolloPhotos = false)
+        bool useApolloPhotos = false,
+        bool useItemLookup = false)
     {
         var b = CreateSourceSchema(
             "b",
@@ -264,12 +296,19 @@ public sealed class RequirePartialProviderTests : FusionTestBase
             mockHttpResponse: photoResponse);
         var c = CreateSourceSchema(
             "c",
-            x => x
-                .AddQueryType<Catalog.Query>()
-                .AddMutationType<Catalog.Mutation>()
-                .AddType<Catalog.Photo>()
-                .AddType<Catalog.Audio>()
-                .AddType<Catalog.Video>(),
+            x =>
+            {
+                x.AddQueryType<Catalog.Query>()
+                    .AddMutationType<Catalog.Mutation>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Audio>()
+                    .AddType<Catalog.Video>();
+
+                if (useItemLookup)
+                {
+                    x.AddTypeExtension<Catalog.ItemLookup>();
+                }
+            },
             configureServices: services => services.AddSingleton(new Catalog.Data(medias)));
         var d = CreateSourceSchema(
             "d",
@@ -313,19 +352,26 @@ public sealed class RequirePartialProviderTests : FusionTestBase
     {
         public sealed class Data(string[] medias)
         {
+            private readonly Item[] _items = [.. medias.Select((media, index) => new Item($"i{index + 1}", media))];
             private int _calls;
 
             public Item[] GetItems()
-            {
-                var items = medias.Select((media, index) => new Item($"i{index + 1}", media));
+                => Interlocked.Increment(ref _calls) % 2 == 0 ? [.. _items.Reverse()] : _items;
 
-                return Interlocked.Increment(ref _calls) % 2 == 0 ? [.. items.Reverse()] : [.. items];
-            }
+            public Item? GetItemById(string id) => _items.FirstOrDefault(t => t.Id == id);
         }
 
         public sealed class Query
         {
             public Item[] GetItems([Service] Data data) => data.GetItems();
+        }
+
+        [ExtendObjectType<Query>]
+        public sealed class ItemLookup
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id, [Service] Data data) => data.GetItemById(id);
         }
 
         public sealed class Mutation

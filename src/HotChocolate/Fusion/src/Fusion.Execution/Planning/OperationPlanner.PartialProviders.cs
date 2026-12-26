@@ -13,8 +13,8 @@ public sealed partial class OperationPlanner
     /// <summary>
     /// Determines whether <paramref name="dependency"/> delivers to <paramref name="dependent"/> only
     /// requirement values that are below a type condition. A dependency does not qualify when it delivers a
-    /// lookup key, any other requirement value or none, or when the client selects an object that a requirement
-    /// of <paramref name="dependent"/> reads.
+    /// lookup key, any other requirement value or none, or when the client selects the object that a requirement
+    /// with a value from <paramref name="dependency"/> reads.
     /// </summary>
     internal static bool IsPartialProviderDependency(
         Operation operation,
@@ -47,6 +47,8 @@ public sealed partial class OperationPlanner
 
         foreach (var requirement in requirements)
         {
+            var isDelivered = false;
+
             foreach (var fieldPath in GetFieldPaths(requirement.Map, [], requirement.InternalAlias))
             {
                 foreach (var provider in providers)
@@ -61,12 +63,22 @@ public sealed partial class OperationPlanner
                         return false;
                     }
 
-                    isProvider = true;
+                    isDelivered = true;
                 }
+            }
+
+            if (isDelivered)
+            {
+                if (SelectsRequiredObject(operation, requirement))
+                {
+                    return false;
+                }
+
+                isProvider = true;
             }
         }
 
-        return isProvider && !SelectsRequiredObject(operation, requirements);
+        return isProvider;
     }
 
     private static bool HasTargetBelowTypeCondition(
@@ -134,25 +146,22 @@ public sealed partial class OperationPlanner
         return false;
     }
 
-    // Determines whether the client selects the first field of a path that leads a requirement into an object.
-    private static bool SelectsRequiredObject(Operation operation, ReadOnlySpan<OperationRequirement> requirements)
+    // Determines whether the client selects the first field of a path that leads the requirement into an object.
+    private static bool SelectsRequiredObject(Operation operation, OperationRequirement requirement)
     {
         var schema = (FusionSchemaDefinition)operation.Schema;
 
-        foreach (var requirement in requirements)
+        foreach (var fieldPath in GetFieldPaths(requirement.Map, [], alias: null))
         {
-            foreach (var fieldPath in GetFieldPaths(requirement.Map, [], alias: null))
+            if (fieldPath.Length > 1
+                && IsSelectedByClient(
+                    schema,
+                    operation.Definition.SelectionSet,
+                    requirement.Path,
+                    index: 0,
+                    fieldPath[0]))
             {
-                if (fieldPath.Length > 1
-                    && IsSelectedByClient(
-                        schema,
-                        operation.Definition.SelectionSet,
-                        requirement.Path,
-                        index: 0,
-                        fieldPath[0]))
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
