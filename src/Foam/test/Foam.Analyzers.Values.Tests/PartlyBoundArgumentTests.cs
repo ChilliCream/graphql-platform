@@ -3,8 +3,8 @@ using Microsoft.CodeAnalysis;
 namespace Foam.Analyzers.Tests;
 
 /// <summary>
-/// Before the factories exist, C# knows only a part of a tuple that takes in the value of an earlier step. The plan
-/// cannot infer a type argument from such an argument.
+/// Before the factories exist, C# knows only a part of a tuple that takes in the value of an earlier step. Only the
+/// linked plan has the type of such an argument.
 /// </summary>
 public sealed class PartlyBoundArgumentTests
 {
@@ -27,7 +27,7 @@ public sealed class PartlyBoundArgumentTests
         }
         [Step] public partial record Data<T>(object Other, IStep<T> Child)
         {
-            private IStep<T> Execute() => Child.Map(v => v);
+            private IStep<T> Execute() => Child.Map(v => Other.Equals((3, 1)) ? v : default!);
         }
 
         """;
@@ -82,26 +82,16 @@ public sealed class PartlyBoundArgumentTests
     [InlineData("Data((a, 1), Later(1))")]
     [InlineData("new Data<int>((a, 1), Later(1))")]
     [InlineData("Data<int>((a, 1), Later(1).Map(v => v))")]
-    public void Generate_Should_RejectTheArgument_When_ItStandsBeforeAChildStep(string call)
+    public async Task Generate_Should_PassTheArgument_When_ItStandsBeforeAChildStep(string call)
     {
         // arrange
-        var test = Read(call + ".Map(v => \"\" + v)");
+        var test = Read($"{call}.Map(v => v)", "int");
 
         // act
         var run = test.Run();
 
         // assert
-        var token = TestContext.Current.CancellationToken;
-        var issue = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM201", issue.Id);
-        Assert.Equal("(a, 1)", issue.Location.SourceTree!.GetText(token).ToString(issue.Location.SourceSpan));
-        Assert.Contains(
-            "Generated code cannot name the type of the computed value.",
-            issue.GetMessage(null),
-            StringComparison.Ordinal);
-        Assert.Empty(
-            run.Output.GetDiagnostics(token)
-                .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+        await GenericCompositionTests.AssertRunsAsync(run, 1);
     }
 
     // The factory of a referenced step exists, so its own type argument is what is missing.

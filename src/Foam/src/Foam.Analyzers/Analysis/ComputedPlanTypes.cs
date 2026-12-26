@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
@@ -795,15 +796,15 @@ internal partial class ComputedPlanTypes(
 
         if (known is not null && InferSharedType(wrapper, child, known) is { } shared)
         {
-            if (shared.DropsNames)
+            if (shared.ChildType != known)
+            {
+                // The step that the wrapper receives can return null too.
+                SaveChildType(child, shared.ChildType);
+            }
+            if (shared.ChildType != shared.Type)
             {
                 // The child converts and keeps its names. C# would warn in its copy about a name that the type drops.
                 (_types ??= []).Add(new(wrapper.Address + ChildSuffix, shared.Type, null));
-            }
-            else
-            {
-                // The step that the wrapper receives has this type too.
-                SaveChildType(child, shared.Type);
             }
             return ReturnsChildType(wrapper, out _, out var canReturnNull)
                 ? SaveResult(wrapper, AddNull(shared.Type, canReturnNull))
@@ -865,7 +866,8 @@ internal partial class ComputedPlanTypes(
         // member access can pick a different tuple element while its receiver is open.
         var inferred = SymbolExtensions.Unwrap(value) is IdentifierNameSyntax read
             ? FindVariableType(read, scope)
-            : null;
+            // 'value!' can have another type than the variable, because it is never null.
+            : ValueExpressionInspector.UnwrapRead(value) is IdentifierNameSyntax ? InferArgument(value) : null;
         if (known is not null
             && model.GetTypeInfo(value, cancellationToken).Type is { } authored
             && !ContainsErrorType(authored, value.SpanStart))
@@ -907,10 +909,10 @@ internal partial class ComputedPlanTypes(
         return (wrapper.ValueType, false);
     }
 
-    // The type of the child when another argument gives the same type parameter a value that may be null, or a tuple with
-    // other element names, as in Lead<T>(T Value, IStep<T> Next). C# infers one type from both. Null when the child alone
-    // decides.
-    private (string Type, bool DropsNames)? InferSharedType(
+    // The type argument of the wrapper when another argument gives the same type parameter a value that may be null, or
+    // a tuple with other element names, as in Lead<T>(T Value, IStep<T> Next). C# infers one type from both. The child
+    // has the same type with its own names. Null when the child alone decides.
+    private (string Type, string ChildType)? InferSharedType(
         PlanOperationInfo wrapper,
         PlanOperationInfo child,
         string known)
@@ -918,6 +920,7 @@ internal partial class ComputedPlanTypes(
         var canAddNull = ConvertsWithoutNullCheck(child);
         var hasTuple = known.IndexOf('(') >= 0;
         if (!canAddNull && !hasTuple
+            || wrapper.ChildInputIndex < 0
             || ReadWrapperTypeArguments(wrapper) is not null
             || wrapper.Site is not { } site
             || FindSite(site) is not InvocationExpressionSyntax call
@@ -996,12 +999,56 @@ internal partial class ComputedPlanTypes(
         }
 
         var dropsNames = !SymbolEqualityComparer.Default.Equals(result, childType);
-        return
-            (dropsNames || addsNull)
-            && ComposedReceiverType.ReadTypeName(model, call.SpanStart, result)?.ToString() is { } shared
-            && shared != known
-            ? (shared, dropsNames)
-            : null;
+        if (!dropsNames && !addsNull
+            || ReadName(result) is not { } shared
+            || shared == known)
+        {
+            return null;
+        }
+
+        var named = !dropsNames ? shared : addsNull ? ReadName(WithTupleNames(result, childType)) : known;
+        return named is null ? null : (shared, named);
+
+        string? ReadName(ITypeSymbol type)
+            => ComposedReceiverType.ReadTypeName(model, call.SpanStart, type)?.ToString();
+    }
+
+    // The two types differ only in nullability and in the names of tuple elements.
+    private ITypeSymbol WithTupleNames(ITypeSymbol type, ITypeSymbol named)
+    {
+        if (type is IArrayTypeSymbol array && named is IArrayTypeSymbol namedArray)
+        {
+            var element = WithTupleNames(array.ElementType, namedArray.ElementType);
+            return model
+                .Compilation.CreateArrayTypeSymbol(element, array.Rank, element.NullableAnnotation)
+                .WithNullableAnnotation(type.NullableAnnotation);
+        }
+        if (type is not INamedTypeSymbol { IsGenericType: true } generic
+            || named is not INamedTypeSymbol { IsGenericType: true } namedGeneric)
+        {
+            return type;
+        }
+
+        if (generic.IsTupleType && namedGeneric.IsTupleType)
+        {
+            var elements = generic
+                .TupleElements.Select((element, i) => WithTupleNames(element.Type, namedGeneric.TupleElements[i].Type))
+                .ToImmutableArray();
+            return model.Compilation.CreateTupleTypeSymbol(
+                elements,
+                [
+                    .. namedGeneric.TupleElements.Select(static element =>
+                        element.IsExplicitlyNamedTupleElement ? element.Name : null)
+                ],
+                elementNullableAnnotations: [.. elements.Select(static element => element.NullableAnnotation)]);
+        }
+
+        var arguments = generic
+            .TypeArguments.Select((argument, i) => WithTupleNames(argument, namedGeneric.TypeArguments[i]))
+            .ToImmutableArray();
+        return generic
+            .ConstructedFrom.Construct(arguments, [.. arguments.Select(static argument => argument.NullableAnnotation)])
+            .WithNullableAnnotation(type.NullableAnnotation);
     }
 
     // C# compares the nullability of the type arguments when the child is a generic step or an operation on a step. It
@@ -1114,19 +1161,21 @@ internal partial class ComputedPlanTypes(
     private ITypeParameterSymbol? FindChildParameter(PlanOperationInfo wrapper, out INamedTypeSymbol? step)
     {
         step = null;
-        if (wrapper.Call is not { ExternAlias: null, Step.Arity: > 0 } call
-            || wrapper.ChildInputIndex < 0
+        if (wrapper.Call is not { Step.Arity: > 0 } call
             || FindConstructor(call) is not { } constructor)
         {
             return null;
         }
 
         step = constructor.ContainingType;
-        var child = constructor.Parameters.ElementAtOrDefault(wrapper.ChildInputIndex);
-        return
-            child?.Type is INamedTypeSymbol { TypeArguments.Length: 1 } childStep
-            && childStep.IsDefinition(KnownTypeSymbols.GetOrCreate(model.Compilation).Step)
-            ? childStep.TypeArguments[0] as ITypeParameterSymbol
+        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
+        var children = constructor.Parameters.Where(input => input.Type.IsDefinition(symbols.Step)).ToArray();
+        // The order of the inputs of a referenced step can be unknown. A single step among them is the child anyway.
+        var child = wrapper.ChildInputIndex >= 0
+            ? constructor.Parameters.ElementAtOrDefault(wrapper.ChildInputIndex)
+            : children.Length == 1 ? children[0] : null;
+        return child is not null && children.Contains(child, SymbolEqualityComparer.Default)
+            ? ((INamedTypeSymbol)child.Type).TypeArguments[0] as ITypeParameterSymbol
             : null;
     }
 
@@ -1139,7 +1188,8 @@ internal partial class ComputedPlanTypes(
             return false;
         }
 
-        if (SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, step))
+        // A factory with another order of inputs can also have another order of type parameters.
+        if (wrapper.ChildInputIndex >= 0 && SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, step))
         {
             ordinal = parameter.Ordinal;
         }
@@ -1818,9 +1868,14 @@ internal partial class ComputedPlanTypes(
 
     private IMethodSymbol? FindConstructor(PlanCallInfo call)
     {
-        var name = call.Step.DisplayName.Replace("@", "");
-        return model
-            .Compilation.GetTypeByMetadataName(call.Step.Arity == 0 ? name : $"{name}`{call.Step.Arity}")
+        var name = call.Step.DisplayName.Replace("@", "") + (call.Step.Arity == 0 ? "" : "`" + call.Step.Arity);
+        var names = GeneratedTypeNames.For(model.Compilation);
+        var step = call.ExternAlias is { } alias
+            ? model
+                .Compilation.GetTypesByMetadataName(name)
+                .FirstOrDefault(type => names.HasAlias(type.ContainingAssembly, alias))
+            : model.Compilation.GetTypeByMetadataName(name);
+        return step
             ?.InstanceConstructors.OrderByDescending(static candidate => candidate.Parameters.Length)
             .FirstOrDefault();
     }

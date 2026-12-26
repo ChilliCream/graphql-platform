@@ -97,7 +97,10 @@ internal static class LocalExtensionInference
             return true;
         }
 
-        var name = call.Expression is MemberAccessExpressionSyntax member ? member.Name : call.Expression;
+        // A method group is the target itself.
+        var invocation = call as InvocationExpressionSyntax;
+        var target = invocation?.Expression ?? call;
+        var name = target is MemberAccessExpressionSyntax member ? member.Name : target;
         var types = new ITypeSymbol[record.Arity];
         var hasExplicitNullableArgument = false;
         if (name is GenericNameSyntax generic)
@@ -129,6 +132,10 @@ internal static class LocalExtensionInference
                 types[i] = argument;
             }
         }
+        else if (invocation is null)
+        {
+            return false;
+        }
         else
         {
             var inference = new TypeInference(context.Symbols, record, types, evidence);
@@ -139,12 +146,12 @@ internal static class LocalExtensionInference
                 inference.Infer(
                     child.TypeArguments[0],
                     evidence?.Receiver == ReceiverEvidence.Unstable ? null : receiverValue);
-                if (evidence?.HasCertainValue(((MemberAccessExpressionSyntax)call.Expression).Expression) == true)
+                if (evidence?.HasCertainValue(((MemberAccessExpressionSyntax)target).Expression) == true)
                 {
                     inference.InferChild(child.TypeArguments[0], receiverValue);
                 }
             }
-            var arguments = call.ArgumentList.Arguments;
+            var arguments = invocation.ArgumentList.Arguments;
             for (var i = 0; i < arguments.Count; i++)
             {
                 var argument = arguments[i];
@@ -202,8 +209,11 @@ internal static class LocalExtensionInference
         return true;
     }
 
+    /// <summary>
+    /// The call of a step, or a method group of its factory.
+    /// </summary>
     internal readonly record struct CallInput(
-        InvocationExpressionSyntax Call,
+        ExpressionSyntax Call,
         INamedTypeSymbol Record,
         IMethodSymbol Constructor,
         ITypeSymbol? ReceiverValue = null)

@@ -197,6 +197,75 @@ internal partial class ComputedPlanTypes
             slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}"))?.TypeArguments;
     }
 
+    /// <summary>
+    /// Infers the type arguments that C# cannot know before generation, because an argument reads the value of an
+    /// earlier step. None when such a value converts to another type: only the author can say which one is meant.
+    /// </summary>
+    public IReadOnlyList<ITypeSymbol>? LinkTypeArguments(
+        IReadOnlyList<ITypeParameterSymbol> typeParameters,
+        IReadOnlyList<(ITypeSymbol Type, ExpressionSyntax Argument)> inputs)
+    {
+        if (!inputs.Any(input => UnboundValues.DecideType(model, input.Argument, cancellationToken))
+            || InferTypeArguments(typeParameters, inputs) is not { } linked)
+        {
+            return null;
+        }
+
+        foreach (var (type, argument) in inputs)
+        {
+            for (var i = 0; i < typeParameters.Count; i++)
+            {
+                if (SymbolEqualityComparer.Default.Equals(type, typeParameters[i])
+                    && FindPlannedType(argument) is { } planned
+                    && !model.Compilation.ClassifyCommonConversion(planned, linked[i]).IsIdentity)
+                {
+                    return null;
+                }
+            }
+        }
+        return linked;
+    }
+
+    // The value of a generic step when an argument reads the value of an earlier step. C# has no type for that argument
+    // yet, so the plan has only the type parameter of the step. Null when the plan learns nothing.
+    private string? InferCall(PlanOperationInfo node)
+    {
+        if (node.Call is not { Step.Arity: > 0 } call
+            || FindConstructor(call) is not { ContainingType: var step } constructor
+            || node.Site is not { } site
+            || FindSite(site) is not InvocationExpressionSyntax invocation
+            || FindGenericName(invocation.Expression) is not null)
+        {
+            return null;
+        }
+
+        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
+        var inputs = PlanNodeSemanticInspector.FindOpenInputs(
+            symbols,
+            constructor,
+            invocation.ArgumentList.Arguments,
+            offset: 0);
+        if (LinkTypeArguments(step.TypeParameters, inputs) is not { } arguments
+            || arguments.Any(type =>
+                ReadInferredType(type, invocation.SpanStart, out _, requireWritableTuple: false) is null
+            ))
+        {
+            return null;
+        }
+
+        var constructed = step.Construct(
+            [.. arguments],
+            [.. arguments.Select(static type => type.NullableAnnotation)]);
+        // Only a referenced step has its interface already.
+        var result = SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, model.Compilation.Assembly)
+            ? ConstructedCallTypeInspector
+                .Read(model.Compilation, symbols, constructed, cancellationToken)
+                ?.Result?.DisplayName
+            : constructed.AllInterfaces.FirstOrDefault(item => item.IsDefinition(symbols.Step))
+                ?.TypeArguments[0].TypeName();
+        return result == node.ValueType ? null : result;
+    }
+
     private string? FindChangedType(
         ExpressionSyntax expression,
         string? known,

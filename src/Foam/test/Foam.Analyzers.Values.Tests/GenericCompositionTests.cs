@@ -250,8 +250,6 @@ public sealed class GenericCompositionTests
     [Theory]
     [InlineData("T", "Value", "ForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))")]
     [InlineData("ValueTask<T>", "new(Value)", "ForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))")]
-    [InlineData("T", "Value", "Same(new[] { 1 }[0]).Then(l => Same(l))", "Same(l)")]
-    [InlineData("ValueTask<T>", "new(Value)", "Same(new[] { 1 }[0]).Then(l => Same(l))", "Same(l)")]
     public void Generate_Should_ReportAtTheCall_When_TheGenericArgumentHasNoTypeBeforeGeneration(
         string result,
         string value,
@@ -282,6 +280,33 @@ public sealed class GenericCompositionTests
                 .ToString(diagnostic.Location.SourceSpan));
     }
 
+    [Theory]
+    [InlineData("T", "Value")]
+    [InlineData("ValueTask<T>", "new(Value)")]
+    public async Task Generate_Should_InferTheTypeArgument_When_TheArgumentIsTheValueOfAnEarlierStep(
+        string result,
+        string value)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using System.Threading.Tasks;
+            using Foam;
+            using static Steps;
+            [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            [Step] public partial record Read
+            {
+                private IStep<int> Execute() => Same(new[] { 5 }[0]).Then(l => Same(l)).Map(x => x);
+            }
+            """);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        await AssertRunsAsync(run, 5);
+    }
+
     // Validate reports FOAM312 unless one of its steps can fail.
     private const string CheckStep = """
         public record Refused;
@@ -290,10 +315,7 @@ public sealed class GenericCompositionTests
 
     [Theory]
     [InlineData("ValueTask<T>", "new(Value)", "ForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))")]
-    [InlineData("ValueTask<T>", "new(Value)", "Same(new[] { 1 }[0]).Then(l => Same(l))", "Same(l)")]
-    [InlineData("Task<T>", "Task.FromResult(Value)", "Same(new[] { 1 }[0]).Then(l => Same(l))", "Same(l)")]
     [InlineData("ValueTask<T>", "new(Value)", "ParallelForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))")]
-    [InlineData("ValueTask<T>", "new(Value)", "Validate(Same(new[] { 1 }[0]).Then(l => Same(l)), Check(0))", "Same(l)")]
     public void Generate_Should_ReportAtTheCall_When_TheOwnerDeclaresTheSameTypeParameterName(
         string result,
         string value,
@@ -355,6 +377,42 @@ public sealed class GenericCompositionTests
             [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
             {{CheckStep}}
             [Step] public partial record Gen<T>(IStep<T> Child) { private IStep<T> Execute() => {{body}}; }
+            [Step] public partial record Read { private IStep<int> Execute() => Gen(Flow.Ok(5)).Map(x => x); }
+            """);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        await AssertRunsAsync(run, 5);
+    }
+
+    // The type argument is the int of the earlier value, not the type parameter that has the same name in the owner.
+    [Theory]
+    [InlineData("ValueTask<T>", "new(Value)", "Same(new[] { 1 }[0]).Then(l => Same(l)).Map(n => n == 1)")]
+    [InlineData("Task<T>", "Task.FromResult(Value)", "Same(new[] { 1 }[0]).Then(l => Same(l)).Map(n => n == 1)")]
+    [InlineData(
+        "ValueTask<T>",
+        "new(Value)",
+        "Validate(Same(new[] { 1 }[0]).Then(l => Same(l)), Check(0)).Map((n, _) => n == 1)")]
+    public async Task Generate_Should_InferTheTypeOfTheValue_When_TheOwnerDeclaresTheSameTypeParameterName(
+        string result,
+        string value,
+        string body)
+    {
+        // arrange
+        var test = new CompilationTest(
+            $$"""
+            using System.Threading.Tasks;
+            using Foam;
+            using static Foam.Flow;
+            using static Steps;
+            [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            {{CheckStep}}
+            [Step] public partial record Gen<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child.Then(kept => {{body}}.Map(same => same ? kept : default!));
+            }
             [Step] public partial record Read { private IStep<int> Execute() => Gen(Flow.Ok(5)).Map(x => x); }
             """);
 

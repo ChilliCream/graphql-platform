@@ -79,12 +79,14 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         }
     }
 
-    public (IMethodSymbol Constructor, StepContract Contract)? ReadPositionalConstructor(INamedTypeSymbol type)
+    public (IMethodSymbol Constructor, StepContract Contract)? ReadPositionalConstructor(
+        INamedTypeSymbol type,
+        INamedTypeSymbol owner)
     {
         return
             _hasImports
             && FindConstructorFactory(type) is { } match
-            && ReadContract(type, match.Factory, out _) is { } contract
+            && ReadContract(type, match.Factory, owner, out _) is { } contract
             ? (match.Constructor, contract)
             : null;
     }
@@ -187,7 +189,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 : null;
         factory = inferred ?? factory;
         var returned = (INamedTypeSymbol)factory.ReturnType;
-        var contract = ReadContract(returned, factory, out var hasUnrepresentableTypes, expression);
+        var contract = ReadContract(returned, factory, context.Type, out var hasUnrepresentableTypes, expression);
         if (contract is { HasChild: true } or { OmitTypeArgumentsExample: true }
             && HasUnboundMethodTypeArguments(factory))
         {
@@ -286,7 +288,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 }
                 continue;
             }
-            if (ReadValueName(value) is not { } valueName)
+            // The call is generated inside the owner, which can name its private types.
+            if (ReadValueName(value, context.Type) is not { } valueName)
             {
                 hasUnnameableChild = true;
                 canConstruct = false;
@@ -328,7 +331,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 .Symbol
                 is IMethodSymbol inferred
             && !HasUnboundMethodTypeArguments(inferred)
-            && inferred.TypeArguments.All(CanNameType)
+            && inferred.TypeArguments.All(type => CanNameType(type, NameKind.Type, context.Type))
             && SymbolEqualityComparer.Default.Equals(inferred.OriginalDefinition, factory.OriginalDefinition)
                 ? inferred
             : canConstruct
@@ -830,12 +833,17 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         return null;
     }
 
-    public StepContract? ReadFactoryContract(IMethodSymbol method)
-        => ReadContract((INamedTypeSymbol)method.ReturnType, method, out _);
+    /// <summary>
+    /// Reads the contract of the step that a factory creates. The <paramref name="owner"/> is the step with the call,
+    /// which can name its own private types.
+    /// </summary>
+    public StepContract? ReadFactoryContract(IMethodSymbol method, INamedTypeSymbol? owner = null)
+        => ReadContract((INamedTypeSymbol)method.ReturnType, method, owner, out _);
 
     private StepContract? ReadContract(
         INamedTypeSymbol type,
         IMethodSymbol factory,
+        INamedTypeSymbol? owner,
         out bool hasUnrepresentableTypes,
         SyntaxNode? site = null)
     {
@@ -866,12 +874,12 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         var args = data.ConstructorArguments;
         var full = args.Length == 5;
-        if (ReadValueName(step.TypeArguments[0]) is not { } valueName
+        if (ReadValueName(step.TypeArguments[0], owner) is not { } valueName
             || !CanNameTypes(args[0], NameKind.Error)
             || full && (!CanNameTypes(args[1]) || !CanNameTypes(args[2]))
             || !CanNameConditions(attributes)
             || factory.Parameters.Any(parameter =>
-                ReadValueName(parameter.Type) is null || !CanNameConditions(parameter.GetAttributes())
+                ReadValueName(parameter.Type, owner) is null || !CanNameConditions(parameter.GetAttributes())
             ))
         {
             hasUnrepresentableTypes = true;
@@ -1105,10 +1113,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         return true;
     }
 
-    private string? ReadValueName(ITypeSymbol type)
-    {
-        return CanNameType(type) ? GeneratedTypeNames.For(compilation).Format(type) : null;
-    }
+    private string? ReadValueName(ITypeSymbol type, INamedTypeSymbol? within = null)
+        => CanNameType(type, NameKind.Type, within) ? GeneratedTypeNames.For(compilation).Format(type) : null;
 
     private string ReadCallType(ITypeSymbol type, SyntaxNode? site, string? alias)
     {

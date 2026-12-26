@@ -334,14 +334,7 @@ public sealed partial class OverloadTests
     public static TheoryData<string, string, string[]> RejectedLocalCalls { get; } =
         new()
         {
-            { "Load0(Project).Then(a => Library.Steps.Show(a)).Map(a => Describe.Name(a))", "FOAM206 / -", s_specific },
             { "Load0(Project).Then(a => Number > 3 ? Flow.Ok(\"\") : Flow.Error(a))", "FOAM302 / -", s_specific },
-            // The value decides a type argument of a wrapper around another call.
-            {
-                "Load0(Project).Then(a => Load0(a).Tagged(a)).Then(t => Steps.Note(Describe.Name(t)))",
-                "FOAM206 / -",
-                s_specific
-            },
             {
                 "from a in Load0(Project) let t = new { V = a } from b in Steps.Note(Describe.Name(t.V)) select b",
                 "FOAM222 / -",
@@ -407,7 +400,8 @@ public sealed partial class OverloadTests
         await CheckEqualsQualifiedAsync(test, qualified, library, expected);
     }
 
-    // Foam rejects these when the call names the namespace, because the value then has no type at all.
+    // C# gives the value the type of the other step until the factories exist, or no type at all when the call names
+    // the namespace. The linked plan has the type of the local step in both cases.
     [Theory]
     [InlineData(
         "Load0(Project).Then(a => Load0(a).Map(b => (b, a)).Around()).Then(t => Steps.Note(Describe.Name(t.Item2)))",
@@ -425,15 +419,17 @@ public sealed partial class OverloadTests
         foreach (var plan in new[] { "Plan", "Plan.RewriteWithoutCompiledMethods()" })
         {
             // arrange
-            var (test, _, library) = CreateLocalCall(body, s_specific);
+            var (test, qualified, library) = CreateLocalCall(body, s_specific);
 
             // act
             var observation = await OverloadObservation.ReadAsync(test, entry: Entry, library: library, plan: plan);
+            var other = await OverloadObservation.ReadAsync(qualified, entry: Entry, library: library, plan: plan);
 
             // assert
             Assert.Equal(
                 (plan, observation.CSharp, expected, OverloadObservation.None, OverloadObservation.None),
                 (plan, observation.Foam, observation.Ran, observation.FoamDiagnostics, observation.CSharpErrors));
+            Assert.Equal((plan, observation), (plan, other));
         }
     }
 
@@ -457,14 +453,24 @@ public sealed partial class OverloadTests
     }
 
     // C# gives the value the type of the other step until the factories exist. When the call names the namespace, the
-    // value has no type at all, and the wrapper takes the type of the linked plan.
+    // value has no type at all, and the referenced step takes the type of the linked plan.
     [Theory]
-    [InlineData("Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a)).Then(t => Steps.Note(Describe.Name(t)))")]
+    [InlineData(
+        "Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a)).Then(t => Steps.Note(Describe.Name(t)))",
+        "N0.Load, N0.Load, Project")]
+    [InlineData(
+        "Load0(Project).Then(a => Load0(a).Tagged(a)).Then(t => Steps.Note(Describe.Name(t)))",
+        "N0.Load, N0.Load, Project")]
+    [InlineData(
+        "Load0(Project).Then(a => Library.Steps.Show(a)).Map(a => Describe.Name(a))",
+        "N0.Load, Show Project")]
     // The type of the member is right, but it comes from the value of the other step.
     [InlineData(
-        "Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a.Id)).Then(t => Steps.Note(Describe.Name(t)))")]
-    public async Task Link_Should_RejectOnlyTheGuessedType_When_TheValueDecidesATypeArgumentOfAReferencedWrapper(
-        string body)
+        "Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a.Id)).Then(t => Steps.Note(Describe.Name(t)))",
+        "N0.Load, N0.Load, Project")]
+    public async Task Link_Should_RejectOnlyTheGuessedType_When_TheValueDecidesATypeArgumentOfAReferencedStep(
+        string body,
+        string expected)
     {
         // arrange
         var (test, qualified, library) = CreateLocalCall(body, s_specific);
@@ -476,7 +482,7 @@ public sealed partial class OverloadTests
         // assert
         Assert.Equal(("FOAM206", OverloadObservation.None), (observation.FoamDiagnostics, observation.CSharpErrors));
         Assert.Equal(
-            (other.CSharp, "N0.Load, N0.Load, Project", OverloadObservation.None, OverloadObservation.None),
+            (other.CSharp, expected, OverloadObservation.None, OverloadObservation.None),
             (other.Foam, other.Ran, other.FoamDiagnostics, other.CSharpErrors));
     }
 
@@ -512,9 +518,8 @@ public sealed partial class OverloadTests
         // assert
         Assert.Equal("FOAM206", issue.Id);
         Assert.StartsWith(
-            "Foam cannot infer the type arguments for 'Library.Steps.Around(Load(Project).Then(a => Load(a)))' in "
-                + "'App.Caller'. The generator cannot verify the constructed factory. Write the factory's type "
-                + "arguments explicitly, or compose the child step directly.",
+            "Foam cannot infer the type arguments for 'Load(a)' in 'App.Caller'. Specify the type arguments "
+                + "explicitly: 'Load<T>(a)'. Replace the type parameter names with actual types.",
             issue.GetMessage(),
             StringComparison.Ordinal);
     }

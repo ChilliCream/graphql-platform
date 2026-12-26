@@ -152,6 +152,49 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         return constructed;
     }
 
+    /// <summary>
+    /// The type argument that C# infers for a type parameter from the values of earlier steps. Every input for it must
+    /// take a value of the same declared type, because C# can convert one of them otherwise. The child decides the type
+    /// parameter of its own value.
+    /// </summary>
+    internal static FlowTypeInfo? FindArgumentType(
+        CallOperationInfo operation,
+        StepContract contract,
+        FlowTypeInfo? parameter,
+        FlowState state)
+    {
+        if (parameter is not { IsTypeParameter: true }
+            || operation is not { FactoryName: not null, FactoryArity: null, Constructor: null }
+            || contract.Inputs.Any(input =>
+                input.IsChild
+                    ? input.ChildResultType?.Contains(parameter) != false
+                    : input is { StaticType: null, HasUncertainChildType: false }
+            ))
+        {
+            return null;
+        }
+
+        FlowTypeInfo? type = null;
+        for (var i = 0; i < operation.Arguments.Count; i++)
+        {
+            var argument = operation.Arguments[i];
+            if (contract.FindInput(argument, i) is not { IsChild: false, StaticType: { } input }
+                || !input.Contains(parameter))
+            {
+                continue;
+            }
+            if (!input.IsSameType(parameter)
+                || PlanAnalysis.ReadValue(argument.Value, argument.Variable, state)
+                    is not { HasDeclaredType: true, StaticType: { ContainsDynamic: false } value }
+                || type?.IsSameType(value) == false)
+            {
+                return null;
+            }
+            type = value;
+        }
+        return type;
+    }
+
     private FlowValue? CheckArgument(
         CallArgumentInfo argument,
         StepInputInfo input,
@@ -164,7 +207,10 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         var variable = PlanAnalysis.ReadValue(argument.Value, argument.Variable, state);
         var target =
             constructed?.FindInput(input.Name)
-            ?? (site.HasOpenType(input) ? childType : input.StaticType);
+            ?? (
+                site.HasOpenType(input)
+                    ? childType
+                    : FindArgumentType(operation, contract, input.StaticType, state) ?? input.StaticType);
         var checkedValue =
             variable is not null && target is not null && variable.StaticType?.CanPassTo(target) == true
                 ? variable

@@ -264,30 +264,30 @@ public sealed class FinalFactoryCheckTests
 
             [Step] public sealed partial record Read
             {
-                private int Execute() => 42;
+                private long Execute() => 42;
             }
 
-            [Step] public sealed partial record Print<T>(T Value)
+            [Step] public sealed partial record Print<T>(T Value, T Other)
             {
                 private void Execute() { }
             }
 
             [Step] public sealed partial record Run
             {
-                private IStep<Unit> Execute() => Steps.Read().Then(value => Steps.Print(value));
+                private IStep<Unit> Execute() => Steps.Read().Then(value => Steps.Print(value, 0));
             }
             """;
 
         // act
         var run = new CompilationTest(source).Run();
         var issues = await run.AnalyzeAsync();
-        var repaired = new CompilationTest(source.Replace("Steps.Print(value)", "Steps.Print<int>(value)", StringComparison.Ordinal)).Run();
+        var repaired = new CompilationTest(source.Replace("Steps.Print(value, 0)", "Steps.Print<long>(value, 0)", StringComparison.Ordinal)).Run();
 
         // assert
         var diagnostic = Assert.Single(issues);
         Assert.Equal("FOAM206", diagnostic.Id);
         Assert.Contains("Foam cannot infer the type arguments", diagnostic.GetMessage());
-        Assert.Contains("Steps.Print<T>(value)", diagnostic.GetMessage());
+        Assert.Contains("Steps.Print<T>(value, 0)", diagnostic.GetMessage());
         Assert.Equal("", diagnostic.Properties["foam.fix"]);
         repaired.AssertValid();
         Assert.Empty(await repaired.AnalyzeAsync());

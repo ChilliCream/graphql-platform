@@ -125,9 +125,9 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             // group takes the type of its target, so its own type says nothing here.
             if (type is not null
                 && captures?.Contains(span) == true
-                && (ValueExpressionInspector.IsUnbound(type) || _computed.ReadsNullableValue(expression))
+                && (IsOpenValue(type) || _computed.ReadsNullableValue(expression))
                 && _computed.FindPlannedType(expression) is { TypeKind: not TypeKind.Delegate } planned
-                && (ValueExpressionInspector.IsUnbound(type) || SymbolEqualityComparer.Default.Equals(planned, type)))
+                && (IsOpenValue(type) || SymbolEqualityComparer.Default.Equals(planned, type)))
             {
                 type = planned;
             }
@@ -422,6 +422,12 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         return SymbolExtensions.Unwrap(expression);
     }
 
+    // C# leaves out the type of a value from an earlier step, or a part of a tuple that reads one. The call of a step
+    // has open type arguments instead.
+    private bool IsOpenValue(ITypeSymbol type)
+        => ValueExpressionInspector.IsUnbound(type)
+        || ValueExpressionInspector.HasUnboundPart(type) && !type.HasAttribute(_symbols.StepContractAttribute);
+
     // Until the factories exist, C# can bind a call to another step than the one in the plan.
     private void FindGuesses(PlanOperationInfo node, MethodDeclarationSyntax method)
     {
@@ -506,25 +512,33 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         var external =
             symbol is not null
             && !SymbolEqualityComparer.Default.Equals(symbol.ContainingAssembly, Compilation.Assembly);
-        var importedName = call.HasUnresolvedFactoryType ? null : call.ImportedTypeName;
-        if (!call.OmitTypeArgumentsExample
+        // The plan was built with a type for the child that generated code cannot write.
+        var hasOpenChild =
+            external
             && node.FlowKind == Wrapper
+            && node.FlowChildren is { Count: 1 }
+            && node.FlowChildren[0] is { Site: not null, ValueType: not null } child
+            && !CanWriteValueType(owner, child);
+        var needsBinding = call.HasUnresolvedFactoryType || hasOpenChild;
+        var importedName = needsBinding ? null : call.ImportedTypeName;
+        if (node.FlowKind == Wrapper
             && expression is InvocationExpressionSyntax wrapper
             && node.FlowChildren is { Count: 1 }
             && node.FlowChildren[0] is { Site: { } childSite } wrapped
             && symbol is not null)
         {
             var computedValue = computedTypes.LastOrDefault(computed => computed.Address == wrapped.Address).Type;
-            if (call.HasUnresolvedFactoryType)
+            if (needsBinding)
             {
                 // The plan has no computed type for a child whose type did not change.
                 var wrappedValue = computedValue ?? (CanWriteValueType(owner, wrapped) ? wrapped.ValueType : null);
                 importedName = wrappedValue is null
                     ? null
-                    : BindImportedWrapper(wrapper, symbol, ownerPosition + childSite.Start, wrappedValue);
+                    : BindImportedWrapper(wrapper, call, symbol, ownerPosition + childSite.Start, wrappedValue);
             }
             // The type was bound before the plan knew which parts of the child's value can be null.
-            else if (importedName is not null
+            else if (!call.OmitTypeArgumentsExample
+                && importedName is not null
                 && computedValue is not null
                 && wrapped.ValueType is { } boundValue
                 && computedValue != boundValue
@@ -532,23 +546,13 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     == ComputedPlanTypes.WithoutNullability(boundValue))
             {
                 importedName =
-                    BindImportedWrapper(wrapper, symbol, ownerPosition + childSite.Start, computedValue)
+                    BindImportedWrapper(wrapper, call, symbol, ownerPosition + childSite.Start, computedValue)
                     ?? importedName;
             }
         }
-        if (call.HasUnresolvedFactoryType && importedName is null)
+        if (needsBinding && importedName is null)
         {
-            return ImportedRejection(node, expression);
-        }
-        // A successful rebind uses the computed child type instead of the original flow type.
-        if (external
-            && !call.HasUnresolvedFactoryType
-            && node.FlowKind == Wrapper
-            && node.FlowChildren is { Count: 1 }
-            && node.FlowChildren[0] is { Site: not null, ValueType: not null } child
-            && !CanWriteValueType(owner, child))
-        {
-            _hasUnresolvedTarget = true;
+            _hasUnresolvedTarget |= !call.HasUnresolvedFactoryType;
             return ImportedRejection(node, expression);
         }
         var methods = symbol?.GetMembers("Execute").OfType<IMethodSymbol>().ToArray() ?? [];
@@ -587,7 +591,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 ObjectCreationExpressionSyntax { Type: AliasQualifiedNameSyntax { Name: GenericNameSyntax aliased } } =>
                     aliased,
                 ObjectCreationExpressionSyntax { Type: GenericNameSyntax creation } => creation,
-                _ => null
+                MemberAccessExpressionSyntax { Name: GenericNameSyntax methodGroup } => methodGroup,
+                _ => expression as GenericNameSyntax
             };
             var binding = model.GetSymbolInfo(expression, cancellationToken);
             var selected = binding.Symbol as IMethodSymbol;
@@ -597,6 +602,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 && symbol is not null
                 && binding is { Symbol: null, CandidateSymbols.IsEmpty: true }
                 && expression is InvocationExpressionSyntax authored
+                // The linked plan has inferred the type arguments from every argument.
+                && !computedTypes.Any(computed => computed.Address == node.Address && computed.Type is not null)
                 && ContradictsArgumentTypes(symbol, authored, owner);
             // A using alias creates a step without written type arguments. Its constructor
             // arguments can convert, so only the bound type names them.
@@ -650,7 +657,13 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             }
             else if (!contradicted
                 && symbol is not null
-                && InferTypeArguments(symbol, expression, childType, out _) is { } arguments)
+                && InferTypeArguments(symbol, expression, childType, out _) is { } known
+                && LinkTypeArguments(
+                    known,
+                    symbol,
+                    expression,
+                    FindChildType(node, computedTypes, expression.SpanStart))
+                    is { } arguments)
             {
                 name += $"<{string.Join(", ", arguments)}>";
             }
@@ -709,27 +722,44 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 )
             );
 
-    private string? BindImportedWrapper(InvocationExpressionSyntax call, INamedTypeSymbol step, int child, string value)
+    private string? BindImportedWrapper(
+        InvocationExpressionSyntax call,
+        PlanCallInfo target,
+        INamedTypeSymbol step,
+        int child,
+        string value)
     {
         var arguments = call.ArgumentList.Arguments;
-        if (!arguments.Span.Contains(child)
+        // The receiver of an extension call is the first argument of the constructor.
+        var receiver = (call.Expression as MemberAccessExpressionSyntax)?.Expression;
+        if (receiver?.Span.Contains(child) == false)
+        {
+            receiver = null;
+        }
+        var offset = receiver is null ? 0 : 1;
+        if (receiver is null && !arguments.Span.Contains(child)
             || FindStepConstructor(step) is not { } constructor
-            || FindOpenInputs(constructor, arguments, offset: 0).Any(input => IsGuess(input.Argument)))
+            || FindOpenInputs(_symbols, constructor, arguments, offset).Any(input => IsGuess(input.Argument)))
         {
             return null;
         }
 
         var names = GeneratedTypeNames.For(Compilation);
-        var probe = call.ReplaceNodes(
-            arguments,
-            (argument, _) =>
-                ReadArgumentType(argument) is { } type
-                    // C# infers a nullable type argument from a value that can be null.
-                    ? argument.WithExpression(TypedPlaceholder.Create(type, canBeNull: type.EndsWith("?")))
-                    : argument);
+        var childStep = $"global::Foam.IStep<{value}>";
+        var typed = receiver is null ? call : call.ReplaceNode(receiver, TypedPlaceholder.Create(childStep));
+        var probe = typed.WithArgumentList(
+            call.ArgumentList.ReplaceNodes(
+                arguments,
+                (argument, _) =>
+                    ReadArgumentType(argument) is { } type
+                        // C# infers a nullable type argument from a value that can be null.
+                        ? argument.WithExpression(TypedPlaceholder.Create(type, canBeNull: type.EndsWith("?")))
+                        : argument));
         var authored = model.GetSymbolInfo(call, cancellationToken);
         var bound = model.GetSpeculativeSymbolInfo(call.SpanStart, probe, SpeculativeBindingOption.BindAsExpression);
-        if (bound is { Symbol: null, CandidateSymbols.Length: 1 }
+        // The constraint of a factory can reject the type of the child, so there only a bound call counts.
+        if (!target.OmitTypeArgumentsExample
+            && bound is { Symbol: null, CandidateSymbols.Length: 1 }
             && bound.CandidateSymbols[0] is IMethodSymbol rejected
             && rejected.HasAttribute(_symbols.StepFactoryAttribute)
             && SymbolEqualityComparer.Default.Equals(rejected.ReturnType.OriginalDefinition, step.OriginalDefinition)
@@ -754,18 +784,25 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             return null;
         }
 
-        // Do not substitute into a different overload or relax the imported binder's choice.
-        return Matches(authored.Symbol) || authored.CandidateSymbols.Any(Matches) ? names.Format(returned) : null;
+        // Do not substitute into a different overload or relax the imported binder's choice. C# finds no extension at
+        // all while the receiver has no type.
+        var isUnbound = authored is { Symbol: null, CandidateSymbols.IsEmpty: true };
+        return receiver is not null && isUnbound
+            || Matches(authored.Symbol)
+            || authored.CandidateSymbols.Any(Matches)
+                ? names.Format(returned)
+                : null;
 
         // Without a type, the value of an earlier step keeps C# from binding the call.
         string? ReadArgumentType(ArgumentSyntax argument)
         {
             if (argument.Span.Contains(child))
             {
-                return $"global::Foam.IStep<{value}>";
+                return childStep;
             }
-            if (!ValueExpressionInspector.IsUnbound(model.GetTypeInfo(argument.Expression, cancellationToken).Type)
-                || FindParameter(constructor, argument, arguments.IndexOf(argument)) is not { Type: var parameter })
+            if (model.GetTypeInfo(argument.Expression, cancellationToken).Type is { } known && !IsOpenValue(known)
+                || FindParameter(constructor, argument, arguments.IndexOf(argument) + offset)
+                    is not { Type: var parameter })
             {
                 return null;
             }
@@ -816,10 +853,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             .GetTypes(metadata)
             .FirstOrDefault(candidate =>
                 call.ExternAlias is null
-                || GeneratedTypeNames.For(Compilation).AliasFor(candidate.ContainingAssembly) == call.ExternAlias
-                || Compilation
-                    .GetMetadataReference(candidate.ContainingAssembly)
-                    ?.Properties.Aliases.Contains(call.ExternAlias) == true
+                || GeneratedTypeNames.For(Compilation).HasAlias(candidate.ContainingAssembly, call.ExternAlias)
             );
         _hasUnresolvedTarget |= symbol is null;
         return symbol;
@@ -852,7 +886,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             InvocationExpressionSyntax { Expression: GenericNameSyntax name } => name,
             ObjectCreationExpressionSyntax { Type: GenericNameSyntax name } => name,
             ObjectCreationExpressionSyntax { Type: QualifiedNameSyntax { Right: GenericNameSyntax name } } => name,
-            _ => null
+            MemberAccessExpressionSyntax { Name: GenericNameSyntax name } => name,
+            _ => expression as GenericNameSyntax
         };
         if (generic is not null)
         {
@@ -890,6 +925,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         return null;
     }
 
+    // The type arguments that C# infers from what it knows before generation. An entry without one is null.
     private string?[]? InferTypeArguments(
         INamedTypeSymbol step,
         ExpressionSyntax expression,
@@ -967,7 +1003,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             }
             inferred[i] = GeneratedTypeNames.For(Compilation).Format(common);
         }
-        return inferred.Any(static type => type is null) ? null : inferred;
+        return inferred;
     }
 
     private void CollectArgumentTypes(
@@ -1083,13 +1119,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         }
 
         var arguments = call.ArgumentList.Arguments;
-        // The receiver of an extension call is the first argument of the constructor.
-        var offset =
-            constructor.Parameters.Length == arguments.Count + 1
-            && constructor.Parameters[0].Type.IsDefinition(_symbols.Step)
-                ? 1
-                : 0;
-        var inputs = FindOpenInputs(constructor, arguments, offset);
+        var offset = FindArgumentOffset(constructor, arguments);
+        var inputs = FindOpenInputs(_symbols, constructor, arguments, offset);
         var hasChangedType = inputs.Any(input => _computed!.FindChangedType(input.Argument) is not null);
         // C# leaves an argument without a type out of the inference, although it can change the type argument.
         if (!hasChangedType && !inputs.Any(input => UnboundValues.IsGuessed(model, input.Argument, cancellationToken)))
@@ -1122,27 +1153,14 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 return true;
             }
 
-            var closed = step.OriginalDefinition.Construct([
-                .. step.TypeParameters.Select(parameter =>
-                    SymbolEqualityComparer.Default.Equals(parameter, childParameter) ? childType : parameter
-                )
-            ]);
-            inputs = FindOpenInputs(FindStepConstructor(closed)!, arguments, offset);
+            inputs = FindOpenInputs(_symbols, CloseChildType(step, childParameter, childType), arguments, offset);
             if (inputs.Count == 0)
             {
                 return false;
             }
         }
 
-        var typeParameters = step
-            .TypeParameters.Where(parameter =>
-                inputs.Any(input =>
-                    SymbolExtensions.HasTypePart(
-                        input.Type,
-                        part => SymbolEqualityComparer.Default.Equals(part, parameter))
-                )
-            )
-            .ToArray();
+        var typeParameters = FindReadParameters(step, inputs);
         // C# has already bound the factory of a referenced step.
         var bound =
             model.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol { ReturnType: INamedTypeSymbol result }
@@ -1177,8 +1195,81 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         return false;
     }
 
+    // Supplies the type arguments that only the linked plan knows, because the arguments for them read the value of an
+    // earlier step. Null when one of them stays unknown or generated code cannot name it.
+    private string?[]? LinkTypeArguments(
+        string?[] arguments,
+        INamedTypeSymbol step,
+        ExpressionSyntax expression,
+        ITypeSymbol? childType)
+    {
+        if (arguments.All(static type => type is not null))
+        {
+            return arguments;
+        }
+        if (expression is not InvocationExpressionSyntax call || FindStepConstructor(step) is not { } constructor)
+        {
+            return null;
+        }
+
+        var offset = FindArgumentOffset(constructor, call.ArgumentList.Arguments);
+        if (childType is not null && FindChildParameter(constructor) is { } childParameter)
+        {
+            constructor = CloseChildType(step, childParameter, childType);
+        }
+        var inputs = FindOpenInputs(_symbols, constructor, call.ArgumentList.Arguments, offset);
+        var typeParameters = FindReadParameters(step, inputs);
+        if (typeParameters.Length == 0 || _computed!.LinkTypeArguments(typeParameters, inputs) is not { } linked)
+        {
+            return null;
+        }
+
+        var names = GeneratedTypeNames.For(Compilation);
+        for (var i = 0; i < typeParameters.Length; i++)
+        {
+            if (names.FindUnavailable(linked[i]) is null && CanNameHere(model, linked[i], call.SpanStart))
+            {
+                arguments[typeParameters[i].Ordinal] ??= names.Format(linked[i]);
+            }
+        }
+        return arguments.Any(static type => type is null) ? null : arguments;
+    }
+
+    // The receiver of an extension call is the first argument of the constructor.
+    private int FindArgumentOffset(IMethodSymbol constructor, SeparatedSyntaxList<ArgumentSyntax> arguments)
+        => constructor.Parameters.Length == arguments.Count + 1
+        && constructor.Parameters[0].Type.IsDefinition(_symbols.Step)
+            ? 1
+            : 0;
+
+    private static IMethodSymbol CloseChildType(
+        INamedTypeSymbol step,
+        ITypeParameterSymbol childParameter,
+        ITypeSymbol childType)
+        => FindStepConstructor(
+            step.OriginalDefinition.Construct([
+                .. step.TypeParameters.Select(parameter =>
+                    SymbolEqualityComparer.Default.Equals(parameter, childParameter) ? childType : parameter
+                )
+            ]))!;
+
+    // The type parameters of the step that C# infers from these arguments.
+    private static ITypeParameterSymbol[] FindReadParameters(
+        INamedTypeSymbol step,
+        List<(ITypeSymbol Type, ExpressionSyntax Argument)> inputs)
+        => step
+            .TypeParameters.Where(parameter =>
+                inputs.Any(input =>
+                    SymbolExtensions.HasTypePart(
+                        input.Type,
+                        part => SymbolEqualityComparer.Default.Equals(part, parameter))
+                )
+            )
+            .ToArray();
+
     // The plain arguments whose parameter still has an open type. A child step is no plain argument.
-    private List<(ITypeSymbol Type, ExpressionSyntax Argument)> FindOpenInputs(
+    internal static List<(ITypeSymbol Type, ExpressionSyntax Argument)> FindOpenInputs(
+        KnownTypeSymbols symbols,
         IMethodSymbol constructor,
         SeparatedSyntaxList<ArgumentSyntax> arguments,
         int offset)
@@ -1187,7 +1278,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         for (var i = 0; i < arguments.Count; i++)
         {
             if (FindParameter(constructor, arguments[i], i + offset) is { } parameter
-                && !parameter.Type.IsDefinition(_symbols.Step)
+                && !parameter.Type.IsDefinition(symbols.Step)
                 && SymbolExtensions.HasOpenType(parameter.Type))
             {
                 inputs.Add((parameter.Type, arguments[i].Expression));

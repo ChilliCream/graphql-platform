@@ -200,7 +200,7 @@ internal sealed class ExtensionCallResolver(
         {
             factory = factory.ConstructedFrom.Construct(constructedFactory.TypeArguments.ToArray());
         }
-        var contract = _imports.ReadFactoryContract(factory);
+        var contract = _imports.ReadFactoryContract(factory, Owner);
         if (GetValueType(factory.ReturnType) is { } importedValue)
         {
             _receivers[call.Span] = importedValue;

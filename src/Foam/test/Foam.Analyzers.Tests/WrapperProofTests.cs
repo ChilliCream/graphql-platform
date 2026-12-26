@@ -9,12 +9,8 @@ namespace Foam.Analyzers.Tests;
 /// </summary>
 public sealed class WrapperProofTests
 {
-    private const string Wrappers = """
+    private const string Model = """
         using System;
-        using System.Collections.Generic;
-        using Foam;
-        using static Foam.Flow;
-        using static Lib.Steps;
         namespace Lib;
         public static class Ran
         {
@@ -35,11 +31,21 @@ public sealed class WrapperProofTests
         }
         public sealed record Box(Item First);
         public static class ItemExtensions { public static Copy Choose(this Item item, Item other) => new(other.Id); }
+        """;
+
+    private const string Wrappers = """
+        using System.Collections.Generic;
+        using Foam;
+        using static Foam.Flow;
+        using static Lib.Steps;
+        namespace Lib;
         [Step] public partial record CanWrite([Proves<Writable>] Item Item) { private Result<Unit> Execute() => Ran.Check(Item, Item.Id) ? Ok() : Error(new Denied(Item.Id)); }
         [Step] public partial record CanWriteAny([Proves<Writable>] object Value) { private Result<Unit> Execute() => Ran.Check(Value, Value is Item i ? i.Id : 1) ? Ok() : Error(new Denied(0)); }
         [Step] public partial record CanWriteAll([Proves<Writable>] List<Item> Items) { private Result<Unit> Execute() => Ran.Check(Items, Items[0].Id) ? Ok() : Error(new Denied(0)); }
         [Step] public partial record IsWritable([Proves<Writable>(When = true)] Item Item) { private bool Execute() => Ran.Check(Item, Item.Id); }
         [Step] public partial record Write([Requires<Writable>] Item Item) { private Item Execute() => Ran.Use(Item); }
+        [Step] public partial record WriteAny<T>([Requires<Writable>] T Value) { private void Execute() => Ran.Use(Value); }
+        [Step] public partial record WriteKnown<T>([Requires(nameof(T))] T Value) { private void Execute() { } }
         [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
         [Step] public partial record Guarded<T>([Requires<Writable>] T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
         [Step] public partial record GuardedLast<T>(IStep<T> Next, [Requires<Writable>] T Value) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
@@ -49,6 +55,8 @@ public sealed class WrapperProofTests
         [Step] public partial record Unguarded<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Value); }
         [Step] public partial record Known<T>([Requires(nameof(T))] T Value, IStep<T> Next) { private IStep<T> Execute() => Next; }
         [Step] public partial record KnownOther<T, U>(IStep<T> Next, U Other, [Requires(nameof(T)), Requires(nameof(U))] object Value) { private IStep<T> Execute() => Next; }
+        [Step] public partial record GuardedTag<T, U>(IStep<T> Next, [Requires<Writable>] U Tag) { private IStep<T> Execute() => Next.Map(n => (n, Ran.Use(Tag)).Item1); }
+        [Step] public partial record KnownTag<T, U>(IStep<T> Next, [Requires(nameof(U))] U Tag) { private IStep<T> Execute() => Next; }
         [Step] public partial record Relay<T>([Requires<Writable>] T Value, IStep<T> Next) { [return: Ensures<Writable>] private IStep<T> Execute() => Next.Then(n => Ok(Value)); }
         [Step] public partial record CheckFirst<T>([Ensures<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CanWriteAny(Value).Then(_ => Next); }
         """;
@@ -83,18 +91,18 @@ public sealed class WrapperProofTests
         [Step] public partial record LoadChecked(int Id) { [return: Proves<Writable>] private Result<Item> Execute() { var item = new Item(Id); return Ran.Check(item, Id) ? Ok(item) : Error(new Denied(Id)); } }
         """;
 
-    private static readonly Lazy<byte[]> s_wrappers = new(static () => Emit(new CompilationTest(Wrappers, "Shared")));
+    private const string HiddenItem = "partial record Caller { private sealed record Hidden(int Id) : Item(Id); }";
 
-    private static readonly Lazy<byte[]> s_all = new(static () =>
-    {
-        var test = new CompilationTest(Wrappers, "Shared");
-        test.Add(Leaves, "Leaves.cs");
-        return Emit(test);
-    });
+    private static readonly Lazy<byte[]> s_leaves = new(static () => Emit(Leaves));
+
+    private static readonly Lazy<byte[]> s_wrappers = new(static () => Emit(Wrappers));
+
+    private static readonly Lazy<byte[]> s_all = new(static () => Emit(Wrappers, Leaves));
 
     public enum Setup
     {
         Local,
+        ReferencedLeaves,
         ReferencedWrapper,
         ReferencedSteps
     }
@@ -127,6 +135,36 @@ public sealed class WrapperProofTests
     [InlineData("WhenAll(GetItem(Id), Ok(new Item(3))).Then((p, q) => CanWrite(p).Then(_ => Guarded(p, Ok(q with { Id = Id })))).Map(y => y.Id)")]
     [InlineData("ForEach(new[] { Id }, n => GetItem(n)).Then(all => ForEach(all, i => CanWrite(i).Then(_ => Guarded(i, Ok(i with { Id = 3 }))))).Map(y => y[0].Id)")]
     [InlineData("WhenAll(GetItem(Id), GetItem(3)).Then(t => GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok(t.Item2)))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok(p!))).Map(y => y.Id)")]
+    [InlineData("from p in GetItem(Id) where IsItem(p) from y in Known(p, Ok(p!)) select y.Id")]
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Ok(p!).GuardedLast(p) select y.Id")]
+    // The earlier value or the author gives the type argument of a generic step in the child.
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Guarded(p, Give(p)) select y.Id")]
+    [InlineData("from p in GetItem(Id) where IsItem(p) from y in Known(p, Give(p)) select y.Id")]
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in GuardedLast(Give(p), p) select y.Id")]
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Give(p).GuardedLast(p) select y.Id")]
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Guarded(p, Give<Item>(p)) select y.Id")]
+    [InlineData("from p in GetItem(Id) where IsItem(p) from y in Known(p, Give<Item>(p)) select y.Id")]
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Give<Item>(p).GuardedLast(p) select y.Id")]
+    // The earlier value alone gives the second type argument of the wrapper.
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in GuardedTag(Rename(p), p) select y.Id")]
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Rename(p).GuardedTag(p) select y.Id")]
+    [InlineData("from p in GetItem(Id) where IsItem(p) from y in KnownTag(Rename(p), p) select y.Id")]
+    [InlineData("from p in GetItem(Id) where IsItem(p) from y in KnownTag(Give(p), p) select y.Id")]
+    // The condition names the type parameter of the child.
+    [InlineData("from p in GetItem(Id) where IsItem(p) from y in Known(p, GetItem(Id)) select y.Id")]
+    [InlineData("from p in GetItem(Id) where IsItem(p) from y in Known(p, Ok(p)) select y.Id")]
+    // The checked value comes last.
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Ok(p with { Id = 3 }).GuardedLast(p) select y.Id")]
+    // A method group with its type argument, and the call that it stands for.
+    [InlineData("GetItem(Id).Do(CanWrite).Do(WriteAny<Item>).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(CanWrite).Do(WriteAny<IItem>).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(IsItem).Do(WriteKnown<Item>).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(CanWrite).Do(p => WriteAny(p)).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(IsItem).Do(p => WriteKnown(p)).Map(y => y.Id)")]
+    // The type parameter has a constraint.
+    [InlineData("from p in GetItem(Id) from r in CheckFirst(p, Ok(p)) from w in Write(p) select w.Id")]
+    [InlineData("from p in GetItem(Id) from r in Ok(p).Within() from s in CheckFirst(r, Give(r)) from w in Write(r) select w.Id")]
     // The pattern turns the 'int?' into an 'int'.
     [InlineData("from n in GetNumber(Id) let m = (int?)n from y in m is { } k ? IsNumber(k).Then(_ => Known(k, Ok(k))) : Ok(0) select y")]
     // No call checks a value here. The step that loads the value proves the fact.
@@ -171,7 +209,16 @@ public sealed class WrapperProofTests
     [InlineData("GetCopy(Id).Do(c => CanWriteAny(c)).Then(c => Guarded(c, GetItem(Id))).Map(y => y.Id)", "Guarded(c, GetItem(Id))")]
     [InlineData("GetCopy(Id).Do(c => CanWriteAny(c)).Then(c => GetItem(Id).GuardedLast(c)).Map(y => y.Id)", "GetItem(Id).GuardedLast(c)")]
     [InlineData("from i in GetItem(Id) from c in GetCopy(Id) where CanWriteAny(c) from y in Guarded(c, Ok(i with { Id = 3 })) select y.Id", "Guarded(c, Ok(i with { Id = 3 }))")]
+    [InlineData("from i in GetItem(Id) from c in GetCopy(Id) where CanWriteAny(c) from y in Guarded(c, Ok(i!)) select y.Id", "Guarded(c, Ok(i!))")]
     [InlineData("GetCopy(Id).Do(c => CanWriteAny(c)).Then(c => Guarded<Item>(c, GetItem(Id))).Map(y => y.Id)", "Guarded<Item>(c, GetItem(Id))")]
+    [InlineData("from c in GetCopy(Id) where CanWriteAny(c) from y in Guarded(c, Give<Item>(c)) select y.Id", "Guarded(c, Give<Item>(c))")]
+    [InlineData("from i in GetItem(Id) from c in GetCopy(Id) where CanWriteAny(c) from y in Guarded(c, Give(i)) select y.Id", "Guarded(c, Give(i))")]
+    [InlineData("from i in GetItem(Id) from c in GetCopy(Id) where CanWriteAny(c) from y in Give(i).GuardedLast(c) select y.Id", "Give(i).GuardedLast(c)")]
+    [InlineData("from i in GetItem(Id) from c in GetCopy(Id) from r in CheckFirst(c, Ok(i)) from y in Guarded(c, GetCopy(Id)) select y.Id", "Guarded(c, GetCopy(Id))")]
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from y in GetBox(Id).Map(b => p.Choose(b.First)).GuardedLast(p) select y.Id", "GetBox(Id).Map(b => p.Choose(b.First)).GuardedLast(p)")]
+    [InlineData("from c in GetCopy(Id) where CanWriteAny(c) from y in GuardedTag<Item, Item>(GetItem(Id), c) select y.Id", "GuardedTag<Item, Item>(GetItem(Id), c)")]
+    // The check is for another value than the one that gives the type argument.
+    [InlineData("from p in GetItem(Id) from q in GetItem(Id) where CanWrite(q) from y in GuardedTag(Rename(p), p) select y.Id", "GuardedTag(Rename(p), p)")]
     // The condition is on the value of the child, which nothing checks before the wrapper has it.
     [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => GuardedNext(p, GetItem(Id))).Map(y => y.Id)", "GuardedNext(p, GetItem(Id))")]
     [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => GuardedBoth(p, LoadChecked(Id))).Map(y => y.Id)", "GuardedBoth(p, LoadChecked(Id))")]
@@ -189,6 +236,67 @@ public sealed class WrapperProofTests
             Assert.DoesNotContain(
                 run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
                 static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        }
+    }
+
+    [Theory]
+    [InlineData("GetItem(Id).Do(WriteAny<Item>).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(CanWrite).Then(p => GetItem(Id)).Do(WriteAny<Item>).Map(y => y.Id)")]
+    public async Task Generate_Should_RequireACheck_When_AMethodGroupReceivesAnUncheckedValue(string body)
+    {
+        foreach (var setup in Enum.GetValues<Setup>())
+        {
+            // act
+            var (run, _) = Run(body, setup);
+
+            // assert
+            var issue = Assert.Single(await run.AnalyzeAsync());
+            Assert.Equal((setup, "FOAM401"), (setup, issue.Id));
+            Assert.StartsWith("'WriteAny<Item>' requires 'Writable'", issue.GetMessage(), StringComparison.Ordinal);
+        }
+    }
+
+    // Only the code inside 'Caller' can name the type of the value.
+    [Theory]
+    [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Guarded(h, Ok(h)) select y.Id")]
+    [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Guarded<Hidden>(h, Ok(h)) select y.Id")]
+    [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in new Guarded<Hidden>(h, Ok(h)) select y.Id")]
+    [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Ok(h).GuardedLast(h) select y.Id")]
+    [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Guarded(h, Give(h)) select y.Id")]
+    [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Guarded(h, Within(Ok(h))) select y.Id")]
+    [InlineData("from h in Ok(new Hidden(Id)) from y in Unguarded((h, 1), Ok((h, 2))) select y.Item1.Id")]
+    [InlineData("from h in Ok(new Hidden(Id)) from y in Unguarded(new[] { h }, Ok(new[] { h })) select y[0].Id")]
+    [InlineData("Ok(new Hidden(Id)).Do(CanWrite).Do(WriteAny<Hidden>).Map(h => h.Id)")]
+    public async Task Generate_Should_PassTheCheckedObject_When_ItsTypeIsPrivate(string body)
+    {
+        foreach (var setup in Enum.GetValues<Setup>())
+        {
+            // act
+            var (run, library) = Run(body, setup, HiddenItem);
+
+            // assert
+            Assert.Empty(await run.AnalyzeAsync());
+            run.AssertValid();
+            await AuthoredResult.AssertSameAsync<int>(run.Output, library, "App.Caller", 5);
+            await AuthoredResult.AssertSameAsync<int>(run.Output, library, "App.Caller", -5);
+        }
+    }
+
+    [Theory]
+    [InlineData("from h in Ok(new Hidden(Id)) from y in Guarded(h, Ok(h)) select y.Id", "FOAM401")]
+    [InlineData("from h in Ok(new Hidden(Id)) from y in Ok(h).GuardedLast(h) select y.Id", "FOAM401")]
+    // Generated code cannot name the condition.
+    [InlineData("from h in Ok(new Hidden(Id)) where IsItem(h) from y in Known(h, Ok(h)) select y.Id", "FOAM407")]
+    [InlineData("Ok(new Hidden(Id)).Do(IsItem).Do(WriteKnown<Hidden>).Map(h => h.Id)", "FOAM407")]
+    public async Task Generate_Should_RejectTheCall_When_ThePrivateTypeHasNoCheck(string body, string id)
+    {
+        foreach (var setup in Enum.GetValues<Setup>())
+        {
+            // act
+            var (run, _) = Run(body, setup, HiddenItem);
+
+            // assert
+            Assert.Equal((setup, id), (setup, Assert.Single(await run.AnalyzeAsync()).Id));
         }
     }
 
@@ -345,17 +453,36 @@ public sealed class WrapperProofTests
     [Theory]
     // The wrapper runs its own condition before the child.
     [InlineData("from p in GetItem(Id) from y in Known(p, IsItem(p).Then(_ => Ok(p with { Id = 3 }))) select y.Id", "FOAM401")]
+    [InlineData("GetItem(Id).Do(WriteKnown<Item>).Map(y => y.Id)", "FOAM401")]
     // The condition is on the type of the other value, which the child does not decide.
-    [InlineData("from p in GetItem(Id) where IsItem(p) from c in GetCopy(Id) from y in KnownOther(Ok(p with { Id = 3 }), c, p) select y.Id", "FOAM407")]
+    [InlineData("from p in GetItem(Id) where IsItem(p) from c in GetCopy(Id) from y in KnownOther(Ok(p with { Id = 3 }), c, p) select y.Id", "FOAM403")]
     public void Generate_Should_RejectTheCall_When_NoCheckCountsForAnOpenCondition(string body, string id)
     {
-        foreach (var setup in new[] { Setup.Local, Setup.ReferencedWrapper })
+        foreach (var setup in Enum.GetValues<Setup>())
         {
             // act
             var (run, _) = Run(body, setup);
 
             // assert
             Assert.Contains(run.GeneratorDiagnostics, diagnostic => diagnostic.Id == id);
+        }
+    }
+
+    // C# takes the type argument 'IItem' from the list, and the check is for 'Item'.
+    [Fact]
+    public async Task Generate_Should_LeaveTheConditionOpen_When_AListAlsoGivesTheTypeParameter()
+    {
+        const string body =
+            "from p in GetItem(Id) where IsItem(p) from y in KnownAmong(p, new System.Collections.Generic.List<IItem> { p }) select p.Id";
+        const string step =
+            "[Step] public partial record KnownAmong<T>([Requires(nameof(T))] T Value, System.Collections.Generic.List<T> Others) { private void Execute() { } }";
+        foreach (var setup in Enum.GetValues<Setup>())
+        {
+            // act
+            var (run, _) = Run(body, setup, step);
+
+            // assert
+            Assert.Equal((setup, "FOAM407"), (setup, Assert.Single(await run.AnalyzeAsync()).Id));
         }
     }
 
@@ -379,6 +506,7 @@ public sealed class WrapperProofTests
     {
         var library = setup switch
         {
+            Setup.ReferencedLeaves => s_leaves.Value,
             Setup.ReferencedWrapper => s_wrappers.Value,
             Setup.ReferencedSteps => s_all.Value,
             _ => null
@@ -400,17 +528,26 @@ public sealed class WrapperProofTests
             reference: library is null ? null : MetadataReference.CreateFromImage(library));
         if (setup == Setup.Local)
         {
+            test.Add(Model, "Model.cs");
+        }
+        if (setup is Setup.Local or Setup.ReferencedLeaves)
+        {
             test.Add(Wrappers, "Wrappers.cs");
         }
-        if (setup != Setup.ReferencedSteps)
+        if (setup is Setup.Local or Setup.ReferencedWrapper)
         {
             test.Add(Leaves, "Leaves.cs");
         }
         return (test.Run(), library);
     }
 
-    private static byte[] Emit(CompilationTest test)
+    private static byte[] Emit(params string[] steps)
     {
+        var test = new CompilationTest(Model, "Shared");
+        for (var i = 0; i < steps.Length; i++)
+        {
+            test.Add(steps[i], $"Steps{i}.cs");
+        }
         var run = test.Run();
         run.AssertValid();
         using var image = new MemoryStream();

@@ -112,6 +112,13 @@ internal sealed class GeneratedTypeNames(Compilation compilation)
         return null;
     }
 
+    /// <summary>
+    /// Whether the project can name the assembly with this extern alias.
+    /// </summary>
+    public bool HasAlias(IAssemblySymbol assembly, string alias)
+        => AliasFor(assembly) == alias
+        || compilation.GetMetadataReference(assembly)?.Properties.Aliases.Contains(alias) == true;
+
     public string? AliasFor(IAssemblySymbol assembly)
     {
         if (!_aliases.TryGetValue(assembly, out var alias))

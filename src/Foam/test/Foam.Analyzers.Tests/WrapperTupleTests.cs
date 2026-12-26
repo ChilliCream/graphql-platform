@@ -97,6 +97,11 @@ public sealed class WrapperTupleTests
     [InlineData("GetPair(Id).Map(p => (Number: p.Number, Text: p.Text)).Trail((1, \"q\")).Map(y => y.Item1 + y.Item2)")]
     [InlineData("Lead((1, Id > 0 ? \"q\" : null), GetPair(Id)).Map(y => y.Item1 + y.Item2)")]
     [InlineData("Lead((1, Id > 0 ? \"q\" : null), GetPair(Id).Map(p => p)).Map(y => y.Item1 + y.Item2)")]
+    // The value can be null and drops the names of the child.
+    [InlineData("Lead((1, Id > 0 ? \"q\" : null), Ok((Number: Id, Text: \"o\"))).Map(y => y.Item1 + y.Item2)")]
+    [InlineData("Ok((Number: Id, Text: \"o\")).Trail((1, Id > 0 ? \"q\" : null)).Map(y => y.Item1 + y.Item2)")]
+    [InlineData("Lead(((1, 2), Id > 0 ? \"q\" : null), Ok((Point: (A: Id, B: 2), Text: \"o\"))).Map(y => y.Item1.Item1 + y.Item2)")]
+    [InlineData("Lead((1, Id > 0 ? \"q\" : null), Id > 0 ? Ok((Number: Id, Text: \"o\")) : Ok((Number: 3, Text: \"e\"))).Map(y => y.Item1 + y.Item2)")]
     public async Task Generate_Should_KeepTheNamesThatAgree_When_AWrapperTakesATuple(string body)
     {
         foreach (var isReferenced in new[] { false, true })

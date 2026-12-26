@@ -521,12 +521,14 @@ public class ImportedWrapperGenerationTests
                 .ToString(diagnostic.Location.SourceSpan));
     }
 
-    // The explicit type argument resolves the factory, so only the type of the child can reject the call.
-    [Fact]
-    public void Generate_Should_RejectTheCalleeParameter_When_TheWrapperNamesItsTypeArgument()
+    // The child has the type of the earlier value, not the type parameter that has the same name in the owner.
+    [Theory]
+    [InlineData("Wrappers.Steps.Guarded<int>(Steps.Echo(x))")]
+    [InlineData("Wrappers.Steps.Guarded(Steps.Echo(x))")]
+    public async Task Generate_Should_InferTheTypeOfTheChild_When_TheOwnerHasAParameterWithTheSameName(string call)
     {
         // arrange
-        const string call = "Wrappers.Steps.Guarded<int>(Steps.Echo(x))";
+        var producer = CreateProducer();
         var test = new CompilationTest(
             $$"""
             using Foam;
@@ -536,22 +538,20 @@ public class ImportedWrapperGenerationTests
             [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
             [Step] public sealed partial record G<T>(IStep<T> Child, T Value)
             {
-                private IStep<T> Execute() => Child.Then(new Read().Then(x => {{call}})).Map(_ => Value);
+                private IStep<T> Execute()
+                    => Child.Then(new Read().Then(x => {{call}})).Map(y => y == 42 ? Value : default!);
             }
+            [Step] public sealed partial record Report { private IStep<int> Execute() => Steps.G(new Read(), 7); }
             """,
-            reference: CreateProducer().EmitReference(metadataOnly: true));
+            reference: producer.EmitReference(metadataOnly: true));
 
         // act
         var run = test.Run();
 
         // assert
-        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM206", diagnostic.Id);
-        Assert.Equal(
-            call,
-            diagnostic
-                .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
-                .ToString(diagnostic.Location.SourceSpan));
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+        await AssertParityAsync(producer, run, 7);
     }
 
     [Fact]

@@ -103,5 +103,24 @@ internal sealed class FlowValue(
             AnswerProofs = proofs
         };
 
+    public FlowValue WithDeclaredType()
+        => new(Type, IsChild, StaticType)
+        {
+            HasUnknownFacts = HasUnknownFacts,
+            HasDeclaredType = true,
+            CertainType = CertainType
+        };
+
+    /// <summary>
+    /// The value with a type that follows from declared types. Lowering still computes the name that it writes.
+    /// </summary>
+    public FlowValue WithLinkedType(FlowTypeInfo type)
+        => new(Type, IsChild, type)
+        {
+            HasUnknownFacts = HasUnknownFacts,
+            HasDeclaredType = true,
+            CertainType = type.DisplayName
+        };
+
     public FlowValue Replace() => new(Type, valueType: StaticType) { CertainType = CertainType };
 }

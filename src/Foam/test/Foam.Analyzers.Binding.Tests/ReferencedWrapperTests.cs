@@ -472,21 +472,12 @@ public sealed class ReferencedWrapperTests
         Assert.Equal(expected, actual);
     }
 
-    // The type exists only after generation, so nothing can name it for a wrapper that is already compiled.
-    [Fact]
-    public void Generate_Should_ReportTheCall_When_TheValueOfAReferencedWrapperNamesAGeneratedType()
-    {
-        // arrange
-        var test = Create("Transaction(GetErrors()).Then(_ => Load(Id))", s_leaves[..1], isReferenced: true);
-
-        // act
-        var run = test.Run();
-
-        // assert
-        Assert.StartsWith(
-            "FOAM206 Foam cannot infer the type arguments for 'Transaction(GetErrors())'",
-            ReadMessage(Assert.Single(run.GeneratorDiagnostics)));
-    }
+    // The type exists only after generation. The linked plan has its name.
+    [Theory]
+    [InlineData("Transaction(GetErrors()).Then(_ => Load(Id))")]
+    [InlineData("Transaction(GetErrors()).Then(errors => Load(errors.Count + Id))")]
+    public Task Generate_Should_GiveTheResultOfOneProject_When_TheValueOfAWrapperNamesAGeneratedType(string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
 
     private static async Task AssertSameResultAsync(
         string body,

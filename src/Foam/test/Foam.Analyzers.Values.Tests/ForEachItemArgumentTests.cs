@@ -57,9 +57,8 @@ public sealed class ForEachItemArgumentTests
     }
 
     [Fact]
-    public void Generate_Should_AskForTheTypeArgument_When_TheItemOnlySharesTheNameOfATypeParameter()
+    public Task Generate_Should_InferTheTypeOfTheItem_When_TheOwnerDeclaresTheSameTypeParameterName()
     {
-        // arrange
         const string owner = """
 
             [Step] public partial record Owner<T>(IStep<T> Child)
@@ -68,14 +67,9 @@ public sealed class ForEachItemArgumentTests
                     => Child.Then(v => Later(new[] { 1 }).Then(a => ForEach(a, n => Later(n))).Map(x => v));
             }
             """;
-
-        // act
-        var run = new CompilationTest(Source.Replace("{BODY}", "ForEach(new[] { 1 }, x => Same(x))") + owner).Run(true);
-
-        // assert
-        var error = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM206", error.Id);
-        Assert.Contains("'Later(n)' in 'Probe.Owner'", error.GetMessage());
+        return AuthoredResult.AssertSameAsync<string>(
+            Source.Replace("{BODY}", "Owner(ForEach(new[] { \"a\" }, x => Same(x)))") + owner,
+            "Probe.Caller");
     }
 
     [Theory]

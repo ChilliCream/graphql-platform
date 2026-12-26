@@ -122,6 +122,11 @@ public sealed partial class QualifiedCallTests
     [InlineData("Load(Project).Then(a => Around(Flow.Ok(a.Id)))")]
     [InlineData("Load(Project).Then(a => Around(Flow.Ok(new[] { a })))")]
     [InlineData("Load(Project).Then(a => Around(Number > 3 ? Flow.Ok((a, 1)) : Flow.Ok((a, 2))))")]
+    // A method group of a generic step with its type argument.
+    [InlineData("Flow.Ok(Project).Then(Echo<Project>)")]
+    [InlineData("Load(Project).Then(Echo<Entity>)")]
+    [InlineData("Load(Project).Then(a => Around(Flow.Ok(a).Then(Echo<Project>)))")]
+    [InlineData("Load(Project).Then(a => Flow.Ok((a, 1))).Then(Echo<(Project, int)>)")]
     public async Task Link_Should_GiveTheSameValue_When_TheCallsNameTheNamespace(string body)
     {
         // arrange
@@ -142,12 +147,44 @@ public sealed partial class QualifiedCallTests
             string.Join("\n", results));
     }
 
-    // The method group of a generic step needs the factory, which a step of the same project does not have yet.
+    // The value of an earlier step has no type until the plan is linked, and it decides a type argument.
     [Theory]
-    [InlineData("Flow.Ok(Project).Then(Echo<Project>)", Setup.Local, "FOAM206", "FOAM206")]
-    [InlineData("Flow.Ok(Project).Then(Echo<Project>)", Setup.ReferencedWrappers, "FOAM206", "FOAM206")]
-    [InlineData("Flow.Ok(Project).Then(Echo<Project>)", Setup.ReferencedLeaves, "-", "-")]
-    [InlineData("Flow.Ok(Project).Then(Echo<Project>)", Setup.Referenced, "-", "-")]
+    [InlineData("Load(Project).Then(a => Echo(a))")]
+    [InlineData("Load(Project).Then(a => Echo(a.Id))")]
+    [InlineData("Load(Project).Then(a => Echo((a.Id, \"q\")))")]
+    [InlineData("Load(Project).Then(a => Echo((a, a.Id)))")]
+    [InlineData("Load(Project).Then(a => Around(Echo(a)))")]
+    [InlineData("Load(Project).Then(a => Echo(a).Around())")]
+    [InlineData("Load(Project).Then(a => Lead(a, Echo(a)))")]
+    [InlineData("Load(Project).Then(a => Lead((a.Id, \"q\"), Load(a).Map(b => (b.Id, \"z\"))))")]
+    [InlineData("Load(Project).Then(a => Tagged(Load(a), a))")]
+    [InlineData("Load(Project).Then(a => Load(a).Tagged(a))")]
+    [InlineData("Load(Project).Then(a => Tagged(Echo(a), (a, 1)))")]
+    public async Task Link_Should_InferTheTypeArgument_When_AnEarlierValueDecidesIt(string body)
+    {
+        // arrange
+        body += ".Then(v => Steps.Note(Describe.It(v)))";
+        var qualified = Qualify(body, "Leaves.Steps.", "Wrappers.Steps.");
+
+        // act
+        var results = new List<(string Call, OverloadObservation Result)>();
+        foreach (var setup in Enum.GetValues<Setup>())
+        {
+            results.Add(($"{setup}, qualified", await ReadAsync(setup, StaticUsings, qualified)));
+            // With another step of the same name, the bare call of Load is a guess.
+            if (setup != Setup.SameNames)
+            {
+                results.Add(($"{setup}, bare", await ReadAsync(setup, StaticUsings, body)));
+            }
+        }
+
+        // assert
+        Assert.True(
+            results.All(item => item.Result == results[0].Result && item.Result.Ran != OverloadObservation.None),
+            string.Join("\n", results));
+    }
+
+    [Theory]
     // C# gives 'a' the type of the other step until the factories exist, so the bare call has a guessed type argument.
     [InlineData("Load(Project).Then(a => Tagged(Load(a), a))", Setup.SameNames, "FOAM206", "-")]
     [InlineData("Load(Project).Then(a => Lead(a, Load(a)))", Setup.SameNames, "FOAM206", "-")]

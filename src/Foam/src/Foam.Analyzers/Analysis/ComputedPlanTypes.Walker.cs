@@ -51,9 +51,14 @@ internal partial class ComputedPlanTypes
             };
 
         public override (string? Type, bool IsRebound) VisitCall(CallOperationInfo node, TypeSite site)
-            => node.FlowKind == Wrapper && node.Call?.Step.Arity > 0 && node.FlowChildren.Count == 1
-                ? types.ReadWrapper(node, node.FlowChildren[0], site.Scope, site.WriteScope)
-                : types.VisitChildren(node, site);
+            => node.FlowKind switch
+            {
+                Wrapper when node.Call?.Step.Arity > 0 && node.FlowChildren.Count == 1 =>
+                    types.ReadWrapper(node, node.FlowChildren[0], site.Scope, site.WriteScope),
+                // An operation that passes the value on can hold the type parameter too, so it takes the correction.
+                Call when types.InferCall(node) is { } inferred => types.SaveCorrection(node, inferred),
+                _ => types.VisitChildren(node, site)
+            };
 
         public override (string? Type, bool IsRebound) VisitRecovery(RecoveryOperationInfo node, TypeSite site)
             => node.FlowKind == Fallback

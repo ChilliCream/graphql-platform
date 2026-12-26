@@ -13,6 +13,7 @@ internal static class StepConstructorInspector
 {
     public static Binding? Inspect(
         ObjectCreationExpressionSyntax creation,
+        INamedTypeSymbol owner,
         SemanticModel model,
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
@@ -36,7 +37,7 @@ internal static class StepConstructorInspector
         }
         else
         {
-            if (ImportedStepContracts.For(model.Compilation).ReadPositionalConstructor(type) is not { } match)
+            if (ImportedStepContracts.For(model.Compilation).ReadPositionalConstructor(type, owner) is not { } match)
             {
                 return null;
             }

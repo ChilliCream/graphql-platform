@@ -138,21 +138,14 @@ public sealed class ProvesTests
     [Theory]
     [InlineData("Load(Id).Do(Checks.Steps.Mark<Readable>).Then(i => Read(i))", "")]
     [InlineData("Load(Id).Do(Checks.Steps.Mark<Writable>).Then(i => Read(i))", "FOAM401")]
-    public void Link_Should_ReadTheTypeArgument_When_AMethodGroupNamesAReferencedStep(string plan, string expected)
-    {
-        // act
-        // A method group of a generic step in the same project is FOAM206.
-        var result = Run(Caller(plan), fromReference: true);
+    public void Link_Should_ReadTheTypeArgument_When_AMethodGroupNamesAGenericStep(string plan, string expected)
+        => AssertDiagnostics(Caller(plan), expected);
 
-        // assert
-        Assert.Equal(expected, Ids(result));
-        Assert.Empty(CSharpErrors(result));
-    }
-
+    // Without a type argument, the method group needs the factory, which a step of the same project does not have yet.
     [Theory]
-    [InlineData("Mark<Readable>")]
-    [InlineData("Use<Readable>")]
-    public void Link_Should_ReportOnlyTheMethodGroup_When_ItNamesALocalStepWithItsTypeArgument(string step)
+    [InlineData("Mark")]
+    [InlineData("Use")]
+    public void Link_Should_ReportOnlyTheMethodGroup_When_ItNamesALocalStepWithoutItsTypeArgument(string step)
         => Assert.Equal(
             "FOAM206",
             Ids(Run(Caller($"Load(Id).Do(Checks.Steps.{step}).Map(_ => \"\")"), fromReference: false)));

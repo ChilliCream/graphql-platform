@@ -59,9 +59,9 @@ internal sealed class CallAnalysis(
             }
         }
 
-        contract = OpenConditions.Close(operation, binding, out var unknownConditions)!;
-        // FOAM206 rejects a method group of a generic step in the same project, with or without a type argument.
-        if (operation.IsFactoryMethodGroup && !binding.Imported)
+        contract = OpenConditions.Close(operation, binding, state, out var unknownConditions)!;
+        // FOAM206 rejects a method group of a generic step in the same project without a type argument.
+        if (operation is { IsFactoryMethodGroup: true, FactoryArity: null } && !binding.Imported)
         {
             unknownConditions = [];
         }
@@ -69,6 +69,16 @@ internal sealed class CallAnalysis(
         analysis.IncludeDiagnostics(scope.Diagnostics);
         var constructedResult = ConditionAnalysis.FindConstructedTypes(operation, contract)?.Result;
         var result = CreateCallResult(contract, constructedResult, operation.Location, binding.Imported);
+        if (operation.FactoryArity is not null && constructedResult is not null)
+        {
+            // The author wrote the type arguments, so C# has nothing to guess.
+            result.Value = result.Value.WithDeclaredType();
+        }
+        else if (constructedResult is null
+            && ConditionAnalysis.FindArgumentType(operation, contract, contract.ResultType, state) is { } type)
+        {
+            result.Value = result.Value.WithLinkedType(type);
+        }
         if (contract.HasOpenErrorContract
             || (contract.MessageErrorSource & (MessageErrorSource.UnknownCall | MessageErrorSource.ObjectArm)) != 0)
         {
@@ -116,7 +126,7 @@ internal sealed class CallAnalysis(
             if (needsChildType)
             {
                 // The facts are still those at entry.
-                contract = OpenConditions.Close(operation, binding, out unknownConditions, childType)!;
+                contract = OpenConditions.Close(operation, binding, entry, out unknownConditions, childType)!;
                 arguments = conditions.CheckArguments(operation, contract, entry, childType);
                 analysis.Diagnostics.InsertRange(
                     diagnosticStart,

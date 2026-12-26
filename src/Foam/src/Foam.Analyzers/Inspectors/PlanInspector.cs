@@ -497,7 +497,7 @@ internal sealed partial class PlanInspector(
                 ExpressionOperands = ReadOperands(creation)
             };
         }
-        if (StepConstructorInspector.Inspect(creation, Model, Symbols, CancellationToken) is not { } binding)
+        if (StepConstructorInspector.Inspect(creation, Owner, Model, Symbols, CancellationToken) is not { } binding)
         {
             if (Model.GetTypeInfo(creation.Type, CancellationToken).Type is INamedTypeSymbol targetType
                 && targetType.HasAttribute(Symbols.StepAttribute))
@@ -515,7 +515,7 @@ internal sealed partial class PlanInspector(
                     targetType.ContainingAssembly,
                     Model.Compilation.Assembly)
                     ? StepConstructorInspector.FindSourceConstructor(targetType, CancellationToken)
-                    : _imports.ReadPositionalConstructor(targetType)?.Constructor;
+                    : _imports.ReadPositionalConstructor(targetType, Owner)?.Constructor;
                 if (expected is not null
                     && Model.GetSymbolInfo(creation, CancellationToken).Symbol is IMethodSymbol actual
                     && !StepConstructorInspector.IsSameConstructor(expected, actual))
@@ -1101,6 +1101,9 @@ internal sealed partial class PlanInspector(
                 FactoryName = canBindFactory ? name : null,
                 FactoryReceiver = receiver,
                 FactoryArity = arity,
+                ConstructedTypes = canBindFactory
+                    ? ReadConstructedFactoryTypes(expression, receiver, name, arity, readChildValue: null)
+                    : default,
                 IsFactoryMethodGroup = true,
                 AmbiguousFactories = ambiguous,
                 Overload = otherTarget is null ? overload : OverloadInfo.Other,
@@ -1578,11 +1581,11 @@ internal sealed partial class PlanInspector(
             chosen);
 
     private EquatableArray<ConstructedCallInfo> ReadConstructedFactoryTypes(
-        InvocationExpressionSyntax call,
+        ExpressionSyntax call,
         FactoryReceiverInfo? factory,
         string name,
         int? arity,
-        Func<int, ITypeSymbol?> readChildValue)
+        Func<int, ITypeSymbol?>? readChildValue)
     {
         if (arity == 0)
         {

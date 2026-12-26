@@ -111,6 +111,7 @@ internal static class OpenConditions
     public static StepContract? Close(
         CallOperationInfo call,
         StepBinding binding,
+        FlowState state,
         out IReadOnlyList<string> unknown,
         FlowTypeInfo? childType = null)
     {
@@ -177,12 +178,22 @@ internal static class OpenConditions
         string? Find(string name, bool skipErrorTypes)
         {
             var argument = arguments.FirstOrDefault(argument => argument.Name == name);
-            var fact = argument.Fact ?? (contract.HasChildType(name) ? childType?.Fact : null);
+            var fact =
+                argument.Fact
+                ?? (contract.HasChildType(name) ? childType : FindArgumentType(name))?.Fact;
             if (fact is null && !(skipErrorTypes && argument.IsErrorType) && !missing.Contains(name))
             {
                 missing.Add(name);
             }
             return fact;
+        }
+
+        FlowTypeInfo? FindArgumentType(string name)
+        {
+            var parameter = contract
+                .Inputs.Select(static input => input.StaticType)
+                .FirstOrDefault(type => type is { IsTypeParameter: true } && type.WithoutNull().DisplayName == name);
+            return ConditionAnalysis.FindArgumentType(call, contract, parameter, state);
         }
     }
 

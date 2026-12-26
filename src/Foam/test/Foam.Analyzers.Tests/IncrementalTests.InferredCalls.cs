@@ -13,7 +13,8 @@ public sealed partial class IncrementalTests
         [Step] public partial record A(int X) { private int Execute() => X; }
         [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
         """;
-    private const string GenericTail = "Then(x => Steps.Echo(x)).Map(y => y + 1)";
+    // Nothing in the call gives the type argument.
+    private const string GenericTail = "Then(x => Steps.Echo(default)).Map(y => y + 1)";
     // A write to the value of an earlier step is never a plan.
     private const string OkTail = "Then(x => Flow.Ok(x = 2)).Map(y => y + 2)";
 
