@@ -70,8 +70,8 @@ internal static class StepGenerator
                 })
             .WithTrackingName("Foam.Dependencies");
 
-        var linkedLoopContext = partition
-            .Select(static (value, _) => value.HasPendingDependency)
+        var linkedLoopContext = reusable
+            .Select(static (plans, _) => BoundPlan.NeedLinkedTypes(plans))
             .Combine(forEach)
             .Select(static (pair, _) => pair.Left ? pair.Right : null);
         var graph = reusable
@@ -152,7 +152,7 @@ internal static class StepGenerator
                     item.Owner,
                     contracts,
                     namespaces,
-                    item.Owner.Body?.HasUnresolvedForEach == true ? loopContext : null));
+                    item.Owner.Body?.HasUnresolvedTypes == true ? loopContext : null));
         }
         return projection.MoveToImmutable();
     }
@@ -181,29 +181,26 @@ internal static class StepGenerator
 
         var dependencies = ImmutableArray.CreateBuilder<Composition>();
         var roots = ImmutableArray.CreateBuilder<Composition>();
-        var hasPendingDependency = false;
         foreach (var item in compositions)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (names.Contains(item.Owner.Contract.Name))
             {
                 dependencies.Add(item);
-                hasPendingDependency |= item.Owner.Body?.HasUnresolvedForEach == true;
             }
             else
             {
                 roots.Add(item);
             }
         }
-        return new(new(dependencies.DrainToImmutable()), new(roots.DrainToImmutable()), hasPendingDependency);
+        return new(new(dependencies.DrainToImmutable()), new(roots.DrainToImmutable()));
     }
 
     private sealed record Composition(DeclarationInfo Owner, CallDependencies Dependencies);
 
     private sealed record CompositionPartition(
         EquatableArray<Composition> Dependencies,
-        EquatableArray<Composition> Roots,
-        bool HasPendingDependency);
+        EquatableArray<Composition> Roots);
 
     private readonly record struct RootCandidate(
         DeclarationInfo Owner,

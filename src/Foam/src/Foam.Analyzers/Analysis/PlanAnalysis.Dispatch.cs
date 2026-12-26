@@ -43,10 +43,19 @@ internal sealed partial class PlanAnalysis
     public override FlowResult VisitProjection(ProjectionOperationInfo node, FlowSite site)
     {
         var declared = node.Syntax is { Locals: { Count: 1 } locals } ? site.State.Lookup(locals[0].Reference) : null;
-        var projected = declared ?? ReadValue(node.Projection, node.Name, site.State) ?? new FlowValue(null);
+        var projected =
+            declared
+            ?? ReadValue(node.Projection, node.Name, site.State)
+            ?? new FlowValue(null, valueType: ReadLinkedType(node, site.State));
         site.State.Bind(node, projected);
         return FlowResult.Leaf(node.Kind, node.Binding, projected);
     }
+
+    // Only a check needs this type. The value has no type name, because lowering computes the one that it writes.
+    private FlowTypeInfo? ReadLinkedType(ProjectionOperationInfo node, FlowState state)
+        => node.LinkedSource is { } source && _state.Plan.ChecksValues
+            ? _linkedTypes?.ReadValue(source, state)
+            : null;
 
     public override FlowResult VisitFail(FailOperationInfo node, FlowSite site) => AnalyzeFail(node);
 

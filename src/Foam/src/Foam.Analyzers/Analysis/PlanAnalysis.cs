@@ -16,7 +16,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private readonly ResourceAnalysis _resources;
     private readonly RecoveryAnalysis _recovery;
     private readonly CallAnalysis _calls;
-    private readonly ForEachSourceBinding? _items;
+    private readonly ForEachSourceBinding? _linkedTypes;
     private bool _hasInvalidRecovery;
 
     public PlanAnalysis(
@@ -24,9 +24,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         CancellationToken cancellationToken,
         RecursiveAnalysisContext? recursion = null,
         bool childCannotSucceed = false,
-        ForEachSourceBinding? items = null)
+        ForEachSourceBinding? linkedTypes = null)
     {
-        _items = items;
+        _linkedTypes = linkedTypes;
         _state = recursion is null
             ? new PlanAnalysisState(plan, cancellationToken)
             : new RecursivePlanAnalysisState(plan, cancellationToken, recursion, childCannotSucceed);
@@ -286,9 +286,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
 
     internal FlowResult Analyze(PlanOperationInfo operation, FlowState state, Region region)
     {
-        if (_items is not null
+        if (_linkedTypes is not null
             && operation is ForEachOperationInfo { LinkedSource: { } source } loop
-            && _items.ReadItem(source, state) is { } item)
+            && _linkedTypes.ReadItem(source, state) is { } item)
         {
             operation = loop with { ItemType = item.Name, ItemStaticType = item.Type };
         }
@@ -434,7 +434,14 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                     operation.BodyType ?? body.Value.Type ?? (!body.CanSucceed ? ForEachTypes.Unit : null),
                     operation.Syntax?.Form == PlanForm.ForEachArray);
         var result = new FlowResult(
-            new FlowValue(type),
+            new FlowValue(type)
+            {
+                HasCertainType =
+                    operation.Syntax?.Form == PlanForm.ForEachUnit
+                    || operation.BodyType is not null
+                    || !body.CanSucceed
+                    || body.Value.HasCertainType
+            },
             FlowOperationInfo.Create(operation.Kind, operation.Binding, new([body.Node])));
         result.Include(body);
         return result;
@@ -475,7 +482,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         skip.SuccessEnd = operation.Location;
         state.RecordPaths([(skipped, skip), (conditional, work)], skip.Value);
         work.CanSucceed = true;
-        work.Value = new("global::Foam.Unit");
+        work.Value = new("global::Foam.Unit") { HasCertainType = true };
         work.Node = FlowOperationInfo.Create(When, null, new([work.Node]));
         return work;
     }
@@ -734,9 +741,16 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         }
         if (differentValues)
         {
-            combined.Value = new FlowValue(combined.Value.Type, valueType: combined.Value.StaticType)
+            // The first branch names the type. It is certain only when C# guesses the type of no branch.
+            var isCertain = branches.All(static branch =>
+                !branch.Result.CanSucceed || branch.Result.Value.CertainType is not null
+            );
+            combined.Value = new FlowValue(
+                combined.Value.Type,
+                valueType: isCertain ? combined.Value.StaticType : null)
             {
-                HasUnknownFacts = common is null
+                HasUnknownFacts = common is null,
+                HasCertainType = isCertain && combined.Value.HasCertainType
             };
             if (common is not null)
             {

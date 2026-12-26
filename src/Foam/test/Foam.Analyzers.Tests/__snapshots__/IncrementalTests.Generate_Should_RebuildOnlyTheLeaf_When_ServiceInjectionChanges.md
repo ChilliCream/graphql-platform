@@ -55,7 +55,7 @@ public readonly partial record struct Load(int Id)
 ```text
 Foam.Analyze.Root: Cached 2
 Foam.Bind.Root: Cached 2
-Foam.Candidates.Root: Cached 2
+Foam.Candidates.Root: Unchanged 2
 Foam.Composition: Cached 1
 Foam.Composition.PlanNodeDraft: Cached 1
 Foam.Composition.PlanNodeSemantics: Unchanged 1

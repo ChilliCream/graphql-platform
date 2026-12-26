@@ -80,24 +80,14 @@ A copy could also have a different value for the project's `Writable` property, 
 
 ## Check a changed copy
 
-Adding `where CanWrite(copy)` to the operation above does not remove the error. Foam cannot follow the copy that `project with { Id = 7 }` makes in this operation. It can follow a value that a step returns, so make the copy in a step:
-
-```csharp
-[Step]
-public readonly partial record struct CopyProject(Project Project)
-{
-    private Project Execute() => Project with { Id = 7 };
-}
-```
-
-This operation builds:
+Make the copy first, then check it under its own name. This operation builds:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
 from project in GetProjectById(Id)
-from copy in CopyProject(project)
+let copy = project with { Id = 7 }
 where CanWrite(copy)
 from renamed in Rename(copy, Name)
 select renamed
@@ -108,7 +98,7 @@ select renamed
 
 ```csharp
 GetProjectById(Id)
-    .Then(project => CopyProject(project))
+    .Map(project => project with { Id = 7 })
     .Do(copy => CanWrite(copy))
     .Then(copy => Rename(copy, Name))
 ```
@@ -117,6 +107,80 @@ GetProjectById(Id)
 </SyntaxTabs>
 
 `CanWrite` reads the `Writable` flag copied from the original project. It does not look in the store, so the check tells you nothing about whether a stored project with the ID `7` may be changed. If you want to rename that project, load it with `GetProjectById` and check it instead.
+
+## Compute the value once
+
+Foam evaluates the expression of a `let` or a `Map` once and gives the result to every step that uses the name. A check on that name therefore counts for all of them. Writing the expression again gives you a new value, even if it reads the same property. After `let owner = project.Owner` and a check on `owner`, pass `owner` to the next step, not `project.Owner`.
+
+# The value is converted for each call
+
+C# can convert a value when you pass it to a step. In this example, a `ProjectDraft` turns into a `Project` wherever a step expects one:
+
+```csharp
+public sealed record ProjectDraft(int Id, string Name)
+{
+    public static implicit operator Project(ProjectDraft draft)
+        => new(draft.Id, draft.Name, Writable: true);
+}
+```
+
+`CanWrite` and `Rename` both receive a project made from `draft`, but C# creates a separate one for each call. The project that `Rename` receives has not been checked:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+let draft = new ProjectDraft(project.Id, "Draft")
+where CanWrite(draft)
+from renamed in Rename(draft, Name) // FOAM401
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Map(project => new ProjectDraft(project.Id, "Draft"))
+    .Do(draft => CanWrite(draft))
+    .Then(draft => Rename(draft, Name)) // FOAM401
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Convert the value once, before the check. Both steps then receive the same project:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+let draft = (Project)new ProjectDraft(project.Id, "Draft")
+where CanWrite(draft)
+from renamed in Rename(draft, Name)
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Map(project => (Project)new ProjectDraft(project.Id, "Draft"))
+    .Do(draft => CanWrite(draft))
+    .Then(draft => Rename(draft, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+## Foam cannot be sure of the type
+
+You can get the same error without a conversion in your code. A method can have several overloads with different return types, and C# picks one by the types of the arguments. While Foam reads your operation, the code for your steps does not exist yet, so C# may pick another overload than in the finished build. This can happen when an argument is a step itself, or a value whose type Foam does not know.
+
+Foam does not accept a check on such a value. State the type with a cast, as in `let copy = (Project)CreateCopy(...)`, and check `copy`.
 
 # The denial is turned into a success
 
@@ -321,7 +385,7 @@ Ok(new ProjectKey(Id))
 
 # The operation can change the checked value
 
-Foam does not track conditions for a name that the operation writes to, wherever the write is. The writes are the ones that [FOAM201](./foam201.md#a-copied-expression-writes-or-hides-a-composition-value) lists. Checking the name again does not help. Give the changed value a new name in a step of its own, as in [Check a changed copy](#check-a-changed-copy).
+Foam does not track conditions for a name that the operation writes to, wherever the write is. The writes are the ones that [FOAM201](./foam201.md#a-copied-expression-writes-or-hides-a-composition-value) lists. Checking the name again does not help. Give the changed value a new name and check that name, as in [Check a changed copy](#check-a-changed-copy).
 
 If the checked value is a struct, a call to one of its methods counts as a write unless the method is `readonly`, even when it changes nothing. A call to an extension method that takes the struct by `ref` counts as well. Mark the method, or the whole struct, `readonly`.
 

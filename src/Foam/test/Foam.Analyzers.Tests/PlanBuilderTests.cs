@@ -81,6 +81,7 @@ public sealed class PlanBuilderTests
         "PlanOperationInfo.Target",
         "PlanSyntaxInfo.Locals",
         "ProjectionOperationInfo.Binding",
+        "ProjectionOperationInfo.LinkedSource",
         "ProjectionOperationInfo.Name",
         "ProjectionOperationInfo.Projection",
         "ProvideOperationInfo.Name",

@@ -62,6 +62,17 @@ public sealed class ReferencedWrapperTests
             }
             """;
 
+    // An int constant fits this wrapper, and an int variable does not.
+    private const string NarrowWrappers =
+        Header
+        + """
+            namespace Narrow;
+            [Step] public sealed partial record Between(IStep<int> Next, long First, byte Last)
+            {
+                private IStep<int> Execute() => Next;
+            }
+            """;
+
     private const string Fails = "Id < 0 ? Error(new Missing(Id)) : Ok(Id * 10 + 1)";
 
     // The return type and the body of the leaf that the forms call.
@@ -85,7 +96,9 @@ public sealed class ReferencedWrapperTests
 
     private static readonly Lazy<byte[]> s_library = new(static () =>
     {
-        var run = new CompilationTest(Wrappers, "Library").Run();
+        var test = new CompilationTest(Wrappers, "Library");
+        test.Add(NarrowWrappers, "NarrowWrappers.cs");
+        var run = test.Run();
         run.AssertValid();
         using var image = new MemoryStream();
         Assert.True(run.Output.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
@@ -357,6 +370,7 @@ public sealed class ReferencedWrapperTests
     // The second type argument comes from the plain arguments, and the linked plan has the type of the earlier value.
     [Theory]
     [InlineData("Load(Id).Then(b => Between(Load(Id), 1, b))")]
+    // An int variable does not fit the byte of the other wrapper.
     [InlineData("Load(Id).Then(b => Between(Load(Id), 1L, b))")]
     [InlineData("Load(Id).Then(b => Between(last: 1, first: b, next: Load(Id)))")]
     [InlineData("Load(Id).Then(b => Load(Id).Between(1L, b))")]
@@ -556,6 +570,7 @@ public sealed class ReferencedWrapperTests
                 using Lib;
                 using App;
                 using static Lib.Steps;
+                using static Narrow.Steps;
                 using static App.Steps;
                 using static App.Helpers;
 
@@ -653,6 +668,7 @@ public sealed class ReferencedWrapperTests
         if (!isReferenced)
         {
             test.Add(Wrappers, "Wrappers.cs");
+            test.Add(NarrowWrappers, "NarrowWrappers.cs");
         }
         return test;
     }

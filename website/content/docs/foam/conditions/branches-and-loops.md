@@ -226,17 +226,18 @@ The same rules about where a check counts apply to `ParallelForEach`, where the 
 
 # Check a value from WhenAll
 
-`WhenAll` runs a group of steps whose waiting times can overlap. To check a value from the group, take each result as its own lambda parameter, because Foam cannot follow a value out of a tuple.
+`WhenAll` runs a group of steps whose waiting times can overlap. To check a value from the group, give it a name, then use that name for the check and for every step that relies on it.
 
-In this example, the group loads a project with `GetProjectById` and counts its members with `CountMembers`, another step of your application. The rename does not need the count, so the lambdas ignore it with `_`:
+In this example, the group loads a project with `GetProjectById` and counts its members with `CountMembers`, another step of your application. In LINQ, `both` is a tuple with the two results, and `let` gives the project its name. In the fluent version, each result is a lambda parameter. The rename does not need the count, so the lambdas ignore it with `_`:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from renamed in WhenAll(GetProjectById(Id), CountMembers(Id))
-    .Do((project, _) => CanWrite(project))
-    .Then((project, _) => Rename(project, Name))
+from both in WhenAll(GetProjectById(Id), CountMembers(Id))
+let project = both.Item1
+where CanWrite(project)
+from renamed in Rename(project, Name)
 select renamed
 ```
 
@@ -252,16 +253,16 @@ WhenAll(GetProjectById(Id), CountMembers(Id))
 </Fluent>
 </SyntaxTabs>
 
-A `from` clause receives the results of `WhenAll` as a single tuple, so the LINQ version uses `Do` and `Then` here as well. This version takes the project out of the tuple and does not build:
+Take the project out of the tuple only once. Foam treats every `both.Item1` as a new value, so the check on `project` does not count for the second one, and this version does not build:
 
 ```csharp
 from both in WhenAll(GetProjectById(Id), CountMembers(Id))
 let project = both.Item1
 where CanWrite(project)
-from renamed in Rename(project, Name) // FOAM401
+from renamed in Rename(both.Item1, Name) // FOAM401
 select renamed
 ```
 
-The same happens in a lambda that takes the whole tuple as one parameter. Separate parameters also keep a condition that a step in the group proves on its return value.
+A step in the group can also prove a condition on the value it returns. That condition is lost when you take the value out of the tuple. Use `Do` and `Then` with separate lambda parameters to keep it, also inside a LINQ query.
 
 A step inside `WhenAll` cannot rely on a check performed by another step in the same group, because that check may not have finished yet. Once the whole group has succeeded, its checks count for the steps that follow.

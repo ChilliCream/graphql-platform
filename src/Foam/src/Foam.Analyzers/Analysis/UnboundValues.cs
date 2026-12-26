@@ -12,7 +12,7 @@ namespace Foam.Analyzers.Analysis;
 /// the call and to every variable that is computed from it. A helper method, or a step of a referenced project, that has
 /// the name of a step does the same to the call of the step.
 /// </summary>
-internal static class UnboundValues
+internal static partial class UnboundValues
 {
     /// <summary>
     /// Reports whether the type of the expression depends on a variable without a type, directly or through the values
@@ -37,6 +37,24 @@ internal static class UnboundValues
         SingleVariableDesignationSyntax variable,
         CancellationToken cancellationToken)
         => DecideType(model, FindSources(model, variable, cancellationToken), cancellationToken);
+
+    /// <summary>
+    /// Reports whether C# can give the value or the pattern variable another type once the plan knows the types of its
+    /// variables and the steps are generated. A check counts for no such type.
+    /// </summary>
+    public static bool IsUncertain(
+        SemanticModel model,
+        SyntaxNode value,
+        CancellationToken cancellationToken,
+        bool isStepKnown = false)
+        => DecideType(
+            model,
+            value is SingleVariableDesignationSyntax variable
+                ? FindSources(model, variable, cancellationToken)
+                : [value],
+            cancellationToken,
+            isStepKnown: isStepKnown,
+            countsSteps: true);
 
     /// <summary>
     /// Reports whether the members that a call or an index can use depend on a variable without a type.
@@ -119,20 +137,33 @@ internal static class UnboundValues
     }
 
     // Without isGuess, a variable without a type counts too, and so does every call that can mean another step, unless
-    // the caller knows the step.
+    // the caller knows the step. With countsSteps, a step as an argument or as a receiver counts as well.
     private static bool DecideType(
         SemanticModel model,
         IEnumerable<SyntaxNode> sources,
         CancellationToken cancellationToken,
         Func<SimpleNameSyntax, SymbolInfo, bool>? isGuess = null,
-        bool isStepKnown = false)
+        bool isStepKnown = false,
+        bool countsSteps = false)
     {
         var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         var pending = new Stack<SyntaxNode>(sources);
         while (pending.Count != 0)
         {
-            foreach (var name in ReadTypeSources(model, pending.Pop(), cancellationToken))
+            var current = pending.Pop();
+            foreach (var node in ReadTypeSources(model, current, cancellationToken))
             {
+                if (countsSteps
+                    && node is ExpressionSyntax expression
+                    && DependsOnStep(model, expression, current, cancellationToken))
+                {
+                    return true;
+                }
+                if (node is not SimpleNameSyntax name)
+                {
+                    continue;
+                }
+
                 var info = model.GetSymbolInfo(name, cancellationToken);
                 if (isGuess?.Invoke(name, info)
                     ?? (BindsHelper(model, info) || !isStepKnown && BindsReferencedStep(model, info)))
@@ -166,7 +197,8 @@ internal static class UnboundValues
                             FindSources(authored, declaration, cancellationToken),
                             cancellationToken,
                             isGuess,
-                            isStepKnown))
+                            isStepKnown,
+                            countsSteps))
                     {
                         return true;
                     }
@@ -182,29 +214,32 @@ internal static class UnboundValues
         return false;
     }
 
-    private static IEnumerable<SimpleNameSyntax> ReadTypeSources(
+    private static IEnumerable<SyntaxNode> ReadTypeSources(
         SemanticModel model,
         SyntaxNode source,
         CancellationToken cancellationToken)
     {
-        return source.DescendantNodesAndSelf(CanDecide).OfType<SimpleNameSyntax>().Where(CanDecide);
+        return source.DescendantNodesAndSelf(node => CanDecide(node) && !StatesType(node)).Where(CanDecide);
 
         // An expression that states its type has it for any operand.
+        static bool StatesType(SyntaxNode node)
+            => node
+                is CastExpressionSyntax
+                    or BaseObjectCreationExpressionSyntax
+                    or ArrayCreationExpressionSyntax
+                    or InterpolatedStringExpressionSyntax
+                    or IsPatternExpressionSyntax
+            || node.RawKind is (int)SyntaxKind.IsExpression or (int)SyntaxKind.AsExpression;
+
         bool CanDecide(SyntaxNode node)
             => node switch
             {
-                CastExpressionSyntax
-                or BaseObjectCreationExpressionSyntax
-                or ArrayCreationExpressionSyntax
-                or InterpolatedStringExpressionSyntax
-                or IsPatternExpressionSyntax
-                or BinaryExpressionSyntax { RawKind: (int)SyntaxKind.IsExpression or (int)SyntaxKind.AsExpression } =>
-                    false,
                 ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax call } list } argument
                     when node != source => DecidesType(
                     FindOverloads(model, call.Expression, list, cancellationToken),
                     argument,
                     static method => method.ReturnType),
+                { Parent: WithExpressionSyntax copy } when node != source => copy.Expression == node,
                 { Parent: ConditionalExpressionSyntax choice } when node != source => choice.Condition != node,
                 { Parent: SwitchExpressionSyntax match } when node != source => match.GoverningExpression != node,
                 _ => true

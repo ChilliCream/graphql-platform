@@ -287,7 +287,7 @@ internal static class FileLocalReferences
         }
 
         // Bind the full call once, while both imports are still in scope.
-        var probe = call.ReplaceNodes(replacements.Keys, (use, _) => TypedArgument(replacements[use]));
+        var probe = call.ReplaceNodes(replacements.Keys, (use, _) => TypedPlaceholder.Create(replacements[use]));
         var binding = model.GetSpeculativeSymbolInfo(call.SpanStart, probe, SpeculativeBindingOption.BindAsExpression);
 
         // A local inferred from a linked input can still be error-typed after substitution.
@@ -311,14 +311,6 @@ internal static class FileLocalReferences
 
         return null;
     }
-
-    private static ExpressionSyntax TypedArgument(string linkedType)
-        // A bare default(int) would allow constant-only conversions that the slot cannot use.
-        => SyntaxFactory.ParenthesizedExpression(
-            SyntaxFactory.ConditionalExpression(
-                SyntaxFactory.LiteralExpression(SyntaxKind.TrueLiteralExpression),
-                SyntaxFactory.DefaultExpression(SyntaxFactory.ParseTypeName(linkedType)),
-                SyntaxFactory.ThrowExpression(SyntaxFactory.LiteralExpression(SyntaxKind.NullLiteralExpression))));
 
     private static INamedTypeSymbol? FindOnLinkedReceiver(
         SemanticModel model,

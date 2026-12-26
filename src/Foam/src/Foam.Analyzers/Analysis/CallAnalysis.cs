@@ -354,7 +354,8 @@ internal sealed class CallAnalysis(
                     ? type with { DisplayName = AddNull(type.DisplayName)!, AuthoredName = AddNull(type.AuthoredName) }
                     : type)
             {
-                HasUnknownFacts = contract.HasUnknownResultFacts
+                HasUnknownFacts = contract.HasUnknownResultFacts,
+                HasCertainType = part.Value.HasCertainType
             };
         }
     }

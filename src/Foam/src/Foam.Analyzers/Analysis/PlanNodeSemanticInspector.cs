@@ -706,9 +706,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             arguments,
             (argument, _) =>
                 ReadArgumentType(argument) is { } type
-                    // Without the '!', C# infers a nullable type argument from the default of a reference type.
-                    ? argument.WithExpression(
-                        SyntaxFactory.ParseExpression($"default({type}){(type.EndsWith("?") ? "" : "!")}"))
+                    // C# infers a nullable type argument from a value that can be null.
+                    ? argument.WithExpression(TypedPlaceholder.Create(type, canBeNull: type.EndsWith("?")))
                     : argument);
         var authored = model.GetSymbolInfo(call, cancellationToken);
         var bound = model.GetSpeculativeSymbolInfo(call.SpanStart, probe, SpeculativeBindingOption.BindAsExpression);

@@ -36,6 +36,7 @@ internal sealed partial class PlanInspector(
     private int _depth;
     private int _calls;
     private bool _hasUnresolvedForEach;
+    private bool _hasUnresolvedValues;
     private int _methodStart;
 
     public bool TryHandle(
@@ -52,7 +53,7 @@ internal sealed partial class PlanInspector(
         }
 
         _methodStart = method.SpanStart;
-        _values = new(model, symbols, _methodStart, context.IsGuess, cancellationToken);
+        _values = new(model, symbols, _methodStart, IsUncertain, cancellationToken);
         _factories.ReadDirectives(method);
         var expression =
             method.ExpressionBody?.Expression
@@ -66,7 +67,8 @@ internal sealed partial class PlanInspector(
         info = new PlanBodyInfo(context.Site, _factories.BuildImports(), root, _calls)
         {
             Writes = writes,
-            HasUnresolvedForEach = _hasUnresolvedForEach
+            HasUnresolvedForEach = _hasUnresolvedForEach,
+            HasUnresolvedValues = _hasUnresolvedValues
         };
         return true;
     }
@@ -584,32 +586,56 @@ internal sealed partial class PlanInspector(
         ExpressionSyntax expression,
         TypeSyntax? target = null,
         SyntaxNode? site = null)
-        => new(
-            kind,
-            At(site ?? expression),
-            _values.FindReference(expression),
-            Binding: null,
-            _values.Read(
-                expression,
-                target,
-                kind == Ok ? TypeRead.OpenShape : TypeRead.Default));
+        => LinkType(
+            new(
+                kind,
+                At(site ?? expression),
+                _values.FindReference(expression),
+                Binding: null,
+                _values.Read(
+                    expression,
+                    target,
+                    kind == Ok ? TypeRead.OpenShape : TypeRead.Default)),
+            expression);
 
     private PlanOperationInfo ReadLet(LetClauseSyntax let)
     {
         var binding = let.Identifier.ValueText;
-        return new ProjectionOperationInfo(
-            Let,
-            At(let),
-            _values.FindReference(let.Expression),
-            binding,
-            _values.Read(let.Expression, mode: TypeRead.InferBinding))
-        {
-            ValueOperand = OperandInspector.ReadProjection(let.Expression, _methodStart),
-            Syntax = new()
+        return LinkType(
+            new(
+                Let,
+                At(let),
+                _values.FindReference(let.Expression),
+                binding,
+                _values.Read(let.Expression, mode: TypeRead.InferBinding))
             {
-                RangeVariable = let.Identifier.Text,
-                Locals = new([Declare(let.Identifier, binding, PlanRole.Let)])
-            }
+                ValueOperand = OperandInspector.ReadProjection(let.Expression, _methodStart),
+                Syntax = new()
+                {
+                    RangeVariable = let.Identifier.Text,
+                    Locals = new([Declare(let.Identifier, binding, PlanRole.Let)])
+                }
+            },
+            let.Expression);
+    }
+
+    // Reports whether C# can give the value another type once the steps are generated.
+    private bool IsUncertain(SyntaxNode value)
+        => context.IsGuess(value) || UnboundValues.IsUncertain(Model, value, CancellationToken, isStepKnown: true);
+
+    // A value such as a member of a step's result has no certain type before the plan is linked.
+    private ProjectionOperationInfo LinkType(ProjectionOperationInfo projection, ExpressionSyntax expression)
+    {
+        if (projection is not { Name: null, Projection: null }
+            || !ForEachSourceBinding.ReadsSlot(Model, expression, CancellationToken))
+        {
+            return projection;
+        }
+
+        _hasUnresolvedValues = true;
+        return projection with
+        {
+            LinkedSource = new(expression.SpanStart - _methodStart, expression.Span.Length)
         };
     }
 

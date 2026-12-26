@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis.Text;
+
 namespace Foam.Analyzers.Models;
 
 internal sealed record ProjectionOperationInfo(
@@ -9,6 +11,11 @@ internal sealed record ProjectionOperationInfo(
 {
     // The value of a let or select clause, which lowering copies.
     public OperandInfo? ValueOperand { get; init; }
+
+    /// <summary>
+    /// The expression whose type depends on the value of a step, so only the linked plan can read it.
+    /// </summary>
+    public TextSpan? LinkedSource { get; init; }
 
     public override PlanOperationKind Kind => OperationKind;
 

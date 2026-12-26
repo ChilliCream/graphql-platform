@@ -154,14 +154,14 @@ internal readonly struct ValueExpressionInspector(
                 && FindReference(source) is { } variable
                 && (targetType ?? type) is { } resultType)
             {
-                // A cast of an unbound value has no conversion to inspect. Flow analysis decides from the types.
-                return new(
-                    variable,
-                    resultType,
-                    targetType is null && (IsUnbound(cast.Operand.Type) || isGuess(source))
-                        ? null
+                // One cast of an unbound value has no conversion to inspect. Flow analysis decides from the types. It
+                // does not see the first of two conversions, which can create another value.
+                bool? preservesValue =
+                    IsUnbound(operation.Type) || isGuess(source)
+                        ? targetType is null && cast.Operand == operation ? null : false
                         : preservesCast
-                            && (targetType is null || (preservesIdentity ?? type?.CanPassTo(targetType) == true)));
+                            && (targetType is null || (preservesIdentity ?? type?.CanPassTo(targetType) == true));
+                return new(variable, resultType, preservesValue);
             }
         }
 

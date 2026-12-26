@@ -41,10 +41,10 @@ internal sealed partial class PlanInspector
         var arity = FindFactoryArity(call.Expression);
         var binding = body.Input.Identifier.ValueText;
         var itemType = FormatType(item);
+        // The plan writes the loop with the type that C# gives it now. A check needs the type of the items that run.
+        var isUncertain = explicitItem is null && (itemType is null || IsUncertain(source));
         TextSpan? linkedSource = null;
-        if (explicitItem is null
-            && itemType is null
-            && ForEachSourceBinding.ReadsSlot(Model, source, CancellationToken))
+        if (isUncertain && ForEachSourceBinding.ReadsSlot(Model, source, CancellationToken))
         {
             linkedSource = new(source.SpanStart - _methodStart, source.Span.Length);
             _hasUnresolvedForEach = true;
@@ -55,7 +55,7 @@ internal sealed partial class PlanInspector
             new([Read(body.Body)]),
             binding,
             itemType,
-            FlowTypeInspector.Read(Model.Compilation, item),
+            isUncertain ? null : FlowTypeInspector.Read(Model.Compilation, item),
             output is null ? null : FormatType(Model.GetTypeInfo(output, CancellationToken).Type),
             Source(source),
             OperandInspector.ReadExpression(source, _methodStart))

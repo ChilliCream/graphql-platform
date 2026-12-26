@@ -12,6 +12,13 @@ internal sealed record PlanBodyInfo(
 
     public bool HasUnresolvedForEach { get; init; }
 
+    /// <summary>
+    /// Whether the type of a projected value depends on the value of a step. Only a check needs that type.
+    /// </summary>
+    public bool HasUnresolvedValues { get; init; }
+
+    public bool HasUnresolvedTypes => HasUnresolvedForEach || HasUnresolvedValues;
+
     public EquatableArray<ValueWrite> Writes { get; init; }
 
     public EquatableArray<string> BaseTypes { get; init; }

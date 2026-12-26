@@ -195,7 +195,7 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
             {
                 var inspection = (InspectionInfo)info!;
                 (results ??= ImmutableArray.CreateBuilder<InspectionInfo>()).Add(inspection);
-                if (inspection.Declaration is { Body.HasUnresolvedForEach: true } plan)
+                if (inspection.Declaration is { Body.HasUnresolvedTypes: true } plan)
                 {
                     (pendingLoops ??= ImmutableArray.CreateBuilder<DeclarationInfo>()).Add(plan);
                 }

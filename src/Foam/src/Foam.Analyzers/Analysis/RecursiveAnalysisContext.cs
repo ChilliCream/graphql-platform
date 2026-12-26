@@ -50,7 +50,7 @@ internal sealed class RecursiveAnalysisContext(
                     cancellationToken,
                     this,
                     childCannotSucceed: true,
-                    items: linked.BindForEachItems(compilation, cancellationToken));
+                    linkedTypes: linked.BindLinkedTypes(compilation, cancellationToken));
                 var split = analysis.AnalyzeWrapperErrors();
                 var full = completed[step].Errors;
                 if (split?.IsSubsetOf(full) == true)

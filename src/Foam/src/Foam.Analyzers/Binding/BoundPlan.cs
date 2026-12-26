@@ -80,13 +80,31 @@ internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Cal
         return new PlanAnalysis(
             this,
             cancellationToken,
-            items: BindForEachItems(compilation, cancellationToken)).Analyze();
+            linkedTypes: BindLinkedTypes(compilation, cancellationToken)).Analyze();
     }
 
-    public ForEachSourceBinding? BindForEachItems(Compilation? compilation, CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether a call can prove a fact about one of its arguments.
+    /// </summary>
+    public bool ChecksValues
+        => Calls.Any(static call =>
+            call.Contract?.Inputs.Any(static input =>
+                input.Ensures.Count != 0 || input.OpenEnsures.Count != 0 || input.AnswerProofs.Count != 0
+            ) == true);
+
+    /// <summary>
+    /// Whether the analysis of the plans reads types from the compilation. A composition also passes on what its calls
+    /// prove, so a check in one plan can count in another.
+    /// </summary>
+    public static bool NeedLinkedTypes(IReadOnlyCollection<BoundPlan> plans)
+        => plans.Any(static plan => plan.Owner.Body?.HasUnresolvedForEach == true)
+        || plans.Any(static plan => plan.Owner.Body?.HasUnresolvedValues == true)
+            && plans.Any(static plan => plan.ChecksValues);
+
+    public ForEachSourceBinding? BindLinkedTypes(Compilation? compilation, CancellationToken cancellationToken)
     {
         compilation ??= (this as RootWithPendingLoop)?.Context.Compilation;
-        return compilation is not null && Owner.Body is { HasUnresolvedForEach: true, Authored: { } authored }
+        return compilation is not null && Owner.Body is { HasUnresolvedTypes: true, Authored: { } authored }
             ? ForEachSourceBinding.Create(compilation, authored, cancellationToken)
             : null;
     }
@@ -110,8 +128,9 @@ internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Cal
             BindCalls(body.Root, owner, index, calls, cancellationToken);
             bindings = new(calls);
         }
-        return pendingLoop is null
-            ? new BoundPlan(owner, bindings)
-            : new RootWithPendingLoop(owner, bindings, pendingLoop);
+        var plan = new BoundPlan(owner, bindings);
+        return pendingLoop is not null && NeedLinkedTypes([plan])
+            ? new RootWithPendingLoop(owner, bindings, pendingLoop)
+            : plan;
     }
 }

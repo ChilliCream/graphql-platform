@@ -46,7 +46,7 @@ If several steps return an error, you get the one that comes first in the list, 
 
 ## Check a value from WhenAll
 
-A check on one of the values needs separate lambda parameters, because Foam cannot follow a value out of a tuple. [Conditions](../conditions/branches-and-loops.md#check-a-value-from-whenall) shows an example.
+To check one of the values, give it a name first: with `let` in LINQ, or as a lambda parameter in the fluent version. Then pass that name to the check and to the step that needs it. [Conditions](../conditions/branches-and-loops.md#check-a-value-from-whenall) shows an example.
 
 # ParallelForEach
 

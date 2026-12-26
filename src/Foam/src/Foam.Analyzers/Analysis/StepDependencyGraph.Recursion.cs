@@ -357,7 +357,7 @@ internal sealed partial class StepDependencyGraph
                 linked,
                 cancellationToken,
                 recursion,
-                items: linked.BindForEachItems(compilation, cancellationToken)).Analyze(out canSucceed[i]);
+                linkedTypes: linked.BindLinkedTypes(compilation, cancellationToken)).Analyze(out canSucceed[i]);
             return round[i].Output.Contract with
             {
                 Inputs = declared[i].Inputs,

@@ -7,21 +7,21 @@ A condition belongs to the exact value for which it was established, not to the 
 
 This table shows when a condition still holds after a check:
 
-| After the check, you                                  | Still checked?                                                |
-| ----------------------------------------------------- | ------------------------------------------------------------- |
-| use the same value under another `let` name           | Yes                                                           |
-| replace the error of the check with `MapError`        | Yes                                                           |
-| return the checked value from the operation           | Yes, for the caller                                           |
-| make a changed copy with `project with { ... }`       | No, [make the copy in a step](#make-a-changed-copy-in-a-step) |
-| load the project a second time                        | No                                                            |
-| use the project that `Rename` returns                 | No                                                            |
-| turn the denial into a success with `OrElse`          | [No](#ignored-denials-and-skipped-checks)                     |
-| skip the check with the method `When`                 | [No](#ignored-denials-and-skipped-checks)                     |
-| ignore the `bool` that the check returns              | [No](#answers-that-do-not-count)                              |
-| change that `bool` with `Map`                         | [No](#the-answer-is-changed-with-map)                         |
-| replace the error of the check with a `bool`          | [No](#the-answer-is-replaced-with-orelse)                     |
-| assign to the name anywhere in the operation          | No, use a new name for the changed value                      |
-| cast it through `object` or to an unrelated interface | No                                                            |
+| After the check, you                                  | Still checked?                              |
+| ----------------------------------------------------- | ------------------------------------------- |
+| use the same value under another `let` name           | Yes                                         |
+| replace the error of the check with `MapError`        | Yes                                         |
+| return the checked value from the operation           | Yes, for the caller                         |
+| make a changed copy with `project with { ... }`       | No, [check the copy](#check-a-changed-copy) |
+| load the project a second time                        | No                                          |
+| use the project that `Rename` returns                 | No                                          |
+| turn the denial into a success with `OrElse`          | [No](#ignored-denials-and-skipped-checks)   |
+| skip the check with the method `When`                 | [No](#ignored-denials-and-skipped-checks)   |
+| ignore the `bool` that the check returns              | [No](#answers-that-do-not-count)            |
+| change that `bool` with `Map`                         | [No](#the-answer-is-changed-with-map)       |
+| replace the error of the check with a `bool`          | [No](#the-answer-is-replaced-with-orelse)   |
+| assign to the name anywhere in the operation          | No, use a new name for the changed value    |
+| cast it through `object` or to an unrelated interface | No                                          |
 
 `MapError` is a method you can call on a step to replace the error it returns on failure.
 
@@ -308,17 +308,17 @@ GetProjectById(Id)
 
 If `Rename` itself proved `Writable` on its return value with `[return: Proves<Writable>]`, the second check would not be needed.
 
-# Make a changed copy in a step
+# Check a changed copy
 
-When you need a changed copy of a project, make it in a step of its own. In this operation, Foam can't follow the copy made by `project with { Name = "Draft" }`, even though you check `copy` before passing it to `Rename`:
+`project with { Name = "Draft" }` creates a new project. In this operation, the check runs on `project`, but `Rename` receives `copy`, which no step has checked:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
 from project in GetProjectById(Id)
+where CanWrite(project)
 let copy = project with { Name = "Draft" }
-where CanWrite(copy)
 from renamed in Rename(copy, Name) // FOAM401
 select renamed
 ```
@@ -328,34 +328,24 @@ select renamed
 
 ```csharp
 GetProjectById(Id)
+    .Do(project => CanWrite(project))
     .Map(project => project with { Name = "Draft" })
-    .Then(copy => CanWrite(copy)
-        .Then(_ => Rename(copy, Name))) // FOAM401
+    .Then(copy => Rename(copy, Name)) // FOAM401
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-The error message suggests calling `CanWrite` on the copy, but the operation already does that. This is a limitation of Foam at build time, not a mistake in the check.
+This `with` changes only the name, but it could just as well change the `Writable` property that `CanWrite` reads. Foam does not compare the two projects, so it asks for a check on the copy.
 
-Foam can establish a condition on the copy if a step returns it. Move the same `with` expression into a step called `CopyAsDraft`:
-
-```csharp
-[Step]
-public readonly partial record struct CopyAsDraft(Project Project)
-{
-    private Project Execute() => Project with { Name = "Draft" };
-}
-```
-
-The operation now checks the project that `CopyAsDraft` returns, and it builds:
+Make the copy first, then check it under its new name:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
 from project in GetProjectById(Id)
-from copy in CopyAsDraft(project)
+let copy = project with { Name = "Draft" }
 where CanWrite(copy)
 from renamed in Rename(copy, Name)
 select renamed
@@ -366,7 +356,7 @@ select renamed
 
 ```csharp
 GetProjectById(Id)
-    .Then(project => CopyAsDraft(project))
+    .Map(project => project with { Name = "Draft" })
     .Do(copy => CanWrite(copy))
     .Then(copy => Rename(copy, Name))
 ```

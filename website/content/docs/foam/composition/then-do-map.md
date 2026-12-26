@@ -214,7 +214,7 @@ GetProjectById(Id)
 
 After `let`, the later lines can use both `project` and `copyName`. After `Map`, the next lambda receives only the new name. See [Use an earlier value](#use-an-earlier-value) for a way to keep both.
 
-If a later step [requires a condition](../conditions/index.md) on a copy made with `project with { ... }`, [make the copy in a step](../conditions/losing-a-condition.md#make-a-changed-copy-in-a-step) so Foam can follow the value you check.
+If a later step [requires a condition](../conditions/index.md) on the computed value, check the value under its new name. A check on `project` does not count for a copy made with `project with { ... }`. [Check a changed copy](../conditions/losing-a-condition.md#check-a-changed-copy) shows an example.
 
 ## Use several statements
 

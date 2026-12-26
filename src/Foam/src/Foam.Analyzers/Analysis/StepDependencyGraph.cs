@@ -123,7 +123,7 @@ internal sealed partial class StepDependencyGraph
         object? semanticSurface)
     {
         var itemSurface =
-            semanticSurface is not null && plan.Owner.Body?.HasUnresolvedForEach == true ? semanticSurface : null;
+            semanticSurface is not null && plan.Owner.Body?.HasUnresolvedTypes == true ? semanticSurface : null;
         var entry = _plans.GetValue(plan.Owner, static _ => new PlanCache());
         if (Volatile.Read(ref entry.Analysis) is { } cached
             && ReferenceEquals(cached.Binding, plan)
