@@ -179,6 +179,99 @@ public sealed class ConsumeInboxMiddlewareTests
         Assert.Equal(messageId, recordedEnvelope.MessageId);
     }
 
+    [Fact]
+    public async Task InvokeAsync_Should_ClaimBeforeNext_When_InboxKeepsDefaultClaimBehavior()
+    {
+        // Arrange
+        var inbox = new InMemoryMessageInbox();
+        var messageId = Guid.NewGuid().ToString();
+        var envelope = new MessageEnvelope { MessageId = messageId, MessageType = "urn:message:test" };
+
+        var middleware = new ConsumeInboxMiddleware(NullLogger<ConsumeInboxMiddleware>.Instance);
+        var context = CreateConsumeContext(inbox, messageId);
+        context.Envelope = envelope;
+
+        var claimedDuringNext = false;
+        ConsumerDelegate next = async _ => claimedDuringNext =
+            await inbox.ExistsAsync(messageId, s_testConsumerType, CancellationToken.None);
+
+        // Act
+        await middleware.InvokeAsync(context, next);
+
+        // Assert
+        Assert.True(claimedDuringNext);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Should_RecordAfterNext_When_ClaimIsNotTransactional()
+    {
+        // Arrange
+        var inbox = new NonTransactionalMessageInbox();
+        var messageId = Guid.NewGuid().ToString();
+        var envelope = new MessageEnvelope { MessageId = messageId, MessageType = "urn:message:test" };
+
+        var middleware = new ConsumeInboxMiddleware(NullLogger<ConsumeInboxMiddleware>.Instance);
+        var context = CreateConsumeContext(inbox, messageId);
+        context.Envelope = envelope;
+
+        var recordedDuringNext = true;
+        ConsumerDelegate next = async _ => recordedDuringNext =
+            await inbox.ExistsAsync(messageId, s_testConsumerType, CancellationToken.None);
+
+        // Act
+        await middleware.InvokeAsync(context, next);
+
+        // Assert
+        Assert.False(recordedDuringNext);
+        Assert.True(await inbox.ExistsAsync(messageId, s_testConsumerType, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Should_NotRecord_When_NextFailsAndClaimIsNotTransactional()
+    {
+        // Arrange
+        var inbox = new NonTransactionalMessageInbox();
+        var messageId = Guid.NewGuid().ToString();
+        var envelope = new MessageEnvelope { MessageId = messageId, MessageType = "urn:message:test" };
+
+        var middleware = new ConsumeInboxMiddleware(NullLogger<ConsumeInboxMiddleware>.Instance);
+        var context = CreateConsumeContext(inbox, messageId);
+        context.Envelope = envelope;
+
+        ConsumerDelegate next = _ => throw new InvalidOperationException("The handler failed.");
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await middleware.InvokeAsync(context, next));
+
+        // Assert
+        Assert.Equal("The handler failed.", exception.Message);
+        Assert.False(await inbox.ExistsAsync(messageId, s_testConsumerType, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Should_Throw_When_RecordFails()
+    {
+        // Arrange
+        var inbox = new NonTransactionalMessageInbox
+        {
+            RecordFailure = new InvalidOperationException("The record failed.")
+        };
+        var messageId = Guid.NewGuid().ToString();
+        var envelope = new MessageEnvelope { MessageId = messageId, MessageType = "urn:message:test" };
+
+        var middleware = new ConsumeInboxMiddleware(NullLogger<ConsumeInboxMiddleware>.Instance);
+        var context = CreateConsumeContext(inbox, messageId);
+        context.Envelope = envelope;
+
+        // Act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await middleware.InvokeAsync(context, _ => ValueTask.CompletedTask));
+
+        // Assert
+        Assert.Equal("The record failed.", exception.Message);
+    }
+
     /// <summary>
     /// The consumer type name used in tests to simulate a consumer identity.
     /// Matches the full type name of the nested <see cref="TestConsumer"/> class.
@@ -206,6 +299,42 @@ public sealed class ConsumeInboxMiddlewareTests
         consumerFeature.CurrentConsumer = new TestConsumer();
 
         return context;
+    }
+
+    /// <summary>
+    /// An inbox whose claims never take part in a transaction.
+    /// </summary>
+    private sealed class NonTransactionalMessageInbox : IMessageInbox
+    {
+        private readonly InMemoryMessageInbox _inbox = new();
+
+        public Exception? RecordFailure { get; init; }
+
+        public ValueTask<bool> IsClaimTransactionalAsync(CancellationToken cancellationToken)
+            => new(false);
+
+        public ValueTask<bool> ExistsAsync(
+            string messageId,
+            string consumerType,
+            CancellationToken cancellationToken)
+            => _inbox.ExistsAsync(messageId, consumerType, cancellationToken);
+
+        public ValueTask<bool> TryClaimAsync(
+            MessageEnvelope envelope,
+            string consumerType,
+            CancellationToken cancellationToken)
+            => _inbox.TryClaimAsync(envelope, consumerType, cancellationToken);
+
+        public ValueTask RecordAsync(
+            MessageEnvelope envelope,
+            string consumerType,
+            CancellationToken cancellationToken)
+            => RecordFailure is null
+                ? _inbox.RecordAsync(envelope, consumerType, cancellationToken)
+                : throw RecordFailure;
+
+        public ValueTask<int> CleanupAsync(TimeSpan maxAge, CancellationToken cancellationToken)
+            => _inbox.CleanupAsync(maxAge, cancellationToken);
     }
 
     /// <summary>

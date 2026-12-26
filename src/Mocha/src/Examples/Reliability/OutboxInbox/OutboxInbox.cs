@@ -41,13 +41,13 @@ builder.Services
         // as your business data. A background processor dispatches them after commit.
         p.UsePostgresOutbox();
 
-        // Record processed message IDs in the inbox table so that duplicate
-        // deliveries are silently skipped, guaranteeing exactly-once processing.
-        p.UsePostgresInbox();
-
         // Wrap each consumer invocation in a database transaction.
         // The transaction commits on success and rolls back on failure.
         p.UseTransaction();
+
+        // Record processed message IDs in the inbox table, in that transaction,
+        // so that a delivery of an already committed message is skipped.
+        p.UsePostgresInbox();
     })
     .AddRabbitMQ();
 
