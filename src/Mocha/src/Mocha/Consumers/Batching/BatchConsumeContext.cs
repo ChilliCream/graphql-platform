@@ -3,7 +3,9 @@ using Mocha.Middlewares;
 
 namespace Mocha;
 
-internal sealed class BatchConsumeContext<TMessage> : IBatchConsumeContext<TMessage>
+internal sealed class BatchConsumeContext<TMessage>
+    : IBatchConsumeContext<TMessage>
+    , INarrowableBatchConsumeContext
 {
     private readonly Headers _headers;
     private readonly FeatureCollection _features;
@@ -29,11 +31,16 @@ internal sealed class BatchConsumeContext<TMessage> : IBatchConsumeContext<TMess
         CancellationToken = cancellationToken;
     }
 
-    private BatchConsumeContext(BatchConsumeContext<TMessage> context, IServiceProvider services)
+    private BatchConsumeContext(
+        BatchConsumeContext<TMessage> context,
+        IMessageBatch<TMessage> message,
+        IServiceProvider services,
+        Headers headers,
+        FeatureCollection features)
     {
-        _headers = new Headers(context._headers);
-        _features = new FeatureCollection(context._features);
-        Message = context.Message;
+        _headers = headers;
+        _features = features;
+        Message = message;
         BatchId = context.BatchId;
         ItemMessageType = context.ItemMessageType;
         Services = services;
@@ -111,5 +118,18 @@ internal sealed class BatchConsumeContext<TMessage> : IBatchConsumeContext<TMess
     public IServiceProvider Services { get; set; }
 
     public IConsumeContext Clone(IServiceProvider services)
-        => new BatchConsumeContext<TMessage>(this, services);
+        => new BatchConsumeContext<TMessage>(
+            this,
+            Message,
+            services,
+            new Headers(_headers),
+            new FeatureCollection(_features));
+
+    public IBatchConsumeContext Narrow(IReadOnlyList<int> indexes)
+        => new BatchConsumeContext<TMessage>(
+            this,
+            ((MessageBatch<TMessage>)Message).Narrow(indexes),
+            Services,
+            _headers,
+            _features);
 }

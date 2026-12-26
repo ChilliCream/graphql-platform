@@ -45,6 +45,23 @@ internal sealed class MessageBatch<TEvent> : IMessageBatch<TEvent>
     /// <returns>The consume context for the message.</returns>
     public IConsumeContext<TEvent> GetContext(int index) => Entries[index].Context;
 
+    /// <summary>
+    /// Creates a batch of the messages at <paramref name="indexes"/>, in that order, with the same
+    /// completion mode.
+    /// </summary>
+    /// <param name="indexes">The indexes of the messages, at least one.</param>
+    public MessageBatch<TEvent> Narrow(IReadOnlyList<int> indexes)
+    {
+        var entries = new List<BufferedEntry<TEvent>>(indexes.Count);
+
+        for (var i = 0; i < indexes.Count; i++)
+        {
+            entries.Add(Entries[indexes[i]]);
+        }
+
+        return new MessageBatch<TEvent>(entries, CompletionMode);
+    }
+
     public IEnumerator<TEvent> GetEnumerator()
     {
         for (var i = 0; i < Entries.Count; i++)

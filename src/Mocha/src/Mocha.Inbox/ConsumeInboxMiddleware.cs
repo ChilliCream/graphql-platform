@@ -18,6 +18,10 @@ namespace Mocha.Inbox;
 /// Deduplication is scoped to each consumer type, so different handlers can independently
 /// process the same message. This supports fan-out scenarios where a single message is
 /// routed to multiple consumers.
+/// <para/>
+/// A batch handler receives only the messages of a batch that are not recorded yet. A message ID
+/// that occurs several times in a batch is passed once, and messages without an ID are always
+/// passed.
 /// </remarks>
 public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logger)
 {
@@ -66,7 +70,7 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         var consumerType = GetConsumerType(context);
         var inbox = context.Services.GetRequiredService<IMessageInbox>();
 
-        var envelope = context.Envelope;
+        var envelope = GetEnvelope(context, messageId);
 
         // A claim outside a transaction outlives a failed handler, so only a success is recorded.
         // Without an envelope there is nothing to claim or record.
@@ -148,19 +152,37 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         var untracked = 0;
 
         var batch = batchContext.Message;
+        var accepted = new List<int>(batch.Count);
+        var messageIds = new HashSet<string>(batch.Count, StringComparer.Ordinal);
 
         for (var i = 0; i < batch.Count; i++)
         {
             var itemContext = batch.GetContext(i);
             var messageId = itemContext.MessageId;
 
-            if (messageId is null)
+            if (itemContext.Features.TryGet<InboxMiddlewareFeature>(out var itemFeature)
+                && itemFeature.SkipInbox)
             {
                 untracked++;
+                accepted.Add(i);
                 continue;
             }
 
-            var envelope = itemContext.Envelope;
+            if (messageId is null)
+            {
+                untracked++;
+                accepted.Add(i);
+                continue;
+            }
+
+            if (!messageIds.Add(messageId))
+            {
+                logger.MessageSkippedDueToInboxExists(messageId, consumerType);
+                skipped++;
+                continue;
+            }
+
+            var envelope = GetEnvelope(itemContext, messageId);
 
             if (envelope is null || !isClaimTransactional)
             {
@@ -173,10 +195,12 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
                 else if (envelope is null)
                 {
                     untracked++;
+                    accepted.Add(i);
                 }
                 else
                 {
                     (pending ??= []).Add(envelope);
+                    accepted.Add(i);
                 }
 
                 continue;
@@ -189,6 +213,7 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
                     .ConfigureAwait(false))
                 {
                     claimed++;
+                    accepted.Add(i);
                 }
                 else
                 {
@@ -204,6 +229,7 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
             {
                 logger.InboxClaimFailed(messageId, ex);
                 untracked++;
+                accepted.Add(i);
             }
         }
 
@@ -213,14 +239,28 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         activity?.SetTag("inbox.batch.skipped", skipped);
         activity?.SetTag("inbox.batch.untracked", untracked);
 
-        if (claimed == 0 && untracked == 0)
+        if (accepted.Count == 0)
         {
             activity?.SetTag("inbox.claimed", false);
             return;
         }
 
         activity?.SetTag("inbox.claimed", true);
-        await next(context).ConfigureAwait(false);
+
+        if (accepted.Count == batch.Count)
+        {
+            await next(context).ConfigureAwait(false);
+        }
+        else if (batchContext is INarrowableBatchConsumeContext narrowable)
+        {
+            // A retry attempts the original batch again, so it is narrowed for this attempt only.
+            await InvokeNarrowedAsync(narrowable.Narrow(accepted), next).ConfigureAwait(false);
+        }
+        else
+        {
+            logger.InboxBatchNotNarrowed(consumerType);
+            await next(context).ConfigureAwait(false);
+        }
 
         if (pending is not null)
         {
@@ -233,6 +273,35 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
                     .ConfigureAwait(false);
             }
         }
+    }
+
+    private static async ValueTask InvokeNarrowedAsync(
+        IConsumeContext narrowed,
+        ConsumerDelegate next)
+    {
+        var accessor = narrowed.Services.GetRequiredService<ConsumeContextAccessor>();
+        var previous = accessor.Context;
+        accessor.Context = narrowed;
+
+        try
+        {
+            await next(narrowed).ConfigureAwait(false);
+        }
+        finally
+        {
+            accessor.Context = previous;
+        }
+    }
+
+    // A receive middleware can set the ID of the context, and the inbox has to claim and record
+    // the ID that it checks.
+    private static MessageEnvelope? GetEnvelope(IConsumeContext context, string messageId)
+    {
+        var envelope = context.Envelope;
+
+        return envelope is null || envelope.MessageId == messageId
+            ? envelope
+            : new MessageEnvelope(envelope) { MessageId = messageId };
     }
 
     private async ValueTask<bool> ExistsAsync(
@@ -314,6 +383,12 @@ internal static partial class InboxMiddlewareLogs
         this ILogger logger,
         string messageId,
         Exception exception);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "The batch context of consumer {ConsumerType} cannot be narrowed. "
+            + "The handler receives the whole batch, including processed messages.")]
+    public static partial void InboxBatchNotNarrowed(this ILogger logger, string consumerType);
 
     [LoggerMessage(
         LogLevel.Information,

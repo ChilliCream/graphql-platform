@@ -1077,7 +1077,7 @@ A transaction that surrounds several attempts of a message keeps the claim of a 
 - Register the middleware that begins it with `UseConsume`, and do not insert it before `ConsumerMiddlewares.Retry`.
 - Register a custom retry middleware before `UseTransaction()` and `UsePostgresInbox()`.
 
-A batch is passed to the handler as a whole when at least one of its messages is not yet recorded, so the handler can receive a recorded message again.
+A batch handler receives only the messages of a batch that are not recorded yet. A message ID that occurs several times in a batch is passed once, and messages without an ID are always passed. The handler does not run when no message is left.
 
 ## Custom inbox
 
