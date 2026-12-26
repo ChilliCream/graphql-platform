@@ -63,7 +63,11 @@ public sealed class SnapshotOwnershipTests
             $"Snapshots without an owning test:{Environment.NewLine}" + string.Join(Environment.NewLine, orphans));
     }
 
-    private static string GetProjectDirectory([CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
+    // Another project links this file, so the folder comes from the name of the assembly that runs the test.
+    private static string GetProjectDirectory([CallerFilePath] string file = "")
+        => Path.Combine(
+            Path.GetDirectoryName(Path.GetDirectoryName(file))!,
+            typeof(SnapshotOwnershipTests).Assembly.GetName().Name!);
 
     private static bool MatchesOwner(string file, string owner)
     {

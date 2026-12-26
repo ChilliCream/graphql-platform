@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The tests that compare Foam with plain C#: what a name in a composition binds to, and which type an expression has.
+    CI stops the tests of a project after 15 minutes, so they are apart from the other tests of the analyzers.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Foam.Analyzers.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" />
+    <ProjectReference Include="../../src/Foam.Resilience/Foam.Resilience.csproj" />
+    <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble/CookieCrumble.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.Xunit3/CookieCrumble.Xunit3.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.Analyzers/CookieCrumble.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../HotChocolate/Core/src/Core/HotChocolate.Core.csproj" />
+    <!-- The tests create the generator. It does not run on this project. -->
+    <ProjectReference Include="../../../HotChocolate/Core/src/Types.Analyzers/HotChocolate.Types.Analyzers.csproj" />
+    <ProjectReference Include="../../../Mocha/src/Mocha.Mediator/Mocha.Mediator.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Foam.Analyzers.Tests/AuthoredResult.cs" Link="AuthoredResult.cs" />
+    <Compile Include="../Foam.Analyzers.Tests/CompilationTest.cs" Link="CompilationTest.cs" />
+    <Compile Include="../Foam.Analyzers.Tests/DiagnosticMessages.cs" Link="DiagnosticMessages.cs" />
+    <Compile Include="../Foam.Analyzers.Tests/FoamAnalyzerSet.cs" Link="FoamAnalyzerSet.cs" />
+    <Compile Include="../Foam.Analyzers.Tests/GeneratorSnapshots.cs" Link="GeneratorSnapshots.cs" />
+    <Compile Include="../Foam.Analyzers.Tests/OverloadObservation.cs" Link="OverloadObservation.cs" />
+    <Compile Include="../Foam.Analyzers.Tests/SnapshotOwnershipTests.cs" Link="SnapshotOwnershipTests.cs" />
+    <Compile Include="../Foam.Analyzers.Tests/SnapshotStrictMode.cs" Link="SnapshotStrictMode.cs" />
+    <Compile Include="../Foam.Analyzers.Tests/UnionCaseSymbols.cs" Link="UnionCaseSymbols.cs" />
+  </ItemGroup>
+</Project>
