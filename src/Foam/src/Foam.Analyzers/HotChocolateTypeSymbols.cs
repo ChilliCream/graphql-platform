@@ -25,6 +25,7 @@ internal sealed class HotChocolateTypeSymbols
         Ignore = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLIgnoreAttribute);
         BatchResolver = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLBatchResolverAttribute);
         DataLoader = compilation.GetTypeByMetadataName(WellKnownTypes.DataLoaderAttribute);
+        NodeResolver = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLNodeResolverAttribute);
         UsePaging = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLUsePagingAttribute);
         UseOffsetPaging = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLUseOffsetPagingAttribute);
         UsePostProcessor = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLUsePostProcessorAttribute);
@@ -58,6 +59,8 @@ internal sealed class HotChocolateTypeSymbols
     public INamedTypeSymbol? BatchResolver { get; }
 
     public INamedTypeSymbol? DataLoader { get; }
+
+    public INamedTypeSymbol? NodeResolver { get; }
 
     public INamedTypeSymbol? UsePaging { get; }
 

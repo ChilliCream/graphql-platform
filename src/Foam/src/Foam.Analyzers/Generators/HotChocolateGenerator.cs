@@ -104,7 +104,9 @@ internal sealed class HotChocolateGenerator : ISyntaxGenerator<EquatableArray<Ho
             // A generic step is a wrapper, whose contract does not list the errors of its child.
             if (resolver is
                 {
-                    Kind: HotChocolateResolverKind.QueryType or HotChocolateResolverKind.QueryMethod,
+                    Kind: HotChocolateResolverKind.QueryType
+                        or HotChocolateResolverKind.QueryMethod
+                        or HotChocolateResolverKind.ObjectType,
                     Step.Arity: 0
                 }
                 && ReadContract(resolver) is { Value: not (null or UnitValue) } field

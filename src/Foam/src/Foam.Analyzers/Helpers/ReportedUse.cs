@@ -16,16 +16,19 @@ internal static class ReportedUse
     /// Gets whether the name of the type is reported in the project.
     /// </summary>
     public static bool IsUseReported(this ITypeSymbol type, Compilation compilation)
-        => type switch
-        {
-            IArrayTypeSymbol array => array.ElementType.IsUseReported(compilation),
-            INamedTypeSymbol named =>
-                IsMarked(named, compilation)
-                || IsAssemblyMarked(named, compilation)
-                || named.ContainingType is { } containing && containing.IsUseReported(compilation)
-                || named.TypeArguments.Any(argument => argument.IsUseReported(compilation)),
-            _ => false
-        };
+        => HasPart(type, part => IsMarked(part, compilation) || IsAssemblyMarked(part, compilation));
+
+    /// <summary>
+    /// Gets whether the name of the type is a compiler error that a pragma cannot turn off.
+    /// </summary>
+    public static bool IsUseError(this ITypeSymbol type)
+        => HasPart(
+            type,
+            static part => part.GetAttributes().Any(static item =>
+                item.AttributeClass?.ToDisplayString() == Obsolete
+                && item.ConstructorArguments is { Length: 2 } arguments
+                && arguments[1].Value is true
+            ));
 
     /// <summary>
     /// Gets whether reading the property is reported in the project.
@@ -53,6 +56,17 @@ internal static class ReportedUse
         }
         return false;
     }
+
+    private static bool HasPart(ITypeSymbol type, Func<INamedTypeSymbol, bool> predicate)
+        => type switch
+        {
+            IArrayTypeSymbol array => HasPart(array.ElementType, predicate),
+            INamedTypeSymbol named =>
+                predicate(named)
+                || named.ContainingType is { } containing && HasPart(containing, predicate)
+                || named.TypeArguments.Any(argument => HasPart(argument, predicate)),
+            _ => false
+        };
 
     private static bool IsAssemblyMarked(ISymbol symbol, Compilation compilation)
         => IsMarked(symbol.ContainingAssembly, compilation) || IsMarked(symbol.ContainingModule, compilation);

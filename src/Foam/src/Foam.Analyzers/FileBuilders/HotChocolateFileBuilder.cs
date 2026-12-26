@@ -9,7 +9,7 @@ namespace Foam.Analyzers.FileBuilders;
 /// <summary>
 /// Prints the partial methods that give the fields of step resolvers their type and run the step.
 /// </summary>
-internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolverInfo> fields) : FileBuilderBase
+internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolateResolverInfo> fields) : FileBuilderBase
 {
     private const string Field =
         "global::HotChocolate.Types.IDescriptorExtension<"
@@ -23,6 +23,8 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
     protected override void WriteFile(CancellationToken cancellationToken)
     {
         WriteHeader("#nullable enable", "CS1591");
+        // The type of a value can be experimental. The user allows that where the resolver is and cannot do it here.
+        Writer.Line("#pragma warning disable");
         WriteExternAliases();
 
         foreach (var type in fields.GroupBy(static field => (field.Namespace, field.Class)))
@@ -67,19 +69,26 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
 
     private void WriteConfigureMethod(HotChocolateResolverInfo field)
     {
+        if (field is { Kind: HotChocolateResolverKind.ObjectType, IsNodeResolver: true })
+        {
+            WriteConfigureNodeMethod(field);
+            return;
+        }
+
         Writer.Line($"static partial void {field.ConfigureMethod}({Field} field)");
         Writer.IncreaseIndent();
         Writer.Line($"=> global::Foam.Generated.StepField.Configure<{field.StepType}, {field.Value}>(");
         Writer.IncreaseIndent();
         WriteDescribeFunction(field.Errors);
+        var end = field.IsNodeResolver ? ", isNodeResolver: true);" : ");";
         if (!field.HasPostProcessor && FindItemOfQuery(field.Value!) is { } item)
         {
             Writer.Line($"field, static {field.Value} () => throw null!,");
-            Writer.Line($"global::HotChocolate.Execution.ListPostProcessor<{item}>.Default);");
+            Writer.Line($"global::HotChocolate.Execution.ListPostProcessor<{item}>.Default{end}");
         }
         else
         {
-            Writer.Line($"field, static {field.Value} () => throw null!);");
+            Writer.Line($"field, static {field.Value} () => throw null!{end}");
         }
         Writer.DecreaseIndent();
         Writer.DecreaseIndent();
@@ -156,7 +165,8 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.Line($"{Describer} describe,");
         Writer.Line($"{Field} field,");
         Writer.Line("global::System.Func<T> value,");
-        Writer.Line("global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null)");
+        Writer.Line("global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null,");
+        Writer.Line("bool isNodeResolver = false)");
         Writer.DecreaseIndent();
         Writer.OpenBlock();
         Writer.Line("var configuration = field.Configuration;");
@@ -191,7 +201,11 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.Line("field.OnBeforeCompletion((_, configuration) =>");
         Writer.OpenBlock();
         Writer.Open("if (configuration.Resolver is { } resolver)");
-        Writer.Line("configuration.Resolvers = new(context => ExecuteAsync<T>(resolver, describe, context));");
+        Writer.Line("configuration.Resolvers = isNodeResolver");
+        Writer.IncreaseIndent();
+        Writer.Line("? new(context => ExecuteNodeAsync<T>(resolver, describe, context))");
+        Writer.Line(": new(context => ExecuteAsync<T>(resolver, describe, context));");
+        Writer.DecreaseIndent();
         Writer.Close();
         Writer.Close(");");
         Writer.Close();
@@ -231,7 +245,17 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.Close();
         Writer.Line();
 
-        Writer.Line("private static async global::System.Threading.Tasks.ValueTask<object?> ExecuteAsync<T>(");
+        WriteExecuteMethod("ExecuteAsync", returnsError: false);
+        Writer.Line();
+        WriteNodeMethods();
+
+        EndType();
+        EndNamespace();
+    }
+
+    private void WriteExecuteMethod(string name, bool returnsError)
+    {
+        Writer.Line($"private static async global::System.Threading.Tasks.ValueTask<object?> {name}<T>(");
         Writer.IncreaseIndent();
         Writer.Line("global::HotChocolate.Resolvers.FieldResolverDelegate resolver,");
         Writer.Line($"{Describer} describe,");
@@ -257,21 +281,23 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.IncreaseIndent();
         Writer.Line($"?? (GetCode(failure.Type), {Literal(UndescribedFailure)});");
         Writer.DecreaseIndent();
-        Writer.Line("// A result formatter would format a returned error like a value.");
-        Writer.Line("context.ReportError(");
-        Writer.IncreaseIndent();
-        Writer.Line("global::HotChocolate.ErrorBuilder.New()");
+        Writer.Line("var error = global::HotChocolate.ErrorBuilder.New()");
         Writer.IncreaseIndent();
         Writer.Line(".SetMessage(message)");
         Writer.Line(".SetCode(code)");
         Writer.Line(".SetPath(context.Path)");
-        Writer.Line(".Build());");
+        Writer.Line(".Build();");
         Writer.DecreaseIndent();
-        Writer.DecreaseIndent();
-        Writer.Line("return null;");
+        if (returnsError)
+        {
+            Writer.Line("return error;");
+        }
+        else
+        {
+            Writer.Line("// A result formatter would format a returned error like a value.");
+            Writer.Line("context.ReportError(error);");
+            Writer.Line("return null;");
+        }
         Writer.Close();
-
-        EndType();
-        EndNamespace();
     }
 }

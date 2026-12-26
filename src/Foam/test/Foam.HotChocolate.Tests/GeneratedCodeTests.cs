@@ -57,6 +57,7 @@ public sealed class GeneratedCodeTests
             #nullable enable
             #nullable disable warnings
             #pragma warning disable CS1591, CS0612, CS0618
+            #pragma warning disable
 
             namespace Board
             {
@@ -90,7 +91,8 @@ public sealed class GeneratedCodeTests
                         global::System.Func<global::Foam.Failure, (string Code, string Message)?> describe,
                         global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field,
                         global::System.Func<T> value,
-                        global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null)
+                        global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null,
+                        bool isNodeResolver = false)
                     {
                         var configuration = field.Configuration;
                         // Overloads share one field, which can belong to a method that returns no step.
@@ -122,7 +124,9 @@ public sealed class GeneratedCodeTests
                         {
                             if (configuration.Resolver is { } resolver)
                             {
-                                configuration.Resolvers = new(context => ExecuteAsync<T>(resolver, describe, context));
+                                configuration.Resolvers = isNodeResolver
+                                    ? new(context => ExecuteNodeAsync<T>(resolver, describe, context))
+                                    : new(context => ExecuteAsync<T>(resolver, describe, context));
                             }
                         });
                     }
@@ -178,19 +182,262 @@ public sealed class GeneratedCodeTests
                         var failure = result.Error;
                         var (code, message) = describe(failure)
                             ?? (GetCode(failure.Type), "The step failed.");
+                        var error = global::HotChocolate.ErrorBuilder.New()
+                            .SetMessage(message)
+                            .SetCode(code)
+                            .SetPath(context.Path)
+                            .Build();
                         // A result formatter would format a returned error like a value.
-                        context.ReportError(
-                            global::HotChocolate.ErrorBuilder.New()
-                                .SetMessage(message)
-                                .SetCode(code)
-                                .SetPath(context.Path)
-                                .Build());
+                        context.ReportError(error);
                         return null;
+                    }
+
+                    // The node resolver of an object type is no field. It has no type, and Hot Chocolate never runs
+                    // its OnBeforeCompletion tasks. The resolver is already compiled here.
+                    internal static void ConfigureNode<T>(
+                        global::System.Func<global::Foam.Failure, (string Code, string Message)?> describe,
+                        global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field)
+                    {
+                        var configuration = field.Configuration;
+                        if (configuration.Resolver is { } resolver)
+                        {
+                            configuration.Resolvers = new(context => ExecuteNodeAsync<T>(resolver, describe, context));
+                        }
+                    }
+
+                    // The field 'nodes' adds the index of the node only to the path of an error that is the result.
+                    private static async global::System.Threading.Tasks.ValueTask<object?> ExecuteNodeAsync<T>(
+                        global::HotChocolate.Resolvers.FieldResolverDelegate resolver,
+                        global::System.Func<global::Foam.Failure, (string Code, string Message)?> describe,
+                        global::HotChocolate.Resolvers.IResolverContext context)
+                    {
+                        var resolved = await resolver(context).ConfigureAwait(false);
+                        if (resolved is not global::Foam.IStep<T> step)
+                        {
+                            return resolved;
+                        }
+
+                        var executor = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+                            .GetRequiredService<global::Foam.IStepExecutor>(context.Services);
+                        var result = await executor.ExecuteAsync<T>(step, context.RequestAborted).ConfigureAwait(false);
+                        if (result.IsOk)
+                        {
+                            return result.Value;
+                        }
+
+                        var failure = result.Error;
+                        var (code, message) = describe(failure)
+                            ?? (GetCode(failure.Type), "The step failed.");
+                        var error = global::HotChocolate.ErrorBuilder.New()
+                            .SetMessage(message)
+                            .SetCode(code)
+                            .SetPath(context.Path)
+                            .Build();
+                        return error;
                     }
                 }
             }
 
             """);
+    }
+
+    [Fact]
+    public void Generate_Should_CompleteFieldAndNodeResolver_When_ObjectTypeReturnsSteps()
+    {
+        // act
+        var code = GeneratedCode.Create(
+            Steps,
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+            using HotChocolate.Types.Relay;
+
+            namespace Board;
+
+            [ObjectType<Project>]
+            public static partial class ProjectNode
+            {
+                [NodeResolver]
+                public static GetProjectById GetProject(int id) => new(id);
+
+                public static GetProjectById GetParent([Parent] Project project) => new(project.Id);
+            }
+
+            [QueryType]
+            public static partial class ProjectQueries
+            {
+                [NodeResolver]
+                public static GetProjectById GetProjectById(int id) => new(id);
+            }
+            """);
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Equal(
+            [
+                ("Board.ProjectNode.ConfigureField_GetParent", true),
+                ("Board.ProjectNode.ConfigureField_GetProject", true),
+                ("Board.ProjectQueries.ConfigureField_GetProjectById", true)
+            ],
+            code.ConfigureMethods);
+        Assert.Contains(
+            """
+            StepField.ConfigureNode<global::Board.Project>(
+                            static _ => null,
+                            field);
+            """,
+            code.File,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            """
+            StepField.Configure<global::Board.GetProjectById, global::Board.Project>(
+                            static _ => null,
+                            field, static global::Board.Project () => throw null!);
+            """,
+            code.File,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            """
+            StepField.Configure<global::Board.GetProjectById, global::Board.Project>(
+                            static _ => null,
+                            field, static global::Board.Project () => throw null!, isNodeResolver: true);
+            """,
+            code.File,
+            StringComparison.Ordinal);
+    }
+
+    // Hot Chocolate's analyzer reports such a method, and its generator still declares the method that completes it.
+    [Fact]
+    public void Generate_Should_CompleteNodeResolver_When_MethodIsInternal()
+    {
+        // act
+        var code = GeneratedCode.Create(
+            Steps,
+            """
+            using HotChocolate.Types;
+            using HotChocolate.Types.Relay;
+
+            namespace Board;
+
+            [ObjectType<Project>]
+            public static partial class ProjectNode
+            {
+                [NodeResolver]
+                internal static GetProjectById GetProject(int id) => new(id);
+            }
+            """);
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Equal([("Board.ProjectNode.ConfigureField_GetProject", true)], code.ConfigureMethods);
+    }
+
+    // The project of the resolver sees another version of the assembly 'Items' than the project of the step, or none.
+    [Theory]
+    [InlineData("", "System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")", true)]
+    [InlineData("[NodeResolver]", "System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")", true)]
+    [InlineData("", "System.Obsolete(\"Old.\", DiagnosticId = \"ITEM001\")", true)]
+    [InlineData("[NodeResolver]", "System.Obsolete(\"Old.\", DiagnosticId = \"ITEM001\")", true)]
+    [InlineData("", "System.Obsolete(\"Gone.\", true)", false)]
+    [InlineData("[NodeResolver]", "System.Obsolete(\"Gone.\", true)", false)]
+    [InlineData("", null, false)]
+    [InlineData("[NodeResolver]", null, false)]
+    public void Generate_Should_Compile_When_ValueOfObjectTypeStepIsReportedOrUnknown(
+        string attribute,
+        string? valueAttribute,
+        bool isCompleted)
+    {
+        // arrange
+        const string item = "public sealed record Item(int Id);";
+        var steps = GeneratedCode
+            .Create(
+                "Shared",
+                [MetadataReference.CreateFromImage(GeneratedCode.EmitHandwritten("Items", $"namespace Items; {item}"))],
+                """
+                using System.Collections.Generic;
+                using Foam;
+
+                namespace Shared;
+
+                [Step]
+                public sealed partial record GetItems(int Id)
+                {
+                    private List<Items.Item> Execute() => [];
+                }
+                """)
+            .EmitReference();
+        MetadataReference[] references = valueAttribute is null
+            ? [steps]
+            :
+            [
+                steps,
+                MetadataReference.CreateFromImage(
+                    GeneratedCode.EmitHandwritten("Items", $"namespace Items; [{valueAttribute}] {item}"))
+            ];
+
+        // act
+        var code = GeneratedCode.Create(
+            "Acme.Board",
+            references,
+            $$"""
+            using HotChocolate.Types;
+            using HotChocolate.Types.Relay;
+
+            namespace Board;
+
+            public sealed record Project(int Id);
+
+            [ObjectType<Project>]
+            public static partial class ProjectNode
+            {
+                {{attribute}}
+                public static Shared.GetItems GetItems(int id) => new(id);
+            }
+            """);
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Equal([("Board.ProjectNode.ConfigureField_GetItems", isCompleted)], code.ConfigureMethods);
+    }
+
+    // C# allows an obsolete value in an obsolete step.
+    [Fact]
+    public void Generate_Should_LeaveOutNodeResolver_When_ObsoleteStepIsInSameProject()
+    {
+        // act
+        var code = GeneratedCode.Create(
+            """
+            using System;
+            using Foam;
+            using HotChocolate.Types;
+            using HotChocolate.Types.Relay;
+
+            namespace Board;
+
+            public sealed record Project(int Id);
+
+            [Obsolete("Gone.", true)]
+            public sealed record Item(int Id);
+
+            [Obsolete]
+            [Step]
+            public sealed partial record GetItem(int Id)
+            {
+                private Item Execute() => new(Id);
+            }
+
+            [ObjectType<Project>]
+            public static partial class ProjectNode
+            {
+                [NodeResolver]
+                [Obsolete]
+                public static GetItem GetProject(int id) => new(id);
+            }
+            """);
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Null(code.File);
     }
 
     // The names are those of the snapshot of Hot Chocolate's own test with the same operation methods,
@@ -740,7 +987,6 @@ public sealed class GeneratedCodeTests
     [InlineData("[QueryType] public static partial class C { public static Wrap<int> Get() => new(null!); }")]
     [InlineData("[QueryType] public static partial class C { public static IStep<Project> Get() => null!; }")]
     [InlineData("[MutationType] public static partial class C { public static GetProjectById Get() => new(1); }")]
-    [InlineData("[ObjectType<Project>] public static partial class C { public static GetProjectById Get() => new(1); }")]
     [InlineData("public static class C { [Mutation] public static GetProjectById Get() => new(1); }")]
     [InlineData("public static partial class C { public static GetProjectById Get() => new(1); }")]
     [InlineData(
@@ -1186,7 +1432,7 @@ public sealed class GeneratedCodeTests
         // assert
         Assert.Empty(code.Errors);
         Assert.Equal([expected], code.ResolverReads.SelectMany(static read => read.Resolvers));
-        Assert.Equal(expected.StartsWith("Query", StringComparison.Ordinal), code.File is not null);
+        Assert.Equal(!expected.StartsWith("Mutation", StringComparison.Ordinal), code.File is not null);
     }
 
     [Fact]

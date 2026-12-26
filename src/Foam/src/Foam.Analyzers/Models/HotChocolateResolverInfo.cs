@@ -18,6 +18,9 @@ namespace Foam.Analyzers.Models;
 /// <param name="HasPostProcessor">
 /// Whether an attribute of the method, such as <c>[UsePaging]</c>, decides how a list is read from the result.
 /// </param>
+/// <param name="IsNodeResolver">
+/// Whether the fields <c>node</c> and <c>nodes</c> call the resolver. In an object type it is no field of its own.
+/// </param>
 internal sealed record HotChocolateResolverInfo(
     HotChocolateResolverKind Kind,
     string Namespace,
@@ -27,4 +30,5 @@ internal sealed record HotChocolateResolverInfo(
     string StepType,
     string? Value,
     EquatableArray<ErrorTypeInfo> Errors,
-    bool HasPostProcessor);
+    bool HasPostProcessor,
+    bool IsNodeResolver);

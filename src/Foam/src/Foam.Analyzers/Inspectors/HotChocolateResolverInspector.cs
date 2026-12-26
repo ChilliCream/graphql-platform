@@ -42,7 +42,9 @@ internal static class HotChocolateResolverInspector
             cancellationToken.ThrowIfCancellationRequested();
             if (FindStep(method, symbols) is { } step
                 && GetKind(method, types) == kind
-                && !(eventStreams ??= FindEventStreams(methods, kind, types)).Contains(method.Name))
+                && !(eventStreams ??= FindEventStreams(methods, kind, types)).Contains(method.Name)
+                && !IsReplacedNodeResolver(method, methods, kind, types)
+                && (kind != HotChocolateResolverKind.ObjectType || CanNameValue(step, symbols, compilation)))
             {
                 resolvers.Add(CreateResolver(compilation, method, step, kind, symbols, types));
             }
@@ -118,6 +120,19 @@ internal static class HotChocolateResolverInspector
                 .OfType<string>(),
             StringComparer.Ordinal);
 
+    // An object type has one node resolver. Hot Chocolate's generator takes the last one and skips the others.
+    private static bool IsReplacedNodeResolver(
+        IMethodSymbol method,
+        IMethodSymbol[] methods,
+        HotChocolateResolverKind kind,
+        HotChocolateTypeSymbols types)
+        => kind == HotChocolateResolverKind.ObjectType
+        && HasAttribute(method, types.NodeResolver)
+        && !SymbolEqualityComparer.Default.Equals(
+            method,
+            methods.Last(item => HasAttribute(item, types.NodeResolver) && GetKind(item, types) == kind)
+        );
+
     private static HotChocolateResolverInfo CreateResolver(
         Compilation compilation,
         IMethodSymbol method,
@@ -134,7 +149,9 @@ internal static class HotChocolateResolverInspector
                 (OperationTypeNamespace, types.ModuleName + "MutationType", GetOperationMethodName(method)),
             _ => (method.ContainingType.NamespaceName(), method.ContainingType.Name, "ConfigureField_" + method.Name)
         };
-        var value = ReadImportedValue(step, symbols, compilation);
+        var value = FindImportedValue(step, symbols, compilation) is { } type
+            ? GeneratedTypeNames.For(compilation).Format(type)
+            : null;
         return new(
             kind,
             ns,
@@ -144,7 +161,8 @@ internal static class HotChocolateResolverInspector
             GeneratedTypeNames.For(compilation).Format(step, runtime: true),
             value,
             value is null ? default : ReadImportedErrors(step, symbols, compilation),
-            HasPostProcessor(method, types));
+            HasPostProcessor(method, types),
+            HasAttribute(method, types.NodeResolver));
     }
 
     // Follows SymbolExtensions.HasPostProcessorAttribute of Hot Chocolate's generator.
@@ -230,7 +248,7 @@ internal static class HotChocolateResolverInspector
         {
             Accessibility.Public => true,
             Accessibility.Internal or Accessibility.ProtectedOrInternal or Accessibility.ProtectedAndInternal =>
-                types.IncludesInternalMembers,
+                types.IncludesInternalMembers || HasAttribute(member, types.NodeResolver),
             _ => false
         };
 
@@ -242,11 +260,19 @@ internal static class HotChocolateResolverInspector
         );
 
     // The generated interface of a step in the same project is not in the input compilation.
-    private static string? ReadImportedValue(INamedTypeSymbol step, KnownTypeSymbols symbols, Compilation compilation)
+    private static ITypeSymbol? FindImportedValue(
+        INamedTypeSymbol step,
+        KnownTypeSymbols symbols,
+        Compilation compilation)
         => SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
-            || step.AllInterfaces.FirstOrDefault(item => item.IsDefinition(symbols.Step)) is not { } contract
-                ? null
-                : GeneratedTypeNames.For(compilation).Format(contract.TypeArguments[0]);
+            ? null
+            : step.AllInterfaces.FirstOrDefault(item => item.IsDefinition(symbols.Step))?.TypeArguments[0];
+
+    // The resolver compiles without the name of the value, so a name that does not compile would break the project.
+    private static bool CanNameValue(INamedTypeSymbol step, KnownTypeSymbols symbols, Compilation compilation)
+        => FindImportedValue(step, symbols, compilation) is { } value
+            ? ImportedStepContracts.For(compilation).CanNameType(value) && !value.IsUseError()
+            : !step.GetMembers("Execute").OfType<IMethodSymbol>().Any(static method => method.ReturnType.IsUseError());
 
     private static EquatableArray<ErrorTypeInfo> ReadImportedErrors(
         INamedTypeSymbol step,
