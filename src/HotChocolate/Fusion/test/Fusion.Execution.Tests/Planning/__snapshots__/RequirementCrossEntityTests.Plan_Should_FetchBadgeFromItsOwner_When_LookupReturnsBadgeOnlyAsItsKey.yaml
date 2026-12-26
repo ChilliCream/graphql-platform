@@ -1,0 +1,87 @@
+id: 7de5c929409f03b0d85e76075c291e5dca5d19a1e3651688303b08e506d0d48c
+operation:
+  - document: |
+      query($a: Boolean!) {
+        orders {
+          customer @include(if: $a) {
+            badge
+            id @fusion__requirement
+            boss @fusion__requirement {
+              __typename @fusion__requirement
+              ... on Customer {
+                id @fusion__requirement
+              }
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1($a: Boolean!) {
+          orders {
+            customer @include(if: $a) {
+              id
+              boss {
+                __typename
+                ... on Customer {
+                  id
+                }
+              }
+            }
+          }
+        }
+      hash: 6f52aed7263fbf28fd0f8836031184dc6b39311a17943eaac1ac2c4d743de033
+      shortHash: 6f52aed7
+      xxHash: 10329292647746913692
+    resultSelectionSet: >-
+      { orders }
+    forwardedVariables:
+      - a
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!, $__fusion_2_bossId: ID) {
+          customerById(id: $__fusion_1_id) {
+            badge(bossId: $__fusion_2_bossId)
+          }
+        }
+      hash: d45a4edee485bc52c118371ec2793ab7ac6d33e6a2052a0be3654416864cd39d
+      shortHash: d45a4ede
+      xxHash: 4185609650024272905
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { badge }
+    source: $.customerById
+    target: $.orders.customer
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.orders.customer
+        selectionMap: >-
+          id
+      - name: __fusion_2_bossId
+        type: ID
+        path: $.orders.customer
+        selectionMap: >-
+          boss<Customer>.id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1

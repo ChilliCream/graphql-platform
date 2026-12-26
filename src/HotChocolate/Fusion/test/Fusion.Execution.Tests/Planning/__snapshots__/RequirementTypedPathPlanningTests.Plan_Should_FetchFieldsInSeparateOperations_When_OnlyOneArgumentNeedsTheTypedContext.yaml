@@ -1,0 +1,120 @@
+id: 0512c2ec1e6a5607f7027e82ba0f64b057e53809813e29d336d7ad5b719d8065
+operation:
+  - document: |
+      {
+        accounts {
+          __typename @fusion__requirement
+          ... on User {
+            orders {
+              total
+              greeting
+              id @fusion__requirement
+            }
+            locale @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          accounts {
+            __typename
+            ... on User {
+              orders {
+                id
+              }
+              locale
+            }
+          }
+        }
+      hash: 8753b998aa950ea8a88e5ef496b4bd1969e7fbe5ee06539df1789cb14bd2dcbd
+      shortHash: 8753b998
+      xxHash: 1391208658251258905
+    resultSelectionSet: >-
+      { accounts }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_locale: String, $__fusion_2_id: ID!) {
+          orderById(id: $__fusion_2_id) {
+            greeting(locale: $__fusion_1_locale)
+          }
+        }
+      hash: 3850db4b138e342e13fc82d6f5bde72c186139b9df0998734c6503db68a39505
+      shortHash: 3850db4b
+      xxHash: 15731059461605298739
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { greeting }
+    source: $.orderById
+    target: $.accounts<User>.orders
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_1_locale
+        type: String
+        path: $.accounts<User>.orders
+        selectionMap: >-
+          $account<User>.locale
+        contextRoots:
+          - name: account
+            path: $.accounts<User>
+      - name: __fusion_2_id
+        type: ID!
+        path: $.accounts<User>.orders
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_locale: String!, $__fusion_4_id: ID!) {
+          orderById(id: $__fusion_4_id) {
+            total(locale: $__fusion_3_locale)
+          }
+        }
+      hash: 2cef4328f0bd2d227ddb52f52fdf3a97ea0d61eee3d21935e2d6d3c15be5fd94
+      shortHash: 2cef4328
+      xxHash: 3357776693964436577
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { total }
+    source: $.orderById
+    target: $.accounts<User>.orders
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_3_locale
+        type: String!
+        path: $.accounts<User>.orders
+        selectionMap: >-
+          $account<User>.locale
+        contextRoots:
+          - name: account
+            path: $.accounts<User>
+      - name: __fusion_4_id
+        type: ID!
+        path: $.accounts<User>.orders
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
