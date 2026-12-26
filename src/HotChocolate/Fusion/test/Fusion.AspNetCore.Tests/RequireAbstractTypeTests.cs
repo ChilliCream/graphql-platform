@@ -1,5 +1,6 @@
 using System.Net;
 using System.Reflection;
+using HotChocolate.ApolloFederation.Resolvers;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
@@ -7,6 +8,9 @@ using HotChocolate.Types.Composite;
 using HotChocolate.Types.Descriptors;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using ApolloExternalAttribute = HotChocolate.ApolloFederation.Types.ExternalAttribute;
+using ApolloKeyAttribute = HotChocolate.ApolloFederation.Types.KeyAttribute;
+using ApolloRequiresAttribute = HotChocolate.ApolloFederation.Types.RequiresAttribute;
 
 namespace HotChocolate.Fusion;
 
@@ -161,6 +165,54 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
 
         // assert
         await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_ReturnTitleOfEachItem_When_ApolloSchemaRequiresOwnerOfMissingPhoto()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<ProviderWithoutPhoto.Query>()),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddApolloFederation()
+                    .AddQueryType(d => d.Name("Query"))
+                    .AddType<ApolloLabels.Item>()
+                    .AddType<ApolloLabels.Photo>()
+                    .AddType<ApolloLabels.Video>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+                title
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        var titles = response.Data
+            .GetProperty("items")
+            .EnumerateArray()
+            .Select(item => item.GetProperty("title").GetString());
+        Assert.Equal(["Title of i1", "Title of i2"], titles);
     }
 
     [Fact]
@@ -1041,6 +1093,55 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
         {
             public string? GetOwnerLabel([Require("media.owner.name")] string? name)
                 => name is null ? "no owner name received" : $"Owner {name}";
+        }
+    }
+
+    // The Apollo Federation variant of Labels, which also serves the title of each item.
+    public static class ApolloLabels
+    {
+        [ApolloKey("id")]
+        public sealed record Item(string Id, [property: GraphQLIgnore] string? OwnerName)
+        {
+            [ApolloExternal]
+            public IMedia? Media => null;
+
+            public string? GetTitle() => $"Title of {Id}";
+
+            [ApolloRequires("media { owner { name } }")]
+            public string? GetOwnerLabel()
+                => OwnerName is null ? "no owner name received" : $"Owner {OwnerName}";
+
+            [ReferenceResolver]
+            public static Item ResolveReference(string id, [Map("media.owner.name")] string? ownerName)
+                => new(id, ownerName);
+        }
+
+        [InterfaceType("Media")]
+        public interface IMedia
+        {
+            [GraphQLType<ObjectType<Owner>>]
+            Owner? Owner { get; }
+        }
+
+        public sealed record Photo : IMedia
+        {
+            [ApolloExternal]
+            [GraphQLType<ObjectType<Owner>>]
+            public Owner? Owner => null;
+        }
+
+        public sealed record Video : IMedia
+        {
+            [ApolloExternal]
+            [GraphQLType<ObjectType<Owner>>]
+            public Owner? Owner => null;
+        }
+
+        public sealed record Owner
+        {
+            [ApolloExternal]
+            [GraphQLType<StringType>]
+            public string? Name => null;
         }
     }
 
