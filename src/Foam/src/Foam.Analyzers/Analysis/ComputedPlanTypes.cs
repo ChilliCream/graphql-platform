@@ -117,11 +117,14 @@ internal partial class ComputedPlanTypes(
         var (scope, _, _, writeScope) = context;
         CheckCondition(node);
         ReadCondition(node, scope);
-        string? result = null;
-        foreach (var branch in node.FlowChildren)
+        var types = new string?[node.FlowChildren.Count];
+        for (var i = 0; i < types.Length; i++)
         {
-            var type = Visit(branch, scope, writeScope: writeScope).Type;
-            result ??= type;
+            types[i] = Visit(node.FlowChildren[i], scope, writeScope: writeScope).Type;
+        }
+        if (InferSharedNullability(node, types) is { } shared)
+        {
+            return shared == node.ValueType ? (shared, false) : SaveCorrection(node, shared);
         }
 
         for (var i = 0; i < node.FlowChildren.Count; i++)
@@ -131,7 +134,7 @@ internal partial class ComputedPlanTypes(
                 return corrected;
             }
         }
-        return PassOn(node, result);
+        return PassOn(node, types.FirstOrDefault(static type => type is not null));
     }
 
     // An operation whose value is the one of a child has no type of its own while the child's was not known.
@@ -271,7 +274,7 @@ internal partial class ComputedPlanTypes(
             _types.Add(new(node.Address, null, rejection));
             return default;
         }
-        var handlerWrites = BindSlot(writeScope ?? scope, node, "global::Foam.Failure");
+        var handlerWrites = BindSlot(writeScope ?? scope, node, FailureType);
         if (node.Form == PlanForm.OrElse && source.Type is { } expected)
         {
             VisitRecoveryArm(node.FlowChildren[1], expected, scope, handlerWrites);
@@ -637,7 +640,10 @@ internal partial class ComputedPlanTypes(
         var infers =
             SymbolExtensions.Unwrap(site) is TupleExpressionSyntax
             // The planned type of a value does not say that a condition around Ok proves that it is not null.
-            || needsType && known?.IndexOf('?') >= 0 && FindGenericName(invocation.Expression) is null
+            // The planned type of a `var` variable does not say that it can be null.
+            || needsType
+                && (known?.IndexOf('?') >= 0 || known is not null && ReadsNullableValue(site))
+                && FindGenericName(invocation.Expression) is null
             || known is null
                 && (
                     needsType
@@ -1360,6 +1366,12 @@ internal partial class ComputedPlanTypes(
             return changed;
         }
 
+        if (needsType && target is null && InferNarrowerType(expression, known) is { } narrowed)
+        {
+            SaveCorrection(node, narrowed);
+            return narrowed;
+        }
+
         var queryType = queryWarnings ? ReadQueryType(expression, authored, known) : null;
         var forgivesNull = queryType is not null && CanContainNullability(queryType);
         if (queryType is not null && CanBeNull(queryType))
@@ -1448,6 +1460,10 @@ internal partial class ComputedPlanTypes(
         {
             AddTypeRejection(node, expression, rejection.Value.Reason, rejected);
             return null;
+        }
+        if (needsType && target is null)
+        {
+            result = InferNarrowerType(expression, result) ?? result;
         }
 
         if (result is not null || rejection is not null || invalidKnown)
@@ -2083,16 +2099,24 @@ internal partial class ComputedPlanTypes(
         var declared = (model.GetDeclaredSymbol(variable, cancellationToken) as ILocalSymbol)?.Type;
         var dynamicType = declared is null ? null : ReadDynamicPatternType(variable, declared);
         var type = dynamicType is null ? binding.ValueType : null;
-        // The planned type of a value from a generated factory does not say that a var pattern can match null.
-        var mayBeNull = variable.Parent is VarPatternSyntax && declared is { TypeKind: TypeKind.Error };
+        // The planned type of a value from an earlier step does not say that a var pattern can match null.
+        var mayBeNull =
+            variable.Parent is VarPatternSyntax
+            && declared is { TypeKind: TypeKind.Error } or { IsReferenceType: true };
         var inferred = dynamicType ?? (type is null || mayBeNull ? InferPatternType(variable, scope) : null);
         if (type is null)
         {
             type = inferred ?? InferDeclaredType(variable) ?? ReadAuthoredType(variable, declared);
+            type = InferNullableArmVariable(binding, variable, type, scope) ?? type;
             if ((type ?? (binding.NamesPart ? ReadWrittenType(variable) : null)) is { } supplied)
             {
                 SaveResult(binding, supplied);
             }
+        }
+        else if (InferNullableArmVariable(binding, variable, type, scope) is { } nullable)
+        {
+            type = nullable;
+            SaveResult(binding, type);
         }
         else if (inferred == type + "?")
         {
@@ -2109,6 +2133,23 @@ internal partial class ComputedPlanTypes(
                 : declared);
         return type;
     }
+
+    // The type of a var variable that may be null where its switch arm gives the value. The generated switch passes the
+    // variable on there, so a type without the '?' would warn.
+    private string? InferNullableArmVariable(
+        PlanOperationInfo binding,
+        SingleVariableDesignationSyntax variable,
+        string? type,
+        IReadOnlyList<Slot> scope)
+        => type?.EndsWith("?", StringComparison.Ordinal) == false
+        && variable.Parent is VarPatternSyntax or ParenthesizedVariableDesignationSyntax
+        && model.GetDeclaredSymbol(variable, cancellationToken) is not ILocalSymbol { Type.IsValueType: true }
+        && variable.Ancestors().FirstOrDefault(DeclaresPattern) is SwitchExpressionArmSyntax arm
+        && InferVariableType(arm.Expression, (binding.LocalNames[0], binding.LocalDeclarations[0]), scope)
+            is { } inferred
+        && inferred == type + "?"
+            ? inferred
+            : null;
 
     private void RecordRefStruct(PlanOperationInfo binding, ITypeSymbol? type)
     {

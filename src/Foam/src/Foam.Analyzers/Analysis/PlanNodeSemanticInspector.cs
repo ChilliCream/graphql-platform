@@ -505,21 +505,34 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             symbol is not null
             && !SymbolEqualityComparer.Default.Equals(symbol.ContainingAssembly, Compilation.Assembly);
         var importedName = call.HasUnresolvedFactoryType ? null : call.ImportedTypeName;
-        if (call.HasUnresolvedFactoryType
-            && !call.OmitTypeArgumentsExample
+        if (!call.OmitTypeArgumentsExample
             && node.FlowKind == Wrapper
             && expression is InvocationExpressionSyntax wrapper
             && node.FlowChildren is { Count: 1 }
             && node.FlowChildren[0] is { Site: { } childSite } wrapped
             && symbol is not null)
         {
-            // The plan has no computed type for a child whose type did not change.
-            var wrappedValue =
-                computedTypes.LastOrDefault(computed => computed.Address == wrapped.Address).Type
-                ?? (CanWriteValueType(owner, wrapped) ? wrapped.ValueType : null);
-            importedName = wrappedValue is null
-                ? null
-                : BindImportedWrapper(wrapper, symbol, ownerPosition + childSite.Start, wrappedValue);
+            var computedValue = computedTypes.LastOrDefault(computed => computed.Address == wrapped.Address).Type;
+            if (call.HasUnresolvedFactoryType)
+            {
+                // The plan has no computed type for a child whose type did not change.
+                var wrappedValue = computedValue ?? (CanWriteValueType(owner, wrapped) ? wrapped.ValueType : null);
+                importedName = wrappedValue is null
+                    ? null
+                    : BindImportedWrapper(wrapper, symbol, ownerPosition + childSite.Start, wrappedValue);
+            }
+            // The type was bound before the plan knew which parts of the child's value can be null.
+            else if (importedName is not null
+                && computedValue is not null
+                && wrapped.ValueType is { } boundValue
+                && computedValue != boundValue
+                && ComputedPlanTypes.WithoutNullability(computedValue)
+                    == ComputedPlanTypes.WithoutNullability(boundValue))
+            {
+                importedName =
+                    BindImportedWrapper(wrapper, symbol, ownerPosition + childSite.Start, computedValue)
+                    ?? importedName;
+            }
         }
         if (call.HasUnresolvedFactoryType && importedName is null)
         {

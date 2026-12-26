@@ -98,69 +98,8 @@ internal static class OperandInspector
             SubjectFirstTokenEnd = subject.GetFirstToken().Span.End - methodStart,
             UnwrappedSubject = isErrorSwitch ? SymbolExtensions.Unwrap(subject).ToString() : null,
             Results = new(results),
-            Tests = subjectVariables is not null
-                ? default
-                : new(
-                    match.Arms.Select(arm =>
-                        isErrorSwitch ? ReadErrorArmTest(arm, subjectUses, methodStart) : ReadArmTest(arm, methodStart)
-                    )),
+            SubjectVariables = subjectVariables is null ? default : new(subjectVariables),
             SubjectUses = subjectUses is null ? default : new(subjectUses)
-        };
-    }
-
-    private static SwitchArmTestInfo ReadArmTest(SwitchExpressionArmSyntax arm, int methodStart)
-    {
-        List<ConditionVariableInfo>? variables = null;
-        List<ConditionUseInfo>? uses = null;
-        ReadTest(arm.Pattern, methodStart, ref variables, ref uses);
-        if (arm.WhenClause is { } guard)
-        {
-            ReadTest(guard.Condition, methodStart, ref variables, ref uses);
-        }
-
-        var end = (arm.WhenClause ?? (SyntaxNode)arm.Pattern).Span.End;
-        return new(Relative(TextSpan.FromBounds(arm.Pattern.SpanStart, end), methodStart))
-        {
-            IsEmpty = arm is { Pattern: DiscardPatternSyntax, WhenClause: null },
-            CanTakeNull =
-                arm.WhenClause is not null
-                || arm.Pattern.DescendantNodesAndSelf()
-                    .Any(static node =>
-                        node.RawKind is (int)SyntaxKind.NullLiteralExpression or (int)SyntaxKind.NotPattern
-                    ),
-            Variables = variables is null ? default : new(variables),
-            Uses = uses is null ? default : new(uses)
-        };
-    }
-
-    // C# does not accept the patterns of an error switch outside the switch that lowering rewrites. A guard that does
-    // not read the error still proves what it says about other values.
-    private static SwitchArmTestInfo ReadErrorArmTest(
-        SwitchExpressionArmSyntax arm,
-        List<ConditionUseInfo>? subjectUses,
-        int methodStart)
-    {
-        List<ConditionVariableInfo>? variables = null;
-        List<ConditionUseInfo>? uses = null;
-        if (arm.WhenClause is { } guard)
-        {
-            ReadTest(guard.Condition, methodStart, ref variables, ref uses);
-        }
-
-        var declared = ProjectionNames.ReadDeclarations(arm.Pattern);
-        if (uses is null
-            || uses.Any(use =>
-                declared?.ContainsKey(use.Name) == true || subjectUses?.Any(item => item.Name == use.Name) == true
-            ))
-        {
-            return new(default) { IsEmpty = true };
-        }
-
-        return new(Relative(arm.WhenClause!.Span, methodStart))
-        {
-            CanTakeNull = arm.Pattern is DiscardPatternSyntax,
-            Variables = variables is null ? default : new(variables),
-            Uses = new(uses)
         };
     }
 
@@ -185,7 +124,8 @@ internal static class OperandInspector
         };
     }
 
-    private static void ReadTest(
+    // The variables that a condition, a pattern or a guard declares, and the names that it reads.
+    internal static void ReadTest(
         SyntaxNode test,
         int methodStart,
         ref List<ConditionVariableInfo>? variables,

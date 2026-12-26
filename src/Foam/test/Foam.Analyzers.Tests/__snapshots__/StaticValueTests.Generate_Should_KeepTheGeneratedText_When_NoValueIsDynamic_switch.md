@@ -277,10 +277,10 @@ partial record Report
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<(int, global::System.Int32, global::System.Object)> Variable___prepared = global::Foam.PlanNode.Parameter<(int, global::System.Int32, global::System.Object)>("__prepared", new global::Foam.SourceLocation("Steps.cs", 8, 37));
+        internal static readonly global::Foam.ParameterNode<(int, global::System.Int32, global::System.Object?)> Variable___prepared = global::Foam.PlanNode.Parameter<(int, global::System.Int32, global::System.Object?)>("__prepared", new global::Foam.SourceLocation("Steps.cs", 8, 37));
         internal static readonly global::Foam.ParameterNode<global::System.Int32> Variable_i = global::Foam.PlanNode.Parameter<global::System.Int32>("i", new global::Foam.SourceLocation("Steps.cs", 8, 57));
         internal static readonly global::Foam.ParameterNode<global::Take> Variable___prepared2 = global::Foam.PlanNode.Parameter<global::Take>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 8, 80));
-        internal static readonly global::Foam.ParameterNode<global::System.Object> Variable_x = global::Foam.PlanNode.Parameter<global::System.Object>("x", new global::Foam.SourceLocation("Steps.cs", 8, 93));
+        internal static readonly global::Foam.ParameterNode<global::System.Object?> Variable_x = global::Foam.PlanNode.Parameter<global::System.Object?>("x", new global::Foam.SourceLocation("Steps.cs", 8, 93));
         internal static readonly global::Foam.ParameterNode<global::Take> Variable___prepared3 = global::Foam.PlanNode.Parameter<global::Take>("__prepared3", new global::Foam.SourceLocation("Steps.cs", 8, 98));
         internal static readonly global::Foam.Plan<Report, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
@@ -288,13 +288,13 @@ partial record Report
     public static global::Foam.PlanNode<Report, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Report, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<Report, (int, global::System.Int32, global::System.Object)>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => self.Execute_Switch(), new global::Foam.SourceLocation("Steps.cs", 8, 37));
+        var node0 = global::Foam.PlanNode.Ok<Report, (int, global::System.Int32, global::System.Object?)>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => self.Execute_Switch(), new global::Foam.SourceLocation("Steps.cs", 8, 37));
         var node1 = global::Foam.PlanNode.Ok<Report, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared).Item2, new global::Foam.SourceLocation("Steps.cs", 8, 57), parametersRead: [__FoamPlanHolder.Variable___prepared]);
         var node2 = global::Foam.PlanNode.Ok<Report, global::Take>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => self.Execute_Call_Take(scope.Get(__FoamPlanHolder.Variable_i)), new global::Foam.SourceLocation("Steps.cs", 8, 80), parametersRead: [__FoamPlanHolder.Variable_i]);
         var node3 = global::Foam.PlanNode.CallAsync<Report, global::Take, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 80), call: 1, isSynchronous: true);
         var node4 = global::Foam.PlanNode.Then(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared2, node3, new global::Foam.SourceLocation("Steps.cs", 8, 80)), new global::Foam.SourceLocation("Steps.cs", 8, 80));
         var node5 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_i, node4, new global::Foam.SourceLocation("Steps.cs", 8, 57)), new global::Foam.SourceLocation("Steps.cs", 8, 57));
-        var node6 = global::Foam.PlanNode.Ok<Report, global::System.Object>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared).Item3, new global::Foam.SourceLocation("Steps.cs", 8, 93), parametersRead: [__FoamPlanHolder.Variable___prepared]);
+        var node6 = global::Foam.PlanNode.Ok<Report, global::System.Object?>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared).Item3, new global::Foam.SourceLocation("Steps.cs", 8, 93), parametersRead: [__FoamPlanHolder.Variable___prepared]);
         var node7 = global::Foam.PlanNode.Ok<Report, global::Take>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => self.Execute_Call_Take2(scope.Get(__FoamPlanHolder.Variable_x)), new global::Foam.SourceLocation("Steps.cs", 8, 98), parametersRead: [__FoamPlanHolder.Variable_x]);
         var node8 = global::Foam.PlanNode.CallAsync<Report, global::Take, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared3), parametersRead: [__FoamPlanHolder.Variable___prepared3], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 98), call: 2, isSynchronous: true);
         var node9 = global::Foam.PlanNode.Then(node7, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared3, node8, new global::Foam.SourceLocation("Steps.cs", 8, 98)), new global::Foam.SourceLocation("Steps.cs", 8, 98));
@@ -304,7 +304,7 @@ partial record Report
         var node13 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node12, new global::Foam.SourceLocation("Steps.cs", 8, 37)), new global::Foam.SourceLocation("Steps.cs", 8, 37));
         return node13.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Report self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private (int, global::System.Int32, global::System.Object) Execute_Switch()
+    private (int, global::System.Int32, global::System.Object?) Execute_Switch()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -339,7 +339,7 @@ return Take(i);
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Take Execute_Call_Take2(global::System.Object x)
+    private global::Take Execute_Call_Take2(global::System.Object? x)
 {
 #line hidden
 #pragma warning disable

@@ -244,14 +244,18 @@ public sealed class OkValueTypeTests
         string read)
         => await AssertSameAsync($"GetCrate(Id).Then(d => {choice}).Map(y => Data.Name({read}))");
 
+    // Beside a result that is not null, C# warns where the other one enters the choice, and takes the value of the
+    // choice for not null.
     [Theory]
-    [InlineData("Ok(d.Label)", "CS8602")]
-    [InlineData("d.Name != null ? Ok(d.Label) : Ok(\"z\")", "CS8619")]
-    [InlineData("d.Label != null || Id > 0 ? Ok(d.Label) : Ok(\"z\")", "CS8619")]
-    [InlineData("Id switch { 5 => Ok(d.Label), _ => Ok(\"z\") }", "CS8619")]
+    [InlineData("Ok(d.Label)", "CS8602", "CS8602")]
+    [InlineData("d.Name != null ? Ok(d.Label) : Ok(d.Label)", "CS8602", "CS8602")]
+    [InlineData("d.Name != null ? Ok(d.Label) : Ok(\"z\")", "CS8619", null)]
+    [InlineData("d.Label != null || Id > 0 ? Ok(d.Label) : Ok(\"z\")", "CS8619", null)]
+    [InlineData("Id switch { 5 => Ok(d.Label), _ => Ok(\"z\") }", "CS8619", null)]
     public void Generate_Should_KeepTheWarning_When_NoConditionProvesThatTheValueIsNotNull(
         string choice,
-        string authored)
+        string authored,
+        string? copied)
     {
         // act
         var run = CreateTest($"GetCrate(Id).Then(d => {choice}).Map(y => Data.Name(y.Length))").Run();
@@ -263,7 +267,7 @@ public sealed class OkValueTypeTests
             .ToLookup(diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree), static d => d.Id);
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.Equal([authored], warnings[true]);
-        Assert.Equal(["CS8602"], warnings[false]);
+        Assert.Equal(copied is null ? [] : [copied], warnings[false]);
     }
 
     [Theory]

@@ -239,6 +239,12 @@ public sealed class ReferencedWrapperTests
         "Transaction(Id > 1 ? FindName(Id) : GetName(2).Do(_ => Save())).Map(name => name is null ? 0 : name.Length)")]
     [InlineData(
         "Transaction(Id > 1 ? Ok(\"n\") : FindName(Id).Do(_ => Save())).Map(name => name is null ? 0 : name.Length)")]
+    [InlineData(
+        "(Id > 1 ? Ok(\"n\") : FindName(Id).Do(_ => Save())).Transaction().Map(name => name is null ? 0 : name.Length)")]
+    [InlineData(
+        "Transaction(Id > 1 ? Ok((Left: \"n\", Right: 1)) : FindName(Id).Map(n => (Left: n, Right: 2))).Map(pair => pair.Left is null ? 0 : pair.Right)")]
+    [InlineData(
+        "Transaction(Id > 1 ? Ok(new string[] { \"n\" }) : Ok(new string?[] { null }).Do(_ => Save())).Map(names => names[0] is null ? 0 : 1)")]
     [InlineData("Transaction(FindName(Id).Finally(Save())).Map(name => name is null ? 0 : name.Length)")]
     [InlineData(
         "Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null)).Map(name => name is null ? 0 : name.Length)")]
@@ -264,11 +270,15 @@ public sealed class ReferencedWrapperTests
     [InlineData("Transaction(Id > 1 ? Ok(FindText(Id)) : Ok<string?>(\"b\")).Map(name => name ?? \"none\")")]
     [InlineData("Tagged(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null), \"tag\").Map(name => name ?? \"none\")")]
     [InlineData("from name in Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null)) select name ?? \"none\"")]
+    [InlineData("Transaction(FindName(Id).Then(n => n is not null ? GetName(1).Map(c => n) : GetName(2)))")]
+    [InlineData("FindName(Id).Then(n => Transaction(n is not null ? GetName(1).Map(c => n) : GetName(2)))")]
+    [InlineData("Transaction(FindName(Id).Then(n => n is var s && s != null ? Ok(s) : Ok(\"b\")))")]
     public Task Generate_Should_KeepTheTypeOfTheValue_When_TheCompositionReturnsItWithoutTheAnnotation(string body)
         => AssertSameResultAsync(body, leaves: s_leaves[..1], result: "string");
 
     [Theory]
     [InlineData("CS8602", "Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null)).Map(name => name.Trim())")]
+    [InlineData("CS8602", "Transaction(Id > 1 ? Ok(\"n\") : FindName(Id).Do(_ => Save())).Map(name => name.Trim())")]
     [InlineData("CS8619", "Transaction(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null))")]
     [InlineData("CS8619", "Tagged(Id > 1 ? Ok<string?>(\"a\") : Ok<string?>(null), \"tag\")")]
     public void Generate_Should_KeepTheWarningsOfTheAuthor_When_AReferencedWrapperGivesANullableValue(
@@ -284,7 +294,7 @@ public sealed class ReferencedWrapperTests
         var actual = ReadWarnings(referenced.Run());
 
         // assert
-        Assert.StartsWith("Steps.cs", Assert.Single(expected));
+        Assert.StartsWith("Steps.cs", Assert.Single(expected.Distinct()));
         Assert.Contains(id, expected[0]);
         Assert.Equal(expected, actual);
     }

@@ -26,7 +26,11 @@ internal readonly struct ValueExpressionInspector(
         {
             return null;
         }
-        var declared = PatternVariableTypes.Read(model, pattern, variable.Type, cancellationToken);
+        var underlying = ReadUnderlyingType(pattern, matched);
+        var declared =
+            underlying is not null && SymbolEqualityComparer.Default.Equals(underlying, variable.Type)
+                ? underlying
+                : PatternVariableTypes.Read(model, pattern, variable.Type, cancellationToken);
         var isGuessed = isGuess(pattern);
         var type = isGuessed ? null : ReadInferredType(matched, declared);
         if (matched is null)
@@ -54,6 +58,16 @@ internal readonly struct ValueExpressionInspector(
                 || matchedType!.IsReferenceType && declared.IsReferenceType;
         return new(binding, type, preservesIdentity);
     }
+
+    // The symbol of `{ } v` over a (string?, int)? has the type (string, int), though C# gives the variable the '?' of
+    // the element.
+    private ITypeSymbol? ReadUnderlyingType(SingleVariableDesignationSyntax variable, ExpressionSyntax? matched)
+        => matched is not null
+        && variable.Parent is VarPatternSyntax or RecursivePatternSyntax { Type: null }
+        && model.GetTypeInfo(matched, cancellationToken).Type
+            is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+            ? nullable.TypeArguments[0]
+            : null;
 
     // C# narrows the value by a constant, and by types that are combined with 'or'.
     private static bool FollowsNarrowing(SingleVariableDesignationSyntax variable)

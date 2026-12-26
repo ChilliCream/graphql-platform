@@ -443,6 +443,7 @@ internal sealed partial class PlanInspector(
         var patterns = failure is null
             ? default
             : new EquatableArray<ErrorPatternInfo>(match.Arms.Select(ReadErrorPattern));
+        var operands = OperandInspector.ReadSwitch(match, failure is not null, _methodStart);
         return new ChoiceOperationInfo(
             At(match),
             new(branches),
@@ -454,7 +455,10 @@ internal sealed partial class PlanInspector(
         {
             FailureBinding = failure,
             ErrorPatterns = patterns,
-            SwitchOperands = OperandInspector.ReadSwitch(match, failure is not null, _methodStart),
+            SwitchOperands = operands with
+            {
+                Tests = SwitchArmInspector.Read(match, operands, _methodStart, Model, CancellationToken)
+            },
             NonExhaustiveErrorSwitch =
                 failure is not null && !IsExhaustiveErrorSwitch(match, patterns)
                     ? LocationInfo.At(match.SwitchKeyword.GetLocation())

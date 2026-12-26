@@ -3,6 +3,7 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.Models.PlanOperationKind;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -13,6 +14,7 @@ namespace Foam.Analyzers.Analysis;
 internal partial class ComputedPlanTypes
 {
     internal const string GuessedTypeRejection = "type of another member";
+    private const string FailureType = "global::Foam.Failure";
 
     // The planned types of the lambda inputs and range variables, by declaration.
     private readonly Dictionary<int, string> _slotTypes = [];
@@ -55,7 +57,7 @@ internal partial class ComputedPlanTypes
 
     // The type with what the conditions and the switch arms around the expression prove about null. None outside of
     // them.
-    private string? InferInBranch(ExpressionSyntax expression, bool requireWritableTuple = false)
+    private string? InferInBranch(SyntaxNode expression, bool requireWritableTuple = false)
     {
         const NullableContext nullable = NullableContext.AnnotationsEnabled | NullableContext.WarningsEnabled;
         if ((model.GetNullableContext(expression.SpanStart) & nullable) != nullable)
@@ -63,16 +65,22 @@ internal partial class ComputedPlanTypes
             return null;
         }
 
-        var text = expression.ToString();
+        // C# infers the type of a block from its returns when a lambda with that block is an argument.
+        var text = expression is BlockSyntax
+            ? $"global::System.Array.ConvertAll(new int[0], __foamItem => {expression})[0]"
+            : expression.ToString();
         var conditions = new List<SyntaxNode>();
-        for (SyntaxNode node = expression; node != method; node = node.Parent!)
+        for (var node = expression; node != method; node = node.Parent!)
         {
             text = StateArm(node, StateCondition(node, text, conditions), conditions);
         }
-        // Two variables of one name cannot both be parameters.
+        // Two variables of one name cannot both be parameters, and a variable of a condition would hide a parameter.
         if (conditions.Count == 0
             || ReadSlots([.. conditions, expression]) is not { } slots
-            || slots.Select(static slot => slot.Name).Distinct().Count() != slots.Count)
+            || slots.Select(static slot => slot.Name).Distinct().Count() != slots.Count
+            || conditions
+                .SelectMany(static condition => condition.DescendantNodes().OfType<SingleVariableDesignationSyntax>())
+                .Any(variable => slots.Any(slot => slot.Name == variable.Identifier.ValueText)))
         {
             return null;
         }
@@ -83,6 +91,81 @@ internal partial class ComputedPlanTypes
             ? ReadInferredType(result, expression.SpanStart, out _, requireWritableTuple)
             : null;
     }
+
+    // The type without each '?' that the branch around the expression excludes. Null when it excludes none.
+    private string? InferNarrowerType(SyntaxNode expression, string? type)
+        => type?.IndexOf('?') >= 0
+        && InferInBranch(expression) is { } narrowed
+        && narrowed != type
+        && WithoutNullability(narrowed) == WithoutNullability(type)
+            ? narrowed
+            : null;
+
+    // The type of a choice whose branches differ in the '?' of their types only. C# compares the types of the results
+    // and operations there, and converts a step to the type that they have. Null when the branches do not differ, or
+    // when they are steps alone.
+    private string? InferSharedNullability(PlanOperationInfo choice, string?[] types)
+    {
+        if (types.Append(choice.ValueType).Distinct().Count(static type => type is not null) < 2)
+        {
+            return null;
+        }
+
+        var branches = choice
+            .FlowChildren.Select((branch, i) => (Type: types[i], Contract: FindContract(branch)))
+            .Where(static branch => branch.Contract is not null)
+            .ToArray();
+        // An operation gives an IStep<T>, which is the type of the choice as soon as one branch has it.
+        if (branches.Any(static branch => branch.Contract == "global::Foam.IStep"))
+        {
+            branches = [.. branches.Where(static branch => branch.Contract == "global::Foam.IStep")];
+        }
+        else if (choice.FlowChildren.Any(static branch => FindResult(branch).FlowKind is not (Ok or Fail or Choice)))
+        {
+            return null;
+        }
+        if (branches.Length == 0
+            || branches.Any(branch =>
+                branch.Type is not { } type || WithoutNullability(type) != WithoutNullability(branches[0].Type!)
+            ))
+        {
+            return null;
+        }
+
+        var parameters = branches.Select(static (branch, i) => $"{branch.Contract}<{branch.Type}> __foamBranch{i}");
+        var names = branches.Select(static (_, i) => $"__foamBranch{i}");
+        return
+            choice.Site is { } site
+            && InferExpression($"new[] {{ {string.Join(", ", names)} }}", parameters)
+                is IArrayTypeSymbol { ElementType: INamedTypeSymbol { TypeArguments.Length: 1 } shared }
+            ? ReadInferredType(
+                shared.TypeArguments[0].WithNullableAnnotation(shared.TypeArgumentNullableAnnotations[0]),
+                method.SpanStart + site.Start,
+                out _,
+                requireWritableTuple: false)
+            : null;
+    }
+
+    private static string? FindContract(PlanOperationInfo branch)
+    {
+        var result = FindResult(branch);
+        return result.FlowKind switch
+        {
+            Ok => "global::Foam.Result",
+            Bind or Do or Sequence or Fallback => "global::Foam.IStep",
+            Choice => result
+                .FlowChildren.Select(FindContract)
+                .OrderBy(static contract => contract, StringComparer.Ordinal)
+                .FirstOrDefault(static contract => contract is not null),
+            _ => null
+        };
+    }
+
+    // A branch with pattern variables declares them before its result.
+    private static PlanOperationInfo FindResult(PlanOperationInfo branch)
+        => branch.Form == PlanForm.Pattern ? branch.FlowChildren[branch.FlowChildren.Count - 1] : branch;
+
+    internal static string WithoutNullability(string type) => type.Replace("?", "");
 
     /// <summary>
     /// Infers the type arguments of a call as C# does, with the types of the plan. The call passes each expression to a
@@ -240,7 +323,7 @@ internal partial class ComputedPlanTypes
         && !SymbolEqualityComparer.Default.Equals(linked, authored);
 
     // Puts the text for a switch arm below the patterns that lead to it. The arms before it prove something too.
-    private static string StateArm(SyntaxNode value, string text, List<SyntaxNode> conditions)
+    private string StateArm(SyntaxNode value, string text, List<SyntaxNode> conditions)
     {
         if (value.Parent is not SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax match } arm
             || value != arm.Expression)
@@ -259,8 +342,16 @@ internal partial class ComputedPlanTypes
             }
             arms.Add($"{tested.Pattern} {tested.WhenClause} => {(tested == arm ? text : "throw null!")}");
         }
-        return $"({match.GoverningExpression}) switch {{ {string.Join(", ", arms)} }}";
+        // The probe has the error as a Failure, which the pattern of an error does not match.
+        var conversion = IsFailure(match.GoverningExpression) ? "(object)" : "";
+        return $"({conversion}({match.GoverningExpression})) switch {{ {string.Join(", ", arms)} }}";
     }
+
+    private bool IsFailure(ExpressionSyntax expression)
+        => SymbolExtensions.Unwrap(expression) is IdentifierNameSyntax read
+        && FindDeclaration(read) is { } declaration
+        && _slotTypes.TryGetValue(declaration, out var type)
+        && type == FailureType;
 
     private List<Slot>? ReadSlots(SyntaxNode expression) => ReadSlots([expression]);
 

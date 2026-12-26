@@ -19,6 +19,13 @@ public sealed class NarrowedValueTests
         public readonly record struct Area(int Width, int Height);
         public sealed record Entry(int Id, string Name, string? Note, int? Size);
         public sealed record Busy;
+        public sealed record Late(string? Note, int Code);
+        public sealed record Missing(string Name);
+        [Step] public partial record Delay(int Id) { private Result<int> Execute() => Id > 7 ? Error(new Busy()) : Error(new Late(Id > 0 ? "late" : null, Id)); }
+        public readonly record struct Tag(int Id, string? Note);
+        [Step] public partial record FindTag(int Id) { private Tag? Execute() => Id > 0 ? new Tag(Id, "tag") : null; }
+        [Step] public partial record GetTag(int Id) { private Tag Execute() => new(Id, Id > 0 ? "tag" : null); }
+        [Step] public partial record FindPair(int Id) { private (string? A, int? B)? Execute() => Id > 0 ? ("a", Id) : null; }
         [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
         [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
         [Step] public partial record FindNumber(int Id) { private int? Execute() => Id > 0 ? Id : null; }
@@ -53,6 +60,11 @@ public sealed class NarrowedValueTests
             public static string Kind(ImmutableArray<int> value) => "block " + value.Length;
             public static string Kind(ImmutableArray<int>? value) => "block? " + value?.Length;
             public static string Kind(Entry value) => "Entry " + value.Name;
+            public static string Kind((string? A, int? B) value) => "pair " + value;
+            public static string Kind((string? A, int? B)? value) => "pair? " + value;
+            public const string? None = null;
+            public static object? Box(object? value) => value;
+            public static bool Find(string? text, out string found) { found = text ?? "none"; return text is not null; }
         }
         """;
 
@@ -156,6 +168,38 @@ public sealed class NarrowedValueTests
     public async Task Generate_Should_NotWarn_When_AConditionProvesThatTheStepValueIsNotNull(string source)
         => await AssertSameAsync($"({source}).Map(y => Data.Kind(y))");
 
+    [Theory]
+    [InlineData("FindName(Id).Then(n => n is not null ? Count(1).Map(c => n) : GetName(1))")]
+    [InlineData("FindName(Id).Then(n => n is null ? GetName(1) : Count(1).Map(c => n))")]
+    [InlineData("FindName(Id).Then(n => n is not null ? Count(1).Map(c => n).Map(d => d) : GetName(1))")]
+    [InlineData("FindName(Id).Then(n => n is not null ? Count(1).Map(c => { return n; }) : GetName(1))")]
+    [InlineData(
+        "FindName(Id).Then(n => n is not null ? Count(1).Map(c => { if (c > 1) { return \"x\"; } return n; }) : GetName(1))")]
+    [InlineData("FindName(Id).Then(n => n is not null ? Count(1).Map(c => (n, c)) : Ok((\"b\", 1))).Map(y => y.Item1)")]
+    [InlineData(
+        "FindName(Id).Then(n => n is not null ? (Id > 1 ? Count(1).Map(c => n) : Count(2).Map(c => n)) : GetName(1))")]
+    [InlineData(
+        "FindName(Id).Then(n => n switch { null => GetName(1), { Length: 2 } => Count(2).Map(c => n), _ => Count(3).Map(c => n + c) })")]
+    [InlineData("Within(FindName(Id).Then(n => n is not null ? Count(1).Map(c => n) : GetName(1)))")]
+    [InlineData("from n in FindName(Id) from m in (n is not null ? from c in Count(1) select n : GetName(1)) select m")]
+    [InlineData(
+        "from n in FindName(Id) from m in (n is not null ? from c in Count(1) let k = n select k : GetName(1)) select m")]
+    [InlineData("from n in FindName(5) from m in (Id > 0 ? from c in Count(1) select n : GetName(1)) select m")]
+    [InlineData("FindNumber(Id).Then(n => n is not null ? Count(1).Map(c => n) : FindNumber(2))")]
+    // The parameter of the last lambda has the name of the pattern variable.
+    [InlineData(
+        "FindTag(Id).Then(p => p is { } q ? Count(1).Map(c => q.Note) : GetTag(Id).Map(q => q.Note)).Map(y => y ?? \"none\")")]
+    [InlineData("FindNumber(Id).Then(n => n is { } t ? Ok(\"a\") : FindName(2).Then(t => Ok(t))).Map(y => y ?? \"none\")")]
+    public async Task Generate_Should_NotWarn_When_AnOperationInABranchGivesTheNarrowedValue(string source)
+        => await AssertSameAsync($"({source}).Map(y => Data.Kind(y))");
+
+    [Theory]
+    [InlineData("p is { } v ? Ok(v) : Ok(((string?)\"q\", (int?)1))")]
+    [InlineData("p is (_, _) and var v ? Ok(v) : Ok(((string?)\"q\", (int?)1))")]
+    [InlineData("p switch { (_, _) and var v => Ok(v), _ => Ok(((string?)\"q\", (int?)1)) }")]
+    public async Task Generate_Should_KeepTheNullablePartsOfATuple_When_ThePatternExcludesNull(string choice)
+        => await AssertSameAsync($"FindPair(Id).Then(p => {choice}).Map(y => Data.Kind(y))");
+
     // C# infers T from both arguments, so the child has the '?' of the value.
     [Theory]
     [InlineData("from s in FindName(Id) from n in Lead(s, Ok(\"x\")) select n ?? \"none\"")]
@@ -192,6 +236,11 @@ public sealed class NarrowedValueTests
     [InlineData(
         "s?.Length switch { null => Titled(\"none\", Count(1)), 2 => Titled(s, Count(2)), { } t => Titled(s, Count(t)) }")]
     [InlineData("s is null ? Titled(\"none\", Count(1)) : s switch { var t => Titled(t, Count(2)) }")]
+    [InlineData("s switch { Data.None => Show(\"none\"), _ => Show(s) }")]
+    [InlineData("s switch { var t => Show(t ?? \"none\") }")]
+    [InlineData("(s, Id) switch { (null, 7) => Show(\"none\"), (var t, _) => Show(t ?? \"none\") }")]
+    [InlineData("(s, Id) switch { var (t, i) => Show((t ?? \"none\") + i) }")]
+    [InlineData("Data.Box(s) switch { int => Show(\"int\"), var t => Show(t is null ? \"none\" : \"some\") }")]
     public async Task Generate_Should_NotWarn_When_ASwitchArmProvesThatTheArgumentIsNotNull(string choice)
         => await AssertSameAsync($"FindName(Id).Then(s => {choice}).Map(y => Data.Kind(y))");
 
@@ -203,6 +252,65 @@ public sealed class NarrowedValueTests
     public async Task Generate_Should_NotWarn_When_TheGuardOfAnErrorSwitchProvesThatTheArgumentIsNotNull(string arms)
         => await AssertSameAsync(
             $"FindName(Id).Then(s => Fail(Id).OrElse(e => e switch {{ {arms} }})).Map(y => Data.Kind(y))");
+
+    // The error is a Late with the note "late" for the id 5, and one without a note for the id -5.
+    [Theory]
+    [InlineData("Late l when l.Code > 1 && s != null => Titled(s, Count(l.Code)), _ => Titled(\"none\", Count(1))")]
+    [InlineData("Late l when l.Note != null => Titled(l.Note, Count(2)), _ => Titled(\"none\", Count(1))")]
+    [InlineData("Late { Note: { } t } l when l.Code > 1 && s is { } => Titled(s + t, Count(l.Code)), _ => Count(1)")]
+    [InlineData("Late (_, var code) when code > 1 && s != null => Titled(s, Count(code)), _ => Count(1)")]
+    [InlineData("Late l when l.Code > 90 || s is null => Count(1), Late => Titled(s, Count(2)), _ => Count(3)")]
+    [InlineData("Late l when l.Code > 90 || s is null => Count(1), Late m => Titled(s, Count(m.Code)), _ => Count(3)")]
+    [InlineData("Late when s is null => Count(1), Busy => Count(2), Late => Titled(s, Count(3)), _ => Count(4)")]
+    [InlineData("var x when s is null => Count(1), _ => Titled(s, Count(3))")]
+    [InlineData(
+        "_ when s is null => Count(1), Late l when l.Code > 1 => Titled(s, Count(l.Code)), _ => Titled(s, Count(3))")]
+    [InlineData(
+        "Late l when l.Code is var c && c > 1 && s != null => Id > 2 ? Titled(s, Count(c)) : Count(1), _ => Count(1)")]
+    [InlineData("(Late or Busy) and var l when s != null => Titled(s, Count(2)), _ => Count(1)")]
+    public async Task Generate_Should_NotWarn_When_AGuardReadsTheErrorThatItsPatternTakes(string arms)
+        => await AssertSameAsync(
+            $"FindName(Id).Then(s => Delay(Id).OrElse(e => e switch {{ {arms} }})).Map(y => Data.Kind(y))");
+
+    [Fact]
+    public async Task Generate_Should_NotWarn_When_AGuardProvesThatAPartOfAMappedErrorIsNotNull()
+        => await AssertSameAsync(
+            "Delay(Id).MapError(e => e switch { Late l when l.Note != null => new Missing(l.Note), _ => new Missing(\"n\") })"
+                + ".Map(y => Data.Kind(y))");
+
+    [Theory]
+    [InlineData("(Data.Find(s, out var t) ? t.Length : 0) switch { > 0 when s is { } => Show(s), _ => Show(\"n\") }")]
+    [InlineData(
+        "(s is { Length: var l } && l > 1, Id) switch { (true, _) when s != null => Show(s), _ => Show(\"n\") }")]
+    [InlineData(
+        "(s is { } t ? t : null) switch { null => Show(\"n\"), { } u when s != null => Show(u + s.Length), _ => Show(\"m\") }")]
+    [InlineData(
+        "(s is { } t ? 1 : 0) switch { 1 when s != null => (Id is var w ? w : 0) switch { > 1 => Show(s), _ => Show(\"n\") }, _ => Show(\"m\") }")]
+    public async Task Generate_Should_NotWarn_When_TheSubjectOfASwitchDeclaresAVariable(string choice)
+        => await AssertSameAsync($"FindName(Id).Then(s => {choice}).Map(y => Data.Kind(y))");
+
+    // Each of these reads an arm before the one that gives the value, though another arm has a similar test.
+    [Theory]
+    [InlineData("Id switch { 5 when s is null => Show(\"n\"), 5 => Show(s), _ => Show(\"m\") }")]
+    [InlineData("Id switch { _ when s is null => Show(\"n\"), 5 when s is null => Show(\"m\"), _ => Show(s) }")]
+    [InlineData(
+        "Id switch { _ when 2 > 1 && s is null => Show(\"n\"), _ when 1 > 2 && s is null => Show(\"m\"), _ => Show(s) }")]
+    [InlineData(
+        "Id switch { 1 when s is null => Show(\"n\"), 5 when s is null => Show(\"m\"), > 0 and < 6 and not 1 => Show(\"o\"), _ => Show(\"p\") }")]
+    [InlineData(
+        "Id switch { > 3 when s is null => Show(\"n\"), > 1 when s is null => Show(\"m\"), > 2 => Show(s), _ => Show(\"o\") }")]
+    [InlineData(
+        "Id switch { _ when s is null || s.Length > 8 => Show(\"n\"), _ when s.Length > 7 => Show(s), _ => Show(s) }")]
+    [InlineData("Id switch { 1 or 5 when s is null => Show(\"n\"), 5 => Show(s), _ => Show(\"m\") }")]
+    [InlineData("(Id, 1) switch { (5, _) when s is null => Show(\"n\"), (5, 1) => Show(s), _ => Show(\"m\") }")]
+    [InlineData(
+        "(true, Id) switch { (true, 1) when s is null => Show(\"n\"), (var b, 5) when b && s != null => Show(s), _ => Show(\"m\") }")]
+    [InlineData(
+        "Id switch { _ when s is null || s.Length > 8 => Show(\"n\"), _ when s is null || s.Length > 9 => Show(\"m\"), _ => Show(s) }")]
+    [InlineData(
+        "Id switch { _ when 1 > 2 || s is null => Show(\"n\"), _ when 2 > 1 || s is null => Show(s), _ => Show(\"m\") }")]
+    public async Task Generate_Should_NotWarn_When_OnlySomeArmsBeforeTheArmMatter(string choice)
+        => await AssertSameAsync($"FindName(Id).Then(s => {choice}).Map(y => Data.Kind(y))");
 
     // Two arms declare the same name, and the copy of the second one takes it as a parameter.
     [Fact]
@@ -239,6 +347,43 @@ public sealed class NarrowedValueTests
     [InlineData(
         "FindName(Id).Then(s => Id switch { 5 when s != null || Id > 1 => Show(s), _ => Show(\"b\") })",
         "CS8604")]
+    [InlineData("FindName(Id).Then(n => n switch { var s => Ok(s) }).Map(y => y.Trim())", "CS8602")]
+    [InlineData("FindName(Id).Then(n => n is var s && Id > 0 ? Ok(s) : Ok(n)).Map(y => y.Trim())", "CS8602")]
+    [InlineData("FindName(Id).Then(s => (s, Id) switch { (null, 7) => Show(\"n\"), (var t, _) => Show(t) })", "CS8604")]
+    [InlineData("FindName(Id).Then(s => s switch { Data.None when Id > 9 => Show(\"n\"), _ => Show(s) })", "CS8604")]
+    [InlineData(
+        "FindName(Id).Then(n => Id > 0 ? Count(1).Map(c => n) : Count(2).Map(c => n)).Map(y => y.Trim())",
+        "CS8602")]
+    [InlineData(
+        "FindName(Id).Then(n => Id > 0 ? Count(1).Map(c => (n, c)) : Ok((\"b\", 1))).Map(y => y.Item1.Trim())",
+        "CS8602")]
+    [InlineData(
+        "FindName(Id).Then(s => Delay(Id).Map(n => \"x\").OrElse(e => e switch { Late l when l.Code > 1 || s != null => Show(s), _ => Show(\"b\") }))",
+        "CS8604")]
+    [InlineData(
+        "Delay(Id).Map(n => \"x\").OrElse(e => e switch { Late l when l.Code > 1 => Show(l.Note), _ => Show(\"b\") })",
+        "CS8604")]
+    [InlineData(
+        "FindName(Id).Then(s => Delay(Id).Map(n => \"x\").OrElse(e => e switch { Late l when l.Code > 1 && s is null => Show(\"b\"), Late => Show(s), _ => Show(\"c\") }))",
+        "CS8604")]
+    [InlineData(
+        "FindName(Id).Then(s => Delay(Id).Map(n => \"x\").OrElse(e => e switch { Busy when s is null => Show(\"b\"), Late => Show(s), _ => Show(\"c\") }))",
+        "CS8604")]
+    [InlineData(
+        "FindName(Id).Then(s => (Data.Find(s, out var t) ? t.Length : 0) switch { > 0 when s != null || Id > 1 => Show(s), _ => Show(\"b\") })",
+        "CS8604")]
+    [InlineData(
+        "FindName(Id).Then(s => Id switch { 1 when s is null => Show(\"b\"), 5 => Show(s), _ => Show(\"c\") })",
+        "CS8604")]
+    [InlineData(
+        "FindName(Id).Then(s => Id switch { > 3 when s is null => Show(\"b\"), > 1 => Show(s), _ => Show(\"c\") })",
+        "CS8604")]
+    [InlineData(
+        "GetName(Id).Then(s => Id switch { 1 when s != null && s.Length > 1 => Show(\"b\"), 2 when s != null && s.Length > 2 => Show(\"c\"), _ => Show(s) })",
+        "CS8604")]
+    [InlineData(
+        "GetName(Id).Then(s => Id switch { > 9 when s != null && s.Length > 1 => Show(\"b\"), > 3 when s != null && s.Length > 2 => Show(\"c\"), > 2 => Show(s), _ => Show(\"d\") })",
+        "CS8604")]
     public void Generate_Should_KeepTheAuthoredWarning_When_TheValueMayBeNull(string body, string id)
     {
         foreach (var isReferenced in new[] { false, true })
@@ -256,6 +401,78 @@ public sealed class NarrowedValueTests
             Assert.Empty(run.GeneratorDiagnostics);
             Assert.Equal(id, Assert.Single(warnings[true]).Id);
             Assert.Equal(warnings[true], warnings[false].Distinct());
+        }
+    }
+
+    // C# warns where the value that may be null meets another branch.
+    [Theory]
+    [InlineData("n is var s ? Ok(s) : Ok(\"b\")", false)]
+    [InlineData("n switch { \"a\" => Ok(\"b\"), var s => Ok(s) }", false)]
+    [InlineData("Id > 0 ? Ok(\"b\") : Ok(n)", false)]
+    [InlineData("Id > 0 ? Count(1).Map(c => n) : GetName(1)", true)]
+    [InlineData("Id > 0 ? Count(1).Map(c => { return n; }) : GetName(1)", true)]
+    [InlineData("n is null ? Count(1).Map(c => n) : GetName(1)", true)]
+    public void Generate_Should_WarnAsCSharp_When_OnlyOneBranchMayBeNull(string choice, bool isReadWithWarning)
+        => AssertReadWarning($"FindName(Id).Then(n => {choice}).Map(y => y.Trim())", isReadWithWarning);
+
+    [Theory]
+    [InlineData("n is { } and [var v, ..] ? Ok(v) : Ok(\"b\")")]
+    [InlineData("n is [var v, ..] ? Ok(v) : Ok(\"b\")")]
+    public void Generate_Should_WarnAsCSharp_When_AnElementOfTheListMayBeNull(string choice)
+        => AssertReadWarning(
+            $"Ok(new string?[] {{ null }}).Then(n => {choice}).Map(y => y.Trim())",
+            isReadWithWarning: false);
+
+    // C# reports these at the branch. The generated code gives no second warning there.
+    [Theory]
+    [InlineData("n is Data.None and var v ? Ok(v) : Ok(\"b\")")]
+    [InlineData("n switch { ({ } or null) and var v when Id > 0 => Ok(v), _ => Ok(\"b\") }")]
+    public void Generate_Should_LeaveTheWarningToTheAuthoredCode_When_AMatchedValueMayBeNull(string choice)
+        => AssertReadWarning($"FindName(Id).Then(n => {choice}).Map(y => y.Trim())", isReadWithWarning: false);
+
+    [Fact]
+    public void Generate_Should_LeaveTheWarningToTheAuthoredCode_When_ASliceMayHaveNullElements()
+        => AssertReadWarning(
+            "Ok(new string?[] { null }).Then(n => n is [_, .. var v] ? Ok(v) : Ok(new string[] { \"b\" }))"
+                + ".Map(y => y.Length + \"\")",
+            isReadWithWarning: false);
+
+    // A known fault: C# gives no warning here. The other rows of this class keep such warnings out.
+    [Theory]
+    [InlineData(false, "CS8603")]
+    [InlineData(true, "CS8620")]
+    public void Generate_Should_StillGiveAFalseWarning_When_AWrapperTakesTheDefaultLiteralBesideAChild(
+        bool isReferenced,
+        string id)
+    {
+        // act
+        var run = Create("Lead(default, Ok(\"x\")).Map(n => n ?? \"none\")", "Child", isReferenced).Run();
+
+        // assert
+        var warning = Assert.Single(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
+        Assert.Equal(id, warning.Id);
+        Assert.False(run.Input.ContainsSyntaxTree(warning.Location.SourceTree));
+    }
+
+    private static void AssertReadWarning(string body, bool isReadWithWarning)
+    {
+        foreach (var isReferenced in new[] { false, true })
+        {
+            // act
+            var run = Create(body, "Child", isReferenced).Run();
+
+            // assert
+            var warnings = run
+                .Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)
+                .ToLookup(
+                    diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree),
+                    static diagnostic => diagnostic.Id);
+            Assert.Empty(run.GeneratorDiagnostics);
+            Assert.Equal(isReadWithWarning ? ["CS8602", "CS8619"] : ["CS8619"], warnings[true].Order());
+            Assert.Equal(isReadWithWarning ? ["CS8602"] : [], warnings[false]);
         }
     }
 

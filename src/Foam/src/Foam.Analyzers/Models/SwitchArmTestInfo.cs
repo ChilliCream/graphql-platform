@@ -8,15 +8,23 @@ namespace Foam.Analyzers.Models;
 /// </summary>
 internal sealed record SwitchArmTestInfo(TextSpan Span)
 {
+    // The guard with its keyword. Empty for an arm without one.
+    public TextSpan Guard { get; init; }
+
     /// <summary>
     /// The test proves nothing by itself, as in an arm that takes every value that the arms before it leave.
     /// </summary>
     public bool IsEmpty { get; init; }
 
     /// <summary>
-    /// The arm can take a value that is null, so the arms after it can know that the value is not null.
+    /// The arms before this one whose failure can change what is known about null here.
     /// </summary>
-    public bool CanTakeNull { get; init; }
+    public EquatableArray<int> Before { get; init; }
+
+    /// <summary>
+    /// The guards that lead to this arm of an error switch mean nothing without the patterns of their arms.
+    /// </summary>
+    public bool NeedsErrorPatterns { get; init; }
 
     // The variables that the pattern and the guard declare outside their lambdas.
     public EquatableArray<ConditionVariableInfo> Variables { get; init; }

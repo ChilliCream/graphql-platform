@@ -33,40 +33,44 @@ internal sealed partial class PlanLowering
         ];
     }
 
-    // An arm runs when its test holds and those of the arms before it do not. Of those, only one that can take null
-    // tells something about the value.
+    // An arm runs when its test holds and those of the arms before it do not.
     private void AddBranches(SwitchOperandsInfo match, IReadOnlyList<Slot> scope)
     {
         var branches = new List<EnclosingBranch>();
         TextSpan? subject = match.UnwrappedSubject is null ? match.Subject.Span : null;
-        var before = new List<SwitchArmTestInfo>();
         for (var i = 0; i < match.Tests.Count; i++)
         {
             var test = match.Tests[i];
-            if (!test.IsEmpty || before.Count != 0)
+            if (test.IsEmpty && test.Before.Count == 0)
             {
-                SwitchArmTestInfo[] tests = [.. before, test];
-                TextSpan[] spans = [.. tests.Select(static item => item.Span)];
-                var restated = subject is null ? spans : [subject.Value, .. spans];
-                branches.Add(
-                    new(match.Results[i], [.. restated.SelectMany(span => Reads(span, scope)).Distinct()])
-                    {
-                        IsSwitch = true,
-                        Subject = subject,
-                        Tests = spans,
-                        Variables = [.. tests.SelectMany(static item => item.Variables)],
-                        Uses =
-                        [
-                            .. subject is null ? default : match.SubjectUses,
-                            .. tests.SelectMany(static item => item.Uses)
-                        ],
-                        Holds = true
-                    });
+                continue;
             }
-            if (test.CanTakeNull)
-            {
-                before.Add(test);
-            }
+
+            SwitchArmTestInfo[] tests = [.. test.Before.Select(earlier => match.Tests[earlier]), test];
+            var statesPatterns = subject is not null || test.NeedsErrorPatterns;
+            TextSpan[] spans = [.. tests.Select(item => statesPatterns ? item.Span : item.Guard)];
+            var restated = subject is null ? spans : [subject.Value, .. spans];
+            branches.Add(
+                new(match.Results[i], [.. restated.SelectMany(span => Reads(span, scope)).Distinct()])
+                {
+                    IsSwitch = true,
+                    Subject = subject,
+                    StatesPatterns = statesPatterns,
+                    Tests = spans,
+                    Variables =
+                    [
+                        .. match.SubjectVariables,
+                        .. tests.SelectMany((item, index) =>
+                            item.Variables.Where(variable => spans[index].Contains(variable.Identifier))
+                        )
+                    ],
+                    Uses =
+                    [
+                        .. subject is null ? default : match.SubjectUses,
+                        .. tests.SelectMany((item, index) => item.Uses.Where(use => spans[index].Contains(use.Span)))
+                    ],
+                    Holds = true
+                });
         }
         _branches[match.Keyword.Start] = [.. branches];
     }
@@ -364,9 +368,11 @@ internal sealed partial class PlanLowering
         var text = Restate(enclosing.Tests[enclosing.Tests.Length - 1]);
         if (enclosing.IsSwitch)
         {
-            // The tests of an error switch are guards without their patterns.
-            var pattern = enclosing.Subject is null ? "_ " : "";
-            var value = enclosing.Subject is { } subject ? Restate(subject) : "true";
+            // The copy has no value for the subject of an error switch.
+            var pattern = enclosing.StatesPatterns ? "" : "_ ";
+            var value =
+                enclosing.Subject is { } subject ? Restate(subject)
+                : enclosing.StatesPatterns ? "new object()" : "true";
             // The compiler takes from its own switch what the arm proves, because no other arm gives a value. A
             // variable of the arm ends with it.
             var others = enclosing.Tests.Take(enclosing.Tests.Length - 1);
@@ -426,14 +432,17 @@ internal sealed partial class PlanLowering
         => (use.Flags & ConditionUseFlags.AnonymousMember) != 0 ? $"{_text.ToString(use.Span)} = {local}"
         : (use.Flags & ConditionUseFlags.TupleElement) != 0 ? $"{_text.ToString(use.Span)}: {local}" : local;
 
-    // A branch of a conditional or a switch with the authored tests that lead to it. The tests of a switch are those of
-    // its arms up to this one.
+    // A branch of a conditional or a switch with the authored tests that lead to it. The last test of a switch is the
+    // one of the arm.
     private sealed record EnclosingBranch(TextSpan Branch, Slot[] Reads)
     {
         public bool IsSwitch { get; init; }
 
         // None for an error switch.
         public TextSpan? Subject { get; init; }
+
+        // Whether the tests of a switch start with their patterns. Those of an error switch can be guards alone.
+        public bool StatesPatterns { get; init; }
 
         public TextSpan[] Tests { get; init; } = [];
 
