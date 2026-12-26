@@ -206,6 +206,8 @@ builder.Services
 
 On a [Kafka stream endpoint](./transports/kafka.md#decide-what-happens-when-a-record-fails), Mocha skips `TransportCircuitBreaker`, `ConcurrencyLimiter`, `DeadLetter`, `Fault`, `Redelivery` and `CircuitBreaker`. Custom receive middleware still runs, including middleware registered before or after one of those steps. Let failures propagate to the stream endpoint. If you swallow an exception, the endpoint can advance past the record.
 
+If you limit how many records can enter the pipeline, check [how receive middleware affects batch size](./handlers-and-consumers.md#receive-middleware-and-batch-size). When Mocha splits a failed stream batch, the original receive pipelines see an `OperationCanceledException` instead of the handler's exception. Let it propagate without recording or counting it as a failure. The records run again individually.
+
 # Dispatch middleware
 
 Dispatch middleware wraps the outbound path. Use it for concerns on every outgoing message: adding headers, enforcing message schemas, or enriching with correlation context.

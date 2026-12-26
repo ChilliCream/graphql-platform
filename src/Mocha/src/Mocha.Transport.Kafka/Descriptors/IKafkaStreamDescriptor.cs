@@ -7,7 +7,7 @@ public interface IKafkaStreamDescriptor
 {
     /// <summary>
     /// Consumes the topic with a handler. A handler runs on the streams that name it, and on no other
-    /// endpoint of this transport.
+    /// endpoint of this transport. A batch handler gets consecutive records of one partition.
     /// </summary>
     /// <returns>The descriptor for method chaining.</returns>
     IKafkaStreamDescriptor Handler<THandler>() where THandler : class, IHandler;
@@ -33,15 +33,16 @@ public interface IKafkaStreamDescriptor
     IKafkaStreamDescriptor StartFrom(StreamPosition position);
 
     /// <summary>
-    /// Sets the number of partitions that are handled at the same time in this process. The default is
-    /// twice the number of processors.
+    /// Sets the number of partitions that are handled at the same time in this process, each with
+    /// one record or one batch. The default is twice the number of processors.
     /// </summary>
     /// <param name="maxConcurrency">A number greater than zero.</param>
     /// <returns>The descriptor for method chaining.</returns>
     IKafkaStreamDescriptor MaxConcurrency(int maxConcurrency);
 
     /// <summary>
-    /// Configures what happens when a record still fails after its retries. The default is to block.
+    /// Configures what happens when a record still fails after its retries. The default is to
+    /// block. The records of a failed batch of several are first handled again one at a time.
     /// </summary>
     /// <param name="configure">A delegate that chooses the action.</param>
     /// <returns>The descriptor for method chaining.</returns>

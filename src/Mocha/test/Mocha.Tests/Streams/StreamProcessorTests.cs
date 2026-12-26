@@ -29,6 +29,21 @@ public sealed class StreamProcessorTests
     }
 
     [Fact]
+    public async Task Receive_Should_NotAskForTheType_When_TheEndpointHasNoBatchHandler()
+    {
+        // arrange
+        await using var app = await StreamProcessorHarness.CreateAsync();
+        await app.AssignAsync(0);
+
+        // act
+        app.Receive(0, 0);
+        (await app.Gate.NextAsync()).Succeed();
+
+        // assert
+        Assert.Equal(0, app.Endpoint.ResolvedRecords);
+    }
+
+    [Fact]
     public async Task Receive_Should_HandleAsManyPartitionsAsConfigured_When_MorePartitionsHaveRecords()
     {
         // arrange

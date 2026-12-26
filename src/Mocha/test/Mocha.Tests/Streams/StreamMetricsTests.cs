@@ -280,7 +280,7 @@ public sealed class StreamMetricsTests
         var processor = new StreamProcessor<FakeRecord>(
             app.Endpoint,
             app.Source,
-            app.Gate.ExecuteAsync,
+            (record, _, cancellationToken) => app.Gate.ExecuteAsync(record, cancellationToken),
             app.DeadLetters.WriteAsync,
             app.Time,
             app.Endpoint.EndpointLogger);

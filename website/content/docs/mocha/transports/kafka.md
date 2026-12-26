@@ -10,7 +10,7 @@ An order is paid, then shipped. Your handler for the payment needs a retry. If a
 
 In Kafka, you publish events to a named **topic**, such as `orders`. Kafka appends each event as a **record** to one of the topic's **partitions**. Think of each partition as a separate, ordered list. Use the order ID as the record's **key** so that all events for one order go to the same list.
 
-A Mocha **stream endpoint** reads each partition one record at a time, in the order Kafka stored the records. While the payment retries, the shipment waits. Other partitions can keep moving. Orders that share the blocked partition have to wait too.
+A Mocha **stream endpoint** processes each partition in the order Kafka stored the records, individually or [in batches](../handlers-and-consumers.md#read-a-kafka-partition-in-batches). While the payment retries, the shipment waits. Other partitions can keep moving. Orders that share the blocked partition have to wait too.
 
 # Publish and consume order events
 
@@ -179,7 +179,9 @@ A stream binding only tells Mocha where to read. Use `ToKafkaTopic` to choose wh
 
 # Decide what happens when a record fails
 
-Suppose the payment handler cannot reach the database. Mocha runs any retries in your [exception policy](../exception-policies.md) in place. If you configure delayed redelivery, Mocha logs a warning at startup and ignores that step on a stream. A final action in the matching rule takes precedence over the endpoint's settings:
+Suppose the payment handler cannot reach the database. Mocha runs any retries in your [exception policy](../exception-policies.md) in place. If you configure delayed redelivery, Mocha logs a warning at startup and ignores that step on a stream.
+
+A final action applies only to a record that fails on its own. If a [batch still fails after retries](../handlers-and-consumers.md#when-a-batch-fails), Mocha tries its records individually first. The matching rule takes precedence over the endpoint's settings:
 
 - `Discard()` finishes the record without saving a copy.
 - `DeadLetter()` writes a copy to an error topic before letting the next record run.
@@ -485,7 +487,7 @@ On shutdown, allow up to 20 seconds for running handlers, 5 seconds for the fina
 
 ## When to use a queue instead
 
-Use a queue transport alongside Kafka for request/reply, request handlers with or without a response, sagas, batch handlers or delayed redelivery. A request to Kafka fails immediately. For [scheduled publishing](../scheduling.md), configure `UsePostgresScheduling()`. The Kafka transport does not support Kafka transactions or a schema registry.
+Use a queue transport alongside Kafka for request/reply, request handlers with or without a response, sagas or delayed redelivery. A request to Kafka fails immediately. For [scheduled publishing](../scheduling.md), configure `UsePostgresScheduling()`. The Kafka transport does not support Kafka transactions or a schema registry.
 
 # Next steps
 

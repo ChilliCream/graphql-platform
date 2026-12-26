@@ -110,10 +110,13 @@ public partial class MessageBusBuilder
                     throw ThrowHelper.RequestHandlerNotSupportedOnStream(consumer.Name, name, group);
                 }
 
-                if (consumer.GetType() is { IsGenericType: true } type
-                    && type.GetGenericTypeDefinition() == typeof(BatchConsumer<,>))
+                // The batches of a partition run one after another.
+                if (consumer is BatchConsumer { Options.MaxConcurrentBatches: > 1 })
                 {
-                    throw ThrowHelper.BatchHandlerNotSupportedOnStream(consumer.Name, name, group);
+                    throw ThrowHelper.StreamConcurrentBatchesNotSupported(
+                        consumer.Name,
+                        name,
+                        group);
                 }
 
                 // Only AOT mode without the source generator leaves a tombstone type without one.
