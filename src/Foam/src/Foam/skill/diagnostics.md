@@ -41,6 +41,11 @@ The warning [FOAM701](../diagnostics/foam701.md) means that the build ran withou
 | A Mocha message that does not fit its step | FOAM601 to FOAM603 | See [Mocha](mocha.md) |
 | A method outside of a step with the name of the step it returns, such as `RenameProject RenameProject(int id, string name) => RenameProject(id, name)`. It calls itself. | [FOAM604](../diagnostics/foam604.md) | Another method name, such as `Rename`, or `Projects.Steps.RenameProject(id, name)` |
 
+| Hot Chocolate resolver            | Diagnostic                           | Fix                                      |
+| --------------------------------- | ------------------------------------ | ---------------------------------------- |
+| A resolver step without a value   | [FOAM606](../diagnostics/foam606.md) | Return the changed object or its ID      |
+| A resolver that hides its step    | [FOAM607](../diagnostics/foam607.md) | A method returning one non-generic step  |
+
 The shapes below are what a composition most often gets wrong. Each one hides a step from the plan.
 
 ```csharp

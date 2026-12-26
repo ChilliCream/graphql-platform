@@ -196,4 +196,5 @@ Failed: ProjectNotFound { Id = 3 }
 - [Testing](testing.md): a test of a leaf or a use case, or replacing a step in a test.
 - [Observing](observing.md): timing, logging or tracing steps.
 - [Diagnostics](diagnostics.md): a FOAM id, or a build error in a step that you do not understand.
-- [Mocha](mocha.md): a step sent as a message, when the project uses Mocha. The [docs index](../llms.txt) lists the guides for people, which go deeper.
+- [Hot Chocolate](hotchocolate.md): return a step from a GraphQL resolver.
+- [Mocha](mocha.md): send a step as a message. The [docs index](../llms.txt) lists the guides for people.

@@ -18,6 +18,7 @@ public partial class GuideTests
         "composition",
         "conditions",
         "diagnostics",
+        "hotchocolate",
         "mocha",
         "observing",
         "recovery",
@@ -95,7 +96,7 @@ public partial class GuideTests
     public async Task Skill_Should_CompileWithoutADiagnostic_When_UsingEveryCorrectBlock(string page)
     {
         // arrange
-        var test = SkillCompilation(SkillFiles(page));
+        var test = SkillCompilation(page, SkillFiles(page));
 
         // act
         var run = test.Run();
@@ -129,7 +130,7 @@ public partial class GuideTests
         }
 
         // act
-        var run = SkillCompilation(files).Run(allowAuthoredErrors: expected.Count > 0);
+        var run = SkillCompilation(page, files).Run(allowAuthoredErrors: expected.Count > 0);
         var issues = await run.AnalyzeAsync();
 
         // assert
@@ -178,7 +179,7 @@ public partial class GuideTests
         const string page = "testing";
 
         // act
-        var passed = await RunTestsAsync(SkillCompilation(SkillFiles(page)));
+        var passed = await RunTestsAsync(SkillCompilation(page, SkillFiles(page)));
 
         // assert
         Assert.Equal(TestMarker().Count(ReadSkillPage(page)), passed);
@@ -203,15 +204,29 @@ public partial class GuideTests
         }
     }
 
-    private static CompilationTest SkillCompilation(Dictionary<string, string> files)
+    private static CompilationTest SkillCompilation(string page, Dictionary<string, string> files)
     {
+        var withHotChocolate = page == "hotchocolate";
         var test = new CompilationTest(
             ImplicitUsings,
             outputKind: files.ContainsKey(ProgramFile)
                 ? OutputKind.ConsoleApplication
                 : OutputKind.DynamicallyLinkedLibrary,
             withResilience: true,
-            withMocha: true);
+            withMocha: true,
+            withHotChocolate: withHotChocolate,
+            withImplementationOutput: withHotChocolate);
+        if (withHotChocolate)
+        {
+            var folder = Path.Combine(FindFoamRoot(), "examples", "HotChocolate");
+            var models = Directory.EnumerateFiles(Path.Combine(folder, "Model"), "*.cs");
+            var steps = Directory.EnumerateFiles(Path.Combine(folder, "Steps"), "*.cs");
+            foreach (var file in models.Concat(steps))
+            {
+                test.Add(File.ReadAllText(file), file);
+            }
+        }
+
         AddDependencyInjection(test);
         foreach (var type in new[] { typeof(System.Diagnostics.ActivitySource), typeof(Assert), typeof(FactAttribute) })
         {

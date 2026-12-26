@@ -33,7 +33,10 @@ fi
 # Check the instructions available to someone with only the package.
 package="$NUGET_PACKAGES/foam/0.1.0"
 docs="$package/docs"
-for entry in index.md diagnostics/foam401.md agents/{SKILL,composition,conditions,diagnostics,mocha,observing,recovery,resources,running,testing,wrappers}.md composition/when-all.md observing-steps.md testing.md architecture.md llms.txt; do
+for entry in index.md diagnostics/foam401.md \
+    agents/{SKILL,composition,conditions,diagnostics,hotchocolate,mocha,observing}.md \
+    agents/{recovery,resources,running,testing,wrappers}.md \
+    composition/when-all.md observing-steps.md testing.md architecture.md llms.txt; do
     if [[ ! -f "$docs/$entry" ]]; then
         echo "Missing package entry: docs/$entry"
         exit 1
