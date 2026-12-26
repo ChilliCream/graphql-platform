@@ -16,6 +16,7 @@ internal sealed class ExecutionState
 
     private readonly List<ExecutionNode> _stack = [];
     private readonly List<ExecutionNode> _ready = [];
+    private readonly List<IOperationPlanNode> _skippedDependents = [];
     private readonly List<int> _trackedNodeStateSlots = [];
     private readonly List<int> _trackedDependencySlots = [];
     private readonly ConcurrentQueue<ExecutionNodeResult> _completedResults = new();
@@ -161,6 +162,7 @@ internal sealed class ExecutionState
     {
         _stack.Clear();
         _ready.Clear();
+        _skippedDependents.Clear();
         _backlogCount = 0;
         ClearFailedOrSkippedBitset();
 
@@ -329,6 +331,12 @@ internal sealed class ExecutionState
             {
                 var hasFailedDependency = HasFailedDependency(def);
                 MarkNodeAsSkipped(def.Id, hasFailedDependency);
+
+                if (node is OperationBatchExecutionNode)
+                {
+                    _skippedDependents.Add(def);
+                }
+
                 hasFailed |= hasFailedDependency;
             }
         }
@@ -413,9 +421,51 @@ internal sealed class ExecutionState
     }
 
     /// <summary>
+    /// Completes the lookup targets that no node fetched. All started nodes must have completed,
+    /// since a field gets an error only when no other node delivered its value.
+    /// </summary>
+    public void CompleteRemainingTargets()
+    {
+        // The nodes complete in any order, the errors are reported in the order of the plan, and a
+        // missing requirement is reported before the non-null violations it leads to.
+        if (_skippedDependents.Count > 1)
+        {
+            _skippedDependents.Sort(
+                (a, b) => IsNodeFailed(a.Id) == IsNodeFailed(b.Id)
+                    ? a.Id.CompareTo(b.Id)
+                    : IsNodeFailed(a.Id) ? -1 : 1);
+        }
+
+        var index = 0;
+
+        for (; index < _skippedDependents.Count && IsNodeFailed(_skippedDependents[index].Id); index++)
+        {
+            if (!_cts.IsCancellationRequested)
+            {
+                _context.CompleteSkippedTargets(_skippedDependents[index]);
+            }
+        }
+
+        if (!_cts.IsCancellationRequested)
+        {
+            _context.CompleteUnmappedTargets();
+        }
+
+        for (; index < _skippedDependents.Count; index++)
+        {
+            if (!_cts.IsCancellationRequested)
+            {
+                _context.CompleteSkippedTargets(_skippedDependents[index]);
+            }
+        }
+
+        _skippedDependents.Clear();
+    }
+
+    /// <summary>
     /// Skips <paramref name="node"/> and every dependent that requires it. With
-    /// <paramref name="completeDependents"/>, the lookup targets of each skipped dependent are completed,
-    /// and with <paramref name="hasFailed"/>, the skipped nodes count as failed.
+    /// <paramref name="completeDependents"/>, <see cref="CompleteRemainingTargets"/> completes the lookup
+    /// targets of each skipped dependent, and with <paramref name="hasFailed"/>, the skipped nodes count as failed.
     /// </summary>
     public void SkipNode(IOperationPlan plan, ExecutionNode node, bool completeDependents, bool hasFailed)
     {
@@ -432,13 +482,9 @@ internal sealed class ExecutionState
 
             MarkNodeAsSkipped(current.Id, hasFailed);
 
-            // A dependent that a skipped or failed dependency keeps from running leaves its
-            // non-null fields without a value, unless the execution already halted.
-            if (completeDependents
-                && !ReferenceEquals(current, node)
-                && !_cts.IsCancellationRequested)
+            if (completeDependents && !ReferenceEquals(current, node))
             {
-                _context.CompleteSkippedTargets(current);
+                _skippedDependents.Add(current);
             }
 
             // When a batch node is skipped without executing, every operation

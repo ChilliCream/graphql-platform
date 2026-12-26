@@ -74,13 +74,14 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
 
         // act
         var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
             [s_items],
             [],
             requirements,
             candidates: null,
             s_lookupSelections,
-            out _,
-            out var canExecutionContinue);
+            out _);
+        var canExecutionContinue = scenario.Store.CompleteUnmappedTargets();
 
         // assert
         Assert.Empty(variables);
@@ -107,13 +108,14 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
 
         // act
         var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
             [s_items],
             [],
             requirements,
             candidates: null,
             s_lookupSelections,
-            out _,
-            out var canExecutionContinue);
+            out _);
+        var canExecutionContinue = scenario.Store.CompleteUnmappedTargets();
 
         // assert
         Assert.True(canExecutionContinue);
@@ -134,13 +136,14 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
 
         // act
         var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
             [s_items, s_items],
             [],
             requirements,
             candidates: null,
             s_lookupSelections,
-            out _,
-            out var canExecutionContinue);
+            out _);
+        var canExecutionContinue = scenario.Store.CompleteUnmappedTargets();
 
         // assert
         Assert.Empty(variables);
@@ -151,6 +154,57 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
                 "A value that this field requires is not available. items[1].label"
             ],
             scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CompleteSkippedTargets_Should_ReportMissingValue_When_TypeConditionOfOtherRequirementDoesNotMatch(
+        bool typedRequirementFirst)
+    {
+        // arrange
+        using var scenario = new Scenario(ErrorHandlingMode.Null);
+        var typed = CreateRequirement("__fusion_1_media", "media<Photo>.id", "String");
+        var missing = CreateRequirement("__fusion_2_title", "title", "String");
+
+        // act
+        var canExecutionContinue = scenario.Store.CompleteSkippedTargets(
+            [s_items],
+            typedRequirementFirst ? [typed, missing] : [missing, typed],
+            s_lookupSelections,
+            hasFailedDependency: true);
+
+        // assert
+        Assert.True(canExecutionContinue);
+        Assert.Equal(
+            [
+                "A value that this field requires is not available. items[0].label",
+                "A value that this field requires is not available. items[1].label"
+            ],
+            scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
+    }
+
+    [Fact]
+    public void CompleteUnmappedTargets_Should_KeepValue_When_OtherLookupDeliveredFieldOfWithheldTarget()
+    {
+        // arrange
+        using var scenario = new Scenario(ErrorHandlingMode.Propagate);
+        scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
+            [s_items],
+            [],
+            [CreateRequirement("__fusion_1_title", "title", "String")],
+            candidates: null,
+            s_lookupSelections,
+            out _);
+        scenario.AddItems("""{"data":{"items":[{"label":"a"},{"label":"b"}]}}""", "{ items { label } }");
+
+        // act
+        var canExecutionContinue = scenario.Store.CompleteUnmappedTargets();
+
+        // assert
+        Assert.True(canExecutionContinue);
+        Assert.Null(scenario.Store.Errors);
     }
 
     private static OperationRequirement CreateRequirement(string key, string selectionMap, string type)
@@ -193,28 +247,31 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
                 deferFlags: default,
                 pathSegmentLocalPoolCapacity: 16);
 
-            var payload =
+            AddItems(
                 """
                 {"data":{"items":[
                 {"id":"a","media":{"__typename":"Photo","id":"m1"},"tags":[{"name":"x"},{}]},
                 {"id":null,"media":{"__typename":"Video","id":"m2"},"tags":[{"name":"z"}]}
                 ]}}
-                """u8.ToArray();
-            var document = SourceResultDocument.Parse(_sourceArena, payload, payload.Length);
-            var added = Store.AddPartialResults(
-                SelectionPath.Root,
-                [new SourceSchemaResult(CompactPath.Root, document)],
-                ResultSelectionSet.Create(
-                    Utf8GraphQLParser.Syntax.ParseSelectionSet(
-                        "{ items { id media { __typename id } tags { name } } }"),
-                    s_schema),
-                containsErrors: false);
-            Assert.True(added);
+                """,
+                "{ items { id media { __typename id } tags { name } } }");
         }
 
         public FetchResultStore Store { get; } = new();
 
         public Operation Operation { get; }
+
+        public void AddItems(string response, string selectionSet)
+        {
+            var payload = Encoding.UTF8.GetBytes(response);
+            var document = SourceResultDocument.Parse(_sourceArena, payload, payload.Length);
+            var added = Store.AddPartialResults(
+                SelectionPath.Root,
+                [new SourceSchemaResult(CompactPath.Root, document)],
+                ResultSelectionSet.Create(Utf8GraphQLParser.Syntax.ParseSelectionSet(selectionSet), s_schema),
+                containsErrors: false);
+            Assert.True(added);
+        }
 
         public void Dispose()
         {

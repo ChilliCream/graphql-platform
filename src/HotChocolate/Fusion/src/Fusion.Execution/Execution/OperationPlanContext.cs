@@ -973,59 +973,56 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     /// <summary>
-    /// Creates the variable value sets of a lookup and completes every target that gets no variable set:
-    /// each field of <paramref name="resultSelectionSet"/> on a target that misses a required value
-    /// reports that the requirement is not available, and every other non-null field reports a non-null
-    /// violation.
+    /// Creates the variable value sets of a lookup. The targets that get no variable set are completed by
+    /// <see cref="CompleteUnmappedTargets"/>.
     /// </summary>
-    /// <returns>
-    /// <c>true</c>, if the execution can continue.
-    /// <c>false</c>, if the execution was halted.
-    /// </returns>
-    internal bool TryCreateLookupVariableValueSets(
+    internal ImmutableArray<VariableValues> CreateLookupVariableValueSets(
+        int operationId,
         ReadOnlySpan<SelectionPath> selectionSets,
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         EntityReuseCandidateList? candidates,
         ResultSelectionSet resultSelectionSet,
-        out ImmutableArray<VariableValues> variableValueSets,
         out int reusedCount)
     {
         // Imported requirements carry the variable sets of the enclosing scope, which this
         // result's targets cannot be matched against.
         if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
         {
-            variableValueSets = CreateVariableValueSets(
+            return CreateVariableValueSets(
                 selectionSets,
                 forwardedVariables,
                 requirements,
                 candidates,
                 out reusedCount);
-            return true;
         }
 
-        variableValueSets = _resultStore.CreateLookupVariableValueSets(
+        return _resultStore.CreateLookupVariableValueSets(
+            operationId,
             selectionSets,
             GetPathThroughVariables(forwardedVariables),
             requirements,
             forwardedVariables.Length == 0 ? candidates : null,
             resultSelectionSet,
-            out reusedCount,
-            out var canExecutionContinue);
+            out reusedCount);
+    }
 
-        if (!canExecutionContinue)
+    /// <summary>
+    /// Completes the lookup targets that got no variable set.
+    /// </summary>
+    internal void CompleteUnmappedTargets()
+    {
+        if (!_resultStore.CompleteUnmappedTargets())
         {
             ExecutionState.CancelProcessing();
         }
-
-        return canExecutionContinue;
     }
 
     /// <summary>
     /// Completes the lookup targets of <paramref name="node"/>, which a skipped or failed dependency kept
     /// from running: below a failed dependency, each field reports that its requirement is not available.
     /// </summary>
-    internal void CompleteSkippedTargets(ExecutionNode node)
+    internal void CompleteSkippedTargets(IOperationPlanNode node)
     {
         switch (node)
         {
@@ -1039,6 +1036,10 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                         _executionState.HasFailedDependency(operation));
                 }
 
+                break;
+
+            case OperationDefinition operation:
+                CompleteSkippedTargets(operation);
                 break;
 
             case OperationBatchExecutionNode batch:
