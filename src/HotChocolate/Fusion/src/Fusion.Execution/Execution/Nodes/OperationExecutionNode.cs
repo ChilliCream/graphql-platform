@@ -135,16 +135,16 @@ public sealed class OperationExecutionNode : ExecutionNode
         {
             variables = context.CreateVariableValueSets(_target, _forwardedVariables, _requirements);
         }
-        else if (!context.TryCreateLookupVariableValueSets(
-            [_target],
-            _forwardedVariables,
-            _requirements,
-            context.GetEntityReuseCandidates(Id),
-            _resultSelectionSet,
-            out variables,
-            out reusedCount))
+        else
         {
-            return ExecutionStatus.Failed;
+            variables = context.CreateLookupVariableValueSets(
+                Id,
+                [_target],
+                _forwardedVariables,
+                _requirements,
+                context.GetEntityReuseCandidates(Id),
+                _resultSelectionSet,
+                out reusedCount);
         }
 
         if (variables.Length == 0 && (_requirements.Length > 0 || _forwardedVariables.Length > 0))
