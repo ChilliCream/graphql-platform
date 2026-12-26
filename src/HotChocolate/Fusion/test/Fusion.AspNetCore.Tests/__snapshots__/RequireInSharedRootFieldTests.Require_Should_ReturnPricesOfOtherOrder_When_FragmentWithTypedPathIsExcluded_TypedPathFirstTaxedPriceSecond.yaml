@@ -1,0 +1,526 @@
+title: Require_Should_ReturnPricesOfOtherOrder_When_FragmentWithTypedPathIsExcluded
+request:
+  document: |
+    query($a: Boolean!) {
+      firstOrder {
+        id
+        ... @include(if: $a) {
+          holderPrice
+          taxedPrice
+          price
+        }
+      }
+      other: firstOrder {
+        id
+        taxedPrice
+        price
+      }
+    }
+  variables: |
+    {
+      "a": false
+    }
+response:
+  body: |
+    {
+      "data": {
+        "firstOrder": {
+          "id": "o1"
+        },
+        "other": {
+          "id": "o2",
+          "taxedPrice": 214,
+          "price": 220
+        }
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        badge(bossId: String @require(field: "boss<Customer>.id")): String! @shareable
+        id: String!
+        discount: Int!
+        level: Int!
+        recentOrder: Order! @shareable
+      }
+
+      type Order @key(fields: "id") {
+        price(discount: Int @require(field: "customer.discount")): Int!
+        points(level: Int @require(field: "customer.level")): Int!
+        holderPrice(discount: Int @require(field: "holder<Customer>.discount")): Int!
+        taxedPrice(tax: Int @require(field: "customer.tax")): Int!
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_d6730365_2(
+              $__fusion_1_id: String!
+              $__fusion_2_discount: Int
+              $__fusion_4_tax: Int
+            ) {
+              orderById(id: $__fusion_1_id) {
+                price(discount: $__fusion_2_discount)
+                taxedPrice(tax: $__fusion_4_tax)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "o2",
+              "__fusion_2_discount": 20,
+              "__fusion_4_tax": 14
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "price": 220,
+                    "taxedPrice": 214
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_d6730365_3($__fusion_3_id: String!) {
+              customerById(id: $__fusion_3_id) {
+                discount
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "c2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 20
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+        firstOrder: Order!
+      }
+
+      type Company implements Person {
+        id: String!
+      }
+
+      type Customer implements Person @key(fields: "id") {
+        boss: Person
+        id: String!
+        recentOrder: Order! @shareable
+      }
+
+      type Order @key(fields: "id") {
+        customer: Customer @shareable
+        holder: Person
+        id: String!
+      }
+
+      interface Person {
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_d6730365_1($a: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $a) {
+                  customer {
+                    id
+                  }
+                  holder {
+                    __typename
+                    ... on Customer {
+                      id
+                    }
+                  }
+                }
+              }
+              other: firstOrder {
+                id
+                customer {
+                  id
+                }
+              }
+            }
+          variables: |
+            {
+              "a": false
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "firstOrder": {
+                    "id": "o1"
+                  },
+                  "other": {
+                    "id": "o2",
+                    "customer": {
+                      "id": "c2"
+                    }
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        id: String!
+        tax: Int!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_d6730365_4($__fusion_5_id: String!) {
+              customerById(id: $__fusion_5_id) {
+                tax
+              }
+            }
+          variables: |
+            {
+              "__fusion_5_id": "c2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "tax": 14
+                  }
+                }
+              }
+  - name: e
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderByBadge(badge: String! @is(field: "customer.badge")): Order
+          @lookup
+          @internal
+      }
+
+      type Customer {
+        badge: String! @shareable
+      }
+
+      type Order @key(fields: "customer { badge }") {
+        customer: Customer! @shareable
+        seal: String!
+      }
+operationPlan:
+  id: 7554ece464238d649a85f2963d9e57907d7004c60c1fe2192e801e9081bd4c89
+  operation:
+    - document: |
+        query($a: Boolean!) {
+          firstOrder {
+            id
+            ... @include(if: $a) {
+              holderPrice
+              taxedPrice
+              price
+              id @fusion__requirement
+              customer @fusion__requirement {
+                discount @fusion__requirement
+                id @fusion__requirement
+                tax @fusion__requirement
+              }
+              holder @fusion__requirement {
+                __typename @fusion__requirement
+                ... on Customer {
+                  discount @fusion__requirement
+                  id @fusion__requirement
+                }
+              }
+            }
+          }
+          other: firstOrder {
+            id
+            id @fusion__requirement
+            taxedPrice
+            price
+            customer @fusion__requirement {
+              discount @fusion__requirement
+              id @fusion__requirement
+              tax @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: e2d289ce5f156dfd622cd371322fc869
+      hash: d673036556910a8f722f3d582b37b62b
+      shortHash: d6730365
+  searchSpace: 5
+  expandedNodes: 16
+  nodes:
+    - id: 1
+      type: Operation
+      schema: b
+      operation:
+        name: Op_d6730365_1
+        kind: Query
+        document: |
+          query Op_d6730365_1($a: Boolean!) {
+            firstOrder {
+              id
+              ... @include(if: $a) {
+                customer {
+                  id
+                }
+                holder {
+                  __typename
+                  ... on Customer {
+                    id
+                  }
+                }
+              }
+            }
+            other: firstOrder {
+              id
+              customer {
+                id
+              }
+            }
+          }
+        hash: 13777275a753f417b063df11b218013847627669c02f595932a6804c1da395db
+        shortHash: "13777275"
+        xxHash: 5710566759333356908
+      resultSelectionSet: >-
+        { firstOrder other }
+      forwardedVariables:
+        - a
+    - id: 2
+      type: Operation
+      schema: a
+      operation:
+        name: Op_d6730365_2
+        kind: Query
+        document: |
+          query Op_d6730365_2(
+            $__fusion_1_id: String!
+            $__fusion_2_discount: Int
+            $__fusion_4_tax: Int
+          ) {
+            orderById(id: $__fusion_1_id) {
+              price(discount: $__fusion_2_discount)
+              taxedPrice(tax: $__fusion_4_tax)
+            }
+          }
+        hash: bbde402d310e35dcc6e4aeb690e099335601a23a8a3a9a7808123b473cfde5ac
+        shortHash: bbde402d
+        xxHash: 11714731533700961819
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { price taxedPrice }
+      source: $.orderById
+      target: $.other
+      batchingGroupId: 10
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.other
+          selectionMap: >-
+            id
+        - name: __fusion_2_discount
+          type: Int
+          path: $.other
+          selectionMap: >-
+            customer.discount
+        - name: __fusion_4_tax
+          type: Int
+          path: $.other
+          selectionMap: >-
+            customer.tax
+      dependencies:
+        - id: 1
+        - id: 3
+        - id: 4
+    - id: 5
+      type: Operation
+      schema: a
+      operation:
+        name: Op_d6730365_5
+        kind: Query
+        document: |
+          query Op_d6730365_5(
+            $__fusion_6_id: String!
+            $__fusion_7_discount: Int
+            $__fusion_9_tax: Int
+          ) {
+            orderById(id: $__fusion_6_id) {
+              price(discount: $__fusion_7_discount)
+              taxedPrice(tax: $__fusion_9_tax)
+            }
+          }
+        hash: 824341ac7d6b0f16412dea006fe783bb834597f9b2de7aeab71700b1bff464d5
+        shortHash: 824341ac
+        xxHash: 3464447939383475735
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { price taxedPrice }
+      source: $.orderById
+      target: $.firstOrder
+      batchingGroupId: 10
+      requirements:
+        - name: __fusion_6_id
+          type: String!
+          path: $.firstOrder
+          selectionMap: >-
+            id
+        - name: __fusion_7_discount
+          type: Int
+          path: $.firstOrder
+          selectionMap: >-
+            customer.discount
+        - name: __fusion_9_tax
+          type: Int
+          path: $.firstOrder
+          selectionMap: >-
+            customer.tax
+      conditions:
+        - variable: $a
+          passingValue: true
+      dependencies:
+        - id: 1
+        - id: 3
+        - id: 4
+    - id: 8
+      type: Operation
+      schema: a
+      operation:
+        name: Op_d6730365_8
+        kind: Query
+        document: |
+          query Op_d6730365_8($__fusion_11_discount: Int, $__fusion_12_id: String!) {
+            orderById(id: $__fusion_12_id) {
+              holderPrice(discount: $__fusion_11_discount)
+            }
+          }
+        hash: b1f04226c75aa6c30dc1fa7b4f5d6cbc8492df4feecce077e61fe622a4a31593
+        shortHash: b1f04226
+        xxHash: 8838076647106713051
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { holderPrice }
+      source: $.orderById
+      target: $.firstOrder
+      batchingGroupId: 10
+      requirements:
+        - name: __fusion_11_discount
+          type: Int
+          path: $.firstOrder
+          selectionMap: >-
+            holder<Customer>.discount
+        - name: __fusion_12_id
+          type: String!
+          path: $.firstOrder
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $a
+          passingValue: true
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: OperationBatch
+      schema: a
+      operation:
+        name: Op_d6730365_3
+        kind: Query
+        document: |
+          query Op_d6730365_3($__fusion_3_id: String!) {
+            customerById(id: $__fusion_3_id) {
+              discount
+            }
+          }
+        hash: af427517deb7c845660504da25cac49e26de60b223fa64381bd5127d154930d0
+        shortHash: af427517
+        xxHash: 8475166176759553648
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      targets:
+        - $.other.customer
+        - $.firstOrder.customer
+        - $.firstOrder.holder<Customer>
+      batchingGroupId: 11
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.other.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: OperationBatch
+      schema: c
+      operation:
+        name: Op_d6730365_4
+        kind: Query
+        document: |
+          query Op_d6730365_4($__fusion_5_id: String!) {
+            customerById(id: $__fusion_5_id) {
+              tax
+            }
+          }
+        hash: c9116db28fb5838781a363e1de8ed54d42519850621ae6eb8b0831eb9df50611
+        shortHash: c9116db2
+        xxHash: 7298634833084970310
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { tax }
+      source: $.customerById
+      targets:
+        - $.other.customer
+        - $.firstOrder.customer
+      batchingGroupId: 12
+      requirements:
+        - name: __fusion_5_id
+          type: String!
+          path: $.other.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

@@ -1,4 +1,4 @@
-id: 2d638a2efd906661b95332f46b8279f5b25fe0475b1e52e0b734418b294d53d8
+id: cc705508f4552c196ff3a264bf7c7ba24db23492f03f11754a9767c1102d2858
 operation:
   - document: |
       query($include: Boolean!) {
@@ -493,7 +493,7 @@ nodes:
       - id: 11
       - id: 13
   - id: 8
-    type: OperationBatch
+    type: Operation
     schema: seals
     operation:
       name: Op_123456789101112_8
@@ -511,9 +511,7 @@ nodes:
     resultSelectionSet: >-
       { seal }
     source: $.orderByBadge
-    targets:
-      - $.other.holderOrder
-      - $.firstOrder.holderOrder
+    target: $.other.holderOrder
     batchingGroupId: 24
     requirements:
       - name: __fusion_9_badge
@@ -523,6 +521,38 @@ nodes:
           customer.badge
     dependencies:
       - id: 4
+      - id: 9
+  - id: 17
+    type: Operation
+    schema: seals
+    operation:
+      name: Op_123456789101112_17
+      kind: Query
+      document: |
+        query Op_123456789101112_17($__fusion_21_badge: String) {
+          orderByBadge(badge: $__fusion_21_badge) {
+            seal
+          }
+        }
+      hash: 355159ec7cc8ccda786cfc6a77c52be04b19e5f976d9b1786aa9a638dc05675a
+      shortHash: 355159ec
+      xxHash: 17331179328945846921
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { seal }
+    source: $.orderByBadge
+    target: $.firstOrder.holderOrder
+    batchingGroupId: 24
+    requirements:
+      - name: __fusion_21_badge
+        type: String
+        path: $.firstOrder.holderOrder
+        selectionMap: >-
+          customer.badge
+    conditions:
+      - variable: $include
+        passingValue: true
+    dependencies:
       - id: 9
       - id: 13
   - id: 10

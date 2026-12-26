@@ -1,0 +1,127 @@
+id: 3877274124f28eef485172fc5e5aec5a68b6c95d874ac13ddc905bc1fdbebaf8
+operation:
+  - document: |
+      query($a: Boolean!) {
+        orders {
+          id
+          customer {
+            id
+            id @fusion__requirement
+            badge
+            boss @fusion__requirement {
+              __typename @fusion__requirement
+              ... on Customer {
+                id @fusion__requirement
+              }
+            }
+          }
+          customer @fusion__requirement {
+            badge @fusion__requirement
+          }
+          seal @include(if: $a)
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            id
+            customer {
+              id
+              boss {
+                __typename
+                ... on Customer {
+                  id
+                }
+                ... on Customer {
+                  id
+                }
+              }
+            }
+          }
+        }
+      hash: 9b94d33f3fd6e5b45043f78faf8c616f9cae866abc27146a1108a3280391140e
+      shortHash: 9b94d33f
+      xxHash: 16727071867161888147
+    resultSelectionSet: >-
+      { orders }
+  - id: 2
+    type: Operation
+    schema: e
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_badge: String!) {
+          orderByBadge(badge: $__fusion_1_badge) {
+            seal
+          }
+        }
+      hash: 4ffa7640308a42807e1a5c23398a8a182d6d908343931b2b714ca7d350603f5e
+      shortHash: 4ffa7640
+      xxHash: 6034661982743882980
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { seal }
+    source: $.orderByBadge
+    target: $.orders
+    requirements:
+      - name: __fusion_1_badge
+        type: String!
+        path: $.orders
+        selectionMap: >-
+          customer.badge
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 5
+  - id: 3
+    type: OperationBatch
+    schema: a
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: ID!, $__fusion_3_bossId: ID) {
+          customerById(id: $__fusion_2_id) {
+            badge(bossId: $__fusion_3_bossId)
+          }
+        }
+      hash: f73b7435cc5e9c28c34ca68acffc3d6fb68a28f806b14a32ecff8827560868a9
+      shortHash: f73b7435
+      xxHash: 1970444256692694631
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { badge }
+    source: $.customerById
+    targets:
+      - $.orders.customer
+      - $.orders.customer
+    batchingGroupId: 5
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.orders.customer
+        selectionMap: >-
+          id
+      - name: __fusion_3_bossId
+        type: ID
+        path: $.orders.customer
+        selectionMap: >-
+          boss<Customer>.id
+    dependencies:
+      - id: 1
