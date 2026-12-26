@@ -28,6 +28,7 @@
   </Folder>
   <Folder Name="/Foam/examples/">
     <Project Path="Foam/examples/Catalog/Catalog.csproj" />
+    <Project Path="Foam/examples/HotChocolate/Projects.GraphQL.csproj" />
     <Project Path="Foam/examples/Inspection/Inspection.csproj" />
     <Project Path="Foam/examples/Projects/Projects.csproj" />
     <Project Path="Foam/examples/Transactions/Transactions.csproj" />

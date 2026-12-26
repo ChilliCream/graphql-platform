@@ -29,6 +29,7 @@
   </Folder>
   <Folder Name="/examples/">
     <Project Path="examples/Catalog/Catalog.csproj" />
+    <Project Path="examples/HotChocolate/Projects.GraphQL.csproj" />
     <Project Path="examples/Inspection/Inspection.csproj" />
     <Project Path="examples/Projects/Projects.csproj" />
     <Project Path="examples/Mocha/Features/Features.csproj" />
