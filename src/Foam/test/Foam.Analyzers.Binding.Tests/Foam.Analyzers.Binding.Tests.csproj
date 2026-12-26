@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The tests that compare Foam with plain C#: what a name in a composition binds to, and which type an expression has.
-    CI stops the tests of a project after 15 minutes, so they are apart from the other tests of the analyzers.
+    The tests that compare what a name in a composition binds to in Foam and in plain C#. CI stops the tests of a project
+    after 15 minutes, so they are apart from the other tests of the analyzers.
   -->
   <PropertyGroup>
     <RootNamespace>Foam.Analyzers.Tests</RootNamespace>

@@ -46,6 +46,7 @@
   <Folder Name="/Foam/test/">
     <Project Path="Foam/test/Foam.Analyzers.Binding.Tests/Foam.Analyzers.Binding.Tests.csproj" />
     <Project Path="Foam/test/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj" />
+    <Project Path="Foam/test/Foam.Analyzers.Values.Tests/Foam.Analyzers.Values.Tests.csproj" />
     <Project Path="Foam/test/Foam.AotTests/Foam.AotTests.csproj" />
     <Project Path="Foam/test/Foam.CodeFixes.Tests/Foam.CodeFixes.Tests.csproj" />
     <Project Path="Foam/test/Foam.ForwardingFixtures/Foam.ForwardingFixtures.csproj" />

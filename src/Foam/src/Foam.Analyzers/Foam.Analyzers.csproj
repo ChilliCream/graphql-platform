@@ -9,6 +9,7 @@
     <Compile Include="..\Shared\FoamMessage.cs" Link="FoamMessage.cs" />
     <InternalsVisibleTo Include="Foam.Analyzers.Binding.Tests" />
     <InternalsVisibleTo Include="Foam.Analyzers.Tests" />
+    <InternalsVisibleTo Include="Foam.Analyzers.Values.Tests" />
     <InternalsVisibleTo Include="Foam.HotChocolate.Tests" />
     <!-- Editors can host an older Roslyn than the SDK used by the compiler tests. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.9.0" PrivateAssets="all" />
