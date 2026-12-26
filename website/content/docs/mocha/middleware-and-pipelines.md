@@ -204,6 +204,8 @@ builder.Services
 
 `#!csharp UseReceive(..., after: ReceiveMiddlewares.Instrumentation.Key)` places your middleware immediately after the receive instrumentation. The receive pipeline then executes: TransportCircuitBreaker, ConcurrencyLimiter, ReceiveInstrumentation, **Logging**, DeadLetter, Fault, and so on.
 
+On a [Kafka stream endpoint](./transports/kafka.md#decide-what-happens-when-a-record-fails), Mocha skips `TransportCircuitBreaker`, `ConcurrencyLimiter`, `DeadLetter`, `Fault`, `Redelivery` and `CircuitBreaker`. Custom receive middleware still runs, including middleware registered before or after one of those steps. Let failures propagate to the stream endpoint. If you swallow an exception, the endpoint can advance past the record.
+
 # Dispatch middleware
 
 Dispatch middleware wraps the outbound path. Use it for concerns on every outgoing message: adding headers, enforcing message schemas, or enriching with correlation context.

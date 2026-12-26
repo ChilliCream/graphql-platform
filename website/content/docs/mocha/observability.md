@@ -68,6 +68,22 @@ When the outbox or the scheduler delivers a stored message, it records an `outbo
 
 In the Aspire Dashboard, you will see the `publish` span from the publishing service linked to the `receive` span in the consumer service, with a child `consume` span for the handler execution. The three spans appear as a single distributed trace that crosses service boundaries.
 
+## Monitor stream endpoints
+
+On a [Kafka stream](./transports/kafka.md), the receive span identifies the record with `messaging.consumer.group.name`, `messaging.destination.partition.id` and `messaging.kafka.offset`. Use these tags with the topic name to find the same record in the logs.
+
+The `Mocha` meter reports these metrics with `messaging.system`, `messaging.destination.name`, `messaging.consumer.group.name` and `messaging.destination.partition.id`. Only the instance that owns a partition reports its gauges.
+
+| Metric                                    | Kind    | Meaning                                                                                                 |
+| ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `messaging.stream.lag`                    | Gauge   | Distance in offsets from the group's position to the end of the partition. Absent until both are known. |
+| `messaging.stream.partition.blocked`      | Gauge   | `1` while a failed record holds up the partition, otherwise `0`.                                        |
+| `messaging.stream.oldest_unfinished.age`  | Gauge   | Seconds since the first unfinished record's timestamp. Absent without a record or timestamp.            |
+| `messaging.stream.passed_over.messages`   | Counter | Records with no matching handler and records with a null value.                                         |
+| `messaging.stream.dead_lettered.messages` | Counter | Dead-letter copies confirmed by Kafka.                                                                  |
+
+If lag grows, check [how to recover a blocked partition](./transports/kafka.md#recover-a-blocked-partition). If the partition is not blocked but the oldest unfinished record keeps getting older, check for a handler that never returns.
+
 # How trace context propagates
 
 When the dispatch instrumentation middleware runs, it writes the current `Activity`'s trace context into the outgoing message headers using the [W3C Trace Context](https://www.w3.org/TR/trace-context/) standard (`traceparent` and `tracestate`). The receive instrumentation middleware on the other side reads those headers and restores the parent context, linking the two spans into a single trace. This is the same propagation format used by ASP.NET Core, HttpClient, and the broader OpenTelemetry ecosystem, so Mocha traces connect seamlessly with spans from other frameworks.
