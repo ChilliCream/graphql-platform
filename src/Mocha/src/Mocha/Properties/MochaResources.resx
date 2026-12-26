@@ -58,7 +58,34 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="ThrowHelper_BatchHandlerNotSupportedOnStream" xml:space="preserve">
+    <value>The batch handler '{0}' cannot consume the stream '{1}' for the group '{2}'.</value>
+  </data>
+  <data name="ThrowHelper_HandlerNotBoundToStream" xml:space="preserve">
+    <value>The handler '{0}' is not bound to a stream. Bind it with 'Stream(name, group).Handler&lt;T&gt;()'.</value>
+  </data>
+  <data name="ThrowHelper_RequestHandlerNotSupportedOnStream" xml:space="preserve">
+    <value>The request handler '{0}' cannot consume the stream '{1}' for the group '{2}'.</value>
+  </data>
   <data name="ThrowHelper_RequestReplyNotSupported" xml:space="preserve">
     <value>The transport '{0}' does not support request and reply. Use 'PublishAsync' or 'SendAsync' for a message that this transport delivers.</value>
+  </data>
+  <data name="ThrowHelper_SagaNotSupportedOnStream" xml:space="preserve">
+    <value>The saga '{0}' cannot consume a stream. A saga needs a transport with queues.</value>
+  </data>
+  <data name="ThrowHelper_StreamConfiguredTwice" xml:space="preserve">
+    <value>The stream '{0}' is configured twice for the group '{1}'.</value>
+  </data>
+  <data name="ThrowHelper_StreamHandlerRequired" xml:space="preserve">
+    <value>The stream '{0}' of the group '{1}' has no handler. Call 'Handler&lt;T&gt;()' or 'Consumer&lt;T&gt;()'.</value>
+  </data>
+  <data name="ThrowHelper_StreamHandlersOverlap" xml:space="preserve">
+    <value>The handlers '{0}' and '{1}' both take the message '{2}' from the stream '{3}' of the group '{4}'.</value>
+  </data>
+  <data name="ThrowHelper_StreamStartPositionRequired" xml:space="preserve">
+    <value>The stream '{0}' of the group '{1}' has no start position. Call 'StartFrom'.</value>
+  </data>
+  <data name="ThrowHelper_UnreadableMessage" xml:space="preserve">
+    <value>The record cannot be read.</value>
   </data>
 </root>

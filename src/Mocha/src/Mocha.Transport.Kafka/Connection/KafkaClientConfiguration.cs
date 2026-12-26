@@ -28,6 +28,8 @@ internal static class KafkaClientConfiguration
             ["enable.auto.commit"] = "false",
             ["enable.auto.offset.store"] = "false",
             ["auto.offset.reset"] = "error",
+            // Tells the transport that a partition is read, also when it has no records.
+            ["enable.partition.eof"] = "true",
             ["partition.assignment.strategy"] = "cooperative-sticky",
             ["group.protocol"] = "classic",
             // Each stream endpoint has its own group, so no delegate can set one.
@@ -51,7 +53,8 @@ internal static class KafkaClientConfiguration
 
     public static ConsumerConfig CreateConsumer(KafkaTransportConfiguration configuration)
     {
-        var config = new ConsumerConfig { BootstrapServers = configuration.BootstrapServers };
+        // Without the check the client delivers a damaged record, or stops at it without an error.
+        var config = new ConsumerConfig { BootstrapServers = configuration.BootstrapServers, CheckCrcs = true };
         config.Apply(s_consumerSettings);
 
         foreach (var configure in configuration.ConsumerConfigurations)

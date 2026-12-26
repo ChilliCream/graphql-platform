@@ -62,6 +62,14 @@ public interface IKafkaMessagingTransportDescriptor
     /// <returns>A descriptor of the topic.</returns>
     IKafkaTopicTopologyDescriptor DeclareTopic(string name);
 
+    /// <summary>
+    /// Consumes a topic for a group. The group stores its own position of every partition.
+    /// </summary>
+    /// <param name="name">The name of the topic.</param>
+    /// <param name="group">The name of the group.</param>
+    /// <returns>A descriptor of the stream.</returns>
+    IKafkaStreamDescriptor Stream(string name, string group);
+
     /// <inheritdoc cref="IMessagingTransportDescriptor.Name" />
     new IKafkaMessagingTransportDescriptor Name(string name);
 

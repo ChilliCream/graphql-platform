@@ -28,10 +28,7 @@ internal sealed class KafkaClient
     private readonly CancellationTokenSource _abandoning = new();
     private readonly TaskCompletionSource<Error> _fatalError =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource _idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    // The number of calls in progress. Closing adds 'int.MinValue', which turns every later call away.
-    private int _calls;
+    private readonly NativeCallGuard _calls = new();
     private volatile bool _isConfirmed;
 
     /// <summary>
@@ -112,7 +109,7 @@ internal sealed class KafkaClient
         CancellationToken cancellationToken,
         [NotNullWhen(true)] out Task<DeliveryResult<byte[]?, byte[]>>? delivery)
     {
-        if (!TryEnter())
+        if (!_calls.TryEnter())
         {
             delivery = null;
             return false;
@@ -125,7 +122,7 @@ internal sealed class KafkaClient
         }
         finally
         {
-            Exit();
+            _calls.Exit();
         }
     }
 
@@ -136,7 +133,7 @@ internal sealed class KafkaClient
         IReadOnlyList<TopicSpecification> specifications,
         [NotNullWhen(true)] out Task? creation)
     {
-        if (!TryEnter())
+        if (!_calls.TryEnter())
         {
             creation = null;
             return false;
@@ -149,7 +146,7 @@ internal sealed class KafkaClient
         }
         finally
         {
-            Exit();
+            _calls.Exit();
         }
     }
 
@@ -160,7 +157,7 @@ internal sealed class KafkaClient
     /// <param name="pending">The number of records that are not answered yet.</param>
     public bool TryFlush(TimeSpan timeout, out int pending)
     {
-        if (!TryEnter())
+        if (!_calls.TryEnter())
         {
             pending = 0;
             return false;
@@ -173,7 +170,7 @@ internal sealed class KafkaClient
         }
         finally
         {
-            Exit();
+            _calls.Exit();
         }
     }
 
@@ -186,12 +183,7 @@ internal sealed class KafkaClient
     /// </param>
     public async Task CloseAsync(CancellationToken flushToken)
     {
-        if (Interlocked.Add(ref _calls, int.MinValue) == int.MinValue)
-        {
-            _idle.TrySetResult();
-        }
-
-        await _idle.Task.ConfigureAwait(false);
+        await _calls.CloseAsync().ConfigureAwait(false);
 
         using var flush = CancellationTokenSource.CreateLinkedTokenSource(flushToken);
 
@@ -226,24 +218,5 @@ internal sealed class KafkaClient
 
         _admin.Dispose();
         _producer.Dispose();
-    }
-
-    private bool TryEnter()
-    {
-        if (Interlocked.Increment(ref _calls) > 0)
-        {
-            return true;
-        }
-
-        Exit();
-        return false;
-    }
-
-    private void Exit()
-    {
-        if (Interlocked.Decrement(ref _calls) == int.MinValue)
-        {
-            _idle.TrySetResult();
-        }
     }
 }

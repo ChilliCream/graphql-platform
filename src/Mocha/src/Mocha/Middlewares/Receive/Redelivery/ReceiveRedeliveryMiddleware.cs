@@ -130,6 +130,12 @@ internal sealed class ReceiveRedeliveryMiddleware(
         => new(
             static (context, next) =>
             {
+                // A copy that arrives later would finish the record, and let later ones overtake it.
+                if (context.Endpoint is StreamEndpoint)
+                {
+                    return next;
+                }
+
                 // Resolve exception policy feature from the most specific scope.
                 var feature = context.GetExceptionPolicyFeature();
 

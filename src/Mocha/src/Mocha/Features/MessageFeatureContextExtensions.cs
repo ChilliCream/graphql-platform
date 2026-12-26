@@ -1,3 +1,5 @@
+using Mocha.Middlewares;
+
 namespace Mocha;
 
 /// <summary>
@@ -27,9 +29,17 @@ public static class MessageFeatureContextExtensions
             throw ThrowHelper.EnvelopeRequired();
         }
 
-        var serializer = context.GetSerializer();
+        TMessage? message;
 
-        var message = serializer.Deserialize<TMessage>(context.Envelope.Body);
+        try
+        {
+            message = context.GetSerializer().Deserialize<TMessage>(context.Envelope.Body);
+            context.EnsureReadable(message);
+        }
+        catch (Exception ex) when (context.IsStreamRecord())
+        {
+            throw ThrowHelper.UnreadableMessage(ex);
+        }
 
         feature.Message = message;
 
@@ -57,12 +67,32 @@ public static class MessageFeatureContextExtensions
             throw ThrowHelper.EnvelopeRequired();
         }
 
-        var serializer = context.GetSerializer();
+        object? message;
 
-        var message = serializer.Deserialize(context.Envelope.Body);
+        try
+        {
+            message = context.GetSerializer().Deserialize(context.Envelope.Body);
+            context.EnsureReadable(message);
+        }
+        catch (Exception ex) when (context.IsStreamRecord())
+        {
+            throw ThrowHelper.UnreadableMessage(ex);
+        }
 
         feature.Message = message;
         return message;
+    }
+
+    // The failures of a stream record are reported as unreadable, so that a policy can tell them apart.
+    private static bool IsStreamRecord(this IMessageContext context)
+        => context is IReceiveContext { Endpoint: StreamEndpoint };
+
+    private static void EnsureReadable(this IMessageContext context, object? message)
+    {
+        if (message is null && context.IsStreamRecord())
+        {
+            throw ThrowHelper.CouldNotDeserializeMessage();
+        }
     }
 
     private static IMessageSerializer GetSerializer(this IMessageContext context)
