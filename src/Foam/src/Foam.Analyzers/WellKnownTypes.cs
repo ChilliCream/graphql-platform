@@ -57,13 +57,18 @@ internal static class WellKnownTypes
     public const string GraphQLSubscriptionAttribute = "HotChocolate.SubscriptionAttribute";
     public const string GraphQLSubscribeAttribute = "HotChocolate.Types.SubscribeAttribute";
     public const string GraphQLIgnoreAttribute = "HotChocolate.GraphQLIgnoreAttribute";
+    public const string GraphQLNameAttribute = "HotChocolate.GraphQLNameAttribute";
+    public const string GraphQLDeprecatedAttribute = "HotChocolate.GraphQLDeprecatedAttribute";
+    public const string GraphQLTypeAttribute = "HotChocolate.GraphQLTypeAttribute";
     public const string GraphQLBatchResolverAttribute = "HotChocolate.Types.BatchResolverAttribute";
     public const string GraphQLNodeResolverAttribute = "HotChocolate.Types.Relay.NodeResolverAttribute";
     public const string GraphQLUsePagingAttribute = "HotChocolate.Types.UsePagingAttribute";
     public const string GraphQLUseOffsetPagingAttribute = "HotChocolate.Types.UseOffsetPagingAttribute";
     public const string GraphQLUsePostProcessorAttribute =
         "HotChocolate.Types.UseResolverResultPostProcessorAttribute`1";
-    public const string GraphQLTypeAttribute = "HotChocolate.GraphQLTypeAttribute";
+    public const string GraphQLMutationConventionOptions = "HotChocolate.Types.MutationConventionOptions";
+    public const string GraphQLErrorConfigurationExtensions =
+        "HotChocolate.Types.ErrorObjectFieldConfigurationExtensions";
     public const string GraphQLDescriptorAttribute = "HotChocolate.Types.DescriptorAttribute";
     public const string DataLoaderAttribute = "GreenDonut.DataLoaderAttribute";
     public const string DataLoaderModuleAttribute = "GreenDonut.DataLoaderModuleAttribute";

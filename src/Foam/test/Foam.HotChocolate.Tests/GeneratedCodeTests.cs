@@ -133,11 +133,11 @@ public sealed class GeneratedCodeTests
 
                     // An exception can implement the declared interface. Its message is written for a log.
                     internal static string GetMessage<TError>(
-                        global::Foam.Failure failure,
+                        object error,
                         global::System.Func<TError, string?> read,
                         string defaultMessage)
                     {
-                        var message = failure.Value is global::System.Exception ? null : read((TError)failure.Value);
+                        var message = error is global::System.Exception ? null : read((TError)error);
                         return string.IsNullOrWhiteSpace(message) ? defaultMessage : message;
                     }
 
@@ -811,7 +811,7 @@ public sealed class GeneratedCodeTests
             static failure =>
                                 failure.Type == typeof(global::Shared.AnyItemError) ? ("AnyItemError", "Any item error.") :
                                 failure.Type == typeof(global::Shared.ItemMissing) ? ("ItemMissing", "Item missing.") :
-                                failure.Type == typeof(global::Shared.ItemSold) ? ("ItemSold", global::Foam.Generated.StepField.GetMessage<global::Shared.ItemSold>(failure, static error => error.Message, "Item sold.")) :
+                                failure.Type == typeof(global::Shared.ItemSold) ? ("ItemSold", global::Foam.Generated.StepField.GetMessage<global::Shared.ItemSold>(failure.Value, static error => error.Message, "Item sold.")) :
                                 typeof(global::Shared.ItemMissing).IsAssignableFrom(failure.Type) ? ("ItemMissing", "Item missing.") :
                                 typeof(global::Shared.AnyItemError).IsAssignableFrom(failure.Type) ? ("AnyItemError", "Any item error.") :
                                 null,
@@ -980,14 +980,109 @@ public sealed class GeneratedCodeTests
         Assert.Contains("Configure<Shared::Shared.GetItem, ", code.File, StringComparison.Ordinal);
     }
 
+    // A class library can reference the attributes without the packages of the mutation conventions.
     [Theory]
+    [InlineData("[MutationType] public static partial class C { public static OpenProject Get() => new(1); }", true)]
+    [InlineData("[MutationType] public static partial class C { public static OpenProject Get() => new(1); }", false)]
+    [InlineData("public static class C { [Mutation] public static OpenProject Get() => new(1); }", true)]
+    [InlineData("public static class C { [Mutation] public static OpenProject Get() => new(1); }", false)]
+    public void Generate_Should_AddPayloadErrors_When_MutationConventionsAreReferenced(string source, bool isReferenced)
+    {
+        // arrange
+        const string step =
+            """
+            using Foam;
+            using static Foam.Flow;
+
+            namespace Board;
+
+            public sealed record ProjectNotFound(int Id);
+
+            [Step]
+            public readonly partial record struct OpenProject(int Id)
+            {
+                private Result<int> Execute() => Error(new ProjectNotFound(Id));
+            }
+            """;
+
+        // act
+        var code = GeneratedCode.CreateWithout(
+            isReferenced ? [] : ["HotChocolate", "HotChocolate.Types.Mutations", "HotChocolate.Types.Errors"],
+            step,
+            $"using HotChocolate; using HotChocolate.Types; namespace Board; {source}");
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Contains("Configure<global::Board.OpenProject, ", code.File, StringComparison.Ordinal);
+        Assert.Equal(
+            isReferenced,
+            code.File!.Contains("AddError<global::Board.ProjectNotFound>(field, ", StringComparison.Ordinal));
+    }
+
+    // The project of the mutation sees another version of the assembly 'Items' than the project of the step, or none.
+    [Theory]
+    [InlineData("[MutationType]", null)]
+    [InlineData("[Mutation]", null)]
+    [InlineData("[MutationType]", "[System.Obsolete(\"Gone.\", true)] public")]
+    [InlineData("[Mutation]", "[System.Obsolete(\"Gone.\", true)] public")]
+    [InlineData("[MutationType]", "[System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")] public")]
+    [InlineData("[Mutation]", "[System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")] public")]
+    [InlineData("[MutationType]", "internal")]
+    [InlineData("[Mutation]", "internal")]
+    public void Generate_Should_Compile_When_ValueOfMutationStepIsReportedOrUnknown(string attribute, string? modifiers)
+    {
+        // arrange
+        const string item = "sealed record Item(int Id);";
+        var steps = GeneratedCode
+            .Create(
+                "Shared",
+                [
+                    MetadataReference.CreateFromImage(
+                        GeneratedCode.EmitHandwritten("Items", $"namespace Items; public {item}"))
+                ],
+                """
+                using Foam;
+
+                namespace Shared;
+
+                [Step]
+                public sealed partial record AddItem(int Id)
+                {
+                    private Items.Item Execute() => new(Id);
+                }
+                """)
+            .EmitReference();
+        MetadataReference[] references = modifiers is null
+            ? [steps]
+            :
+            [
+                steps,
+                MetadataReference.CreateFromImage(
+                    GeneratedCode.EmitHandwritten("Items", $"namespace Items; {modifiers} {item}"))
+            ];
+        const string method = "public static Shared.AddItem Add(int id) => new(id);";
+        var mutations = attribute is "[MutationType]"
+            ? $"[MutationType] public static partial class ItemMutations {{ {method} }}"
+            : $"public static class ItemMutations {{ [Mutation] {method} }}";
+
+        // act
+        var code = GeneratedCode.Create(
+            "Acme.Board",
+            references,
+            $"using HotChocolate; using HotChocolate.Types; namespace Board; {mutations}");
+
+        // assert
+        Assert.Empty(code.Errors);
+    }
+
+    [Theory]
+    // The property is rejected with FOAM607.
+    [InlineData("[MutationType] public static partial class C { public static GetProjectById Get => new(1); }")]
     [InlineData("[QueryType] public static partial class C { [GraphQLIgnore] public static GetProjectById Get() => new(1); }")]
     [InlineData("[QueryType] public static partial class C { internal static GetProjectById Get() => new(1); }")]
     [InlineData("[QueryType] public static partial class C { public static Delete Get() => new(); }")]
     [InlineData("[QueryType] public static partial class C { public static Wrap<int> Get() => new(null!); }")]
     [InlineData("[QueryType] public static partial class C { public static IStep<Project> Get() => null!; }")]
-    [InlineData("[MutationType] public static partial class C { public static GetProjectById Get() => new(1); }")]
-    [InlineData("public static class C { [Mutation] public static GetProjectById Get() => new(1); }")]
     [InlineData("public static partial class C { public static GetProjectById Get() => new(1); }")]
     [InlineData(
         "[QueryType] public static partial class C { public static GetProjectById Get() => new(1); }",
@@ -1370,7 +1465,8 @@ public sealed class GeneratedCodeTests
             file,
             StringComparison.Ordinal);
         Assert.Contains(
-            "GetMessage<global::Board.ProjectLocked>(failure, static error => error.Message, \"Project locked.\")) :",
+            "GetMessage<global::Board.ProjectLocked>("
+                + "failure.Value, static error => error.Message, \"Project locked.\")) :",
             code.File,
             StringComparison.Ordinal);
     }
@@ -1432,7 +1528,7 @@ public sealed class GeneratedCodeTests
         // assert
         Assert.Empty(code.Errors);
         Assert.Equal([expected], code.ResolverReads.SelectMany(static read => read.Resolvers));
-        Assert.Equal(!expected.StartsWith("Mutation", StringComparison.Ordinal), code.File is not null);
+        Assert.NotNull(code.File);
     }
 
     [Fact]

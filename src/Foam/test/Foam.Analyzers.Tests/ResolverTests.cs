@@ -317,6 +317,30 @@ public sealed class ResolverTests
     }
 
     [Theory]
+    [InlineData("[QueryType] public static partial class C { public static GetProjects All => GetProjects(); }")]
+    [InlineData("[MutationType] public static partial class C { public static GetProjects All => GetProjects(); }")]
+    [InlineData("public static class C { [Query] public static GetProjects All => GetProjects(); }")]
+    [InlineData("public static class C { [Mutation] public static GetProjects All => GetProjects(); }")]
+    public async Task Analyze_Should_AskForAMethod_When_APropertyOfAnyOperationReturnsAStep(string source)
+    {
+        // arrange
+        var test = Create(source);
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        run.AssertValid();
+        Assert.Equal("FOAM607", issue.Id);
+        Assert.Equal(
+            "Foam cannot generate the field of 'C.All'. Foam runs a step only from a method. "
+                + "Write 'public static GetProjects GetAll() => GetProjects();'."
+                + DiagnosticMessages.Docs("FOAM607"),
+            issue.GetMessage());
+    }
+
+    [Theory]
     [InlineData("public static class C { [Query] public static {0} Run(int id) => {1}; }")]
     [InlineData("[MutationType] public static partial class C { public static {0} Run(int id) => {1}; }")]
     [InlineData("public static class C { [Mutation] public static {0} Run(int id) => {1}; }")]

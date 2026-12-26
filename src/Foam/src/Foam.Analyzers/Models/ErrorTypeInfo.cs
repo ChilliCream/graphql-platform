@@ -34,14 +34,24 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
 
     /// <summary>
     /// Gets whether the error has a text for the caller in a public <c>Message</c> property. The message of an
-    /// exception is written for a log and does not count.
+    /// exception is written for a log and does not count, and neither does a property with <c>[GraphQLIgnore]</c>.
     /// </summary>
     public bool HasMessage { get; init; }
+
+    /// <summary>
+    /// Gets whether <c>Message</c> alone gives the GraphQL type of the error the field <c>message: String!</c>.
+    /// </summary>
+    public bool HasRequiredMessage { get; init; }
 
     /// <summary>
     /// Gets whether the compiler or an analyzer reports the name of the type, for example because it is obsolete.
     /// </summary>
     public bool IsUseReported { get; init; }
+
+    /// <summary>
+    /// Gets whether the error can be an object type of a GraphQL schema.
+    /// </summary>
+    public bool CanBeGraphQLObject { get; init; }
 
     private ErrorVisibility Visibility { get; init; }
 
@@ -222,7 +232,19 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
     private static bool ReadHasDescriptiveName(ITypeSymbol type)
         => type is INamedTypeSymbol { IsTupleType: false, OriginalDefinition.SpecialType: SpecialType.None };
 
-    private static bool ReadHasMessage(ITypeSymbol type, Compilation compilation)
+    // A property with another name or type is not the field 'message: String!'. A deprecated one cannot be the field of
+    // the error interface.
+    private static bool IsRequiredMessage(IPropertySymbol message)
+        => message.NullableAnnotation == NullableAnnotation.NotAnnotated
+        && !message.GetAttributes().Any(static attribute =>
+            attribute.AttributeClass is { } type
+            && (type.ToDisplayString() == WellKnownTypes.GraphQLNameAttribute
+                || type.ToDisplayString() == WellKnownTypes.GraphQLDeprecatedAttribute
+                || type.ToDisplayString() == WellKnownTypes.GraphQLTypeAttribute
+                || type.BaseType?.ToDisplayString() == WellKnownTypes.GraphQLTypeAttribute)
+        );
+
+    private static IPropertySymbol? FindMessage(ITypeSymbol type, Compilation compilation)
     {
         var exception = compilation.GetTypeByMetadataName("System.Exception");
         ISymbol? message = null;
@@ -231,7 +253,7 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             // A base type from an assembly that the project does not reference can be an exception too.
             if (current.TypeKind == TypeKind.Error || SymbolEqualityComparer.Default.Equals(current, exception))
             {
-                return false;
+                return null;
             }
             message ??= current.GetMembers("Message").FirstOrDefault();
         }
@@ -241,7 +263,7 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             // C# needs every base interface to find a property, also when the interface declares it itself.
             if (type.AllInterfaces.Any(static item => item.TypeKind == TypeKind.Error))
             {
-                return false;
+                return null;
             }
 
             if (message is null)
@@ -257,7 +279,12 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             Type.SpecialType: SpecialType.System_String,
             GetMethod.DeclaredAccessibility: Accessibility.Public
         } property
-            && !property.IsUseReported(compilation);
+            && !property.GetAttributes().Any(static attribute =>
+                attribute.AttributeClass?.ToDisplayString() == WellKnownTypes.GraphQLIgnoreAttribute
+            )
+            && !property.IsUseReported(compilation)
+                ? property
+                : null;
     }
 
     public static ErrorTypeInfo From(ITypeSymbol type, Compilation compilation)
@@ -279,6 +306,8 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
                 (interfaceDefinitions ??= [with(StringComparer.Ordinal)]).Add(definition);
             }
         }
+        var message = FindMessage(type, compilation);
+        var hasRequiredMessage = message is not null && IsRequiredMessage(message);
         return new(
             names.Format(type, runtime: true),
             new(bases),
@@ -295,8 +324,11 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             ShortName = ReadShortName(type),
             HasDescriptiveName = ReadHasDescriptiveName(type),
             IsInterface = type.TypeKind == TypeKind.Interface,
-            HasMessage = ReadHasMessage(type, compilation),
-            IsUseReported = type.IsUseReported(compilation)
+            HasMessage = message is not null,
+            HasRequiredMessage = hasRequiredMessage,
+            IsUseReported = type.IsUseReported(compilation),
+            // The type of an error without such a message is registered after the types of all arguments.
+            CanBeGraphQLObject = type.CanBeGraphQLObject() && (hasRequiredMessage || !type.HasFieldWithArguments())
         };
     }
 }

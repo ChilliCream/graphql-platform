@@ -31,6 +31,9 @@ internal sealed class HotChocolateTypeSymbols
         UsePostProcessor = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLUsePostProcessorAttribute);
         FieldType = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLTypeAttribute);
         Descriptor = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLDescriptorAttribute);
+        HasMutationConventions =
+            compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLMutationConventionOptions) is not null
+            && compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLErrorConfigurationExtensions) is not null;
 
         var arguments = module?.ConstructorArguments ?? [];
         ModuleName =
@@ -77,6 +80,11 @@ internal sealed class HotChocolateTypeSymbols
     /// Gets the base class of the attributes that configure a field.
     /// </summary>
     public INamedTypeSymbol? Descriptor { get; }
+
+    /// <summary>
+    /// Gets whether the project references the mutation conventions, which are not in the package of the attributes.
+    /// </summary>
+    public bool HasMutationConventions { get; }
 
     /// <summary>
     /// Gets the name that starts the names of the generated operation types, such as <c>ProjectTypes</c> in

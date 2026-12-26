@@ -20,6 +20,8 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
     // The message of a failure whose type says nothing that the client may read.
     private const string FixedFailureMessage = "The step failed.";
 
+    private HotChocolateMutationWriter Mutations => field ??= new(Writer, fields);
+
     protected override void WriteFile(CancellationToken cancellationToken)
     {
         WriteHeader("#nullable enable", "CS1591");
@@ -80,7 +82,10 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.Line($"=> global::Foam.Generated.StepField.Configure<{field.StepType}, {field.Value}>(");
         Writer.IncreaseIndent();
         WriteDescribeFunction(field.Errors);
-        var end = field.IsNodeResolver ? ", isNodeResolver: true);" : ");";
+        var isMutation = HotChocolateMutationWriter.IsMutation(field);
+        var end = isMutation ? ","
+            : field.IsNodeResolver ? ", isNodeResolver: true);"
+            : ");";
         if (!field.HasPostProcessor && FindItemOfQuery(field.Value!) is { } item)
         {
             Writer.Line($"field, static {field.Value} () => throw null!,");
@@ -90,12 +95,40 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         {
             Writer.Line($"field, static {field.Value} () => throw null!{end}");
         }
+        if (isMutation)
+        {
+            WriteMutationArgument(field);
+        }
         Writer.DecreaseIndent();
         Writer.DecreaseIndent();
     }
 
-    // Gives the code and the message of a declared error, and null for an error that the step does not declare.
+    private void WriteMutationArgument(HotChocolateResolverInfo field)
+    {
+        var payloadErrors = HotChocolateMutationWriter.FindPayloadErrors(field);
+        if (payloadErrors.Length == 0)
+        {
+            Writer.Line("mutation: new(static _ => null, static (_, _) => { }));");
+            return;
+        }
+
+        Writer.Line("mutation: new(");
+        Writer.IncreaseIndent();
+        WriteFailureFunction(
+            field.Errors,
+            error => payloadErrors.Contains(error) ? $"typeof({error.Name})" : "null");
+        Mutations.WriteAddErrors(payloadErrors.Select(static error => (error, GetMessage(error, "error"))));
+        Writer.DecreaseIndent();
+    }
+
+    // Gives the code and the message of a declared error.
     private void WriteDescribeFunction(EquatableArray<ErrorTypeInfo> errors)
+        => WriteFailureFunction(
+            errors,
+            static error => $"({Literal(error.ShortName)}, {GetMessage(error, "failure.Value")})");
+
+    // Finds the declared error of a failure. Gives null for an error that the step does not declare.
+    private void WriteFailureFunction(EquatableArray<ErrorTypeInfo> errors, Func<ErrorTypeInfo, string> getResult)
     {
         if (errors.Count == 0)
         {
@@ -107,30 +140,29 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.IncreaseIndent();
         foreach (var error in errors)
         {
-            Writer.Line($"failure.Type == typeof({error.Name}) ? {Describe(error)} :");
+            Writer.Line($"failure.Type == typeof({error.Name}) ? {getResult(error)} :");
         }
         // The step can also return a derived error. A derived type has all bases of its base type and one more.
         foreach (var error in errors
             .Where(static error => error.IsRuntimeTagBound)
             .OrderByDescending(static error => error.Bases.Count))
         {
-            Writer.Line($"typeof({error.Name}).IsAssignableFrom(failure.Type) ? {Describe(error)} :");
+            Writer.Line($"typeof({error.Name}).IsAssignableFrom(failure.Type) ? {getResult(error)} :");
         }
         Writer.Line("null,");
         Writer.DecreaseIndent();
     }
 
-    private static string Describe(ErrorTypeInfo error)
+    private static string GetMessage(ErrorTypeInfo error, string value)
     {
         var text = Literal(
             error.HasDescriptiveName
                 ? DefaultErrorMessage.FromTypeName(error.ShortName, error.IsInterface)
                 : FixedFailureMessage);
-        var message = error.HasMessage
+        return error.HasMessage
             ? "global::Foam.Generated.StepField.GetMessage"
-                + $"<{error.Name}>(failure, static error => error.Message, {text})"
+                + $"<{error.Name}>({value}, static error => error.Message, {text})"
             : text;
-        return $"({Literal(error.ShortName)}, {message})";
     }
 
     private static string Literal(string text) => SymbolDisplay.FormatLiteral(text, quote: true);
@@ -166,6 +198,10 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.Line($"{Field} field,");
         Writer.Line("global::System.Func<T> value,");
         Writer.Line("global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null,");
+        if (Mutations.HasMutations)
+        {
+            Writer.Line("StepMutation? mutation = null,");
+        }
         Writer.Line("bool isNodeResolver = false)");
         Writer.DecreaseIndent();
         Writer.OpenBlock();
@@ -196,15 +232,28 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.Line();
         Writer.Line("configuration.ResultType = typeof(T);");
         Writer.Line("configuration.ResultPostProcessor ??= postProcessor;");
+        if (Mutations.HasMutations)
+        {
+            Writer.Line("mutation?.AddErrors(field);");
+        }
         Writer.Line("// The resolver is compiled by then. It has to return the value instead of the step,");
         Writer.Line("// because result formatters run before every middleware.");
         Writer.Line("field.OnBeforeCompletion((_, configuration) =>");
         Writer.OpenBlock();
         Writer.Open("if (configuration.Resolver is { } resolver)");
+        if (Mutations.HasMutations)
+        {
+            Writer.Line("var payload = mutation is not null && StepMutation.AddMiddleware(configuration)");
+            Writer.IncreaseIndent();
+            Writer.Line("? mutation");
+            Writer.Line(": null;");
+            Writer.DecreaseIndent();
+        }
+        var payload = Mutations.HasMutations ? "payload, " : "";
         Writer.Line("configuration.Resolvers = isNodeResolver");
         Writer.IncreaseIndent();
         Writer.Line("? new(context => ExecuteNodeAsync<T>(resolver, describe, context))");
-        Writer.Line(": new(context => ExecuteAsync<T>(resolver, describe, context));");
+        Writer.Line($": new(context => ExecuteAsync<T>(resolver, describe, {payload}context));");
         Writer.DecreaseIndent();
         Writer.Close();
         Writer.Close(");");
@@ -214,12 +263,12 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.Line("// An exception can implement the declared interface. Its message is written for a log.");
         Writer.Line("internal static string GetMessage<TError>(");
         Writer.IncreaseIndent();
-        Writer.Line("global::Foam.Failure failure,");
+        Writer.Line("object error,");
         Writer.Line("global::System.Func<TError, string?> read,");
         Writer.Line("string defaultMessage)");
         Writer.DecreaseIndent();
         Writer.OpenBlock();
-        Writer.Line("var message = failure.Value is global::System.Exception ? null : read((TError)failure.Value);");
+        Writer.Line("var message = error is global::System.Exception ? null : read((TError)error);");
         Writer.Line("return string.IsNullOrWhiteSpace(message) ? defaultMessage : message;");
         Writer.Close();
         Writer.Line();
@@ -250,15 +299,24 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         WriteNodeMethods();
 
         EndType();
+        if (Mutations.HasMutations)
+        {
+            Mutations.WriteStepMutation();
+        }
         EndNamespace();
     }
 
     private void WriteExecuteMethod(string name, bool returnsError)
     {
+        var hasPayload = Mutations.HasMutations && !returnsError;
         Writer.Line($"private static async global::System.Threading.Tasks.ValueTask<object?> {name}<T>(");
         Writer.IncreaseIndent();
         Writer.Line("global::HotChocolate.Resolvers.FieldResolverDelegate resolver,");
         Writer.Line($"{Describer} describe,");
+        if (hasPayload)
+        {
+            Writer.Line("StepMutation? payload,");
+        }
         Writer.Line("global::HotChocolate.Resolvers.IResolverContext context)");
         Writer.DecreaseIndent();
         Writer.OpenBlock();
@@ -277,6 +335,14 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.Close();
         Writer.Line();
         Writer.Line("var failure = result.Error;");
+        if (hasPayload)
+        {
+            Writer.Open("if (payload?.FindPayloadError(failure) is { } declaredType)");
+            Writer.Line("StepMutation.SetPayloadError(context, failure.Value, declaredType);");
+            Writer.Line("return null;");
+            Writer.Close();
+            Writer.Line();
+        }
         Writer.Line("var (code, message) = describe(failure)");
         Writer.IncreaseIndent();
         Writer.Line($"?? (GetCode(failure.Type), {Literal(FixedFailureMessage)});");
@@ -288,6 +354,15 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.Line(".SetPath(context.Path)");
         Writer.Line(".Build();");
         Writer.DecreaseIndent();
+        if (hasPayload)
+        {
+            Writer.Open("if (payload is not null)");
+            Writer.Line("// The conventions replace null with an empty payload. An error makes the field itself null.");
+            Writer.Line("StepMutation.SetError(context, error);");
+            Writer.Line("return null;");
+            Writer.Close();
+            Writer.Line();
+        }
         if (returnsError)
         {
             Writer.Line("return error;");

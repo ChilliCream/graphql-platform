@@ -102,13 +102,7 @@ internal sealed class HotChocolateGenerator : ISyntaxGenerator<EquatableArray<Ho
         foreach (var resolver in resolvers.SelectMany(static found => found))
         {
             // A generic step is a wrapper, whose contract does not list the errors of its child.
-            if (resolver is
-                {
-                    Kind: HotChocolateResolverKind.QueryType
-                        or HotChocolateResolverKind.QueryMethod
-                        or HotChocolateResolverKind.ObjectType,
-                    Step.Arity: 0
-                }
+            if (resolver.Step.Arity == 0
                 && ReadContract(resolver) is { Value: not (null or UnitValue) } field
                 && methods.Add((resolver.Namespace, resolver.Class, resolver.ConfigureMethod)))
             {

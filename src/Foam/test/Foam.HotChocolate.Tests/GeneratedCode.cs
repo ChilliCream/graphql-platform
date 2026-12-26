@@ -174,6 +174,19 @@ internal sealed class GeneratedCode
     public static GeneratedCode Create(string assemblyName, MetadataReference[] references, params string[] sources)
         => new(CreateCompilation(assemblyName, references, sources));
 
+    /// <summary>
+    /// Runs the generators in a project that does not reference the given assemblies.
+    /// </summary>
+    public static GeneratedCode CreateWithout(string[] assemblyNames, params string[] sources)
+    {
+        var compilation = CreateCompilation("Acme.Board", [], sources);
+        var references = compilation.References
+            .Where(reference => assemblyNames.Contains(Path.GetFileNameWithoutExtension(reference.Display)))
+            .ToArray();
+        Assert.Equal(assemblyNames.Length, references.Length);
+        return new(compilation.RemoveReferences(references));
+    }
+
     private static CSharpCompilation CreateCompilation(
         string assemblyName,
         MetadataReference[] references,

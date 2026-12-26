@@ -44,7 +44,8 @@ internal static class HotChocolateResolverInspector
                 && GetKind(method, types) == kind
                 && !(eventStreams ??= FindEventStreams(methods, kind, types)).Contains(method.Name)
                 && !IsReplacedNodeResolver(method, methods, kind, types)
-                && (kind != HotChocolateResolverKind.ObjectType || CanNameValue(step, symbols, compilation)))
+                && (kind is HotChocolateResolverKind.QueryType or HotChocolateResolverKind.QueryMethod
+                    || CanNameValue(step, symbols, compilation)))
             {
                 resolvers.Add(CreateResolver(compilation, method, step, kind, symbols, types));
             }
@@ -161,8 +162,9 @@ internal static class HotChocolateResolverInspector
             GeneratedTypeNames.For(compilation).Format(step, runtime: true),
             value,
             value is null ? default : ReadImportedErrors(step, symbols, compilation),
-            HasPostProcessor(method, types),
-            HasAttribute(method, types.NodeResolver));
+            HasPostProcessor: HasPostProcessor(method, types),
+            HasMutationConventions: types.HasMutationConventions,
+            IsNodeResolver: HasAttribute(method, types.NodeResolver));
     }
 
     // Follows SymbolExtensions.HasPostProcessorAttribute of Hot Chocolate's generator.
