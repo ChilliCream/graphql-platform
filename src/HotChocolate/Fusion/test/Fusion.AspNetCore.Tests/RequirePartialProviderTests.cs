@@ -128,6 +128,31 @@ public sealed class RequirePartialProviderTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_LabelOwners_When_OnlyProviderOfCoverLabelIsOffline()
+    {
+        // arrange
+        // d is one of the providers of the owner label and the only provider of the cover label
+        using var gateway = await CreateGatewayAsync(["photo-1", "video-2"], offline: ["d"]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+                coverLabel
+              }
+            }
+            """);
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
     public async Task Require_Should_LabelItemsOfOtherProviders_When_OfflineProviderAlsoServesPriceOfItem()
     {
         // arrange
