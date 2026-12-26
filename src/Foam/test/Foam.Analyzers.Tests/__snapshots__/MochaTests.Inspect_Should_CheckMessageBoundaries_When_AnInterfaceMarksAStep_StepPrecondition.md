@@ -31,7 +31,7 @@ public record Missing;
     "Title": "Message entry precondition",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (16,36)-(16,40)",
+    "Location": "Steps.cs: (16,41)-(16,45)",
     "MessageFormat": "{0}",
     "Message": "Message 'Read' requires 'Area.Missing' at entry. Mocha dispatch does not supply that proof for 'Read'. Put the precondition on an inner step. Establish it inside 'Read.Execute'. Do not remove the safety check from the inner work. See https://chillicream.com/docs/foam/diagnostics/foam603 or docs/diagnostics/foam603.md in the Foam package.",
     "Category": "Foam",
@@ -453,7 +453,7 @@ namespace Area
             internal static readonly global::Foam.Plan<global::Area.Read, global::System.Int32> Plan = new(
                 global::Foam.PlanNode.LeafAsync<global::Area.Read, global::System.Int32>(
                     [global::System.Diagnostics.StackTraceHidden] static (ref global::Area.Read owner, global::Foam.StepContext context) => owner.RunAsync(context),
-                    contract: new() { RequiresScope = ["global::Area.Missing"] }, declaredErrors: [], location: new("Steps.cs", 17, 80), isSynchronous: true)) { IsRunByStepEntry = true, HasSynchronousEntry = true };
+                    contract: new() { RequiresScope = ["global::Area.Missing"] }, declaredErrors: [], location: new("Steps.cs", 17, 85), isSynchronous: true)) { IsRunByStepEntry = true, HasSynchronousEntry = true };
         }
     }
 }

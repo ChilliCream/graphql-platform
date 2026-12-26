@@ -27,7 +27,7 @@ using static Foam.Flow;
       "Compiler"
     ],
     "AdditionalLocations": [
-      "Steps.cs: (3,80)-(3,85)"
+      "Steps.cs: (3,83)-(3,88)"
     ],
     "Properties": {
       "foam.candidates": "",
@@ -71,14 +71,14 @@ partial record Bad
     public static global::Foam.PlanNode<Bad, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Bad, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<Bad, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Bad self, global::Foam.Scope scope) => self.Execute_Ok_Int32(), new global::Foam.SourceLocation("Steps.cs", 4, 81));
+        var node0 = global::Foam.PlanNode.Ok<Bad, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Bad self, global::Foam.Scope scope) => self.Execute_Ok_Int32(), new global::Foam.SourceLocation("Steps.cs", 4, 84));
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Bad self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private global::System.Int32 Execute_Ok_Int32()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (4,84)-(4,84) 7 "Steps.cs"
+#line (4,87)-(4,87) 7 "Steps.cs"
 return 1;
 #line default
 #nullable disable warnings

@@ -490,7 +490,8 @@ public sealed class ProvesTests
     [InlineData(
         "readonly partial record struct CanWrite([Ensures<Writable>] Item Item) { private void Execute() { } }",
         "Ensures<Writable>",
-        "'CanWrite' declares 'Ensures<Writable>' on 'Item', but it is a leaf. Foam verifies 'Ensures' only on a composition. "
+        "'CanWrite' declares 'Ensures<Writable>' on 'Item', but it is a leaf. Foam verifies 'Ensures' only on a "
+            + "composition. "
             + "Write 'Proves<Writable>' if the code of 'CanWrite' checks this.")]
     [InlineData(
         "readonly partial record struct CanWrite(int Id) { [return: Ensures<Writable>] private Item Execute() => "

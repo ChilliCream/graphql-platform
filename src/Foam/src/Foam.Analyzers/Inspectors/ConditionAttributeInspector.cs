@@ -88,7 +88,8 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
                             $"Ensures<{fact}>",
                             $"Foam verifies what a composition guarantees. Write 'Ensures<{fact}>'."));
             }
-            else if ((type.IsDefinition(symbols.ProvesNameAttribute) || type.IsDefinition(symbols.RequiresNameAttribute))
+            else if ((type.IsDefinition(symbols.ProvesNameAttribute)
+                    || type.IsDefinition(symbols.RequiresNameAttribute))
                 && OpenConditions.ReadName(attribute) is { } name)
             {
                 if (isComposition && type.IsDefinition(symbols.ProvesNameAttribute))

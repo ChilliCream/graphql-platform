@@ -159,7 +159,11 @@ internal static class StepInputInspector
                 : null;
         var attributes = symbol.GetAttributes();
         var owner = symbol.ContainingSymbol;
-        var (required, openRequires) = OpenConditions.Read(owner, attributes, symbols.RequiresNameAttribute, compilation);
+        var (required, openRequires) = OpenConditions.Read(
+            owner,
+            attributes,
+            symbols.RequiresNameAttribute,
+            compilation);
         var (ensured, openEnsures) = OpenConditions.Read(
             owner,
             attributes,

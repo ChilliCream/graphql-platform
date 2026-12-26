@@ -74,7 +74,7 @@ public sealed partial record RenameProject(Project Project, string Title)
 
 ## The message record requires a scope
 
-`[Requires<AuditRead>]` requires the enclosing `AuditRead` wrapper. Mocha does not put the message inside that wrapper.
+`[Requires<AuditRead>]` asks for the enclosing `AuditRead` wrapper. Mocha does not put the message inside that wrapper.
 
 ```csharp
 using Foam;

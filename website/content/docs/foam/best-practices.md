@@ -152,7 +152,7 @@ public readonly partial record struct CanWrite(
 
 `[Proves<Writable>]` tells Foam that when `CanWrite` returns `Ok()`, the condition holds for the project you passed in.
 
-`RenameById` takes an ID and loads the project again. That costs another read and could give you a different version from the one you checked. Instead, pass the project to `Rename` and use `[Requires<Writable>]` to require the condition for that exact project.
+`RenameById` takes an ID and loads the project again. That costs another read and could give you a different version from the one you checked. Instead, pass the project to `Rename` and use `[Requires<Writable>]` to ask for the condition on that exact project.
 
 <DoDont>
 <Dont title="Loads the project again after the check">

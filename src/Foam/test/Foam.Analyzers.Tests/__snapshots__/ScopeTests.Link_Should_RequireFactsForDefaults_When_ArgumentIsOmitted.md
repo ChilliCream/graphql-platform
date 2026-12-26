@@ -60,7 +60,7 @@ public partial record Transaction(IStep<int> Next)
     "Title": "Condition without an establishing step",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (41,39)-(41,52)",
+    "Location": "Steps.cs: (41,39)-(41,57)",
     "MessageFormat": "{0}",
     "Message": "'Optional()' requires 'Writable' on input 'Id' with value '0'. No visible step establishes it on 'int'. Add a leaf check with '[Proves<Writable>] int Id' that fails when the check fails. Start with '[Step] partial record CheckWritable([Proves<Writable>] int Id)'. Compose it before 'Optional()'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.",
     "Category": "Foam",
