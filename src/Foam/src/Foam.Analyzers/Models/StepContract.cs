@@ -156,6 +156,14 @@ internal record StepContract(
 
     public bool HasUncertainChildInputOrder { get; init; }
 
+    /// <summary>
+    /// The type parameter is the type of the child's value, so the child decides its type argument.
+    /// </summary>
+    public bool HasChildType(string typeParameter)
+        => Inputs.Any(input =>
+            input is { ChildResultType.IsTypeParameter: true } && input.ChildValue == typeParameter
+        );
+
     public bool UsesChildResultParameter(int inputIndex)
         => Arity > 0
         && Return == ExecutionReturn.Composition

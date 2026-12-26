@@ -38,7 +38,8 @@ internal static class FlowTypeInspector
                 MaxVarianceDepth,
                 runtimeName: names.Format(type, runtime: true)) with
             {
-                AuthoredName = type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)
+                AuthoredName = type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
+                Fact = OpenConditions.FindFact(type, compilation)
             };
             if (names.WriteAlias(type, out _) is { } display)
             {

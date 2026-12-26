@@ -19,9 +19,9 @@ internal sealed class ForEachSourceBinding(
 {
     /// <summary>
     /// Reads the item of a loop. It has a name for the code that runs, unless only lowering can compute it, and a type
-    /// only when that type is certain.
+    /// only when that type is certain. The type is declared when it follows from declared types alone.
     /// </summary>
-    public (string? Name, FlowTypeInfo? Type)? ReadItem(TextSpan source, FlowState state)
+    public (string? Name, FlowTypeInfo? Type, bool IsDeclared)? ReadItem(TextSpan source, FlowState state)
     {
         if (FindSource(source) is not ExpressionSyntax expression)
         {
@@ -29,39 +29,59 @@ internal sealed class ForEachSourceBinding(
         }
 
         var item = ReadItem(model, method, expression, name => FindSlot(name, state)?.Type, cancellationToken);
-        var certainItem = ReadItem(model.Compilation, method, ReadCertainType(expression, state));
+        var (certainSource, isDeclared) = ReadCertainType(expression, state);
         return (
             item is null ? null : GeneratedTypeNames.For(model.Compilation).Format(item),
-            FlowTypeInspector.Read(model.Compilation, certainItem));
+            FlowTypeInspector.Read(model.Compilation, ReadItem(model.Compilation, method, certainSource)),
+            isDeclared);
     }
 
     /// <summary>
     /// Reads the type of a projected value or of a pattern variable. A check counts only for a value with a known type,
-    /// so there is none when C# can still give the value another type.
+    /// so there is none when C# can still give the value another type. The type is declared when it follows from
+    /// declared types alone.
     /// </summary>
-    public FlowTypeInfo? ReadValue(TextSpan source, FlowState state)
-        => FlowTypeInspector.Read(
-            model.Compilation,
-            FindSource(source) switch
-            {
-                ExpressionSyntax expression => ReadCertainType(expression, state),
-                SingleVariableDesignationSyntax variable => ReadCertainType(variable, state),
-                _ => null
-            });
+    public (FlowTypeInfo? Type, bool IsDeclared) ReadValue(TextSpan source, FlowState state)
+    {
+        var (type, isDeclared) = ReadCertainType(FindSource(source), state);
+        return (FlowTypeInspector.Read(model.Compilation, type), isDeclared);
+    }
 
-    private ITypeSymbol? ReadCertainType(ExpressionSyntax expression, FlowState state)
-        => BindLinked(expression, static value => value, state) is var (linked, value)
+    private (ITypeSymbol? Type, bool IsDeclared) ReadCertainType(SyntaxNode? source, FlowState state)
+    {
+        return Read(static slot => slot.HasDeclaredType ? slot.CertainType : null) is { } declared
+            ? (declared, true)
+            : (Read(static slot => slot.CertainType), false);
+
+        ITypeSymbol? Read(Func<FlowValue, string?> readSlot)
+            => source switch
+            {
+                ExpressionSyntax expression => ReadCertainType(expression, state, readSlot),
+                SingleVariableDesignationSyntax variable => ReadCertainType(variable, state, readSlot),
+                _ => null
+            };
+    }
+
+    private ITypeSymbol? ReadCertainType(
+        ExpressionSyntax expression,
+        FlowState state,
+        Func<FlowValue, string?> readSlot)
+        => BindLinked(expression, static value => value, state, readSlot) is var (linked, value)
             ? FindCertainType(linked, value, linked.GetTypeInfo(value, cancellationToken).Type)
             : null;
 
     // C# gives a pattern variable of a switch arm the same type in an 'is' expression.
-    private ITypeSymbol? ReadCertainType(SingleVariableDesignationSyntax variable, FlowState state)
+    private ITypeSymbol? ReadCertainType(
+        SingleVariableDesignationSyntax variable,
+        FlowState state,
+        Func<FlowValue, string?> readSlot)
     {
         if (FindMatch(variable) is not var (value, pattern)
             || BindLinked(
                 value,
                 probe => SyntaxFactory.IsPatternExpression(SyntaxFactory.ParenthesizedExpression(probe), pattern),
-                state)
+                state,
+                readSlot)
                 is not var (linked, test))
         {
             return null;
@@ -89,9 +109,14 @@ internal sealed class ForEachSourceBinding(
     private (SemanticModel Linked, ExpressionSyntax Value)? BindLinked(
         ExpressionSyntax expression,
         Func<ExpressionSyntax, ExpressionSyntax> complete,
-        FlowState state)
+        FlowState state,
+        Func<FlowValue, string?> readSlot)
     {
-        if (ReplaceSlots(model, expression, name => FindSlot(name, state)?.CertainType, cancellationToken)
+        if (ReplaceSlots(
+                model,
+                expression,
+                name => FindSlot(name, state) is { } slot ? readSlot(slot) : null,
+                cancellationToken)
             is not { } probe)
         {
             return null;

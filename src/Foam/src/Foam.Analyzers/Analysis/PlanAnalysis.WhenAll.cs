@@ -72,7 +72,13 @@ internal sealed partial class PlanAnalysis
             {
                 state.Bind(
                     names[i],
-                    values is not null ? values[i] : new FlowValue(types?[i]) { CertainType = certain?[i] });
+                    values is not null
+                        ? values[i]
+                        : new FlowValue(types?[i])
+                        {
+                            HasDeclaredType = tuple.HasDeclaredType,
+                            CertainType = certain?[i]
+                        });
             }
         }
     }

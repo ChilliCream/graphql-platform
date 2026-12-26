@@ -59,8 +59,11 @@ internal sealed partial class PlanAnalysis
 
         // The pattern variables of a switch arm that name the whole subject are one object. A struct is copied, and an
         // 'int?' becomes an 'int'.
-        var type = _linkedTypes?.ReadValue(source, state);
-        return new(null, valueType: type, identity: type is { IsReferenceType: true } ? value?.Identity : null);
+        var (type, isDeclared) = _linkedTypes?.ReadValue(source, state) ?? default;
+        return new(null, valueType: type, identity: type is { IsReferenceType: true } ? value?.Identity : null)
+        {
+            HasDeclaredType = isDeclared
+        };
     }
 
     public override FlowResult VisitFail(FailOperationInfo node, FlowSite site) => AnalyzeFail(node);

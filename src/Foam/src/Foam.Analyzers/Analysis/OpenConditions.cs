@@ -105,9 +105,14 @@ internal static class OpenConditions
 
     /// <summary>
     /// Finds the target of the call and fills in the type arguments. A condition whose type argument is unknown is
-    /// left out, because its name says nothing about the fact.
+    /// left out, because its name says nothing about the fact. <paramref name="childType"/> is the certain type of the
+    /// child's value once the child is analyzed. It decides a type argument that the call alone does not tell.
     /// </summary>
-    public static StepContract? Close(CallOperationInfo call, StepBinding binding, out IReadOnlyList<string> unknown)
+    public static StepContract? Close(
+        CallOperationInfo call,
+        StepBinding binding,
+        out IReadOnlyList<string> unknown,
+        FlowTypeInfo? childType = null)
     {
         unknown = [];
         if (binding.Contract is not { HasOpenConditions: true } contract)
@@ -172,11 +177,12 @@ internal static class OpenConditions
         string? Find(string name, bool skipErrorTypes)
         {
             var argument = arguments.FirstOrDefault(argument => argument.Name == name);
-            if (argument.Fact is null && !(skipErrorTypes && argument.IsErrorType) && !missing.Contains(name))
+            var fact = argument.Fact ?? (contract.HasChildType(name) ? childType?.Fact : null);
+            if (fact is null && !(skipErrorTypes && argument.IsErrorType) && !missing.Contains(name))
             {
                 missing.Add(name);
             }
-            return argument.Fact;
+            return fact;
         }
     }
 

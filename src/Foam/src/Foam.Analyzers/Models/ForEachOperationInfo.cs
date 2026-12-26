@@ -22,6 +22,11 @@ internal sealed record ForEachOperationInfo(
 
     public TextSpan? LinkedSource { get; init; }
 
+    /// <summary>
+    /// The static type of the item follows from declared types alone.
+    /// </summary>
+    public bool HasDeclaredItemType { get; init; }
+
     public bool IsParallel { get; init; }
 
     public override PlanOperationKind Kind

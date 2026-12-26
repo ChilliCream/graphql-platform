@@ -65,16 +65,6 @@ internal sealed class CallAnalysis(
         {
             unknownConditions = [];
         }
-        foreach (var condition in unknownConditions)
-        {
-            analysis.Diagnostics.Add(
-                FoamDiagnosticBuilder
-                    .Create(Errors.OpenConditionType, operation.Location)
-                    .Step(contract.DisplayName)
-                    .What($"'{call}' leaves the condition '{condition}' of '{contract.Name}' open.")
-                    .Guide($"Write a concrete type for '{condition}'.")
-                    .Build());
-        }
         var scope = resources.CheckCall(operation, contract, state, region);
         analysis.IncludeDiagnostics(scope.Diagnostics);
         var constructedResult = ConditionAnalysis.FindConstructedTypes(operation, contract)?.Result;
@@ -93,17 +83,20 @@ internal sealed class CallAnalysis(
             result.CanSucceed = recursion.Context.CanSucceed(contract.Identity);
         }
         var arguments = conditions.CheckArguments(operation, contract, state);
-        var entry = arguments.NeedsChildType ? state.Fork() : state;
+        var needsChildType =
+            arguments.NeedsChildType
+            || arguments.ChildArgument is not null && unknownConditions.Any(contract.HasChildType);
+        var entry = needsChildType ? state.Fork() : state;
         var diagnosticStart = analysis.Diagnostics.Count;
-        if (!arguments.NeedsChildType)
+        if (!needsChildType)
         {
-            analysis.IncludeDiagnostics(arguments.Diagnostics);
+            analysis.Diagnostics.AddRange(
+                BuildConditionDiagnostics(operation, contract, unknownConditions, arguments));
         }
         if (arguments.ChildArgument is null && contract.HasChild)
         {
             ReportOmittedChild(operation, contract, call);
         }
-        analysis.IncludeDiagnostics(conditions.CheckOmittedInputs(operation, contract));
 
         // All requirements apply at entry. A child that checks another
         // argument cannot satisfy a precondition of its own wrapper.
@@ -120,11 +113,14 @@ internal sealed class CallAnalysis(
                 result,
                 binding.Imported);
             result.Node = result.Node with { ChildInputIndex = child.InputIndex };
-            if (arguments.NeedsChildType)
+            if (needsChildType)
             {
                 // The facts are still those at entry.
+                contract = OpenConditions.Close(operation, binding, out unknownConditions, childType)!;
                 arguments = conditions.CheckArguments(operation, contract, entry, childType);
-                analysis.Diagnostics.InsertRange(diagnosticStart, arguments.Diagnostics ?? []);
+                analysis.Diagnostics.InsertRange(
+                    diagnosticStart,
+                    BuildConditionDiagnostics(operation, contract, unknownConditions, arguments));
             }
         }
         // A postcondition cannot satisfy another argument's precondition on the same call.
@@ -143,6 +139,27 @@ internal sealed class CallAnalysis(
         }
         state.Establish(result.Value, contract.Ensures);
         return result;
+    }
+
+    private List<DiagnosticInfo> BuildConditionDiagnostics(
+        CallOperationInfo operation,
+        StepContract contract,
+        IReadOnlyList<string> unknownConditions,
+        ConditionAnalysis.ArgumentResult arguments)
+    {
+        var call = operation.Source ?? operation.Name ?? contract.Name;
+        return
+        [
+            .. unknownConditions.Select(condition =>
+                FoamDiagnosticBuilder
+                    .Create(Errors.OpenConditionType, operation.Location)
+                    .Step(contract.DisplayName)
+                    .What($"'{call}' leaves the condition '{condition}' of '{contract.Name}' open.")
+                    .Guide($"Write a concrete type for '{condition}'.")
+                    .Build()),
+            .. arguments.Diagnostics ?? [],
+            .. conditions.CheckOmittedInputs(operation, contract) ?? []
+        ];
     }
 
     internal static bool CanAccessError(DeclarationInfo owner, ErrorTypeInfo error)
@@ -289,7 +306,7 @@ internal sealed class CallAnalysis(
                 .Build());
     }
 
-    // Returns the type of the child's value if a step declares it. C# can still guess any other type.
+    // Returns the type of the child's value if it follows from declared types. C# can still guess any other type.
     private FlowTypeInfo? AnalyzeChild(
         CallOperationInfo operation,
         CallArgumentInfo childArgument,
@@ -367,6 +384,7 @@ internal sealed class CallAnalysis(
                     : type)
             {
                 HasUnknownFacts = contract.HasUnknownResultFacts,
+                HasDeclaredType = part.Value.HasDeclaredType,
                 CertainType = contract.AddsNullToChildResult(inputIndex)
                     ? AddNull(part.Value.CertainType)
                     : part.Value.CertainType

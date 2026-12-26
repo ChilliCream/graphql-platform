@@ -47,6 +47,8 @@ public sealed class WrapperProofTests
         [Step] public partial record GuardedNext<T>(T Value, [Pre<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(n)); }
         [Step] public partial record GuardedBoth<T>([Pre<Writable>] T Value, [Pre<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
         [Step] public partial record Unguarded<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Value); }
+        [Step] public partial record Known<T>([Pre(nameof(T))] T Value, IStep<T> Next) { private IStep<T> Execute() => Next; }
+        [Step] public partial record KnownOther<T, U>(IStep<T> Next, U Other, [Pre(nameof(T)), Pre(nameof(U))] object Value) { private IStep<T> Execute() => Next; }
         [Step] public partial record Relay<T>([Pre<Writable>] T Value, IStep<T> Next) { [return: Post<Writable>] private IStep<T> Execute() => Next.Then(n => Ok(Value)); }
         [Step] public partial record CheckFirst<T>([Post<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CanWriteAny(Value).Then(_ => Next); }
         """;
@@ -74,6 +76,8 @@ public sealed class WrapperProofTests
         [Step] public partial record GetBox(int Id) { private Box Execute() => new Box(new Item(Id)); }
         [Step] public partial record GetItems(int Id) { private List<Item> Execute() => new() { new Item(Id) }; }
         [Step] public partial record GetNumber(int Id) { private int Execute() => Id; }
+        [Step] public partial record IsItem([Proves<Item>] Item Item) { private void Execute() { } }
+        [Step] public partial record IsNumber([Proves<int>] int Value) { private void Execute() { } }
         [Step] public partial record Rename(Item Item) { private Item Execute() => new Item(Item.Id); }
         [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
         [Step] public partial record LoadChecked(int Id) { [return: Proves<Writable>] private Result<Item> Execute() { var item = new Item(Id); return Ran.Check(item, Id) ? Ok(item) : Error(new Denied(Id)); } }
@@ -112,6 +116,21 @@ public sealed class WrapperProofTests
     // The type of the child is known only once the plan is linked.
     [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok(p))).Map(y => y.Id)")]
     [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, GetNumber(Id).Map(_ => p))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok(p with { Id = 3 }))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok(Id > 3 ? p : p))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok(p.Choose(3)))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok((p, 1).Item1))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok(new[] { p }[0]))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => GetBox(Id).Then(b => Guarded(p, Ok(b.First)))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Within(Ok(p with { Id = 3 })))).Map(y => y.Id)")]
+    [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Id > 3 ? Ok(p with { Id = 3 }) : Ok(p))).Map(y => y.Id)")]
+    [InlineData("WhenAll(GetItem(Id), Ok(new Item(3))).Then((p, q) => CanWrite(p).Then(_ => Guarded(p, Ok(q with { Id = Id })))).Map(y => y.Id)")]
+    [InlineData("ForEach(new[] { Id }, n => GetItem(n)).Then(all => ForEach(all, i => CanWrite(i).Then(_ => Guarded(i, Ok(i with { Id = 3 }))))).Map(y => y[0].Id)")]
+    [InlineData("WhenAll(GetItem(Id), GetItem(3)).Then(t => GetItem(Id).Do(p => CanWrite(p)).Then(p => Guarded(p, Ok(t.Item2)))).Map(y => y.Id)")]
+    // The pattern turns the 'int?' into an 'int'.
+    [InlineData("from n in GetNumber(Id) let m = (int?)n from y in m is { } k ? IsNumber(k).Then(_ => Known(k, Ok(k))) : Ok(0) select y")]
+    // No call checks a value here. The step that loads the value proves the fact.
+    [InlineData("LoadChecked(Id).Then(p => Guarded(p, Ok(p with { Id = 3 }))).Map(y => y.Id)")]
     // A type argument or a cast in the child states the type that C# would guess.
     [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Guarded<Item>(p, Ok(Shared.Same(Shared.Loader))) select y.Id")]
     [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Guarded(p, Ok((Item)Shared.Take(Shared.Loader))) select y.Id")]
@@ -142,6 +161,7 @@ public sealed class WrapperProofTests
     [InlineData("GetItem(Id).Then(p => Guarded(p, GetItem(Id))).Map(y => y.Id)", "Guarded(p, GetItem(Id))")]
     [InlineData("GetItem(Id).Then(p => GetItem(Id).GuardedLast(p)).Map(y => y.Id)", "GetItem(Id).GuardedLast(p)")]
     [InlineData("GetItem(Id).Then(p => Guarded(p, GetNumber(Id).Map(_ => p))).Map(y => y.Id)", "Guarded(p, GetNumber(Id).Map(_ => p))")]
+    [InlineData("GetItem(Id).Then(p => Guarded(p, Ok(p with { Id = 3 }))).Map(y => y.Id)", "Guarded(p, Ok(p with { Id = 3 }))")]
     [InlineData("from p in GetItem(Id) from q in GetItem(Id) where CanWrite(q) from y in Guarded(p, GetItem(Id)) select y.Id", "Guarded(p, GetItem(Id))")]
     // The wrapper runs its own condition before the child.
     [InlineData("GetItem(Id).Then(p => Guarded(p, CanWrite(p).Then(_ => GetItem(Id)))).Map(y => y.Id)", "Guarded(p, CanWrite(p).Then(_ => GetItem(Id)))")]
@@ -150,6 +170,7 @@ public sealed class WrapperProofTests
     // The conversion makes another object than the checked one.
     [InlineData("GetCopy(Id).Do(c => CanWriteAny(c)).Then(c => Guarded(c, GetItem(Id))).Map(y => y.Id)", "Guarded(c, GetItem(Id))")]
     [InlineData("GetCopy(Id).Do(c => CanWriteAny(c)).Then(c => GetItem(Id).GuardedLast(c)).Map(y => y.Id)", "GetItem(Id).GuardedLast(c)")]
+    [InlineData("from i in GetItem(Id) from c in GetCopy(Id) where CanWriteAny(c) from y in Guarded(c, Ok(i with { Id = 3 })) select y.Id", "Guarded(c, Ok(i with { Id = 3 }))")]
     [InlineData("GetCopy(Id).Do(c => CanWriteAny(c)).Then(c => Guarded<Item>(c, GetItem(Id))).Map(y => y.Id)", "Guarded<Item>(c, GetItem(Id))")]
     // The condition is on the value of the child, which nothing checks before the wrapper has it.
     [InlineData("GetItem(Id).Do(p => CanWrite(p)).Then(p => GuardedNext(p, GetItem(Id))).Map(y => y.Id)", "GuardedNext(p, GetItem(Id))")]
@@ -222,6 +243,8 @@ public sealed class WrapperProofTests
     [InlineData("from p in GetItem(Id) where CanWrite(p) from y in GetItem(Id).Map(i => Shared.Take(Shared.Loader)).GuardedLast(p) select y.Id", "GetItem(Id).Map(i => Shared.Take(Shared.Loader)).GuardedLast(p)")]
     [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Guarded(p, GetBox(Id).Map(b => p.Choose(b.First))) select y.Id", "Guarded(p, GetBox(Id).Map(b => p.Choose(b.First)))")]
     // The guess is right, but Foam cannot be sure of it.
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from g in Ok(Shared.Same(Shared.Loader)).Then(x => Give(x)) from y in ForEach(new[] { g }, i => Guarded(p, Ok(i))) select y[0].Id", "Guarded(p, Ok(i))")]
+    [InlineData("from p in GetItem(Id) where CanWrite(p) from t in WhenAll(GetItem(Id), Ok(Shared.Same(Shared.Loader)).Then(x => Give(x))) from y in Guarded(p, Ok(t.Item2)) select y.Id", "Guarded(p, Ok(t.Item2))")]
     [InlineData("from p in GetItem(Id) where CanWrite(p) from y in Guarded(p, Unguarded(p, Ok(Shared.Same(Shared.Loader)))) select y.Id", "Guarded(p, Unguarded(p, Ok(Shared.Same(Shared.Loader))))")]
     public void Generate_Should_NotCountTheCheck_When_TheTypeOfTheChildIsAGuess(string body, string call)
     {
@@ -284,6 +307,9 @@ public sealed class WrapperProofTests
     [InlineData("Ok(Shared.Same(Shared.Loader)).Then(x => GetNumber(Id).Map(_ => x))")]
     [InlineData("Ok(Shared.Same(Shared.Loader)).Do(_ => Ok())")]
     [InlineData("(Id > 0 ? GetItem(Id).Map(_ => Shared.Same(Shared.Loader)) : GetItem(Id))")]
+    [InlineData("Ok(Shared.Same(Shared.Loader)).Map(x => x with { Id = 3 })")]
+    [InlineData("Ok(Shared.Same(Shared.Loader)).Then(x => Give(x)).Then(x => Ok(x with { Id = 3 }))")]
+    [InlineData("(Id > 0 ? Ok(Shared.Same(Shared.Loader)) : Ok(p with { Id = 3 }))")]
     [InlineData("(Id > 0 ? Ok(Shared.Same(Shared.Loader)) : Ok(p))")]
     [InlineData("WhenAll(GetItem(Id), Ok(Shared.Same(Shared.Loader))).Map((a, b) => b)")]
     [InlineData("WhenAll(GetItem(Id), Ok(Shared.Same(Shared.Loader))).Map(t => t.Item2)")]
@@ -313,6 +339,23 @@ public sealed class WrapperProofTests
             certain.AssertValid();
             await AuthoredResult.AssertSameAsync<int>(certain.Output, library, "App.Caller", 5);
             await AuthoredResult.AssertSameAsync<int>(certain.Output, library, "App.Caller", -5);
+        }
+    }
+
+    [Theory]
+    // The wrapper runs its own condition before the child.
+    [InlineData("from p in GetItem(Id) from y in Known(p, IsItem(p).Then(_ => Ok(p with { Id = 3 }))) select y.Id", "FOAM401")]
+    // The condition is on the type of the other value, which the child does not decide.
+    [InlineData("from p in GetItem(Id) where IsItem(p) from c in GetCopy(Id) from y in KnownOther(Ok(p with { Id = 3 }), c, p) select y.Id", "FOAM407")]
+    public void Generate_Should_RejectTheCall_When_NoCheckCountsForAnOpenCondition(string body, string id)
+    {
+        foreach (var setup in new[] { Setup.Local, Setup.ReferencedWrapper })
+        {
+            // act
+            var (run, _) = Run(body, setup);
+
+            // assert
+            Assert.Contains(run.GeneratorDiagnostics, diagnostic => diagnostic.Id == id);
         }
     }
 

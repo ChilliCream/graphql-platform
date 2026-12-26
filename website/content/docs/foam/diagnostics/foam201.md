@@ -70,13 +70,13 @@ When Foam cannot resolve the type of an intermediate value, it can report `Gener
 
 ## Foam cannot infer the type argument of `Flow.Ok`
 
-When `Flow.Ok` passes a compound expression to a generic step, Foam may be unable to infer the value type from the linked slots. For example, `Steps.Echo(Flow.Ok(y + 1))` can report:
+Some values have no type of their own in C#, such as a collection expression, `null` or `default`. `Flow.Ok` then needs its type argument. For example, `Steps.Echo(Flow.Ok([y, 1]))` reports:
 
 ```text wrap
-'Composition' cannot compose 'Steps.Echo(Flow.Ok(y + 1))'. The generator cannot infer the value type of 'Flow.Ok'. Specify the type argument on 'Flow.Ok', for example 'Flow.Ok<int>(y + 1)'. For this call, replace 'T' in 'Flow.Ok<T>(y + 1)' with the value type. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+'Composition' cannot compose 'Steps.Echo(Flow.Ok([y, 1]))'. The generator cannot infer the value type of 'Flow.Ok'. Specify the type argument on 'Flow.Ok', for example 'Flow.Ok<int>(y + 1)'. For this call, replace 'T' in 'Flow.Ok<T>([y, 1])' with the value type. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
 ```
 
-Put the type argument on `Flow.Ok`, not on the enclosing step factory.
+Put the type argument on `Flow.Ok`, not on the enclosing step factory: `Steps.Echo(Flow.Ok<int[]>([y, 1]))`.
 
 ## An extension method hides the type of an error or a resource
 

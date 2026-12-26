@@ -33,6 +33,12 @@ internal sealed record FlowTypeInfo(
     public string? RuntimeName { get; init; }
 
     /// <summary>
+    /// The type as the fact of a condition, or <c>null</c> if a type parameter is left in it or generated code cannot
+    /// name it.
+    /// </summary>
+    public string? Fact { get; init; }
+
+    /// <summary>
     /// The type as diagnostics show it, minimally qualified like C# source.
     /// </summary>
     public string? AuthoredName { get; init; }
@@ -75,6 +81,7 @@ internal sealed record FlowTypeInfo(
         {
             DisplayName = Trim(DisplayName)!,
             RuntimeName = Trim(RuntimeName),
+            Fact = Trim(Fact),
             AuthoredName = Trim(AuthoredName)
         };
 

@@ -71,6 +71,7 @@ public sealed class PlanBuilderTests
         "FinallyOperationInfo.Operands",
         "ForEachOperationInfo.Binding",
         "ForEachOperationInfo.BodyType",
+        "ForEachOperationInfo.HasDeclaredItemType",
         "ForEachOperationInfo.ItemStaticType",
         "ForEachOperationInfo.LinkedSource",
         "ForEachOperationInfo.Operands",

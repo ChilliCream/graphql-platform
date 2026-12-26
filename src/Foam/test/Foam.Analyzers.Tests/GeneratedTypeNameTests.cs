@@ -492,7 +492,7 @@ public class GeneratedTypeNameTests
     [Theory]
     [InlineData("Steps.A(1)")]
     [InlineData("Steps.A(1).Map(x => x + 2)")]
-    public void Generate_Should_ReportUnresolvedOk_When_AWrapperChildHasAnUnboundTuple(string source)
+    public async Task Generate_Should_InferTheTypeOfOk_When_AWrapperChildHasAnUnboundTuple(string source)
     {
         // arrange
         var test = new CompilationTest($$"""
@@ -509,10 +509,9 @@ public class GeneratedTypeNameTests
         var run = test.Run();
 
         // assert
-        var issue = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM201", issue.Id);
-        Assert.Contains("cannot infer the value type of 'Flow.Ok'", issue.GetMessage());
-        Assert.Empty(run.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
+        run.AssertValid();
+        Assert.Empty(run.GeneratorDiagnostics);
+        await AuthoredResult.AssertSameAsync<int>(run.Output, "Read");
     }
 
     [Theory]
@@ -520,7 +519,7 @@ public class GeneratedTypeNameTests
     [InlineData("Helpers.Box((y, new Payload::Library.Box()))", "t.Value.Item2.Value")]
     [InlineData("Helpers.Optional((y, new Payload::Library.Box()))", "t.HasValue ? t.Value.Item2.Value : 0")]
     [InlineData("Helpers.List((y, new Payload::Library.Box()))", "t.Count")]
-    public void Generate_Should_ReportUnresolvedOk_When_AWrapperChildContainsAnUnboundAliasedTuple(
+    public void Generate_Should_InferTheTypeOfOk_When_AWrapperChildContainsAnUnboundAliasedTuple(
         string value, string projection)
     {
         // arrange
@@ -547,11 +546,8 @@ public class GeneratedTypeNameTests
         var run = test.Run();
 
         // assert
-        Assert.Null(run.Result.Exception);
-        var issue = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM201", issue.Id);
-        Assert.Contains("cannot infer the value type of 'Flow.Ok'", issue.GetMessage());
-        Assert.Empty(run.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
+        run.AssertValid();
+        Assert.Empty(run.GeneratorDiagnostics);
     }
 
     [Theory]

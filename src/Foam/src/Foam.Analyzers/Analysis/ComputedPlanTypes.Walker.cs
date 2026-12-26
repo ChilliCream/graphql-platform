@@ -14,8 +14,7 @@ internal partial class ComputedPlanTypes
         IReadOnlyList<Slot> Scope,
         bool NeedsType,
         bool RecoverySource,
-        IReadOnlyList<Slot>? WriteScope,
-        bool IsWrapperChild);
+        IReadOnlyList<Slot>? WriteScope);
 
     // An operation that has no type to supply of its own passes on to its children.
     private sealed class Walk(ComputedPlanTypes types) : PlanOperationVisitor<TypeSite, (string? Type, bool IsRebound)>
@@ -64,7 +63,7 @@ internal partial class ComputedPlanTypes
 
         public override (string? Type, bool IsRebound) VisitProjection(ProjectionOperationInfo node, TypeSite site)
             => node.FlowKind == Ok && node.Site is { } ok && types.FindSite(ok) is InvocationExpressionSyntax invocation
-                ? types.ReadOk(node, invocation, node.ValueType, site.Scope, site.IsWrapperChild, site.NeedsType)
+                ? types.ReadOk(node, invocation, node.ValueType, site.Scope, site.NeedsType)
                 : types.VisitChildren(node, site);
 
         public override (string? Type, bool IsRebound) VisitHandwrittenCall(

@@ -84,13 +84,17 @@ internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Cal
     }
 
     /// <summary>
-    /// Whether a call can prove a fact about one of its arguments.
+    /// Whether a call can prove a fact about one of its arguments, or is a wrapper with a condition, which can take its
+    /// type argument from the value of the child.
     /// </summary>
     public bool ChecksValues
         => Calls.Any(static call =>
-            call.Contract?.Inputs.Any(static input =>
-                input.Ensures.Count != 0 || input.OpenEnsures.Count != 0 || input.AnswerProofs.Count != 0
-            ) == true);
+            call.Contract is { } contract
+            && (
+                contract.Inputs.Any(static input =>
+                    input.Ensures.Count != 0 || input.OpenEnsures.Count != 0 || input.AnswerProofs.Count != 0
+                )
+                || contract.HasChild && contract.Inputs.Any(static input => input.HasConditions)));
 
     /// <summary>
     /// Whether the analysis of the plans reads types from the compilation. A composition also passes on what its calls

@@ -81,17 +81,16 @@ internal partial class ComputedPlanTypes(
         IReadOnlyList<Slot> scope,
         bool needsType = true,
         bool recoverySource = false,
-        IReadOnlyList<Slot>? writeScope = null,
-        bool isWrapperChild = false)
+        IReadOnlyList<Slot>? writeScope = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         CheckCopiedExpressions(node, writeScope ?? scope);
-        return node.Accept(Walker, new(scope, needsType, recoverySource, writeScope, isWrapperChild));
+        return node.Accept(Walker, new(scope, needsType, recoverySource, writeScope));
     }
 
     private (string? Type, bool IsRebound) VisitChildren(PlanOperationInfo node, TypeSite context)
     {
-        var (scope, _, _, writeScope, _) = context;
+        var (scope, _, _, writeScope) = context;
         var known = node.ValueType;
         foreach (var child in node.FlowChildren)
         {
@@ -103,7 +102,7 @@ internal partial class ComputedPlanTypes(
 
     private (string? Type, bool IsRebound) ReadScope(PlanOperationInfo node, TypeSite context)
     {
-        var (scope, _, _, writeScope, _) = context;
+        var (scope, _, _, writeScope) = context;
         string? body = null;
         for (var i = 0; i < node.FlowChildren.Count; i++)
         {
@@ -115,7 +114,7 @@ internal partial class ComputedPlanTypes(
 
     private (string? Type, bool IsRebound) ReadChoice(PlanOperationInfo node, TypeSite context)
     {
-        var (scope, _, _, writeScope, _) = context;
+        var (scope, _, _, writeScope) = context;
         CheckCondition(node);
         ReadCondition(node, scope);
         string? result = null;
@@ -141,7 +140,7 @@ internal partial class ComputedPlanTypes(
 
     private (string? Type, bool IsRebound) ReadContinuation(PlanOperationInfo node, TypeSite context)
     {
-        var (scope, needsType, recoverySource, writeScope, _) = context;
+        var (scope, needsType, recoverySource, writeScope) = context;
         var known = node.ValueType;
         var input = Visit(
             node.FlowChildren[0],
@@ -206,7 +205,7 @@ internal partial class ComputedPlanTypes(
 
     private (string? Type, bool IsRebound) ReadGroup(PlanOperationInfo node, TypeSite context)
     {
-        var (scope, _, _, writeScope, _) = context;
+        var (scope, _, _, writeScope) = context;
         var known = node.ValueType;
         var types = new string?[node.FlowChildren.Count];
         var rebound = false;
@@ -223,7 +222,7 @@ internal partial class ComputedPlanTypes(
 
     private (string? Type, bool IsRebound) ReadUsing(PlanOperationInfo node, TypeSite context)
     {
-        var (scope, _, _, writeScope, _) = context;
+        var (scope, _, _, writeScope) = context;
         var resource = Visit(node.FlowChildren[0], scope, writeScope: writeScope).Type;
         string? body = null;
         for (var i = 1; i < node.FlowChildren.Count; i++)
@@ -247,7 +246,7 @@ internal partial class ComputedPlanTypes(
 
     private (string? Type, bool IsRebound) ReadPattern(PlanOperationInfo node, TypeSite context)
     {
-        var (scope, _, _, writeScope, _) = context;
+        var (scope, _, _, writeScope) = context;
         string? branch = null;
         foreach (var child in node.FlowChildren)
         {
@@ -262,7 +261,7 @@ internal partial class ComputedPlanTypes(
 
     private (string? Type, bool IsRebound) ReadRecovery(PlanOperationInfo node, TypeSite context)
     {
-        var (scope, _, _, writeScope, _) = context;
+        var (scope, _, _, writeScope) = context;
         var known = node.ValueType;
         var sourceNode = node.FlowChildren[0];
         var source = Visit(sourceNode, scope, recoverySource: true, writeScope: writeScope);
@@ -562,7 +561,6 @@ internal partial class ComputedPlanTypes(
         InvocationExpressionSyntax invocation,
         string? known,
         IReadOnlyList<Slot> scope,
-        bool isWrapperChild,
         bool needsType)
     {
         if (invocation.ArgumentList.Arguments is not { Count: 1 } arguments)
@@ -594,10 +592,6 @@ internal partial class ComputedPlanTypes(
             }
             if (!IsWritableSlotType(value))
             {
-                if (isWrapperChild)
-                {
-                    return (known, false);
-                }
                 if (needsType
                     && known is not null
                     && value
@@ -640,12 +634,13 @@ internal partial class ComputedPlanTypes(
         }
 
         var infers =
-            !isWrapperChild && SymbolExtensions.Unwrap(site) is TupleExpressionSyntax
+            SymbolExtensions.Unwrap(site) is TupleExpressionSyntax
             // The planned type of a value does not say that a condition around Ok proves that it is not null.
             || needsType && known?.IndexOf('?') >= 0 && FindGenericName(invocation.Expression) is null
             || known is null
                 && (
-                    !isWrapperChild && (needsType || SymbolExtensions.Unwrap(site) is IdentifierNameSyntax)
+                    needsType
+                    || SymbolExtensions.Unwrap(site) is IdentifierNameSyntax
                     || scope.Any(static slot => slot.IsTupleItem)
                     || site.DescendantNodesAndSelf()
                         .Any(static item => item is AnonymousObjectCreationExpressionSyntax));
@@ -767,7 +762,7 @@ internal partial class ComputedPlanTypes(
         IReadOnlyList<Slot> scope,
         IReadOnlyList<Slot>? writeScope)
     {
-        var (known, rebound) = Visit(child, scope, writeScope: writeScope, isWrapperChild: true);
+        var (known, rebound) = Visit(child, scope, writeScope: writeScope);
         if (known is not null
             && child.Site is { } childSite
             && FindSite(childSite) is { } argument

@@ -99,6 +99,13 @@ public sealed class PartlyBoundTupleTests
     }
 
     [Theory]
+    [InlineData("Later(2).Then(v => Boxed(Ok((v, 3)))).Map(p => p.v + p.Item2)")]
+    [InlineData("Later(2).Then(v => Boxed(Ok((v, 3)))).Finally(Ok()).Map(p => p.v + p.Item2)")]
+    [InlineData("Later(2).Then(v => Shared.Steps.Imported(Ok((v, 3)))).Map(p => p.v + p.Item2)")]
+    public async Task Generate_Should_PassTheLinkedTypeOn_When_AWrapperTakesTheTupleFromOk(string body)
+        => await AssertRunsAsync(body);
+
+    [Theory]
     [InlineData("Boxed({loop}.Map(l => l)).Map(l => {sum})")]
     [InlineData("Boxed(from l in {loop} select l).Map(l => {sum})")]
     [InlineData("Boxed(from l in {loop} let m = l select m).Map(l => {sum})")]
@@ -131,11 +138,12 @@ public sealed class PartlyBoundTupleTests
         "WhenAll(Later(2).Then(v => Ok((v, new { v }))), Later(1)).Map((p, n) => p.v)",
         "FOAM222",
         "(v, new { v })")]
-    // The wrapper takes the tuple from Ok itself. What passes the value on has no type, and the wrapper is reported.
+    // The wrapper takes the tuple from Ok itself.
     [InlineData(
-        "Later(2).Then(v => Boxed(Ok((v, 3)))).Finally(Ok()).Map(p => p.v)",
+        "Later(2).Then(v => Boxed(Ok((v, new List<Later.Error>())))).Map(p => p.v)",
         "FOAM201",
-        "Boxed(Ok((v, 3)))")]
+        "Boxed(Ok((v, new List<Later.Error>())))")]
+    [InlineData("Later(2).Then(v => Boxed(Ok((v, new { v })))).Map(p => p.v)", "FOAM222", "(v, new { v })")]
     // A wrapper of one type reports every child whose type is computed.
     [InlineData(
         "Pair(Later(2).Then(v => Ok((v, 3)))).Map(p => p.Item1)",

@@ -1002,7 +1002,7 @@ internal sealed partial class PlanInspector(
             };
         }
 
-        if (expression is IdentifierNameSyntax or MemberAccessExpressionSyntax)
+        if (expression is SimpleNameSyntax or MemberAccessExpressionSyntax)
         {
             if (_values.FindReference(expression) is not null
                 && Model.GetTypeInfo(expression, CancellationToken).Type.IsDefinition(Symbols.Step))

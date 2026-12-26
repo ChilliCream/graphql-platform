@@ -20,10 +20,15 @@ internal sealed class FlowValue(
     public bool HasUnknownFacts { get; init; }
 
     /// <summary>
-    /// The type is the declared result of a non-generic step or of a child input. Other types can come from an
-    /// expression that the input compilation binds to another method.
+    /// The type is the declared result of a non-generic step or of a child input, or it follows from such types alone,
+    /// as that of a projection. The type of any other value can come from an expression that the input compilation
+    /// binds to another method.
     /// </summary>
-    public bool HasDeclaredType { get; init; }
+    public bool HasDeclaredType
+    {
+        get => TupleItems is { } items ? items.All(static item => item.HasDeclaredType) : field;
+        init;
+    }
 
     public FlowTypeInfo? StaticType { get; } = valueType;
 
@@ -63,7 +68,8 @@ internal sealed class FlowValue(
     public FlowValue WithType(FlowTypeInfo view, bool preservesIdentity)
         => new(view.DisplayName, preservesIdentity && IsChild, view, preservesIdentity ? Identity : null)
         {
-            HasUnknownFacts = preservesIdentity && HasUnknownFacts
+            HasUnknownFacts = preservesIdentity && HasUnknownFacts,
+            HasDeclaredType = !view.HasIncompleteIdentity
         };
 
     /// <summary>

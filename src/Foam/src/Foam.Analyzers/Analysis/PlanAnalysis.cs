@@ -293,7 +293,12 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             && operation is ForEachOperationInfo { LinkedSource: { } source } loop
             && _linkedTypes.ReadItem(source, state) is { } item)
         {
-            operation = loop with { ItemType = item.Name ?? loop.ItemType, ItemStaticType = item.Type };
+            operation = loop with
+            {
+                ItemType = item.Name ?? loop.ItemType,
+                ItemStaticType = item.Type,
+                HasDeclaredItemType = item.IsDeclared
+            };
         }
 
         var result = AnalyzeCore(operation, state, region);
@@ -401,7 +406,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         }
         if (original is null)
         {
-            return new FlowValue(type.DisplayName, valueType: type);
+            return new FlowValue(type.DisplayName, valueType: type) { HasDeclaredType = !type.HasIncompleteIdentity };
         }
 
         // An upcast or a downcast is a reference conversion, so both keep the value. A cast from dynamic can run
@@ -420,6 +425,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             operation,
             new FlowValue(operation.ItemType, valueType: operation.ItemStaticType)
             {
+                HasDeclaredType = operation.HasDeclaredItemType,
                 CertainType = operation.ItemStaticType?.DisplayName
             });
         SortedSet<string>? resources = null;
@@ -436,7 +442,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         }
 
         var result = new FlowResult(
-            new FlowValue(ReadType(body.Value.Type)) { CertainType = ReadType(body.Value.CertainType) },
+            new FlowValue(ReadType(body.Value.Type))
+            {
+                HasDeclaredType = body.Value.HasDeclaredType,
+                CertainType = ReadType(body.Value.CertainType)
+            },
             FlowOperationInfo.Create(operation.Kind, operation.Binding, new([body.Node])));
         result.Include(body);
         return result;
@@ -752,6 +762,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 valueType: isCertain ? combined.Value.StaticType : null)
             {
                 HasUnknownFacts = common is null,
+                HasDeclaredType = branches.All(static branch =>
+                    !branch.Result.CanSucceed || branch.Result.Value.HasDeclaredType
+                ),
                 CertainType = isCertain ? combined.Value.CertainType : null
             };
             if (common is not null)

@@ -816,7 +816,7 @@ public class ComputedProjectionTests
     }
 
     [Fact]
-    public void Generate_Should_ReportAnAuthoredDiagnostic_When_AComputedGenericArgumentCannotBeNamed()
+    public async Task Generate_Should_NameTheTypeParameter_When_AWrapperTakesAnItemOfThatType()
     {
         // arrange
         var test = CreateTest(
@@ -835,23 +835,14 @@ public class ComputedProjectionTests
         var run = test.Run();
 
         // assert
-        Assert.Contains(
-            run.GeneratorDiagnostics,
-            diagnostic =>
-                diagnostic.Id == "FOAM201"
-                && diagnostic.GetMessage().Contains("Steps.Echo(Flow.Ok(p.Item2))", StringComparison.Ordinal));
-        Assert.DoesNotContain(
-            run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic =>
-                diagnostic.Severity == DiagnosticSeverity.Error
-                && diagnostic.Location.SourceTree is { } source
-                && !run.Input.ContainsSyntaxTree(source));
+        Assert.Empty(run.GeneratorDiagnostics);
+        Assert.Equal(3, await RunAsync(run));
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Generate_Should_AskForTheTypeArgumentOnOk_When_AWrapperInputIsCompound(bool explicitType)
+    public async Task Generate_Should_RunTheProjection_When_AWrapperInputIsCompound(bool explicitType)
     {
         // arrange
         var typeArgument = explicitType ? "<int>" : "";
@@ -862,21 +853,14 @@ public class ComputedProjectionTests
         var run = test.Run();
 
         // assert
-        if (explicitType)
-        {
-            Assert.Equal(6, await RunAsync(run));
-            return;
-        }
-
-        var diagnostic = Assert.Single(run.GeneratorDiagnostics, d => d.Id == "FOAM201");
-        Assert.Contains("Specify the type argument on 'Flow.Ok', for example 'Flow.Ok<int>(y + 1)'.", diagnostic.GetMessage());
-        AssertNoProjectionPlan(run);
+        Assert.Empty(run.GeneratorDiagnostics);
+        Assert.Equal(6, await RunAsync(run));
     }
 
     [Theory]
     [InlineData("Steps.Number(3).Map(x => (Value: x, Other: 0)).Then(t => Steps.Echo(Flow.Ok(t.Value)))")]
     [InlineData("from x in Steps.Number(3) let t = (Value: x, Other: 0) from n in Steps.Echo(Flow.Ok(t.Value)) select n")]
-    public void Generate_Should_ShowTheAuthoredOkValue_When_AWrapperInputIsCompound(string body)
+    public async Task Generate_Should_RunTheProjection_When_AWrapperInputIsATupleItem(string body)
     {
         // arrange
         var test = CreateTest(body,
@@ -886,9 +870,8 @@ public class ComputedProjectionTests
         var run = test.Run();
 
         // assert
-        var diagnostic = Assert.Single(run.GeneratorDiagnostics, d => d.Id == "FOAM201");
-        Assert.Contains("replace 'T' in 'Flow.Ok<T>(t.Value)'", diagnostic.GetMessage());
-        AssertNoProjectionPlan(run);
+        Assert.Empty(run.GeneratorDiagnostics);
+        Assert.Equal(3, await RunAsync(run));
     }
 
     [Fact]
