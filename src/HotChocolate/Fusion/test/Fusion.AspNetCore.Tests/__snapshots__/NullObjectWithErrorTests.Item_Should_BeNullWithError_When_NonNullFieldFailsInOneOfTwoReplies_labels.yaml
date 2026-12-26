@@ -1,0 +1,258 @@
+title: Item_Should_BeNullWithError_When_NonNullFieldFailsInOneOfTwoReplies
+request:
+  document: |
+    {
+      orders {
+        nr
+        item {
+          sku
+          weight
+          label
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 1,
+            "item": {
+              "sku": "s1",
+              "weight": 1,
+              "label": "Label s1"
+            }
+          },
+          {
+            "nr": 2,
+            "item": null
+          },
+          {
+            "nr": 3,
+            "item": {
+              "sku": "s3",
+              "weight": 3,
+              "label": "Label s3"
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "weight of s2 failed",
+          "path": [
+            "orders",
+            1,
+            "item"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: weights
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]! @shareable
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        weight: Int!
+        note: String
+      }
+
+      type Order @shareable {
+        nr: Int!
+        item: Item
+        items: [Item!]
+        nullableItems: [Item]
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_783204cb_2 {
+              orders {
+                item {
+                  weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "weight of s2 failed",
+                    "path": [
+                      "orders",
+                      1,
+                      "item",
+                      "weight"
+                    ]
+                  }
+                ],
+                "data": {
+                  "orders": [
+                    {
+                      "item": {
+                        "weight": 1
+                      }
+                    },
+                    {
+                      "item": null
+                    },
+                    {
+                      "item": {
+                        "weight": 3
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: labels
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]! @shareable
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        label: String
+        stock: Int
+      }
+
+      type Order @shareable {
+        nr: Int!
+        item: Item
+        items: [Item!]
+        nullableItems: [Item]
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_783204cb_1 {
+              orders {
+                nr
+                item {
+                  sku
+                  label
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 1,
+                      "item": {
+                        "sku": "s1",
+                        "label": "Label s1"
+                      }
+                    },
+                    {
+                      "nr": 2,
+                      "item": {
+                        "sku": "s2",
+                        "label": "Label s2"
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "item": {
+                        "sku": "s3",
+                        "label": "Label s3"
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: costs
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        cost(weight: Int! @require(field: "weight")): String
+        sku: String! @shareable
+      }
+operationPlan:
+  id: d5aeafcd3bed3a8bc045dde546b8f3ff45a8733459aa3b9558357d4da078e241
+  operation:
+    - document: |
+        {
+          orders {
+            nr
+            item {
+              sku
+              weight
+              label
+            }
+          }
+        }
+      kind: Query
+      id: 783204cb35847addd94feb46634be8d7
+      hash: 783204cb35847addd94feb46634be8d7
+      shortHash: 783204cb
+  searchSpace: 2
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: labels
+      operation:
+        name: Op_783204cb_1
+        kind: Query
+        document: |
+          query Op_783204cb_1 {
+            orders {
+              nr
+              item {
+                sku
+                label
+              }
+            }
+          }
+        hash: 79f89c52bbd0d6d10206f19fafd6c45c9c0a51f75c66cbac8d159e59e94ff03e
+        shortHash: 79f89c52
+        xxHash: 17301203869077462301
+      resultSelectionSet: >-
+        { orders { nr item } }
+    - id: 2
+      type: Operation
+      schema: weights
+      operation:
+        name: Op_783204cb_2
+        kind: Query
+        document: |
+          query Op_783204cb_2 {
+            orders {
+              item {
+                weight
+              }
+            }
+          }
+        hash: 0b55d6d945d90f434cc1b0747042c024426dfcd1b301d53359bb0fc4792e1167
+        shortHash: 0b55d6d9
+        xxHash: 17409092934875453293
+      resultSelectionSet: >-
+        { orders { item } }

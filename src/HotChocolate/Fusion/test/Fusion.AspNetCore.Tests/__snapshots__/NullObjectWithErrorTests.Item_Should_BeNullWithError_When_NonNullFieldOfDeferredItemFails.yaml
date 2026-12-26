@@ -1,0 +1,488 @@
+title: Item_Should_BeNullWithError_When_NonNullFieldOfDeferredItemFails
+request:
+  document: |
+    {
+      things {
+        id
+        ... @defer {
+          item {
+            sku
+            label
+            weight
+          }
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "things": [
+          {
+            "id": "t1"
+          },
+          {
+            "id": "t2"
+          },
+          {
+            "id": "t3"
+          }
+        ]
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "things"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "things"
+        ],
+        "subPath": [
+          0
+        ],
+        "data": {
+          "item": {
+            "label": "Label s1",
+            "sku": "s1",
+            "weight": 1
+          }
+        },
+        "errors": [
+          {
+            "message": "weight of s2 failed",
+            "path": [
+              "things",
+              1,
+              "item"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "0",
+        "path": [
+          "things"
+        ],
+        "subPath": [
+          1
+        ],
+        "data": {
+          "item": null
+        },
+        "errors": [
+          {
+            "message": "weight of s2 failed",
+            "path": [
+              "things",
+              1,
+              "item"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "0",
+        "path": [
+          "things"
+        ],
+        "subPath": [
+          2
+        ],
+        "data": {
+          "item": {
+            "label": "Label s3",
+            "sku": "s3",
+            "weight": 3
+          }
+        },
+        "errors": [
+          {
+            "message": "weight of s2 failed",
+            "path": [
+              "things",
+              1,
+              "item"
+            ]
+          }
+        ]
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "things": [
+          {
+            "id": "t1",
+            "item": {
+              "label": "Label s1",
+              "sku": "s1",
+              "weight": 1
+            }
+          },
+          {
+            "id": "t2",
+            "item": null
+          },
+          {
+            "id": "t3",
+            "item": {
+              "label": "Label s3",
+              "sku": "s3",
+              "weight": 3
+            }
+          }
+        ]
+      }
+    }
+  }
+sourceSchemas:
+  - name: things
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        things: [Thing!]!
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+      }
+
+      type Thing @key(fields: "id") {
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_32401f80_1 {
+              things {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "things": [
+                    {
+                      "id": "t1"
+                    },
+                    {
+                      "id": "t2"
+                    },
+                    {
+                      "id": "t3"
+                    }
+                  ]
+                }
+              }
+  - name: weights
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        thingById(id: String!): Thing @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        weight: Int!
+      }
+
+      type Thing @key(fields: "id") {
+        id: String! @shareable
+        item: Item @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_2($__fusion_2_id: String!) {
+              thingById(id: $__fusion_2_id) {
+                item {
+                  weight
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_2_id": "t1"
+              },
+              {
+                "__fusion_2_id": "t2"
+              },
+              {
+                "__fusion_2_id": "t3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "thingById": {
+                    "item": {
+                      "weight": 1
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "weight of s2 failed",
+                    "path": [
+                      "thingById",
+                      "item",
+                      "weight"
+                    ]
+                  }
+                ],
+                "data": {
+                  "thingById": {
+                    "item": null
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "thingById": {
+                    "item": {
+                      "weight": 3
+                    }
+                  }
+                }
+              }
+  - name: labels
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        thingById(id: String!): Thing @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        label: String
+      }
+
+      type Thing @key(fields: "id") {
+        id: String! @shareable
+        item: Item @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_1($__fusion_1_id: String!) {
+              thingById(id: $__fusion_1_id) {
+                item {
+                  sku
+                  label
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "t1"
+              },
+              {
+                "__fusion_1_id": "t2"
+              },
+              {
+                "__fusion_1_id": "t3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "thingById": {
+                    "item": {
+                      "sku": "s1",
+                      "label": "Label s1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "thingById": {
+                    "item": {
+                      "sku": "s2",
+                      "label": "Label s2"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "thingById": {
+                    "item": {
+                      "sku": "s3",
+                      "label": "Label s3"
+                    }
+                  }
+                }
+              }
+operationPlan:
+  id: 3bceab7d323c96b715689be77dd17f778e11ada56eef2b744f1c29de6d7c1088
+  operation:
+    - document: |
+        {
+          things {
+            id
+            id @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 32401f804ffdc6c72ad9cb92ad4c7c95
+      hash: 32401f804ffdc6c72ad9cb92ad4c7c95
+      shortHash: 32401f80
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: things
+      operation:
+        name: Op_32401f80_1
+        kind: Query
+        document: |
+          query Op_32401f80_1 {
+            things {
+              id
+            }
+          }
+        hash: a8a7ef3aee5cdbd302f9948daef9f779b691e32050ef15092dd165c8083bd6fe
+        shortHash: a8a7ef3a
+        xxHash: 11783232703126988389
+      resultSelectionSet: >-
+        { things }
+  deliveryGroups:
+    - id: 0
+      path: $.things
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 1
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.things
+          selectionMap: >-
+            id
+        - name: __fusion_2_id
+          type: String!
+          path: $.things
+          selectionMap: >-
+            id
+      operation:
+        - document: |
+            {
+              things {
+                item {
+                  sku
+                  label
+                  weight
+                }
+                id @fusion__requirement
+              }
+            }
+          kind: Query
+          id: 32401f804ffdc6c72ad9cb92ad4c7c95#defer_0
+          hash: 32401f804ffdc6c72ad9cb92ad4c7c95#defer_0
+          shortHash: 32401f80
+      nodes:
+        - id: 1
+          type: Operation
+          schema: labels
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($__fusion_1_id: String!) {
+                thingById(id: $__fusion_1_id) {
+                  item {
+                    sku
+                    label
+                  }
+                }
+              }
+            hash: 8cee3dbfc7a16249c77bfd2446ffa6b7ca528f635a8b5e8b228f578a4f6d15b8
+            shortHash: 8cee3dbf
+            xxHash: 18071231977733891822
+          lookupTypeName: Thing
+          resultSelectionSet: >-
+            { item }
+          source: $.thingById
+          target: $.things
+          requirements:
+            - name: __fusion_1_id
+              type: String!
+              path: $.things
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1
+        - id: 2
+          type: Operation
+          schema: weights
+          operation:
+            name: Op_defer_2
+            kind: Query
+            document: |
+              query Op_defer_2($__fusion_2_id: String!) {
+                thingById(id: $__fusion_2_id) {
+                  item {
+                    weight
+                  }
+                }
+              }
+            hash: ca85463db24b95a58e2866d2449a041cf396946d49f43aa47a5fc6e1d6bdb39f
+            shortHash: ca85463d
+            xxHash: 3670531218380140135
+          lookupTypeName: Thing
+          resultSelectionSet: >-
+            { item }
+          source: $.thingById
+          target: $.things
+          requirements:
+            - name: __fusion_2_id
+              type: String!
+              path: $.things
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1
