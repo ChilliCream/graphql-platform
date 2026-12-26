@@ -56,7 +56,7 @@ sourceSchemas:
       type Order @key(fields: "id") {
         price(discount: Int @require(field: "customer.discount")): Int!
         points(level: Int @require(field: "customer.level")): Int!
-        holderPrice(discount: Int @require(field: "holder<Customer>.discount")): Int!
+        holderPrice(discount: Int @require(field: "holder<Customer>.discount")): Int
         taxedPrice(tax: Int @require(field: "customer.tax")): Int!
         id: String!
       }
