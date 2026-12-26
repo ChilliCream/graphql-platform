@@ -124,8 +124,8 @@ internal sealed record PlanNode
     public SelectionPath? DeferAnchorPath { get; init; }
 
     /// <summary>
-    /// Whether the request has a deferred fragment below the operation root. The value is the same
-    /// for the main operation and for each of its incremental plans.
+    /// Whether an incremental plan of the request starts below the operation root. The value is the
+    /// same for the main operation and for each of its incremental plans.
     /// </summary>
     public bool HasDeferredFragments { get; init; }
 
