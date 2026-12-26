@@ -53,6 +53,22 @@ public partial class MessageBusBuilder
         throw new InvalidOperationException(context.FormatUnboundInboundRoutes(unboundRoutes));
     }
 
+    // Also for a handler that implicit binding put on a queue, where no tombstone can arrive.
+    private static void ValidateTombstoneHandlers(IMessagingSetupContext context)
+    {
+        var consumerName = context.Router.InboundRoutes
+            .Where(static route => route.MessageType?.TombstoneOf is not null
+                && route.Endpoint is not (null or StreamEndpoint))
+            .Select(static route => route.Consumer!.Name)
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault();
+
+        if (consumerName is not null)
+        {
+            throw ThrowHelper.TombstoneHandlerNeedsStream(consumerName);
+        }
+    }
+
     private static void ValidateStreamEndpoints(IMessagingSetupContext context)
     {
         var streams = new HashSet<(string, string)>();
@@ -99,9 +115,49 @@ public partial class MessageBusBuilder
                 {
                     throw ThrowHelper.BatchHandlerNotSupportedOnStream(consumer.Name, name, group);
                 }
+
+                // Only AOT mode without the source generator leaves a tombstone type without one.
+                if (route.MessageType is { TombstoneOf: { } deletedType } tombstoneType
+                    && tombstoneType.GetSerializer(MessageContentType.Tombstone) is null)
+                {
+                    throw ThrowHelper.TombstoneSerializerRequired(
+                        consumer.Name,
+                        deletedType.RuntimeType);
+                }
             }
 
             EnsureOneHandlerPerMessage(context, endpoint, routes);
+
+            if (endpoint.DefaultMessageType is { } defaultType)
+            {
+                EnsureDefaultMessageTypeIsHandled(endpoint, routes, defaultType);
+            }
+        }
+    }
+
+    // Without a handler for it, every record that names no type would be passed over.
+    private static void EnsureDefaultMessageTypeIsHandled(
+        StreamEndpoint endpoint,
+        IEnumerable<InboundRoute> routes,
+        MessageType defaultType)
+    {
+        if (defaultType.TombstoneOf is not null)
+        {
+            throw ThrowHelper.StreamDefaultMessageTypeIsTombstone(
+                endpoint.StreamName,
+                endpoint.Group);
+        }
+
+        var isHandled = routes.Any(route => route.MessageType is { } handled
+            && (handled.TombstoneOf ?? handled) is var taken
+            && (taken == defaultType || defaultType.EnclosedMessageTypes.Contains(taken)));
+
+        if (!isHandled)
+        {
+            throw ThrowHelper.StreamDefaultMessageTypeNotHandled(
+                defaultType.RuntimeType,
+                endpoint.StreamName,
+                endpoint.Group);
         }
     }
 

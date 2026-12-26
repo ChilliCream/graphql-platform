@@ -247,6 +247,23 @@ public sealed class OutboxIntegrationTests
             outbox.Headers.Select(h => h.Get(MessageHeaders.OrderingKey)));
     }
 
+    [Fact]
+    public async Task PublishAsync_Should_StoreNothing_When_ATombstoneGoesToAQueueTransport()
+    {
+        // arrange
+        var outbox = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(outbox, static _ => { });
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await Assert.ThrowsAsync<NotSupportedException>(
+            async () => await bus.PublishAsync(new Tombstone<OutboxTestEvent>("a"), CancellationToken.None));
+
+        // assert
+        Assert.Empty(outbox.Envelopes);
+    }
+
     [Theory]
     [InlineData("x-ordering-key")]
     [InlineData("partition-key")]

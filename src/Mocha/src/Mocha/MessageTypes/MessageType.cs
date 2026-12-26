@@ -71,6 +71,11 @@ public class MessageType
     /// </summary>
     public SourceMetadata? Source { get; private set; }
 
+    /// <summary>
+    /// The message type that a tombstone type deletes, or <c>null</c> for every other type.
+    /// </summary>
+    internal MessageType? TombstoneOf { get; private set; }
+
     public MessageType()
     {
     }
@@ -116,8 +121,28 @@ public class MessageType
 
         _enclosedTypes = configuration.EnclosedTypes;
 
+        if (IsTombstone(RuntimeType))
+        {
+            var deletedType = RuntimeType.GetGenericArguments()[0];
+            TombstoneOf = Declare(context, deletedType);
+
+            if (!context.Services.GetRequiredService<IReadOnlyMessagingOptions>().IsAotCompatible
+                && !_serializer.ContainsKey(MessageContentType.Tombstone))
+            {
+                _serializer = _serializer.Add(
+                    MessageContentType.Tombstone,
+                    CreateTombstoneSerializer(deletedType));
+            }
+        }
+
         foreach (var routeConfiguration in configuration.Routes)
         {
+            // A tombstone without a destination of its own goes where the type it deletes goes.
+            if (TombstoneOf is not null && routeConfiguration.Destination is null)
+            {
+                continue;
+            }
+
             var outboundRoute = new OutboundRoute();
             routeConfiguration.MessageType = this;
             outboundRoute.Initialize(context, routeConfiguration);
@@ -159,7 +184,13 @@ public class MessageType
         var enclosedMessageTypes = ImmutableArray.CreateBuilder<MessageType>();
         var enclosedMessageIdentities = ImmutableArray.CreateBuilder<string>();
 
-        if (!_enclosedTypes.IsDefaultOrEmpty)
+        if (TombstoneOf is not null)
+        {
+            // A tombstone has no contracts, so there is nothing to discover or to generate.
+            enclosedMessageTypes.Add(this);
+            enclosedMessageIdentities.Add(Identity);
+        }
+        else if (!_enclosedTypes.IsDefaultOrEmpty)
         {
             foreach (var type in _enclosedTypes)
             {
@@ -234,6 +265,43 @@ public class MessageType
             EnclosedMessageIdentities.IsDefaultOrEmpty ? null : EnclosedMessageIdentities,
             Source);
     }
+
+    /// <summary>
+    /// Gets the message type of a type that a tombstone deletes or that is a default. A type that is
+    /// new during setup is completed at the end of the setup.
+    /// </summary>
+    internal static MessageType Declare(IMessagingConfigurationContext context, Type type)
+    {
+        if (context.Messages.GetMessageType(type) is { } existing)
+        {
+            return existing;
+        }
+
+        // After setup nothing completes a type later. In AOT mode it has to be registered already.
+        if (context is not IMessagingSetupContext
+            || context.Services.GetRequiredService<IReadOnlyMessagingOptions>().IsAotCompatible)
+        {
+            return context.Messages.GetOrAdd(context, type);
+        }
+
+        var messageType = new MessageType(type);
+        messageType.Initialize(context);
+        context.Messages.AddMessageType(messageType);
+
+        return messageType;
+    }
+
+    internal static bool IsTombstone(Type type)
+        => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Tombstone<>);
+
+    [UnconditionalSuppressMessage(
+        "AOT",
+        "IL3050",
+        Justification = "Fallback path; AOT users register the serializer through the source "
+            + "generator.")]
+    private static IMessageSerializer CreateTombstoneSerializer(Type deletedType)
+        => (IMessageSerializer)Activator.CreateInstance(
+            typeof(TombstoneSerializer<>).MakeGenericType(deletedType))!;
 
     [RequiresUnreferencedCode("Uses GetInterfaces and BaseType traversal which may reference trimmed types.")]
     private static List<Type> GetAllTypesInHierarchy(Type type, IMessagingConfigurationContext context)

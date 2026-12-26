@@ -21,7 +21,24 @@ internal static class KafkaMessageEnvelopeParser
     private static readonly long s_maxUnixTimeMilliseconds = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
 
     /// <summary>
-    /// Maps a record that has a value.
+    /// Reads the message types that a record names, without the rest of its envelope.
+    /// </summary>
+    public static (string? MessageType, ImmutableArray<string> EnclosedMessageTypes) ParseMessageTypes(
+        ConsumeResult<byte[]?, byte[]> record)
+    {
+        if (record.Message.Headers is not { } headers)
+        {
+            return (null, []);
+        }
+
+        return (
+            headers.GetText(MessageHeaders.Transport.MessageType.Key),
+            headers.GetStringArray(MessageHeaders.Transport.EnclosedMessageTypes.Key));
+    }
+
+    /// <summary>
+    /// Maps a record to an envelope. The body of a record without a value is its key, which its tombstone
+    /// is read from.
     /// </summary>
     /// <param name="record">The record.</param>
     /// <param name="stream">The topic of the record, which names a record without a message ID.</param>
@@ -48,13 +65,15 @@ internal static class KafkaMessageEnvelopeParser
             DestinationAddress = parsed.GetValue(MessageHeaders.Transport.DestinationAddress.Key) as string,
             ResponseAddress = headers.GetText(KafkaMessageHeaders.ResponseAddress.Key),
             FaultAddress = parsed.GetValue(MessageHeaders.Transport.FaultAddress.Key) as string,
-            ContentType = headers.GetText(KafkaMessageHeaders.ContentType.Key),
+            ContentType = message.Value is null
+                ? MessageContentType.Tombstone.Value
+                : headers.GetText(KafkaMessageHeaders.ContentType.Key),
             MessageType = parsed.GetValue(MessageHeaders.Transport.MessageType.Key) as string,
             EnclosedMessageTypes = headers.GetStringArray(MessageHeaders.Transport.EnclosedMessageTypes.Key),
             SentAt = headers.GetTime(KafkaMessageHeaders.SentAt.Key) ?? timestamp,
             DeliverBy = headers.GetTime(KafkaMessageHeaders.DeliverBy.Key),
             Headers = parsed,
-            Body = message.Value
+            Body = message.Value ?? message.Key
         };
     }
 
@@ -117,7 +136,7 @@ internal static class KafkaMessageEnvelopeParser
 
     private static ImmutableArray<string> GetStringArray(this KafkaHeaders headers, string key)
         => headers.TryGetLastBytes(key, out var bytes)
-            && bytes is not null
+            && bytes is { Length: > 0 }
             && JsonSerializer.Deserialize(bytes, KafkaJsonContext.Default.StringArray) is { } values
                 ? ImmutableCollectionsMarshal.AsImmutableArray(values)
                 : [];

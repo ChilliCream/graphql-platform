@@ -303,6 +303,22 @@ public sealed class MessagingDependencyInjectionFileBuilder : FileBuilderBase
         WriteEndInitializerMethod();
     }
 
+    /// <summary>
+    /// Writes the initializer of a tombstone type, which registers its serializer.
+    /// </summary>
+    /// <param name="methodName">The generated initializer method name.</param>
+    /// <param name="deletedTypeName">The fully qualified type name of the message that is deleted.</param>
+    public void WriteTombstoneInitializer(string methodName, string deletedTypeName)
+    {
+        WriteBeginInitializerMethod(methodName, "global::Mocha.IMessageTypeDescriptor");
+
+        Writer.WriteIndentedLine(
+            "descriptor.AddSerializer(new global::Mocha.TombstoneSerializer<{0}>());",
+            deletedTypeName);
+
+        WriteEndInitializerMethod();
+    }
+
     public void WriteSagaInitializer(
         string methodName,
         string stateTypeName,

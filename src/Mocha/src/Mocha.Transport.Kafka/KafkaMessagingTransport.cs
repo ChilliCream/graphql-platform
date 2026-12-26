@@ -29,6 +29,8 @@ public sealed class KafkaMessagingTransport : MessagingTransport
 
     internal KafkaDispatcher Dispatcher { get; private set; } = null!;
 
+    internal override bool SupportsTombstones => true;
+
     /// <inheritdoc />
     protected override MessagingTransportConfiguration CreateConfiguration(IMessagingSetupContext context)
     {

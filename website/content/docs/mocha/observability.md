@@ -79,7 +79,7 @@ The `Mocha` meter reports these metrics with `messaging.system`, `messaging.dest
 | `messaging.stream.lag`                    | Gauge   | Distance in offsets from the group's position to the end of the partition. Absent until both are known. |
 | `messaging.stream.partition.blocked`      | Gauge   | `1` while a failed record holds up the partition, otherwise `0`.                                        |
 | `messaging.stream.oldest_unfinished.age`  | Gauge   | Seconds since the first unfinished record's timestamp. Absent without a record or timestamp.            |
-| `messaging.stream.passed_over.messages`   | Counter | Records with no matching handler and records with a null value.                                         |
+| `messaging.stream.passed_over.messages`   | Counter | Records with no matching handler, including unhandled tombstones, and null values without a key.        |
 | `messaging.stream.dead_lettered.messages` | Counter | Dead-letter copies confirmed by Kafka.                                                                  |
 
 If lag grows, check [how to recover a blocked partition](./transports/kafka.md#recover-a-blocked-partition). If the partition is not blocked but the oldest unfinished record keeps getting older, check for a handler that never returns.

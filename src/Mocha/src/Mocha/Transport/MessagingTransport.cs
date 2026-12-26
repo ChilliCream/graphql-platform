@@ -56,6 +56,11 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     /// </summary>
     public DispatchEndpoint? ReplyDispatchEndpoint { get; protected internal set; }
 
+    /// <summary>
+    /// Whether the transport can send a tombstone.
+    /// </summary>
+    internal virtual bool SupportsTombstones => false;
+
     private IFeatureCollection? _features;
 
     /// <summary>

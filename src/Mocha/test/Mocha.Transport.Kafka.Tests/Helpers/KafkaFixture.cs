@@ -42,12 +42,14 @@ public sealed class KafkaFixture : IAsyncLifetime
     public Task PauseAsync() => _resource.PauseAsync();
 
     /// <summary>
-    /// Wakes the broker and waits until it creates topics again, which takes a while after a pause.
+    /// Wakes the broker and waits until it creates topics and ACLs again, which takes a while after a
+    /// pause.
     /// </summary>
     public async Task UnpauseAsync()
     {
         await _resource.UnpauseAsync();
         await WaitUntilTopicsAreCreatedAsync(Admin);
+        await WaitUntilAclsAreCreatedAsync(Admin);
     }
 
     /// <summary>
@@ -73,6 +75,35 @@ public sealed class KafkaFixture : IAsyncLifetime
                 await Task.Delay(200, timeout.Token);
             }
         }
+    }
+
+    // The authorizer has a session of its own with ZooKeeper, which can expire during a pause.
+    private static async Task WaitUntilAclsAreCreatedAsync(IAdminClient admin)
+    {
+        // Allows everything on a topic that no test has, so the probe restricts nothing.
+        var probe = KafkaStreamExtensions.CreateAcl(
+            ResourceType.Topic,
+            CreateTopicName("probe"),
+            AclOperation.All,
+            AclPermissionType.Allow);
+        using var timeout = new CancellationTokenSource(s_timeout);
+
+        while (true)
+        {
+            try
+            {
+                await admin.CreateAclsAsync([probe]);
+                break;
+            }
+            // The broker answers with an unknown error while the authorizer is not ready.
+            catch (CreateAclsException ex) when (!timeout.IsCancellationRequested
+                && ex.Results.All(static r => r.Error.Code is ErrorCode.Unknown))
+            {
+                await Task.Delay(200, timeout.Token);
+            }
+        }
+
+        await admin.DeleteAclsAsync([probe.ToFilter()]);
     }
 
     /// <summary>

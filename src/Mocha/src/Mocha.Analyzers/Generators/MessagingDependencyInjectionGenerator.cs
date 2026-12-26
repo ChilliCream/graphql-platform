@@ -149,7 +149,8 @@ public sealed class MessagingDependencyInjectionGenerator : ISyntaxGenerator
         {
             foreach (var handler in handlers)
             {
-                if (!importedTypeNames.Contains(handler.MessageTypeName)
+                if (handler.DeletedMessageTypeName is null
+                    && !importedTypeNames.Contains(handler.MessageTypeName)
                     && jsonContextTypeNames.Contains(handler.MessageTypeName))
                 {
                     messageTypes.Add(handler.MessageTypeName);
@@ -172,7 +173,18 @@ public sealed class MessagingDependencyInjectionGenerator : ISyntaxGenerator
             }
         }
 
-        var sortedMessageTypeNames = messageTypes.OrderBy(t => t, StringComparer.Ordinal).ToList();
+        // Tombstone types get a generated serializer, which needs no JsonSerializerContext.
+        var tombstones = handlers
+            .Where(h => h.DeletedMessageTypeName is not null
+                && !importedTypeNames.Contains(h.MessageTypeName))
+            .GroupBy(h => h.MessageTypeName, h => h.DeletedMessageTypeName!, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .ToList();
+
+        var sortedMessageTypeNames = messageTypes
+            .Concat(tombstones.Select(g => g.Key))
+            .OrderBy(t => t, StringComparer.Ordinal)
+            .ToList();
 
         var sortedSagaTypeNames = sagas
             .Select(s => s.SagaTypeName)
@@ -209,6 +221,7 @@ public sealed class MessagingDependencyInjectionGenerator : ISyntaxGenerator
             assemblyName,
             sourceMetadataOptions);
         var messageInitializers = new List<MessageInitializer>();
+        var tombstoneInitializers = new List<(string MethodName, string DeletedTypeName)>();
         var sagaInitializers = new List<SagaInitializer>();
         var consumerInitializers = new List<ConsumerInitializer>();
 
@@ -317,6 +330,19 @@ public sealed class MessagingDependencyInjectionGenerator : ISyntaxGenerator
                         messageMetadata?.Location));
 
                 builder.WriteMessageConfiguration(messageType, methodName);
+            }
+        }
+
+        if (tombstones.Count > 0)
+        {
+            builder.WriteSectionComment("Tombstones");
+
+            foreach (var tombstone in tombstones)
+            {
+                var methodName = builder.CreateGeneratedMethodName(tombstone.Key, "MessageType");
+                tombstoneInitializers.Add((methodName, tombstone.First()));
+
+                builder.WriteMessageConfiguration(tombstone.Key, methodName);
             }
         }
 
@@ -443,6 +469,11 @@ public sealed class MessagingDependencyInjectionGenerator : ISyntaxGenerator
                 initializer.EnclosedTypes,
                 initializer.XmlDocumentation,
                 initializer.Location);
+        }
+
+        foreach (var (methodName, deletedTypeName) in tombstoneInitializers)
+        {
+            builder.WriteTombstoneInitializer(methodName, deletedTypeName);
         }
 
         foreach (var initializer in sagaInitializers)

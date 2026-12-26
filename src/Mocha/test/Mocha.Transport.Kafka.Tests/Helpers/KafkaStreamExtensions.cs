@@ -145,7 +145,7 @@ public static class KafkaStreamExtensions
         return result.ConsumerGroupDescriptions.Single().Members.Count;
     }
 
-    private static AclBinding CreateAcl(
+    internal static AclBinding CreateAcl(
         ResourceType type,
         string name,
         AclOperation operation,
