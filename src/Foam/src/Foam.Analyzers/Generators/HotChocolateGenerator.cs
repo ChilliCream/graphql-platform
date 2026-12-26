@@ -90,10 +90,10 @@ internal sealed class HotChocolateGenerator : ISyntaxGenerator<EquatableArray<Ho
             return default;
         }
 
-        var values = new Dictionary<StepIdentityInfo, string>();
+        var contracts = new Dictionary<StepIdentityInfo, StepContract>();
         foreach (var item in records)
         {
-            values[item.Record.Contract.Identity] = item.Record.Contract.Value;
+            contracts[item.Record.Contract.Identity] = item.Record.Contract;
         }
 
         var fields = new List<HotChocolateResolverInfo>();
@@ -107,14 +107,18 @@ internal sealed class HotChocolateGenerator : ISyntaxGenerator<EquatableArray<Ho
                     Kind: HotChocolateResolverKind.QueryType or HotChocolateResolverKind.QueryMethod,
                     Step.Arity: 0
                 }
-                && (resolver.Value ?? FindValue(resolver.Step)) is { } value and not UnitValue
+                && ReadContract(resolver) is { Value: not (null or UnitValue) } field
                 && methods.Add((resolver.Namespace, resolver.Class, resolver.ConfigureMethod)))
             {
-                fields.Add(resolver with { Value = value });
+                // The project of the step, or the step itself, can allow such an error type. This file cannot.
+                fields.Add(field with { Errors = new(field.Errors.Where(static error => !error.IsUseReported)) });
             }
         }
         return new(fields);
 
-        string? FindValue(StepIdentityInfo step) => values.TryGetValue(step, out var value) ? value : null;
+        HotChocolateResolverInfo ReadContract(HotChocolateResolverInfo resolver)
+            => resolver.Value is null && contracts.TryGetValue(resolver.Step, out var contract)
+                ? resolver with { Value = contract.Value, Errors = contract.ErrorTypes }
+                : resolver;
     }
 }

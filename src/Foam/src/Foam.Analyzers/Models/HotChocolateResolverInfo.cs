@@ -1,3 +1,5 @@
+using Foam.Analyzers.Helpers;
+
 namespace Foam.Analyzers.Models;
 
 /// <summary>
@@ -12,6 +14,7 @@ namespace Foam.Analyzers.Models;
 /// <param name="Value">
 /// The value type of the step, or null while it is only known to the contract of a step in the same project.
 /// </param>
+/// <param name="Errors">The declared errors of the step, empty while <paramref name="Value"/> is null.</param>
 /// <param name="HasPostProcessor">
 /// Whether an attribute of the method, such as <c>[UsePaging]</c>, decides how a list is read from the result.
 /// </param>
@@ -23,4 +26,5 @@ internal sealed record HotChocolateResolverInfo(
     StepIdentityInfo Step,
     string StepType,
     string? Value,
+    EquatableArray<ErrorTypeInfo> Errors,
     bool HasPostProcessor);

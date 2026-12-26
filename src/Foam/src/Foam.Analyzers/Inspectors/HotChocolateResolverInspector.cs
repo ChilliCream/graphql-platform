@@ -1,3 +1,4 @@
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -104,6 +105,7 @@ internal static class HotChocolateResolverInspector
                 (OperationTypeNamespace, types.ModuleName + "MutationType", GetOperationMethodName(method)),
             _ => (method.ContainingType.NamespaceName(), method.ContainingType.Name, "ConfigureField_" + method.Name)
         };
+        var value = ReadImportedValue(step, symbols, compilation);
         return new(
             kind,
             ns,
@@ -111,7 +113,8 @@ internal static class HotChocolateResolverInspector
             configureMethod,
             step.GetStepIdentity(),
             GeneratedTypeNames.For(compilation).Format(step, runtime: true),
-            ReadImportedValue(step, symbols, compilation),
+            value,
+            value is null ? default : ReadImportedErrors(step, symbols, compilation),
             HasPostProcessor(method, types));
     }
 
@@ -212,6 +215,16 @@ internal static class HotChocolateResolverInspector
             || step.AllInterfaces.FirstOrDefault(item => item.IsDefinition(symbols.Step)) is not { } contract
                 ? null
                 : GeneratedTypeNames.For(compilation).Format(contract.TypeArguments[0]);
+
+    private static EquatableArray<ErrorTypeInfo> ReadImportedErrors(
+        INamedTypeSymbol step,
+        KnownTypeSymbols symbols,
+        Compilation compilation)
+        => step
+            .GetAttributes()
+            .FirstOrDefault(item => item.AttributeClass.IsDefinition(symbols.StepContractAttribute)) is { } contract
+                ? ImportedStepContracts.For(compilation).ReadErrorTypes(contract)
+                : default;
 
     // Follows OperationFieldFileBuilder.GetConfigureFieldName of Hot Chocolate's generator. The methods of all types
     // share one generated class, so the name contains the full name of the resolver: 'O.A_B' is 'O_A__B', 'O_.B' is

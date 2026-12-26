@@ -20,6 +20,29 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
 
     public bool CanContainBoxedFailure { get; init; }
 
+    /// <summary>
+    /// Gets the name of the type without its namespace, its containing types and its type arguments.
+    /// </summary>
+    public string ShortName { get; init; } = "";
+
+    /// <summary>
+    /// Gets whether the name was chosen for the error. The name of a <c>string</c>, an array or a tuple says nothing.
+    /// </summary>
+    public bool HasDescriptiveName { get; init; }
+
+    public bool IsInterface { get; init; }
+
+    /// <summary>
+    /// Gets whether the error has a text for the caller in a public <c>Message</c> property. The message of an
+    /// exception is written for a log and does not count.
+    /// </summary>
+    public bool HasMessage { get; init; }
+
+    /// <summary>
+    /// Gets whether the compiler or an analyzer reports the name of the type, for example because it is obsolete.
+    /// </summary>
+    public bool IsUseReported { get; init; }
+
     private ErrorVisibility Visibility { get; init; }
 
     // Carried through recovery so only an escaping occurrence can report FOAM222.
@@ -193,6 +216,50 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
         static ErrorVisibility Narrower(ErrorVisibility left, ErrorVisibility right) => left > right ? left : right;
     }
 
+    private static string ReadShortName(ITypeSymbol type)
+        => type is IArrayTypeSymbol array ? ReadShortName(array.ElementType) + "[]" : type.Name;
+
+    private static bool ReadHasDescriptiveName(ITypeSymbol type)
+        => type is INamedTypeSymbol { IsTupleType: false, OriginalDefinition.SpecialType: SpecialType.None };
+
+    private static bool ReadHasMessage(ITypeSymbol type, Compilation compilation)
+    {
+        var exception = compilation.GetTypeByMetadataName("System.Exception");
+        ISymbol? message = null;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            // A base type from an assembly that the project does not reference can be an exception too.
+            if (current.TypeKind == TypeKind.Error || SymbolEqualityComparer.Default.Equals(current, exception))
+            {
+                return false;
+            }
+            message ??= current.GetMembers("Message").FirstOrDefault();
+        }
+
+        if (type.TypeKind == TypeKind.Interface)
+        {
+            // C# needs every base interface to find a property, also when the interface declares it itself.
+            if (type.AllInterfaces.Any(static item => item.TypeKind == TypeKind.Error))
+            {
+                return false;
+            }
+
+            if (message is null)
+            {
+                // C# cannot choose between the properties of two interfaces.
+                var inherited = type.AllInterfaces.SelectMany(static item => item.GetMembers("Message")).ToArray();
+                message = inherited.Length == 1 ? inherited[0] : null;
+            }
+        }
+        return message is IPropertySymbol
+        {
+            IsStatic: false,
+            Type.SpecialType: SpecialType.System_String,
+            GetMethod.DeclaredAccessibility: Accessibility.Public
+        } property
+            && !property.IsUseReported(compilation);
+    }
+
     public static ErrorTypeInfo From(ITypeSymbol type, Compilation compilation)
     {
         var names = GeneratedTypeNames.For(compilation);
@@ -224,7 +291,12 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
                 compilation.GetTypeByMetadataName("Foam.Failure") is { } failure
                 && compilation.ClassifyCommonConversion(failure, type) is { IsImplicit: true, IsUserDefined: false },
             InterfaceDefinition = ReadInterfaceDefinition(type),
-            ImplementedInterfaceDefinitions = interfaceDefinitions is null ? default : new(interfaceDefinitions)
+            ImplementedInterfaceDefinitions = interfaceDefinitions is null ? default : new(interfaceDefinitions),
+            ShortName = ReadShortName(type),
+            HasDescriptiveName = ReadHasDescriptiveName(type),
+            IsInterface = type.TypeKind == TypeKind.Interface,
+            HasMessage = ReadHasMessage(type, compilation),
+            IsUseReported = type.IsUseReported(compilation)
         };
     }
 }

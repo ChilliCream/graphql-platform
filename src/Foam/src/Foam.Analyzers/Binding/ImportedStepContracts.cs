@@ -850,8 +850,6 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         var open = data.NamedArguments.Any(static argument =>
             argument.Key == "HasOpenErrors" && argument.Value.Value is true
         );
-        var bounds = data.NamedArguments.FirstOrDefault(static argument => argument.Key == "RuntimeTagBounds").Value;
-        var boundEntries = bounds.Kind == TypedConstantKind.Array && !bounds.IsNull ? bounds.Values : [];
         var alias = GetExternAlias(type);
         var named = ReadEnsuredTypeParameters(type, data);
         return new StepContract(type.NamespaceName(), type.Name, type.Arity, valueName, inputs)
@@ -859,22 +857,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             HasOpenErrorContract = open,
             HasUnknownCalleeErrors = open,
             Errors = RuntimeTypes(args[0]),
-            ErrorTypes =
-                args[0].Kind == TypedConstantKind.Array && !args[0].IsNull
-                    ? new(
-                        args[0]
-                            .Values.Select(static item => item.Value)
-                            .OfType<ITypeSymbol>()
-                            .Select(item =>
-                            {
-                                var isBound = boundEntries.Any(bound =>
-                                    bound.Value is ITypeSymbol { TypeKind: not TypeKind.Error } boundType
-                                    && SymbolEqualityComparer.Default.Equals(boundType, item)
-                                );
-                                var error = ErrorTypeInfo.From(item, compilation);
-                                return isBound ? error with { IsRuntimeTagBound = true } : error;
-                            }))
-                    : default,
+            ErrorTypes = ReadErrorTypes(data),
             ExternAlias = alias,
             IsReferenced = true,
             ImportedMetadataName = type.ContainingType is null
@@ -1129,6 +1112,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             && compilation.IsSymbolAccessibleWithin(definition, (ISymbol?)within ?? compilation.Assembly);
         if ((!nameable && !alias)
             || definition.IsFileLocal
+            // Roslyn does not report a type of a referenced assembly as file-local. Its metadata name is
+            // '<File>F0__Name'.
+            || definition.MetadataName.StartsWith("<", StringComparison.Ordinal)
             || type.ContainingType is { } parent && !CanNameNamedType(parent, kind, within))
         {
             return false;
@@ -1212,6 +1198,38 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 value
                     .Values.Where(static item => item.Value is ITypeSymbol)
                     .Select(item => GeneratedTypeNames.For(compilation).Format((ITypeSymbol)item.Value!)));
+
+    /// <summary>
+    /// Reads the declared errors of a step from its <c>[StepContract]</c> attribute, without those that generated code
+    /// of this project cannot name.
+    /// </summary>
+    public EquatableArray<ErrorTypeInfo> ReadErrorTypes(AttributeData contract)
+    {
+        var errors = contract.ConstructorArguments.FirstOrDefault();
+        if (errors.Kind != TypedConstantKind.Array || errors.IsNull)
+        {
+            return default;
+        }
+
+        var bounds = contract
+            .NamedArguments.FirstOrDefault(static argument => argument.Key == "RuntimeTagBounds")
+            .Value;
+        var boundEntries = bounds.Kind == TypedConstantKind.Array && !bounds.IsNull ? bounds.Values : [];
+        return new(
+            errors
+                .Values.Select(static item => item.Value)
+                .OfType<ITypeSymbol>()
+                .Where(item => CanNameType(item, NameKind.Error))
+                .Select(item =>
+                {
+                    var isBound = boundEntries.Any(bound =>
+                        bound.Value is ITypeSymbol { TypeKind: not TypeKind.Error } boundType
+                        && SymbolEqualityComparer.Default.Equals(boundType, item)
+                    );
+                    var error = ErrorTypeInfo.From(item, compilation);
+                    return isBound ? error with { IsRuntimeTagBound = true } : error;
+                }));
+    }
 
     private EquatableArray<string> RuntimeTypes(TypedConstant value)
         => value.Kind != TypedConstantKind.Array || value.IsNull

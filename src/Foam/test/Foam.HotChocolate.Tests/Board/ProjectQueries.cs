@@ -55,4 +55,6 @@ public static partial class ProjectQueries
     /// The step is declared in a project that does not reference Hot Chocolate.
     /// </summary>
     public static GetPrice GetCurrentPrice() => GetPrice();
+
+    public static FindSupplierNumber GetSupplierNumber(int id) => FindSupplierNumber(id);
 }

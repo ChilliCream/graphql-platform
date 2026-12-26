@@ -43,6 +43,7 @@ public sealed class QueryResolverTests
               upperCaseProject(id: Int!): Project!
               "The step is declared in a project that does not reference Hot Chocolate."
               currentPrice: Int!
+              supplierNumber(id: Int!): Int!
               operationProject(id: Int!): Project!
               operationProjects(ids: [Int!]!): [Project]!
               upperCaseOperationProject(id: Int!): Project!
@@ -319,10 +320,44 @@ public sealed class QueryResolverTests
             {
               "errors": [
                 {
-                  "message": "The step failed.",
+                  "message": "Project not found.",
                   "path": [
                     "project"
-                  ]
+                  ],
+                  "extensions": {
+                    "code": "ProjectNotFound"
+                  }
+                }
+              ],
+              "data": null
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Execute_Should_ReturnError_When_StepOfReferencedProjectFails()
+    {
+        // arrange
+        var executor = await CreateExecutorAsync();
+
+        // act
+        var result = await executor.ExecuteAsync(
+            "{ supplierNumber(id: 7) }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Supplier 7 is not known.",
+                  "path": [
+                    "supplierNumber"
+                  ],
+                  "extensions": {
+                    "code": "SupplierNotFound"
+                  }
                 }
               ],
               "data": null

@@ -12,7 +12,7 @@ namespace Foam.HotChocolate.Tests;
 /// Tests that everything behind the resolver gets the value of the step, for members of a <c>[QueryType]</c> class and
 /// for <c>[Query]</c> methods.
 /// </summary>
-public sealed class ResolverResultTests
+public sealed partial class ResolverResultTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
@@ -386,10 +386,13 @@ public sealed class ResolverResultTests
             {
               "errors": [
                 {
-                  "message": "The step failed.",
+                  "message": "Project not found.",
                   "path": [
                     "projectId"
-                  ]
+                  ],
+                  "extensions": {
+                    "code": "ProjectNotFound"
+                  }
                 }
               ],
               "data": {
@@ -402,10 +405,13 @@ public sealed class ResolverResultTests
             {
               "errors": [
                 {
-                  "message": "The step failed.",
+                  "message": "Project not found.",
                   "path": [
                     "project"
-                  ]
+                  ],
+                  "extensions": {
+                    "code": "ProjectNotFound"
+                  }
                 }
               ],
               "data": {
@@ -926,7 +932,7 @@ public sealed class ResolverResultTests
         Action<IServiceCollection> configure,
         params string[] resolvers)
     {
-        var code = GeneratedCode.Create(Steps, Attributes, CreateQueries(attribute, resolvers));
+        var code = GeneratedCode.Create(Steps, FailingSteps, Attributes, CreateQueries(attribute, resolvers));
         var services = new ServiceCollection();
         services.AddFoam();
         configure(services);

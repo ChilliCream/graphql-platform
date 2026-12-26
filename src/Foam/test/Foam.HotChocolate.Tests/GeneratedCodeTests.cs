@@ -64,6 +64,7 @@ public sealed class GeneratedCodeTests
                 {
                     static partial void ConfigureField_GetProject(global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field)
                         => global::Foam.Generated.StepField.Configure<global::Board.GetProjectById, global::Board.Project>(
+                            static _ => null,
                             field, static global::Board.Project () => throw null!);
                 }
             }
@@ -74,6 +75,7 @@ public sealed class GeneratedCodeTests
                 {
                     static partial void ConfigureField_Board_ProjectOperations_GetOperationProject(global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field)
                         => global::Foam.Generated.StepField.Configure<global::Board.GetProjectById, global::Board.Project>(
+                            static _ => null,
                             field, static global::Board.Project () => throw null!);
                 }
             }
@@ -85,6 +87,7 @@ public sealed class GeneratedCodeTests
                     // The value is never requested. Hot Chocolate reads its nullability from the attributes that the
                     // compiler writes on the method, as it does for a resolver that returns the value.
                     internal static void Configure<TStep, T>(
+                        global::System.Func<global::Foam.Failure, (string Code, string Message)?> describe,
                         global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field,
                         global::System.Func<T> value,
                         global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null)
@@ -115,17 +118,47 @@ public sealed class GeneratedCodeTests
                         configuration.ResultPostProcessor ??= postProcessor;
                         // The resolver is compiled by then. It has to return the value instead of the step,
                         // because result formatters run before every middleware.
-                        field.OnBeforeCompletion(static (_, configuration) =>
+                        field.OnBeforeCompletion((_, configuration) =>
                         {
                             if (configuration.Resolver is { } resolver)
                             {
-                                configuration.Resolvers = new(context => ExecuteAsync<T>(resolver, context));
+                                configuration.Resolvers = new(context => ExecuteAsync<T>(resolver, describe, context));
                             }
                         });
                     }
 
+                    // An exception can implement the declared interface. Its message is written for a log.
+                    internal static string GetMessage<TError>(
+                        global::Foam.Failure failure,
+                        global::System.Func<TError, string?> read,
+                        string defaultMessage)
+                    {
+                        var message = failure.Value is global::System.Exception ? null : read((TError)failure.Value);
+                        return string.IsNullOrWhiteSpace(message) ? defaultMessage : message;
+                    }
+
+                    // Gives null for a type that the compiler named, such as '<>c' for a closure.
+                    private static string? GetCode(global::System.Type type)
+                    {
+                        if (type.IsArray)
+                        {
+                            return GetCode(type.GetElementType()!) is { } code ? code + "[]" : null;
+                        }
+                        if (type.IsDefined(typeof(global::System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false))
+                        {
+                            return null;
+                        }
+
+                        // The name of a file-local type is '<File>F0__Name', and that of a generic type ends with '`1'.
+                        var match = global::System.Text.RegularExpressions.Regex.Match(
+                            type.Name,
+                            @"^(?:<[^<>]*>F[0-9A-F]+__)?(?<name>[\w\p{Mc}\p{Nl}\p{Cf}]+)(?:`[0-9]+)?$");
+                        return match.Success ? match.Groups["name"].Value : null;
+                    }
+
                     private static async global::System.Threading.Tasks.ValueTask<object?> ExecuteAsync<T>(
                         global::HotChocolate.Resolvers.FieldResolverDelegate resolver,
+                        global::System.Func<global::Foam.Failure, (string Code, string Message)?> describe,
                         global::HotChocolate.Resolvers.IResolverContext context)
                     {
                         var resolved = await resolver(context).ConfigureAwait(false);
@@ -142,10 +175,14 @@ public sealed class GeneratedCodeTests
                             return result.Value;
                         }
 
+                        var failure = result.Error;
+                        var (code, message) = describe(failure)
+                            ?? (GetCode(failure.Type), "The step failed.");
                         // A result formatter would format a returned error like a value.
                         context.ReportError(
                             global::HotChocolate.ErrorBuilder.New()
-                                .SetMessage("The step failed.")
+                                .SetMessage(message)
+                                .SetCode(code)
                                 .SetPath(context.Path)
                                 .Build());
                         return null;
@@ -446,9 +483,137 @@ public sealed class GeneratedCodeTests
         // assert
         Assert.Empty(code.Errors);
         Assert.Contains(
-            "Configure<global::Shared.GetItems, global::System.Collections.Generic.List<global::Shared.Item?>?>(",
+            """
+            Configure<global::Shared.GetItems, global::System.Collections.Generic.List<global::Shared.Item?>?>(
+                            static _ => null,
+            """,
             code.File,
             StringComparison.Ordinal);
+    }
+
+    // A derived error comes before its base error, also when its name sorts after it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Generate_Should_DescribeDeclaredErrors_When_StepFails(bool isReferenced)
+    {
+        // arrange
+        const string step =
+            """
+            using Foam;
+            using static Foam.Flow;
+            using static Shared.Steps;
+
+            namespace Shared;
+
+            public sealed record ItemSold(string Message);
+
+            public record AnyItemError;
+
+            public record ItemMissing : AnyItemError;
+
+            public static class Errors
+            {
+                public static AnyItemError Create() => new();
+
+                public static ItemMissing CreateMissing() => new();
+            }
+
+            [Step]
+            public readonly partial record struct CheckItem(int Id)
+            {
+                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new ItemSold("The item is sold."));
+            }
+
+            [Step]
+            public sealed partial record CheckItems
+            {
+                private IStep<int> Execute()
+                    => from first in CheckItem(1).MapError(_ => Errors.Create())
+                       from second in CheckItem(2).MapError(_ => Errors.CreateMissing())
+                       from third in CheckItem(3)
+                       select third;
+            }
+            """;
+        const string query =
+            """
+            using HotChocolate.Types;
+            using Shared;
+
+            namespace Board;
+
+            [QueryType]
+            public static partial class ItemQueries
+            {
+                public static CheckItems GetItemCount() => new();
+            }
+            """;
+
+        // act
+        var code = isReferenced
+            ? GeneratedCode.Create(
+                "Acme.Board",
+                [GeneratedCode.Create("Shared", [], step).EmitReference()],
+                query)
+            : GeneratedCode.Create(step, query);
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Contains(
+            """
+            static failure =>
+                                failure.Type == typeof(global::Shared.AnyItemError) ? ("AnyItemError", "Any item error.") :
+                                failure.Type == typeof(global::Shared.ItemMissing) ? ("ItemMissing", "Item missing.") :
+                                failure.Type == typeof(global::Shared.ItemSold) ? ("ItemSold", global::Foam.Generated.StepField.GetMessage<global::Shared.ItemSold>(failure, static error => error.Message, "Item sold.")) :
+                                typeof(global::Shared.ItemMissing).IsAssignableFrom(failure.Type) ? ("ItemMissing", "Item missing.") :
+                                typeof(global::Shared.AnyItemError).IsAssignableFrom(failure.Type) ? ("AnyItemError", "Any item error.") :
+                                null,
+            """,
+            code.File,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Generate_Should_WriteExternAlias_When_ErrorTypeNeedsIt()
+    {
+        // arrange
+        const string step =
+            """
+            extern alias Shared;
+            using Foam;
+            using static Foam.Flow;
+
+            namespace Board;
+
+            [Step]
+            public sealed partial record CheckItem
+            {
+                private Result<int> Execute() => Error(new Shared::Shared.ItemMissing("The item is missing."));
+            }
+            """;
+        const string query =
+            """
+            using HotChocolate.Types;
+
+            namespace Board;
+
+            [QueryType]
+            public static partial class ItemQueries
+            {
+                public static CheckItem GetItemCount() => new();
+            }
+            """;
+        var reference = GeneratedCode
+            .Create("Shared", [], "namespace Shared; public sealed record ItemMissing(string Message);")
+            .EmitReference("Shared");
+
+        // act
+        var code = GeneratedCode.Create("Acme.Board", [reference], step, query);
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Contains("extern alias Shared;", code.File, StringComparison.Ordinal);
+        Assert.Contains("typeof(Shared::Shared.ItemMissing)", code.File, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -741,6 +906,230 @@ public sealed class GeneratedCodeTests
     }
 
     [Theory]
+    [InlineData("", "System.Obsolete")]
+    [InlineData("", "System.Obsolete(\"Gone.\", true)")]
+    [InlineData("", "System.Obsolete(\"Old.\", DiagnosticId = \"ITEM001\")")]
+    [InlineData("", "System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")")]
+    [InlineData("", "System.Runtime.Versioning.RequiresPreviewFeatures")]
+    [InlineData("System.Obsolete", "")]
+    [InlineData("System.Obsolete(\"Gone.\", true)", "")]
+    [InlineData("System.Obsolete(\"Old.\", DiagnosticId = \"ITEM001\")", "")]
+    [InlineData("System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")", "")]
+    [InlineData("System.Runtime.Versioning.RequiresPreviewFeatures", "")]
+    public void Generate_Should_NotUseError_When_UseIsReported(string typeAttribute, string messageAttribute)
+    {
+        // arrange
+        const string error = "public sealed class ItemMissing { public string Message => \"\"; }";
+        var changedError = error;
+        if (typeAttribute.Length > 0)
+        {
+            changedError = $"[{typeAttribute}] {changedError}";
+        }
+        if (messageAttribute.Length > 0)
+        {
+            changedError = changedError.Replace("{ ", $"{{ [{messageAttribute}] ", StringComparison.Ordinal);
+        }
+
+        // act
+        var code = CreateItemQuery(
+            "namespace Errors; " + error,
+            "namespace Errors; " + changedError,
+            "new Errors.ItemMissing()");
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Contains(
+            typeAttribute.Length > 0
+                ? "static _ => null,"
+                : "failure.Type == typeof(global::Errors.ItemMissing) ? (\"ItemMissing\", \"Item missing.\") :",
+            code.File,
+            StringComparison.Ordinal);
+    }
+
+    // The attribute takes the place of the star.
+    [Theory]
+    [InlineData(
+        "[System.Obsolete(\"Gone.\", true)]",
+        "namespace Errors; * public static class Items { public sealed record Missing; }",
+        "new Errors.Items.Missing()")]
+    [InlineData(
+        "[System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")]",
+        "namespace Errors; public sealed record Missing<T>; * public sealed record Item;",
+        "new Errors.Missing<Errors.Item>()")]
+    [InlineData(
+        "[System.Obsolete(\"Gone.\", true)]",
+        "namespace Errors; * public sealed record Missing;",
+        "new Errors.Missing[1]")]
+    [InlineData(
+        "[assembly: System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")]",
+        "* namespace Errors; public sealed record Missing;",
+        "new Errors.Missing()")]
+    [InlineData(
+        "[module: System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")]",
+        "* namespace Errors; public sealed record Missing;",
+        "new Errors.Missing()")]
+    [InlineData(
+        "[assembly: System.Runtime.Versioning.RequiresPreviewFeatures]",
+        "* namespace Errors; public sealed record Missing;",
+        "new Errors.Missing()")]
+    public void Generate_Should_LeaveOutError_When_PartOfItsNameIsReported(
+        string attribute,
+        string errors,
+        string error)
+    {
+        // act
+        var code = CreateItemQuery(
+            errors.Replace("*", "", StringComparison.Ordinal),
+            errors.Replace("*", attribute, StringComparison.Ordinal),
+            error);
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Contains("static _ => null,", code.File, StringComparison.Ordinal);
+    }
+
+    // The attribute takes the place of the star. The error is derived from 'Errors.Problem'.
+    [Theory]
+    [InlineData(
+        "[System.Obsolete(\"Gone.\", true)]",
+        "namespace Errors; public class Problem { public string Message { * get => \"\"; } }")]
+    [InlineData(
+        "[System.Obsolete(\"Gone.\", true)]",
+        "namespace Errors; public class Root { * public virtual string Message => \"\"; }"
+            + " public class Problem : Root { public override string Message => \"\"; }")]
+    [InlineData(
+        "[assembly: System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")]",
+        "* namespace Errors; public class Problem { public string Message => \"\"; }")]
+    [InlineData(
+        "[assembly: System.Runtime.Versioning.RequiresPreviewFeatures]",
+        "* namespace Errors; public class Problem { public string Message => \"\"; }")]
+    [InlineData(
+        "[System.Runtime.Versioning.RequiresPreviewFeatures]",
+        "namespace Errors; * public class Problem { public string Message => \"\"; }")]
+    public void Generate_Should_NotReadMessage_When_InheritedMessageIsReported(string attribute, string errors)
+    {
+        // act
+        var code = CreateItemQuery(
+            errors.Replace("*", "", StringComparison.Ordinal),
+            errors.Replace("*", attribute, StringComparison.Ordinal),
+            "new Missing()",
+            "public sealed class Missing : Errors.Problem;");
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Contains(
+            "failure.Type == typeof(global::Shared.Missing) ? (\"Missing\", \"Missing.\") :",
+            code.File,
+            StringComparison.Ordinal);
+    }
+
+    // Nothing is reported in such a project.
+    [Theory]
+    [InlineData("System.Diagnostics.CodeAnalysis.Experimental(\"ITEM002\")")]
+    [InlineData("System.Runtime.Versioning.RequiresPreviewFeatures")]
+    public void Generate_Should_ReadMessage_When_ProjectHasSameAttributeAsError(string attribute)
+    {
+        // arrange
+        const string errors = "namespace Errors; public sealed class Missing { public string Message => \"\"; }";
+
+        // act
+        var code = CreateItemQuery(
+            errors,
+            $"[assembly: {attribute}] {errors}",
+            "new Errors.Missing()",
+            attributes: $"[assembly: {attribute}]");
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Contains("GetMessage<global::Errors.Missing>(", code.File, StringComparison.Ordinal);
+    }
+
+    // C# allows an obsolete error in an obsolete step.
+    [Fact]
+    public void Generate_Should_LeaveOutError_When_ObsoleteStepIsInSameProject()
+    {
+        // act
+        var code = GeneratedCode.Create(
+            """
+            using System;
+            using Foam;
+            using HotChocolate.Types;
+            using static Foam.Flow;
+
+            namespace Board;
+
+            [Obsolete("Gone.", true)]
+            public sealed record ItemMissing(string Message);
+
+            [Obsolete]
+            [Step]
+            public sealed partial record CheckItem
+            {
+                private Result<int> Execute() => Error(new ItemMissing(""));
+            }
+
+            [QueryType]
+            public static partial class ItemQueries
+            {
+                [Obsolete]
+                public static CheckItem GetItemCount() => new();
+            }
+            """);
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Contains("static _ => null,", code.File, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Generate_Should_UpdateFile_When_ErrorGetsMessage()
+    {
+        // arrange
+        const string step =
+            """
+            using Foam;
+            using static Foam.Flow;
+
+            namespace Board;
+
+            [Step]
+            public readonly partial record struct CheckProject(int Id)
+            {
+                private Result<int> Execute() => Error(new ProjectLocked());
+            }
+            """;
+        const string query =
+            """
+            using HotChocolate.Types;
+
+            namespace Board;
+
+            [QueryType]
+            public static partial class LockQueries
+            {
+                public static CheckProject GetLock(int id) => new(id);
+            }
+            """;
+        var code = GeneratedCode.Create(step, query, "namespace Board; public sealed record ProjectLocked;");
+        var file = code.File;
+
+        // act
+        code.Replace("record ProjectLocked;", "record ProjectLocked { public string? Message => null; }");
+
+        // assert
+        Assert.Empty(code.Errors);
+        Assert.Equal([IncrementalStepRunReason.Modified], code.FieldReasons);
+        Assert.Contains(
+            """typeof(global::Board.ProjectLocked) ? ("ProjectLocked", "Project locked.") :""",
+            file,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "GetMessage<global::Board.ProjectLocked>(failure, static error => error.Message, \"Project locked.\")) :",
+            code.File,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("[QueryType] public static partial class C { public static {0} }", "QueryType C.ConfigureField_Get")]
     [InlineData("[QueryType] public partial class C { public {0} }", "QueryType C.ConfigureField_Get")]
     [InlineData(
@@ -886,5 +1275,49 @@ public sealed class GeneratedCodeTests
                 Assert.Equal(["QueryType ProjectQueries.ConfigureField_GetProject"], read.Resolvers);
                 Assert.Equal(IncrementalStepRunReason.Unchanged, read.Reason);
             });
+    }
+
+    // The project of the query sees another version of the assembly 'Errors' than the project of the step.
+    private static GeneratedCode CreateItemQuery(
+        string errors,
+        string newErrors,
+        string error,
+        string declarations = "",
+        string attributes = "")
+    {
+        var steps = GeneratedCode
+            .Create(
+                "Shared",
+                [MetadataReference.CreateFromImage(GeneratedCode.EmitHandwritten("Errors", errors))],
+                $$"""
+                using Foam;
+                using static Foam.Flow;
+
+                namespace Shared;
+
+                {{declarations}}
+
+                [Step]
+                public sealed partial record CheckItem
+                {
+                    private Result<int> Execute() => Error({{error}});
+                }
+                """)
+            .EmitReference();
+        return GeneratedCode.Create(
+            "Acme.Board",
+            [MetadataReference.CreateFromImage(GeneratedCode.EmitHandwritten("Errors", newErrors)), steps],
+            attributes,
+            """
+            using HotChocolate.Types;
+
+            namespace Board;
+
+            [QueryType]
+            public static partial class ItemQueries
+            {
+                public static Shared.CheckItem GetItemCount() => new();
+            }
+            """);
     }
 }

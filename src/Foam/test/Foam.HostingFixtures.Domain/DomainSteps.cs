@@ -1,4 +1,8 @@
+using static Foam.Flow;
+
 namespace Foam.HostingFixtures.Domain;
+
+public sealed record SupplierNotFound(string Message);
 
 public interface IPriceList;
 
@@ -10,6 +14,12 @@ public interface IStock<T>;
 public sealed partial record GetPrice
 {
     private int Execute(IPriceList prices) => 1;
+}
+
+[Step]
+public sealed partial record FindSupplierNumber(int Id)
+{
+    private Result<int> Execute() => Error(new SupplierNotFound($"Supplier {Id} is not known."));
 }
 
 [Step]

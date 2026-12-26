@@ -15,6 +15,11 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         "global::HotChocolate.Types.IDescriptorExtension<"
         + "global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration>";
 
+    private const string Describer = "global::System.Func<global::Foam.Failure, (string Code, string Message)?>";
+
+    // The message of a failure whose type says nothing that the client may read.
+    private const string UndescribedFailure = "The step failed.";
+
     protected override void WriteFile(CancellationToken cancellationToken)
     {
         WriteHeader("#nullable enable", "CS1591");
@@ -46,7 +51,9 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
     private void WriteExternAliases()
     {
         var aliases = fields
-            .SelectMany(static field => new[] { field.StepType, field.Value! })
+            .SelectMany(static field =>
+                field.Errors.Select(static error => error.Name).Concat([field.StepType, field.Value!])
+            )
             .Select(static type => SyntaxFactory.ParseTypeName(type))
             .SelectMany(static type => type.DescendantNodesAndSelf().OfType<AliasQualifiedNameSyntax>())
             .Select(static name => name.Alias.Identifier)
@@ -64,6 +71,7 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.IncreaseIndent();
         Writer.Line($"=> global::Foam.Generated.StepField.Configure<{field.StepType}, {field.Value}>(");
         Writer.IncreaseIndent();
+        WriteDescribeFunction(field.Errors);
         if (!field.HasPostProcessor && FindItemOfQuery(field.Value!) is { } item)
         {
             Writer.Line($"field, static {field.Value} () => throw null!,");
@@ -76,6 +84,47 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.DecreaseIndent();
         Writer.DecreaseIndent();
     }
+
+    // Gives the code and the message of a declared error, and null for an error that the step does not declare.
+    private void WriteDescribeFunction(EquatableArray<ErrorTypeInfo> errors)
+    {
+        if (errors.Count == 0)
+        {
+            Writer.Line("static _ => null,");
+            return;
+        }
+
+        Writer.Line("static failure =>");
+        Writer.IncreaseIndent();
+        foreach (var error in errors)
+        {
+            Writer.Line($"failure.Type == typeof({error.Name}) ? {Describe(error)} :");
+        }
+        // The step can also return a derived error. A derived type has all bases of its base type and one more.
+        foreach (var error in errors
+            .Where(static error => error.IsRuntimeTagBound)
+            .OrderByDescending(static error => error.Bases.Count))
+        {
+            Writer.Line($"typeof({error.Name}).IsAssignableFrom(failure.Type) ? {Describe(error)} :");
+        }
+        Writer.Line("null,");
+        Writer.DecreaseIndent();
+    }
+
+    private static string Describe(ErrorTypeInfo error)
+    {
+        var text = Literal(
+            error.HasDescriptiveName
+                ? DefaultErrorMessage.FromTypeName(error.ShortName, error.IsInterface)
+                : UndescribedFailure);
+        var message = error.HasMessage
+            ? "global::Foam.Generated.StepField.GetMessage"
+                + $"<{error.Name}>(failure, static error => error.Message, {text})"
+            : text;
+        return $"({Literal(error.ShortName)}, {message})";
+    }
+
+    private static string Literal(string text) => SymbolDisplay.FormatLiteral(text, quote: true);
 
     // Gets the item type of the values that Hot Chocolate's list post-processor reads into a list.
     private static string? FindItemOfQuery(string value)
@@ -104,6 +153,7 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.Line("// compiler writes on the method, as it does for a resolver that returns the value.");
         Writer.Line("internal static void Configure<TStep, T>(");
         Writer.IncreaseIndent();
+        Writer.Line($"{Describer} describe,");
         Writer.Line($"{Field} field,");
         Writer.Line("global::System.Func<T> value,");
         Writer.Line("global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null)");
@@ -138,18 +188,53 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.Line("configuration.ResultPostProcessor ??= postProcessor;");
         Writer.Line("// The resolver is compiled by then. It has to return the value instead of the step,");
         Writer.Line("// because result formatters run before every middleware.");
-        Writer.Line("field.OnBeforeCompletion(static (_, configuration) =>");
+        Writer.Line("field.OnBeforeCompletion((_, configuration) =>");
         Writer.OpenBlock();
         Writer.Open("if (configuration.Resolver is { } resolver)");
-        Writer.Line("configuration.Resolvers = new(context => ExecuteAsync<T>(resolver, context));");
+        Writer.Line("configuration.Resolvers = new(context => ExecuteAsync<T>(resolver, describe, context));");
         Writer.Close();
         Writer.Close(");");
+        Writer.Close();
+        Writer.Line();
+
+        Writer.Line("// An exception can implement the declared interface. Its message is written for a log.");
+        Writer.Line("internal static string GetMessage<TError>(");
+        Writer.IncreaseIndent();
+        Writer.Line("global::Foam.Failure failure,");
+        Writer.Line("global::System.Func<TError, string?> read,");
+        Writer.Line("string defaultMessage)");
+        Writer.DecreaseIndent();
+        Writer.OpenBlock();
+        Writer.Line("var message = failure.Value is global::System.Exception ? null : read((TError)failure.Value);");
+        Writer.Line("return string.IsNullOrWhiteSpace(message) ? defaultMessage : message;");
+        Writer.Close();
+        Writer.Line();
+
+        Writer.Line("// Gives null for a type that the compiler named, such as '<>c' for a closure.");
+        Writer.Open("private static string? GetCode(global::System.Type type)");
+        Writer.Open("if (type.IsArray)");
+        Writer.Line("return GetCode(type.GetElementType()!) is { } code ? code + \"[]\" : null;");
+        Writer.Close();
+        Writer.Open(
+            "if (type.IsDefined("
+                + "typeof(global::System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false))");
+        Writer.Line("return null;");
+        Writer.Close();
+        Writer.Line();
+        Writer.Line("// The name of a file-local type is '<File>F0__Name', and that of a generic type ends with '`1'.");
+        Writer.Line("var match = global::System.Text.RegularExpressions.Regex.Match(");
+        Writer.IncreaseIndent();
+        Writer.Line("type.Name,");
+        Writer.Line("@\"^(?:<[^<>]*>F[0-9A-F]+__)?(?<name>[\\w\\p{Mc}\\p{Nl}\\p{Cf}]+)(?:`[0-9]+)?$\");");
+        Writer.DecreaseIndent();
+        Writer.Line("return match.Success ? match.Groups[\"name\"].Value : null;");
         Writer.Close();
         Writer.Line();
 
         Writer.Line("private static async global::System.Threading.Tasks.ValueTask<object?> ExecuteAsync<T>(");
         Writer.IncreaseIndent();
         Writer.Line("global::HotChocolate.Resolvers.FieldResolverDelegate resolver,");
+        Writer.Line($"{Describer} describe,");
         Writer.Line("global::HotChocolate.Resolvers.IResolverContext context)");
         Writer.DecreaseIndent();
         Writer.OpenBlock();
@@ -167,12 +252,18 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.Line("return result.Value;");
         Writer.Close();
         Writer.Line();
+        Writer.Line("var failure = result.Error;");
+        Writer.Line("var (code, message) = describe(failure)");
+        Writer.IncreaseIndent();
+        Writer.Line($"?? (GetCode(failure.Type), {Literal(UndescribedFailure)});");
+        Writer.DecreaseIndent();
         Writer.Line("// A result formatter would format a returned error like a value.");
         Writer.Line("context.ReportError(");
         Writer.IncreaseIndent();
         Writer.Line("global::HotChocolate.ErrorBuilder.New()");
         Writer.IncreaseIndent();
-        Writer.Line(".SetMessage(\"The step failed.\")");
+        Writer.Line(".SetMessage(message)");
+        Writer.Line(".SetCode(code)");
         Writer.Line(".SetPath(context.Path)");
         Writer.Line(".Build());");
         Writer.DecreaseIndent();

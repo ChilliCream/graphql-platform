@@ -96,7 +96,7 @@ internal sealed class GeneratedCode
         var tree = _input.SyntaxTrees.Single(tree => tree.ToString().Contains(before, StringComparison.Ordinal));
         _input = _input.ReplaceSyntaxTree(
             tree,
-            Parse(tree.ToString().Replace(before, after, StringComparison.Ordinal)));
+            Parse(tree.ToString().Replace(before, after, StringComparison.Ordinal), tree.FilePath));
         _output = Run();
     }
 
@@ -106,21 +106,41 @@ internal sealed class GeneratedCode
     /// <summary>
     /// Loads the assembly and adds its GraphQL types, as a call of the generated <c>Add</c> method does.
     /// </summary>
-    public void AddTypes(IRequestExecutorBuilder builder, string moduleName)
+    public void AddTypes(IRequestExecutorBuilder builder, string moduleName, params byte[][] dependencies)
     {
+        var context = new AssemblyLoadContext(_output.AssemblyName, isCollectible: true);
+        foreach (var dependency in dependencies)
+        {
+            using var library = new MemoryStream(dependency);
+            context.LoadFromStream(library);
+        }
+
         using var image = new MemoryStream(Emit());
-        new AssemblyLoadContext(_output.AssemblyName, isCollectible: true)
+        context
             .LoadFromStream(image)
             .GetType($"Microsoft.Extensions.DependencyInjection.{moduleName}RequestExecutorBuilderExtensions")!
             .GetMethod("Add" + moduleName, [typeof(IRequestExecutorBuilder)])!
             .Invoke(null, [builder]);
     }
 
-    private byte[] Emit()
+    public byte[] Emit()
     {
-        Assert.Empty(Errors);
+        var errors = Errors;
+        Assert.True(errors.Length == 0, string.Join('\n', errors));
+        return Emit(_output);
+    }
+
+    /// <summary>
+    /// Compiles a library without the generators, for a step whose contract is written by hand.
+    /// </summary>
+    public static byte[] EmitHandwritten(string assemblyName, string source)
+        => Emit(CreateCompilation(assemblyName, [], source));
+
+    private static byte[] Emit(CSharpCompilation compilation)
+    {
         using var image = new MemoryStream();
-        Assert.True(_output.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
+        var result = compilation.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(result.Success, string.Join('\n', result.Diagnostics));
         return image.ToArray();
     }
 
@@ -135,8 +155,12 @@ internal sealed class GeneratedCode
         return (CSharpCompilation)output;
     }
 
-    private static SyntaxTree Parse(string source)
-        => CSharpSyntaxTree.ParseText(source, s_options, cancellationToken: TestContext.Current.CancellationToken);
+    private static SyntaxTree Parse(string source, string path)
+        => CSharpSyntaxTree.ParseText(
+            source,
+            s_options,
+            path,
+            cancellationToken: TestContext.Current.CancellationToken);
 
     // The assemblies of this test project without the project itself.
     private static MetadataReference[] CreateReferences()
@@ -148,12 +172,18 @@ internal sealed class GeneratedCode
     public static GeneratedCode Create(params string[] sources) => Create("Acme.Board", [], sources);
 
     public static GeneratedCode Create(string assemblyName, MetadataReference[] references, params string[] sources)
-        => new(
-            CSharpCompilation.Create(
-                assemblyName,
-                sources.Select(Parse),
-                [.. s_references, .. references],
-                new CSharpCompilationOptions(
-                    OutputKind.DynamicallyLinkedLibrary,
-                    nullableContextOptions: NullableContextOptions.Enable)));
+        => new(CreateCompilation(assemblyName, references, sources));
+
+    private static CSharpCompilation CreateCompilation(
+        string assemblyName,
+        MetadataReference[] references,
+        params string[] sources)
+        => CSharpCompilation.Create(
+            assemblyName,
+            // C# allows a file-local type only in a file with a unique path.
+            sources.Select(static (source, index) => Parse(source, $"Source{index}.cs")),
+            [.. s_references, .. references],
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable));
 }
