@@ -650,6 +650,28 @@ public class MochaTests
         await result.GetSnapshot(caseName).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData("Read<T>(int Id) : M.IQuery<string> { private int Execute() => Id; }")]
+    [InlineData("Read<T>(int Id) : M.ICommand { private Result<int> Execute() => Error(new Missing()); }")]
+    [InlineData("Read<T>([Pre(nameof(T))] int Id) : M.IQuery<string> { private Result<T> Execute() => default; }")]
+    [InlineData("Read<T>(int Id) : M.ICommand<int>, M.IQuery<string> { private int Execute() => Id; }")]
+    [InlineData("Read<T>(int Id) : M.ICommand<int>, M.IQuery<int> { private int Execute() => Id; }")]
+    [InlineData("Read<T>(int Id) : M.IQuery<string> { private IStep<int> Execute() => Steps.Load(Id); }")]
+    [InlineData("Read<T>(IStep<T> Next) : M.IQuery<string> { private IStep<T> Execute() => Next; }")]
+    public async Task Inspect_Should_ReportOnlyTheGenericStep_When_ItsMessageInterfacesDoNotFitEither(string step)
+    {
+        // arrange
+        var test = new CompilationTest(Steps + "\n[Step] public sealed partial record " + step, withMocha: true);
+
+        // act
+        var diagnostics = await test.Run().AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(diagnostics);
+        Assert.Equal("FOAM505", issue.Id);
+        Assert.Contains("Move the message interface to a ", issue.GetMessage(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Generate_Should_DiscoverAliasedAndInheritedInterfaces_When_DeclaredOnAnotherPart()
     {

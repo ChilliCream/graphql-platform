@@ -106,6 +106,13 @@ internal sealed class MochaMessageInspector(InspectionContext context, ITypeSymb
                 _ => ResponseKind.Value
             };
             var declaredResponse = response?.ToDisplayString() ?? "none";
+            if (type.Arity > 0)
+            {
+                // A generic step cannot be a message at all, so no advice about its response or interfaces applies.
+                info = new MediatorMessageInfo(query, kind, declaredResponse);
+                return true;
+            }
+
             if (kind == ResponseKind.None && !value.IsDefinition(symbols.Unit)
                 || kind == ResponseKind.Value && !SymbolEqualityComparer.IncludeNullability.Equals(response, value))
             {

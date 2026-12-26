@@ -71,7 +71,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         }
 
         var syntax = (MethodDeclarationSyntax)context.Node;
-        if (!context.IsGeneratedCode && method.DeclaredAccessibility != Accessibility.Private)
+        if (method.DeclaredAccessibility != Accessibility.Private)
         {
             var modifier = syntax.Modifiers.FirstOrDefault(static token =>
                 token.Kind()

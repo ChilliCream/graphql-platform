@@ -15,8 +15,8 @@ internal static class HiddenErrorType
 
     public static void Analyze(SyntaxNodeAnalysisContext context, KnownTypeSymbols symbols, INamedTypeSymbol marker)
     {
-        // A generated plan repeats the lambdas of the step.
-        if (context.IsGeneratedCode)
+        // A plan that Foam generates repeats the lambdas of the step.
+        if (GeneratedTree.IsFromFoam(context.Node.SyntaxTree, "Foam.", context.CancellationToken))
         {
             return;
         }
